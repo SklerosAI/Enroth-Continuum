@@ -7,6 +7,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/mm7_data.h"
 #include "Engine/Timer.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Components/Trace/EngineTracePlayer.h"
@@ -157,6 +158,7 @@ void TestController::prepareForNextTestInternal() {
 
     *gameTimer = Timer(); // A new game keeps the game clock, and AI and walking animations run off it.
     spellbookSelectedSpell = SPELL_NONE; // Outlives the spellbook window, and tapes read it.
+    current_npc_text.clear(); // Dialogue text also outlives its window, and tapes read it.
 
     // Menu transition might depend on the previous test's state and consume rng calls. We don't want that, so restart
     // the deterministic component last.

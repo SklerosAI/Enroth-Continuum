@@ -403,7 +403,7 @@ GAME_TEST(MM8SessionPersistence, DISABLED_WriteNativeProfile) {
     serialize(candidate->session->originalPacket(), &bytes);
     MM8SaveEnvelope packet;
     deserialize(bytes, &packet);
-    packet.upsert("proof.bin", Blob::fromString("unknown extension survives actual menu reload and recapture"));
+    packet.upsert("proof.bin", Blob::fromString("unknown extension survives actual menu reload and recapture"), MM8SaveOutputPolicy::PORT_SESSION);
     serialize(packet, &bytes);
     mm8::writeSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8",
         std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), resources);

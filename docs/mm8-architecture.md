@@ -390,8 +390,11 @@ unselected payloads, gaps and suffix bytes survive relocation. No-op and equal-s
 preservation path. Empty-entry anchors relocate explicitly when a rebuild changes their surrounding payload.
 The fresh builder requires all seven real core payloads, sorts new names with ASCII case folding and uses native
 32-byte entries with the proven working root name `current`. Its unspecified metadata has a deterministic port-zero
-policy. It does not assert that native uninitialized bytes were zero. Emitted changes enforce the native reader's
-300-entry limit, while unmodified structural imports remain lossless. These controls establish container behavior.
+policy. It does not assert that native uninitialized bytes were zero. Default output enforces the original reader's
+300-entry limit. Port-session producers explicitly select the 16-bit directory-count bound instead, retaining name,
+region, overlap and fixed-owner validation. The session/file layer retains its 64 MiB cap. Structural imports remain
+lossless without silently opting into a different output policy. Larger port sessions do not establish native-reader
+compatibility. These controls establish container behavior.
 Actual MM8 new-game reset now mints an instance-bound native Party backing receipt. Its factory follows the
 native suffix clear and initial occupied indexes, retaining the configured header dimensions. Live reset seeds
 all vacant inventories and stock leaves, clears discarded maximum-charge/padding bytes, and clears buff handles
@@ -474,6 +477,10 @@ references. Both saved body shadows and every retained instance validate before 
 The owner attaches after native projection and before semantic owners. Missing or changed required art refuses
 compatibility without older-backup substitution. Retained native conversion keeps the owner explicit. Prepared
 save/admission receipts also fence these choices and shadows before publication.
+Required flag `0x20` declares a port-session envelope with more than 300 directory entries. Its presence must match
+the final count, including retained unknown entries. Fresh capture, continuation and roster admission maintain the
+declaration. Older readers reject this unknown required capability before loading the session or substituting an
+older backup. Packets at or below 300 entries retain their earlier schema bytes.
 `ec8fork.bin` stores the three ring claims and per-character legacy Architect trait. Its records bind separate
 namespaced instance and definition identities plus a definition version. Copied bindings require every retained
 character and reject missing, duplicate or incompatible identities before mutation. Native bindings retain all fifty

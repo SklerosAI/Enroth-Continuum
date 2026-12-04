@@ -133,8 +133,8 @@ MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &so
     encodeMM8ExtendedRoster(extra, GameTitle::MM8, &extraBytes); // Actual16MiB/reference/preview capacity, not an estimate.
     Blob forkBytes;
     encodeMM8ForkState(fork, GameTitle::MM8, &forkBytes);
-    current.upsert(MM8_EXTENDED_ROSTER_ENTRY, std::move(extraBytes));
-    current.upsert(MM8_FORK_STATE_ENTRY, std::move(forkBytes));
+    current.upsert(MM8_EXTENDED_ROSTER_ENTRY, std::move(extraBytes), MM8SaveOutputPolicy::PORT_SESSION);
+    current.upsert(MM8_FORK_STATE_ENTRY, std::move(forkBytes), MM8SaveOutputPolicy::PORT_SESSION);
     const bool classOwner = features.requiresClassForms || std::ranges::any_of(expanded.roster(), [](const Character &character) {
         return character.mm8ClassForm.has_value();
     });
@@ -149,9 +149,13 @@ MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &so
         }
         Blob bytes;
         encodeMM8ClassFormState(forms, GameTitle::MM8, &bytes);
-        current.upsert(MM8_CLASS_FORM_STATE_ENTRY, std::move(bytes));
+        current.upsert(MM8_CLASS_FORM_STATE_ENTRY, std::move(bytes), MM8SaveOutputPolicy::PORT_SESSION);
     }
-    current.upsert(MM8_SESSION_SCHEMA_ENTRY, makeMM8SessionSchema(GameTitle::MM8, true, features.requiresSpriteCarrier, classOwner));
+    // This existing schema owner is replaced, so the final directory count is already known.
+    const bool largeEnvelope = current.entries().size() > 300;
+    current.upsert(MM8_SESSION_SCHEMA_ENTRY,
+        makeMM8SessionSchema(GameTitle::MM8, true, features.requiresSpriteCarrier, classOwner,
+            features.requiresAppearances, largeEnvelope), MM8SaveOutputPolicy::PORT_SESSION);
     serialize(current, &state.proposed);
     state.staged = std::make_unique<MM8StagedSession>(state.proposed, resources);
     state.receipt = std::make_unique<MM8RosterAdmissionBackingCommit>(source.party, std::move(expanded), *state.staged);

@@ -516,3 +516,67 @@ UNIT_TEST(MM8RosterAdmission, ConfirmedDiskWriteWithLostReceiptRequiresReloadWit
     EXPECT_EQ(saved->session->party().pCharacters.rosterSize(), 51u);
 }
 #endif
+
+UNIT_TEST(MM8RosterAdmission, ExplicitPortAdmissionCrossesTheNativeBudgetAndDeclaresItsRequiredCapacity) {
+    RosterAdmissionFixture fixture(false);
+    const auto resources = fixture.resources();
+    auto original = captureMM8FreshSession(fixture.source(), resources);
+    const size_t paddingBegin = original.entries().size();
+    ASSERT_LT(paddingBegin, 300u);
+    // A native-bank admission adds exactly one new directory owner (ec8chars.bin), not two.
+    // Start at the real native reader boundary so the prepared proposal must explicitly cross it.
+    while (original.entries().size() < 300) {
+        const size_t index = original.entries().size();
+        original.upsert("pad" + std::to_string(index) + ".bin", Blob::fromString("retained-" + std::to_string(index)));
+    }
+    ASSERT_EQ(original.entries().size(), 300u);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(original).requiresLargeEnvelope);
+    const std::string originalBytes = packetBytes(original);
+    EXPECT_THROW(original.upsert("native301.bin", Blob::fromString("must refuse")), Exception);
+    EXPECT_EQ(packetBytes(original), originalBytes); // Default native compatibility must never auto-opt-in.
+    const MM8StagedSession initial(Blob::fromString(originalBytes), resources);
+    beginMM8ImportedSessionBacking(*fixture.party, initial);
+
+    const std::array<std::string, 1> requested = {"test:zulu"};
+    auto plan = prepareMM8RosterAdmission(fixture.source(), resources, requested);
+    const auto &proposed = plan.checkpoint().originalPacket();
+    ASSERT_EQ(proposed.entries().size(), 301u);
+    const auto features = readMM8SessionOwnerFeatures(proposed);
+    EXPECT_TRUE(features.requiresExtendedRoster);
+    EXPECT_TRUE(features.requiresLargeEnvelope);
+    EXPECT_EQ(features.requiresAppearances, readMM8SessionOwnerFeatures(original).requiresAppearances);
+    EXPECT_EQ(plan.checkpoint().party().pCharacters.rosterSize(), 51u);
+    EXPECT_EQ(plan.checkpoint().party().pCharacters.mm8BindingForRoster(50).instanceId, "test:zulu");
+    EXPECT_EQ(fixture.party->pCharacters.rosterSize(), 50u); // Detached preparation does not publish.
+    EXPECT_EQ(proposed.read("party.bin").str(), original.read("party.bin").str());
+    for (size_t index = paddingBegin; index < 300; ++index)
+        EXPECT_EQ(proposed.read("pad" + std::to_string(index) + ".bin").str(), "retained-" + std::to_string(index));
+    plan.validate(fixture.source(), resources);
+
+    MM8SaveEnvelope nativeAttempt;
+    deserialize(Blob::fromString(packetBytes(proposed)), &nativeAttempt);
+    const std::string proposedBytes = packetBytes(nativeAttempt);
+    EXPECT_THROW(nativeAttempt.upsert("stillnative.bin", Blob::fromString("must refuse")), Exception);
+    EXPECT_EQ(packetBytes(nativeAttempt), proposedBytes);
+    MM8SaveEnvelope missingDeclaration;
+    deserialize(Blob::fromString(packetBytes(proposed)), &missingDeclaration);
+    missingDeclaration.replace(MM8_SESSION_SCHEMA_ENTRY,
+        makeMM8SessionSchema(GameTitle::MM8, true, features.requiresSpriteCarrier, features.requiresClassForms,
+            features.requiresAppearances, false), MM8SaveOutputPolicy::PORT_SESSION);
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(missingDeclaration)), resources), Exception);
+#ifndef _WIN32
+    AdmissionTestProfile profile;
+    writeAdmissionPacket(profile, original, resources);
+    ASSERT_TRUE(plan.writeAndPublish(*fixture.party, fixture.source(), resources, profile.root, "save000.mm8"));
+    EXPECT_EQ(fixture.party->pCharacters.rosterSize(), 51u);
+    EXPECT_EQ(readAdmissionBytes(profile.root / "saves/save000.mm8.bak"), originalBytes);
+    const auto loaded = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources);
+    ASSERT_TRUE(loaded);
+    EXPECT_FALSE(loaded->fromBackup);
+    EXPECT_EQ(loaded->session->originalPacket().entries().size(), 301u);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(loaded->session->originalPacket()).requiresLargeEnvelope);
+    EXPECT_EQ(loaded->session->party().pCharacters.rosterSize(), 51u);
+    EXPECT_EQ(loaded->session->party().pCharacters.mm8BindingForRoster(50).instanceId, "test:zulu");
+    EXPECT_EQ(packetBytes(loaded->session->originalPacket()), proposedBytes);
+#endif
+}

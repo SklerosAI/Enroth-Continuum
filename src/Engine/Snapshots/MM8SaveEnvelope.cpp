@@ -53,9 +53,19 @@ static void appendBytes(std::string *dst, std::string_view bytes) {
         dst->append(bytes);
 }
 
-static void validateOutputCount(size_t count) {
-    if (count > 300)
-        throw Exception("MM8 native save reader supports at most 300 entries");
+static void validateOutputCount(size_t count, MM8SaveOutputPolicy policy) {
+    switch (policy) {
+    case MM8SaveOutputPolicy::NATIVE_COMPATIBLE:
+        if (count > 300) // MM8-Rel.exe 0x460ACE checks the original reader's fixed 300-entry buffer.
+            throw Exception("MM8 native-compatible output supports at most 300 entries");
+        break;
+    case MM8SaveOutputPolicy::PORT_SESSION:
+        if (count > std::numeric_limits<uint16_t>::max())
+            throw Exception("MM8 port-session output exceeds its 16-bit directory count");
+        break;
+    default:
+        throw Exception("Unknown MM8 save output policy");
+    }
 }
 
 static void validateNewName(std::string_view name) {
@@ -78,21 +88,21 @@ Blob MM8SaveEnvelope::read(std::string_view name) const {
     return _archive.subBlob(entry.offset, entry.size);
 }
 
-void MM8SaveEnvelope::replace(std::string_view name, Blob bytes) {
+void MM8SaveEnvelope::replace(std::string_view name, Blob bytes, MM8SaveOutputPolicy policy) {
     find(name);
-    rewrite(name, &bytes, false);
+    rewrite(name, &bytes, false, policy);
 }
 
-void MM8SaveEnvelope::upsert(std::string_view name, Blob bytes) {
-    rewrite(name, &bytes, true);
+void MM8SaveEnvelope::upsert(std::string_view name, Blob bytes, MM8SaveOutputPolicy policy) {
+    rewrite(name, &bytes, true, policy);
 }
 
-void MM8SaveEnvelope::removeOwnedOptional(std::string_view name) {
+void MM8SaveEnvelope::removeOwnedOptional(std::string_view name, MM8SaveOutputPolicy policy) {
     find(name);
-    rewrite(name, nullptr, false);
+    rewrite(name, nullptr, false, policy);
 }
 
-void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bool allowInsertion) {
+void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bool allowInsertion, MM8SaveOutputPolicy policy) {
     if (_entries.empty())
         throw Exception("Cannot rewrite an uninitialized MM8 save envelope");
     const std::string key = ascii::toLower(name);
@@ -104,7 +114,7 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
         validateNewName(name);
     validateRequiredSize(name, replacement ? replacement->size() : 0, !replacement);
     const size_t count = _entries.size() + (inserting ? 1 : 0) - (replacement ? 0 : 1);
-    validateOutputCount(count);
+    validateOutputCount(count, policy);
 
     if (!inserting && replacement && replacement->size() == target->size) {
         std::string bytes(_archive.str());
@@ -130,7 +140,7 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
         if (!replacement && ascii::toLower(entry.name) == key)
             continue;
         auto record = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + root.dataOffset + i * sizeof(LodEntry_MM6));
-        Blob payload = replacement && ascii::toLower(entry.name) == key ? Blob::share(*replacement) : read(entry.name);
+        Blob payload = replacement && ascii::toLower(entry.name) == key ? Blob::share(*replacement) : _archive.subBlob(entry.offset, entry.size);
         record.dataSize = checkedWireSize(payload.size());
         plan.push_back({record, std::move(payload), i});
     }
@@ -144,6 +154,10 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
 
     std::string bytes(_archive.str().substr(0, root.dataOffset));
     appendBytes(&bytes, std::string(plan.size() * sizeof(LodEntry_MM6), '\0'));
+    std::vector<size_t> plannedIndexes(_entries.size(), plan.size());
+    for (size_t i = 0; i < plan.size(); ++i)
+        if (plan[i].originalIndex < _entries.size())
+            plannedIndexes[plan[i].originalIndex] = i;
     std::vector<size_t> physicalOrder;
     for (size_t i = 0; i < _entries.size(); i++)
         if (_entries[i].size)
@@ -153,11 +167,12 @@ void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bo
     for (size_t i : physicalOrder) {
         const auto &original = _entries[i];
         appendBytes(&bytes, _archive.str().substr(cursor, original.offset - cursor));
-        auto entry = std::ranges::find(plan, i, &PlannedEntry::originalIndex);
-        if (entry != plan.end()) {
-            entry->record.dataOffset = checkedWireSize(bytes.size() - root.dataOffset);
-            appendBytes(&bytes, entry->payload.str());
-            entry->emitted = true;
+        const size_t plannedIndex = plannedIndexes[i];
+        if (plannedIndex != plan.size()) {
+            auto &entry = plan[plannedIndex];
+            entry.record.dataOffset = checkedWireSize(bytes.size() - root.dataOffset);
+            appendBytes(&bytes, entry.payload.str());
+            entry.emitted = true;
         }
         cursor = original.offset + original.size;
     }
@@ -242,8 +257,8 @@ void serialize(const MM8SaveEnvelope &src, Blob *dst) {
     *dst = Blob::share(src._archive);
 }
 
-void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst) {
-    validateOutputCount(files.size());
+void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst, MM8SaveOutputPolicy policy) {
+    validateOutputCount(files.size(), policy);
     std::vector<const MM8SaveEnvelopeFile *> ordered;
     std::unordered_set<std::string> names;
     size_t rootSize = files.size() * sizeof(LodEntry_MM6);

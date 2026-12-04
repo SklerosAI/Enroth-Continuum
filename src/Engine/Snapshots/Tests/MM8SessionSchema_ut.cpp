@@ -1,5 +1,6 @@
 #include <string>
 #include <array>
+#include <vector>
 
 #include "Testing/Unit/UnitTest.h"
 #include "Engine/Snapshots/MM8SessionSchema.h"
@@ -17,7 +18,7 @@ UNIT_TEST(MM8SessionSchema, RequiredForkOwnerDeclarationHasExplicitVersionTitleA
     EXPECT_THROW(requireMM8SessionSchema(bytes, GameTitle::MM6), Exception);
     for (size_t offset : {size_t(0), size_t(4), size_t(8), size_t(12), size_t(15)}) {
         std::string invalid(bytes.str());
-        invalid[offset] ^= offset == 12 ? 32 : 2;
+        invalid[offset] ^= offset == 12 ? 64 : 2;
         EXPECT_THROW(requireMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
     }
     EXPECT_THROW(requireMM8SessionSchema(Blob::view(bytes.str().substr(0, 15)), GameTitle::MM8), Exception);
@@ -119,4 +120,49 @@ UNIT_TEST(MM8SessionSchema, AppearanceStateAndItsRequiredCapabilityMustAppearTog
     EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
     const auto all = readMM8SessionSchema(makeMM8SessionSchema(GameTitle::MM8, true, true, true, true), GameTitle::MM8);
     EXPECT_TRUE(all.requiresAppearances && all.requiresClassForms && all.requiresExtendedRoster && all.requiresSpriteCarrier);
+}
+
+UNIT_TEST(MM8SessionSchema, LargeEnvelopeCapabilityIsExplicitAndOlderDeclarationsStayUnchanged) {
+    const auto ordinary = makeMM8SessionSchema(GameTitle::MM8);
+    EXPECT_EQ(static_cast<unsigned char>(ordinary.str()[12]), 1);
+    EXPECT_FALSE(readMM8SessionSchema(ordinary, GameTitle::MM8).requiresLargeEnvelope);
+    const auto large = makeMM8SessionSchema(GameTitle::MM8, false, false, false, false, true);
+    EXPECT_EQ(static_cast<unsigned char>(large.str()[12]), 33);
+    const auto features = readMM8SessionSchema(large, GameTitle::MM8);
+    EXPECT_TRUE(features.requiresFork);
+    EXPECT_TRUE(features.requiresLargeEnvelope);
+    EXPECT_FALSE(features.requiresExtendedRoster || features.requiresSpriteCarrier || features.requiresClassForms || features.requiresAppearances);
+    std::string unknown(large.str());
+    unknown[12] = 65; // Fork plus the next, still-unknown required capability.
+    EXPECT_THROW(readMM8SessionSchema(Blob::view(unknown), GameTitle::MM8), Exception);
+}
+
+static MM8SaveEnvelope schemaPacketWithEntryCount(size_t count, bool fork, bool schema, bool largeCapability) {
+    const auto base = schemaPacket();
+    std::vector<MM8SaveEnvelopeFile> files;
+    for (const auto &entry : base.entries())
+        files.push_back({entry.name, base.read(entry.name)});
+    if (fork)
+        files.push_back({"ec8fork.bin", Blob::fromString("fork payload has separate semantic validation")});
+    if (schema)
+        files.push_back({"ec8session.bin", makeMM8SessionSchema(GameTitle::MM8, false, false, false, false, largeCapability)});
+    while (files.size() < count)
+        files.push_back({"x" + std::to_string(files.size()) + ".bin", Blob::fromString("opaque")});
+    MM8SaveEnvelope result;
+    buildMM8SaveEnvelope(files, &result, MM8SaveOutputPolicy::PORT_SESSION);
+    return result;
+}
+
+UNIT_TEST(MM8SessionSchema, LargeEnvelopeCountAndRequiredCapabilityMustAppearTogetherBeforeAdmission) {
+    const auto nativeLimit = schemaPacketWithEntryCount(300, true, true, false);
+    EXPECT_EQ(nativeLimit.entries().size(), 300);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(nativeLimit).requiresLargeEnvelope);
+    const auto large = schemaPacketWithEntryCount(301, true, true, true);
+    EXPECT_EQ(large.entries().size(), 301);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(large).requiresLargeEnvelope);
+    EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, true, true, false)), Exception);
+    EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(300, true, true, true)), Exception);
+    EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, false, false, false)), Exception);
+    EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, true, false, false)), Exception);
+    EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, false, true, true)), Exception);
 }

@@ -551,3 +551,108 @@ UNIT_TEST(MM8SaveEnvelope, RemovingOriginalPayloadsRetainsAdjacentGapsAndUnselec
     }
     EXPECT_EQ(envelope.entries().size(), 7);
 }
+
+UNIT_TEST(MM8SaveEnvelope, FullBeaconAndMapLedgerRequiresExplicitPortPolicyForWritesAndMutations) {
+    // Envelope-only fixture: ten metadata owners including unknown.bin,61opaque deltas and250preview payloads.
+    auto files = completeFiles(); // Seven fixed owners,unknown.bin andout01.ddm.
+    files.push_back({"owner-a.bin", Blob::fromString("declared metadata A")});
+    files.push_back({"owner-b.bin", Blob::fromString("declared metadata B")});
+    for (int map = 0; map < 60; ++map)
+        files.push_back({"delta" + std::to_string(map) + ".ddm", Blob()});
+    for (int roster = 0; roster < 50; ++roster) {
+        for (int slot = 0; slot < 5; ++slot) {
+            const std::string name = "lloyd" + std::string(roster < 10 ? "0" : "") +
+                                     std::to_string(roster) + std::to_string(slot) + ".pcx";
+            files.push_back({name, Blob::fromString("opaque preview " + std::to_string(5 * roster + slot))});
+        }
+    }
+    ASSERT_EQ(files.size(), 321);
+    MM8SaveEnvelope envelope;
+    deserialize(syntheticNativeEnvelope(), &envelope);
+    const Blob nativeBefore = envelopeBytes(envelope);
+    EXPECT_THROW(buildMM8SaveEnvelope(files, &envelope), Exception);
+    EXPECT_EQ(envelopeBytes(envelope).str(), nativeBefore.str());
+    buildMM8SaveEnvelope(files, &envelope, MM8SaveOutputPolicy::PORT_SESSION);
+    ASSERT_EQ(envelope.entries().size(), 321);
+    const Blob portBytes = envelopeBytes(envelope);
+    const auto root = readUnaligned<LodEntry_MM6>(static_cast<const char *>(portBytes.data()) + sizeof(LodHeader_MM6));
+    EXPECT_EQ(root.numItems, 321);
+    MM8SaveEnvelope decoded;
+    deserialize(portBytes, &decoded);
+    EXPECT_EQ(envelopeBytes(decoded).str(), portBytes.str());
+    for (const auto &file : files) {
+        SCOPED_TRACE(file.name);
+        EXPECT_EQ(decoded.read(file.name).str(), file.bytes.str());
+    }
+
+    // Reading or explicitly building a larger envelope does not silently change default mutation policy.
+    const std::string grownUnknown = std::string("opaque\0payload", 14) + std::string(257, 'P');
+    EXPECT_THROW(decoded.replace("unknown.bin", Blob::fromString(grownUnknown)), Exception);
+    EXPECT_EQ(envelopeBytes(decoded).str(), portBytes.str());
+    decoded.replace("unknown.bin", Blob::fromString(grownUnknown), MM8SaveOutputPolicy::PORT_SESSION);
+    EXPECT_EQ(decoded.read("unknown.bin").str(), grownUnknown);
+    EXPECT_EQ(decoded.entries().size(), 321);
+    for (int owner = 0; owner < 4; ++owner)
+        decoded.upsert("extra" + std::to_string(owner) + ".bin", Blob(), MM8SaveOutputPolicy::PORT_SESSION);
+    ASSERT_EQ(decoded.entries().size(), 325);
+    const Blob grown = envelopeBytes(decoded);
+    MM8SaveEnvelope roundTrip;
+    deserialize(grown, &roundTrip);
+    EXPECT_EQ(envelopeBytes(roundTrip).str(), grown.str());
+    for (const auto &file : files) {
+        SCOPED_TRACE(file.name);
+        const std::string_view expected = file.name == "unknown.bin" ? std::string_view(grownUnknown) : file.bytes.str();
+        EXPECT_EQ(roundTrip.read(file.name).str(), expected);
+    }
+    EXPECT_THROW(roundTrip.upsert("native.bin", Blob()), Exception);
+    EXPECT_EQ(envelopeBytes(roundTrip).str(), grown.str());
+    EXPECT_THROW(roundTrip.removeOwnedOptional("extra3.bin"), Exception);
+    EXPECT_EQ(envelopeBytes(roundTrip).str(), grown.str());
+    roundTrip.removeOwnedOptional("extra3.bin", MM8SaveOutputPolicy::PORT_SESSION);
+    EXPECT_EQ(roundTrip.entries().size(), 324);
+    EXPECT_EQ(roundTrip.read("unknown.bin").str(), grownUnknown);
+}
+
+UNIT_TEST(MM8SaveEnvelope, ExplicitPortPolicyAcceptsTheWireCountMaximumAndRejectsOverflowAtomically) {
+    auto files = completeFiles();
+    files.reserve(65536);
+    while (files.size() < 65535)
+        files.push_back({"x" + std::to_string(files.size()), Blob::fromString("x")});
+    MM8SaveEnvelope envelope;
+    buildMM8SaveEnvelope(files, &envelope, MM8SaveOutputPolicy::PORT_SESSION);
+    ASSERT_EQ(envelope.entries().size(), 65535);
+    const Blob maximum = envelopeBytes(envelope);
+    const auto root = readUnaligned<LodEntry_MM6>(static_cast<const char *>(maximum.data()) + sizeof(LodHeader_MM6));
+    EXPECT_EQ(root.numItems, 65535); // Native directory count is exactly an unsigned16word.
+    MM8SaveEnvelope decoded;
+    deserialize(maximum, &decoded);
+    EXPECT_EQ(decoded.entries().size(), 65535);
+    EXPECT_EQ(envelopeBytes(decoded).str(), maximum.str());
+    decoded.replace("unknown.bin", Blob::fromString("port payload may grow at the entry-count boundary"), MM8SaveOutputPolicy::PORT_SESSION);
+    ASSERT_EQ(decoded.entries().size(), 65535);
+    const Blob beforeOverflow = envelopeBytes(decoded);
+    EXPECT_THROW(decoded.upsert("overflow.bin", Blob(), MM8SaveOutputPolicy::PORT_SESSION), Exception);
+    EXPECT_EQ(decoded.entries().size(), 65535);
+    EXPECT_EQ(envelopeBytes(decoded).str(), beforeOverflow.str());
+    files.push_back({"overflow.bin", Blob()});
+    ASSERT_EQ(files.size(), 65536);
+    EXPECT_THROW(buildMM8SaveEnvelope(files, &decoded, MM8SaveOutputPolicy::PORT_SESSION), Exception);
+    EXPECT_EQ(decoded.entries().size(), 65535);
+    EXPECT_EQ(envelopeBytes(decoded).str(), beforeOverflow.str());
+}
+
+UNIT_TEST(MM8SaveEnvelope, UnknownOutputPolicyRefusesEveryWriteWithoutChangingTheArchive) {
+    const auto invalid = static_cast<MM8SaveOutputPolicy>(-1);
+    const auto files = completeFiles();
+    MM8SaveEnvelope envelope;
+    deserialize(syntheticNativeEnvelope(), &envelope);
+    const Blob before = envelopeBytes(envelope);
+    EXPECT_THROW(buildMM8SaveEnvelope(files, &envelope, invalid), Exception);
+    EXPECT_EQ(envelopeBytes(envelope).str(), before.str());
+    EXPECT_THROW(envelope.replace("unknown.bin", Blob::fromString("changed"), invalid), Exception);
+    EXPECT_EQ(envelopeBytes(envelope).str(), before.str());
+    EXPECT_THROW(envelope.upsert("extra.bin", Blob(), invalid), Exception);
+    EXPECT_EQ(envelopeBytes(envelope).str(), before.str());
+    EXPECT_THROW(envelope.removeOwnedOptional("unknown.bin", invalid), Exception);
+    EXPECT_EQ(envelopeBytes(envelope).str(), before.str());
+}

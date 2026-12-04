@@ -21,6 +21,9 @@ struct MM8SaveEnvelopeFile {
     Blob bytes;
 };
 
+/** Native readers have a 300-entry buffer. Port sessions explicitly opt into the uint16 directory domain. */
+enum class MM8SaveOutputPolicy { NATIVE_COMPATIBLE, PORT_SESSION };
+
 /**
  * Lossless inspection and rewriting of an MM8-shaped native save envelope. Keeps all original bytes,
  * including opaque party/schedule payloads, unknown entries, ordering, padding and reserved metadata.
@@ -32,20 +35,20 @@ class MM8SaveEnvelope {
     Blob read(std::string_view name) const;
 
     /** Replaces an existing payload, preserving all unrelated bytes. Required entries retain their fixed sizes. */
-    void replace(std::string_view name, Blob bytes);
+    void replace(std::string_view name, Blob bytes, MM8SaveOutputPolicy policy = MM8SaveOutputPolicy::NATIVE_COMPATIBLE);
 
     /** Replaces an existing case-insensitive owner or inserts a new, printable ASCII filename of at most 15 bytes. */
-    void upsert(std::string_view name, Blob bytes);
+    void upsert(std::string_view name, Blob bytes, MM8SaveOutputPolicy policy = MM8SaveOutputPolicy::NATIVE_COMPATIBLE);
 
     /** Caller explicitly owns this optional entry and authorizes removal. Required entries cannot be removed. */
-    void removeOwnedOptional(std::string_view name);
+    void removeOwnedOptional(std::string_view name, MM8SaveOutputPolicy policy = MM8SaveOutputPolicy::NATIVE_COMPATIBLE);
 
  private:
     friend void deserialize(const Blob &src, MM8SaveEnvelope *dst);
     friend void serialize(const MM8SaveEnvelope &src, Blob *dst);
-    friend void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst);
+    friend void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst, MM8SaveOutputPolicy policy);
     const MM8SaveEnvelopeEntry &find(std::string_view name) const;
-    void rewrite(std::string_view name, const Blob *replacement, bool allowInsertion);
+    void rewrite(std::string_view name, const Blob *replacement, bool allowInsertion, MM8SaveOutputPolicy policy);
 
     Blob _archive;
     std::vector<MM8SaveEnvelopeEntry> _entries;
@@ -65,7 +68,10 @@ void serialize(const MM8SaveEnvelope &src, Blob *dst);
 /**
  * Builds a complete native-shaped MMVII/32-byte-entry container, root "current", with sorted ASCII filenames.
  * All seven fixed owners must be supplied. Unspecified container metadata is explicitly initialized to zero by this
- * port's writer policy; no native session payload is fabricated. Output builders/mutations allow at most 300 entries,
- * while structural decode and no-op serialization retain larger imported containers losslessly. No IO or admission.
+ * port's writer policy; no native session payload is fabricated. Native-compatible output defaults to 300 entries.
+ * Explicit port-session output permits the uint16 directory bound and does not establish native-reader compatibility.
+ * The session layer owns required capability declarations and file-size limits. Structural decode and no-op
+ * serialization retain larger imported containers losslessly. No IO or admission.
  */
-void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst);
+void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst,
+                         MM8SaveOutputPolicy policy = MM8SaveOutputPolicy::NATIVE_COMPATIBLE);

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <filesystem>
@@ -22,6 +23,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/ImageLoader.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -686,7 +688,7 @@ UNIT_TEST(MM8ExtendedSession, MissingClassOrFutureRequiredCapabilitiesNeverSubst
         } else {
             std::string schema(future.read(MM8_SESSION_SCHEMA_ENTRY).str());
             if (futureLayout == 0) {
-                schema[12] |= 32;
+                schema[12] |= 64;
             } else {
                 schema[4] = 2;
                 schema.resize(futureLayout == 2 ? 12 : 4096, 'x');
@@ -947,3 +949,76 @@ UNIT_TEST(MM8ExtendedSession, OrdinaryAppearanceFilesRetainBothChoicesAndNeverDo
     EXPECT_EQ(classSessionFileBytes(backup), requiredBytes);
 }
 #endif
+
+class MM8ThresholdPreviewLoader : public ImageLoader {
+ public:
+    MM8ThresholdPreviewLoader() : ImageLoader(nullptr, "synthetic-capacity-preview") {}
+    virtual RgbaImage loadRgba() override { return RgbaImage::solid(Color(19, 67, 211), Sizei(92, 68)); }
+    virtual Sizei loadSize() override { return Sizei(92, 68); }
+};
+
+UNIT_TEST(MM8ExtendedSession, RemovingTheLastBeaconPreviewClearsTheLargeEnvelopeRequirementAtThreeHundred) {
+    ExtendedSessionFixture fixture(false);
+    const auto resources = fixture.resources();
+    const auto expiry = Time::fromHours(12);
+    LloydBeacon beacon;
+    beacon.uBeaconTime = expiry;
+    beacon._partyPos = Vec3f(1, -2, 3);
+    beacon._partyViewYaw = -42;
+    beacon._partyViewPitch = 17;
+    beacon.mapId = static_cast<MapId>(1);
+    beacon.unknown = 0xBEEF;
+    beacon.image = GraphicsImage::Create(std::make_unique<MM8ThresholdPreviewLoader>());
+    fixture.party->pCharacters.rosterAt(49).vBeacons[4] = std::move(beacon);
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    ASSERT_FALSE(readMM8SessionOwnerFeatures(packet).requiresLargeEnvelope);
+    ASSERT_GT(packet.read("lloyd494.pcx").size(), 0);
+
+    // These unknown owners are a declared envelope fixture, not fabricated maps or acquired campaign state.
+    std::vector<std::pair<std::string, std::string>> opaqueOwners;
+    while (packet.entries().size() < 301) {
+        const std::string name = "x" + std::to_string(packet.entries().size()) + ".bin";
+        const std::string bytes = std::string("opaque\0tail", 11) + name;
+        packet.upsert(name, Blob::fromString(bytes), MM8SaveOutputPolicy::PORT_SESSION);
+        opaqueOwners.emplace_back(name, bytes);
+    }
+    packet.upsert(MM8_SESSION_SCHEMA_ENTRY,
+        makeMM8SessionSchema(GameTitle::MM8, false, false, false, false, true), MM8SaveOutputPolicy::PORT_SESSION);
+    ASSERT_EQ(packet.entries().size(), 301);
+    ASSERT_TRUE(readMM8SessionOwnerFeatures(packet).requiresLargeEnvelope);
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    fixture.party = std::make_unique<Party>(loaded.party());
+    beginMM8ImportedSessionBacking(*fixture.party, loaded);
+    auto &owner = fixture.party->pCharacters.rosterAt(49);
+    ASSERT_TRUE(owner.vBeacons[4]);
+    EXPECT_EQ(owner.vBeacons[4]->image->rgba().pixels().front(), Color(19, 67, 211));
+    // Exercise the explicit production cleanup transaction without moving the fixture's Party clock.
+    owner.cleanupMM8Beacons(Time::fromTicks(expiry.ticks() + 1));
+    ASSERT_FALSE(owner.vBeacons[4]);
+    EXPECT_TRUE(std::ranges::all_of(owner.mm8BeaconBacking[4], [](std::byte value) { return value == std::byte{}; }));
+
+    const auto shrunk = captureMM8RetainedSession(fixture.source(), resources, loaded.originalPacket());
+    ASSERT_EQ(shrunk.entries().size(), 300);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(shrunk).requiresLargeEnvelope);
+    EXPECT_THROW(shrunk.read("lloyd494.pcx"), Exception);
+    for (const auto &[name, bytes] : opaqueOwners)
+        EXPECT_EQ(shrunk.read(name).str(), bytes);
+    for (const auto &entry : packet.entries()) {
+        if (entry.name == "party.bin" || entry.name == MM8_SESSION_SCHEMA_ENTRY || entry.name == "lloyd494.pcx")
+            continue;
+        EXPECT_EQ(shrunk.read(entry.name).str(), packet.read(entry.name).str());
+    }
+    // Independently clear the serialized native slot and require all remaining Party bytes to survive exactly.
+    MM8PartyRecord expectedParty(packet.read("party.bin"));
+    auto expectedOwner = expectedParty.character(49);
+    auto expectedBeacons = readMM8CharacterBeacons(expectedOwner);
+    expectedBeacons.beacons[4] = {};
+    replaceMM8CharacterBeacons(expectedBeacons, &expectedOwner);
+    expectedParty.replaceCharacter(49, expectedOwner);
+    Blob expectedPartyBytes;
+    serialize(expectedParty, &expectedPartyBytes);
+    EXPECT_EQ(shrunk.read("party.bin").str(), expectedPartyBytes.str());
+    const MM8StagedSession reloaded(Blob::fromString(packetBytes(shrunk)), resources);
+    EXPECT_FALSE(reloaded.party().pCharacters.rosterAt(49).vBeacons[4]);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(reloaded.originalPacket()).requiresLargeEnvelope);
+}

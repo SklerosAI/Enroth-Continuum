@@ -390,6 +390,34 @@ The continuing service/interface checkpoint passes 16 focused units, 58 MM8 case
 controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
 are part of this checkpoint.
 
+## Native travel books and actor behavior
+
+The `2390b1e78` source checkpoint integrates the remaining native travel and actor providers. Town Portal uses six
+decoded towns, native fountain permissions and marker positions. Actual input covers different-map arrival and
+placement on the current map. Lloyd's Beacon rejects the native Arena and uses its own Set/Recall tabs, five slot
+positions and localized close control. Six inspected hidden frames cover empty Set, empty and occupied Recall,
+locked/unlocked Town Portal and an actual Ravenshore arrival. Expiration, every retained character/slot binding,
+the held Lloyd scroll-mastery behavior and the separate same-map autosave change remain open.
+
+Native actor controls cover morale, kin retaliation, Berserk, party allies, villager families and rallies, return-time
+calming, absence of peasant fines, immobile Boulders and Dragon target preferences. Sex preferences follow current
+face rather than cached sex or voice. Rally range uses the native integer approximation with a strict boundary.
+Both corrections have independent old-code failure and corrected-code success controls. Dragon target selection
+has a deterministic candidate-count check before real combat. Wisps retain a friendly party relation while fighting
+enemies. The finite monster catalog, successful Enslave transitions and broader combat requirements remain open.
+
+The focused provider round passes four units, twenty-seven MM8, nineteen MM7 and seven MM6 controls without skips.
+Scoped style and changed-line static analysis pass. The combined provider checkpoint passes 1,973 units, 591 MM8,
+836 MM7 and 671 MM6 regular cases, plus fourteen explicitly enabled configured controls: 4,085 passing executions.
+The vanilla selections declare fifty opt-in skips; fourteen pass separately enabled, leaving thirty-six unique
+conditional cases deferred. Their next triggers are affected artifact/reroll/storage, class/promotion or equipment
+transactions, or the final configured candidate. Skips are not counted as passes.
+
+Fifteen fresh processes pass at the same source: three environmental, three ordinary-session, three guild and six
+island/dungeon defeat continuation phases. Final-candidate book/guild/travel frames match all twenty-three reviewed
+views byte-for-byte. These are bounded port-produced save and source checks. Native imports, the full campaign and
+installed/player acceptance remain open; no installed app or live profile changes are included.
+
 ## Native books and spell sources
 
 The `870a79b07` source checkpoint binds quest, autonote, history and outdoor map books to MM8's native art and

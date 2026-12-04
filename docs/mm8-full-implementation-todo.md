@@ -5,7 +5,7 @@ mods, future custom characters and Apple Silicon delivery.
 
 ## Scope and checkpoint
 
-Checkpoint: December 2, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
+Checkpoint: December 3, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word
@@ -24,7 +24,7 @@ startup, Inn admission/services and fresh-process quest continuation; `181450d15
 The native Lich correction at `5d85ff67a` adds exact Set/Add semantics, actual original initial/follow-up input,
 callback/continuation guards and fresh-process native-field durability.
 The Cleric pack checkpoint at `9428789f7` adds a second sealed custom promotion family and native item-removal
-priority. Its fresh-process journey and the corrected custom-title display pass. The final regular MM8 checkpoint
+priority. Its fresh-process journey and the corrected custom-title display pass. The earlier regular MM8 checkpoint
 is `f36ab1a61`.
 The Troll pack checkpoint at `cfc4f182c` adds a third sealed family with distinct initial/follow-up residents and
 ordinary-file continuation. A single-frame room playback repair and hidden recruit-offer capture pass at
@@ -48,6 +48,10 @@ Required recruit content now has a distinct compatibility refusal, so a missing 
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
 checkpoint. Current source and completed receipts outrank older planning statements. The installed preview remains
 unchanged.
+
+The December 3 provider checkpoint at `2390b1e78` verifies spent-decoration restoration, native books and spell
+sources, travel books and representative actor rules. It passes 4,085 regular/configured test executions and fifteen
+fresh-process phases. BOOK-02/03 close; broader travel/combat rows below remain open.
 
 Keep six verdicts separate: vanilla system coverage, port-produced save durability, original native-save
 compatibility, campaign completion, installed Mac acceptance, and requested mods/custom-character delivery. A parser,
@@ -385,8 +389,12 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 - [ ] **COMBAT-04** Exercise all occupied positions, changing party sizes and incapacitated/recovering members.
 - [ ] **COMBAT-05** Audit native monster variants, hostility, target preferences, factions and actor-to-actor behavior
   through a finite catalog.
+  Native factions, immobility and class/current-face preferences have representative controls, including a
+  deterministic Dragon candidate-count oracle before combat. The finite variant catalog audit remains open.
 - [ ] **COMBAT-06** Verify retaliation, aggression, pursuit, fleeing, Fear, Berserk, Enslave and friendly/hostile
   transitions.
+  Retaliation, Berserk, allied aggression, rallies and return-time calming have controls. Native diagonal rally
+  distance has independent old-code/corrected-code evidence. Successful Enslave transitions remain open.
 - [ ] **COMBAT-07** Verify monster primary/secondary attacks, spells, specials, summons, pets and target selection.
 - [ ] **COMBAT-08** Verify projectile lifetime, collisions, area damage, explosions and queued attacks around travel
   and reload.
@@ -446,6 +454,8 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 - [ ] **MAGIC-21** Verify summons and pet limits, ownership, hostility and persistence after membership changes.
 - [ ] **MAGIC-22** Verify healing, cures, resurrection, instant-death effects, control spells and protected targets.
 - [ ] **MAGIC-23** Verify travel magic, beacons, environmental restrictions and native failure/refund behavior.
+  Native Town Portal permissions/arrival and Lloyd Arena/Set/Recall inputs pass with six hidden views. Held Lloyd
+  scroll mastery and complete restriction/refund coverage remain open.
 - [x] **MAGIC-24** Native event cannonballs have owned launch, area impact, damage, sound and session semantics.
   The explicit selected-GOG policy replaces out-of-range lookups. Actual face input, rendering, controlled collision
   and three-process in-flight continuation pass. The player-bow damage path remains separate.
@@ -651,6 +661,8 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
 - [ ] **BOOK-04** Complete global/local map drawing, exploration state, map notes and editing persistence.
 - [ ] **BOOK-05** Verify spellbook pages, racial schools, shortcuts, selection and invalid-school handling.
 - [ ] **BOOK-06** Verify beacon previews, expiration, native map identity and all retained character/slot bindings.
+  Native Set/Recall layout and an occupied preview pass actual input and hidden views. The existing named-slot
+  control preserves native identity after compaction. Expiration, all bindings and held same-map autosave remain open.
 - [ ] **BOOK-07** Complete every Arcomage venue, deck/rule difference, entry/win/loss/reward and repeat transaction.
 - [ ] **BOOK-08** Preserve venue results, win/loss totals, championship state, rewards and claim state across fresh
   load.

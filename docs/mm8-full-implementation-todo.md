@@ -391,10 +391,12 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
   through a finite catalog.
   Native factions, immobility and class/current-face preferences have representative controls, including a
   deterministic Dragon candidate-count oracle before combat. The finite variant catalog audit remains open.
-- [ ] **COMBAT-06** Verify retaliation, aggression, pursuit, fleeing, Fear, Berserk, Enslave and friendly/hostile
+- [x] **COMBAT-06** Verify retaliation, aggression, pursuit, fleeing, Fear, Berserk, Enslave and friendly/hostile
   transitions.
-  Retaliation, Berserk, allied aggression, rallies and return-time calming have controls. Native diagonal rally
-  distance has independent old-code/corrected-code evidence. Successful Enslave transitions remain open.
+  Named actor, Fear and Berserk controls compose with five learned-Enslave cases at `aa55037c8`. Actual spellbook
+  input verifies prior-effect replacement, immunity, allied combat, two enslaved aggressors and frame-driven expiry.
+  The caster uses a declared native promoted-Cleric/GM fixture. Four positive controls fail when only buff publication
+  is withheld, then pass after byte-exact restoration. Catalog, acquisition and save requirements remain separate.
 - [ ] **COMBAT-07** Verify monster primary/secondary attacks, spells, specials, summons, pets and target selection.
 - [ ] **COMBAT-08** Verify projectile lifetime, collisions, area damage, explosions and queued attacks around travel
   and reload.

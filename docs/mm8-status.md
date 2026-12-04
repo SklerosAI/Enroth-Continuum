@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 3, 2026 books checkpoint `870a79b07`, verified requirement closure is 48 of 444 active delivery rows
-(10.8 percent). Adding the detailed GrayFace ledger gives 51 of 633 rows (8.1 percent). These denominators exclude
+At the December 3, 2026 combat checkpoint `aa55037c8`, verified requirement closure is 49 of 444 active delivery rows
+(11.0 percent). Adding the detailed GrayFace ledger gives 52 of 633 rows (8.2 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 63 of 459 rows (13.7 percent). Keep these conventions separate.
+convention includes foundations and gives 64 of 459 rows (13.9 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -390,6 +390,29 @@ The continuing service/interface checkpoint passes 16 focused units, 58 MM8 case
 controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
 are part of this checkpoint.
 
+## Enslave and combat transitions
+
+The `aa55037c8` checkpoint closes COMBAT-06's named retaliation, aggression, pursuit, fleeing, Fear, Berserk, Enslave
+and friendly/hostile transitions. Twenty-five MM8 controls refresh every actor case plus the named Fear, Berserk and
+undead-refusal neighbors. Three MM7 baseline controls pass for the shared exact-filter capture admission. The separate
+MM6 admission branch is unchanged and unreachable from that entry. No case skips.
+
+Five new cases use actual learned-spellbook and target-pixel input on a declared native promoted Cleric. Promotion
+publishes through the instance-bound class transaction, with eligible Grandmaster Mind and explicit skill/resources.
+Living targets replace prior Charm/Berserk effects, spend thirty mana, retain native faction/aggressor fields and gain
+the native Enslave metadata and presentation. An immune target retains its prior effect while still spending the
+normal resources and showing the normal cue. Enslaved actors damage an enemy and spare an ally. Two enslaved
+aggressors from different factions become mutual allies and select no hostile target through the production selector.
+A separate actor expires through ordinary simulation frames and returns to party hostility. A detached-copy boundary
+control pins strict expiration after, rather than at, the deadline without writing the playing clock.
+
+All four positive-state controls fail when only Enslave buff publication is withheld. The production source is then
+restored byte for byte and the focused round passes. Scoped style and changed-line static analysis pass. One inspected
+hidden frame shows the declared allied-pair scene. Functional assertions, not the image alone, prove allegiance.
+Native behavior needed no implementation change. Natural acquisition, the finite monster catalog, wider attack/save
+requirements, full campaign, native imports and installed acceptance remain separate. Full suites and save chains are
+deferred to the next affected integration or persisted transaction boundary.
+
 ## Native travel books and actor behavior
 
 The `2390b1e78` source checkpoint integrates the remaining native travel and actor providers. Town Portal uses six
@@ -404,7 +427,7 @@ calming, absence of peasant fines, immobile Boulders and Dragon target preferenc
 face rather than cached sex or voice. Rally range uses the native integer approximation with a strict boundary.
 Both corrections have independent old-code failure and corrected-code success controls. Dragon target selection
 has a deterministic candidate-count check before real combat. Wisps retain a friendly party relation while fighting
-enemies. The finite monster catalog, successful Enslave transitions and broader combat requirements remain open.
+enemies. The finite monster catalog and broader combat requirements remain open.
 
 The focused provider round passes four units, twenty-seven MM8, nineteen MM7 and seven MM6 controls without skips.
 Scoped style and changed-line static analysis pass. The combined provider checkpoint passes 1,973 units, 591 MM8,

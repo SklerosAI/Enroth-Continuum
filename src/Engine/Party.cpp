@@ -623,7 +623,8 @@ static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharac
         // MM8-Rel.exe rolls the enchantment as a random item of the equip type plus one, 22 for a type it doesn't know.
         const RandomItemType kind = desc.type == ITEM_TYPE_MISC ? RANDOM_ITEM_MICS : static_cast<RandomItemType>(std::to_underlying(desc.type) + 1);
         Item item;
-        pItemTable->generateItem(rosterItem.treasureLevel, kind, &item);
+        // Native 0x496BF6 requests enchantment mode before rebinding each authored roster item.
+        pItemTable->generateMM8ItemWithForcedEnchantment(rosterItem.treasureLevel, kind, &item);
         mm8::rebindGeneratedItem(&item, itemId, std::to_underlying(ITEM_IDENTIFIED));
         const bool skilled = desc.skill == SKILL_MISC || desc.skill == SKILL_CLUB || character.getSkillValue(desc.skill);
         if (!skilled || !equipMM8RosterItem(character, item)) {

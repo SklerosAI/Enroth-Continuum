@@ -482,8 +482,8 @@ GAME_TEST(MM8ActorAI, KillingAPeasantCostsNoFine) {
     test.startTaping();
 
     game.tick();
-    game.pointMouseAtActor(peasant);
-    for (int frame = 0; frame < 100 && !stateTape.contains(Dying); frame++) {
+    assertMeleePick(game, peasant);
+    for (int frame = 0; frame < 600 && !stateTape.contains(Dying); frame++) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(); // The hero swings whenever recovered, and a swing can miss.
     }

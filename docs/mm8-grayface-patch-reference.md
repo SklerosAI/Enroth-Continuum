@@ -41,6 +41,12 @@ behavior, never by patching the executable:
   leaves patched or modded files alone, behind a flag like `fix_data_files`.
 - Every fix lands with a test that reproduces the player-visible symptom.
 
+S17's common hook increments the typed-choice remainder only after a positive-total draw. MM8 uses the existing
+default-on `gameplay.fix_item_generation` control and exposes an explicit off-mode comparison. Zero-total pools
+bypass that hook. ANY-item and standard-enchantment choices remain raw in both settings, while special choice
+remains one-based. The original generation limit excludes the last loaded special definition under both settings.
+The hook does not change that limit. These contracts are separate from full item-generation acceptance.
+
 ## Executable addresses
 
 The patch hooks the 1.1 `mm8.exe` it installs. The GOG image is `MM8-Rel.exe` 1.0, a different link with no constant
@@ -71,7 +77,7 @@ treated as wrong. The rest fail, some because the compiled code differs. Hook si
 | H10 | `FireAr` and `Rock` missiles | `0x452670` | `0x453A03` |
 | S5 | area damage on paralyzed monsters | `0x436CB3` | `0x437779` |
 | S15 | New Day at month start, the `jbe` | `0x49236F` | `0x49410F`, found by hand |
-| S16 | random item roll | `0x4540CF` | `0x4554CD` |
+| S17 | typed random item roll | `0x4540CF` | `0x4554CD` |
 
 Not located: E5 (`0x40546F`), H1 (`0x446BBA`), O18 (`0x437948`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
 
@@ -118,7 +124,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S14 | Crash on a facet without vertices | crash | unchecked | |
 | S15 | New Day effects skipped at month start after "Wait until Dawn" and Esc | engine | shared | 3 AM crossing, `Engine.cpp:1349` |
 | S16 | Full outdoor brightness for a minute at 5:00 AM | interface | gated | MM6 only, `Outdoor.cpp:358` |
-| S17 | Random item generation favored the first candidate | engine | shared | roll + 1, `ItemTable.cpp:430` and `:475` |
+| S17 | Random item generation favored the first candidate | engine | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. |
 | S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | gated | MM6 only, `GUIWindow.cpp:848` |
 | S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
 | S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, `Engine.cpp:1623` |

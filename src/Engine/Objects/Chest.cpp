@@ -804,7 +804,8 @@ void GenerateMM8ItemsInChest() {
                 Item artifact = *marker;
                 if (!artifact.GenerateArtifact()) {
                     artifact.Reset();
-                    pItemTable->generateItem(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
+                    // Native 0x44EF8E requests the fourth-argument enchantment mode after artifact exhaustion.
+                    pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
                 }
                 *marker = artifact;
                 continue;

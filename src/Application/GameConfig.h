@@ -399,9 +399,10 @@ class GameConfig : public Config {
             "table in MM6.exe, where Expert Static Charge costs 2 spell points and its description says 1."};
 
         Bool FixItemGeneration = {this, "fix_item_generation", true,
-            "MM6 only. Give every candidate of a shop's or an event's random item its own chance, as the GrayFace patch does. "
-            "In vanilla, the first candidate got one chance more, even an item with no chance at that treasure level, and the last one "
-            "got one less."};
+            "MM6 and MM8 only. Correct the first-candidate bias in random item selection, as the GrayFace patch does. "
+            "MM8 applies this only to typed item requests. ANY-item and enchantment choices keep their native rules. "
+            "With this off, the first candidate gains one chance and the last loses one, including zero-weight matches. "
+            "MM8 zero-total pools keep their native first-candidate result in either setting."};
 
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
             "MM6 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, as the "

@@ -43,11 +43,11 @@ static void deliveryPartyBounty(EngineController &game, const std::function<void
             actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY;
     });
     const auto neighbours = [&](const Actor &actor) {
-        return std::ranges::count_if(eligible, [&](const Actor &other) {
-            return other.id != actor.id && (other.pos - actor.pos).length() < 2048;
+        return std::ranges::count_if(pActors, [&](const Actor &other) {
+            return other.id != actor.id && other.CanAct() && (other.pos - actor.pos).length() < 2048;
         });
     };
-    // Choose the least crowded original enemy among the lowest-level natives, without replacing or moving any actors.
+    // Count native bystanders too: a party-friendly actor can compete for the kill. Keep original actors unchanged.
     const auto weakest = std::ranges::min_element(eligible, {}, [&](const Actor &actor) {
         return std::pair(pMonsterStats->infos[actor.monsterInfo.id].level, neighbours(actor));
     });
@@ -56,11 +56,13 @@ static void deliveryPartyBounty(EngineController &game, const std::function<void
     const auto monster = weakest->monsterInfo.id;
     const auto originalInfo = weakest->monsterInfo;
     const auto originalPosition = weakest->pos;
-    ::testing::Test::RecordProperty("nearbyHostiles", neighbours(*weakest));
+    ::testing::Test::RecordProperty("nearbyActors", neighbours(*weakest));
     ::testing::Test::RecordProperty("nativeActor", actorId);
     ::testing::Test::RecordProperty("nativeTarget", std::to_underlying(monster));
     ::testing::Test::RecordProperty("nativeLevel", originalInfo.level);
     ::testing::Test::RecordProperty("nativeHP", originalInfo.hp);
+    ::testing::Test::RecordProperty("nativeExperience", originalInfo.exp);
+    ::testing::Test::RecordProperty("nativeTableExperience", pMonsterStats->infos[monster].exp);
     game.goToInventory(0);
     const auto equip = [&](ItemType type, ItemSlot slot) {
         auto entries = pParty->pCharacters[0].inventory.entries();

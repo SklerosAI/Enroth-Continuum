@@ -273,11 +273,12 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   eligibility. Independent native units and actual input cover all 49 legal stat cells, full-cost cap refusals,
   asymmetric affordability, Clear and seven exact-zero first-map allocations. Positive/negative pools and missing
   optional skills refuse completion. Two hidden point views pass. See [native point rules](mm8-data-and-rules.md).
-- [ ] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
-  family. Independent skill/grant references, all ordinary optional rows and eight completed loadouts cover the
-  seven legal starting families. The base authored Dragon Join/book witness preserves its items, skills and Fear,
-  and initial pages include racial schools. Higher authored Dragon equipment still lacks mandatory native forced
-  enchantments. The gate is reopened until that producer and its legal outcomes are verified. See
+- [x] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
+  family. Independent skill/grant references, ordinary optional input and completed loadouts cover the seven legal
+  starting families. The base authored Dragon Join/book witness preserves its items, skills and Fear. Higher
+  authored Dragon equipment now has the native mandatory enchantment domains, with New Game controls and
+  default-on fresh-process retention. Initial pages include racial schools. This closes the legal initial-owner
+  boundary, not campaign recruitment or native-save import. See
   [initial owners](mm8-data-and-rules.md#characters-and-party) and [generation](mm8-data-and-rules.md#typed-item-generation).
 - [x] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character
   identity. Native prefill, literal blank/space admission, current-draft OK, scoped cancellation/reentry and
@@ -363,10 +364,11 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [ ] **ITEM-12** Verify every weapon enchantment, artifact/relic bonus and temporary equipment effect at its actual
   consumer.
 - [ ] **ITEM-13** Verify native random pools, exclusions, gold, quantity, treasure level and RNG draw behavior.
-  Typed selection has independent native endpoint, zero-weight/empty-pool, actual creation and legacy controls.
-  The original CRT stream, complete pools/exclusions, forced-enchantment mode and native enchantment weighting
-  remain unverified. See
-  [typed generation](mm8-data-and-rules.md#typed-item-generation).
+  Typed selection has default-on GrayFace and explicit vanilla endpoint controls, including zero/empty pools.
+  ANY/standard endpoints, the generated special-enchantment limit and three forced-mode producers have bounded
+  factory/caller evidence. A default-on profile retains authored initial owners through an ordinary chest/save
+  transaction. Complete pools/exclusions, gold/quantity and original CRT stream parity remain open. See
+  [generation](mm8-data-and-rules.md#typed-item-generation).
 - [ ] **ITEM-14** Verify corpse generation, chest generation, event rewards and fixed rewards have distinct
   provenance.
 - [ ] **ITEM-15** Verify native generated-artifact flags separately from mod-owned collected uniqueness.
@@ -1301,7 +1303,9 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-S14** Close [S14](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S15** Close [S15](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S16** Close [S16](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S17** Close [S17](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S17** Close [S17](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+  The typed positive-total correction defaults on through `fix_item_generation`. Explicit off-mode and zero-total
+  hook-bypass controls preserve the native comparison route. ANY and enchantment choices are separate contracts.
 - [ ] **GF-S18** Close [S18](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S19** Close [S19](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S20** Close [S20](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.

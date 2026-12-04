@@ -407,7 +407,8 @@ void ItemTable::LoadItemSizes() {
     }
 }
 
-static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *outItem) {
+static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel, RandomItemType uTreasureType,
+                               Item *outItem, bool forceMM8Enchantment) {
     auto &items = table->items;
     auto &specialEnchantments = table->specialEnchantments;
     auto &standardEnchantments = table->standardEnchantments;
@@ -442,7 +443,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         }
 
         if (mm8Typed) {
-            outItem->itemId = mm8::selectTypedItem(possibleItems, cumulativeWeights, *grng);
+            const auto mode = engine->config->gameplay.FixItemGeneration.value()
+                ? mm8::TypedItemGenerationMode::FIXED : mm8::TypedItemGenerationMode::VANILLA;
+            outItem->itemId = mm8::selectTypedItem(possibleItems, cumulativeWeights, *grng, mode);
         } else if (weightSum) {
             int pickedWeight = grng->random(weightSum) + 1;
             auto foundWeight = std::lower_bound(cumulativeWeights.begin(), cumulativeWeights.end(), pickedWeight);
@@ -494,7 +497,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         }
 
         // Otherwise try to spawn any random item.
-        int randomWeight = grng->random(table->itemChanceSumByTreasureLevel[treasureLevel]) + 1;
+        // MM8 native 0x4555D2 compares the raw remainder against inclusive cumulative weights.
+        int randomWeight = grng->random(table->itemChanceSumByTreasureLevel[treasureLevel]) +
+            (engine->gameTitle() == GameTitle::MM8 ? 0 : 1);
         for (ItemId itemId : allSpawnableItems()) {
             weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
             if (weightSum >= randomWeight) {
@@ -524,7 +529,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         case ITEM_TYPE_SINGLE_HANDED:
         case ITEM_TYPE_TWO_HANDED:
         case ITEM_TYPE_BOW:
-            if (!specialEnchantmentChanceForWeapons[treasureLevel] || grng->random(100) >= specialEnchantmentChanceForWeapons[treasureLevel])
+            // The native forced mode preserves this chance draw and the zero-chance early return.
+            if (!specialEnchantmentChanceForWeapons[treasureLevel] ||
+                (grng->random(100) >= specialEnchantmentChanceForWeapons[treasureLevel] && !forceMM8Enchantment))
                 return;
             break;
         case ITEM_TYPE_ARMOUR:
@@ -539,15 +546,33 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
             if (!standardEnchantmentChanceForEquipment[treasureLevel])
                 return;
             int bonusChanceRoll = grng->random(100);
+            if (forceMM8Enchantment) {
+                // Native 0x455721 keeps the initial draw, then samples only the enchantment outcomes.
+                bonusChanceRoll = grng->random(standardEnchantmentChanceForEquipment[treasureLevel] +
+                                              specialEnchantmentChanceForEquipment[treasureLevel]);
+            }
             if (bonusChanceRoll < standardEnchantmentChanceForEquipment[treasureLevel]) {
-                int enchantmentChanceSumRoll = grng->random(standardEnchantmentChanceSumByItemType[outItem->type()]) + 1;
+                const bool mm8Standard = engine->gameTitle() == GameTitle::MM8;
+                // MM8 native 0x455761 keeps the raw remainder. The later special-enchantment choice adds one.
+                int enchantmentChanceSumRoll = grng->random(standardEnchantmentChanceSumByItemType[outItem->type()]) +
+                    (mm8Standard ? 0 : 1);
                 int currentEnchantmentChancesSum = 0;
-                for (Attribute attr : allEnchantableAttributes()) {
-                    if (currentEnchantmentChancesSum >= enchantmentChanceSumRoll)
-                        break;
+                if (mm8Standard) {
+                    // Native 0x455775 selects the first attribute even when the remainder and its weight are zero.
+                    for (Attribute attr : allEnchantableAttributes()) {
+                        currentEnchantmentChancesSum += standardEnchantments[attr].chanceByItemType[outItem->type()];
+                        outItem->standardEnchantment = attr;
+                        if (currentEnchantmentChancesSum >= enchantmentChanceSumRoll)
+                            break;
+                    }
+                } else {
+                    for (Attribute attr : allEnchantableAttributes()) {
+                        if (currentEnchantmentChancesSum >= enchantmentChanceSumRoll)
+                            break;
 
-                    currentEnchantmentChancesSum += standardEnchantments[attr].chanceByItemType[outItem->type()];
-                    outItem->standardEnchantment = attr;
+                        currentEnchantmentChancesSum += standardEnchantments[attr].chanceByItemType[outItem->type()];
+                        outItem->standardEnchantment = attr;
+                    }
                 }
                 assert(outItem->standardEnchantment);
 
@@ -580,6 +605,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
     cumulativeWeights.clear();
     weightSum = 0;
     for (ItemEnchantment ench : specialEnchantments.indices()) {
+        // Native 0x455E00 limits random generation to the first 71 of 72 loaded definitions.
+        if (engine->gameTitle() == GameTitle::MM8 && std::to_underlying(ench) > 71)
+            continue;
         int tr_lv = specialEnchantments[ench].enchantmentLevel;
 
         // tr_lv  0 = treasure level 3/4
@@ -606,19 +634,31 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
     outItem->specialEnchantment = possibleEnchantments[std::distance(cumulativeWeights.begin(), foundWeight)];
 }
 
-void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType treasureType, Item *outItem) {
-    assert(outItem);
-    if (!engine || engine->gameTitle() != GameTitle::MM8) {
-        generateItemFields(this, treasureLevel, treasureType, outItem);
-        return;
-    }
-    // Native generator0x4552CA zeroes36 output bytes. Stage every early-return path before one final publication.
+static void generateFinalizedMM8Item(ItemTable *table, ItemTreasureLevel treasureLevel, RandomItemType treasureType,
+                                     Item *outItem, bool forceEnchantment) {
+    // Native generator 0x4552CA zeroes 36 output bytes. Stage every early return before one final publication.
     Item staged;
-    generateItemFields(this, treasureLevel, treasureType, &staged);
+    generateItemFields(table, treasureLevel, treasureType, &staged, forceEnchantment);
     const MM8ItemFieldContext definition = mm8::liveItemDefinition(staged.itemId);
     if (staged.mm8RawRecord) // Artifact overlay already owns a seed derived from this generator's default NULL.
         staged.mm8RawRecord = captureMM8ItemFields(staged, definition);
     else
         createMM8GeneratedItem(staged, definition, &staged);
     *outItem = std::move(staged);
+}
+
+void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType treasureType, Item *outItem) {
+    assert(outItem);
+    if (!engine || engine->gameTitle() != GameTitle::MM8) {
+        generateItemFields(this, treasureLevel, treasureType, outItem, false);
+        return;
+    }
+    generateFinalizedMM8Item(this, treasureLevel, treasureType, outItem, false);
+}
+
+void ItemTable::generateMM8ItemWithForcedEnchantment(ItemTreasureLevel treasureLevel, RandomItemType treasureType, Item *outItem) {
+    assert(outItem);
+    if (!engine || engine->gameTitle() != GameTitle::MM8)
+        throw Exception("Forced MM8 item generation requires the active MM8 catalogue");
+    generateFinalizedMM8Item(this, treasureLevel, treasureType, outItem, true);
 }

@@ -5,6 +5,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "MM8ProfileTestHelpers.h"
 
 #include "Engine/MM8/MM8ItemRecord.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -25,6 +27,9 @@
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8PartyRecord.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -192,12 +197,147 @@ static void quicksave(EngineController &game) {
     ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
 }
 
+namespace forced_initial_profile {
+
+constexpr std::array<int, 4> kRosters = {8, 16, 24, 32};
+
+struct InventoryReceipt {
+    std::array<std::string, MM8CharacterRecord::nativeItemCount> items;
+    std::array<int32_t, MM8CharacterRecord::inventoryCellCount> grid;
+    std::array<int32_t, MM8CharacterRecord::equipmentLinkCount> equipment;
+    bool operator==(const InventoryReceipt &) const = default;
+};
+
+using Receipts = std::array<InventoryReceipt, kRosters.size()>;
+
+static InventoryReceipt receiptOf(const MM8CharacterRecord &record) {
+    InventoryReceipt result;
+    for (int index = 0; index < MM8CharacterRecord::nativeItemCount; ++index) {
+        const auto item = record.rawItem(index);
+        result.items[index] = std::string(reinterpret_cast<const char *>(item.bytes().data()), item.bytes().size());
+    }
+    for (int cell = 0; cell < MM8CharacterRecord::inventoryCellCount; ++cell)
+        result.grid[cell] = record.rawInventoryCell(cell);
+    for (int slot = 0; slot < MM8CharacterRecord::equipmentLinkCount; ++slot)
+        result.equipment[slot] = record.rawEquipmentLink(slot);
+    return result;
+}
+
+static Receipts rawReceipts(const MM8SaveEnvelope &packet) {
+    const MM8PartyRecord raw(packet.read("party.bin"));
+    Receipts result;
+    for (size_t index = 0; index < kRosters.size(); ++index)
+        result[index] = receiptOf(raw.character(kRosters[index]));
+    return result;
+}
+
+static Receipts liveReceipts() {
+    const auto packet = retainMM8SessionPacket(*pParty);
+    const MM8PartyRecord original = packet ? MM8PartyRecord(packet->read("party.bin")) : retainMM8NewSessionBacking(*pParty);
+    Receipts result;
+    for (size_t index = 0; index < kRosters.size(); ++index) {
+        auto character = original.character(kRosters[index]);
+        captureMM8Inventory(pParty->pCharacters.rosterAt(kRosters[index]).inventory, character, inventoryContext(), &character);
+        result[index] = receiptOf(character);
+    }
+    return result;
+}
+
+// Original ring/amulet enchantment domains.
+static bool nativeDragonGearEnchantmentAllowed(int tier, uint32_t standard, uint32_t strength, uint32_t special) {
+    std::array<uint32_t, 2> range;
+    if (tier == 2) {
+        range = {1, 5};
+    } else if (tier == 3) {
+        range = {3, 8};
+    } else if (tier == 5) {
+        range = {10, 17};
+    } else {
+        return false;
+    }
+    if (standard != 0) {
+        const bool allowed = (standard >= 1 && standard <= 17) || (standard >= 19 && standard <= 21);
+        return allowed && special == 0 && strength >= range[0] && strength <= range[1];
+    }
+    if (strength != 0 || special == 0 || tier == 2)
+        return false;
+    // Native generated IDs stop at71, although the catalogue still loads72 definitions.
+    static constexpr std::array<uint32_t, 11> tier3 = {1, 22, 36, 37, 38, 42, 45, 56, 57, 58, 62};
+    static constexpr std::array<uint32_t, 34> tier5 = {
+        1, 2, 18, 19, 20, 21, 22, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36,
+        37, 38, 42, 43, 44, 47, 48, 49, 51, 52, 53, 54, 55, 58, 66, 71
+    };
+    if (tier == 3)
+        return std::ranges::find(tier3, special) != tier3.end();
+    return std::ranges::find(tier5, special) != tier5.end();
+}
+
+static void expectNativeDomains(const Party &party) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value()); // The durable gate uses the player default.
+    ASSERT_EQ(party.pCharacters.rosterSize(), 50u);
+    // Original roster item multisets include intentional duplicates.
+    constexpr std::array<std::array<int, 10>, 4> expectedIds = {{{138, 139, 140, 148, 180, 181, 182, 225, 226, 229},
+        {138, 139, 140, 148, 180, 181, 182, 225, 226, 229},
+        {142, 142, 143, 148, 231, 234, 258, 259, 260, 261},
+        {138, 139, 140, 148, 248, 249, 252, 253, 263, 271}}};
+    int mandatory = 0;
+    for (size_t index = 0; index < kRosters.size(); ++index) {
+        const int roster = kRosters[index];
+        SCOPED_TRACE(roster);
+        const auto &body = party.pCharacters.rosterAt(roster);
+        const auto &binding = party.pCharacters.mm8BindingForRoster(roster);
+        EXPECT_EQ(binding.instanceId, fmt::format("mm8:roster-{}", roster));
+        EXPECT_EQ(binding.definitionId, binding.instanceId);
+        EXPECT_EQ(binding.definitionVersion, 1u);
+        EXPECT_EQ(mm8::characterClassIdentity(body), (mm8::ClassFormIdentity{index < 2 ? 14 : 15, std::nullopt}));
+        EXPECT_FALSE(body.mm8Appearance);
+        EXPECT_EQ(body.mm8RosterReceiptBit, 400 + roster);
+        EXPECT_EQ(body.mm8SpellbookPage, 11);
+        std::vector<int> ids;
+        int equipment = 0;
+        for (const auto entry : body.inventory.entries()) {
+            const int id = std::to_underlying(entry->itemId);
+            ids.push_back(id);
+            ASSERT_TRUE(entry->mm8RawRecord);
+            EXPECT_TRUE(entry->IsIdentified());
+            EXPECT_FALSE(entry->mm6RawRecord);
+            const auto raw = captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId));
+            EXPECT_EQ(raw.rawDword(MM8ItemDword::NUMBER), static_cast<uint32_t>(id));
+            if (id < 137 || id > 151)
+                continue;
+            ++equipment;
+            const auto standard = raw.rawDword(MM8ItemDword::ENCHANTMENT);
+            const auto strength = raw.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH);
+            const auto special = raw.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT);
+            if (roster == 8) {
+                EXPECT_EQ(standard, 0u); // Native TL1zero-Standard gate remains plain even in forced mode.
+                EXPECT_EQ(strength, 0u);
+                EXPECT_EQ(special, 0u);
+            } else {
+                EXPECT_NE(standard != 0, special != 0); // Exactly one native enchantment branch.
+                const int tier = roster == 16 ? 2 : roster == 24 ? 3 : 5;
+                EXPECT_TRUE(nativeDragonGearEnchantmentAllowed(tier, standard, strength, special))
+                    << fmt::format("item={} tier={} standard={} strength={} special={}", id, tier, standard, strength, special);
+                mandatory += (standard != 0) != (special != 0);
+            }
+        }
+        std::ranges::sort(ids);
+        EXPECT_EQ(ids, std::vector<int>(expectedIds[index].begin(), expectedIds[index].end()));
+        EXPECT_EQ(equipment, 4);
+    }
+    EXPECT_EQ(mandatory, 12);
+}
+
+} // namespace forced_initial_profile
+
 GAME_TEST(MM8ChestProfile, DISABLED_WriteProfile) {
     // A sprung trap and an item taken from the temple chest must reach an ordinary Save menu save as the chest's
     // untrapped flags, every native item record and grid word, and the exact item in the hero's pack.
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
     enterAbandonedTemple(game);
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(*pParty));
+    const auto originalDragons = forced_initial_profile::liveReceipts();
     pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_NOVICE)); // Below twice the lock.
     EXPECT_EQ(liveTempleChest().flags, std::to_underlying(CHEST_TRAPPED)); // Shipped trapped and not yet laid out.
     auto windowTape = tapes.custom([] { return chestWindow(); });
@@ -233,6 +373,9 @@ GAME_TEST(MM8ChestProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(packSignatures(*pParty), expectedPack);
     saveClassProfile(game, true);
     const auto saved = savedSession("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(saved->party()));
+    EXPECT_EQ(forced_initial_profile::rawReceipts(saved->originalPacket()), originalDragons);
+    EXPECT_EQ(forced_initial_profile::liveReceipts(), originalDragons);
     const Chest_MM7 savedChest = savedTempleChest(*saved);
     EXPECT_EQ(receiptOf(savedChest), expectedChest);
     EXPECT_EQ(chestSignatures(savedChest), expectedItems);
@@ -247,6 +390,8 @@ GAME_TEST(MM8ChestProfile, DISABLED_ContinueProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto session = savedSession("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(session->party()));
+    const auto originalDragons = forced_initial_profile::rawReceipts(session->originalPacket());
     const Chest_MM7 savedChest = savedTempleChest(*session);
     const std::vector<std::string> savedPack = packSignatures(session->party());
     EXPECT_EQ(savedChest.flags, std::to_underlying(CHEST_ITEMS_PLACED));
@@ -255,6 +400,8 @@ GAME_TEST(MM8ChestProfile, DISABLED_ContinueProfile) {
     const auto expectedItems = withoutSignature(chestSignatures(savedChest), taken);
     const std::vector<std::string> expectedPack = withTaken(savedPack, savedChest, taken);
     loadClassProfile(game, "save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(*pParty));
+    EXPECT_EQ(forced_initial_profile::liveReceipts(), originalDragons);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
     EXPECT_EQ(receiptOf(liveTempleChest()), receiptOf(savedChest));
     EXPECT_EQ(chestSignatures(vChests[kTempleChest]), chestSignatures(savedChest));
@@ -278,6 +425,9 @@ GAME_TEST(MM8ChestProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(packSignatures(*pParty), expectedPack);
     quicksave(game);
     const auto quick = savedSession("quicksave0.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(quick->party()));
+    EXPECT_EQ(forced_initial_profile::rawReceipts(quick->originalPacket()), originalDragons);
+    EXPECT_EQ(forced_initial_profile::liveReceipts(), originalDragons);
     const Chest_MM7 quickChest = savedTempleChest(*quick);
     EXPECT_EQ(receiptOf(quickChest), expectedChest);
     EXPECT_EQ(chestSignatures(quickChest), expectedItems);
@@ -291,17 +441,23 @@ GAME_TEST(MM8ChestProfile, DISABLED_VerifyRetainedProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     const auto first = savedSession("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(first->party()));
+    const auto originalDragons = forced_initial_profile::rawReceipts(first->originalPacket());
     const Chest_MM7 firstChest = savedTempleChest(*first);
     const int taken = firstPackableIndex(firstChest);
     const ChestReceipt expectedChest = withoutItem(firstChest, taken);
     const auto expectedItems = withoutSignature(chestSignatures(firstChest), taken);
     const std::vector<std::string> expectedPack = withTaken(packSignatures(first->party()), firstChest, taken);
     const auto retained = savedSession("quicksave0.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(retained->party()));
+    EXPECT_EQ(forced_initial_profile::rawReceipts(retained->originalPacket()), originalDragons);
     const Chest_MM7 retainedChest = savedTempleChest(*retained);
     EXPECT_EQ(receiptOf(retainedChest), expectedChest);
     EXPECT_EQ(chestSignatures(retainedChest), expectedItems);
     EXPECT_EQ(packSignatures(retained->party()), expectedPack);
     loadClassProfile(game, "quicksave0.mm8");
+    ASSERT_NO_FATAL_FAILURE(forced_initial_profile::expectNativeDomains(*pParty));
+    EXPECT_EQ(forced_initial_profile::liveReceipts(), originalDragons);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
     EXPECT_EQ(receiptOf(liveTempleChest()), expectedChest);
     EXPECT_EQ(chestSignatures(vChests[kTempleChest]), expectedItems);

@@ -11,24 +11,30 @@
 
 namespace mm8 {
 
+enum class TypedItemGenerationMode {
+    VANILLA,
+    FIXED
+};
+
 /**
- * Selects the first cumulative weight at or above the raw bounded draw, as in MM8's typed generator at
- * 0x45545D..0x45551E. Zero-weight matches remain candidates. A zero total selects the first candidate without
- * drawing, and an empty pool falls back to native item 1.
+ * Selects MM8's typed item candidate, using either the original raw remainder or GrayFace's one-based choice.
+ * The GrayFace hook at 1.1 address 0x4540CF adds one only after a positive-total draw. A zero total selects the
+ * first matching candidate without drawing in both modes, and an empty pool falls back to native item 1.
  *
  * @param candidates                    Matching native item IDs in ascending order.
  * @param cumulativeWeights             Nondecreasing cumulative weights, one per candidate.
  * @param random                        Source of the single choice draw when the total is positive.
+ * @param mode                          Original first-candidate bias or the GrayFace correction.
  * @return                              Selected native item ID.
  */
 inline ItemId selectTypedItem(std::span<const ItemId> candidates, std::span<const int> cumulativeWeights,
-                             RandomEngine &random) {
+                             RandomEngine &random, TypedItemGenerationMode mode) {
     assert(candidates.size() == cumulativeWeights.size());
     if (candidates.empty())
         return static_cast<ItemId>(1);
     const int total = cumulativeWeights.back();
     assert(total >= 0);
-    const int raw = total ? random.random(total) : 0;
+    const int raw = total ? random.random(total) + (mode == TypedItemGenerationMode::FIXED ? 1 : 0) : 0;
     const auto selected = std::lower_bound(cumulativeWeights.begin(), cumulativeWeights.end(), raw);
     assert(selected != cumulativeWeights.end());
     return candidates[static_cast<size_t>(selected - cumulativeWeights.begin())];

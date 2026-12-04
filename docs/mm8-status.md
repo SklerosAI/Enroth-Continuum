@@ -4,16 +4,97 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 4, 2026 typed-generation checkpoint, verified requirement closure is 54 of 444 active delivery rows
-(12.2 percent). Adding the detailed GrayFace ledger gives 57 of 633 rows (9.0 percent). These denominators exclude
-fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 69 of 459 rows (15.0 percent). Keep these conventions separate.
+At the December 4, 2026 item-generation checkpoint, verified requirement closure is 55 of 444 active delivery rows
+(12.4 percent). Detailed GrayFace closure is 4 of 189 rows. Together they give 59 of 633 rows (9.3 percent).
+These denominators exclude fifteen separately checked foundation rows and eleven explicitly deferred future rows.
+The former main-checklist convention includes foundations and gives 70 of 459 rows (15.3 percent).
+Keep these conventions separate.
 
-Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
-judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
-It is not measured CPU time or verified requirement coverage. Native imports, full campaign routes, required mod
-combinations and installed Mac acceptance remain substantial open work. Ready provider source earns no verified
-acceptance until its applicable checks pass.
+Source implementation has a separate **coded-system breadth** measure: about **70 percent overall** and
+**80 percent for the core/platform inventory**. The fixed inventory below has 58 named systems: 32 implemented
+baselines, 20 partial implementations and six absent MM8 features. Equal system weights of 1, 0.5 and 0 give
+42 of 58 system equivalents, or roughly 72 percent. This is a planning index of implementation breadth, not a
+measurement of code volume, native correctness, remaining effort or time to completion.
+
+An **I** system has a production implementation for its named baseline. It may still have native edge cases,
+content audits and acceptance work open. A **P** system has substantial code with known missing or held scope.
+An **A** system has no delivered MM8 implementation, is deliberately refused or remains sibling-title-only.
+Generic supporting code alone does not make an absent MM8 feature implemented. These states do not close
+verification rows. Required campaign routes, native imports, mod combinations and installed Mac acceptance
+remain separate gates.
+
+Partial credit is an explicit estimate. Giving P systems one-quarter to three-quarters credit produces an overall
+index of about 64–81 percent. The core/platform subtotal uses SYS-01 through SYS-50, including generic custom-content
+platforms and GrayFace work: 31 I, 18 P and one A yield 40 of 50 equivalents. This is not a strictly vanilla-only
+subtotal. The remaining eight systems cover required mod packages and current launcher delivery. Unequal system size prevents either index from estimating remaining engineering work.
+
+Integrated provider work, including the former Claude lanes, is counted once in the relevant systems. Private
+ready patches receive no extra credit over integrated code. Test, capture and documentation progress alone does
+not change this index. Keep the inventory and weights fixed when comparing milestones, and record the source
+reason for each state change. Split or merge systems only with an explicit denominator revision.
+
+### Fixed coded-system inventory
+
+| ID | Named production system and source owner | State |
+| --- | --- | --- |
+| SYS-01 | [LOD archive/container reading](../src/Library/Lod/LodReader.cpp) | I |
+| SYS-02 | [Complete resource/catalog translation](../src/Engine/MM8/MM8SessionResources.cpp) | P |
+| SYS-03 | [Title/profile startup isolation](../src/Engine/MM8/MM8SessionProfile.cpp) | I |
+| SYS-04 | [Creation and native starting choices](../src/GUI/UI/MM8PartyCreation.cpp) | I |
+| SYS-05 | [Creation name editor](../src/GUI/UI/MM8PartyCreation.cpp) | I |
+| SYS-06 | [Growth/derived stats/mastery ceilings](../src/Engine/MM8/MM8ClassRules.cpp) | P |
+| SYS-07 | [Promotion transaction engine](../src/Engine/MM8/MM8CharacterClass.cpp) | I |
+| SYS-08 | [Authored promotion/content routes](../src/Engine/MM8/MM8PromotionBindings.cpp) | P |
+| SYS-09 | [Retained roster/membership ownership](../src/Engine/MM8/MM8RosterActions.cpp) | I |
+| SYS-10 | [Authored recruitment offers/routes](../src/Engine/MM8/MM8RecruitCatalog.cpp) | P |
+| SYS-11 | [Adventurers Inn hire/dismiss/inspection](../src/GUI/UI/Houses/MM8AdventurersInn.cpp) | I |
+| SYS-12 | [Inventory/cursor/equipment transactions](../src/Engine/Objects/Inventory.cpp) | I |
+| SYS-13 | [Native item-record projection](../src/Engine/MM8/MM8ItemRecord.cpp) | I |
+| SYS-14 | [Paperdoll/body/equipment fitting](../src/Engine/MM8/MM8AppearanceRaster.cpp) | I |
+| SYS-15 | [Consumables and special item uses](../src/Engine/MM8/MM8ItemUse.h) | P |
+| SYS-16 | [Random loot pools/quantities/levels](../src/Engine/Tables/ItemTable.cpp) | P |
+| SYS-17 | [Native generated-artifact ledger](../src/Engine/Objects/Item.cpp) | I |
+| SYS-18 | [Combat math/damage/effect consumers](../src/Engine/MM8/MM8CombatRules.cpp) | P |
+| SYS-19 | [Actor AI/factions/target selection](../src/Engine/Objects/Actor.cpp) | P |
+| SYS-20 | [Conditions and party defeat](../src/Engine/MM8/MM8PartyDeath.cpp) | I |
+| SYS-21 | [Learned spell effect catalog](../src/Engine/Spells/CastSpellInfo.cpp) | P |
+| SYS-22 | [Racial abilities and eligibility](../src/Engine/MM8/MM8SpellRules.h) | P |
+| SYS-23 | [Scroll/wand/book spell sources](../src/Engine/Spells/CastSpellInfo.cpp) | P |
+| SYS-24 | [Spellbook pages/selection/quick keys](../src/GUI/UI/MM8Spellbook.cpp) | I |
+| SYS-25 | [Lloyd/Town Portal ownership and UI](../src/GUI/UI/UIBooks.cpp) | I |
+| SYS-26 | [Map geometry/physics/environment hazards](../src/Engine/Engine.cpp) | P |
+| SYS-27 | [Dungeon/border/transport travel](../src/Engine/MM8/MM8TransitionRules.cpp) | I |
+| SYS-28 | [Rest/wait/food/interruption](../src/GUI/UI/UIRest.cpp) | I |
+| SYS-29 | [EVT instructions/variable semantics](../src/Engine/Evt/EvtInterpreter.cpp) | P |
+| SYS-30 | [Date/timers/world continuation](../src/Engine/MM8/MM8DateRuntime.cpp) | P |
+| SYS-31 | [Environmental interactive props](../src/Engine/MM8/MM8HazardRules.h) | I |
+| SYS-32 | [NPC dialogue/topic context](../src/GUI/UI/NPCTopics.cpp) | I |
+| SYS-33 | [Shop purchase/sale/repair/stock](../src/Engine/MM8/MM8ShopRules.h) | I |
+| SYS-34 | [Magic guild purchase/stock](../src/Engine/MM8/MM8ServiceRules.cpp) | I |
+| SYS-35 | [Level/mastery training](../src/Engine/MM8/MM8MasteryTraining.cpp) | I |
+| SYS-36 | [Bank and temple services](../src/Engine/MM8/MM8ServiceRules.cpp) | I |
+| SYS-37 | [Bounty and Arena services](../src/Engine/MM8/MM8Bounty.cpp) | I |
+| SYS-38 | [Quest/autonote/history/map books](../src/GUI/UI/UIBooks.cpp) | I |
+| SYS-39 | [Native Arcomage match/progress/reward](../src/Engine/MM8/MM8ArcomageRules.h) | I |
+| SYS-40 | [Whole-session native snapshot composition](../src/Engine/MM8/MM8SessionPersistence.cpp) | I |
+| SYS-41 | [Ordinary save/load/quick/autosave transactions](../src/Engine/MM8/MM8SessionFile.cpp) | I |
+| SYS-42 | [Arbitrary original-save import compatibility](../src/Engine/MM8/MM8SessionRestore.cpp) | P |
+| SYS-43 | [Profile recovery/refusal/staging](../src/Engine/MM8/MM8SessionFile.cpp) | I |
+| SYS-44 | [Custom recruit definitions/extended roster](../src/Engine/MM8/MM8CustomRecruits.cpp) | I |
+| SYS-45 | [Registered classes/forms/progression](../src/Engine/MM8/MM8ClassFormManifest.cpp) | I |
+| SYS-46 | [Custom appearance/voice identity/providers](../src/Engine/MM8/MM8AppearanceManifest.cpp) | I |
+| SYS-47 | [Sound/music/movie production paths](../src/Engine/MM8/MM8HouseMovies.cpp) | P |
+| SYS-48 | [Remaining screens/render/physical input](../src/GUI/MM8HudLayout.h) | P |
+| SYS-49 | [MM8 recording/replay admission](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) | A |
+| SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
+| SYS-51 | [Enhanced Minotaur requested package](../docs/mm8-mods-and-custom-characters.md) | A |
+| SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-53 | [MM8 Fortune reroll providers](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |
+| SYS-57 | [Three Rings/Warlord reward port](../src/Engine/Mods/ArcomageArtifacts.cpp) | I |
+| SYS-58 | [Atlas/current helper packaging/diagnostics](../launcher/GameBuild.swift) | P |
 
 ## Arcomage source adapter
 
@@ -132,31 +213,34 @@ This follow-up changes two MM8 test files and passes 22 focused controls without
 and clang-tidy. The preceding shared-runtime checkpoint remains separate evidence. Initial grant coverage follows below;
 profile durability and full campaign acceptance remain open. See [native point rules](mm8-data-and-rules.md).
 
-CLASS-04 remains open. Its partial skill/loadout controls cover all eight native families through their legitimate
-owners. Independent
-references bind 312 skill cells and 39 grant rows. Actual input checks 63 optional rows and eight legal completed
-loadouts, with exact fixed items, utility multiplicities, identification, known sets, ring domains and full vitals.
-Books remain separate from directly known spells. Dragon is excluded from ordinary creation; four authored Dragon
-records are independently bound. An original NPC Join through a declared actor-binding dialogue surface preserves
-its initial body and inventory; natural dungeon access is not claimed. A reproduced
-wrong Fire page and missing Fear button are repaired in the MM8 roster initializer. C now opens the Dragon page
-without a preceding Inn inspection. Two hidden Cleric views and shared focused/full checkpoints support the gate.
-The initializer changes no save codec, schema or transaction; page/inactive-roster/fork controls cover current
-field projection. No fresh Dragon-page file continuation or saved-page migration is claimed. Native weighted
-item generation/RNG parity, arbitrary imported saves, campaign and installed-owner acceptance remain open.
-The base Dragon loadout remains valid, but higher authored Dragon equipment lacks the original forced-enchantment
-mode. Their mandatory enchantment domain still needs a producer fix and runtime controls. This reopens CLASS-04,
-rather than treating the missing mandatory field as a deferred random-weight detail.
+CLASS-04's initial skill/loadout gate covers all eight native families through their legitimate owners.
+Independent references bind the starting skills and grant rows. Actual creation checks the ordinary optional rows
+and completed loadouts, with fixed items, utility multiplicities, identification, directly known spells, ring
+domains and full vitals. Carried books remain separate from directly known spells. Dragon remains excluded from
+ordinary creation. Four authored Dragon records are independently bound, and the base Dragon's actual NPC
+Join/book witness preserves its body, identity, items, skills and known Fear.
 
-MM8 typed item generation now follows the native inclusive cumulative endpoint and retains matching zero-weight
-candidates. A real creation-OK negative reproduces the wrong boundary ring, then passes after the MM8-only fix.
-Independent factory and exact MM6/MM7 controls cover positive, zero and empty pools while ANY keeps its existing
-branch. Shared focused/full checkpoints and current hidden creation/inventory views support this bounded result.
-RNG-sensitive fixtures use actual NPC dialogue eligibility and native standing/walking wander outcomes. The
-dungeon round-trip control compares all native chest bytes without assuming a historical generated item count.
-ITEM-13 remains open for complete pools, exclusions, gold, quantity, treasure levels and native RNG/enchantment
-parity. Restored items are unchanged, and no new fresh-profile, imported-campaign or installed result is claimed.
-See [typed generation](mm8-data-and-rules.md#typed-item-generation).
+The higher authored Dragon equipment now enters the original forced-enchantment producer. New Game controls
+require all twelve affected ring and amulet owners to have native-eligible enchantments while preserving their
+fixed character fields and inventory. Exact domain checks reject plain items, unsupported attributes, ineligible
+special enchantments and invalid strength ranges. A separate default-on three-process profile retains the resulting
+initial owners and chest output through ordinary port-produced files. This re-closes CLASS-04's legal starting
+inventory boundary without claiming natural recruitment routes, native-save imports or campaign acquisition.
+
+S17 now uses the existing default-on `gameplay.fix_item_generation` control for MM8 typed positive-total choices.
+Explicit off-mode checks select the original first-candidate bias. Zero-total and empty-pool behavior is unchanged
+between settings. The ANY and standard selectors retain their raw native rules in both settings. Special selection
+remains one-based and observes the native generation limit while all definitions remain loaded.
+
+The named forced-mode API has three explicit initial producers: authored roster items, exhausted-artifact chest
+fallback and encoded SummonItem. It preserves initial chance draws, native zero-chance returns, artifact ledger
+ownership and the common item-record publication path. Controlled omissions reproduce the relevant failures before
+byte-exact restoration and fresh focused checks. Current shared integration, hidden captures and changed-file
+quality checks support the bounded result. Default-on profile evidence is not relabeled as an off-mode run.
+
+No already retained item or saved remembered page is migrated. The earlier initial racial-page correction remains
+separate from imported-save acceptance. Complete pools/exclusions, the original CRT stream, full ITEM-13,
+arbitrary native imports, campaign completion and installed-owner acceptance remain open.
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal

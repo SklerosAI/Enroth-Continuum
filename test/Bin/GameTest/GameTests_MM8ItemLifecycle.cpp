@@ -1,12 +1,24 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "Engine/Snapshots/MM8ChestSnapshot.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Objects/Chest.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/MM8/MM8Roster.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "MM8EnvironmentTestHelpers.h"
+
+#include "Application/GameConfig.h"
 
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -77,7 +89,7 @@ GAME_TEST(MM8ItemLifecycle, GeneratorFinalizesEveryEarlyReturnAndPreservesItsExa
             {3, ITEM_TYPE_WAND, RANDOM_ITEM_WAND, 2},
             {221, ITEM_TYPE_POTION, RANDOM_ITEM_POTION, 3},
             {4, ITEM_TYPE_SPELL_SCROLL, RANDOM_ITEM_SPELL_SCROLL, 1},
-            {5, ITEM_TYPE_MISC, RANDOM_ITEM_ANY, 2},
+            {1, ITEM_TYPE_MISC, RANDOM_ITEM_ANY, 2},
         }};
         for (const auto &entry : cases) {
             auto table = syntheticTable();
@@ -302,7 +314,7 @@ GAME_TEST(MM8ItemLifecycle, NativeWandMaximumWrapsButLateInvalidDefinitionAndRes
         applyMM8WorldItem(original, MM8InventoryContext({}), &current);
         random.bounds.clear();
         random.value = 0;
-        table->items[wand].type = ITEM_TYPE_INVALID;
+        table->items[static_cast<ItemId>(1)].type = ITEM_TYPE_INVALID;
         table->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1] = 1;
         EXPECT_THROW(pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &current), Exception);
         EXPECT_EQ(bytesOf(*current.mm8RawRecord), bytesOf(original));
@@ -313,7 +325,7 @@ GAME_TEST(MM8ItemLifecycle, NativeWandMaximumWrapsButLateInvalidDefinitionAndRes
         EXPECT_EQ(bytesOf(*current.mm8RawRecord), bytesOf(original));
         EXPECT_EQ(current.maxCharges, 256);
         EXPECT_EQ(random.bounds.size(), 2u);
-        table->items[wand].type = ITEM_TYPE_WAND;
+        table->items[static_cast<ItemId>(1)].type = ITEM_TYPE_MISC;
         Item unbacked;
         unbacked.itemId = wand;
         EXPECT_THROW(unbacked.postGenerate(ITEM_SOURCE_MAP), Exception);
@@ -491,7 +503,7 @@ class Random : public RandomEngine {
 };
 
 static void expectGenerated(const Item &item, int native) {
-    ASSERT_EQ(std::to_underlying(item.itemId), native);
+    EXPECT_EQ(std::to_underlying(item.itemId), native);
     ASSERT_TRUE(item.mm8RawRecord);
     EXPECT_EQ(item.mm8RawRecord->rawDword(MM8ItemDword::NUMBER), static_cast<uint32_t>(native));
     EXPECT_EQ(item.mm8RawRecord->rawByte(MM8ItemByte::MAX_CHARGES), 0);
@@ -541,6 +553,7 @@ static Created created() {
 } // namespace typed_generation_test
 
 GAME_TEST(MM8ItemLifecycle, OwnedTypedRingEndpointsReachTheRealGeneratorWithOneChoiceDraw) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value()); // Player default. Native comparison is explicit.
     game.runGameRoutine([&] {
         ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
         ASSERT_EQ(pItemTable->items[static_cast<ItemId>(137)].type, ITEM_TYPE_RING);
@@ -552,58 +565,87 @@ GAME_TEST(MM8ItemLifecycle, OwnedTypedRingEndpointsReachTheRealGeneratorWithOneC
             }
         }
         ASSERT_LE(pItemTable->standardEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_2] +
-            pItemTable->specialEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_2], 99u); // Plain99 fixture is reachable.
-        for (const auto &[draw, native] : std::array<std::pair<int, int>, 5>{{{0, 137}, {19, 137}, {20, 137}, {21, 138}, {34, 138}}}) {
-            SCOPED_TRACE(draw);
-            typed_generation_test::Random random({{35, draw}, {100, 99}});
-            ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
-            Item item;
-            item.mm8RawRecord = sourceRecord(0); // Real factory must replace every prior native seed byte.
-            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
-            ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, native));
-            EXPECT_FALSE(item.standardEnchantment);
-            EXPECT_EQ(item.specialEnchantment, ITEM_ENCHANTMENT_NULL);
-            EXPECT_EQ(random.bounds, (std::vector<int>{35, 100}));
-            EXPECT_TRUE(random.consumed());
+            pItemTable->specialEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_2], 99u);
+        const bool previous = engine->config->gameplay.FixItemGeneration.value();
+        ScopeGuard restorePolicy([&] { engine->config->gameplay.FixItemGeneration.setValue(previous); });
+        struct Policy { bool fixed; std::array<int, 35> expected; std::array<int, 2> counts; };
+        const std::array<Policy, 2> policies = {{
+            {false, {137, 137, 137, 137, 137, 137, 137, 137, 137, 137, 137, 137,
+                137, 137, 137, 137, 137, 137, 137, 137, 137, 138, 138, 138,
+                138, 138, 138, 138, 138, 138, 138, 138, 138, 138, 138}, {21, 14}},
+            {true, {137, 137, 137, 137, 137, 137, 137, 137, 137, 137, 137, 137,
+                137, 137, 137, 137, 137, 137, 137, 137, 138, 138, 138, 138,
+                138, 138, 138, 138, 138, 138, 138, 138, 138, 138, 138}, {20, 15}},
+        }};
+        for (const auto &policy : policies) {
+            SCOPED_TRACE(policy.fixed);
+            engine->config->gameplay.FixItemGeneration.setValue(policy.fixed);
+            std::array<int, 2> counts{};
+            for (int draw = 0; draw < 35; ++draw) {
+                SCOPED_TRACE(draw);
+                typed_generation_test::Random random({{35, draw}, {100, 99}});
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                Item item;
+                item.mm8RawRecord = sourceRecord(0);
+                pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+                ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, policy.expected[draw]));
+                EXPECT_FALSE(item.standardEnchantment);
+                EXPECT_EQ(item.specialEnchantment, ITEM_ENCHANTMENT_NULL);
+                EXPECT_EQ(random.bounds, (std::vector<int>{35, 100}));
+                EXPECT_TRUE(random.consumed());
+                if (item.itemId == static_cast<ItemId>(137))
+                    ++counts[0];
+                if (item.itemId == static_cast<ItemId>(138))
+                    ++counts[1];
+            }
+            EXPECT_EQ(counts, policy.counts);
         }
     });
 }
 
 GAME_TEST(MM8ItemLifecycle, DeclaredZeroWeightPoolsReachTheRealFactoryWhileAnyKeepsItsOwnSelection) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
     game.runGameRoutine([&] {
         struct Case {
             const char *label;
             std::vector<int> weights;
             std::vector<std::pair<int, int>> script;
-            int native;
+            int native, fixed;
             std::vector<int> bounds;
         };
         const std::array<Case, 6> cases = {{
-            {"leading zero", {0, 5}, {{5, 0}}, 137, {5}},
-            {"interior zero endpoint", {2, 0, 3}, {{5, 2}}, 137, {5}},
-            {"trailing zero", {5, 0}, {{5, 4}}, 137, {5}},
-            {"all zero", {0, 0}, {}, 137, {}},
-            {"empty", {}, {}, 1, {}},
-            {"single positive", {1}, {{1, 0}}, 137, {1}},
+            {"leading zero", {0, 5}, {{5, 0}}, 137, 138, {5}},
+            {"interior zero endpoint", {2, 0, 3}, {{5, 2}}, 137, 139, {5}},
+            {"trailing zero", {5, 0}, {{5, 4}}, 137, 137, {5}},
+            {"all zero", {0, 0}, {}, 137, 137, {}},
+            {"empty", {}, {}, 1, 1, {}},
+            {"single positive", {1}, {{1, 0}}, 137, 137, {1}},
         }};
-        for (const auto &entry : cases) {
-            SCOPED_TRACE(entry.label);
-            auto table = syntheticTable(); // Declared fixture, not a claim that an owned shop has this zero pool.
-            for (size_t offset = 0; offset < entry.weights.size(); ++offset) {
-                auto &candidate = table->items[static_cast<ItemId>(137 + offset)];
-                candidate.type = ITEM_TYPE_RING;
-                candidate.uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = entry.weights[offset];
+        const bool previous = engine->config->gameplay.FixItemGeneration.value();
+        ScopeGuard restorePolicy([&] { engine->config->gameplay.FixItemGeneration.setValue(previous); });
+        for (bool fixed : {false, true}) {
+            SCOPED_TRACE(fixed);
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (const auto &entry : cases) {
+                SCOPED_TRACE(entry.label);
+                auto table = syntheticTable(); // Declared pool fixture.
+                for (size_t offset = 0; offset < entry.weights.size(); ++offset) {
+                    auto &candidate = table->items[static_cast<ItemId>(137 + offset)];
+                    candidate.type = ITEM_TYPE_RING;
+                    candidate.uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = entry.weights[offset];
+                }
+                typed_generation_test::Random random(entry.script);
+                ScopedRollback tableGuard(&pItemTable, table.get());
+                ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
+                Item item;
+                item.mm8RawRecord = sourceRecord(0);
+                pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+                ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, fixed ? entry.fixed : entry.native));
+                EXPECT_EQ(random.bounds, entry.bounds);
+                EXPECT_TRUE(random.consumed());
             }
-            typed_generation_test::Random random(entry.script);
-            ScopedRollback tableGuard(&pItemTable, table.get());
-            ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
-            Item item;
-            item.mm8RawRecord = sourceRecord(0);
-            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
-            ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, entry.native));
-            EXPECT_EQ(random.bounds, entry.bounds);
-            EXPECT_TRUE(random.consumed());
         }
+        engine->config->gameplay.FixItemGeneration.setValue(previous);
         auto table = syntheticTable();
         table->items[static_cast<ItemId>(137)].type = ITEM_TYPE_RING;
         table->items[static_cast<ItemId>(137)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = 20;
@@ -615,13 +657,19 @@ GAME_TEST(MM8ItemLifecycle, DeclaredZeroWeightPoolsReachTheRealFactoryWhileAnyKe
         ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
         Item item;
         pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_ANY, &item);
-        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 138)); // ANY retains its independent+1 branch.
+        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137)); // ANY retains its separate artifact-prefix draw.
         EXPECT_EQ(random.bounds, (std::vector<int>{100, 35}));
         EXPECT_TRUE(random.consumed());
     });
 }
 
-GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeBoundaryRingToItsRetainedOwner) {
+static void createWithTypedGenerationPolicy(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                            bool fixed, int expectedRing) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    const bool previous = engine->config->gameplay.FixItemGeneration.value();
+    ScopeGuard restorePolicy([&] {
+        game.runGameRoutine([&] { engine->config->gameplay.FixItemGeneration.setValue(previous); });
+    });
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
@@ -663,6 +711,7 @@ GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeBoundaryRingToItsR
     std::unique_ptr<ScopedRollback<RandomEngine *>> randomGuard;
     ScopeGuard restoreRandom([&] { game.runGameRoutine([&] { randomGuard.reset(); }); });
     game.runGameRoutine([&] {
+        engine->config->gameplay.FixItemGeneration.setValue(fixed);
         random = std::make_unique<typed_generation_test::Random>(std::vector<std::pair<int, int>>{{35, 20}, {100, 99}}, grng);
         randomGuard = std::make_unique<ScopedRollback<RandomEngine *>>(&grng, random.get());
     });
@@ -698,12 +747,790 @@ GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeBoundaryRingToItsR
         ids.push_back(item[0]);
         EXPECT_NE(item[5] & 1u, 0u);
         if (item[0] == 137 || item[0] == 138) {
-            EXPECT_EQ(item[0], 137u); // Independent original raw20/35 boundary; old+1 would publish138.
+            EXPECT_EQ(item[0], static_cast<uint32_t>(expectedRing));
             EXPECT_EQ(item[1], 0u);
             EXPECT_EQ(item[2], 0u);
             EXPECT_EQ(item[3], 0u);
         }
     }
     std::ranges::sort(ids);
+    EXPECT_EQ(ids, (std::vector<int>{1, 31, 41, 84, expectedRing}));
+}
+
+GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeBoundaryRingToItsRetainedOwner) {
+    ASSERT_NO_FATAL_FAILURE(createWithTypedGenerationPolicy(game, test, tapes, false, 137));
+}
+
+GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheDefaultGrayFaceBoundaryRingToItsRetainedOwner) {
+    ASSERT_NO_FATAL_FAILURE(createWithTypedGenerationPolicy(game, test, tapes, true, 138));
+}
+
+GAME_TEST(MM8ItemLifecycle, OwnedAnyEndpointsKeepTheArtifactRollBeforeTheNativeRawChoice) {
+    game.runGameRoutine([&] {
+        ASSERT_EQ(pItemTable->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1], 446);
+        ASSERT_EQ(pItemTable->items[static_cast<ItemId>(1)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1], 5);
+        const std::array<std::pair<int, int>, 5> cases = {{{0, 1}, {4, 1}, {5, 1}, {6, 6}, {445, 369}}};
+        for (const auto &[raw, native] : cases) {
+            SCOPED_TRACE(raw);
+            typed_generation_test::Random random({{100, 99}, {446, raw}});
+            ScopedRollback<RandomEngine *> guard(&grng, &random);
+            Item item;
+            pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &item);
+            ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, native));
+            EXPECT_EQ(random.bounds, (std::vector<int>{100, 446}));
+            EXPECT_TRUE(random.consumed());
+        }
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, StandardEnchantmentEndpointsKeepTheFirstNativeAttributeIncludingZero) {
+    game.runGameRoutine([&] {
+        ASSERT_EQ(pItemTable->standardEnchantmentChanceSumByItemType[ITEM_TYPE_RING], 205);
+        ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_RING], 10);
+        ASSERT_EQ(pItemTable->standardEnchantments[ATTRIBUTE_INTELLIGENCE].chanceByItemType[ITEM_TYPE_RING], 10);
+        const std::array<std::pair<int, int>, 5> cases = {{{0, 1}, {9, 1}, {10, 1}, {11, 2}, {204, 21}}};
+        for (const auto &[raw, standard] : cases) {
+            SCOPED_TRACE(raw);
+            typed_generation_test::Random random({{35, 0}, {100, 0}, {205, raw}, {5, 0}});
+            ScopedRollback<RandomEngine *> guard(&grng, &random);
+            Item item;
+            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+            ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
+            const auto wire = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+            EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), static_cast<uint32_t>(standard));
+            EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH), 1u);
+            EXPECT_EQ(wire.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT), 0u);
+            EXPECT_EQ(random.bounds, (std::vector<int>{35, 100, 205, 5}));
+            EXPECT_TRUE(random.consumed());
+        }
+        // Declared zero-first standard pool. This guards native first-assignment at raw0 without claiming an
+        // owned ring has a zero Might weight. A zero-total standard table is outside this fixture's contract.
+        auto table = syntheticTable();
+        table->items[static_cast<ItemId>(137)].type = ITEM_TYPE_RING;
+        table->items[static_cast<ItemId>(137)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = 1;
+        table->standardEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_2] = 100;
+        table->standardEnchantmentChanceSumByItemType[ITEM_TYPE_RING] = 5;
+        table->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_RING] = 0;
+        table->standardEnchantments[ATTRIBUTE_INTELLIGENCE].chanceByItemType[ITEM_TYPE_RING] = 5;
+        table->standardEnchantmentRangeByTreasureLevel[ITEM_TREASURE_LEVEL_2] = Segment<int>(1, 1);
+        typed_generation_test::Random random({{1, 0}, {100, 0}, {5, 0}, {1, 0}});
+        ScopedRollback tableGuard(&pItemTable, table.get());
+        ScopedRollback<RandomEngine *> guard(&grng, &random);
+        Item item;
+        pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
+        EXPECT_EQ(item.standardEnchantment, ATTRIBUTE_MIGHT);
+        EXPECT_EQ(item.standardEnchantmentStrength, 1);
+        EXPECT_EQ(random.bounds, (std::vector<int>{1, 100, 5, 1}));
+        EXPECT_TRUE(random.consumed());
+    });
+}
+
+namespace special_generation_test {
+
+class ChoiceRandom : public RandomEngine {
+ public:
+    explicit ChoiceRandom(int raw) : _raw(raw) {}
+    float randomFloat() override { bounds.push_back(-1); return 0; }
+    int random(int hi) override {
+        const size_t index = bounds.size();
+        bounds.push_back(hi);
+        const int value = index == 1 ? 40 : index == 2 ? (_raw < 0 ? hi - 1 : _raw) : 0;
+        return hi > 0 && value >= 0 && value < hi ? value : 0;
+    }
+    int peek(int hi) const override {
+        const int value = bounds.size() == 1 ? 40 : bounds.size() == 2 ? (_raw < 0 ? hi - 1 : _raw) : 0;
+        return hi > 0 && value >= 0 && value < hi ? value : 0;
+    }
+    void seed(int) override { bounds.push_back(-2); }
+    std::vector<int> bounds;
+
+ private:
+    int _raw;
+};
+
+} // namespace special_generation_test
+
+GAME_TEST(MM8ItemLifecycle, OwnedSpecialEnchantmentBoundaryRetainsItsNativeOneBasedChoice) {
+    ASSERT_EQ(pItemTable->standardEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_3], 40u);
+    ASSERT_EQ(pItemTable->specialEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_3], 10u);
+    const std::array<std::pair<int, int>, 2> cases = {{{9, 1}, {10, 22}}};
+    for (const auto &[raw, special] : cases) {
+        SCOPED_TRACE(raw);
+        special_generation_test::ChoiceRandom random(raw);
+        Item item;
+        game.runGameRoutine([&] {
+            ScopedRollback<RandomEngine *> guard(&grng, &random);
+            pItemTable->generateItem(ITEM_TREASURE_LEVEL_3, RANDOM_ITEM_RING, &item);
+        });
+        ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
+        const auto wire = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+        EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), 0u);
+        EXPECT_EQ(wire.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT), static_cast<uint32_t>(special));
+        EXPECT_EQ(random.bounds, (std::vector<int>{76, 100, 105}));
+    }
+}
+
+GAME_TEST(MM8ItemLifecycle, OwnedSpecialCatalogFrontierUsesOnlyTheNativeSeventyOneRows) {
+    // Native MM8 loads 72 definitions and randomly generates from IDs 1..71.
+    special_generation_test::ChoiceRandom random(-1);
+    Item item;
+    game.runGameRoutine([&] {
+        ScopedRollback<RandomEngine *> guard(&grng, &random);
+        pItemTable->generateItem(ITEM_TREASURE_LEVEL_3, RANDOM_ITEM_RING, &item);
+    });
+    ASSERT_NO_FATAL_FAILURE(typed_generation_test::expectGenerated(item, 137));
+    const auto wire = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+    EXPECT_EQ(wire.rawDword(MM8ItemDword::ENCHANTMENT), 0u);
+    EXPECT_EQ(wire.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT), 62u);
+    EXPECT_EQ(random.bounds, (std::vector<int>{76, 100, 105}));
+}
+
+GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeStandardEnchantmentBoundaryToItsRetainedOwner) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), (mm8::ClassFormIdentity{4, std::nullopt}));
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    for (int point = 0; point < 14; ++point) {
+        game.pressGuiButton("PartyCreation_Plus0");
+        game.tick();
+    }
+    game.pressGuiButton("PartyCreation_Plus1");
+    game.tick();
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
+    auto owner = tapes.custom(typed_generation_test::created); // Static callback survives all loading/fatal paths safely.
+    test.startTaping();
+    game.tick();
+    const auto before = owner.back();
+    ASSERT_EQ(before.stats, (std::array<int, 7>{25, 12, 11, 11, 11, 11, 11}));
+    std::array<CombinedSkillValue, 39> expectedSkills{};
+    for (int native : {1, 3, 4, 9})
+        expectedSkills[native] = CombinedSkillValue::novice();
+    ASSERT_EQ(before.skills, expectedSkills);
+    ASSERT_TRUE(before.items.empty());
+    ASSERT_EQ(before.instance, "mm8:roster-0");
+    ASSERT_EQ(before.activeCount, 1u);
+    ASSERT_EQ(before.activeRoster, 0u);
+    std::unique_ptr<typed_generation_test::Random> random;
+    std::unique_ptr<ScopedRollback<RandomEngine *>> randomGuard;
+    ScopeGuard restoreRandom([&] { game.runGameRoutine([&] { randomGuard.reset(); }); });
+    game.runGameRoutine([&] {
+        random = std::make_unique<typed_generation_test::Random>(std::vector<std::pair<int, int>>{{35, 0}, {100, 0}, {205, 10}, {5, 0}}, grng);
+        randomGuard = std::make_unique<ScopedRollback<RandomEngine *>>(&grng, random.get());
+    });
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.runGameRoutine([&] {
+        ASSERT_EQ(grng, random.get());
+        randomGuard.reset(); // Restore on main thread before any post-load UI work.
+    });
+    ASSERT_TRUE(random->consumed());
+    ASSERT_GE(random->bounds.size(), 4u);
+    EXPECT_EQ(random->bounds[0], 35);
+    EXPECT_EQ(random->bounds[1], 100);
+    EXPECT_EQ(random->bounds[2], 205);
+    EXPECT_EQ(random->bounds[3], 5); // Later map-loading draws are delegated, not counted as part of this prefix.
+    for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    const auto actual = owner.back();
+    EXPECT_EQ(actual.name, before.name);
+    EXPECT_EQ(actual.instance, before.instance);
+    EXPECT_EQ(actual.identity, before.identity);
+    EXPECT_EQ(actual.stats, before.stats);
+    EXPECT_EQ(actual.skills, before.skills);
+    EXPECT_EQ(actual.face, before.face);
+    EXPECT_EQ(actual.voice, before.voice);
+    EXPECT_EQ(actual.activeCount, before.activeCount);
+    EXPECT_EQ(actual.activeRoster, before.activeRoster);
+    std::vector<int> ids;
+    for (const auto &item : actual.items) {
+        ids.push_back(item[0]);
+        EXPECT_NE(item[5] & 1u, 0u);
+        if (item[0] == 137 || item[0] == 138) {
+            EXPECT_EQ(item[0], 137u);
+            EXPECT_EQ(item[1], 1u); // Native raw10/205 gives Might. The old one-based boundary gave Intellect.
+            EXPECT_EQ(item[2], 1u);
+            EXPECT_EQ(item[3], 0u);
+        }
+    }
+    std::ranges::sort(ids);
     EXPECT_EQ(ids, (std::vector<int>{1, 31, 41, 84, 137}));
+}
+
+
+namespace forced_generation_test {
+
+// A scripted -1 requests the last value of the actual bounded range.
+class ScriptRandom : public RandomEngine {
+ public:
+    explicit ScriptRandom(std::vector<std::pair<int, int>> script) : _script(std::move(script)) {}
+    float randomFloat() override { bounds.push_back(-1); return 0; }
+    int random(int hi) override {
+        bounds.push_back(hi);
+        const size_t index = _next++;
+        if (index >= _script.size())
+            return 0;
+        const int value = _script[index].second == -1 ? hi - 1 : _script[index].second;
+        return hi > 0 && value >= 0 && value < hi ? value : 0;
+    }
+    int peek(int hi) const override {
+        if (_next >= _script.size() || hi <= 0)
+            return 0;
+        return _script[_next].second == -1 ? hi - 1 : _script[_next].second % hi;
+    }
+    void seed(int) override { bounds.push_back(-2); }
+    bool consumed() const { return _next == _script.size(); }
+    std::vector<int> expectedBounds() const {
+        std::vector<int> result;
+        for (const auto &[bound, value] : _script)
+            result.push_back(bound);
+        return result;
+    }
+    std::vector<int> bounds;
+
+ private:
+    std::vector<std::pair<int, int>> _script;
+    size_t _next = 0;
+};
+
+class CallerRandom : public RandomEngine {
+ public:
+    float randomFloat() override { bounds.push_back(-1); return 0.0f; }
+    int random(int hi) override {
+        if (hi <= 0)
+            throw Exception("Invalid forced-caller random bound {}", hi);
+        bounds.push_back(hi);
+        return hi == 100 ? 99 : 0;
+    }
+    int peek(int hi) const override { return hi == 100 ? 99 : 0; }
+    void seed(int) override { bounds.push_back(-2); }
+    std::vector<int> bounds;
+};
+
+static MM8ItemRecord expectedItem(int id, int standard, int strength, int special, uint32_t flags) {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, id);
+    result.setRawDword(MM8ItemDword::ENCHANTMENT, standard);
+    result.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, strength);
+    result.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, special);
+    result.setRawDword(MM8ItemDword::FLAGS, flags);
+    return result;
+}
+
+static std::array<std::string, 140> chestRecords(const Chest &chest) {
+    std::array<std::string, 140> result;
+    const auto context = mm8::liveInventoryContext();
+    for (int i = 0; i < 140; ++i) {
+        const auto entry = chest.inventory.entry(i);
+        const Item value = entry ? *entry : chest.inventory.vacantItem(i);
+        result[i] = bytesOf(captureMM8WorldItem(value, context));
+    }
+    return result;
+}
+
+static void seedChest(bool canaries) {
+    Chest_MM7 wire{};
+    wire.chestTypeId = 3;
+    wire.flags = std::to_underlying(CHEST_TRAPPED | CHEST_OPENED);
+    auto marker = canaries ? sourceRecord(-7) : MM8ItemRecord();
+    marker.setRawDword(MM8ItemDword::NUMBER, static_cast<uint32_t>(-7));
+    std::memcpy(&wire.items[0], marker.bytes().data(), MM8ItemRecord::byteSize);
+    const auto unrelated = expectedItem(137, 1, 3, 0, 1);
+    std::memcpy(&wire.items[1], unrelated.bytes().data(), MM8ItemRecord::byteSize);
+    vChests = std::vector<Chest>(1);
+    applyMM8Chest(wire, mm8::nativeChestSizes()[3], mm8::liveInventoryContext(), &vChests[0]);
+    ASSERT_EQ(vChests[0].inventory.gridSize(), Sizei(9, 9));
+    ASSERT_EQ(vChests[0].inventory.size(), 2);
+}
+
+static EvtInstruction summon(int code) {
+    EvtInstruction result(EVENT_SummonItem);
+    result.gameTitle = GameTitle::MM8;
+    result.data.summon_item_descr.item = code;
+    result.data.summon_item_descr.x = static_cast<int>(pParty->pos.x);
+    result.data.summon_item_descr.y = static_cast<int>(pParty->pos.y);
+    result.data.summon_item_descr.z = static_cast<int>(pParty->pos.z) + 100;
+    result.data.summon_item_descr.speed = 0;
+    result.data.summon_item_descr.count = 1;
+    result.data.summon_item_descr.random_rotate = false;
+    return result;
+}
+
+static std::vector<std::string> summonedItems() {
+    std::vector<std::string> result;
+    for (const SpriteObject &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.containing_item.itemId == static_cast<ItemId>(138))
+            result.push_back(bytesOf(captureMM8WorldItem(sprite.containing_item, mm8::liveInventoryContext())));
+    return result;
+}
+
+} // namespace forced_generation_test
+
+GAME_TEST(MM8ItemLifecycle, ForcedModePreservesNativeDrawsAndOrdinaryZeroChanceReturns) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    game.runGameRoutine([&] {
+        struct Case {
+            bool forced;
+            ItemTreasureLevel level;
+            RandomItemType kind;
+            std::vector<std::pair<int, int>> script;
+            int id, standard, strength, special;
+        };
+        const std::array<Case, 6> cases = {{
+            {false, ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, {{35, 0}, {100, 99}}, 137, 0, 0, 0},
+            {true, ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, {{35, 0}, {100, 99}, {40, 0}, {205, 0}, {5, 0}}, 137, 1, 1, 0},
+            {true, ITEM_TREASURE_LEVEL_3, RANDOM_ITEM_RING, {{76, 0}, {100, 99}, {50, 40}, {105, 10}}, 137, 0, 0, 22},
+            {true, ITEM_TREASURE_LEVEL_3, RANDOM_ITEM_RING, {{76, 0}, {100, 99}, {50, 40}, {105, -1}}, 137, 0, 0, 62},
+            {false, ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, {{100, 99}, {775, 0}, {100, 99}}, 1, 0, 0, 0},
+            {true, ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, {{100, 99}, {775, 0}, {100, 99}, {120, 0}}, 1, 0, 0, 2},
+        }};
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        for (const auto &entry : cases) {
+            SCOPED_TRACE(fmt::format("forced={} level={} kind={}", entry.forced, std::to_underlying(entry.level), std::to_underlying(entry.kind)));
+            ASSERT_GT(pItemTable->items[static_cast<ItemId>(entry.id)].identifyAndRepairDifficulty, 0);
+            forced_generation_test::ScriptRandom random(entry.script);
+            ScopedRollback<RandomEngine *> restore(&grng, &random);
+            Item item;
+            item.mm8RawRecord = sourceRecord(0);
+            if (entry.forced)
+                pItemTable->generateMM8ItemWithForcedEnchantment(entry.level, entry.kind, &item);
+            else
+                pItemTable->generateItem(entry.level, entry.kind, &item);
+            const auto expected = forced_generation_test::expectedItem(entry.id, entry.standard, entry.strength, entry.special, 0);
+            EXPECT_EQ(bytesOf(captureMM8WorldItem(item, mm8::liveInventoryContext())), bytesOf(expected));
+            EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, random.expectedBounds());
+            EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+        }
+        // Declared single-candidate equipment/weapon fixtures: zero native chance returns before force handling.
+        for (bool weapon : {false, true}) {
+            for (bool forced : {false, true}) {
+                SCOPED_TRACE(fmt::format("zero chance weapon={} forced={}", weapon, forced));
+                auto table = syntheticTable();
+                const int native = weapon ? 1 : 137;
+                auto &definition = table->items[static_cast<ItemId>(native)];
+                definition.type = weapon ? ITEM_TYPE_SINGLE_HANDED : ITEM_TYPE_RING;
+                definition.uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1] = 1;
+                ScopedRollback restoreTable(&pItemTable, table.get());
+                forced_generation_test::ScriptRandom random({{1, 0}});
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                Item item;
+                item.mm8RawRecord = sourceRecord(0);
+                const auto kind = weapon ? RANDOM_ITEM_WEAPON : RANDOM_ITEM_RING;
+                if (forced)
+                    pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_1, kind, &item);
+                else
+                    pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, kind, &item);
+                EXPECT_EQ(bytesOf(captureMM8WorldItem(item, mm8::liveInventoryContext())),
+                    bytesOf(forced_generation_test::expectedItem(native, 0, 0, 0, 1)));
+                EXPECT_EQ(random.bounds, std::vector<int>({1}));
+                EXPECT_TRUE(random.consumed());
+                EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+            }
+        }
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, ExhaustedArtifactChestUsesForcedFallbackWithoutChangingTheLedger) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreChests(&vChests, vChests);
+        ScopedRollback restoreLedger(&pParty->mm8GeneratedArtifacts, pParty->mm8GeneratedArtifacts);
+        ASSERT_NO_FATAL_FAILURE(forced_generation_test::seedChest(true));
+        pParty->mm8GeneratedArtifacts.fill(true);
+        const auto beforeLedger = pParty->mm8GeneratedArtifacts;
+        const auto beforeRecords = forced_generation_test::chestRecords(vChests[0]);
+        const auto geometry = vChests[0].inventory.entry(1).geometry();
+        forced_generation_test::ScriptRandom random({{100, 0}, {5, 0}, {1, 0}, {100, 99}, {775, 0}, {100, 99}, {120, 0}});
+        {
+            ScopedRollback<RandomEngine *> restore(&grng, &random);
+            GenerateMM8ItemsInChest();
+        }
+        EXPECT_TRUE(random.consumed());
+        EXPECT_EQ(random.bounds, std::vector<int>({100, 5, 1, 100, 775, 100, 120}));
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, beforeLedger);
+        auto expectedRecords = beforeRecords;
+        expectedRecords[0] = bytesOf(forced_generation_test::expectedItem(1, 0, 0, 2, 0));
+        EXPECT_EQ(forced_generation_test::chestRecords(vChests[0]), expectedRecords);
+        EXPECT_EQ(vChests[0].inventory.size(), 2);
+        EXPECT_EQ(vChests[0].inventory.entry(1).geometry(), geometry);
+        EXPECT_EQ(vChests[0].chestTypeId, 3);
+        EXPECT_EQ(vChests[0].flags, CHEST_TRAPPED | CHEST_OPENED);
+        // One available artifact selects it directly. No artifact trial or forced ordinary fallback is permitted.
+        ASSERT_NO_FATAL_FAILURE(forced_generation_test::seedChest(false));
+        pParty->mm8GeneratedArtifacts.fill(true);
+        pParty->mm8GeneratedArtifacts[0] = false;
+        const auto beforeAvailable = forced_generation_test::chestRecords(vChests[0]);
+        forced_generation_test::ScriptRandom available({{100, 0}, {5, 0}, {1, 0}, {1, 0}});
+        {
+            ScopedRollback<RandomEngine *> restore(&grng, &available);
+            GenerateMM8ItemsInChest();
+        }
+        EXPECT_TRUE(available.consumed());
+        EXPECT_EQ(available.bounds, std::vector<int>({100, 5, 1, 1}));
+        auto expectedLedger = beforeLedger;
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, expectedLedger);
+        ASSERT_TRUE(vChests[0].inventory.entry(0));
+        EXPECT_EQ(std::to_underlying(vChests[0].inventory.entry(0)->itemId), 500);
+        const auto afterAvailable = forced_generation_test::chestRecords(vChests[0]);
+        for (int i = 1; i < 140; ++i)
+            EXPECT_EQ(afterAvailable[i], beforeAvailable[i]);
+        EXPECT_EQ(vChests[0].inventory.size(), 2);
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, EncodedSummonItemUsesForcedGenerationBeforeTheAuthoredIdRebind) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    // Exact producer subscene pins the native code2138 without unrelated world-frame draws.
+    game.runGameRoutine([&] {
+        ScopedRollback restoreSprites(&pSpriteObjects, std::vector<SpriteObject>());
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        forced_generation_test::ScriptRandom random({{35, 0}, {100, 99}, {40, 0}, {205, 0}, {5, 0}});
+        {
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+            EvtInterpreter interpreter;
+            EXPECT_EQ(interpreter.executeInstruction(forced_generation_test::summon(2138)).type, EVT_FLOW_NEXT);
+        }
+        EXPECT_TRUE(random.consumed());
+        EXPECT_EQ(random.bounds, std::vector<int>({35, 100, 40, 205, 5}));
+        ASSERT_EQ(pSpriteObjects.size(), 1u);
+        EXPECT_EQ(bytesOf(captureMM8WorldItem(pSpriteObjects[0].containing_item, mm8::liveInventoryContext())),
+            bytesOf(forced_generation_test::expectedItem(138, 1, 1, 0, 1)));
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+        // A literal by-ID event is distinct: no random-generation or enchantment-mode call.
+        pSpriteObjects.clear();
+        forced_generation_test::ScriptRandom noDraw({});
+        {
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &noDraw);
+            EvtInterpreter interpreter;
+            EXPECT_EQ(interpreter.executeInstruction(forced_generation_test::summon(138)).type, EVT_FLOW_NEXT);
+        }
+        EXPECT_TRUE(noDraw.bounds.empty());
+        ASSERT_EQ(pSpriteObjects.size(), 1u);
+        EXPECT_EQ(bytesOf(captureMM8WorldItem(pSpriteObjects[0].containing_item, mm8::liveInventoryContext())),
+            bytesOf(forced_generation_test::expectedItem(138, 0, 0, 0, 1)));
+    });
+    // Declared event payload on real well geometry.
+    int faceId = -1;
+    for (int i = 0; i < std::ssize(pOutdoor->faces); ++i)
+        if (pOutdoor->faces[i].eventId == 102 && pOutdoor->faces[i].Clickable()) {
+            faceId = i;
+            break;
+        }
+    ASSERT_GE(faceId, 0);
+    // Event IDs share the face's uint16 domain. Do not replace an authored program or another face's event.
+    int eventId = 60000;
+    for (; eventId <= 65000; ++eventId) {
+        if (!engine->_localEventMap.hasEvent(eventId) &&
+            std::ranges::none_of(pOutdoor->faces, [eventId](const BLVFace &face) { return face.eventId == eventId; }))
+            break;
+    }
+    ASSERT_LE(eventId, 65000);
+    auto savedEvents = engine->_localEventMap;
+    const int savedEvent = pOutdoor->faces[faceId].eventId;
+    std::vector<SpriteObject> savedSprites;
+    std::unique_ptr<forced_generation_test::CallerRandom> random;
+    std::unique_ptr<ScopedRollback<RandomEngine *>> randomGuard;
+    ScopeGuard restore([&] {
+        if (test.isTaping())
+            test.stopTaping();
+        game.runGameRoutine([&] {
+            randomGuard.reset();
+            pOutdoor->faces[faceId].eventId = savedEvent;
+            engine->_localEventMap = std::move(savedEvents);
+            pSpriteObjects = std::move(savedSprites);
+        });
+    });
+    game.runGameRoutine([&] {
+        savedSprites = std::move(pSpriteObjects);
+        pSpriteObjects.clear();
+        auto instruction = forced_generation_test::summon(2138);
+        engine->_localEventMap.add(eventId, instruction);
+        EvtInstruction end(EVENT_Exit);
+        end.gameTitle = GameTitle::MM8;
+        end.step = 1;
+        engine->_localEventMap.add(eventId, end);
+        pOutdoor->faces[faceId].eventId = static_cast<uint16_t>(eventId);
+        random = std::make_unique<forced_generation_test::CallerRandom>();
+        randomGuard = std::make_unique<ScopedRollback<RandomEngine *>>(&grng, random.get());
+    });
+    auto emitted = tapes.custom(forced_generation_test::summonedItems);
+    auto messages = tapes.uiMessages();
+    auto ledger = tapes.custom([] { return pParty->mm8GeneratedArtifacts; });
+    test.startTaping();
+    game.tick();
+    ASSERT_TRUE(emitted.back().empty());
+    const auto beforeLedger = ledger.back();
+    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, eventId));
+    EXPECT_CONTAINS(messages.flatten(), UIMSG_MouseLeftClickInScreen);
+    EXPECT_EQ(emitted.back(), std::vector<std::string>({bytesOf(forced_generation_test::expectedItem(138, 1, 1, 0, 1))}));
+    EXPECT_EQ(ledger.back(), beforeLedger);
+    bool retainedRandom = false;
+    game.runGameRoutine([&] {
+        retainedRandom = grng == random.get();
+        randomGuard.reset();
+    });
+    EXPECT_TRUE(retainedRandom);
+    EXPECT_EQ(std::ranges::count(random->bounds, -2), 0);
+}
+
+namespace forced_generation_test {
+
+struct DragonOwner {
+    size_t roster;
+    const Character *body;
+    std::string name, biography, instance, definition;
+    uint32_t definitionVersion;
+    std::array<int, 7> stats;
+    std::array<int, 6> resistances;
+    std::array<CombinedSkillValue, 39> skills;
+    std::vector<int> known;
+    std::vector<std::string> items;
+    std::vector<int> ids;
+    std::vector<int> gear;
+    std::vector<std::array<uint32_t, 3>> enchantments;
+    mm8::ClassFormIdentity identity;
+    uint64_t experience;
+    int birthYear, level, face, voice, points, receipt, page, health, mana;
+    bool operator==(const DragonOwner &) const = default;
+};
+
+static std::vector<DragonOwner> dragonOwners() {
+    std::vector<DragonOwner> result;
+    for (size_t roster : {8, 16, 24, 32}) {
+        const auto &binding = pParty->pCharacters.mm8BindingForRoster(roster);
+        if (binding.instanceId.empty())
+            return {};
+        const auto &hero = pParty->pCharacters.rosterAt(roster);
+        DragonOwner value{};
+        value.roster = roster;
+        value.body = &hero;
+        value.name = hero.name;
+        value.biography = hero.mm8Biography;
+        value.instance = binding.instanceId;
+        value.definition = binding.definitionId;
+        value.definitionVersion = binding.definitionVersion;
+        for (Attribute stat : allStatAttributes())
+            value.stats[std::to_underlying(stat)] = hero._stats[stat];
+        value.resistances = {hero.sResFireBase, hero.sResAirBase, hero.sResWaterBase, hero.sResEarthBase, hero.sResMindBase, hero.sResBodyBase};
+        for (int native = 0; native < 39; ++native)
+            value.skills[native] = hero.getSkillValue(*mm8::engineSkill(native));
+        for (int native = 1; native <= 132; ++native)
+            if (const auto spell = mm8::engineSpell(native); spell && hero.knowsSpell(*spell))
+                value.known.push_back(native);
+        for (const auto entry : hero.inventory.entries()) {
+            const int id = std::to_underlying(entry->itemId);
+            const auto raw = captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId));
+            value.ids.push_back(id);
+            value.items.push_back(fmt::format("{}:{}:{},{},{},{}:{}:", entry.index(), std::to_underlying(entry.zone()),
+                entry.geometry().x, entry.geometry().y, entry.geometry().w, entry.geometry().h, std::to_underlying(entry.slot())) + bytesOf(raw));
+            if (id >= 137 && id <= 151) {
+                value.gear.push_back(id);
+                value.enchantments.push_back({raw.rawDword(MM8ItemDword::ENCHANTMENT),
+                    raw.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH), raw.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT)});
+            }
+        }
+        std::ranges::sort(value.ids);
+        std::ranges::sort(value.gear);
+        value.identity = mm8::characterClassIdentity(hero);
+        value.experience = hero.experience;
+        value.birthYear = hero.uBirthYear;
+        value.level = hero.uLevel;
+        value.face = hero.uCurrentFace;
+        value.voice = hero.uVoiceID;
+        value.points = hero.uSkillPoints;
+        value.receipt = hero.mm8RosterReceiptBit;
+        value.page = hero.mm8SpellbookPage;
+        value.health = hero.health;
+        value.mana = hero.mana;
+        result.push_back(std::move(value));
+    }
+    return result;
+}
+
+} // namespace forced_generation_test
+
+static void initializeDragonOwnersWithTypedPolicy(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool fixed) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    const bool previous = engine->config->gameplay.FixItemGeneration.value();
+    ScopeGuard restorePolicy([&] {
+        game.runGameRoutine([&] { engine->config->gameplay.FixItemGeneration.setValue(previous); });
+    });
+    std::unique_ptr<forced_generation_test::CallerRandom> random;
+    std::unique_ptr<ScopedRollback<RandomEngine *>> randomGuard;
+    ScopeGuard restoreRandom([&] { game.runGameRoutine([&] { randomGuard.reset(); }); });
+    game.runGameRoutine([&] {
+        engine->config->gameplay.FixItemGeneration.setValue(fixed);
+        random = std::make_unique<forced_generation_test::CallerRandom>();
+        randomGuard = std::make_unique<ScopedRollback<RandomEngine *>>(&grng, random.get());
+    });
+    // Install before the actual button: Party::Reset creates the native retained roster before creation opens.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    bool retainedRandom = false;
+    game.runGameRoutine([&] {
+        retainedRandom = grng == random.get();
+        randomGuard.reset();
+    });
+    EXPECT_TRUE(retainedRandom);
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
+    ASSERT_FALSE(random->bounds.empty());
+    EXPECT_EQ(std::ranges::count(random->bounds, -2), 0);
+    auto owners = tapes.custom(forced_generation_test::dragonOwners);
+    auto ledger = tapes.custom([] { return pParty->mm8GeneratedArtifacts; });
+    test.startTaping();
+    game.tick();
+    const auto initial = owners.back();
+    ASSERT_EQ(initial.size(), 4u);
+    // Original MM8 initialization at 0x492370..0x4923D8 reserves these twelve artifacts.
+    std::array<bool, 43> expectedLedger{};
+    for (int id : {501, 502, 503, 504, 508, 509, 516, 519, 523, 539, 540, 541})
+        expectedLedger[id - 500] = true;
+    const auto initialLedger = ledger.back();
+    EXPECT_EQ(initialLedger, expectedLedger);
+    // Independent numeric original-roster fixtures. Names and biographies remain source-owned runtime copies.
+    struct Expected {
+        int roster, nativeClass, level, face, voice, birthYear, points;
+        uint64_t experience;
+        std::array<int, 7> stats;
+        std::array<int, 6> resistances;
+        std::vector<std::array<int, 3>> skills;
+        std::vector<int> known, gear;
+    };
+    const std::array<Expected, 4> expected = {{
+        {8, 14, 5, 24, 24, 1129, 16, 10000,
+            {30, 17, 9, 21, 13, 11, 7}, {5, 5, 5, 5, 5, 5},
+            {{23, 2, 1}, {24, 1, 1}, {25, 1, 1}, {27, 1, 1}, {28, 1, 1},
+                {29, 2, 1}, {30, 2, 1}, {34, 1, 1}, {37, 2, 1}, {38, 2, 1}}, {122}, {138, 139, 140, 148}},
+        {16, 14, 15, 25, 25, 1120, 19, 105000,
+            {50, 23, 9, 30, 13, 17, 16}, {0, 0, 0, 0, 0, 0},
+            {{23, 4, 2}, {24, 4, 2}, {25, 4, 2}, {27, 4, 2}, {28, 4, 2},
+                {29, 4, 2}, {30, 4, 2}, {37, 3, 1}, {38, 3, 1}}, {122, 123}, {138, 139, 140, 148}},
+        {24, 15, 30, 24, 24, 1135, 44, 435000,
+            {50, 23, 9, 30, 15, 17, 14}, {0, 0, 0, 0, 0, 0},
+            {{23, 9, 3}, {24, 8, 3}, {25, 7, 2}, {27, 8, 3}, {28, 7, 3},
+                {29, 10, 4}, {30, 4, 2}, {37, 7, 3}, {38, 10, 4}}, {122, 123, 124}, {142, 142, 143, 148}},
+        {32, 15, 50, 25, 25, 1131, 0, 1225000,
+            {100, 27, 13, 45, 23, 27, 17}, {0, 0, 0, 0, 0, 0},
+            {{23, 11, 4}, {24, 10, 3}, {25, 10, 2}, {27, 9, 3}, {28, 9, 3},
+                {29, 11, 4}, {30, 9, 2}, {34, 10, 3}, {37, 10, 3}, {38, 11, 4}}, {122, 123, 124, 125}, {138, 139, 140, 148}},
+    }};
+    const auto source = mm8::parseRoster(engine->resources()->eventsData("roster.txt"));
+    int mandatory = 0;
+    for (size_t i = 0; i < expected.size(); ++i) {
+        const auto &native = expected[i];
+        const auto &actual = initial[i];
+        SCOPED_TRACE(native.roster);
+        EXPECT_EQ(actual.roster, native.roster);
+        EXPECT_EQ(actual.instance, fmt::format("mm8:roster-{}", native.roster));
+        EXPECT_EQ(actual.definition, fmt::format("mm8:roster-{}", native.roster));
+        EXPECT_EQ(actual.definitionVersion, 1u);
+        EXPECT_EQ(actual.identity, (mm8::ClassFormIdentity{native.nativeClass, std::nullopt}));
+        EXPECT_EQ(actual.level, native.level);
+        EXPECT_EQ(actual.face, native.face);
+        EXPECT_EQ(actual.voice, native.voice);
+        EXPECT_EQ(actual.birthYear, native.birthYear);
+        EXPECT_EQ(actual.points, native.points);
+        EXPECT_EQ(actual.experience, native.experience);
+        EXPECT_EQ(actual.stats, native.stats);
+        EXPECT_EQ(actual.resistances, native.resistances);
+        EXPECT_EQ(actual.receipt, 400 + native.roster);
+        EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(400 + native.roster)]);
+        EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(native.roster));
+        EXPECT_EQ(actual.page, 11);
+        EXPECT_EQ(actual.known, native.known);
+        EXPECT_EQ(actual.gear, native.gear);
+        ASSERT_EQ(actual.enchantments.size(), 4u);
+        const bool required = native.roster != 8;
+        for (const auto &[standard, strength, special] : actual.enchantments) {
+            EXPECT_EQ(standard, required ? 1u : 0u);
+            if (required)
+                EXPECT_GT(strength, 0u);
+            else
+                EXPECT_EQ(strength, 0u);
+            EXPECT_EQ(special, 0u);
+            mandatory += required && standard == 1 && strength > 0 && special == 0;
+        }
+        std::array<CombinedSkillValue, 39> expectedSkills{};
+        for (const auto &[skill, rank, mastery] : native.skills)
+            expectedSkills[skill] = CombinedSkillValue(rank, static_cast<Mastery>(mastery));
+        EXPECT_EQ(actual.skills, expectedSkills);
+        const auto &record = source[native.roster];
+        EXPECT_EQ(actual.name, record.name);
+        EXPECT_EQ(actual.biography, record.biography);
+        std::vector<int> sourceIds;
+        for (const auto &item : record.items)
+            sourceIds.push_back(item.item);
+        std::ranges::sort(sourceIds);
+        EXPECT_EQ(actual.ids, sourceIds);
+        EXPECT_EQ(actual.items.size(), 10u);
+        const auto &body = pParty->pCharacters.rosterAt(native.roster);
+        EXPECT_FALSE(body.mm8Appearance);
+        EXPECT_EQ(body.health, body.GetMaxHealth());
+        EXPECT_EQ(body.mana, body.GetMaxMana());
+        EXPECT_EQ(std::ranges::count(body.bHaveSpell, true), 0);
+        EXPECT_EQ(std::ranges::count(body.mm8KnownSpells, true), native.known.size());
+        for (const auto entry : body.inventory.entries()) {
+            EXPECT_TRUE(entry->IsIdentified());
+            ASSERT_TRUE(entry->mm8RawRecord);
+            const auto raw = captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId));
+            EXPECT_EQ(raw.rawDword(MM8ItemDword::NUMBER), std::to_underlying(entry->itemId));
+            EXPECT_EQ(bytesOf(raw), bytesOf(*entry->mm8RawRecord));
+            if (entry.zone() == INVENTORY_ZONE_EQUIPMENT)
+                EXPECT_EQ(raw.rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(entry.slot()));
+            if (std::to_underlying(entry->itemId) >= 137 && std::to_underlying(entry->itemId) <= 151) {
+                EXPECT_EQ(raw.rawDword(MM8ItemDword::CHARGES), 0u);
+                EXPECT_EQ(raw.rawDword(MM8ItemDword::FLAGS), 1u);
+                EXPECT_EQ(raw.rawByte(MM8ItemByte::MAX_CHARGES), 0);
+                EXPECT_EQ(raw.rawByte(MM8ItemByte::OWNER), 0);
+                EXPECT_EQ(raw.rawByte(MM8ItemByte::PADDING), 0);
+                EXPECT_EQ(raw.expirationBits(), 0u);
+            }
+        }
+    }
+    EXPECT_EQ(mandatory, 12);
+    // Unrelated protagonist input and real Cancel cannot rewrite retained original owners or their item fields.
+    game.pressGuiButton("PartyCreation_FaceNext");
+    game.tick();
+    EXPECT_EQ(owners.back(), initial);
+    game.pressGuiButton("PartyCreation_Cancel");
+    game.tick(2);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_EQ(owners.back(), initial);
+    EXPECT_EQ(ledger.back(), initialLedger);
+    if (test.isTaping())
+        test.stopTaping();
+}
+
+GAME_TEST(MM8ItemLifecycle, ActualNewGamePreservesAllDragonOwnersAndEnchantsTheTwelveRequiredEquipmentItems) {
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        if (fixed)
+            test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(initializeDragonOwnersWithTypedPolicy(game, test, tapes, fixed));
+    }
 }

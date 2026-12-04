@@ -487,3 +487,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   negative, exact legacy controls and shared regression evidence. Broader ITEM-13 generation/RNG parity stays open.
 - 2026-12-04: Reopened MM8 CLASS-04 after native review found mandatory forced enchantments missing from higher
   authored Dragon loadouts. Earlier skill, ordinary-creation and base-Dragon evidence remains valid partial coverage.
+- 2026-12-04: Verified MM8 default-on GrayFace S17 with an explicit vanilla route, native generation endpoints
+  and forced-mode producers. Re-closed CLASS-04's higher Dragon inventory boundary with ordinary input and
+  default-on fresh-process retention. Broader ITEM-13, campaign, native-import and installed acceptance remain open.

@@ -546,9 +546,10 @@ Dragon's authored skills, items, known Fear, identity and inventory fields. Natu
 native roster initializer sets the first learned page across all twelve schools. The port now fills its MM8-owned
 page field and retains the legacy field's nine-school bound. This fixes the observed wrong Fire page and missing
 Fear button. It does not rewrite a previously saved remembered page or add a profile migration.
-The base Dragon's low-tier equipment permits plain results. Higher authored Dragon equipment requires the native
-forced-enchantment mode, which the current loader does not carry to generation. CLASS-04 remains open for those
-legal inventory outcomes. See [generation modes](#typed-item-generation).
+The base Dragon's low-tier equipment permits plain results. Higher authored Dragon equipment uses the native
+forced-enchantment producer. Its ring and amulet fields require an eligible standard or special enchantment at
+the authored tier. The initial producer preserves fixed items, skills, spells and retained character bindings.
+See [generation modes](#typed-item-generation).
 See [authored roster units](../src/Engine/MM8/Tests/MM8RosterRules_ut.cpp),
 [recruitment input](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp) and [roster initialization](../src/Engine/Party.cpp).
 
@@ -595,35 +596,43 @@ rendered presentation, recruitment and persistence remain unverified.
 
 ## Typed item generation
 
-MM8-Rel.exe's typed generator at `0x45545D..0x45551E` scans native item IDs 1 through 499 in order and retains
-matching candidates even when their treasure-level weight is zero. A positive total consumes one choice draw
-and selects the first cumulative weight at or above the raw bounded value. A zero-total nonempty pool selects
-its first match without a choice draw. An empty pool falls back to native item 1.
+MM8's typed generator scans native item IDs 1 through 499 in order and retains matching candidates with zero
+treasure-level weight. The original positive-total choice selects the first cumulative weight at or above the
+raw bounded value. GrayFace S17 adds one to that value after the draw. The MM8 factory selects this correction
+through `gameplay.fix_item_generation`, which defaults on. Setting it off selects the explicit vanilla comparison
+route. MM6 keeps its existing control and MM7 behavior is unchanged.
 
-The shared factory uses this rule only for MM8 typed requests. MM6/MM7 keep positive-weight filtering and their
-existing one-based selection. The separate ANY branch and post-selection field/enchantment logic are unchanged.
-A selected item's type can still determine later potion, wand or enchantment draws. Fixed authored roster IDs
-rebind the generated record after generation and do not undo draws already consumed.
+S17 affects only typed positive-total selection. A nonempty zero-total pool selects its first match without a
+choice draw in either setting. An empty pool falls back to native item 1. The separate ANY-item selector and
+standard-enchantment selector use their original raw bounded values in both settings. Standard selection admits
+the first attribute at zero. The special-enchantment selector remains one-based in both settings.
 
-Independent owned ring endpoints and declared zero/empty pools exercise the actual factory. Creation input checks
-the boundary ring in the retained protagonist after OK. Declared pools are synthetic fixtures, not evidence that
-an ordinary owned venue has an all-zero pool. These checks do not establish the original CRT random stream,
-complete pool/exclusion/category parity or native enchantment weighting. ITEM-13 remains open.
+The original loader reads all 72 special-enchantment definitions but limits random generation to the first 71.
+The factory applies that generation limit under both settings and leaves the last definition loaded for authored
+uses and other consumers. This does not establish the corresponding behavior of every spell consumer.
 
-The original generator also accepts a forced-enchantment flag. Authored roster initialization, exhausted-artifact
-chest fallback and encoded SummonItem use it. The current generator lacks that mode. In the armor/jewelry branch,
-zero standard chance returns before the force flag matters. Weapons use a separate special-chance gate. Eligible
-higher-tier roster equipment must receive an applicable enchantment. This changes the legal outcome domain and
-keeps CLASS-04 open for higher authored Dragons.
+The named MM8 forced-enchantment entry point serves authored roster initialization, exhausted-artifact chest
+fallback and encoded SummonItem. It shares ordinary generation's staged 36-byte finalization and publishes once.
+It preserves the original zero-chance early returns. Equipment with a positive standard chance consumes the
+initial chance draw and an additional draw over its standard and special outcomes. Weapons retain their initial
+chance draw but can continue to special selection after that roll fails. Other categories keep their native rules.
 
-Saved inventory and stock restoration apply existing records without generating replacements. This change does
-not migrate retained items or alter the native record codec. Fresh-process continuation is required again when
-the codec, restoration, item publication or affected save transaction changes, or a continuation failure appears.
+Fixed authored roster IDs rebind the generated item after generation without undoing its draws. A selected item's
+type can determine later potion, wand or enchantment draws. The known forced-mode producer calls do not change the
+ordinary API, generate replacements during restoration or migrate existing inventory and stock records.
+
+Owned boundary controls and declared zero/empty pools distinguish the default-on and vanilla routes. Declared
+pools do not establish an ordinary all-zero venue. The bounded gate does not establish the original CRT stream,
+every random pool or exclusion, complete gold/quantity behavior or full ITEM-13 closure. Fresh-process continuation
+is required again when the codec, restoration, item publication or affected save transaction changes, or a
+continuation failure appears.
 
 See [typed selector](../src/Engine/MM8/MM8TypedItemGeneration.h),
 [factory](../src/Engine/Tables/ItemTable.cpp),
+[fix control](../src/Application/GameConfig.h),
 [owned and declared unit controls](../src/Engine/Tables/Tests/MM8ItemTable_ut.cpp),
-[MM8 factory and creation input](../test/Bin/GameTest/GameTests_MM8ItemLifecycle.cpp) and
+[factory and creation input](../test/Bin/GameTest/GameTests_MM8ItemLifecycle.cpp),
+[profile continuation](../test/Bin/GameTest/GameTests_MM8ChestProfile.cpp) and
 [legacy factory controls](../test/Bin/GameTest/GameTests_1500.cpp).
 
 ## Merchant pricing

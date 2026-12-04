@@ -42,6 +42,8 @@
 #include "GameTestCommon.h"
 
 #include "Utility/ScopedRollback.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
+#include "Utility/Exception.h"
 
 // 1500
 
@@ -423,6 +425,58 @@ GAME_TEST(MM6ItemGeneration, TypedEndpointsAndZeroWeightFallbackKeepTheLegacyFac
 GAME_TEST(MM7ItemGeneration, TypedEndpointsAndZeroWeightFallbackKeepTheLegacyFactoryContract) {
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
     legacy_typed_generation_test::boundaries(game);
+}
+
+namespace legacy_typed_generation_test {
+
+static void anyAndStandardBoundaries(EngineController &game) {
+    game.runGameRoutine([&] {
+        auto table = std::make_unique<ItemTable>();
+        for (ItemId id : table->items.indices()) {
+            table->items[id].type = ITEM_TYPE_MISC;
+            table->items[id].skill = SKILL_MISC;
+        }
+        table->items[static_cast<ItemId>(137)].type = ITEM_TYPE_RING;
+        table->items[static_cast<ItemId>(137)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = 20;
+        table->items[static_cast<ItemId>(138)].type = ITEM_TYPE_RING;
+        table->items[static_cast<ItemId>(138)].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = 15;
+        table->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_2] = 35;
+        Random random;
+        ScopedRollback tableGuard(&pItemTable, table.get());
+        ScopedRollback<RandomEngine *> guard(&grng, &random);
+        random.value = 20;
+        Item item;
+        pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_ANY, &item);
+        EXPECT_EQ(std::to_underlying(item.itemId), 138);
+        EXPECT_FALSE(item.mm8RawRecord);
+        EXPECT_EQ(random.bounds, (std::vector<int>{35})); // Legacy level2 ANY has no MM8 artifact-prefix draw.
+
+        table->standardEnchantmentChanceForEquipment[ITEM_TREASURE_LEVEL_2] = 100;
+        table->standardEnchantmentChanceSumByItemType[ITEM_TYPE_RING] = 25;
+        table->standardEnchantments[ATTRIBUTE_MIGHT].chanceByItemType[ITEM_TYPE_RING] = 10;
+        table->standardEnchantments[ATTRIBUTE_INTELLIGENCE].chanceByItemType[ITEM_TYPE_RING] = 15;
+        table->standardEnchantmentRangeByTreasureLevel[ITEM_TREASURE_LEVEL_2] = Segment<int>(1, 1);
+        random.value = 10;
+        random.bounds.clear();
+        pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item);
+        EXPECT_EQ(std::to_underlying(item.itemId), 137);
+        EXPECT_EQ(item.standardEnchantment, ATTRIBUTE_INTELLIGENCE);
+        EXPECT_EQ(item.standardEnchantmentStrength, 1);
+        EXPECT_FALSE(item.mm8RawRecord);
+        EXPECT_EQ(random.bounds, (std::vector<int>{35, 100, 25, 1}));
+    });
+}
+
+} // namespace legacy_typed_generation_test
+
+GAME_TEST(MM6ItemGeneration, AnyAndStandardEndpointsRetainTheLegacyOneBasedFactoryContract) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    legacy_typed_generation_test::anyAndStandardBoundaries(game);
+}
+
+GAME_TEST(MM7ItemGeneration, AnyAndStandardEndpointsRetainTheLegacyOneBasedFactoryContract) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    legacy_typed_generation_test::anyAndStandardBoundaries(game);
 }
 
 GAME_TEST(Issues, Issue1597) {
@@ -1372,4 +1426,52 @@ GAME_TEST(Issues, Issue1998) {
         EXPECT_EQ(entry->IsIdentified(), canIdentify);
         EXPECT_CONTAINS(portraitTape, PORTRAIT_WIDE_SMILE); // Repair success portrait, it outranks the identification one.
     }
+}
+
+
+namespace legacy_typed_generation_test {
+
+static void forcedMm8EntryRefusesBeforeAnyLegacyMutation(EngineController &game) {
+    game.runGameRoutine([&] {
+        int weight = 0;
+        for (ItemId id : allSpawnableItems())
+            if (pItemTable->items[id].type == ITEM_TYPE_RING)
+                weight += pItemTable->items[id].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2];
+        ASSERT_GT(weight, 0);
+        Random random;
+        ScopedRollback<RandomEngine *> restore(&grng, &random);
+        Item item(static_cast<ItemId>(1));
+        item.standardEnchantment = ATTRIBUTE_MIGHT;
+        item.standardEnchantmentStrength = 3;
+        item.specialEnchantment = ITEM_ENCHANTMENT_OF_POWER;
+        item.numCharges = 9;
+        item.maxCharges = 12;
+        item.flags = ITEM_IDENTIFIED | ITEM_BROKEN;
+        item.chestRerollSource = 19;
+        Item_MM7 before{};
+        snapshot(item, &before, ContextTag<ItemSlot>(ITEM_SLOT_INVALID));
+        EXPECT_THROW(pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &item), Exception);
+        Item_MM7 after{};
+        snapshot(item, &after, ContextTag<ItemSlot>(ITEM_SLOT_INVALID));
+        EXPECT_EQ(std::string(reinterpret_cast<const char *>(&after), sizeof(after)),
+            std::string(reinterpret_cast<const char *>(&before), sizeof(before)));
+        EXPECT_EQ(item.potionPower, 0);
+        EXPECT_EQ(item.goldAmount, 0);
+        EXPECT_EQ(item.chestRerollSource, 19);
+        EXPECT_FALSE(item.mm8RawRecord);
+        EXPECT_FALSE(item.mm6RawRecord);
+        EXPECT_TRUE(random.bounds.empty());
+    });
+}
+
+} // namespace legacy_typed_generation_test
+
+GAME_TEST(MM6ItemGeneration, ForcedMm8EntryRefusesBeforeAnyLegacyMutation) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    legacy_typed_generation_test::forcedMm8EntryRefusesBeforeAnyLegacyMutation(game);
+}
+
+GAME_TEST(MM7ItemGeneration, ForcedMm8EntryRefusesBeforeAnyLegacyMutation) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    legacy_typed_generation_test::forcedMm8EntryRefusesBeforeAnyLegacyMutation(game);
 }

@@ -66,6 +66,17 @@ struct ItemTable {
      */
     void generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *pItem);
 
+    /**
+     * Uses MM8's native fourth-argument enchantment mode for specific initial item producers. Native zero-chance
+     * branches still return plain items. Shares ordinary MM8 generation's complete 36-byte item publication.
+     *
+     * @param treasureLevel             Random treasure level.
+     * @param treasureType              Requested random item family.
+     * @param[out] outItem              Destination, published after native field finalization.
+     * @throws Exception                If the active title is not MM8.
+     */
+    void generateMM8ItemWithForcedEnchantment(ItemTreasureLevel treasureLevel, RandomItemType treasureType, Item *outItem);
+
     /** Item data for all items in the game. */
     IndexedArray<ItemData, ITEM_FIRST_VALID, ITEM_LAST_TABLE_ROW> items;
 

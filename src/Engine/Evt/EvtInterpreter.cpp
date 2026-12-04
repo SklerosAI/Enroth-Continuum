@@ -1976,7 +1976,9 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 Item item;
                 item.Reset();
                 if (summoned.randomLevel) {
-                    pItemTable->generateItem(*summoned.randomLevel, randomItemTypeOf(pItemTable->items[summoned.itemId].type), &item);
+                    // Native 0x445395 requests enchantment mode for encoded SummonItem values.
+                    pItemTable->generateMM8ItemWithForcedEnchantment(
+                        *summoned.randomLevel, randomItemTypeOf(pItemTable->items[summoned.itemId].type), &item);
                     mm8::rebindGeneratedItem(&item, summoned.itemId, std::to_underlying(ITEM_IDENTIFIED));
                 } else {
                     mm8::setItemIdIntoNull(&item, summoned.itemId, std::to_underlying(ITEM_IDENTIFIED));

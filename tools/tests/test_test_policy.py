@@ -873,5 +873,294 @@ ET.ElementTree(report).write(xml, encoding='utf-8', xml_declaration=True)
         self.assertFalse(any(c['listing'] for c in self.calls()))
 
 
+class ParallelSchedulerTests(unittest.TestCase):
+    # The executable fixture emits literal GTest inventories; no scheduler helper computes expected coverage.
+    shard_plan = SerialShardTests.shard_plan
+    calls = SerialShardTests.calls
+
+    def setUp(self):
+        SerialShardTests.setUp(self)
+        self.args.jobs = 2
+        self.timeline = Path(self.temp.name) / 'stub-timeline.jsonl'
+        script = self.args.game_binary.read_text()
+        script = script.replace('import json\n', 'import json\nimport time\nimport signal\n', 1)
+        insertion = r'''
+def timeline(event):
+    with (home / 'stub-timeline.jsonl').open('a') as stream:
+        stream.write(json.dumps({'event': event, 'pid': os.getpid(), 'time': time.monotonic(),
+                                 'game': is_game, 'listing': listing, 'index': index,
+                                 'title': sys.argv[sys.argv.index('--game') + 1] if is_game else None}) + '\n')
+timeline('start')
+if is_game and not listing and index == 0 and control.get('ignore_term_zero'):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    time.sleep(10)
+if is_game and control.get('receipt'):
+    checkpoint = json.loads(Path(control['receipt']).read_text())
+    if checkpoint['status'] != 'running' or not checkpoint['checks'][0]['passed']:
+        sys.exit(19)
+if is_game and not listing and index in (0, 1) and control.get('barrier'):
+    (home / ('started-' + str(index))).touch()
+    deadline = time.monotonic() + 3
+    while not (home / ('started-' + str(1 - index))).exists():
+        if time.monotonic() > deadline:
+            sys.exit(17)
+        time.sleep(0.01)
+    if index == 0:
+        while not (home / 'finished-one').exists():
+            if time.monotonic() > deadline:
+                sys.exit(18)
+            time.sleep(0.01)
+        time.sleep(0.1)
+    else:
+        (home / 'finished-one').touch()
+elif not listing:
+    time.sleep(0.1)
+if is_game and not listing and index == 0 and control.get('mutation'):
+    Path(control['mutation_path']).write_text('changed by real fake child\n')
+'''
+        script = script.replace("call = {'listing': listing", insertion + "\ncall = {'listing': listing", 1)
+        # A shared-plan control supplies independent actual baseline names, regardless of scheduler selection matching.
+        insertion = r'''
+if is_game and sys.argv[sys.argv.index('--game') + 1] == 'mm7':
+    report = ET.Element('testsuites')
+    for suite_name, case_name in [('Prs', 'Pr2354'), ('Prs', 'Pr2956'), ('Issues', 'Issue840')]:
+        suite = ET.SubElement(report, 'testsuite', name=suite_name, tests='1', failures='0', errors='0', skipped='0')
+        ET.SubElement(suite, 'testcase', name=case_name, status='run', result='completed')
+'''
+        script = script.replace("ET.ElementTree(report).write(xml, encoding='utf-8', xml_declaration=True)",
+                                insertion + "\nET.ElementTree(report).write(xml, encoding='utf-8', xml_declaration=True)\ntimeline('end')")
+        self.args.game_binary.write_text(script)
+
+    def events(self):
+        return [json.loads(line) for line in self.timeline.read_text().splitlines()] if self.timeline.exists() else []
+
+    def run_parallel(self, label, value=None, donors=(), memory=60, paths=()):
+        self.args.receipt = Path(self.temp.name) / (label + '.json')
+        control = json.loads(self.control.read_text())
+        if self.args.jobs == 2:
+            control['receipt'] = str(self.args.receipt)
+        else:
+            control.pop('receipt', None)
+        self.control.write_text(json.dumps(control))
+        with patch.object(policy, 'parallel_resources', return_value={'free_gib': 20, 'memory_free_percent': memory, 'pressure': 1}):
+            policy.run_checks(self.root, value or self.shard_plan(), self.args, policy.fingerprint(self.root, 'HEAD'), paths, donors)
+        return json.loads(self.args.receipt.read_text())
+
+    def test_two_same_title_shards_overlap_but_units_are_exclusive_and_aggregate_stays_ordered(self):
+        self.control.write_text(json.dumps({'barrier': True}))
+        receipt = self.run_parallel('parallel')
+        self.assertTrue(receipt['passed'])
+        active, peak = {}, 0
+        for event in sorted(self.events(), key=lambda e: e['time']):
+            if event['event'] == 'start':
+                self.assertFalse(active and (not event['game'] or any(not e['game'] for e in active.values())))
+                active[event['pid']] = event
+                peak = max(peak, len(active))
+            else:
+                active.pop(event['pid'])
+        self.assertEqual(peak, 2)
+        self.assertFalse(active)
+        phases = receipt['checks'][1]['sharding']['phases']
+        self.assertEqual([json.loads(Path(p['receipt']).read_text())['shard_index'] for p in phases], [0, 1, 2])
+        self.assertEqual(receipt['checks'][1]['counts']['tests'], 4)
+        self.assertEqual(receipt['checks'][1]['counts']['skipped'], self.skips)
+        self.assertTrue(receipt['checks'][0]['passed'])
+        self.assertEqual(receipt['status'], 'passed')
+
+    def test_second_slot_waits_below_fifty_percent_and_completes_serially(self):
+        receipt = self.run_parallel('fallback', memory=45)
+        active, peak = set(), 0
+        for event in sorted(self.events(), key=lambda e: e['time']):
+            if event['event'] == 'start':
+                active.add(event['pid'])
+                peak = max(peak, len(active))
+            else:
+                active.remove(event['pid'])
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(peak, 1)
+
+    def test_full_mm7_baseline_selection_finishes_before_any_mm8_discovery(self):
+        self.args.mm7_data = str(self.data)
+        value = self.shard_plan()
+        value.update(shared_reason='Explicit shared runtime dependency', mm6_unaffected='Declared fixture has no MM6 consumer')
+        value['checks'].append(game('mm7', full=True))
+        self.assertEqual(policy.validate(value, ['src/Engine/MM8/MM8Menu.cpp'])[0], [])
+        receipt = self.run_parallel('baseline', value)
+        events = self.events()
+        mm7_end = max(e['time'] for e in events if e['game'] and e['title'] == 'mm7' and e['event'] == 'end')
+        mm8_start = min(e['time'] for e in events if e['game'] and e['title'] == 'mm8' and e['event'] == 'start')
+        self.assertLess(mm7_end, mm8_start)
+        self.assertEqual(receipt['scheduling']['baseline_checks'], [3])
+
+    def test_failure_retains_completed_unit_donor_and_never_donates_partial_game(self):
+        self.control.write_text(json.dumps({'mode': 'child-fails'}))
+        with self.assertRaises(ValueError):
+            self.run_parallel('failure')
+        donor = self.args.receipt
+        failed = json.loads(donor.read_text())
+        self.assertFalse(failed['passed'])
+        self.assertEqual(failed['status'], 'failed')
+        self.assertTrue(failed['checks'][0]['passed'])
+        self.assertFalse(failed['checks'][1]['passed'])
+        for phase in failed['scheduling']['processes']:
+            self.assertIn('returncode', phase)
+        self.control.write_text('{}')
+        before = len(self.calls())
+        receipt = self.run_parallel('resumed', donors=[donor])
+        self.assertTrue(receipt['passed'])
+        self.assertIn('reused_from', receipt['checks'][0])
+        self.assertNotIn('reused_from', receipt['checks'][1])
+        self.assertTrue(all(c['game'] for c in self.calls()[before:]))
+
+    def test_parallel_receipt_reuses_serially_and_running_donors_are_refused(self):
+        receipt = self.run_parallel('donor')
+        donor = self.args.receipt
+        before = len(self.calls())
+        self.args.jobs = 1
+        self.args.receipt = Path(self.temp.name) / 'serial-reuse.json'
+        policy.run_checks(self.root, self.shard_plan(), self.args, policy.fingerprint(self.root, 'HEAD'), (), [donor])
+        reused = json.loads(self.args.receipt.read_text())
+        self.assertTrue(reused['passed'])
+        self.assertEqual(len(self.calls()), before)
+        receipt['status'] = 'running'
+        changed = Path(self.temp.name) / 'running.json'
+        changed.write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(ValueError, 'still running'):
+            policy.load_donors([changed])
+
+    def test_disk_floor_refuses_without_starting_children(self):
+        self.args.receipt = Path(self.temp.name) / 'disk-refused.json'
+        with patch.object(policy, 'parallel_resources', return_value={'free_gib': 10.9, 'memory_free_percent': 60, 'pressure': 1}):
+            with self.assertRaisesRegex(ValueError, 'resource floor'):
+                policy.run_checks(self.root, self.shard_plan(), self.args, policy.fingerprint(self.root, 'HEAD'))
+        self.assertFalse(self.calls())
+        self.assertFalse(json.loads(self.args.receipt.read_text())['passed'])
+
+    def test_game_source_mutation_refuses_and_preserves_unit_only(self):
+        self.control.write_text(json.dumps({'mutation': 'source', 'mutation_path': str(self.source)}))
+        with self.assertRaisesRegex(ValueError, 'changed during'):
+            self.run_parallel('mutated')
+        receipt = json.loads(self.args.receipt.read_text())
+        self.assertFalse(receipt['passed'])
+        self.assertTrue(receipt['checks'][0]['passed'])
+        self.assertFalse(receipt['checks'][1]['passed'])
+
+
+    def test_old_serial_donor_reuses_in_parallel_without_discovery_or_new_children(self):
+        self.args.jobs = 1
+        self.run_parallel('serial-donor')
+        donor = self.args.receipt
+        self.args.jobs = 2
+        before = len(self.calls())
+        receipt = self.run_parallel('parallel-reuse', donors=[donor])
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(len(self.calls()), before)
+        self.assertTrue(all('reused_from' in e for e in receipt['checks']))
+
+    def test_unknown_path_setting_serializes_all_shards_of_that_selection(self):
+        output = Path(self.temp.name) / 'declared-output'
+        output.mkdir()
+        value = self.shard_plan()
+        value['checks'][1]['env'] = {'MM8_SHARED_OUTPUT': str(output)}
+        receipt = self.run_parallel('write-path-exclusive', value)
+        active, peak = set(), 0
+        for event in sorted(self.events(), key=lambda e: e['time']):
+            if event['event'] == 'start':
+                active.add(event['pid'])
+                peak = max(peak, len(active))
+            else:
+                active.remove(event['pid'])
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(peak, 1)
+
+    def test_cancelled_phase_write_failure_cannot_strand_a_term_ignoring_peer(self):
+        self.control.write_text(json.dumps({'mode': 'child-fails', 'ignore_term_zero': True}))
+        original_hash = policy.file_hash
+
+        def fail_cancelled_log(path):
+            if str(path).endswith('-shard-1.log'):
+                raise OSError('injected full-disk phase publication failure')
+            return original_hash(path)
+
+        with patch.object(policy, 'file_hash', side_effect=fail_cancelled_log):
+            with self.assertRaises(ValueError):
+                self.run_parallel('cancel-write-failure')
+        receipt = json.loads(self.args.receipt.read_text())
+        self.assertFalse(receipt['passed'])
+        self.assertEqual(receipt['status'], 'failed')
+        self.assertTrue(receipt['cleanup_errors'])
+        for process in receipt['scheduling']['processes']:
+            self.assertIn('returncode', process)
+            with self.assertRaises(ProcessLookupError):
+                policy.os.kill(process['pid'], 0)
+
+    @unittest.skipUnless(policy.os.name == 'posix', 'The owner-Mac coordinator lock uses POSIX flock')
+    def test_other_process_cannot_start_a_second_regular_coordinator(self):
+        # Hold the real common-repository lock in another process, then call the public entry point.
+        code = r"""
+import fcntl
+from pathlib import Path
+import sys
+import time
+with Path(sys.argv[1]).open('a') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    Path(sys.argv[2]).touch()
+    time.sleep(10)
+"""
+        common = Path(policy.os.fsdecode(policy.git(self.root, 'rev-parse', '--git-common-dir').strip()))
+        if not common.is_absolute():
+            common = self.root / common
+        ready = Path(self.temp.name) / 'coordinator-held'
+        process = subprocess.Popen([sys.executable, '-c', code, str(common / 'enroth-test-policy.lock'), str(ready)])
+        try:
+            import time
+            deadline = time.monotonic() + 3
+            while not ready.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertTrue(ready.exists())
+            for jobs in (1, 2):
+                self.args.jobs = jobs
+                with self.assertRaisesRegex(ValueError, 'another regular test coordinator'):
+                    self.run_parallel('blocked-' + str(jobs))
+            self.assertFalse(self.calls())
+        finally:
+            process.terminate()
+            process.wait(timeout=3)
+
+    def test_binary_mutation_during_game_invalidates_the_whole_round(self):
+        self.control.write_text(json.dumps({'mutation': 'binary', 'mutation_path': str(self.args.game_binary)}))
+        with self.assertRaisesRegex(ValueError, 'changed during'):
+            self.run_parallel('binary-mutated')
+        receipt = json.loads(self.args.receipt.read_text())
+        self.assertFalse(receipt['passed'])
+        self.assertTrue(receipt['checks'][0]['passed'])
+        self.assertFalse(receipt['checks'][1]['passed'])
+
+    def test_data_mutation_during_game_invalidates_the_whole_round(self):
+        payload = self.data / 'ordinary-data.bin'
+        payload.write_text('before')
+        self.control.write_text(json.dumps({'mutation': 'data', 'mutation_path': str(payload)}))
+        with self.assertRaisesRegex(ValueError, 'changed during'):
+            self.run_parallel('data-mutated')
+        receipt = json.loads(self.args.receipt.read_text())
+        self.assertFalse(receipt['passed'])
+        self.assertTrue(receipt['checks'][0]['passed'])
+        self.assertFalse(receipt['checks'][1]['passed'])
+
+    def test_final_verdict_output_failure_cannot_publish_a_passed_receipt(self):
+        ordinary_print = print
+
+        def fail_verdict(*args, **kwargs):
+            if args and str(args[0]).startswith('verdict:'):
+                raise OSError('injected verdict output failure')
+            return ordinary_print(*args, **kwargs)
+
+        with patch('builtins.print', side_effect=fail_verdict):
+            with self.assertRaisesRegex(ValueError, 'injected verdict output failure'):
+                self.run_parallel('verdict-output-failed')
+        receipt = json.loads(self.args.receipt.read_text())
+        self.assertFalse(receipt['passed'])
+        self.assertEqual(receipt['status'], 'failed')
+
 if __name__ == '__main__':
     unittest.main()

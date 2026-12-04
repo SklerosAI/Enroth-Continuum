@@ -114,12 +114,13 @@ suites. Full selections use `full: true` instead of `filter`.
 Every selection needs a behavior-specific `reason`. No fixed MM6/MM7 test count or percentage replaces this review.
 
 A full **game** selection at a `checkpoint` or `final` boundary may set `shards` to an integer from 2 through 64.
-The guard runs fresh processes **serially**, with the same binary, full title filter, data and settings. Unit checks,
+The guard runs fresh processes with the same binary, full title filter, data and settings. `--jobs 1` runs them
+serially. `--jobs 2` may overlap eligible shards within the global process budget described below. Unit checks,
 focused selections and batch boundaries cannot request shards. For example, a check inside a checkpoint plan can be:
 
 ```json
 {"kind": "game", "title": "mm6", "full": true, "shards": 4,
- "reason": "Full MM6 regular coverage in serial fresh processes"}
+ "reason": "Full MM6 regular coverage across fresh processes"}
 ```
 
 Before starting the engine, the guard discovers the selected tests through an unsharded machine-readable XML list
@@ -137,11 +138,36 @@ python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.j
     --receipt "$ENROTH_ARTIFACT_ROOT/test-policy/new-round.json"
 ```
 
-Validation alone launches nothing. `--run` runs checks serially, with explicit filters, no inherited Google Test
-sharding and the standard headless/RAM-only game admission. Only the guard supplies native shard settings for an
-explicit `shards` selection. Supply title data through `--mm6-data`, `--mm7-data`,
-`--mm8-data` or their usual environment variables. Use the SSD wrapper and tool environment on the owner's Mac.
-Receipts and XML/log output stay outside public source or in an ignored private directory.
+Validation alone launches nothing. `--run` uses explicit filters, no inherited Google Test sharding and the standard
+headless/RAM-only game admission. Only the guard supplies native shard settings for an explicit `shards` selection.
+Supply title data through `--mm6-data`, `--mm7-data`, `--mm8-data` or their usual environment variables. Use the SSD
+wrapper and tool environment on the owner's Mac. Receipts and XML/log output stay outside public source or in an
+ignored private directory.
+
+`--jobs` accepts 1 or 2. The default is 2 on macOS and 1 elsewhere. `--jobs 1` preserves serial execution, and
+parallel resource admission currently requires macOS. One coordinator owns a single global budget of at most two
+regular GAME child processes, including discovery and native shards. It does not allocate two workers per title
+or selection. UNIT selections run exclusively. Checks containing the required MM7 baseline finish before other
+game workers start. Scheduling changes neither required coverage nor the regression cadence above.
+
+On POSIX hosts, the guard holds a nonblocking regular-coordinator lock in the common Git directory, shared across
+worktrees. The owner's wrapper also holds the existing build and game locks for the whole round. Children inherit
+the guard's process group so group pause, resume and termination reach every worker. Do not run multiple independent
+coordinators, bypass locks or compile, reconfigure or edit the checked source while workers run. Specialized
+profile phases, retained captures, hidden GL captures and campaign chains remain serialized under their existing
+runners and locks. Their mutable files and ordered transactions are outside regular parallel admission.
+
+The Mac scheduler admits a first game worker at 35 percent free memory and a second at 50 percent, with normal
+memory pressure. It retains an 11 GiB free-disk reserve and aborts proactively below 30 percent free memory or on
+critical pressure. These margins do not lower the owner's hard 25 percent free-memory floor or any stronger
+wrapper/SSD reserve. A resource refusal stops new launches, terminates and reaps active children, and preserves
+failed or cancelled evidence. The requested job count is a ceiling, not a reason to ignore resource admission.
+
+Parallel receipts retain format 2 and add scheduling metadata for process launches, finishes, return codes,
+dependencies and resource samples. Atomic checkpoints may have `status: running` while work is active. Only a
+terminal receipt can donate completed passing selections through `--reuse`. Running receipts are refused, and
+cancelled or incomplete selections cannot donate acceptance. Final coverage, expected skips, source/binary/data
+fences and proof hashes retain the same requirements as serial execution.
 
 The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
 skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, a metadata digest

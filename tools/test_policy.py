@@ -2,6 +2,7 @@
 """Validate a regression plan and optionally run, or reuse, its regular Google Test selections."""
 
 import argparse
+from contextlib import contextmanager
 import fnmatch
 import hashlib
 import json
@@ -9,9 +10,11 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 
 BASELINE = ('Prs.Pr2354', 'Prs.Pr2956', 'Issues.Issue840')
@@ -551,6 +554,8 @@ def load_donors(paths):
         receipt = json.loads(data)
         if not isinstance(receipt, dict) or receipt.get('receipt_format') != RECEIPT_FORMAT or not isinstance(receipt.get('checks'), list):
             raise ValueError(f'{path.name} is a legacy or unknown receipt. Its checks cannot be reused')
+        if receipt.get('status') == 'running':
+            raise ValueError(f'{path.name} is still running; use only a terminal donor receipt')
         donors.append((path.resolve(), hashlib.sha256(data).hexdigest(), receipt))
     return donors
 
@@ -611,7 +616,7 @@ def reuse(donors, check, binary_digest, identity, data, root, known=frozenset())
     return None, refusals
 
 
-def run_checks(root, plan, args, before, paths=(), donor_paths=()):
+def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
     root = root.resolve()
     receipt = args.receipt.resolve()
     try:
@@ -709,10 +714,410 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
         receipt.write_text(json.dumps(report, indent=2) + '\n')
 
 
+def parallel_resources(root):
+    """Read owner-Mac admission inputs. Tests replace this probe, never its decisions."""
+    if sys.platform != 'darwin':
+        raise ValueError('parallel resource admission currently requires macOS; use --jobs 1 elsewhere')
+    memory = re.search(r'System-wide memory free percentage: (\d+)%',
+                       subprocess.check_output(['memory_pressure'], text=True))
+    if not memory:
+        raise ValueError('cannot read memory admission inputs')
+    return {'free_gib': shutil.disk_usage(root).free / 1024**3,
+            'memory_free_percent': int(memory[1]),
+            'pressure': int(subprocess.check_output(['sysctl', '-n', 'kern.memorystatus_vm_pressure_level'], text=True))}
+
+
+def atomic_report(path, report):
+    """A killed coordinator still leaves its last complete, explicitly nonfinal checkpoint."""
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, prefix=path.name + '.', delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            json.dump(report, output, indent=2)
+            output.write('\n')
+            output.flush()
+            os.fsync(output.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def aggregate_parallel_shards(state, root, identity, fence, known):
+    entry, check = state['entry'], state['check']
+    evidence = entry['sharding']
+    phases = state['phases']
+    names = evidence['tests']
+    cases = {}
+    for phase in phases:
+        for suite in ET.parse(phase['xml']).getroot().iter('testsuite'):
+            for case in suite.findall('testcase'):
+                name = suite.get('name') + '.' + case.get('name')
+                if name in names:
+                    cases[name] = case
+    aggregate, suites = ET.Element('testsuites', tests=str(len(names)), failures='0', errors='0',
+                                   skipped=str(len(skip_names(check))), disabled='0'), {}
+    for name in names:
+        suite_name = name.split('.', 1)[0]
+        if suite_name not in suites:
+            suites[suite_name] = ET.SubElement(aggregate, 'testsuite', name=suite_name)
+        suites[suite_name].append(cases[name])
+    for suite in aggregate:
+        suite.set('tests', str(len(suite)))
+        suite.set('failures', '0')
+        suite.set('errors', '0')
+        suite.set('skipped', str(sum(c.find('skipped') is not None or c.get('result') == 'skipped' for c in suite)))
+    with Path(entry['xml']).open('xb') as output:
+        ET.ElementTree(aggregate).write(output, encoding='utf-8', xml_declaration=True)
+    with Path(entry['log']).open('xb') as output:
+        output.write(shard_log(state['discovery'], phases))
+    fence()
+    entry['returncode'] = 0
+    entry['counts'] = validate_sharded(entry, check, identity, root, known)
+
+
+def run_checks_parallel(root, plan, args, before, paths=(), donor_paths=()):
+    """One coordinator, at most two regular GAME children; UNIT children remain exclusive."""
+    root, receipt = root.resolve(), args.receipt.resolve()
+    try:
+        inside = receipt.relative_to(root)
+    except ValueError:
+        inside = None
+    if inside is not None and subprocess.run(['git', '-C', str(root), 'check-ignore', '-q', str(inside)]).returncode:
+        raise ValueError('receipts must be outside the repository or in an ignored private directory')
+    if receipt.exists():
+        raise ValueError('choose a new receipt path instead of overwriting previous evidence')
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    identity = runtime_identity(root)
+    report = {'receipt_format': RECEIPT_FORMAT, 'source_head': git(root, 'rev-parse', 'HEAD').decode().strip(),
+              'source_fingerprint': before, 'runtime_identity': identity, 'plan': plan, 'checks': [],
+              'passed': False, 'status': 'running',
+              'scheduling': {'version': 1, 'jobs': 2, 'unit_exclusive': True,
+                             'baseline_checks': [], 'processes': [], 'resource_samples': []}}
+    active, states, failed = [], [], None
+    previous_signals = {}
+
+    def checkpoint():
+        atomic_report(receipt, report)
+
+    def interrupt(signum, frame):
+        raise InterruptedError(f'coordinator interrupted by signal {signum}')
+
+    try:
+        donors = load_donors(donor_paths)
+        binaries = {(args.game_binary if c['kind'] == 'game' else args.unit_binary).resolve() for c in plan['checks']}
+        hashes = {binary: file_hash(binary) for binary in binaries}
+        metadata = [data_metadata(check, args) for check in plan['checks']]
+        known = frozenset(os.fsdecode(p) for p in git(root, 'ls-files', '-z').split(b'\0') if p) | set(paths)
+
+        def fence():
+            if (fingerprint(root, plan['base']) != before or any(file_hash(path) != digest for path, digest in hashes.items())
+                    or [data_metadata(check, args) for check in plan['checks']] != metadata):
+                raise ValueError('source, test binary or data changed during the run. Evidence is not accepted')
+
+        def resource_sample():
+            value = parallel_resources(root)
+            value['monotonic'] = time.monotonic()
+            report['scheduling']['resource_samples'].append(value)
+            if value['free_gib'] < 11 or value['pressure'] == 4 or value['memory_free_percent'] < 30:
+                raise ValueError('parallel resource floor reached; no coverage is accepted for cancelled children')
+            return value
+
+        def task(state, label=None, index=None, expected=None):
+            entry, check = state['entry'], state['check']
+            xml, log = Path(entry['xml']), Path(entry['log'])
+            phase = label is not None
+            if phase:
+                xml = xml.with_name(xml.stem + '-' + label + '.xml')
+                log = log.with_name(log.stem + '-' + label + '.log')
+            phase_receipt = xml.with_suffix('.json') if phase else None
+            if any(p.exists() for p in [xml, log] + ([phase_receipt] if phase else [])):
+                raise ValueError('choose unused XML/log/phase receipt paths')
+            binary = (args.game_binary if check['kind'] == 'game' else args.unit_binary).resolve()
+            data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
+            command, env = command_for(root, check, binary, data, xml), child_env(args, check)
+            value = {'state': state, 'xml': xml, 'log': log, 'command': command, 'env': env,
+                     'phase_receipt': phase_receipt, 'index': index, 'expected': expected}
+            if phase:
+                if index is None:
+                    command.append('--gtest_list_tests')
+                else:
+                    env.update(GTEST_TOTAL_SHARDS=str(shard_count(check)), GTEST_SHARD_INDEX=str(index))
+                descriptor = {'receipt': str(phase_receipt)}
+                value['descriptor'] = descriptor
+                if index is None:
+                    entry['sharding']['discovery'] = descriptor
+                else:
+                    entry['sharding']['phases'][index] = descriptor
+                value['proof'] = {'phase_receipt_format': 1,
+                                  'kind': 'full-game-discovery' if index is None else 'full-game-shard',
+                                  'selection': check, 'passed': False, 'shard_count': shard_count(check),
+                                  'shard_index': index, 'runtime_identity': identity, 'source_fingerprint': before,
+                                  'binary_sha256': entry['binary_sha256'], 'data_metadata': entry['data_metadata'],
+                                  'gtest_filter': effective_filter(check), 'command': command,
+                                  'xml': str(xml), 'log': str(log)}
+            return value
+
+        fence()
+        for i, check in enumerate(plan['checks']):
+            binary = (args.game_binary if check['kind'] == 'game' else args.unit_binary).resolve()
+            entry = {'selection': check, 'binary_sha256': hashes[binary], 'data_metadata': metadata[i],
+                     'gtest_filter': effective_filter(check), 'passed': False}
+            report['checks'].append(entry)
+            state = {'entry': entry, 'check': check, 'index': i, 'ready': [], 'running': 0}
+            states.append(state)
+            reused, refusals = reuse(donors, check, hashes[binary], identity, metadata[i], root, known)
+            for refusal in refusals:
+                print(f'check {i + 1}: not reused, {refusal}')
+            if reused:
+                fence()
+                entry.update(reused, passed=True)
+                continue
+            entry.update(xml=str(receipt.parent / f'{receipt.stem}-{i + 1}.xml'),
+                         log=str(receipt.parent / f'{receipt.stem}-{i + 1}.log'))
+            if Path(entry['xml']).exists() or Path(entry['log']).exists():
+                raise ValueError('choose unused XML/log paths for this receipt')
+            if 'shards' in check:
+                entry['sharding'] = {'version': 1, 'count': shard_count(check), 'runtime_identity': identity,
+                                     'source_fingerprint': before, 'phases': [None] * shard_count(check)}
+                state['phases'] = [None] * shard_count(check)
+                state['ready'].append(task(state, 'discovery'))
+            else:
+                state['ready'].append(task(state))
+        # Use complete existing MM7 selections as dependencies; never invent or weaken a baseline probe.
+        if validate(plan, paths)[2]:
+            baseline_indices = {next(i for i, s in enumerate(states) if s['check']['kind'] == 'game' and
+                                     s['check']['title'] == 'mm7' and selected(s['check'], name)) for name in BASELINE}
+        else:
+            baseline_indices = set()
+        report['scheduling']['baseline_checks'] = sorted(i + 1 for i in baseline_indices)
+        checkpoint()
+        for signum in (signal.SIGTERM, signal.SIGINT):
+            previous_signals[signum] = signal.signal(signum, interrupt)
+
+        def finish(value, code):
+            state, entry = value['state'], value['state']['entry']
+            state['running'] -= 1
+            value['output'].close()
+            value['process_record'].update(returncode=code, finished_monotonic=time.monotonic())
+            proof = value.get('proof')
+            try:
+                fence()
+                if code:
+                    raise ValueError(f'check {state["index"] + 1} child failed; see {value["log"]}')
+                if proof is not None:
+                    if value['index'] is None:
+                        proof['tests'] = discovery_names(value['xml'], state['check'])
+                    else:
+                        proof['expected_tests'] = value['expected']
+                        proof['counts'] = shard_counts(value['xml'], state['check'], value['expected'], root, known)
+                    proof.update(returncode=code, passed=True)
+                else:
+                    entry['returncode'] = code
+                    entry['counts'] = xml_result(value['xml'], skip_names(state['check']), root, known)
+            except (ValueError, OSError, ET.ParseError) as error:
+                entry['error'] = str(error)
+                if proof is not None:
+                    proof.update(returncode=code, error=str(error))
+                raise
+            finally:
+                if proof is not None:
+                    for key in ('xml', 'log'):
+                        if value[key].is_file():
+                            proof[key + '_sha256'] = file_hash(value[key])
+                    with value['phase_receipt'].open('x') as output:
+                        output.write(json.dumps(proof, indent=2) + '\n')
+                    value['descriptor']['receipt_sha256'] = file_hash(value['phase_receipt'])
+            if proof is not None:
+                if value['index'] is None:
+                    state['discovery'] = proof
+                    names = entry['sharding']['tests'] = proof['tests']
+                    state['ready'] += [task(state, f'shard-{i + 1}', i, names[i::shard_count(state['check'])])
+                                       for i in range(shard_count(state['check']))]
+                    checkpoint()
+                    return
+                state['phases'][value['index']] = proof
+                if any(p is None for p in state['phases']):
+                    checkpoint()
+                    return
+                aggregate_parallel_shards(state, root, identity, fence, known)
+            require_named(state['check'], entry['counts']['executed'])
+            entry.update(xml_sha256=file_hash(Path(entry['xml'])), log_sha256=file_hash(Path(entry['log'])))
+            fence()
+            entry['passed'] = True
+            print(f'check {state["index"] + 1}: {entry["counts"]["tests"]} passed, '
+                  f'{len(entry["counts"]["skipped"])} declared skips', flush=True)
+            checkpoint()
+
+        cursor = 0
+        while not all(s['entry']['passed'] for s in states):
+            # Poll and validate completed children before launching more. Publication is coordinator-only.
+            completion_errors = []
+            for value in list(active):
+                code = value['process'].poll()
+                if code is not None:
+                    active.remove(value)
+                    try:
+                        finish(value, code)
+                    except (ValueError, OSError, ET.ParseError) as error:
+                        completion_errors.append(error)
+            if completion_errors:
+                raise completion_errors[0]
+            sample = resource_sample()
+            while len(active) < 2:
+                chosen = None
+                for offset in range(len(states)):
+                    state = states[(cursor + offset) % len(states)]
+                    if not state['ready'] or state['entry']['passed']:
+                        continue
+                    unit = state['check']['kind'] == 'unit'
+                    if active and (unit or any(v['state']['check']['kind'] == 'unit' for v in active)):
+                        continue
+                    if not unit and state['index'] not in baseline_indices and not all(states[i]['entry']['passed'] for i in baseline_indices):
+                        continue
+                    # Unknown path-valued test settings may name writable shared roots. Keep those selections exclusive.
+                    read_only_paths = {'ENROTH_MM6_PATCH_REFERENCE', 'ENROTH_MM6_ARCOMAGE_MM7_DATA',
+                                       'ENROTH_MM7_MINOTAUR_ICONS', 'ENROTH_MINOTAUR_MM8_DATA'}
+                    def exclusive(s):
+                        return any(os.path.isabs(v) and k not in read_only_paths for k, v in s['check'].get('env', {}).items())
+                    if active and (exclusive(state) or any(exclusive(v['state']) for v in active)):
+                        continue
+                    if sample['pressure'] != 1 or sample['memory_free_percent'] < (50 if active else 35):
+                        continue
+                    chosen = state
+                    cursor = (state['index'] + 1) % len(states)
+                    break
+                if chosen is None:
+                    if not active and any(s['ready'] for s in states):
+                        raise ValueError('no child admitted by parallel resources/dependencies')
+                    break
+                value = chosen['ready'].pop(0)
+                fence()
+                value['output'] = value['log'].open('x')
+                try:
+                    # Inherit the guard PGID: parent wrapper pause/terminate must still reach every child.
+                    value['process'] = subprocess.Popen(value['command'], cwd=root, env=value['env'],
+                                                        stdout=value['output'], stderr=subprocess.STDOUT)
+                except BaseException:
+                    value['output'].close()
+                    raise
+                chosen['running'] += 1
+                value['process_record'] = {'check': chosen['index'] + 1, 'shard_index': value['index'],
+                                           'pid': value['process'].pid, 'started_monotonic': time.monotonic(),
+                                           'resources_at_launch': dict(sample)}
+                report['scheduling']['processes'].append(value['process_record'])
+                active.append(value)
+                checkpoint()
+                sample = resource_sample()
+            if active:
+                time.sleep(0.2)
+        # Same aggregate coverage/changed-gate closure as the serial path, after every planned selection passed.
+        passed = {name for entry in report['checks'] for name in entry['counts']['executed']}
+        for entry in report['checks']:
+            for name, files in entry['counts']['skip_locations'].items():
+                if set(paths).intersection(files) and name not in passed:
+                    raise ValueError(f'{name} is gated and changed. Enable its setting and pass it in another selection of this plan')
+        passed_in = {}
+        for i, entry in enumerate(report['checks'], 1):
+            for name in entry['counts']['executed']:
+                passed_in.setdefault(name, i)
+        report['declared_skips'] = [dict(skip, skipped_in=i,
+                                       **({'enabled_verified_in': passed_in[skip['test']]} if skip['test'] in passed_in else {}))
+                                    for i, entry in enumerate(report['checks'], 1)
+                                    for skip in entry['selection'].get('expected_skips', [])]
+        report['deferred'] = [s for s in report['declared_skips'] if 'enabled_verified_in' not in s]
+        fence()
+        report.update(passed=True, status='passed', verdict='passed-with-declared-conditional-skips' if report['deferred'] else 'all-enabled-passed')
+        print(f'verdict: {report["verdict"]}', flush=True)
+        for skip in report['declared_skips']:
+            print(('enabled and verified: ' if 'enabled_verified_in' in skip else 'deferred: ') + skip['test'], flush=True)
+    except (ValueError, OSError, ET.ParseError, subprocess.CalledProcessError, KeyboardInterrupt) as error:
+        failed = error
+        report.update(passed=False, error=str(error) or type(error).__name__, status='failed')
+    finally:
+        # Reap every peer before doing fallible evidence I/O. A full disk must not strand a child.
+        cleanup_errors = []
+        for signum in previous_signals:
+            signal.signal(signum, signal.SIG_IGN)
+        for value in active:
+            try:
+                if value['process'].poll() is None:
+                    value['process'].terminate()
+            except ProcessLookupError:
+                pass
+        deadline = time.monotonic() + 5
+        for value in active:
+            try:
+                try:
+                    code = value['process'].wait(timeout=max(0.01, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    value['process'].kill()
+                    code = value['process'].wait()
+                value['process_record'].update(returncode=code, cancelled=True, finished_monotonic=time.monotonic())
+            finally:
+                try:
+                    value['output'].close()
+                except OSError as error:
+                    cleanup_errors.append(str(error))
+        for value in active:
+            if 'proof' not in value:
+                continue
+            try:
+                proof = value['proof']
+                proof.update(returncode=value['process_record']['returncode'],
+                             error='cancelled after coordinator or peer failure')
+                for key in ('xml', 'log'):
+                    if value[key].is_file():
+                        proof[key + '_sha256'] = file_hash(value[key])
+                with value['phase_receipt'].open('x') as output:
+                    output.write(json.dumps(proof, indent=2) + '\n')
+                value['descriptor']['receipt_sha256'] = file_hash(value['phase_receipt'])
+            except OSError as error:
+                cleanup_errors.append(str(error))
+        if cleanup_errors:
+            report.update(passed=False, status='failed', cleanup_errors=cleanup_errors)
+            if failed is None:
+                failed = OSError('; '.join(cleanup_errors))
+        try:
+            checkpoint()
+        finally:
+            for signum, handler in previous_signals.items():
+                signal.signal(signum, handler)
+    if failed is not None:
+        raise ValueError(str(failed))
+
+
+@contextmanager
+def coordinator_lock(root):
+    """Share one nonblocking regular-run lock across worktrees, for serial and parallel runs alike."""
+    try:
+        import fcntl
+    except ImportError:
+        # Preserve the previous serial-only behavior on non-POSIX hosts. Parallel admission requires macOS.
+        yield
+        return
+    common = Path(os.fsdecode(git(root, 'rev-parse', '--git-common-dir').strip()))
+    if not common.is_absolute():
+        common = root / common
+    with (common.resolve() / 'enroth-test-policy.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError('another regular test coordinator owns this repository') from error
+        yield
+
+
+def run_checks(root, plan, args, before, paths=(), donor_paths=()):
+    with coordinator_lock(root):
+        if getattr(args, 'jobs', 1) == 1:
+            return run_checks_serial(root, plan, args, before, paths, donor_paths)
+        return run_checks_parallel(root, plan, args, before, paths, donor_paths)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', type=Path, required=True)
-    parser.add_argument('--run', action='store_true', help='Execute validated regular unit/game selections serially')
+    parser.add_argument('--run', action='store_true', help='Execute validated regular unit/game selections')
+    parser.add_argument('--jobs', type=int, choices=(1, 2), default=2 if sys.platform == 'darwin' else 1,
+                        help='Global process budget; units exclusive (default: macOS 2, other hosts 1)')
     parser.add_argument('--receipt', type=Path)
     parser.add_argument('--reuse', type=Path, action='append', default=[],
                         help='Earlier receipt whose passing checks may stand in for identical ones, when still applicable')

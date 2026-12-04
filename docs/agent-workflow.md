@@ -73,10 +73,15 @@ ownership. The integrator coordinates heavy builds and game suites using actual 
 Keep at least 10 GiB free on the system disk and at least 25% free memory. Check both before starting a build,
 test process, capture batch or another lane. Stop adding heavy work when either floor is reached and wait for
 resources to recover. The integrator coordinates the shared process budget across all MM8 trees.
-A new worktree build costs about 1.5 to 2 GB, so check `df -h /` before starting one. Under load, run game tests one
-process at a time, and check `uptime` and `sysctl vm.swapusage` before adding a lane. A finished lane's worktree takes
-the next lane, see [Lane slots](#lane-slots), or is retired, never kept for its own sake. Before removing one, save its
-uncommitted changes, local-only commits and ignored private files, and keep its branch ref.
+A new worktree build costs about 1.5 to 2 GB, so check `df -h /` before starting one. Regular isolated game checks
+may share one guarded coordinator with a global two-process ceiling under
+[parallel admission](testing.md#required-regular-suite-guard). Unit selections are exclusive, and specialized
+profiles, captures and campaign chains remain serialized. Build and game locks stay owned by the parent for the
+whole round. Never compile or mutate checked source while its workers run. The Mac scheduler's 35/50 percent
+launch margins, 30 percent proactive abort and 11 GiB disk reserve supplement the hard floors above. Check `uptime`
+and `sysctl vm.swapusage` before adding a lane. A finished lane's worktree takes the next lane, see
+[Lane slots](#lane-slots), or is retired, never kept for its own sake. Before removing one, save its uncommitted
+changes, local-only commits and ignored private files, and keep its branch ref.
 
 The November 26 pre-playtest round is consolidated: both continuing title branches contain the same final work,
 with one MM7 checkout and one MM6 checkout. The current chat retains its neutral `master` checkout. The two merged

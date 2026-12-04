@@ -31,6 +31,7 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
+#include "Utility/ScopedRollback.h"
 #include "Utility/String/Transformations.h"
 
 static constexpr SoundId kMM8OpenBook = static_cast<SoundId>(163); // MM8's "openbook", which also turns the pages.
@@ -585,6 +586,9 @@ GAME_TEST(MM8BooksAndNotes, NativeHistoryUsesFirstMemberNameAndFacePronouns) {
                                      nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr), expected);
         EXPECT_EQ(BuildDialogueString("%31|%32|%33|%34", 0, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr),
                   fmt::format("{}|{}|{}|{}", first.name, fixture.possessive, fixture.subject, fixture.object));
+        EXPECT_EQ(BuildDialogueString("%35%31%32%33%34%99", static_cast<int>(fixture.members.size()) - 1,
+                                     nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr),
+                  fmt::format("35{}{}{}{}99", first.name, fixture.possessive, fixture.subject, fixture.object));
         test.startTaping();
         game.pressAndReleaseKey(PlatformKey::KEY_T);
         game.tick(2);
@@ -601,6 +605,80 @@ GAME_TEST(MM8BooksAndNotes, NativeHistoryUsesFirstMemberNameAndFacePronouns) {
         game.tick(2);
         test.stopTaping();
     }
+}
+
+GAME_TEST(MM8BooksAndNotes, UnknownNumericTokensPreserveDigitsAndFollowingText) {
+    createClassProfileHero(game);
+    const Character starter = pParty->pCharacters.front();
+    pParty->pCharacters.rosterAt(0).name = "Token";
+    pParty->pCharacters.rosterAt(0).uCurrentFace = 0; // Native male face; cached sex deliberately disagrees.
+    pParty->pCharacters.rosterAt(0).uSex = SEX_FEMALE;
+    pParty->pCharacters.rosterAt(7) = starter;
+    pParty->pCharacters.rosterAt(7).name = "SelectedCaller";
+    const std::array<size_t, 2> members = {0, 7};
+    pParty->pCharacters.setActiveRosterIds(members);
+    pParty->setActiveCharacterIndex(1);
+    const auto format = [](std::string_view input) {
+        return BuildDialogueString(input, 1, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr);
+    };
+    int unknownCodes = 0;
+    for (int code = 0; code <= 99; ++code) {
+        if (code != 0 && !(code >= 35 && code <= 50) && !(code >= 71 && code <= 99))
+            continue;
+        SCOPED_TRACE(code);
+        ++unknownCodes;
+        const std::string token = fmt::format("%{:02}", code);
+        const std::string digits = std::to_string(code); // Independent native numeric-value oracle, including00 ->0.
+        EXPECT_EQ(format(token), digits);
+        EXPECT_EQ(format("begin" + token + "XYtail"), "begin" + digits + "XYtail");
+        EXPECT_EQ(format(token + "123"), digits + "123");
+        EXPECT_EQ(format(token + "07"), digits + "07");
+        EXPECT_EQ(format(token + "%99"), digits + "99");
+        EXPECT_EQ(format("%00" + token), "0" + digits);
+        EXPECT_EQ(format(token + "%31%32%33%34"), digits + "Tokenhishehim");
+        EXPECT_EQ(format("%31%32%33%34" + token), "Tokenhishehim" + digits);
+    }
+    EXPECT_EQ(unknownCodes, 46);
+}
+
+GAME_TEST(MM8BooksAndNotes, HistoryBookFormatsAnExplicitUnknownNumericFixture) {
+    createClassProfileHero(game);
+    pParty->pCharacters.front().name = "Token";
+    pParty->pCharacters.front().uCurrentFace = 0;
+    pParty->pCharacters.front().uSex = SEX_FEMALE;
+    // Synthetic formatter fixture: this does not claim owned history contains unknown numeric tokens.
+    ScopedRollback<std::string> textFixture(&pHistoryTable->historyLines[1].pText,
+                                           "%35X %00Y %99 %31 %32 %33 %34");
+    pParty->PartyTimes.HistoryEventTimes.fill(Time());
+    ASSERT_TRUE(pParty->GetPlayingTime().isValid());
+    pParty->PartyTimes.HistoryEventTimes[0] = pParty->GetPlayingTime();
+    auto drawn = tapes.drawnTexts();
+    auto book = tapes.custom(openBook);
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_T);
+    game.tick(2);
+    ASSERT_EQ(openBook(), WINDOW_JOURNAL_BOOK);
+    EXPECT_TRUE(drawn.back().contains([](const DrawnText &entry) {
+        return entry.position == Pointi(1, 0) && entry.text == "35X 0Y 99 Token his he him";
+    }));
+    if (const char *stem = std::getenv("MM8_NUMERIC_DIALOGUE_CAPTURE_STEM")) {
+        // Opt-in progress image of this declared synthetic fixture, not shipped authored history text.
+        ASSERT_FALSE(window->isVisible());
+        ASSERT_FALSE(window->grabsMouse());
+        ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+        const std::string path = fmt::format("{}-history-numeric.png", stem);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        test.stopTaping(); // The explicit unswapped redraw must not enter the ordinary frame tapes.
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+        test.startTaping();
+    }
+    game.pressGuiButton("HistoryBook_Close");
+    game.tick(2);
+    EXPECT_EQ(openBook(), WINDOW_NULL);
+    EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_JOURNAL_BOOK, WINDOW_NULL));
+    EXPECT_EQ(bookSounds(sounds), tape(kMM8OpenBook, kMM8CloseBook));
 }
 
 GAME_TEST(MM8BooksAndNotes, DISABLED_CaptureNativeBooks) {

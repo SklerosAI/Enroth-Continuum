@@ -1158,6 +1158,14 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
                 break;
             default:
                 if (mask <= 50 || mask > 70) {
+                    // Native MM8 0x495680/0x495B27 formats the token's own two digits and consumes only those digits.
+                    // Malformed and truncated substitutions are outside this complete numeric-token correction.
+                    if (engine->gameTitle() == GameTitle::MM8 && static_cast<size_t>(i) < str.size() &&
+                        str[i - 1] >= '0' && str[i - 1] <= '9' && str[i] >= '0' && str[i] <= '9') {
+                        v1 = fmt::format("{}", mask);
+                        result += v1;
+                        break;
+                    }
                     v1 = str.substr(i + 1, 2);
                     if (v1.starts_with('0'))
                         v1 = v1.substr(1);

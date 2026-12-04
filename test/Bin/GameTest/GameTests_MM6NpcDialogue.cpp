@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -605,4 +606,22 @@ GAME_TEST(MM6NpcDialogue, StreetNpcVoices) {
     EXPECT_EQ(voices, tape(static_cast<SoundId>(5062), static_cast<SoundId>(5182), static_cast<SoundId>(5808))); // MaleA31a, MaleB41a, GirlA04a.
     EXPECT_EQ(activeCharacterTape, tape(0, 1, 2));
     EXPECT_EQ(reputationTape, tape(0, -10));
+}
+
+GAME_TEST(MM6NpcDialogue, UnknownNumericTokensKeepLegacyFallback) {
+    enterNewSorpigal(game);
+    const std::pair<const char *, const char *> fixtures[] = {
+        {"%35XY", "XYXY"}, {"%00AB", "ABAB"}, {"%99tail", "tatail"},
+        {"%3507", "707"}, {"%35", ""}, {"%35%99XY", "%9XYXY"}
+    };
+    for (const auto &[input, expected] : fixtures) {
+        SCOPED_TRACE(input);
+        EXPECT_EQ(BuildDialogueString(input, 0, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr), expected);
+    }
+    ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    for (size_t slot = 0; slot < 4; ++slot)
+        pParty->pCharacters[slot].name = fmt::format("Legacy{}", slot);
+    EXPECT_EQ(BuildDialogueString("%31|%32|%33|%34", 3, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr),
+              "Legacy0|Legacy1|Legacy2|Legacy3");
+    EXPECT_EQ(BuildDialogueString("%35%31", 3, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr), "%3Legacy0");
 }

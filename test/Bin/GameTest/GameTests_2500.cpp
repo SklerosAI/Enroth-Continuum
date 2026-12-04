@@ -1447,3 +1447,22 @@ GAME_TEST(Prs, Pr2956) {
     EXPECT_EQ(houseTape, tape(HOUSE_BODY_GUILD_ERATHIA));
     EXPECT_EQ(musicPauseTape.flatten(), tape(1));
 }
+
+GAME_TEST(DialogueText, UnknownNumericTokensKeepLegacyFallback) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    game.startNewGame();
+    const std::pair<const char *, const char *> fixtures[] = {
+        {"%35XY", "XYXY"}, {"%00AB", "ABAB"}, {"%99tail", "tatail"},
+        {"%3507", "707"}, {"%35", ""}, {"%35%99XY", "%9XYXY"}
+    };
+    for (const auto &[input, expected] : fixtures) {
+        SCOPED_TRACE(input);
+        EXPECT_EQ(BuildDialogueString(input, 0, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr), expected);
+    }
+    ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    for (size_t slot = 0; slot < 4; ++slot)
+        pParty->pCharacters[slot].name = fmt::format("Legacy{}", slot);
+    EXPECT_EQ(BuildDialogueString("%31|%32|%33|%34", 3, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr),
+              "Legacy0|Legacy1|Legacy2|Legacy3");
+    EXPECT_EQ(BuildDialogueString("%35%31", 3, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr), "%3Legacy0");
+}

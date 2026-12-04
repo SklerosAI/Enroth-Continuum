@@ -7,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -78,10 +79,12 @@ static int spawnDummyAhead(EngineController &game, float distance) {
 }
 
 static TestMultiTape<SpellId> spellSpritesTape(CommonTapeRecorder &tapes) {
-    return tapes.custom([] {
+    // Observe the hero's casts. Native first-map cannonballs may already be airborne in this component fixture.
+    const Pid caster = mm8::worldCharacterSource(pParty->pCharacters, 0);
+    return tapes.custom([caster] {
         AccessibleVector<SpellId> result;
         for (const SpriteObject &sprite : pSpriteObjects)
-            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID != SPELL_NONE)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID != SPELL_NONE && sprite.spell_caster_pid == caster)
                 result.push_back(sprite.uSpellID);
         return result;
     });

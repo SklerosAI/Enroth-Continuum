@@ -120,9 +120,33 @@ is outside this batch's reachability. The next broad checkpoint follows regional
 
 This establishes the first bounded input/save trajectory. It uses starter equipment and sale, a learned spell,
 one ranged hit and same-map portal travel. Additional loot acquisition, dungeon and parked-map continuation,
-regional clocks/services/progression, native imports, full campaign and installed Mac acceptance remain open.
+remaining regional clocks/services/progression, native imports, full campaign and installed Mac acceptance remain open.
 No additional whole-delivery row closes from this composed witness. See
 [the journey](../test/Bin/GameTest/GameTests_MM8JourneyProfile.cpp) and [validation order](mm8-validation-plan.md).
+
+## Regional input and file continuation
+
+The same naturally created and recruited party continues from verified copies of the first journey's saves.
+It walks to the weapon shop, temple, bank and tavern. Actual input browses the retained stock, donates, deposits
+gold and pays the displayed room quote. Overnight rest restores active health and mana, preserves food, expires
+the donation buffs and reaches the native morning clock. A real Wait reaches the bank's opening hour.
+
+Three fresh processes pass the regional writer, continued withdrawal/quicksave and retained-file verification.
+Manual overwrite and quicksave each preserve their exact incoming primary as a backup. Assertions retain roster
+identities, all physical inventory owners, equipment, base attributes, skills, known spells, food, quest state and
+the weapon shop's stock/deadline. Donation reputation and the deposit/withdrawal balances survive the file boundary.
+The source profile stays byte-exact, with no copied configuration or logs. No party defeat or gameplay-state injection
+is permitted. The original three-process journey also passes after its unchanged input helpers move to a shared header.
+
+Seven hidden captures pass and are visually inspected, including the actual temple, bank and tavern movies and
+the room/rest morning states. Capture-only movie playback overrides the game-test harness's default suppression.
+This establishes the composed regional service/rest slice. It does not close a whole delivery row, general Hour
+of Power metadata, dungeon or parked-map continuation, refill/periodic-timer durability or progression.
+
+This batch changes tests and exact MM8 test admission. It changes no production runtime owner. The prior full
+unit/MM7/MM8 checkpoint remains the backstop. Broad regression next follows the planned shared timer/snapshot
+integration or a final candidate. MM6 test admission and runtime paths remain unchanged. See
+[the regional journey](../test/Bin/GameTest/GameTests_MM8RegionalJourneyProfile.cpp).
 
 ## Arcomage source adapter
 

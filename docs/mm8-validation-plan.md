@@ -138,6 +138,13 @@ return, clock/refill and a promotion route as their prerequisites settle. Verify
 quest/history state and relevant opaque native fields before and after each affected fresh-process boundary.
 Use natural prerequisites where claiming acquisition. Declared quest/item fixtures remain transaction evidence.
 
+The [regional input continuation](mm8-status.md#regional-input-and-file-continuation) now supplies donation,
+bank deposit/withdrawal, paid overnight rest, buff expiry and stock/deadline retention through fresh files.
+Next resolve S24's MM8-specific retained native timer words and scheduling before claiming periodic durability.
+The existing date bank remains a separate owner. Extend the naturally held delivery items through their authored
+portal gates into actual dungeon entry/exit and current/parked-map return. No deep loot or progression claim follows
+from an entrance-only witness.
+
 Share the trajectory across CLASS, INN, SERVICE, WORLD, EVT and SAVE requirements. Keep distinct branches for
 different native contracts and state transitions. A journey does not prove unrelated branches by proximity.
 

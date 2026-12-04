@@ -499,3 +499,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   affected fresh-process chest continuation and hidden visual review. Full ITEM-13 and campaign acceptance remain open.
 - 2026-12-04: Verified MM8's first bounded input journey through creation, native recruitment, equipment, service,
   casting, ranged combat, portal travel and fresh-process save continuation, with full unit/MM7/MM8 regular backstops.
+- 2026-12-04: Extended the MM8 input journey through donation, banking, paid overnight rest and fresh-process
+  continuation, with exact overwrite backups, preserved starting saves and seven reviewed native service/rest captures.

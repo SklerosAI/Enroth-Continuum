@@ -615,8 +615,9 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   First-map temple input covers every represented condition, selected-member restoration, incapacitated selection,
   aged costs, insufficient/exact payment and stale healthy-member refusal. Four outdoor banks and all six outdoor
   temples also cover shared balances, each healing price and per-visit donation thresholds. MM8 bank/donation refusal
-  cues match native. Wounds, onset and funds remain explicit fixtures. Indoor venues, complete service combinations
-  and fresh-file donation/reputation continuation remain open.
+  cues match native. Wounds, onset and funds remain explicit fixtures in those controls. A separate ordinary-input
+  regional journey now retains donation/reputation, bank deposit/withdrawal, paid rest and stock/deadline state through
+  three fresh processes without gameplay-state injection. Indoor venues and complete service combinations remain open.
 - [ ] **SERVICE-11** Verify resting, rooms, food/drink, transport, council, jail and authored special service
   behavior. Three paid starting-map tavern stays advance three days through input before the temple age checks.
   All eleven authored inn doors now charge their displayed quote, restore HP/SP and use the native room clock,

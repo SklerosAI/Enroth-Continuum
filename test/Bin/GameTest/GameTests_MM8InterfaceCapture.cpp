@@ -70,7 +70,22 @@ static void createInterfaceCaster(EngineController &game) {
 static void captureInterface(EngineController &game, const char *stem, std::string_view name) {
     const std::string path = fmt::format("{}-{}.png", stem, name);
     ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
-    const RgbaImage frame = drawOffscreenGameFrame(game, true);
+    RgbaImage frame;
+    if (name == "main-menu") {
+        // A new session has no admitted MM8 character wire yet. Render the actual menu directly,
+        // just as the main-menu loop does, without asking the in-game HUD to resolve characters.
+        game.runGameRoutine([&] {
+            render->ClearTarget(Color(0, 0, 0));
+            render->BeginScene2D();
+            pGUIWindow_CurrentMenu->Update();
+            render->flushAndScale();
+            frame = render->MakeFullScreenshot();
+            for (Color &pixel : frame.pixels())
+                pixel.a = 255;
+        });
+    } else {
+        frame = drawOffscreenGameFrame(game, true);
+    }
     ASSERT_EQ(frame.size(), Sizei(640, 480));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());

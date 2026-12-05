@@ -23,6 +23,7 @@
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIGameOver.h"
+#include "GUI/UI/MM8ChestLayout.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -198,6 +199,15 @@ void Io::Mouse::DrawPickedItem() {
 
     Pointi mousePos = this->position();
     Pointi drawPos = {mousePos.x + pickedItemOffset.x, mousePos.y + pickedItemOffset.y};
+
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_CHEST) {
+        const Pointi offset(pickedItemOffset.x * 640 / mm8ChestPanel.w, pickedItemOffset.y * 480 / mm8ChestPanel.h);
+        const Sizei size(pTexture->width() * 640 / mm8ChestPanel.w, pTexture->height() * 480 / mm8ChestPanel.h);
+        const Color tint = pParty->pPickedItem.IsBroken() ? colorTable.Red :
+            !pParty->pPickedItem.IsIdentified() ? colorTable.Green : colorTable.White;
+        render->DrawQuad2D(pTexture, Recti(Pointi(), pTexture->size()), Recti(mousePos + offset, size), tint);
+        return;
+    }
 
     if (pParty->pPickedItem.IsBroken()) {
         render->DrawQuad2D(pTexture, drawPos, colorTable.Red);

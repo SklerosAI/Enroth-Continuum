@@ -46,6 +46,7 @@
 #include "Library/Random/MersenneTwisterRandomEngine.h"
 
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/Houses/MM6Arcomage.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/ItemGrid.h"
@@ -501,6 +502,8 @@ bool Chest::ChestUI_WritePointedObjectStatusString() {
     Chest *chest = &vChests[pGUIWindow_CurrentChest->chestId()];
 
     Pointi mousePos = mouse->position();
+    if (engine->gameTitle() == GameTitle::MM8)
+        mousePos = mm8ChestNativePoint(mousePos);
     // TODO(captainurist): need to use mouse->pickedItemOffset here?
     Pointi inventoryPos = mapToInventoryGrid(mousePos, chestTable[chest->chestTypeId].inventoryOffset);
 
@@ -649,6 +652,8 @@ void Chest::OnChestLeftClick() {
     Chest *chest = &vChests[uChestID];
 
     Pointi mousePos = mouse->position();
+    if (engine->gameTitle() == GameTitle::MM8)
+        mousePos = mm8ChestNativePoint(mousePos);
     Pointi inventoryPos = mapToInventoryGrid(mousePos + mouse->pickedItemOffset, chestTable[chest->chestTypeId].inventoryOffset, &pParty->pPickedItem);
 
     if (pParty->pPickedItem.itemId != ITEM_NULL && engine->gameTitle() == GameTitle::MM8) {

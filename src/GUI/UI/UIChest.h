@@ -31,6 +31,8 @@ class GUIWindow_Chest : public GUIWindow {
      */
     void drawExitButton();
 
+    void updateMM8CharacterButtons();
+
     /**
      * @return                          Pages of the MM6 chest.
      */

@@ -27,6 +27,7 @@
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/UIHouses.h"
 
 #include "Utility/ScopeGuard.h"
@@ -298,7 +299,7 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     EXPECT_FALSE(pParty->warlordRingClaimed);
     const InventoryEntry ring = vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING);
     const Pointi click = chestTable[vChests[18].chestTypeId].inventoryOffset + ring.geometry().topLeft() * 32 + Pointi(16, 16);
-    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.pressAndReleaseButton(BUTTON_LEFT, mm8ChestScreenPoint(click));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_MM8_WARLORDS_RING);
     EXPECT_TRUE(pParty->warlordRingClaimed);

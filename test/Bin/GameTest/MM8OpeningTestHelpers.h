@@ -11,6 +11,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ChestTable.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/MM8ChestLayout.h"
 
 // Ordinary New Game observation, separate from the owner's free exploration. No alternate starting profile is used.
 namespace opening_actions_test {
@@ -62,7 +63,7 @@ inline void lootNearbyOpeningChest(EngineController &game, const std::function<v
     const int partyBefore = partyCount(id);
     const int totalBefore = chestBefore + partyBefore;
     game.pressAndReleaseButton(BUTTON_LEFT,
-        chestTable[vChests[13].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16));
+        mm8ChestScreenPoint(chestTable[vChests[13].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16)));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, id);
     EXPECT_EQ(record(pParty->pPickedItem), bytes);

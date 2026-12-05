@@ -57,6 +57,7 @@ set(GUI_UI_HEADERS
         MM8Paperdoll.h
         MM8SkillScreen.h
         UIChest.h
+        MM8ChestLayout.h
         UIMonsterLoot.h
         MM6FortunesTurn.h
         UICredits.h

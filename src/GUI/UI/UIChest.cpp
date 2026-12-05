@@ -17,6 +17,10 @@
 #include "GUI/GUIFont.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM6CharacterScreen.h"
+#include "GUI/UI/MM8ChestLayout.h"
+#include "GUI/MM8HudLayout.h"
+
+#include "Io/Mouse.h"
 
 GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, render->GetRenderDimensions()), _chestId(chestId) {
     CreateCharacterButtons();
@@ -24,6 +28,9 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
     if (engine->gameTitle() == GameTitle::MM6) {
         pBtn_ExitCancel = CreateButton("Chest_Exit", {392, 318}, {74, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                        localization->str(LSTR_EXIT_DIALOGUE), {assets->getIcon("buttesc2")});
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        pBtn_ExitCancel = CreateButton("Chest_Exit", mm8ChestExitRect.topLeft(), mm8ChestExitRect.size(), BUTTON_TYPE_NORMAL, 0,
+                                       UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE));
     } else {
         pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                        localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
@@ -32,9 +39,25 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
         CreateButton("Chest_Reroll", {337, 326}, {104, 23}, BUTTON_TYPE_NORMAL, 0,
                      UIMSG_CHEST_Reroll, 0, INPUT_ACTION_INVALID, "Reroll chest loot");
     // The chest click area includes its lower wooden rim. Give the inset button first refusal.
-    CreateButton({7, 8}, {460, 343}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_ClickItem, 0);
+    CreateButton(engine->gameTitle() == GameTitle::MM8 ? Pointi(0, 0) : Pointi(7, 8),
+                 engine->gameTitle() == GameTitle::MM8 ? Sizei(640, 430) : Sizei(460, 343),
+                 BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_ClickItem, 0);
     current_screen_type = SCREEN_CHEST;
+    updateMM8CharacterButtons();
     gameTimer->setPaused(true);
+}
+
+void GUIWindow_Chest::updateMM8CharacterButtons() {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return;
+    for (GUIButton *button : vButtons) {
+        if (button->msg != UIMSG_SelectCharacter)
+            continue;
+        const int slot = button->msg_param;
+        const bool inventory = current_screen_type == SCREEN_CHEST_INVENTORY;
+        button->rect = inventory ? Recti(mm8HudPortraitPosition(slot), mm8HudPortraitHitSize) : Recti(16 + 34 * slot, 438, 28, 30);
+        button->uButtonType = inventory ? BUTTON_TYPE_CHARACTER : BUTTON_TYPE_NORMAL;
+    }
 }
 
 void GUIWindow_Chest::drawExitButton() {
@@ -43,10 +66,29 @@ void GUIWindow_Chest::drawExitButton() {
         render->DrawQuad2D(assets->getIcon("buttesc1"), pBtn_ExitCancel->rect.topLeft());
         return;
     }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto drawButton = [&](Recti rect, std::string_view text, bool selected) {
+            render->FillRect(rect, selected ? colorTable.PaleCanary : colorTable.Tacha);
+            render->FillRect({rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, colorTable.CarnabyTan);
+            GUIFont *font = assets->pFontSmallnum.get();
+            DrawText(font, {rect.x + font->AlignText_Center(rect.w, text), rect.y + (rect.h - font->GetHeight()) / 2},
+                     colorTable.White, text, frameRect);
+        };
+        drawButton(mm8ChestExitRect, localization->str(LSTR_EXIT_DIALOGUE), false);
+        if (current_screen_type == SCREEN_CHEST) {
+            for (GUIButton *button : vButtons)
+                if (button->msg == UIMSG_SelectCharacter)
+                    drawButton(button->rect, fmt::format("{}", button->msg_param + 1),
+                               pParty->hasActiveCharacter() && pParty->activeCharacterIndex() == button->msg_param);
+            DrawText(assets->pFontSmallnum.get(), {194, 446}, colorTable.White, "Select a party member to view inventory", frameRect);
+        }
+        return;
+    }
     render->DrawQuad2D(ui_exit_cancel_button_background, pBtn_ExitCancel->rect.topLeft());
 }
 
 void GUIWindow_Chest::Update() {
+    updateMM8CharacterButtons();
     if (engine->gameTitle() == GameTitle::MM6) {
         updatePageButton();
         updateRerollButton();
@@ -64,10 +106,23 @@ void GUIWindow_Chest::Update() {
         int chestHeghtCells = chestTable[chestDescId].size.h;
 
         GraphicsImage *chest_background = assets->getIcon(chestTable[chestDescId].textureName);
-        render->DrawQuad2D(chest_background, {8, engine->gameTitle() == GameTitle::MM8 ? 23 : 8});
+        const bool fullScreen = engine->gameTitle() == GameTitle::MM8;
+        if (fullScreen)
+            render->DrawQuad2D(chest_background, Recti(Pointi(), chest_background->size()), Recti(0, 0, 640, 480));
+        else
+            render->DrawQuad2D(chest_background, {8, 8});
 
-        render->SetUIClipRect({ chest_offs_x, chest_offs_y, 32 * chestWidthCells, 32 * chestHeghtCells });
-        CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });
+        const Recti nativeGrid(chest_offs_x, chest_offs_y, 32 * chestWidthCells, 32 * chestHeghtCells);
+        render->SetUIClipRect(fullScreen ? mm8ChestScreenRect(nativeGrid) : nativeGrid);
+        if (fullScreen && pParty->pPickedItem.itemId != ITEM_NULL) {
+            const Pointi cell = mapToInventoryGrid(mm8ChestNativePoint(mouse->position()) + mouse->pickedItemOffset,
+                                                   nativeGrid.topLeft(), &pParty->pPickedItem);
+            const Sizei size = pParty->pPickedItem.inventorySize();
+            render->FillRect(mm8ChestScreenRect({chest_offs_x + cell.x * 32, chest_offs_y + cell.y * 32, size.w * 32, size.h * 32}),
+                             Color(96, 96, 96, 128));
+        } else if (!fullScreen) {
+            CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });
+        }
         render->ResetUIClipRect();
 
         auto drawItem = [&](const Item &item, Pointi cell) {
@@ -79,7 +134,11 @@ void GUIWindow_Chest::Update() {
 
             assert(0 < itemPixelPosX && itemPixelPosX < 640);
             assert(0 < itemPixelPosY && itemPixelPosY < 480);
-            render->DrawQuad2D(item_texture, {itemPixelPosX, itemPixelPosY});
+            if (fullScreen)
+                render->DrawQuad2D(item_texture, Recti(Pointi(), item_texture->size()),
+                    mm8ChestScreenRect(Recti({itemPixelPosX, itemPixelPosY}, item_texture->size())));
+            else
+                render->DrawQuad2D(item_texture, {itemPixelPosX, itemPixelPosY});
         };
 
         if (_page == 0) {

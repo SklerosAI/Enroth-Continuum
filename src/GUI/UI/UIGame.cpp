@@ -1275,8 +1275,9 @@ void GameUI_WritePointedObjectStatusString() {
             return;
         }
     } else if (current_screen_type == SCREEN_CHEST) {
-        if (pX <= (renDims.w - 1) * 0.73125 &&
-            pY <= (renDims.h - 1) * 0.73125) {  // if in chest area
+        if ((engine->gameTitle() == GameTitle::MM8 && pY < 430) ||
+            (engine->gameTitle() != GameTitle::MM8 && pX <= (renDims.w - 1) * 0.73125 &&
+             pY <= (renDims.h - 1) * 0.73125)) {  // if in chest area
             if (Chest::ChestUI_WritePointedObjectStatusString()) {
                 return;
             } else if (uLastPointedObjectID) {  // not found so reset

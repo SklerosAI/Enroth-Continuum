@@ -19,13 +19,15 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/MM8ChestLayout.h"
 
 #include "Utility/Exception.h"
 
 inline constexpr int kTempleChest = 4; // Trapped, and the temple's lock is 1.
 
 inline void clickChestCell(EngineController &game, int chestId, Pointi cell) {
-    game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[chestId].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16));
+    const Pointi native = chestTable[vChests[chestId].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16);
+    game.pressAndReleaseButton(BUTTON_LEFT, mm8ChestScreenPoint(native));
     game.tick();
 }
 

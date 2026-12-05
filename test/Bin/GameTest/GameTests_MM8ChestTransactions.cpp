@@ -16,6 +16,7 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/AssetsManager.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Party.h"
@@ -522,6 +523,31 @@ GAME_TEST(MM8ChestTransactions, SprungTrapAndTakenItemStayAfterReturn) {
     EXPECT_EQ(removed(packTape[1], packTape[0]), taken);
 }
 
+GAME_TEST(MM8ChestTransactions, FullScreenChestHasVisibleExitAndAlignedItemInput) {
+    createClassProfileHero(game);
+    auto text = tapes.drawnTexts();
+    test.startTaping();
+    openDaggerWoundChest(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &drawn) {
+        return drawn.text == localization->str(LSTR_EXIT_DIALOGUE) && drawn.position.x >= 540 && drawn.position.y >= 438;
+    }));
+    const Pointi cell = firstGridCell(0, false);
+    const ItemId expected = vChests[0].inventory.entry(cell)->itemId;
+    const Pointi origin = chestTable[vChests[0].chestTypeId].inventoryOffset;
+    // Independent expected zoom: the 460x344 panel at (8,23) fills the 640x480 canvas.
+    const Pointi pixel((origin.x + cell.x * 32 + 16 - 8) * 640 / 460,
+                       (origin.y + cell.y * 32 + 16 - 23) * 480 / 344);
+    game.pressAndReleaseButton(BUTTON_LEFT, pixel);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, expected);
+    pParty->placeHeldItemInInventoryOrDrop();
+    game.pressGuiButton("Chest_Exit");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(chestWindow(), -1);
+}
+
 GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
@@ -533,27 +559,18 @@ GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
     openDaggerWoundChest(game);
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     ASSERT_EQ(chestWindow(), 0);
-    game.moveMouse({620, 460});
+    game.moveMouse({637, 475});
     game.tick();
     const RgbaImage frame = drawOffscreenGameFrame(game, true);
     ASSERT_EQ(frame.size(), Sizei(640, 480));
-    const RgbaImage &background = assets->getIcon("chest01")->rgba();
-    int tested = 0, mismatched = 0;
-    for (int y = 40; y < background.height() - 10; ++y) {
-        for (int x = 0; x < 7; ++x) { // The native frame's outer border is free of item sprites and HUD labels.
-            const Color expected = background[y][x];
-            if (expected.a != 255)
-                continue;
-            const Color actual = frame[y + 23][x + 8]; // Original MM8 canvas coordinates, independent of draw calls.
-            ++tested;
-            mismatched += std::abs(int(expected.r) - actual.r) > 2 || std::abs(int(expected.g) - actual.g) > 2 ||
-                std::abs(int(expected.b) - actual.b) > 2;
+    int filled = 0;
+    for (int y = 0; y < 430; ++y)
+        for (int x = 480; x < 640; ++x) {
+            const Color pixel = frame[y][x];
+            filled += pixel.r > 25 || pixel.g > 25 || pixel.b > 25;
         }
-    }
-    ASSERT_GT(tested, 1000);
-    EXPECT_EQ(mismatched, 0);
-    ::testing::Test::RecordProperty("native_border_pixels", tested);
-    ::testing::Test::RecordProperty("native_border_mismatched_pixels", mismatched);
+    EXPECT_GT(filled, 30000); // The former empty right side is now chest artwork, rather than a black MM7 sidebar.
+    ::testing::Test::RecordProperty("full_screen_right_panel_filled_pixels", filled);
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     writeOffscreenCapture(path, frame);

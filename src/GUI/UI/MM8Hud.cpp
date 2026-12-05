@@ -40,6 +40,13 @@
 
 static int mm8LevitateIcon = -1;
 
+static bool fullScreenMM8Window() {
+    if (current_screen_type == SCREEN_BOOKS || current_screen_type == SCREEN_SPELL_BOOK || current_screen_type == SCREEN_CHEST)
+        return true;
+    const auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    return record && record->isMM8Inspection() && record->inspectionSpellbookOpen();
+}
+
 void setMM8UserInterface() {
     game_ui_rightframe = nullptr;
     game_ui_bottomframe = nullptr;
@@ -280,7 +287,11 @@ static void drawPartyPanel() {
 }
 
 void drawMM8Hud() {
+    if (fullScreenMM8Window())
+        return;
     const bool characterScreen = current_screen_type == SCREEN_CHARACTERS ||
+        current_screen_type == SCREEN_NPC_DIALOGUE || current_screen_type == SCREEN_HOUSE ||
+        current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_CHEST_INVENTORY ||
         dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get());
     drawImage(mm8HudTopBar);
     drawImage(mm8HudBaseBar);
@@ -305,6 +316,8 @@ void drawMM8Hud() {
 }
 
 void drawMM8FoodAndGold() {
+    if (fullScreenMM8Window())
+        return;
     drawImage(mm8HudFoodGoldBackground);
     const Recti screen(0, 0, 640, 480);
     GUIWindow::DrawText(assets->pFontSmallnum.get(), mm8HudFoodTextPosition, uGameUIFontMain, fmt::format("{}", pParty->GetFood()), screen, 0,

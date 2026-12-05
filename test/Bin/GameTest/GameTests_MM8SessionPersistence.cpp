@@ -52,6 +52,7 @@
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
@@ -812,7 +813,8 @@ static void continueProfile(EngineController &game) {
     EXPECT_EQ(wireBytes(liveChest()), wireBytes(placed));
     const int index = ringIndex(placed);
     const Pointi cell = ringAnchor(placed, index);
-    game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[kRewardChest].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16));
+    game.pressAndReleaseButton(BUTTON_LEFT,
+        mm8ChestScreenPoint(chestTable[vChests[kRewardChest].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16)));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(kRing));
     ASSERT_TRUE(pParty->warlordRingClaimed);

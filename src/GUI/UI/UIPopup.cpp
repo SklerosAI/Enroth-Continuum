@@ -71,6 +71,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/Houses/MM6House.h"
 #include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/Houses/MagicGuild.h"
@@ -1907,14 +1908,13 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             } else {
                 // this could be put into a chest function
 
-                int inventoryYCoord = (pY - 34) / 32;  // TODO(captainurist): use pchestoffsets
-                int inventoryXCoord = (pX - 42) / 32;
-
                 Chest &chest = vChests[pGUIWindow_CurrentChest->chestId()];
+                const Pointi chestMouse = engine->gameTitle() == GameTitle::MM8 ? mm8ChestNativePoint(mousePos) : mousePos;
+                const Pointi cell = mapToInventoryGrid(chestMouse, chestTable[chest.chestTypeId].inventoryOffset);
                 InventoryEntry entry = engine->gameTitle() == GameTitle::MM6
-                                           ? mm6::chestPageEntry(chest, pGUIWindow_CurrentChest->page(),
-                                                                 mapToInventoryGrid(mousePos, chestTable[chest.chestTypeId].inventoryOffset))
-                                           : chest.inventory.entry({inventoryXCoord, inventoryYCoord});
+                                           ? mm6::chestPageEntry(chest, pGUIWindow_CurrentChest->page(), cell)
+                                           : chest.inventory.entry(engine->gameTitle() == GameTitle::MM8 ? cell :
+                                               Pointi((pX - 42) / 32, (pY - 34) / 32));
                 if (entry) {
                     if (engine->gameTitle() == GameTitle::MM6) {
                         const int slot = entry.index();

@@ -16,6 +16,7 @@
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8SaveThumbnail.h"
 #include "Engine/Snapshots/MM8StagedSession.h"

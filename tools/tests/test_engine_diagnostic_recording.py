@@ -215,6 +215,80 @@ for i in range(50):os.write(1,b'x'*16384)
         self.assertIsNone(identity['lstart'])
         self.assertIn('denied', identity['error'])
 
+    def test_git_directory_and_worktree_file_boundaries(self):
+        for kind in ('directory', 'file'):
+            with self.subTest(kind=kind):
+                worktree = self.root / ('checkout-' + kind)
+                worktree.mkdir()
+                git = worktree / '.git'
+                if kind == 'directory':
+                    git.mkdir()
+                else:
+                    git.write_text('gitdir: /not-a-real-repository')
+                self.session = worktree / 'ignored-artifacts' / 'session'
+                self.session.mkdir(parents=True, mode=0o700)
+                (self.session / '.enroth-recording-session').write_bytes(recording.MARKER)
+                (self.session / '.enroth-recording-session').chmod(0o600)
+                result = self.run_helper('raise RuntimeError("must not launch")')
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b'outside every Git worktree', result.stderr)
+                self.assertFalse((self.session / 'supervisor-diagnostics').exists())
+
+    def test_protected_profile_sibling_roots_including_redirect(self):
+        support = self.root / 'support'
+        self.profile = support / 'Profiles/MM6-Atlas'
+        self.profile.mkdir(parents=True)
+        (self.profile / 'owner-save.ec6').write_bytes(b'unchanged owner bytes')
+        for name in ('Profiles', 'Game Data', 'Mods', 'Backups'):
+            with self.subTest(name=name):
+                self.session = support / name / 'session'
+                self.session.mkdir(parents=True, mode=0o700)
+                (self.session / '.enroth-recording-session').write_bytes(recording.MARKER)
+                (self.session / '.enroth-recording-session').chmod(0o600)
+                result = self.run_helper('raise RuntimeError("must not launch")')
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b'protected sibling roots', result.stderr)
+                self.assertFalse((self.session / 'supervisor-diagnostics').exists())
+        redirected = self.root / 'external-mods'
+        redirected.mkdir()
+        # Replace the already tested empty Mods/session tree with a logical Mods link.
+        (support / 'Mods/session/.enroth-recording-session').unlink()
+        (support / 'Mods/session').rmdir()
+        (support / 'Mods').rmdir()
+        (support / 'Mods').symlink_to(redirected, target_is_directory=True)
+        self.session = redirected / 'session'
+        self.session.mkdir(mode=0o700)
+        (self.session / '.enroth-recording-session').write_bytes(recording.MARKER)
+        (self.session / '.enroth-recording-session').chmod(0o600)
+        result = self.run_helper('raise RuntimeError("must not launch")')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b'protected sibling roots', result.stderr)
+
+    def test_helper_must_be_ordinary_expected_file(self):
+        self.helper.mkdir()
+        result = subprocess.run(self.command(), capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.session / 'supervisor-diagnostics').exists())
+        self.helper.rmdir()
+        outside = self.root / 'outside-helper'
+        outside.write_text('#!/bin/sh\nexit 99\n')
+        outside.chmod(0o700)
+        self.helper.symlink_to(outside)
+        result = subprocess.run(self.command(), capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.session / 'supervisor-diagnostics').exists())
+
+    def test_buildsource_commit_uses_packaged_commit_colon(self):
+        info = self.app / 'Contents/Resources/Helpers/MM6-BUILD-INFO.txt'
+        info.parent.mkdir(parents=True)
+        info.write_text('commit: b3c1528de45c4ccaa9864e0d371a73b860d3526f\n'
+                        'accepted_title_ref: another-title-ref\n')
+        result = self.run_helper('print("metadata")')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = json.loads((self.session / 'process.json').read_text())['buildsource']
+        self.assertEqual(source['commit'], 'b3c1528de45c4ccaa9864e0d371a73b860d3526f')
+        self.assertEqual(source['build_info_sha256'], recording.digest(info))
+
     def test_video_option_refused(self):
         self.helper_source('print("must not launch")')
         command = self.command()

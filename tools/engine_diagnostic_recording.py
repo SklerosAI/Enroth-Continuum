@@ -34,6 +34,25 @@ def canonical(path, directory=True):
     return path
 
 
+def private_destination(session, profile=None, app=None):
+    for ancestor in (session,) + tuple(session.parents):
+        git = ancestor / '.git'
+        if git.exists() or git.is_symlink():
+            raise ValueError('Recording session must be outside every Git worktree')
+    if app is not None and (session == app or session.is_relative_to(app)):
+        raise ValueError('Recording session must be outside the app')
+    if profile is None:
+        return
+    if session == profile or session.is_relative_to(profile):
+        raise ValueError('Recording session must be outside the game profile')
+    profiles = next((p for p in profile.parents if p.name == 'Profiles'), None)
+    support = profiles.parent if profiles is not None else profile.parent
+    for name in ('Profiles', 'Game Data', 'Mods', 'Backups'):
+        protected = (support / name).resolve()
+        if session == protected or session.is_relative_to(protected):
+            raise ValueError('Recording session must be outside protected sibling roots')
+
+
 def digest(path):
     value = hashlib.sha256()
     with path.open('rb') as stream:
@@ -46,6 +65,7 @@ class Destination:
     """Pinned dirfds prevent writes to replacement mounts, paths or links."""
     def __init__(self, session, minimum=2048, expected_device=None):
         self.path = canonical(session)
+        private_destination(self.path)
         self.minimum = minimum * 1024 * 1024
         self.fd = os.open(session, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         self.identity = os.fstat(self.fd)
@@ -306,10 +326,9 @@ def run(args):
     session, profile, app = canonical(args.session), canonical(args.profile), canonical(args.app)
     helper = canonical(args.helper, directory=False)
     expected = app / ('Contents/Helpers/' + args.build.upper() + '.app/Contents/MacOS/' + args.build.upper())
-    if helper != expected or not helper.is_file() or not os.access(helper, os.X_OK):
+    if helper != expected or not stat.S_ISREG(helper.stat().st_mode) or not os.access(helper, os.X_OK):
         raise ValueError('Helper must be the exact bundled title executable')
-    if session == profile or session.is_relative_to(profile) or session.is_relative_to(app):
-        raise ValueError('Recording session must be outside game profile and app')
+    private_destination(session, profile=profile, app=app)
     helper_sha, source = digest(helper), build_source(app, args.build)
     destination = Destination(session, args.min_free_mib, args.expected_volume_id)
     collector = Collector(destination, time.monotonic_ns())

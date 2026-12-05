@@ -989,7 +989,7 @@ static void checkRegisteredInnPaperdoll(const std::vector<DrawnQuad> &drawn) {
             equipment.push_back({slot, std::to_underlying(entry->itemId), entry.index(), entry->type()});
     const auto scene = mm8::makeAppearanceScene(catalog, definition->identity, definition->model, equipment, false);
     ASSERT_EQ(scene.selection, RegisteredPaperdollFixture::choice());
-    const auto projected = mm8::rasterizeAppearanceScene(scene, [](int nativeItem) {
+    const auto projected = mm8::rasterizeAppearanceScene(scene, [](int nativeItem) -> const RgbaImage & {
         return assets->getMM8PaperdollIcon(pItemTable->items[static_cast<ItemId>(nativeItem)].iconName, false)->rgba();
     });
     const auto *frame = prepareMM8AppearancePaperdoll(retained, false);

@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include <algorithm>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -12,11 +13,15 @@
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8ChestSnapshot.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Library/Environment/Interface/Environment.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 struct MM8FortuneChestFlag {
     std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
@@ -156,4 +161,34 @@ GAME_TEST(MM8FortuneChests, AuthoredChampionshipRewardNeverBecomesARerollPreview
     EXPECT_EQ(pParty->GetGold(), gold);
     EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
     EXPECT_FALSE(pParty->warlordRingClaimed);
+}
+
+GAME_TEST(MM8FortuneChests, FailedNativeGenerationRestoresChestArtifactLedgerAndConsumedRng) {
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    ASSERT_TRUE(Chest::canReroll(0));
+    const auto context = mm8::liveInventoryContext();
+    Chest_MM7 before{};
+    captureMM8Chest(vChests[0], context, &before);
+    const auto receipts = pParty->mm8Fortune;
+    const auto artifacts = pParty->mm8GeneratedArtifacts;
+    auto *random = application->component<EngineRandomComponent>();
+    const auto rng = random->captureGameplayState();
+    game.runGameRoutine([&] {
+        auto &level = pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel;
+        const auto original = level;
+        MM_AT_SCOPE_EXIT(level = original);
+        // Declared malformed-provider fixture: native generation draws the carry choice and marker count
+        // before rejecting this unsupported map level. No production-only fault hook is needed.
+        level = static_cast<MapTreasureLevel>(7);
+        EXPECT_THROW(Chest::reroll(0), Exception);
+    });
+    Chest_MM7 after{};
+    captureMM8Chest(vChests[0], context, &after);
+    EXPECT_EQ(std::memcmp(&before, &after, sizeof(before)), 0);
+    EXPECT_EQ(pParty->mm8Fortune, receipts);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, artifacts);
+    EXPECT_EQ(random->captureGameplayState(), rng);
+    EXPECT_TRUE(Chest::canReroll(0));
 }

@@ -18,6 +18,9 @@ class RollingDiagnosticWriter {
         std::size_t maximumChunkBytes = 32 * 1024 * 1024;
         std::size_t maximumQueuedBytes = 8 * 1024 * 1024;
         std::size_t maximumRecordBytes = 256 * 1024;
+        std::uint64_t minimumFreeBytes = 2ULL * 1024 * 1024 * 1024;
+        // Empty in production; deterministic storage-pressure tests never allocate a large file.
+        std::function<std::uint64_t()> availableBytes;
         std::function<std::uint64_t()> clock;  // Injectable monotonic milliseconds, for unit tests only.
     };
     static constexpr std::string_view markerName = ".enroth-recording-session";

@@ -3,6 +3,7 @@
 #ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #endif
 
@@ -112,6 +113,7 @@ struct RollingDiagnosticWriter::Impl {
     std::uint64_t device = 0, inode = 0, bucket = 0, accepted = 0, gap = 0, statusSerial = 0;
     std::atomic<std::uint64_t> written = 0;
     bool hasBucket = false, stopping = false, busy = false;
+    bool destinationWritable = true;
     std::size_t chunkBytes = 0, queuedBytes = 0;
     std::deque<std::pair<std::uint64_t, std::string>> chunks;
     std::deque<Record> queue;
@@ -136,6 +138,7 @@ struct RollingDiagnosticWriter::Impl {
                 "Recording opt-in marker is missing, redirected or incompatible");
         std::string text(markerText.size(), '\0');
         require(::read(marker.value, text.data(), text.size()) == static_cast<ssize_t>(text.size()) && text == markerText, "Recording opt-in marker has incompatible bytes");
+        requireSpace(root.value);
         require(::mkdirat(root.value, "engine-diagnostics", 0700) == 0, "Recording engine directory must be new and exclusive");
         Descriptor directory(::openat(root.value, "engine-diagnostics", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
         require(directory.value >= 0, "Cannot open exclusive recording engine directory");
@@ -191,11 +194,44 @@ struct RollingDiagnosticWriter::Impl {
         if (thread.joinable())
             thread.join();
     }
+    void requireSpace(int fd) {
+#ifndef _WIN32
+        std::uint64_t available;
+        if (options.availableBytes) {
+            available = options.availableBytes();
+        } else {
+            struct statvfs space = {};
+            require(::fstatvfs(fd, &space) == 0, "Cannot inspect recording free space");
+            const std::uint64_t unit = space.f_frsize ? space.f_frsize : space.f_bsize;
+            require(unit > 0, "Invalid recording filesystem block size");
+            available = static_cast<std::uint64_t>(space.f_bavail) * unit;
+        }
+        // Reserve a complete bounded record plus rotating state/text/header/status metadata.
+        const std::uint64_t reserve = static_cast<std::uint64_t>(options.maximumRecordBytes) * 4 + 8192;
+        require(available >= options.minimumFreeBytes && reserve <= available - options.minimumFreeBytes, "Recording free-space floor/reserve reached;no further journal writes");
+#endif
+    }
+    void checkDestination() {
+#ifndef _WIN32
+        try {
+            Descriptor root(openDirectory(session));
+            struct stat info = {}, retained = {}, current = {};
+            require(::fstat(root.value, &info) == 0 && info.st_dev == device && info.st_ino == inode && info.st_uid == ::getuid() && (info.st_mode & 0777) == 0700,
+                    "Recording destination was replaced or disconnected");
+            Descriptor child(::openat(root.value, "engine-diagnostics", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+            require(child.value >= 0 && ::fstat(child.value, &current) == 0 && ::fstat(directoryFd, &retained) == 0 && current.st_dev == retained.st_dev && current.st_ino == retained.st_ino &&
+                        current.st_uid == ::getuid() && (current.st_mode & 0777) == 0700,
+                    "Recording engine directory was replaced or disconnected");
+            requireSpace(child.value);
+        } catch (...) {
+            destinationWritable = false;
+            throw;
+        }
+#endif
+    }
     void rotate(std::uint64_t milliseconds) {
 #ifndef _WIN32
-        Descriptor root(openDirectory(session));
-        struct stat info = {};
-        require(::fstat(root.value, &info) == 0 && info.st_dev == device && info.st_ino == inode, "Recording destination was replaced or disconnected");
+        checkDestination();
         std::uint64_t next = milliseconds / options.bucketMilliseconds;
         if (hasBucket && next == bucket)
             return;
@@ -238,6 +274,10 @@ struct RollingDiagnosticWriter::Impl {
     }
     void status(bool stopped) {
 #ifndef _WIN32
+        // A disconnected/replaced/full destination must never receive even a status write via retained descriptors.
+        if (!destinationWritable)
+            return;
+        checkDestination();
         Json data;
         {
             std::lock_guard guard(mutex);
@@ -259,6 +299,7 @@ struct RollingDiagnosticWriter::Impl {
         data["retained_chunks"] = chunks.size();
         data["maximum_chunk_bytes"] = options.maximumChunkBytes;
         data["maximum_queue_bytes"] = options.maximumQueuedBytes;
+        data["minimum_free_bytes"] = options.minimumFreeBytes;
         data["retention"] = "two completed minute buckets plus active;120..180 seconds after warmup";
         data["replayable"] = false;
         data["durability"] = "JSONL append;fsync each second/rotation/clean stop;crash may leave partial final line";

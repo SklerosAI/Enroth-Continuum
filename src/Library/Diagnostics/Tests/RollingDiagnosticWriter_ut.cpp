@@ -177,6 +177,8 @@ UNIT_TEST(RollingDiagnostics, DestinationDisconnectionDoesNotCreateAFallback) {
     RollingDiagnosticWriter writer(paths.session);
     ASSERT_TRUE(writer.append("before", {{"ok", true}}));
     writer.flush();
+    auto beforeChunk = bytes(paths.session / "engine-diagnostics/chunk-0.jsonl");
+    auto beforeStatus = bytes(paths.session / "engine-diagnostics/status.json");
     auto moved = paths.root / "disconnected";
     std::filesystem::rename(paths.session, moved);
     ASSERT_TRUE(writer.append("after", {{"ok", false}}));
@@ -184,8 +186,34 @@ UNIT_TEST(RollingDiagnostics, DestinationDisconnectionDoesNotCreateAFallback) {
     writer.finish();
     EXPECT_FALSE(writer.healthy());
     EXPECT_FALSE(std::filesystem::exists(paths.session));
-    EXPECT_EQ(status(moved)["state"], "incomplete");
+    EXPECT_EQ(bytes(moved / "engine-diagnostics/chunk-0.jsonl"), beforeChunk);
+    EXPECT_EQ(bytes(moved / "engine-diagnostics/status.json"), beforeStatus);
+    EXPECT_EQ(status(moved)["state"], "active");  // Stale active status is never successful finalization.
     EXPECT_EQ(lines(moved / "engine-diagnostics/chunk-0.jsonl").size(), 2u);
+}
+
+UNIT_TEST(RollingDiagnostics, FreeSpaceFloorRefusesStartupAndStopsWritesWithoutAllocatingDisk) {
+    DiagnosticSession paths;
+    std::atomic<std::uint64_t> available = 0;
+    RollingDiagnosticWriter::Options limits;
+    limits.minimumFreeBytes = 512;
+    limits.availableBytes = [&available] { return available.load(); };
+    EXPECT_THROW((RollingDiagnosticWriter{paths.session, limits}), std::runtime_error);
+    EXPECT_FALSE(std::filesystem::exists(paths.session / "engine-diagnostics"));
+    available = 2 * 1024 * 1024;
+    RollingDiagnosticWriter writer(paths.session, limits);
+    ASSERT_TRUE(writer.append("before", {{"ok", true}}));
+    writer.flush();
+    auto beforeChunk = bytes(paths.session / "engine-diagnostics/chunk-0.jsonl");
+    auto beforeStatus = bytes(paths.session / "engine-diagnostics/status.json");
+    available = 511;
+    ASSERT_TRUE(writer.append("after", {{"ok", false}}));
+    writer.flush();
+    writer.finish();
+    EXPECT_FALSE(writer.healthy());
+    EXPECT_EQ(bytes(paths.session / "engine-diagnostics/chunk-0.jsonl"), beforeChunk);
+    EXPECT_EQ(bytes(paths.session / "engine-diagnostics/status.json"), beforeStatus);
+    EXPECT_EQ(status(paths.session)["state"], "active");
 }
 
 UNIT_TEST(RollingDiagnostics, GuiPayloadsAndLogsAreEscapedWhileSiblingProfileStaysExact) {

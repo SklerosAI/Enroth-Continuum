@@ -5,9 +5,11 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
@@ -214,8 +216,10 @@ GAME_TEST(MM8FortuneProfile, DISABLED_ContinueProfile) {
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     game.pressGuiButton("Chest_Exit");
     game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     const auto chest = liveChest();
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     for (int frame = 0; frame < 16 && !ufs->exists("saves/quicksave0.mm8"); ++frame)

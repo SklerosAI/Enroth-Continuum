@@ -49,6 +49,7 @@
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -974,14 +975,72 @@ GAME_TEST(MM8AppearanceSelection, NativeInnUsesTheOriginalOneBasedBustBindingFor
     EXPECT_THROW((void)mm8NativeInnBustName(mm8::kPortraitCount), Exception);
 }
 
-GAME_TEST(MM8AppearanceSelection, RetainedInnCardsAndSelectedPreviewUseTheRegisteredBustAcrossDismissAndRehire) {
+static void checkRegisteredInnPaperdoll(const std::vector<DrawnQuad> &drawn) {
+    const Character &retained = pParty->pCharacters.rosterAt(49);
+    ASSERT_EQ(retained.mm8Appearance, RegisteredPaperdollFixture::choice());
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    const auto &catalog = *engine->_mm8SessionResources->view().appearances;
+    const auto *definition = catalog.resolve({retained.uCurrentFace, retained.mm8Appearance->appearance});
+    ASSERT_NE(definition, nullptr);
+    ASSERT_EQ(definition->model, RegisteredPaperdollFixture::choice().model);
+    std::vector<mm8::AppearanceEquippedItem> equipment;
+    for (ItemSlot slot : allItemSlots())
+        if (const auto entry = retained.inventory.entry(slot))
+            equipment.push_back({slot, std::to_underlying(entry->itemId), entry.index(), entry->type()});
+    const auto scene = mm8::makeAppearanceScene(catalog, definition->identity, definition->model, equipment, false);
+    ASSERT_EQ(scene.selection, RegisteredPaperdollFixture::choice());
+    const auto projected = mm8::rasterizeAppearanceScene(scene, [](int nativeItem) {
+        return assets->getMM8PaperdollIcon(pItemTable->items[static_cast<ItemId>(nativeItem)].iconName, false)->rgba();
+    });
+    const auto *frame = prepareMM8AppearancePaperdoll(retained, false);
+    ASSERT_NE(frame, nullptr);
+    ASSERT_EQ(frame->layers.size(), projected.layers.size());
+    std::vector<DrawnQuad> expected;
+    std::set<int> owners;
+    int bodyLayers = 0;
+    for (size_t index = 0; index < projected.layers.size(); ++index) {
+        const auto &source = projected.layers[index];
+        const auto &layer = frame->layers[index];
+        ASSERT_NE(layer.image, nullptr);
+        EXPECT_EQ(layer.position, source.position);
+        EXPECT_EQ(layer.inventoryIndex, source.inventoryIndex);
+        const RgbaImage &pixels = projected.images.at(source.imageIndex);
+        EXPECT_EQ(layer.image->rgba().size(), pixels.size());
+        EXPECT_TRUE(std::ranges::equal(layer.image->rgba().pixels(), pixels.pixels()));
+        const Pointi position = Pointi(467, 23) + source.position; // Native upper figure viewport, independent of Inn card bounds.
+        EXPECT_TRUE(Recti(467, 23, 173, 344).contains(Recti(position, pixels.size())));
+        ASSERT_TRUE(layer.image->name().empty()); // Registered projected tiles are detached images, not native face-shadow aliases.
+        expected.push_back({layer.image->name(), position});
+        if (layer.inventoryIndex < 0)
+            ++bodyLayers;
+        else
+            owners.insert(layer.inventoryIndex);
+    }
+    EXPECT_GE(bodyLayers, 3); // Full articulated body and arms, rather than another 63x73 bust.
+    for (ItemSlot slot : {ITEM_SLOT_ARMOUR, ITEM_SLOT_MAIN_HAND, ITEM_SLOT_OFF_HAND}) {
+        const auto entry = retained.inventory.entry(slot);
+        ASSERT_TRUE(entry);
+        EXPECT_TRUE(owners.contains(entry.index())) << std::to_underlying(slot);
+    }
+    std::vector<DrawnQuad> actual;
+    for (const auto &quad : drawn)
+        if (quad.texture.empty() && Recti(467, 23, 173, 344).contains(quad.position))
+            actual.push_back(quad);
+    EXPECT_EQ(actual, expected); // Every body/equipment tile is actually drawn in provider order at its projected native position.
+}
+
+GAME_TEST(MM8AppearanceSelection, RetainedInnCardsAndFullPaperdollUseRegisteredBindingsAcrossDismissAndRehire) {
     RegisteredPaperdollFixture fixture(game);
     fixture.select();
+    const Character before = pParty->pCharacters[4];
     auto quads = tapes.hudQuads();
     test.startTaping();
     const Pointi card = selectRegisteredInnMember(game);
+    ASSERT_FALSE(pParty->activeCharacter().mm8Appearance); // The selected retained model must differ from the active native hero.
+    ASSERT_GT(quads.size(), 0u);
     EXPECT_TRUE(quads.back().contains(DrawnQuad{"", card}));
-    EXPECT_TRUE(quads.back().contains(DrawnQuad{"", {486, 56}}));
+    const std::vector<DrawnQuad> drawn(quads.back().begin(), quads.back().end());
+    game.runGameRoutine([&] { ASSERT_NO_FATAL_FAILURE(checkRegisteredInnPaperdoll(drawn)); });
     const auto &retained = pParty->pCharacters.rosterAt(49);
     EXPECT_EQ(retained.mm8Appearance, RegisteredPaperdollFixture::choice());
     auto *bust = registeredMM8InnBust(retained);
@@ -993,6 +1052,13 @@ GAME_TEST(MM8AppearanceSelection, RetainedInnCardsAndSelectedPreviewUseTheRegist
     EXPECT_EQ(pParty->pCharacters[4].mm8Appearance, RegisteredPaperdollFixture::choice());
     EXPECT_EQ(registeredMM8InnBust(pParty->pCharacters[4]), bust);
     EXPECT_EQ(pParty->pCharacters[4].uCurrentFace, 0);
+    EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters[4].inventory, before.inventory));
+    EXPECT_EQ(pParty->pCharacters[4].classType, before.classType);
+    game.pressGuiButton("Game_Character5");
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 4);
+    const std::vector<DrawnQuad> rehired(quads.back().begin(), quads.back().end());
+    game.runGameRoutine([&] { ASSERT_NO_FATAL_FAILURE(checkRegisteredInnPaperdoll(rehired)); });
     game.pressGuiButton("MM8Inn_Exit");
     game.tick(2);
 }
@@ -1007,6 +1073,8 @@ GAME_TEST(MM8Paperdoll, DISABLED_RegisteredCreationAndInnCapture) {
     const std::string inn = std::string(stem) + "-inn.png";
     ASSERT_TRUE(isOffscreenCapturePath(creation.c_str()));
     ASSERT_TRUE(isOffscreenCapturePath(inn.c_str()));
+    auto quads = tapes.hudQuads();
+    test.startTaping();
     {
         RegisteredPaperdollFixture fixture(game);
         openRegisteredCreation(game);
@@ -1019,11 +1087,17 @@ GAME_TEST(MM8Paperdoll, DISABLED_RegisteredCreationAndInnCapture) {
     {
         RegisteredPaperdollFixture fixture(game);
         fixture.select();
-        (void)selectRegisteredInnMember(game);
+        const Pointi card = selectRegisteredInnMember(game);
+        ASSERT_FALSE(pParty->activeCharacter().mm8Appearance);
+        ASSERT_GT(quads.size(), 0u);
+        EXPECT_TRUE(quads.back().contains(DrawnQuad{"", card}));
+        const std::vector<DrawnQuad> drawn(quads.back().begin(), quads.back().end());
+        game.runGameRoutine([&] { ASSERT_NO_FATAL_FAILURE(checkRegisteredInnPaperdoll(drawn)); });
         writeOffscreenCapture(inn.c_str(), drawOffscreenGameFrame(game, true));
         game.pressGuiButton("MM8Inn_Exit");
         game.tick(2);
     }
+    test.stopTaping();
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
 }

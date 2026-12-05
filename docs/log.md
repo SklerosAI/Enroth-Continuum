@@ -522,3 +522,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   one current app in `/Applications` with its three helpers, protected owner data, compiler caches and safety snapshots.
 - 2026-12-05: Completed native MM7 recording-on/off acceptance. All three titles pass the bounded diagnostic checks
   with video disabled. Set MM8 AWAITING_OWNER_PLAYTEST for ordinary New Game and leave feature development paused.
+- 2026-12-05: Owner completed the first MM8 opening playtest and resumed development. UI composition, chest exit,
+  original Adventurer's Inn layout, Arcomage and creation help now lead the repair priorities.

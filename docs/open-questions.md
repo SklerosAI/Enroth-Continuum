@@ -137,11 +137,14 @@ mandatory headless acceptance gates.
 ## MM8
 
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
-  AWAITING_OWNER_PLAYTEST. Repaired source `2a2ba10e8` is installed. Native MM6/MM7/MM8 recording-on/off and MM8 live
-  retention pass. Atlas's installed diagnostics panel passes visual review. Saves and configuration are preserved.
-  Development remains paused.
-  The owner's 10–15 minute playtest begins with normal New Game and freely chosen opening quests and recruitment.
-  Review feedback and continue normal development after the playtest.
+  COMPLETED. The owner finished the ordinary opening playtest and resumed development on December 5. Installed
+  source `2a2ba10e8` remains the playtested package. Native diagnostic acceptance is separate from the UI defects
+  found during owner play.
+
+- **Opening UI playtest repairs.** Chests leave unused space and lack a visible exit. NPC conversations and house
+  services retain MM7 panel assumptions. The Adventurer's Inn needs the original MM8 layout. Arcomage has blank or
+  incorrect card surfaces. Review each distinct UI implementation, including spellbook states, with rendered captures
+  and input checks before replacement. Creation also needs held-right-click skill limits and stat-bonus annotations.
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter

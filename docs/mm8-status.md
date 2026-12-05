@@ -6,7 +6,13 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**. Feature development remains paused. The complete replacement
+**MM8_FIRST_PLAYTEST_STOP = COMPLETED**. The owner completed the first ordinary opening playtest on December 5 and
+resumed development. The feedback prioritizes native MM8 screen composition, a full-screen chest with a visible exit,
+the original Adventurer's Inn layout, Arcomage rendering and play, skill-cap help during creation, and stat-bonus
+annotations during creation in all three games. These repairs and visual acceptance are in progress. The installed
+candidate remains the playtested build until a verified whole-app replacement is ready.
+
+The complete replacement
 from MM8 and Atlas source `2a2ba10e8` is installed and accepted for the bounded opening playtest. Native recording-on
 and recording-off checks pass for MM6, MM7 and MM8. The installed package is unchanged by this documentation update.
 

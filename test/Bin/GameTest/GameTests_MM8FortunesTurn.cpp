@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdlib>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/Processor.h"
@@ -107,6 +109,11 @@ int makeCorpse(EngineController &game) {
     const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     Actor *actor = game.spawnMonster(pParty->pos + forward * 400, static_cast<MonsterId>(4), SPAWN_DUMMY);
     actor->hp = 1;
+    // Declared random-only corpse source. Authored carried or materialized items remain ineligible in production.
+    actor->attributes &= ~ACTOR_HAS_ITEM;
+    actor->carriedItemId = ITEM_NULL;
+    for (Item &item : actor->items)
+        item.Reset();
     actor->monsterInfo.goldDiceRolls = 2;
     actor->monsterInfo.goldDiceSides = 6;
     actor->monsterInfo.treasureDropChance = 100;
@@ -115,7 +122,7 @@ int makeCorpse(EngineController &game) {
     return actor->id;
 }
 
-void killAndClick(EngineController &game, int actor) {
+void killCorpse(EngineController &game, int actor) {
     for (int frame = 0; frame < 300 && !pActors[actor].IsNotAlive(); ++frame) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
@@ -123,9 +130,24 @@ void killAndClick(EngineController &game, int actor) {
     for (int frame = 0; frame < 100 && pActors[actor].aiState != Dead; ++frame)
         game.tick();
     ASSERT_EQ(pActors[actor].aiState, Dead);
+}
+
+void clickCorpseInRange(EngineController &game, int actor) {
+    // Actual attack knockback can move the corpse beyond the 512-unit interaction range. pointMouseAtActor
+    // checks the much larger ranged-attack range, so a successful hover alone does not prove loot can be clicked.
+    game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(300, 0, 0), 0);
     game.pointMouseAtActor(actor);
+    const auto picked = engine->PickMouseForTargeting();
+    ASSERT_EQ(picked.pid, Pid::actor(actor));
+    ASSERT_LT(picked.depth, engine->config->gameplay.MouseInteractionDepth.value());
     game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
+    game.tick(2);
+}
+
+void killAndClick(EngineController &game, int actor) {
+    ASSERT_NO_FATAL_FAILURE(killCorpse(game, actor));
+    ASSERT_TRUE(pActors[actor].canRerollLoot());
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, actor));
 }
 
 void clickEvent(EngineController &game, int event) {
@@ -243,6 +265,34 @@ GAME_TEST(MM8FortunesTurn, CorpseInputRetainsPreviewRefusesOccupiedCursorAndPays
     const auto after = pParty->uNumGold;
     game.runGameRoutine([&] { pActors[actor].LootActor(); }); // A stale queued source call cannot loot the removed owner again.
     EXPECT_EQ(pParty->uNumGold, after);
+}
+
+GAME_TEST(MM8FortunesTurn, NativeFixedAndMaterializedCorpseLootCannotBecomeRandomOffers) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const int actor = makeCorpse(game);
+    ASSERT_NO_FATAL_FAILURE(killCorpse(game, actor));
+    ASSERT_TRUE(pActors[actor].canRerollLoot());
+    pActors[actor].attributes |= ACTOR_HAS_ITEM;
+    EXPECT_FALSE(pActors[actor].canRerollLoot());
+    pActors[actor].attributes &= ~ACTOR_HAS_ITEM;
+    for (Item &item : pActors[actor].items) {
+        mm8::setItemIdIntoNull(&item, static_cast<ItemId>(180));
+        EXPECT_FALSE(pActors[actor].canRerollLoot());
+        item.Reset();
+    }
+    pActors[actor].carriedItemId = static_cast<ItemId>(180);
+    EXPECT_FALSE(pActors[actor].canRerollLoot());
+    const auto before = std::ranges::distance(pParty->pCharacters[0].inventory.entries());
+    const auto gold = pParty->uNumGold;
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, actor));
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_TRUE(pParty->mm8Fortune.offers.empty());
+    EXPECT_EQ(pActors[actor].aiState, Removed);
+    EXPECT_EQ(std::ranges::distance(pParty->pCharacters[0].inventory.entries()), before + 1);
+    EXPECT_TRUE(std::ranges::any_of(pParty->pCharacters[0].inventory.entries(),
+        [](const auto entry) { return entry->itemId == static_cast<ItemId>(180); }));
+    EXPECT_GT(pParty->uNumGold, gold);
 }
 
 GAME_TEST(MM8FortunesTurn, ClickedRandomEffectsExecuteOnceThroughRerollCancelCodecRoundTripAndToggle) {

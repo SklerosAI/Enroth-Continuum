@@ -316,12 +316,13 @@ GAME_TEST(MM8Cannons, ExplicitPartyTargetUsesCannonDiceAndFireResistanceWithoutA
             const auto random = application->component<EngineRandomComponent>();
             const auto before = random->captureGameplayState();
             int damage = grng->random(6) + 1;
-            if (resistance)
+            if (resistance) {
                 for (int attempt = 0; attempt < 4; ++attempt) {
                     if (grng->random(resistance + 30) < 30)
                         break;
                     damage /= 2;
                 }
+            }
             const auto after = random->captureGameplayState();
             random->restoreGameplayState(before);
             DamageCharacterFromMonster(Pid::sprite(balls.front()), ABILITY_ATTACK1, 0);

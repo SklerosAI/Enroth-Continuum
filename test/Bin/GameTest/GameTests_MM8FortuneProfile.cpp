@@ -24,6 +24,7 @@
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8StagedSession.h"

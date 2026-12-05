@@ -1,11 +1,15 @@
 #include <cstdlib>
+#include <algorithm>
 #include <memory>
 #include <string>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -100,4 +104,56 @@ GAME_TEST(MM8FortuneChests, ForkCapturePreservesOpenEligibilityAndRestoresInertW
     EXPECT_FALSE(Chest::canReroll(0));
     engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
     EXPECT_TRUE(Chest::canReroll(0));
+}
+
+GAME_TEST(MM8FortuneChests, SessionModsShowsEffectiveTitleOwnedSwitchesAndReturnsToMenu) {
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    auto text = tapes.drawnTexts();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("GameMenu_SessionMods");
+    game.tick();
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
+    const auto hasLine = [&](std::string_view line) {
+        return std::ranges::any_of(text.back(), [&](const DrawnText &draw) { return draw.text == line; });
+    };
+    EXPECT_TRUE(hasLine("Active in this MM8 session"));
+    EXPECT_TRUE(hasLine("Chests & other loot: On"));
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    game.tick();
+    EXPECT_TRUE(hasLine("Chests & other loot: Off"));
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
+    const char *capture = std::getenv("MM8_FORTUNE_SESSION_CAPTURE_PATH");
+    if (capture) {
+        ASSERT_TRUE(isOffscreenCapturePath(capture));
+        ASSERT_FALSE(window->isVisible());
+        writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
+    }
+    game.pressGuiButton("SessionMods_Back");
+    game.tick();
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8FortuneChests, AuthoredChampionshipRewardNeverBecomesARerollPreview) {
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8609, -15609, 265), 0);
+    // Declared completed-quest fixture; use the native reward event and chest insertion.
+    pParty->_questBits.set(static_cast<QuestBit>(mm8::kArcomageRewardQuest));
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
+    game.tick();
+    ASSERT_EQ(chestWindow(), 18);
+    ASSERT_TRUE(vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING));
+    const auto gold = pParty->GetGold();
+    EXPECT_FALSE(Chest::canReroll(18));
+    EXPECT_FALSE(Chest::reroll(18));
+    EXPECT_EQ(std::ranges::distance(vChests[18].inventory.entries(ITEM_MM8_WARLORDS_RING)), 1);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+    EXPECT_FALSE(pParty->warlordRingClaimed);
 }

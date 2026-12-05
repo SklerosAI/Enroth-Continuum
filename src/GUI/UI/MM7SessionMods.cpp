@@ -43,7 +43,7 @@ void GUIWindow_MM7SessionMods::Update() {
         const bool enabled = mm8::mods::monsterLootRerollEnabled(GameTitle::MM8);
         const bool chests = mm8::mods::chestRerollEnabled(GameTitle::MM8);
         const std::array rows = {
-            std::string("Fortune's Turn: ") + onOff(enabled),
+            std::string("Fortune's Turn: ") + (enabled ? "On" : chests ? "Chests only" : "Off"),
             std::string("Monster loot: ") + onOff(enabled && engine->config->gameplay.MM8MonsterLootRerollInGame.value()),
             std::string("Chests & other loot: ") + onOff(chests && engine->config->gameplay.MM8OtherLootRerollInGame.value())
         };

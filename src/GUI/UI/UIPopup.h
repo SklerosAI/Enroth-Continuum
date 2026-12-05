@@ -2,11 +2,16 @@
 
 #include <string>
 
+#include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/ItemEnums.h"
 
 #include "Library/Geometry/Point.h"
 
 struct Item;
+class Character;
+
+/** Skill description with the character's current, promoted and unavailable mastery colors. */
+std::string CharacterUI_GetSkillDescText(const Character &character, Skill skill);
 
 void DrawPopupWindow(int uX, int uY, int uWidth, int uHeight);  // idb
 

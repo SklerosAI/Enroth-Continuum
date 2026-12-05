@@ -570,6 +570,11 @@ face classes and face/voice sex dispatch are read from the original executable; 
 Creation stat exchange, skill ordering, class base stats and HP/SP queries now have MM8 consumers. The original reset
 sets birth year 1152. A separate creation window uses these rules for one protagonist, with normal name, skill and
 stat-button input. Its post-creation equipment, book and racial-spell grants come from the native executable dispatch.
+Creation displays each raw attribute with its signed engine parameter bonus, such as `15 (+1)` or `12 (-1)`.
+The annotation follows point edits and class changes without changing allocation costs or thresholds. The same
+display is used by MM6 and MM7. Holding the right mouse button over a selected or available MM8 skill shows its
+mastery descriptions in white for the current class, yellow for an explicit promotion and red when unavailable.
+Registered class forms use their own mastery caps and promotion targets, rather than those of their native shadow.
 The active native name widget has a 31-byte bound and Escape cancels the whole creation screen. The port prefills
 its editor from the retained name, preserves an active draft on refocus and commits Return text verbatim, including
 empty names and spaces. Completing otherwise valid creation reads the current draft without requiring Return.

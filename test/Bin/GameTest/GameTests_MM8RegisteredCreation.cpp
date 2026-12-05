@@ -460,6 +460,42 @@ GAME_TEST(MM8RegisteredCreation, RightClickOnTheFirstStatShowsItsDescriptionRath
     game.tick();
 }
 
+GAME_TEST(MM8RegisteredCreation, HeldSkillHelpShowsCurrentPromotionAndUnavailableMasteriesAndRefreshesWithTheClass) {
+    creation_test::Fixture fixture(game, true);
+    creation_test::chooseStarting(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    ASSERT_EQ(hero.GetSkillIdxByOrder(0), SKILL_BOW);
+    const auto stats = hero._stats;
+    const auto skills = hero.mm8ActiveSkills;
+    auto text = tapes.drawnTexts();
+    test.startTaping();
+    const auto hasMastery = [&](Color color, Mastery mastery) {
+        const std::string expected = fmt::format("{::}{}", color.tag(), localization->masteryName(mastery));
+        return std::ranges::any_of(text.back(), [&](const DrawnText &line) { return line.text.find(expected) != std::string::npos; });
+    };
+    game.pressButton(BUTTON_RIGHT, {245, 116});
+    for (int frame = 0; frame < 3; ++frame) {
+        game.tick();
+        EXPECT_TRUE(hasMastery(colorTable.White, MASTERY_EXPERT));
+        EXPECT_TRUE(hasMastery(colorTable.Yellow, MASTERY_MASTER));
+        EXPECT_TRUE(hasMastery(colorTable.Red, MASTERY_GRANDMASTER));
+        EXPECT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    }
+    game.releaseButton(BUTTON_RIGHT, {245, 116});
+    game.tick();
+    EXPECT_EQ(hero._stats, stats);
+    EXPECT_EQ(hero.mm8ActiveSkills, skills);
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.tick();
+    ASSERT_EQ(mm8::characterClassIdentity(hero), creation_test::second());
+    game.pressButton(BUTTON_RIGHT, {245, 116});
+    game.tick();
+    EXPECT_TRUE(hasMastery(colorTable.White, MASTERY_GRANDMASTER));
+    EXPECT_FALSE(hasMastery(colorTable.Red, MASTERY_GRANDMASTER));
+    game.releaseButton(BUTTON_RIGHT, {245, 116});
+    game.tick();
+}
+
 GAME_TEST(MM8RegisteredCreation, HelpUsesEveryStatAndTheCurrentClassSkillPageAndSelectedRowsWithoutEditingTheHero) {
     creation_test::Fixture fixture(game);
     creation_test::chooseStarting(game);
@@ -778,7 +814,7 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_CreationHelpCapture) {
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *stem = std::getenv("MM8_CREATION_HELP_CAPTURE_STEM");
     ASSERT_NE(stem, nullptr);
-    creation_test::Fixture fixture(game);
+    creation_test::Fixture fixture(game, std::getenv("ENROTH_MM8_CREATION_MASTERY_HELP_CAPTURE") != nullptr);
     creation_test::chooseStarting(game);
     game.pressGuiButton("PartyCreation_SkillsNext");
     game.tick();
@@ -793,7 +829,8 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_CreationHelpCapture) {
             pixel.a = 255;
     });
     for (const auto &[name, position] : std::array{
-            std::pair{"stat", Pointi(35, 304)}, std::pair{"class", Pointi(125, 130)}, std::pair{"skill-page", Pointi(245, 245)}}) {
+            std::pair{"stat", Pointi(35, 304)}, std::pair{"class", Pointi(125, 130)},
+            std::pair{"skill-page", Pointi(245, 245)}, std::pair{"skill-selected", Pointi(245, 116)}}) {
         const auto path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         game.pressButton(BUTTON_RIGHT, position);

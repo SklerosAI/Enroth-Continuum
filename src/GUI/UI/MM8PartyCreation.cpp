@@ -40,6 +40,8 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM8Paperdoll.h"
+#include "GUI/UI/UIPartyCreation.h"
+#include "GUI/UI/UIPopup.h"
 
 #include "Io/KeyboardInputHandler.h"
 #include "Io/Mouse.h"
@@ -260,8 +262,7 @@ void GUIWindow_MM8PartyCreation::Update() {
         const int y = 296 + std::to_underlying(stat) * _font->GetHeight();
         DrawText(_font.get(), {4, y}, stat == _selectedStat ? colorTable.PaleCanary : colorTable.White,
                  localization->attributeName(stat), frameRect);
-        const auto number = std::to_string(hero._stats[stat]);
-        DrawText(_font.get(), {128 + _font->AlignText_Center(35, number), y}, hero.GetStatColor(stat), number, frameRect);
+        drawPartyCreationStatValue(hero, stat, hero._stats[stat], _font.get(), {127, y, 38, _font->GetHeight()}, frameRect);
     }
     for (int order = 0; order < 4; ++order) {
         const Skill skill = hero.GetSkillIdxByOrder(order);
@@ -313,7 +314,7 @@ void GUIWindow_MM8PartyCreation::showHint(Pointi position) {
     const auto skillHint = [&](Skill skill) {
         if (skill != SKILL_INVALID) {
             title = localization->skillName(skill);
-            description = localization->skillDescription(skill);
+            description = CharacterUI_GetSkillDescText(hero, skill);
         }
     };
     if (Recti(67, 117, 128, 27).contains(position)) {

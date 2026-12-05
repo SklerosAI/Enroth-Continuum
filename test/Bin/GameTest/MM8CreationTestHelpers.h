@@ -12,7 +12,7 @@ namespace creation_test {
 inline mm8::ClassFormIdentity starting() { return {4, mm8::ClassFormRef{"test.creation:base", 1}}; }
 inline mm8::ClassFormIdentity second() { return {2, mm8::ClassFormRef{"test.creation:second", 1}}; }
 
-inline std::unique_ptr<MM8SessionResourceBundle> provider() {
+inline std::unique_ptr<MM8SessionResourceBundle> provider(bool masteryHelp = false) {
     const auto &native = engine->_mm8SessionResources->view();
     mm8::ClassFormDefinition source{starting(), native.classForms->resolve(0).rules};
     source.playerCreation = true;
@@ -35,6 +35,11 @@ inline std::unique_ptr<MM8SessionResourceBundle> provider() {
     hidden.identity = {5, mm8::ClassFormRef{"test.creation:promoted", 1}};
     hidden.playerCreation = false;
     hidden.rules.name = "Hidden promoted form";
+    if (masteryHelp) {
+        source.rules.masteryCaps[3] = 2; // This starting form learns Expert Bow without promotion.
+        hidden.rules.masteryCaps[3] = 3; // Its explicit promotion adds Master, but never Grandmaster.
+        source.promotions.push_back({hidden.identity});
+    }
     const std::array definitions = {hidden, other, source}; // Creation order comes from stable IDs, not this buffer.
     const mm8::ClassFormCatalog catalog(GameTitle::MM8, copyProfileNativeClasses(*native.classForms), definitions);
     const Blob games = dfs->read("data/games.lod");
@@ -49,9 +54,9 @@ inline std::unique_ptr<MM8SessionResourceBundle> provider() {
 
 class Fixture {
  public:
-    explicit Fixture(EngineController &game) : _game(game) {
+    explicit Fixture(EngineController &game, bool masteryHelp = false) : _game(game) {
         game.goToMainMenu();
-        auto replacement = provider();
+        auto replacement = provider(masteryHelp);
         _previous = std::move(engine->_mm8SessionResources);
         engine->_mm8SessionResources = std::move(replacement);
         game.pressGuiButton("MainMenu_NewGame");

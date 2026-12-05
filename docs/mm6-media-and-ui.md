@@ -355,6 +355,10 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 
 ## Screens that differ from MM7
 
+MM6, MM7 and MM8 creation display the engine's signed parameter bonus beside each attribute value. The annotation
+updates with point changes and keeps the native allocation rules. MM6 retains its original stat labels and clickable
+rows. The right selection arrow sits outside the value and annotation so it does not obscure either number.
+
 | Screen | Where | What is MM6-specific |
 |---|---|---|
 | Party creation | [MM6PartyCreationLayout.h](../src/GUI/UI/MM6PartyCreationLayout.h) | Original positions, face arrows baked into the background, 12 faces |

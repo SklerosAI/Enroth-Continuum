@@ -136,11 +136,10 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **First playtest delivery stop.** The owner arms [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag).
-  Finish current timer/save validation and the ordinary persistent Atlas launch path for the verified outdoor loop.
-  Verify normal New Game and opening quest, recruitment, chest and combat behavior. At that gate, rebuild/reinstall
-  the whole app and pause for a 10–15 minute ordinary playtest, with no special start or prescribed quest order.
-  Review feedback and then continue normal development.
+- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is TRIGGERED.
+  The bounded source gates pass at `b3a104ebb`. Feature development stops for the whole-app rebuild/reinstall and
+  installed verification, then a pause for the owner's 10–15 minute ordinary New Game playtest. The owner creates
+  the character and chooses opening quests/recruitment freely. Review feedback and continue normal development.
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter

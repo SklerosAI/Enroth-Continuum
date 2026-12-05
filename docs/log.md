@@ -504,3 +504,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-04: Added native MM8 periodic-timer ownership and scheduling with current/parked-map fresh-process proof,
   opening quest/chest reward retention and persistent Atlas launch wiring. Frozen-candidate and installed acceptance
   remain separate delivery gates.
+- 2026-12-04: MM8 ordinary first-playtest source gates pass at `b3a104ebb`, including full regression, scoped quality
+  and nine fresh-process checks. The whole-app delivery stop is triggered.

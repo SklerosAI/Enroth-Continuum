@@ -11,8 +11,8 @@ Use this page for the next execution order rather than replaying the older imple
 
 The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) interrupts this sequence as soon as
 its bounded readiness criteria pass. Stop feature work, rebuild and reinstall the whole app, then pause for owner
-feedback. Do not postpone this early delivery until P3–P6, all-system coverage or a completed campaign. The owner
-resumes work toward this gate after reconnecting the SSD. The 10–15 minute playtest starts through normal
+feedback. Do not postpone this early delivery until P3–P6, all-system coverage or a completed campaign. The source trigger is met
+at `b3a104ebb`. Whole-app delivery and installed acceptance are now the priority. The 10–15 minute playtest starts through normal
 New Game and character creation, then opening quests and recruitment as the owner chooses. There is no supplied
 save, special starting location or prescribed quest order. After feedback is reviewed, continue
 normal development with any reproduced blockers taking priority.

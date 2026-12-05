@@ -6,10 +6,10 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = ARMED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
+**MM8_FIRST_PLAYTEST_STOP = TRIGGERED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
 stop feature development, rebuild and reinstall the whole Enroth Continuum app, then pause for the owner's first
-MM8 playtest. The owner resumes work toward this gate after reconnecting the SSD on December 4, 2026. Recheck this
-flag before choosing each subsequent roadmap batch.
+MM8 playtest. Source candidate `b3a104ebb` passes the bounded source gates. Feature development stops while the whole app is
+rebuilt and installed. Installed acceptance remains open. Recheck this flag before any further roadmap batch.
 
 The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and
 starts at the native beginning, following opening quests and recruitment in whatever order they choose. Combat,
@@ -27,14 +27,15 @@ not a prerequisite.
 | Pre-install gate | Current evidence and remaining work |
 | --- | --- |
 | Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
-| Accepted current candidate | Open. Focused timer checks and fresh-process continuation pass. Full integration regression and scoped quality acceptance remain. |
-| Ordinary persistent launch | Source Atlas arguments and launcher checks pass. Staged and installed ordinary MM8 launch/save/relaunch remain open. |
+| Accepted current candidate | Pass at `b3a104ebb`. Full regular regression, scoped quality and nine fresh-process checks pass. |
+| Ordinary persistent launch | Source arguments, profile-path and launcher checks pass. Staged and installed verification follows under the required delivery actions. |
 
 [Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the
 [ordinary MM8 CLI](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp). Installed delivery is a separate acceptance gate.
 
-These are first-playtest gates, not whole-delivery completion rows. Record exact candidate source, binary and
-settings identities and the supporting receipts when all three are satisfied. No known crash, save loss, broken
+These source gates select the frozen candidate for delivery. Record exact source, binary and settings identities
+and the supporting receipts. Staged and installed checks below must pass before AWAITING_OWNER_PLAYTEST.
+Full campaign and whole-delivery completion remain separate. No known crash, save loss, broken
 critical screen or unusable control in the bounded loop may be carried into the handoff. Other limitations are
 listed for the owner rather than silently expanding this gate into complete MM8 acceptance. Physical input,
 heard audio and feel remain questions for the owner's playtest.
@@ -213,14 +214,19 @@ MM8 retains all 24 bytes of the existing native MapExtra tail in separate indoor
 opaque prefix and four low-word firing markers. Default-on `fix_map_timers` uses MM8-specific native scheduling,
 ordered registration and callback-safe publication. The persistent date bank remains a separate owner.
 
-The first focused round passes 27 units, 19 MM8 cases, the three MM7 baseline controls and the MM6 calendar control,
-with no skips. Three further processes verify indoor/current and outdoor/parked fields, their reverse roles,
-ordinary manual and quick saves, real transition autosaves and exact immediate backup publication. These map-tail
-and placement values are declared transaction fixtures. The separate opening and regional chains use natural input.
-The normal-start chest capture and seven native service/rest frames pass hidden rendering and visual review.
+Frozen source `b3a104ebb` passes 2,017 units, 652 regular MM8 cases and 841 regular MM7 controls. The 42 expected
+conditional MM7 skips are declared separately. Scoped style checks cover 42 changed files and clang-tidy22 covers
+35 changed C++ files. The accepted MM6/MM7 shipping source passes its separate full and enabled-option checks.
 
-These results establish the bounded owner/scheduling transactions. Full shared integration and installed acceptance
-remain pending. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
+The native timer owner, ordinary opening journey and regional continuation each pass writer, continuation and
+verification processes. Timer-tail and placement values are declared transaction fixtures. Opening acquisition
+and regional services use their separate input journeys, with the opening baseline preserved unchanged.
+The normal-start chest and seven native service/rest frames pass hidden rendering and visual review. Fresh
+creation captures retain the ordinary 09:00 publication boundary. Component fixtures that need a later greeting
+state their 10:00 clock prerequisite and observe the original NPC/quest callback.
+
+These results establish bounded source readiness for the first playtest. Whole-app delivery and installed
+acceptance remain open. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
 Exact original floating-point rounding for ordinary year/month/week setup remains an open S24 precision boundary.
 Complete GrayFace and campaign acceptance remain separate. See [timer ownership](mm8-architecture.md),
 [rules](../src/Engine/MM8/MM8MapTimerRules.cpp) and [live cases](../test/Bin/GameTest/GameTests_MM8MapTimers.cpp).

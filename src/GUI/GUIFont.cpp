@@ -1,6 +1,7 @@
 #include "GUIFont.h"
 
 #include <cstdlib>
+#include <cmath>
 #include <sstream>
 #include <memory>
 #include <algorithm>
@@ -169,7 +170,12 @@ std::string GUIFont::GetPageText(std::string_view str, Sizei pageSize, int x, in
 }
 
 Color GUIFont::DrawTextLine(std::string_view text, Color startColor, Color defaultColor, Pointi position) {
+    return DrawTextLineScaled(text, startColor, defaultColor, position, 1.0f);
+}
+
+Color GUIFont::DrawTextLineScaled(std::string_view text, Color startColor, Color defaultColor, Pointi position, float scale) {
     assert(startColor.a > 0);
+    assert(scale > 0 && std::isfinite(scale));
 
     if (text.empty())
         return startColor;
@@ -177,7 +183,7 @@ Color GUIFont::DrawTextLine(std::string_view text, Color startColor, Color defau
     render->BeginTextNew(_texture.get());
 
     Color color = startColor;
-    int x = position.x;
+    int x = 0;
     for (int i = 0, len = text.size(); i < len; ++i) {
         char c = text[i];
         switch (c) {
@@ -200,7 +206,10 @@ Color GUIFont::DrawTextLine(std::string_view text, Color startColor, Color defau
 
             Recti cell = _layout[static_cast<uint8_t>(c)];
             Recti srcRect(cell.x, cell.y, charWidth, _font.height());
-            Recti dstRect(x, position.y, charWidth, _font.height());
+            const int left = std::lround(x * scale);
+            const int right = std::lround((x + charWidth) * scale);
+            const int height = std::max(1, static_cast<int>(std::lround(_font.height() * scale)));
+            Recti dstRect(position.x + left, position.y, std::max(1, right - left), height);
 
             render->DrawTextNew(srcRect, dstRect, {color, colorTable.Black});
 

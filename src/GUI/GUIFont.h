@@ -88,6 +88,9 @@ class GUIFont {
      */
     Color DrawTextLine(std::string_view text, Color startColor, Color defaultColor, Pointi position);
 
+    /** Draws a single line with uniformly scaled glyphs and spacing, leaving the source font unchanged. */
+    Color DrawTextLineScaled(std::string_view text, Color startColor, Color defaultColor, Pointi position, float scale);
+
     void DrawText(const Recti &rect, Pointi position, Color defaultColor, std::string_view text, int maxY, Color shadowColor);
     int DrawTextInRect(const Recti &rect, Pointi position,
                        Color color, std::string_view text, int rect_width,

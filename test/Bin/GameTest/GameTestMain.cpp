@@ -46,7 +46,8 @@ bool isTitleOnlyFilter(std::string_view filter, std::string_view titlePrefix) {
  */
 bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
     if (title == GameTitle::MM6)
-        return filter == "MM6KeyBindings.DISABLED_OffscreenCapture" ||
+        return filter == "MM6CreationStatBonuses.DISABLED_OffscreenCapture" ||
+               filter == "MM6KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
                filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PartyCreationCapture" ||
@@ -66,7 +67,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
         return filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM8Arcomage.ProgressUsesNativeElevenVenuesAndBarkeepAndJournalInputs";
-    return filter == "MM7KeyBindings.DISABLED_OffscreenCapture" ||
+    return filter == "MM7CreationStatBonuses.DISABLED_OffscreenCapture" ||
+           filter == "MM7KeyBindings.DISABLED_OffscreenCapture" ||
            filter == "MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
            filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
            filter == "MM7InterfaceCapture.DISABLED_CharacterScreens" ||

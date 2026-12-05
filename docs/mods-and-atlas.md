@@ -82,6 +82,14 @@ Pinned references:
 - [License](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/LICENSE.md)
 - [Credits](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/CREDIT.md)
 
+## Creation stat hints
+
+MM6 and MM7 character creation show each stat's signed parameter bonus beside its raw value. These hints use the
+game's existing parameter thresholds and update as points are spent or refunded. They do not change the point pool,
+stat costs or class and race limits. The annotation is smaller than the raw number to fit the native columns.
+See [creation rendering](../src/GUI/UI/UIPartyCreation.cpp) and
+[threshold and point-input checks](../test/Bin/GameTest/GameTests_CreationStatBonuses.cpp).
+
 ## Planned character-creation bonus-point mod
 
 The owner requests an adjustable creation-point budget on 2026-11-27, to increase or decrease the normal bonus

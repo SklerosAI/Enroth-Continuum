@@ -1,4 +1,5 @@
 #include <array>
+#include <algorithm>
 #include <cstdlib>
 #include <cstddef>
 #include <memory>
@@ -12,6 +13,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -44,6 +46,29 @@
 
 #include "Library/Logger/Logger.h"
 
+
+static void drawPartyCreationStatValue(const Character &character, Attribute stat, int value, GUIFont *font, Recti bounds, Recti frame) {
+    const int bonus = character.GetParameterBonus(value);
+    const std::string number = std::to_string(value);
+    const std::string annotation = bonus > 0 ? fmt::format("(+{})", bonus) : fmt::format("({})", bonus);
+    GUIFont *small = assets->pFontSmallnum.get();
+    constexpr int gap = 2;
+    const int annotationWidth = (small->GetLineWidth(annotation) * 5 + 7) / 8;
+    const int annotationHeight = (small->GetHeight() * 5 + 7) / 8;
+    if (font->GetLineWidth(number) + gap + annotationWidth > bounds.w)
+        font = small;
+    const int numberWidth = font->GetLineWidth(number);
+    const int width = numberWidth + gap + annotationWidth;
+    const int x = bounds.x + std::max(0, (bounds.w - width) / 2);
+    GUIWindow::DrawText(font, {x, bounds.y + (bounds.h - font->GetHeight()) / 2}, character.GetStatColor(stat), number, frame);
+    const Pointi annotationPosition(x + numberWidth + gap, bounds.y + (bounds.h - annotationHeight) / 2);
+    const Color annotationColor = bonus < 0 ? colorTable.Red : bonus > 0 ? colorTable.Green : colorTable.White;
+    if (engine->callObserver) {
+        engine->callObserver->notify(CALL_GUIWINDOW_DRAWTEXT, annotation);
+        engine->callObserver->notify(CALL_GUIWINDOW_DRAWN_TEXT, DrawnText{annotation, annotationColor, annotationPosition});
+    }
+    small->DrawTextLineScaled(annotation, annotationColor, annotationColor, frame.topLeft() + annotationPosition, 0.625f);
+}
 
 static int selectableFaceCount() {
     if (engine->gameTitle() != GameTitle::MM6)
@@ -348,7 +373,6 @@ void GUIWindow_PartyCreation::Update() {
     int pX;                         // ecx@7
     GUIButton *uPosActiveItem;      // edi@12
     int v17;                        // eax@33
-    Color pStatColor;        // eax@44
     Skill pSkillsType;  // eax@44
     Class uClassType;   // edi@53
     Color pColorText;                 // eax@53
@@ -359,7 +383,6 @@ void GUIWindow_PartyCreation::Update() {
     std::string pText;                // [sp+10h] [bp-160h]@14
     int v126;                       // [sp+148h] [bp-28h]@25
     int pIntervalY;                 // [sp+150h] [bp-20h]@14
-    int pX_Numbers;                 // [sp+154h] [bp-1Ch]@18
     int uX;                         // [sp+160h] [bp-10h]@18
     int pIntervalX;
     int pCorrective;
@@ -413,16 +436,12 @@ void GUIWindow_PartyCreation::Update() {
     uPosActiveItem = pGUIWindow_CurrentMenu->GetControl(pGUIWindow_CurrentMenu->pCurrentPosActiveItem);
     // cycle arrows backwards
     int arrowAnimTextureNum = ui_partycreation_arrow_l.size() - 1 - (animTimer->time().realtimeMilliseconds() % ARROW_SPIN_PERIOD_MS) / (ARROW_SPIN_PERIOD_MS / ui_partycreation_arrow_l.size());
-    if (isMM6) {
+    // A leading arrow keeps the selected stat clear without covering its signed bonus.
+    if (isMM6)
         render->DrawQuad2D(ui_partycreation_arrow_l[arrowAnimTextureNum],
                            {uPosActiveItem->rect.x - mm6::party_creation::kFocusArrowLeftGap, uPosActiveItem->rect.y});
-        render->DrawQuad2D(ui_partycreation_arrow_r[arrowAnimTextureNum],
-                           {uPosActiveItem->rect.x + uPosActiveItem->rect.w - mm6::party_creation::kFocusArrowRightGap,
-                            uPosActiveItem->rect.y});
-    } else {
-        render->DrawQuad2D(ui_partycreation_arrow_l[arrowAnimTextureNum], {uPosActiveItem->rect.x + uPosActiveItem->rect.w - 4, uPosActiveItem->rect.y});
+    else
         render->DrawQuad2D(ui_partycreation_arrow_r[arrowAnimTextureNum], {uPosActiveItem->rect.x - 12, uPosActiveItem->rect.y});
-    }
 
     pText = localization->str(LSTR_SKILLS);
     for (int i = pText.size() - 1; i >= 0; i--)
@@ -431,7 +450,6 @@ void GUIWindow_PartyCreation::Update() {
     pIntervalX = 18;
     pIntervalY = assets->pFontCreate->GetHeight() - 2;
     uX = 32;
-    pX_Numbers = 640 - 147;  // 493;
 
     for (int i = 0; i < 4; ++i) {
         const Pointi classNamePos = isMM6 ? mm6::party_creation::kClassName + Pointi(159 * i, 0) : Pointi(pIntervalX + 73, 100);
@@ -481,30 +499,13 @@ void GUIWindow_PartyCreation::Update() {
 
         int posY = isMM6 ? mm6::party_creation::kStatY : 169;
 
-        auto str1 = fmt::format("{}\r{:03}{}", localization->str(LSTR_MIGHT), pX_Numbers, pParty->pCharacters[i].GetActualMight());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_MIGHT);
-        DrawText(assets->pFontCreate.get(), {uX, posY}, pStatColor, str1, pGUIWindow_CurrentMenu->frameRect);
-
-        auto str2 = fmt::format("{}\r{:03}{}", localization->str(LSTR_INTELLECT), pX_Numbers, pParty->pCharacters[i].GetActualIntelligence());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_INTELLIGENCE);
-        DrawText(assets->pFontCreate.get(), {uX, pIntervalY + posY}, pStatColor, str2, pGUIWindow_CurrentMenu->frameRect);
-        auto str3 = fmt::format("{}\r{:03}{}", localization->str(LSTR_PERSONALITY), pX_Numbers, pParty->pCharacters[i].GetActualPersonality());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_PERSONALITY);
-        DrawText(assets->pFontCreate.get(), {uX, 2 * pIntervalY + posY}, pStatColor, str3, pGUIWindow_CurrentMenu->frameRect);
-
-        auto str4 = fmt::format("{}\r{:03}{}", localization->str(LSTR_ENDURANCE), pX_Numbers, pParty->pCharacters[i].GetActualEndurance());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_ENDURANCE);
-        DrawText(assets->pFontCreate.get(), {uX, 3 * pIntervalY + posY}, pStatColor, str4, pGUIWindow_CurrentMenu->frameRect);
-        auto str5 = fmt::format("{}\r{:03}{}", localization->str(LSTR_ACCURACY), pX_Numbers, pParty->pCharacters[i].GetActualAccuracy());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_ACCURACY);
-        DrawText(assets->pFontCreate.get(), {uX, 4 * pIntervalY + posY}, pStatColor, str5, pGUIWindow_CurrentMenu->frameRect);
-
-        auto str6 = fmt::format("{}\r{:03}{}", localization->str(LSTR_SPEED), pX_Numbers, pParty->pCharacters[i].GetActualSpeed());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_SPEED);
-        DrawText(assets->pFontCreate.get(), {uX, 5 * pIntervalY + posY}, pStatColor, str6, pGUIWindow_CurrentMenu->frameRect);
-        auto str7 = fmt::format("{}\r{:03}{}", localization->str(LSTR_LUCK), pX_Numbers, pParty->pCharacters[i].GetActualLuck());
-        pStatColor = pParty->pCharacters[i].GetStatColor(ATTRIBUTE_LUCK);
-        DrawText(assets->pFontCreate.get(), {uX, 6 * pIntervalY + posY}, pStatColor, str7, pGUIWindow_CurrentMenu->frameRect);
+        for (Attribute stat : allStatAttributes()) {
+            const int y = posY + std::to_underlying(stat) * pIntervalY;
+            DrawText(assets->pFontCreate.get(), {uX, y}, pParty->pCharacters[i].GetStatColor(stat),
+                localization->attributeName(stat), pGUIWindow_CurrentMenu->frameRect);
+            drawPartyCreationStatValue(pParty->pCharacters[i], stat, pParty->pCharacters[i].GetActualStat(stat),
+                assets->pFontCreate.get(), {108 + 158 * i, y, 48, assets->pFontCreate->GetHeight()}, pGUIWindow_CurrentMenu->frameRect);
+        }
 
         posY = isMM6 ? mm6::party_creation::kSkillY : 311;
 
@@ -535,7 +536,6 @@ void GUIWindow_PartyCreation::Update() {
         DrawText(assets->pFontCreate.get(), {uX - 24, 3 * pIntervalY + posY}, pColorText, str11, pGUIWindow_CurrentMenu->frameRect);
 
         pIntervalX += 159;
-        pX_Numbers -= 158;
         uX += 158;
     }
 

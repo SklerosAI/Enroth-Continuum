@@ -352,7 +352,10 @@ static void captureInventoryHelpAndIndoorMap(EngineController &game, const char 
         mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(358), std::to_underlying(ITEM_IDENTIFIED));
         ASSERT_TRUE(hero.inventory.tryAdd({0, 0}, scroll));
     });
-    game.activateCharacter(0); // Opening a portrait requires it to be the active member, including after targeting cancellation.
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
     game.pressGuiButton("Game_Character1");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);

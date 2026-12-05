@@ -118,7 +118,8 @@ void activateReadyMember(EngineController &game) {
     for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
-    game.activateCharacter(0);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
     ASSERT_TRUE(pParty->hasActiveCharacter());
     ASSERT_EQ(pParty->activeCharacterIndex(), 0);
 }

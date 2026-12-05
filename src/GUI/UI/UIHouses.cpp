@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <vector>
@@ -67,13 +68,14 @@
 GraphicsImage *_591428_endcap = nullptr;
 
 namespace {
-GraphicsImage *mm8DialogueExitBackground() {
-    static std::unique_ptr<GraphicsImage> image;
+GraphicsImage *mm8DialogueButtonBackground(Sizei size) {
+    static std::map<std::pair<int, int>, std::unique_ptr<GraphicsImage>> backgrounds;
+    std::unique_ptr<GraphicsImage> &image = backgrounds[{size.w, size.h}];
     if (!image) {
         const RgbaImage &stone = assets->getIcon("ib-mb-a")->rgba();
         // Preserve the native frame's three-pixel border, with its opaque stone
         // interior. Do not use RexitU: its baked label means "Exit Rest".
-        RgbaImage button = RgbaImage::solid(Color(57, 65, 61), MM8_DIALOGUE_EXIT_RECT.size());
+        RgbaImage button = RgbaImage::solid(Color(57, 65, 61), size);
         if (stone.width() < button.width() || stone.height() < button.height()) {
             image = GraphicsImage::Create(std::move(button));
             return image.get();
@@ -99,17 +101,26 @@ void drawHouseExit() {
 }
 } // namespace
 
-GUIButton *createMM8DialogueExitButton(GUIWindow *window, std::string id, std::string_view hint) {
+GUIButton *createMM8DialogueButton(GUIWindow *window, std::string id, Recti rect, UIMessageType message, unsigned parameter,
+                                   InputAction action, std::string_view hint) {
     // CreateButton accepts the old closed-interval dimensions; its stored rect adds one.
-    return window->CreateButton(std::move(id), MM8_DIALOGUE_EXIT_RECT.topLeft(),
-                               {MM8_DIALOGUE_EXIT_RECT.w - 1, MM8_DIALOGUE_EXIT_RECT.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, std::string(hint), {mm8DialogueExitBackground()});
+    return window->CreateButton(std::move(id), rect.topLeft(), {rect.w - 1, rect.h - 1}, BUTTON_TYPE_NORMAL, 0,
+                                message, parameter, action, hint, {mm8DialogueButtonBackground(rect.size())});
+}
+
+void drawMM8DialogueButton(Recti rect, std::string_view label) {
+    render->ResetUIClipRect();
+    render->DrawQuad2D(mm8DialogueButtonBackground(rect.size()), rect.topLeft());
+    GUIWindow::DrawTitleText(assets->pFontArrus.get(), 0, (rect.h - assets->pFontArrus->GetHeight()) / 2,
+                            colorTable.White, label, 3, rect);
+}
+
+GUIButton *createMM8DialogueExitButton(GUIWindow *window, std::string id, std::string_view hint) {
+    return createMM8DialogueButton(window, std::move(id), MM8_DIALOGUE_EXIT_RECT, UIMSG_Escape, 0, INPUT_ACTION_INVALID, hint);
 }
 
 void drawMM8DialogueExitButton() {
-    render->ResetUIClipRect();
-    render->DrawQuad2D(mm8DialogueExitBackground(), MM8_DIALOGUE_EXIT_RECT.topLeft());
-    GUIWindow::DrawTitleText(assets->pFontArrus.get(), 0, (MM8_DIALOGUE_EXIT_RECT.h - assets->pFontArrus->GetHeight()) / 2,
-                            colorTable.White, localization->str(LSTR_EXIT_DIALOGUE), 3, MM8_DIALOGUE_EXIT_RECT);
+    drawMM8DialogueButton(MM8_DIALOGUE_EXIT_RECT, localization->str(LSTR_EXIT_DIALOGUE));
 }
 
 std::vector<HouseNpcDesc> houseNpcs;
@@ -665,8 +676,17 @@ void updateHouseNPCTopics(int npc) {
     if (houseNpcs[npc].type == HOUSE_TRANSITION) {
         // TODO(Nik-RE-dev): can use GUIWindow_Transition
         pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), render->GetRenderDimensions());
-        pBtn_ExitCancel = pDialogueWindow->CreateButton({566, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO, localization->str(LSTR_CANCEL), {ui_buttdesc2});
-        pBtn_YES = pDialogueWindow->CreateButton({486, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label, {ui_buttyes2});
+        if (engine->gameTitle() == GameTitle::MM8) {
+            // Keep this house-entry continuation's existing click areas. MM8
+            // does not supply MM7's BUTTESC2/BUTTYES2 or x_x_u/x_ok_u images.
+            pBtn_ExitCancel = createMM8DialogueButton(pDialogueWindow.get(), "HouseTransition_No", {566, 445, 76, 34},
+                UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO, localization->str(LSTR_CANCEL));
+            pBtn_YES = createMM8DialogueButton(pDialogueWindow.get(), "HouseTransition_Yes", {486, 445, 76, 34},
+                UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label);
+        } else {
+            pBtn_ExitCancel = pDialogueWindow->CreateButton({566, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_TRANSITION_NO, localization->str(LSTR_CANCEL), {ui_buttdesc2});
+            pBtn_YES = pDialogueWindow->CreateButton({486, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label, {ui_buttyes2});
+        }
         pDialogueWindow->CreateButton({pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]}, {63, 73}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1,
                                       INPUT_ACTION_INTERACT, houseNpcs[npc].label);
         pDialogueWindow->CreateButton({8, 8}, {460, 344}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseTransitionConfirmation, 1, INPUT_ACTION_TRANSITION_YES, houseNpcs[npc].label);
@@ -1149,8 +1169,13 @@ void GUIWindow_House::houseDialogManager() {
         houseSpecificDialogue();
     }
     if (currentHouseNpc != -1 && houseNpcs[currentHouseNpc].type == HOUSE_TRANSITION) {
-        render->DrawQuad2D(dialogue_ui_x_x_u, {556, 451});
-        render->DrawQuad2D(dialogue_ui_x_ok_u, {476, 451});
+        if (engine->gameTitle() == GameTitle::MM8) {
+            drawMM8DialogueButton(pBtn_ExitCancel->rect, localization->str(LSTR_CANCEL));
+            drawMM8DialogueButton(pBtn_YES->rect, localization->str(LSTR_ENTER));
+        } else {
+            render->DrawQuad2D(dialogue_ui_x_x_u, {556, 451});
+            render->DrawQuad2D(dialogue_ui_x_ok_u, {476, 451});
+        }
     } else {
         drawHouseExit();
     }

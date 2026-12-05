@@ -13,6 +13,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
 #include "GUI/UI/UIMainMenu.h"
 #include "Engine/EngineGlobals.h"
@@ -57,14 +58,21 @@ void drawPartyCreationStatValue(const Character &character, Attribute stat, int 
     const std::string annotation = bonus > 0 ? fmt::format("(+{})", bonus) : fmt::format("({})", bonus);
     GUIFont *small = assets->pFontSmallnum.get();
     constexpr int gap = 2;
-    if (font->GetLineWidth(number) + gap + small->GetLineWidth(annotation) > bounds.w)
+    const int annotationWidth = (small->GetLineWidth(annotation) + 1) / 2;
+    const int annotationHeight = (small->GetHeight() + 1) / 2;
+    if (font->GetLineWidth(number) + gap + annotationWidth > bounds.w)
         font = small;
     const int numberWidth = font->GetLineWidth(number);
-    const int width = numberWidth + gap + small->GetLineWidth(annotation);
+    const int width = numberWidth + gap + annotationWidth;
     const int x = bounds.x + std::max(0, (bounds.w - width) / 2);
     GUIWindow::DrawText(font, {x, bounds.y + (bounds.h - font->GetHeight()) / 2}, character.GetStatColor(stat), number, frame);
-    GUIWindow::DrawText(small, {x + numberWidth + gap, bounds.y + (bounds.h - small->GetHeight()) / 2},
-        bonus < 0 ? colorTable.Red : bonus > 0 ? colorTable.Green : colorTable.White, annotation, frame);
+    const Pointi annotationPosition(x + numberWidth + gap, bounds.y + (bounds.h - annotationHeight) / 2);
+    const Color annotationColor = bonus < 0 ? colorTable.Red : bonus > 0 ? colorTable.Green : colorTable.White;
+    if (engine->callObserver) {
+        engine->callObserver->notify(CALL_GUIWINDOW_DRAWTEXT, annotation);
+        engine->callObserver->notify(CALL_GUIWINDOW_DRAWN_TEXT, DrawnText{annotation, annotationColor, annotationPosition});
+    }
+    small->DrawTextLineScaled(annotation, annotationColor, annotationColor, frame.topLeft() + annotationPosition, 0.5f);
 }
 
 
@@ -529,7 +537,7 @@ void GUIWindow_PartyCreation::Update() {
             DrawText(assets->pFontCreate.get(), {uX, y}, pParty->pCharacters[i].GetStatColor(stat),
                 localization->attributeName(stat), pGUIWindow_CurrentMenu->frameRect);
             drawPartyCreationStatValue(pParty->pCharacters[i], stat, pParty->pCharacters[i].GetActualStat(stat),
-                assets->pFontCreate.get(), {112 + 158 * i, y, 35, assets->pFontCreate->GetHeight()}, pGUIWindow_CurrentMenu->frameRect);
+                assets->pFontCreate.get(), {112 + 158 * i, y, 44, assets->pFontCreate->GetHeight()}, pGUIWindow_CurrentMenu->frameRect);
         }
 
         posY = isMM6 ? mm6::party_creation::kSkillY : 311;

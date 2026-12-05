@@ -12,6 +12,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Localization.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -27,14 +28,14 @@ static GUIButton *creationStatControl(std::string_view name, int stat) {
 
 static Recti creationStatValueBounds(int stat = 0) {
     switch (engine->gameTitle()) {
-    case GameTitle::MM6: return {112, 160, 35, assets->pFontCreate->GetHeight()};
-    case GameTitle::MM7: return {112, 169, 35, assets->pFontCreate->GetHeight()};
+    case GameTitle::MM6: return {112, 160 + stat * (assets->pFontCreate->GetHeight() - 2), 44, assets->pFontCreate->GetHeight()};
+    case GameTitle::MM7: return {112, 169 + stat * (assets->pFontCreate->GetHeight() - 2), 44, assets->pFontCreate->GetHeight()};
     case GameTitle::MM8: {
         const auto *minus = creationStatControl("Minus", stat);
         const auto *plus = creationStatControl("Plus", stat);
         if (!minus || !plus)
             return {};
-        const int left = minus->rect.x + minus->rect.w + 3;
+        const int left = minus->rect.x + minus->vTextures[1]->width() + 2;
         return {left, minus->rect.y - 2, plus->rect.x - 2 - left, assets->pFontCreate->GetHeight()};
     }
     }
@@ -61,12 +62,18 @@ static void creationBonusThresholds(EngineController &game, TestController &test
             return inCell(line) && line.text == annotation;
         });
         ASSERT_NE(found, text.back().end()) << annotation;
-        const int annotationWidth = assets->pFontSmallnum->GetLineWidth(found->text);
+        const int annotationWidth = (assets->pFontSmallnum->GetLineWidth(found->text) + 1) / 2;
         GUIFont *numberFont = assets->pFontCreate.get();
         if (numberFont->GetLineWidth(number->text) + 2 + annotationWidth > bounds.w)
             numberFont = assets->pFontSmallnum.get();
         EXPECT_LE(number->position.x + numberFont->GetLineWidth(number->text) + 2, found->position.x);
         EXPECT_LE(found->position.x + annotationWidth, bounds.x + bounds.w);
+        EXPECT_LE(found->position.y + (assets->pFontSmallnum->GetHeight() + 1) / 2, bounds.y + bounds.h);
+        const auto label = std::ranges::find_if(text.back(), [&](const DrawnText &line) {
+            return line.text == localization->attributeName(static_cast<Attribute>(stat)) && line.position.y == bounds.y;
+        });
+        ASSERT_NE(label, text.back().end());
+        EXPECT_LE(label->position.x + assets->pFontCreate->GetLineWidth(label->text) + 2, number->position.x);
         if (engine->gameTitle() == GameTitle::MM8) {
             const auto *minus = creationStatControl("Minus", stat);
             const auto *plus = creationStatControl("Plus", stat);
@@ -97,22 +104,34 @@ static void creationBonusThresholds(EngineController &game, TestController &test
     }
     hero._stats = originalStats;
     game.tick();
+    for (Attribute stat : allStatAttributes()) {
+        const int value = hero.GetActualStat(stat);
+        const int bonus = hero.GetParameterBonus(value);
+        ASSERT_NO_FATAL_FAILURE(expectValue(value, bonus > 0 ? fmt::format("(+{})", bonus) : fmt::format("({})", bonus), std::to_underlying(stat)));
+    }
     const int originalMight = hero.GetActualMight();
     const int unspent = CharacterCreation_GetUnspentAttributePointCount();
-    if (engine->gameTitle() == GameTitle::MM8)
-        game.pressGuiButton("PartyCreation_Plus0");
-    else
-        game.pressAndReleaseKey(PlatformKey::KEY_ADD);
-    game.tick();
-    EXPECT_GT(hero.GetActualMight(), originalMight);
-    EXPECT_LT(CharacterCreation_GetUnspentAttributePointCount(), unspent);
+    // MM7's native party has spent its points and starts this stat at its cap.
+    // Refund first in that case, then spend the same amount to restore it.
+    const bool refundFirst = unspent == 0;
+    const auto click = [&](bool increase) {
+        if (engine->gameTitle() == GameTitle::MM8)
+            game.pressGuiButton(increase ? "PartyCreation_Plus0" : "PartyCreation_Minus0");
+        else
+            game.pressAndReleaseKey(increase ? PlatformKey::KEY_ADD : PlatformKey::KEY_SUBTRACT);
+        game.tick();
+    };
+    click(!refundFirst);
+    if (refundFirst) {
+        EXPECT_LT(hero.GetActualMight(), originalMight);
+        EXPECT_GT(CharacterCreation_GetUnspentAttributePointCount(), unspent);
+    } else {
+        EXPECT_GT(hero.GetActualMight(), originalMight);
+        EXPECT_LT(CharacterCreation_GetUnspentAttributePointCount(), unspent);
+    }
     const int bonus = hero.GetParameterBonus(hero.GetActualMight());
     ASSERT_NO_FATAL_FAILURE(expectValue(hero.GetActualMight(), bonus > 0 ? fmt::format("(+{})", bonus) : fmt::format("({})", bonus)));
-    if (engine->gameTitle() == GameTitle::MM8)
-        game.pressGuiButton("PartyCreation_Minus0");
-    else
-        game.pressAndReleaseKey(PlatformKey::KEY_SUBTRACT);
-    game.tick();
+    click(refundFirst);
     EXPECT_EQ(hero.GetActualMight(), originalMight);
     EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), unspent);
 }

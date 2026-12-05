@@ -7,6 +7,7 @@
 // Inventory cells and saved item geometry remain native. Input is mapped back before inventory lookup.
 inline constexpr Recti mm8ChestPanel(8, 23, 460, 344);
 inline constexpr Recti mm8ChestExitRect(540, 438, 86, 30);
+inline constexpr int mm8ChestContentHeight = 438;
 
 constexpr Pointi mm8ChestScreenPoint(Pointi native) {
     return {(native.x - mm8ChestPanel.x) * 640 / mm8ChestPanel.w,
@@ -14,8 +15,8 @@ constexpr Pointi mm8ChestScreenPoint(Pointi native) {
 }
 
 constexpr Pointi mm8ChestNativePoint(Pointi screen) {
-    return {screen.x * mm8ChestPanel.w / 640 + mm8ChestPanel.x,
-            screen.y * mm8ChestPanel.h / 480 + mm8ChestPanel.y};
+    return {(screen.x * mm8ChestPanel.w + mm8ChestPanel.w - 1) / 640 + mm8ChestPanel.x,
+            (screen.y * mm8ChestPanel.h + mm8ChestPanel.h - 1) / 480 + mm8ChestPanel.y};
 }
 
 constexpr Recti mm8ChestScreenRect(Recti native) {

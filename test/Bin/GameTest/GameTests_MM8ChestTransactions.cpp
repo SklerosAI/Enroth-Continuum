@@ -548,6 +548,41 @@ GAME_TEST(MM8ChestTransactions, FullScreenChestHasVisibleExitAndAlignedItemInput
     EXPECT_EQ(chestWindow(), -1);
 }
 
+GAME_TEST(MM8ChestTransactions, FullScreenChestCellEdgesAndBottomRowRemainClickable) {
+    createClassProfileHero(game);
+    openDaggerWoundChest(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    // Interaction fixture: a native one-cell item in the first and final rows of an already opened chest.
+    auto &inventory = vChests[0].inventory;
+    inventory.clear();
+    Item amber;
+    amber.itemId = kAmber;
+    amber.SetIdentified();
+    inventory.add({0, 0}, amber);
+    inventory.add({0, 8}, amber);
+    game.tick();
+    const Pointi origin = chestTable[vChests[0].chestTypeId].inventoryOffset;
+    const Pointi firstEdge((origin.x - 8) * 640 / 460, (origin.y - 23) * 480 / 344);
+    game.pressAndReleaseButton(BUTTON_LEFT, firstEdge);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, kAmber);
+    pParty->placeHeldItemInInventoryOrDrop();
+    game.pressAndReleaseButton(BUTTON_LEFT, {firstEdge.x, 437});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, kAmber);
+    EXPECT_TRUE(inventory.empty());
+    pParty->placeHeldItemInInventoryOrDrop();
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_CHEST_INVENTORY);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    game.pressGuiButton("Chest_Exit");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
 GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());

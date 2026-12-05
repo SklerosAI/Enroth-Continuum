@@ -1895,6 +1895,8 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             break;
         }
         case SCREEN_CHEST: {
+            if (engine->gameTitle() == GameTitle::MM8 && pY >= mm8ChestContentHeight)
+                break;
             if (!pParty->activeCharacter().CanAct()) {
                 Recti popup_window(0, 40, 384, 180);
                 if ((signed int)pX <= 320)

@@ -8,6 +8,7 @@
 
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/MM7SessionMods.h"
+#include "GUI/UI/MM8ChestLayout.h"
 
 #include "ItemGrid.h"
 #include "Application/Game.h"
@@ -1275,7 +1276,7 @@ void GameUI_WritePointedObjectStatusString() {
             return;
         }
     } else if (current_screen_type == SCREEN_CHEST) {
-        if ((engine->gameTitle() == GameTitle::MM8 && pY < 430) ||
+        if ((engine->gameTitle() == GameTitle::MM8 && pY < mm8ChestContentHeight) ||
             (engine->gameTitle() != GameTitle::MM8 && pX <= (renDims.w - 1) * 0.73125 &&
              pY <= (renDims.h - 1) * 0.73125)) {  // if in chest area
             if (Chest::ChestUI_WritePointedObjectStatusString()) {

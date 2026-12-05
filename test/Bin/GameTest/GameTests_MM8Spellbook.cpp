@@ -225,6 +225,9 @@ GAME_TEST(MM8Spellbook, TwelveNativePagesKeepTheirPicturesTabsAndKnownSpellButto
             game.tick();
             EXPECT_EQ(pages.back(), page);
             EXPECT_CONTAINS(quads.back(), (DrawnQuad{fmt::format("sb{}000", nativeBookArt[page]), {0, 0}}));
+            EXPECT_FALSE(std::ranges::any_of(quads.back(), [](const DrawnQuad &quad) {
+                return quad.position == Pointi(82, 2); // The late food/gold panel must not cover a full-screen book.
+            }));
             for (int tab = 0; tab < 12; ++tab) {
                 auto *button = bookButton(fmt::format("SpellBook_School{}", tab));
                 const bool owned = std::ranges::find(form.pages.begin(), form.pages.begin() + form.count, tab) != form.pages.begin() + form.count;

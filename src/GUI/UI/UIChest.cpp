@@ -29,7 +29,7 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
         pBtn_ExitCancel = CreateButton("Chest_Exit", {392, 318}, {74, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                        localization->str(LSTR_EXIT_DIALOGUE), {assets->getIcon("buttesc2")});
     } else if (engine->gameTitle() == GameTitle::MM8) {
-        pBtn_ExitCancel = CreateButton("Chest_Exit", mm8ChestExitRect.topLeft(), mm8ChestExitRect.size(), BUTTON_TYPE_NORMAL, 0,
+        pBtn_ExitCancel = CreateButton("Chest_Exit", mm8ChestExitRect.topLeft(), {mm8ChestExitRect.w - 1, mm8ChestExitRect.h - 1}, BUTTON_TYPE_NORMAL, 0,
                                        UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE));
     } else {
         pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
@@ -40,7 +40,7 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
                      UIMSG_CHEST_Reroll, 0, INPUT_ACTION_INVALID, "Reroll chest loot");
     // The chest click area includes its lower wooden rim. Give the inset button first refusal.
     CreateButton(engine->gameTitle() == GameTitle::MM8 ? Pointi(0, 0) : Pointi(7, 8),
-                 engine->gameTitle() == GameTitle::MM8 ? Sizei(640, 430) : Sizei(460, 343),
+                 engine->gameTitle() == GameTitle::MM8 ? Sizei(639, mm8ChestContentHeight - 1) : Sizei(460, 343),
                  BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_ClickItem, 0);
     current_screen_type = SCREEN_CHEST;
     updateMM8CharacterButtons();

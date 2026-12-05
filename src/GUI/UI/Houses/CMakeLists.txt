@@ -27,6 +27,7 @@ set(GUI_UI_HOUSES_SOURCES
 
 set(GUI_UI_HOUSES_HEADERS
         MM8AdventurersInn.h
+        MM8InnLayout.h
         Tavern.h
         Temple.h
         Training.h

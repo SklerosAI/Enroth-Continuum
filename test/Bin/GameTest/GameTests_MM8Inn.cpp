@@ -18,6 +18,7 @@
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -381,6 +382,7 @@ GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventori
     auto titles = tapes.titleLines();
     test.startTaping();
     game.tick();
+    ASSERT_GT(text.size(), 0u);
     EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) { return line.text.find("Retained recruit") != std::string::npos; }));
     game.pressButton(BUTTON_RIGHT, {30, 300});
     game.tick();
@@ -547,6 +549,7 @@ GAME_TEST(MM8Inn, RetainedInspectionCanDescribeKnownSpellsWithoutTheirLearnedSch
     test.startTaping();
     game.pressButton(BUTTON_RIGHT, {453, 334});
     game.tick();
+    ASSERT_GT(titles.size(), 0u);
     EXPECT_TRUE(std::ranges::any_of(titles.back(), [](const DrawnLine &line) { return line.text == "N/A"; }));
     EXPECT_EQ(member.getSkillValue(SKILL_WATER), CombinedSkillValue::none());
     EXPECT_TRUE(member.knowsSpell(*mm8::engineSpell(23)));
@@ -661,6 +664,19 @@ GAME_TEST(MM8Inn, NativeRosterGeometryAndRowScrollingUseTheDisplayedRecruit) {
         EXPECT_EQ(button->rect, Recti(32 + 65 * (i % 2), 46 + 75 * (i / 2), 63, 73));
         EXPECT_EQ(button->label, pParty->pCharacters.rosterAt(i + 1).name);
     }
+    ASSERT_NE(findInnButton("Game_Character1"), nullptr);
+    EXPECT_EQ(findInnButton("Game_Character1")->rect, Recti(19, 389, 62, 80));
+    ASSERT_NE(findInnButton("MM8Inn_Next"), nullptr);
+    ASSERT_FALSE(findInnButton("MM8Inn_Next")->vTextures.empty());
+    EXPECT_EQ(findInnButton("MM8Inn_Next")->rect.size(), findInnButton("MM8Inn_Next")->vTextures.front()->size());
+    ASSERT_NE(findInnButton("MM8Inn_Hire"), nullptr);
+    ASSERT_FALSE(findInnButton("MM8Inn_Hire")->vTextures.empty());
+    EXPECT_EQ(findInnButton("MM8Inn_Hire")->rect.size(), findInnButton("MM8Inn_Hire")->vTextures.front()->size());
+    ASSERT_NE(findInnButton("MM8Inn_Exit"), nullptr);
+    ASSERT_FALSE(findInnButton("MM8Inn_Exit")->vTextures.empty());
+    EXPECT_EQ(findInnButton("MM8Inn_Exit")->rect.size(), findInnButton("MM8Inn_Exit")->vTextures.front()->size());
+    ASSERT_NE(findInnButton("MM8Inn_Inspect"), nullptr);
+    EXPECT_EQ(findInnButton("MM8Inn_Inspect")->rect, Recti(192, 340, 112, 24));
     EXPECT_EQ(findInnButton("MM8Inn_Next")->rect.topLeft(), Pointi(8, 324));
     EXPECT_EQ(findInnButton("MM8Inn_Hire")->rect.topLeft(), Pointi(520, 380));
     EXPECT_EQ(findInnButton("MM8Inn_Exit")->rect.topLeft(), Pointi(520, 450));
@@ -692,8 +708,12 @@ GAME_TEST(MM8Inn, NativeSummaryUsesTheRetainedRecruitWithoutChangingActiveSelect
     const int selected = pParty->activeCharacterIndex();
     auto text = tapes.drawnTexts();
     enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    test.startTaping();
     game.pressAndReleaseButton(BUTTON_LEFT, {50, 70});
     game.tick();
+    test.stopTaping();
+    ASSERT_GT(text.size(), 0u);
+    ASSERT_FALSE(text.back().empty());
     const auto field = [&](LstrId label, std::string value, int x) {
         return std::ranges::any_of(text.back(), [&](const DrawnText &line) {
             return line.position.x == x && line.text == fmt::format("{}: {}", localization->str(label), value);

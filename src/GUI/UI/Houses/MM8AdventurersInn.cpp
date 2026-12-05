@@ -188,16 +188,19 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
         _scrollRow = count == 0 ? 0 : (count - 1) / mm8InnScrollStride;
     if (_selected && !std::ranges::contains(_offers, *_selected))
         _selected.reset();
-    pBtn_ExitCancel = CreateButton("MM8Inn_Exit", mm8InnExitPosition, assets->getLocalizedIcon("but24u")->size(),
+    const Sizei exitSize = assets->getLocalizedIcon("but24u")->size();
+    pBtn_ExitCancel = CreateButton("MM8Inn_Exit", mm8InnExitPosition, {exitSize.w - 1, exitSize.h - 1},
         BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_BUILDING),
         {assets->getLocalizedIcon("but24u"), assets->getLocalizedIcon("but24d")});
     constexpr std::array<InputAction, 5> actions = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2,
         INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4, INPUT_ACTION_SELECT_CHAR_5};
     for (int slot = 0; slot < static_cast<int>(pParty->pCharacters.size()); ++slot)
-        CreateButton(fmt::format("Game_Character{}", slot + 1), mm8HudPortraitPosition(slot), mm8HudPortraitHitSize,
+        CreateButton(fmt::format("Game_Character{}", slot + 1), mm8HudPortraitPosition(slot),
+            {mm8HudPortraitHitSize.w - 1, mm8HudPortraitHitSize.h - 1},
             BUTTON_TYPE_CHARACTER, 94, UIMSG_SelectCharacter, slot, actions[slot]);
     auto action = [&](std::string id, Pointi position, Sizei size, DialogueId dialogue, const std::string &label) {
-        return CreateButton(id, position, size, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption,
+        // Layout sizes are physical half-open image/rect bounds; CreateButton still takes inclusive extents.
+        return CreateButton(id, position, {size.w - 1, size.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption,
             0x40000000 | generation | std::to_underlying(dialogue), INPUT_ACTION_INVALID, label);
     };
     const size_t first = _scrollRow * mm8InnScrollStride;

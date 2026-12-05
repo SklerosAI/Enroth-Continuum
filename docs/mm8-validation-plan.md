@@ -37,7 +37,7 @@ Absence of a located complete-domain proof also does not establish that its code
 |---|---|---|
 | SYS-49 MM8 recording/replay | Positive MM8 feature is absent and title entry explicitly refuses it | Separate delivery branch, not a prerequisite for existing profile/game-test journeys |
 | SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Generic class platform exists, requested packages do not | After class, spell, progression and saved-form contracts |
-| SYS-53 Fortune's Turn | Source adapters and explicit receipts are present; integrated input, fresh-process and installed checks remain open | Owner-prioritized playtest follow-up; collected/storage combinations follow their own owners |
+| SYS-53 Fortune's Turn | Adapters and saved receipts exist. Input, reload and installed checks are pending | Owner-prioritized follow-up. Artifact/storage combinations follow their owners |
 | SYS-54 All Artifacts/Storage | MM8 package and its durable collected/storage owners are absent | Design the owner/schema boundary before Fortune combinations |
 | SYS-55 vendor-on-visit refresh | Native shops exist, requested optional MM8 behavior does not | After stock, deadlines and loot contracts |
 | SYS-42 genuine original-save continuation corpus | Lawful original-game fixtures and supported-state policy | Independent compatibility branch, do not block fresh port-produced campaigns |

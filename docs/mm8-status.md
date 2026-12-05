@@ -173,7 +173,7 @@ reason for each state change. Split or merge systems only with an explicit denom
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
 | SYS-51 | [Enhanced Minotaur requested package](../docs/mm8-mods-and-custom-characters.md) | A |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
-| SYS-53 | [MM8 Fortune reroll providers](../src/GUI/UI/MM8FortunesTurn.cpp), native chest provenance and versioned receipts; integrated validation pending | P |
+| SYS-53 | [MM8 Fortune reroll providers](../src/GUI/UI/MM8FortunesTurn.cpp), native chest provenance and versioned receipts. Integrated validation pending | P |
 | SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |

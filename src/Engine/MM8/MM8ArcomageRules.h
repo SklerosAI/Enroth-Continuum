@@ -15,7 +15,15 @@ inline constexpr int kArcomageActiveQuest = 173;
 inline constexpr int kArcomageChampionQuest = 174;
 inline constexpr int kArcomageRewardQuest = 175;
 inline constexpr int kArcomageChampionAward = 41;
+using ArcomageCards = std::array<ArcomageCard, 102>;
+using ArcomageDeckCards = std::array<int, 123>;
 using ArcomageConditions = std::array<ArcomageStartConditions, 11>;
+
+/** Native 108-byte records, decoded from the recognized executable rather than MM7's smaller card set. */
+ArcomageCards decodeArcomageCards(const Executable &exe);
+const ArcomageCards &arcomageCards();
+/** Native deck order before shuffling, retaining the original duplicate-card distribution. */
+ArcomageDeckCards arcomageDeck();
 
 bool isArcomageTavern(HouseId house);
 ArcomageConditions decodeArcomageConditions(const Executable &exe);

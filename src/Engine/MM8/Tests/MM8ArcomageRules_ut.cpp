@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <array>
+#include <set>
 #include <string>
 
 #include "Testing/Unit/MM8TestData.h"
@@ -37,11 +40,72 @@ UNIT_TEST(MM8ArcomageRules, ReadsElevenNativeRowsAndRejectsMalformedConditions) 
     EXPECT_THROW((void) mm8::decodeArcomageConditions(exe()), Exception);
 }
 
+UNIT_TEST(MM8ArcomageRules, ReadsCompleteNativeCardSetAndRejectsWrongAtlasSlots) {
+    std::string bytes(102 * 108, '\0');
+    const auto putWord = [&](size_t offset, int value) {
+        for (int byte = 0; byte < 4; ++byte)
+            bytes[offset + byte] = static_cast<char>(static_cast<unsigned>(value) >> (8 * byte));
+    };
+    for (int index = 0; index < 102; ++index) {
+        const size_t start = index * 108;
+        bytes[start] = 'C';
+        putWord(start + 32, 40 * (index / 34) + index % 34);
+        bytes[start + 36] = 1 + index / 34;
+        bytes[start + 43] = 1;
+        putWord(start + 44, 1);
+    }
+    bytes[54] = -7; // Primary player gems.
+    bytes[95] = -9; // Secondary enemy wall.
+    const auto decode = [&] {
+        return mm8::decodeArcomageCards(mm8::Executable(makeSyntheticPe(0x38A317B0, 0xC1D000, 0x4F2228,
+                                                                        Blob::fromString(bytes), bytes.size())));
+    };
+    const auto cards = decode();
+    EXPECT_EQ(cards.size(), 102);
+    EXPECT_EQ(cards[34].slot, 40);
+    EXPECT_EQ(cards[68].slot, 80);
+    EXPECT_EQ(cards.back().slot, 113);
+    EXPECT_EQ(cards.front().to_player_gems, -7);
+    EXPECT_EQ(cards.front().to_enemy_wall2, -9);
+    bytes[43] = 2;
+    EXPECT_THROW((void)decode(), Exception);
+    bytes[43] = 1;
+    putWord(44, 21);
+    EXPECT_THROW((void)decode(), Exception);
+    putWord(44, 1);
+    putWord(32, 34); // The white unused region after each resource's 34 actual cards.
+    EXPECT_THROW((void)decode(), Exception);
+    putWord(32, 40); // Mismatched resource and a duplicate slot.
+    EXPECT_THROW((void)decode(), Exception);
+    putWord(32, 0);
+    putWord(108 + 32, 0);
+    EXPECT_THROW((void)decode(), Exception);
+}
+
+UNIT_TEST(MM8ArcomageRules, NativeMasterDeckIncludesEveryAddedCardAndOriginalDuplicates) {
+    const auto deck = mm8::arcomageDeck();
+    EXPECT_EQ(deck.size(), 123);
+    EXPECT_EQ((std::array{deck[0], deck[1], deck[2], deck[3], deck[4], deck[5]}), (std::array{0, 1, 2, 2, 3, 3}));
+    const std::set<int> unique(deck.begin(), deck.end());
+    EXPECT_EQ(unique.size(), 102);
+    EXPECT_EQ(*unique.begin(), 0);
+    EXPECT_EQ(*unique.rbegin(), 101);
+    EXPECT_EQ(std::ranges::count(deck, 2), 2);
+    EXPECT_EQ(std::ranges::count(deck, 101), 1);
+}
+
 UNIT_TEST(MM8ArcomageRules, OwnedSettingsAndOriginalQuestLockedReward) {
     const auto data = MM8TestData::open();
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
-    const auto conditions = mm8::decodeArcomageConditions(mm8::Executable(data->read("mm8-rel.exe")));
+    const auto exe = mm8::Executable(data->read("mm8-rel.exe"));
+    const auto conditions = mm8::decodeArcomageConditions(exe);
+    const auto cards = mm8::decodeArcomageCards(exe);
+    EXPECT_EQ(cards[28].slot, 40);
+    EXPECT_EQ(cards[56].slot, 80);
+    EXPECT_EQ(cards[91].slot, 33);
+    EXPECT_EQ(cards[91].to_player_wall, 98);
+    EXPECT_EQ(cards.back().slot, 113);
     for (const auto &row : conditions) {
         EXPECT_GT(row.max_tower, row.tower_height);
         EXPECT_GT(row.max_resources, row.bricks_amount);

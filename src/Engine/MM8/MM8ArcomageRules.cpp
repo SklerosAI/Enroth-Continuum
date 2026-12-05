@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -14,6 +15,122 @@
 #include "Utility/Exception.h"
 
 namespace mm8 {
+
+ArcomageCards decodeArcomageCards(const Executable &exe) {
+    // MM8-Rel.exe 0x409805 indexes 102 records at 0x4F2228 with a 108-byte stride.
+    // Its atlas uses four rows per resource. The slot in each record is authoritative.
+    constexpr std::array<std::pair<int, int8_t ArcomageCard::*>, 67> byteFields = {{
+        {36, &ArcomageCard::card_resource_type},
+        {37, &ArcomageCard::needed_quarry_level},
+        {38, &ArcomageCard::needed_magic_level},
+        {39, &ArcomageCard::needed_zoo_level},
+        {40, &ArcomageCard::needed_bricks},
+        {41, &ArcomageCard::needed_gems},
+        {42, &ArcomageCard::needed_beasts},
+        {48, &ArcomageCard::field_30},
+        {49, &ArcomageCard::draw_extra_card_count},
+        {50, &ArcomageCard::to_player_quarry_lvl},
+        {51, &ArcomageCard::to_player_magic_lvl},
+        {52, &ArcomageCard::to_player_zoo_lvl},
+        {53, &ArcomageCard::to_player_bricks},
+        {54, &ArcomageCard::to_player_gems},
+        {55, &ArcomageCard::to_player_beasts},
+        {56, &ArcomageCard::to_player_buildings},
+        {57, &ArcomageCard::to_player_wall},
+        {58, &ArcomageCard::to_player_tower},
+        {59, &ArcomageCard::to_enemy_quarry_lvl},
+        {60, &ArcomageCard::to_enemy_magic_lvl},
+        {61, &ArcomageCard::to_enemy_zoo_lvl},
+        {62, &ArcomageCard::to_enemy_bricks},
+        {63, &ArcomageCard::to_enemy_gems},
+        {64, &ArcomageCard::to_enemy_beasts},
+        {65, &ArcomageCard::to_enemy_buildings},
+        {66, &ArcomageCard::to_enemy_wall},
+        {67, &ArcomageCard::to_enemy_tower},
+        {68, &ArcomageCard::to_pl_enm_quarry_lvl},
+        {69, &ArcomageCard::to_pl_enm_magic_lvl},
+        {70, &ArcomageCard::to_pl_enm_zoo_lvl},
+        {71, &ArcomageCard::to_pl_enm_bricks},
+        {72, &ArcomageCard::to_pl_enm_gems},
+        {73, &ArcomageCard::to_pl_enm_beasts},
+        {74, &ArcomageCard::to_pl_enm_buildings},
+        {75, &ArcomageCard::to_pl_enm_wall},
+        {76, &ArcomageCard::to_pl_enm_tower},
+        {77, &ArcomageCard::field_4D},
+        {78, &ArcomageCard::can_draw_extra_card2},
+        {79, &ArcomageCard::to_player_quarry_lvl2},
+        {80, &ArcomageCard::to_player_magic_lvl2},
+        {81, &ArcomageCard::to_player_zoo_lvl2},
+        {82, &ArcomageCard::to_player_bricks2},
+        {83, &ArcomageCard::to_player_gems2},
+        {84, &ArcomageCard::to_player_beasts2},
+        {85, &ArcomageCard::to_player_buildings2},
+        {86, &ArcomageCard::to_player_wall2},
+        {87, &ArcomageCard::to_player_tower2},
+        {88, &ArcomageCard::to_enemy_quarry_lvl2},
+        {89, &ArcomageCard::to_enemy_magic_lvl2},
+        {90, &ArcomageCard::to_enemy_zoo_lvl2},
+        {91, &ArcomageCard::to_enemy_bricks2},
+        {92, &ArcomageCard::to_enemy_gems2},
+        {93, &ArcomageCard::to_enemy_beasts2},
+        {94, &ArcomageCard::to_enemy_buildings2},
+        {95, &ArcomageCard::to_enemy_wall2},
+        {96, &ArcomageCard::to_enemy_tower2},
+        {97, &ArcomageCard::to_pl_enm_quarry_lvl2},
+        {98, &ArcomageCard::to_pl_enm_magic_lvl2},
+        {99, &ArcomageCard::to_pl_enm_zoo_lvl2},
+        {100, &ArcomageCard::to_pl_enm_bricks2},
+        {101, &ArcomageCard::to_pl_enm_gems2},
+        {102, &ArcomageCard::to_pl_enm_beasts2},
+        {103, &ArcomageCard::to_pl_enm_buildings2},
+        {104, &ArcomageCard::to_pl_enm_wall2},
+        {105, &ArcomageCard::to_pl_enm_tower2},
+        {106, &ArcomageCard::field_6A},
+        {107, &ArcomageCard::field_6B},
+    }};
+    ArcomageCards result{};
+    std::array<bool, 120> slots{};
+    for (size_t index = 0; index < result.size(); ++index) {
+        const uint32_t address = 0x4F2228 + 108 * index;
+        ArcomageCard &card = result[index];
+        const auto name = exe.string(address);
+        const int slot = exe.i32(address + 32);
+        const int resource = exe.u8(address + 36);
+        const int discard = exe.u8(address + 43);
+        const int check = exe.i32(address + 44);
+        if (!name || name->empty() || name->size() >= sizeof(card.pCardName) ||
+            slot < 0 || slot >= 120 || slot % 40 >= 34 || slots[slot] ||
+            resource != slot / 40 + 1 || discard > 1 || check < 0 || check > 20)
+            throw Exception("'{}' has an invalid Arcomage card at 0x{:X}", exe.displayPath(), address);
+        std::ranges::copy(*name, card.pCardName);
+        card.slot = slot;
+        card.can_be_discarded = discard != 0;
+        card.compare_param = static_cast<ArcomageCheck>(check);
+        for (const auto &[offset, member] : byteFields)
+            card.*member = exe.i8(address + offset);
+        slots[slot] = true;
+    }
+    return result;
+}
+
+const ArcomageCards &arcomageCards() {
+    static const ArcomageCards cards = decodeArcomageCards(executable());
+    return cards;
+}
+
+ArcomageDeckCards arcomageDeck() {
+    // MM8-Rel.exe 0x40AF6A..0x40AFDF repeats these positions in its 123-card master deck.
+    constexpr std::array duplicatePositions = {2, 4, 8, 11, 15, 20, 25, 35, 38, 40, 46,
+                                              48, 54, 59, 71, 73, 77, 81, 83, 86, 91};
+    ArcomageDeckCards result;
+    int card = 0;
+    for (size_t position = 0; position < result.size(); ++position) {
+        result[position] = card;
+        if (std::ranges::find(duplicatePositions, static_cast<int>(position)) == duplicatePositions.end())
+            ++card;
+    }
+    return result;
+}
 
 bool isArcomageTavern(HouseId house) {
     return static_cast<int>(house) >= kFirstArcomageTavern && static_cast<int>(house) <= kLastArcomageTavern;

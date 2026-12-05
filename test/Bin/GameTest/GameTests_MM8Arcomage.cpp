@@ -10,6 +10,8 @@
 #include "Arcomage/Arcomage.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
@@ -30,6 +32,10 @@
 #include "Utility/ScopeGuard.h"
 
 #include "OffscreenCaptureForTest.h"
+
+extern std::array<ArcomagePlayer, 2> am_Players;
+extern int current_player_num;
+extern int max_tower_height;
 
 static void createArcomageHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -95,8 +101,120 @@ GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
     const auto sprites = engine->resources()->localizedIcon("sprites.pcx");
     EXPECT_GT(std::ranges::count(sprites.pixels(), 0, &Color::a), 0);
     EXPECT_EQ(std::ranges::count(sprites.pixels(), Color(0, 0, 255)), 0);
+    const auto cards = arcomageCardDefinitions();
+    ASSERT_EQ(cards.size(), 102);
+    for (size_t card = 0; card < cards.size(); ++card) {
+        SCOPED_TRACE(card);
+        Recti source;
+        pArcomageGame->GetCardRect(card, &source);
+        ASSERT_GE(source.x, 0);
+        ASSERT_GE(source.y, 0);
+        ASSERT_LE(source.x + source.w, sprites.width());
+        ASSERT_LE(source.y + source.h, sprites.height());
+        // Card art is embedded in the localized atlas. The old MM7 row assumption sampled white unused cells.
+        int illustrated = 0;
+        for (int y = source.y + 20; y < source.y + 70; ++y)
+            for (int x = source.x + 5; x < source.x + 90; ++x)
+                illustrated += sprites[y][x] != Color(255, 255, 255);
+        EXPECT_GT(illustrated, 3000);
+    }
     EXPECT_EQ(pParty->uNumArcomageWins, 0);
     EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageChampionQuest)]);
+}
+
+static void openFirstArcomageMatch(EngineController &game) {
+    const auto doors = engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse);
+    const auto door = std::ranges::find_if(doors, [](const EventTrigger &trigger) {
+        return static_cast<int>(engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id) ==
+            mm8::kFirstArcomageTavern;
+    });
+    ASSERT_NE(door, doors.end());
+    game.runGameRoutine([&] { runEvent(EvtContext(EVT_SOURCE_MAP, door->eventId)); });
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    game.pressGuiButton("HouseDialogue_Option3");
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick(40);
+    ASSERT_TRUE(pArcomageGame->_gameInProgress);
+    ASSERT_EQ(current_player_num, 0);
+}
+
+GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
+    createArcomageHero(game);
+    openFirstArcomageMatch(game);
+    const int wins = pParty->uNumArcomageWins;
+    const int losses = pParty->uNumArcomageLoses;
+    // Declared hand fixture: one ordinary turn-ending card and cards from all four atlas rows, including MM8 additions.
+    max_tower_height = 100; // Keep the declared interaction fixture alive across ordinary AI responses.
+    for (auto &player : am_Players) {
+        player.tower_height = 40;
+        player.wall_height = 50;
+        player.resource_bricks = 30;
+        player.resource_gems = 30;
+        player.resource_beasts = 30;
+    }
+    constexpr std::array hand = {3, 28, 56, 87, 91, 101};
+    std::ranges::copy(hand, am_Players[0].cards_at_hand);
+    const int quarry = am_Players[0].quarry_level;
+    auto turns = tapes.custom([] { return current_player_num; });
+    game.pressAndReleaseButton(BUTTON_LEFT, {48, 391});
+    game.tick(7); // The card effect runs at animation stage 15, before the AI's turn.
+    EXPECT_EQ(am_Players[0].quarry_level, quarry + 1);
+    game.tick(100);
+    EXPECT_TRUE(pArcomageGame->_gameInProgress);
+    EXPECT_EQ(current_player_num, 0); // The actual AI has taken its intervening turn.
+    EXPECT_EQ(turns, tape(0, 1, 0));
+    int discardSlot = 0;
+    while (discardSlot < 6 && !arcomageCardDefinitions()[am_Players[0].cards_at_hand[discardSlot]].can_be_discarded)
+        ++discardSlot;
+    ASSERT_LT(discardSlot, 6);
+    const int discard = am_Players[0].cards_at_hand[discardSlot];
+    game.pressAndReleaseButton(BUTTON_RIGHT, {9 + discardSlot * 105 + 48, 391});
+    game.tick(100);
+    EXPECT_TRUE(pArcomageGame->_gameInProgress);
+    EXPECT_EQ(current_player_num, 0);
+    EXPECT_EQ(turns, tape(0, 1, 0, 1, 0));
+    EXPECT_NE(am_Players[0].cards_at_hand[discardSlot], discard);
+    if (const char *path = std::getenv("ENROTH_MM8_ARCOMAGE_CAPTURE")) {
+        ASSERT_TRUE(isOffscreenCapturePath(path));
+        ASSERT_FALSE(std::filesystem::exists(path));
+        RgbaImage frame;
+        game.runGameRoutine([&] { frame = render->MakeFullScreenshot(); });
+        writeOffscreenCapture(path, frame);
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_TRUE(pArcomageGame->_checkExit);
+    EXPECT_TRUE(pArcomageGame->_gameInProgress);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(30);
+    EXPECT_FALSE(pArcomageGame->_gameInProgress);
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(pParty->uNumArcomageWins, wins);
+    EXPECT_EQ(pParty->uNumArcomageLoses, losses + 1);
+}
+
+GAME_TEST(MM8Arcomage, NativeWallExchangeSwapsInsteadOfAddingNinetyEight) {
+    createArcomageHero(game);
+    openFirstArcomageMatch(game);
+    max_tower_height = 100;
+    am_Players[0].tower_height = 40;
+    am_Players[1].tower_height = 40;
+    am_Players[0].wall_height = 10;
+    am_Players[1].wall_height = 30;
+    am_Players[0].resource_bricks = 30;
+    am_Players[0].cards_at_hand[0] = 91; // Native wall-exchange card, selected through ordinary input.
+    game.pressAndReleaseButton(BUTTON_LEFT, {48, 391});
+    game.tick(7);
+    EXPECT_EQ(am_Players[0].wall_height, 30);
+    EXPECT_EQ(am_Players[1].wall_height, 10);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(30);
+    EXPECT_FALSE(pArcomageGame->_gameInProgress);
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
 }
 
 GAME_TEST(MM8Arcomage, NativeVenuesPayOnceAndRequireAllElevenWins) {

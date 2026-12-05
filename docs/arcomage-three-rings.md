@@ -50,6 +50,16 @@ with a full-chest retry and separate claim state. MM8 reward, skill and persiste
 internal headless path. Native venue results and win/loss totals use their native Party owners. The separate
 `ec8fork.bin` owner retains claims without modifying native bytes. Installed preview save/load remains closed.
 
+## Native MM8 cards
+
+MM8 reads its 102 card records from the recognized original executable, including native costs, conditional effects
+and card-atlas slots. Its localized sprite atlas has four rows per resource. MM7's smaller three-row layout cannot
+select MM8's cards correctly and can display unused white cells. MM8 uses its native 123-card deck and duplicate
+positions. MM6 and MM7 retain the inherited 87 definitions and 108-card deck.
+
+The native MM8 wall-exchange effect swaps the two walls. Its encoded value is a rule operation, not a numeric wall
+bonus. Card definitions and atlas slots share one title-specific owner so a displayed card matches its played effect.
+
 ## Championship progress
 
 MM7 and MM8 expose a Championship progress option in each Arcomage tavern, including before acquiring a deck.
@@ -173,6 +183,9 @@ are declared fixtures. Eleven played venue transactions, broader campaign and in
 Headless checks do not establish physical input or heard audio.
 
 ## Source
+
+- [Native MM8 card decoder and deck](../src/Engine/MM8/MM8ArcomageRules.cpp),
+  [minigame card selection](../src/Arcomage/Arcomage.cpp)
 
 - Owner's revised equipment-only collection specification, 2026-11-28.
 - [Arcomage artifacts](../src/Engine/Mods/ArcomageArtifacts.cpp), [Character](../src/Engine/Objects/Character.cpp)

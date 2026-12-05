@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -217,6 +218,9 @@ struct ArcomageGame {
 extern ArcomageGame *pArcomageGame;
 extern ArcomageCard pCards[87];
 
+/** Current title's native card definitions, including its atlas slots and effects. */
+std::span<const ArcomageCard> arcomageCardDefinitions();
+
 void recordArcomageGameResult(HouseId houseId, bool playerWon);
 
 struct spark_point_struct {
@@ -284,8 +288,8 @@ struct explosion_effect_struct {
 
 struct ArcomageDeck {
     std::string name{};
-    char cardsInUse[DECK_SIZE]{};
-    int cards_IDs[DECK_SIZE]{};
+    char cardsInUse[123]{}; // MM8 has 123 cards. MM6/MM7 retain their 108-card deck.
+    int cards_IDs[123]{};
 };
 
 struct am_effects_struct {

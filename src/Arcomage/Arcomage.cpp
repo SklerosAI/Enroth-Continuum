@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -37,7 +38,7 @@ void IncreaseResourcesInTurn(int player_num);
 void TurnChange();
 bool IsGameOver();
 int CalculateCardPower(ArcomagePlayer *player, ArcomagePlayer *enemy,
-                       ArcomageCard *pCard, int mastery);
+                       const ArcomageCard *pCard, int mastery);
 char PlayerTurn(int player_num);
 void DrawGameUI(int animation_stage);
 void DrawSparks();
@@ -91,6 +92,17 @@ std::array<am_effects_struct, 10> am_effects_array;
 
 ArcomageDeck playDeck;
 ArcomageDeck deckMaster;
+
+std::span<const ArcomageCard> arcomageCardDefinitions() {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::arcomageCards();
+    return pCards;
+}
+
+static int arcomageDeckSize() {
+    return engine->gameTitle() == GameTitle::MM8 ? 123 : DECK_SIZE;
+}
+
 
 struct am_ai_cardpowerstruct {
     int slot_index;
@@ -624,7 +636,7 @@ bool ArcomageGame::LoadSprites() {
 }
 
 int CalculateCardPower(ArcomagePlayer *player, ArcomagePlayer *enemy,
-                       ArcomageCard *pCard, int mastery) {
+                       const ArcomageCard *pCard, int mastery) {
     enum class V_IND {
         P_TOWER_M10,
         P_WALL_M10,
@@ -887,7 +899,7 @@ bool OpponentsAITurn(int player_num) {
 
         // calculate how effective each card would be
         for (int i = 0; i < ai_player_cards_count; ++i) {
-            ArcomageCard *calc_card = &pCards[am_Players[player_num].cards_at_hand[cards_power[i].slot_index]];
+            const ArcomageCard *calc_card = &arcomageCardDefinitions()[am_Players[player_num].cards_at_hand[cards_power[i].slot_index]];
             cards_power[i].card_power =
                 CalculateCardPower(player, enemy, calc_card, opponent_mastery - 1);
         }
@@ -910,7 +922,7 @@ bool OpponentsAITurn(int player_num) {
         int discard_slot = 0;
         for (int i = ai_player_cards_count - 1; i; --i) {
             if (i >= 0) {
-                if (pCards[am_Players[player_num].cards_at_hand[cards_power[i].slot_index]].can_be_discarded) {
+                if (arcomageCardDefinitions()[am_Players[player_num].cards_at_hand[cards_power[i].slot_index]].can_be_discarded) {
                     discard_slot = cards_power[i].slot_index;
                 }
             }
@@ -1089,35 +1101,41 @@ void SetStartGameData() {
         }
     }
     deckMaster.name = "Master Deck";
-    for (i = 0, card_dispenser_counter = -2, card_id_counter = 0; i < DECK_SIZE;
-         ++i, ++card_dispenser_counter) {
-        deckMaster.cardsInUse[i] = 0;
-        deckMaster.cards_IDs[i] = card_id_counter;
-        switch (card_dispenser_counter) {
-            case 0:
-            case 2:
-            case 6:
-            case 9:
-            case 13:
-            case 18:
-            case 23:
-            case 33:
-            case 36:
-            case 38:
-            case 44:
-            case 46:
-            case 52:
-            case 57:
-            case 69:
-            case 71:
-            case 75:
-            case 79:
-            case 81:
-            case 84:
-            case 89:
-                break;
-            default:
-                ++card_id_counter;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        std::ranges::fill(deckMaster.cardsInUse, 0);
+        const auto cards = mm8::arcomageDeck();
+        std::ranges::copy(cards, deckMaster.cards_IDs);
+    } else {
+        for (i = 0, card_dispenser_counter = -2, card_id_counter = 0; i < DECK_SIZE;
+             ++i, ++card_dispenser_counter) {
+            deckMaster.cardsInUse[i] = 0;
+            deckMaster.cards_IDs[i] = card_id_counter;
+            switch (card_dispenser_counter) {
+                case 0:
+                case 2:
+                case 6:
+                case 9:
+                case 13:
+                case 18:
+                case 23:
+                case 33:
+                case 36:
+                case 38:
+                case 44:
+                case 46:
+                case 52:
+                case 57:
+                case 69:
+                case 71:
+                case 75:
+                case 79:
+                case 81:
+                case 84:
+                case 89:
+                    break;
+                default:
+                    ++card_id_counter;
+            }
         }
     }
     FillPlayerDeck();
@@ -1126,17 +1144,17 @@ void SetStartGameData() {
 void FillPlayerDeck() {
     int m;
     int rand_deck_pos = 0;
-    char card_taken_flags[DECK_SIZE];
+    char card_taken_flags[123];
     int i, j;
 
     ArcomageGame::playSound(20);
-    memset(deckMaster.cardsInUse, 0, DECK_SIZE);
-    memset(card_taken_flags, 0, DECK_SIZE);
+    memset(deckMaster.cardsInUse, 0, arcomageDeckSize());
+    memset(card_taken_flags, 0, arcomageDeckSize());
 
     for (i = 0; i < 2; ++i) {
         for (j = 0; j < 10; ++j) {
             if (am_Players[i].cards_at_hand[j] > -1) {
-                for (m = 0; m < DECK_SIZE; ++m) {
+                for (m = 0; m < arcomageDeckSize(); ++m) {
                     if (deckMaster.cards_IDs[m] ==
                             am_Players[i].cards_at_hand[j] &&
                         deckMaster.cardsInUse[m] == 0) {
@@ -1149,9 +1167,9 @@ void FillPlayerDeck() {
         }
     }
 
-    for (i = 0; i < DECK_SIZE; ++i) {
+    for (i = 0; i < arcomageDeckSize(); ++i) {
         do {
-            rand_deck_pos = grng->random(DECK_SIZE);
+            rand_deck_pos = grng->random(arcomageDeckSize());
         } while (card_taken_flags[rand_deck_pos] == 1);
 
         card_taken_flags[rand_deck_pos] = 1;
@@ -1177,7 +1195,7 @@ void GetNextCardFromDeck(int player_num) {
 
     deck_index = deck_walk_index;
     for (;;) {
-        if (deck_index >= DECK_SIZE) {
+        if (deck_index >= arcomageDeckSize()) {
             FillPlayerDeck();
             deck_index = deck_walk_index = 0;
         }
@@ -2057,8 +2075,8 @@ void DrawCardAnimation(int animation_stage) {
 void ArcomageGame::GetCardRect(int uCardID, Recti *pCardRect) {
     // get card image position from layout
     // slot encoded as 'YX' eg 76 = yslot 7 and xslot 6
-    int xslot = pCards[uCardID].slot % 10;
-    int yslot = pCards[uCardID].slot / 10;
+    int xslot = arcomageCardDefinitions()[uCardID].slot % 10;
+    int yslot = arcomageCardDefinitions()[uCardID].slot / 10;
     pCardRect->y = 128 * yslot + 220;
     pCardRect->x = 96 * xslot;
     pCardRect->h = 128;
@@ -2137,7 +2155,7 @@ bool DiscardCard(int player_num, int card_slot_index) {
     if (card_slot_index <= -1) return false;
 
     // can the card be discarded
-    if (pCards[am_Players[player_num].cards_at_hand[card_slot_index]].can_be_discarded) {
+    if (arcomageCardDefinitions()[am_Players[player_num].cards_at_hand[card_slot_index]].can_be_discarded) {
         // calc animation position and move speed
         int card_count = GetPlayerHandCardCount(current_player_num);
         int card_spacing = (render->GetRenderDimensions().w - (96 * card_count)) / (card_count + 1);
@@ -2186,7 +2204,7 @@ bool PlayCard(int player_num, int card_slot_num) {
         anim_card_spd_playdiscard.y = -30;  // (-150 / 5)
 
         // play sound and take resource cost
-        ArcomageCard *pCard = &pCards[am_Players[player_num].cards_at_hand[card_slot_num]];
+        const ArcomageCard *pCard = &arcomageCardDefinitions()[am_Players[player_num].cards_at_hand[card_slot_num]];
         ArcomageGame::playSound(23);
         am_Players[player_num].resource_bricks -= pCard->needed_bricks;
         am_Players[player_num].resource_beasts -= pCard->needed_beasts;
@@ -2206,7 +2224,7 @@ bool PlayCard(int player_num, int card_slot_num) {
 bool CanCardBePlayed(int player_num, int hand_card_indx) {
     bool result = true;
     ArcomagePlayer *pPlayer = &am_Players[player_num];
-    ArcomageCard *test_card = &pCards[pPlayer->cards_at_hand[hand_card_indx]];
+    const ArcomageCard *test_card = &arcomageCardDefinitions()[pPlayer->cards_at_hand[hand_card_indx]];
 
     // test card conditions
     if (test_card->needed_quarry_level > pPlayer->quarry_level) result = false;
@@ -2266,7 +2284,7 @@ void ApplyCardToPlayer(int player_num, int uCardID) {
     ArcomagePlayer *player = &am_Players[player_num];
     int enemy_num = ((player_num + 1) % 2);
     ArcomagePlayer *enemy = &am_Players[enemy_num];
-    ArcomageCard *pCard = &pCards[uCardID];
+    const ArcomageCard *pCard = &arcomageCardDefinitions()[uCardID];
 
     int buildings_e = 0;
     int buildings_p = 0;
@@ -2377,8 +2395,14 @@ void ApplyCardToPlayer(int player_num, int uCardID) {
                     player_num, (signed int)pCard->to_player_buildings);
                 buildings_p = (signed int)pCard->to_player_buildings - dmg_p;
             }
-            APPLY_TO_PLAYER(player, enemy, wall_height, pCard->to_player_wall,
-                            wall_p);
+            if (engine->gameTitle() == GameTitle::MM8 && pCard->to_player_wall == 98) {
+                // Native MM8's Shift card exchanges the two walls rather than adding 98.
+                wall_p = enemy->wall_height - player->wall_height;
+                wall_e = -wall_p;
+                std::swap(player->wall_height, enemy->wall_height);
+            } else {
+                APPLY_TO_PLAYER(player, enemy, wall_height, pCard->to_player_wall, wall_p);
+            }
             APPLY_TO_PLAYER(player, enemy, tower_height, pCard->to_player_tower,
                             tower_p);
 

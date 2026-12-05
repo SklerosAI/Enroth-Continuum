@@ -148,8 +148,21 @@ GAME_TEST(MM8FortuneChests, AuthoredChampionshipRewardNeverBecomesARerollPreview
     MM8FortuneChestFlag flag;
     createClassProfileHero(game);
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8609, -15609, 265), 0);
-    // Declared completed-quest fixture; use the native reward event and chest insertion.
-    pParty->_questBits.set(static_cast<QuestBit>(mm8::kArcomageRewardQuest));
+    ASSERT_TRUE(mm8::isArcomageRewardChest(static_cast<int>(engine->_currentLoadedMapId), 18, engine->_localEventMap));
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+    ASSERT_FALSE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)]);
+    // Declared completed-championship quest fixture, not a claim that matches were played here.
+    // The native Tonk hand-in grants Award41; reward event99 checks that award before opening the chest.
+    pParty->_questBits.set(static_cast<QuestBit>(mm8::kArcomageActiveQuest));
+    pParty->_questBits.set(static_cast<QuestBit>(mm8::kArcomageChampionQuest));
+    const auto venueWins = pParty->mm8ArcomageWins;
+    const auto experience = pParty->pCharacters[0].experience;
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 597)); });
+    game.tick();
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+    ASSERT_TRUE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)]);
+    EXPECT_EQ(pParty->pCharacters[0].experience, experience + 50000);
+    EXPECT_EQ(pParty->mm8ArcomageWins, venueWins);
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
     game.tick();
     ASSERT_EQ(chestWindow(), 18);

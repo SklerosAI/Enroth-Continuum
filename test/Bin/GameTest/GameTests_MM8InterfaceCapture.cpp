@@ -13,6 +13,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/mm7_data.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -151,6 +152,8 @@ class InterfaceSaveWindow : public Window {
         this->_selectedSlot = 0;
         this->_scrollPosition = 0;
     }
+
+    [[nodiscard]] int scrollPosition() const { return this->_scrollPosition; }
 };
 
 static void captureSaveLoad(EngineController &game, const char *stem) {
@@ -163,23 +166,32 @@ static void captureSaveLoad(EngineController &game, const char *stem) {
     game.pressGuiButton("GameMenu_SaveGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);
-    game.runGameRoutine([] {
+    InterfaceSaveWindow<GUIWindow_Save> *saveWindow = nullptr;
+    game.runGameRoutine([&] {
         current_screen_type = SCREEN_SAVEGAME;
-        pGUIWindow_CurrentMenu = std::make_unique<InterfaceSaveWindow<GUIWindow_Save>>();
+        auto window = std::make_unique<InterfaceSaveWindow<GUIWindow_Save>>();
+        saveWindow = window.get();
+        pGUIWindow_CurrentMenu = std::move(window);
     });
     ASSERT_EQ(saveLoadMenu()->slots().size(), 13u);
     game.pressGuiButton("SaveMenu_Slot2");
     game.tick(2);
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "capture-fixture-02.mm8");
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "save-populated"));
+    // Menu::MenuLoop handles queued actions after Present, where EngineController yields. A second tick
+    // dispatches the first click before the next click can clear its still-pending GUI message.
+    ASSERT_EQ(saveWindow->scrollPosition(), 0);
     game.pressGuiButton("SaveMenu_Down");
-    game.tick();
+    game.tick(2);
+    ASSERT_EQ(saveWindow->scrollPosition(), 1);
+    ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "capture-fixture-02.mm8");
     game.pressGuiButton("SaveMenu_Slot9");
-    game.tick();
+    game.tick(2);
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "capture-fixture-10.mm8");
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "save-scrolled"));
     game.pressGuiButton("SaveMenu_Cancel");
-    game.tick(2);
+    game.tick(3); // The pressed-state window queues Escape on its following draw.
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
@@ -188,21 +200,30 @@ static void captureSaveLoad(EngineController &game, const char *stem) {
     game.pressGuiButton("GameMenu_LoadGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);
-    game.runGameRoutine([] { pGUIWindow_CurrentMenu = std::make_unique<InterfaceSaveWindow<GUIWindow_Load>>(true); });
+    InterfaceSaveWindow<GUIWindow_Load> *loadWindow = nullptr;
+    game.runGameRoutine([&] {
+        auto window = std::make_unique<InterfaceSaveWindow<GUIWindow_Load>>(true);
+        loadWindow = window.get();
+        pGUIWindow_CurrentMenu = std::move(window);
+    });
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     ASSERT_EQ(saveLoadMenu()->slots().size(), 13u);
     game.pressGuiButton("LoadMenu_Slot3");
     game.tick(2);
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "capture-fixture-03.mm8");
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "load-populated"));
+    ASSERT_EQ(loadWindow->scrollPosition(), 0);
     game.pressGuiButton("LoadMenu_Down");
-    game.tick();
+    game.tick(2);
+    ASSERT_EQ(loadWindow->scrollPosition(), 1);
+    ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "capture-fixture-03.mm8");
     game.pressGuiButton("LoadMenu_Slot9");
-    game.tick();
+    game.tick(2);
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "capture-fixture-10.mm8");
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "load-scrolled"));
     game.pressGuiButton("LoadMenu_Cancel");
-    game.tick(2);
+    game.tick(3); // The pressed-state window queues Escape on its following draw.
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
@@ -358,9 +379,13 @@ GAME_TEST(MM8InterfaceCapture, DISABLED_RemainingSurfaceMatrix) {
     ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
     game.pressGuiButton("Controls_KeyBindings");
     game.tick(2);
+    game.pressGuiButton("KeyBinding_Page2");
+    game.tick(2);
+    ASSERT_EQ(KeyboardPageNum, 2);
     game.pressGuiButton("KeyBinding_Page1");
-    game.tick();
+    game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_KEYBOARD_OPTIONS);
+    ASSERT_EQ(KeyboardPageNum, 1);
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "keys-page1"));
     game.pressGuiButton("KeyBinding_Controls");
     game.tick(2);

@@ -15,6 +15,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     private var game: Process?
     private var gameBuild: GameBuild?
     private var recordingSession: URL?
+    private var recordingStartedAt: Date?
     private var recordingMonitor: Timer?
     private var recordingFinalizing = false
     private var storageWarningShown = false
@@ -635,7 +636,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         let status = recordingStatus(at: session)
         let runtimePath = session.appendingPathComponent("engine-diagnostics/status.json")
         let runtime = (try? Data(contentsOf: runtimePath)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        let incomplete = status?["recording_state"] as? String == "incomplete" || runtime?["state"] as? String == "incomplete"
+        let modified = (try? FileManager.default.attributesOfItem(atPath: runtimePath.path)[.modificationDate]) as? Date
+        let staleRuntime = (modified ?? recordingStartedAt).map { Date().timeIntervalSince($0) > 15 } ?? false
+        let incomplete = status?["recording_state"] as? String == "incomplete"
+            || runtime?["state"] as? String == "incomplete" || staleRuntime
         if !recorderExitWarningShown, incomplete || freeStorageMiB(at: session) == nil {
             recorderExitWarningShown = true
             showRecordingWarning("Diagnostic recording is incomplete or its drive is unavailable. Gameplay can continue; inspect the session before relying on it.")
@@ -728,6 +732,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             if shouldRecord, let expectedVolumeID, let script = recordingScript {
                 let session = try prepareRecordingSession(build: build, expectedVolumeID: expectedVolumeID)
                 recordingSession = session
+                recordingStartedAt = Date()
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
                 process.arguments = DiagnosticRecording.arguments(script: script, session: session, build: build,
                     profile: profilePath, app: Bundle.main.bundleURL, helper: engine, volumeID: expectedVolumeID,
@@ -735,6 +740,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                 process.environment?["ENROTH_RECORDING_PATH"] = session.path
             } else {
                 recordingSession = nil
+                recordingStartedAt = nil
             }
             let session = recordingSession
             process.terminationHandler = { [weak self] finished in
@@ -745,6 +751,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                     self.game = nil
                     self.gameBuild = nil
                     self.recordingSession = nil
+                    self.recordingStartedAt = nil
                     self.recordingFinalizing = false
                     self.showAtlas()
                     let warnings = build == .fork ? self.modWarnings(since: startedAt, profilePath: profilePath) : []
@@ -772,6 +779,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             activateLaunchedGame(process, attempts: 12)
         } catch {
             recordingSession = nil
+            recordingStartedAt = nil
             recordingFinalizing = false
             recordingMonitor?.invalidate()
             recordingMonitor = nil

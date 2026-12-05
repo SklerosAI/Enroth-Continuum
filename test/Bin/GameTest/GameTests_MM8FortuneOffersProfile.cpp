@@ -20,6 +20,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -206,7 +207,16 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_WriteProfile) {
     ASSERT_FALSE(monsterLootPopupOpen());
     ASSERT_NO_FATAL_FAILURE(activateReadyMember(game));
     ASSERT_TRUE(otherLootRerollSwitchedOn());
-    game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(), 0); // Native parked-map persistence is part of the gate.
+    // Debug teleport changes maps without the ordinary departure save/park transaction. Perform that actual
+    // production boundary first: dynamic actor slots (also used by native summons) must remain in the delta.
+    game.runGameRoutine([] { autoSave(); });
+    const auto departure = saved("autosave.mm8");
+    ASSERT_NE(departure->outdoorDelta(), nullptr);
+    ASSERT_LT(corpse, departure->outdoorDelta()->actors.size());
+    EXPECT_EQ(departure->outdoorDelta()->actors[corpse].aiState, std::to_underlying(Dead));
+    EXPECT_EQ(offerOf(departure->party(), mm8::FortuneSource::Corpse), pendingCorpse);
+    EXPECT_EQ(departure->party().uNumGold, gold);
+    game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(), 0); // Explicit destination fixture, after real native parking.
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
     ASSERT_EQ(engine->_persistentVariables.mapVars[52], 0);
     {

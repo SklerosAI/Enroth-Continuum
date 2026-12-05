@@ -511,6 +511,7 @@ adapter, fresh-process and installed acceptance remain required before closing t
 Atlas stores an independent MM8 Fortune choice and passes only MM8 reroll flags to its helper. Chest generation
 retains explicit original random-marker provenance; rerolls use MM8's native generator and preserve authored owners.
 The first successful chest transfer or deposit ends eligibility. Session switches can leave retained receipts inert.
+The authored Arcomage championship reward chest is excluded, preserving its separately inserted unique quest reward.
 
 | Reward source | Port requirement |
 | --- | --- |

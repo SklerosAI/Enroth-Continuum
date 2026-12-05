@@ -242,7 +242,7 @@ void Menu::EventLoop() {
             }
 
             case UIMSG_OpenMM7SessionMods:
-                if (engine->gameTitle() == GameTitle::MM7) {
+                if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8) {
                     engine->_messageQueue->clear();
                     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM7SessionMods>();
                     current_screen_type = SCREEN_OPTIONS;

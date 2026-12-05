@@ -942,6 +942,7 @@ bool Chest::canReroll(int chestId) {
     if (engine && engine->gameTitle() == GameTitle::MM8)
         return mm8::mods::chestRerollEnabled(GameTitle::MM8) && engine->config->gameplay.MM8OtherLootRerollInGame.value() &&
             engine->_currentLoadedMapId != MAP_INVALID && chestId >= 0 && chestId < static_cast<int>(vChests.size()) &&
+            !mm8::isArcomageRewardChest(static_cast<int>(engine->_currentLoadedMapId), chestId, engine->_localEventMap) &&
             pParty->mm8Fortune.chests.contains(mm8ChestFortuneKey(chestId));
     if (!engine || (engine->gameTitle() == GameTitle::MM6 && !engine->config->gameplay.MM6OtherLootRerollInGame.value()) ||
         (engine->gameTitle() == GameTitle::MM7 && !engine->config->gameplay.OtherLootRerollInGame.value()))

@@ -230,7 +230,9 @@ GUIWindow_GameMenu::GUIWindow_GameMenu()
                                INPUT_ACTION_EXIT_GAME, localization->str(LSTR_QUIT));
         pBtn_Resume = button("GameMenu_Resume", "bu_Rtrn", {353, 342}, UIMSG_GameMenu_ReturnToGame,
                              INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME));
-        setKeyboardControlGroup(6, false, 0, 0);
+        CreateButton("GameMenu_SessionMods", {213, 438}, {213, 25}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_OpenMM7SessionMods, 0, INPUT_ACTION_INVALID, "Session mods");
+        setKeyboardControlGroup(7, false, 0, 0);
         return;
     }
     game_ui_menu_new = assets->getIcon("new1");
@@ -283,6 +285,10 @@ void GUIWindow_GameMenu::Update() {
         // The native options background is 640x480 at (0, 0), independent of the world viewport.
         render->DrawQuad2D(game_ui_menu_options, {0, 0});
         for (GUIButton *button : vButtons) {
+            if (button->id == "GameMenu_SessionMods") {
+                drawMM7SessionModsButton();
+                continue;
+            }
             const size_t texture = button->field_2C_is_pushed ? 0 : button->Contains(mouse->position()) ? 2 : 1;
             render->DrawQuad2D(button->vTextures[texture], button->rect.topLeft());
             button->field_2C_is_pushed = false;

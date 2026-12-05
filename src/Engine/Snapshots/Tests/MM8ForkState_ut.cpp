@@ -73,6 +73,9 @@ UNIT_TEST(MM8FortuneState, MalformedOrDuplicateProvenanceRefusesWithoutReplacing
     invalid = baseline;
     invalid.offers.begin()->second.bookshelfChoices.push_back(803);
     EXPECT_THROW(mm8::encodeFortuneState(invalid), Exception);
+    invalid = baseline;
+    invalid.chests.begin()->second.chest = 4;
+    EXPECT_THROW(mm8::encodeFortuneState(invalid), Exception);
     EXPECT_EQ(output, baseline);
 }
 

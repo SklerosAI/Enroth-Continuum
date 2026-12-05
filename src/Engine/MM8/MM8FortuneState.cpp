@@ -80,6 +80,7 @@ void validate(const FortuneState &state) {
     for (const auto &[key, chest] : state.chests) {
         require(!key.empty() && !chest.mapName.empty() && chest.chest < 65536 &&
                 chest.fixedSlots.size() <= 140 && !chest.markers.empty() && chest.markers.size() <= 140);
+        require(key == chest.mapName + ":chest:" + std::to_string(chest.chest));
         std::set<uint32_t> slots;
         for (auto slot : chest.fixedSlots)
             require(slot < 140 && slots.insert(slot).second);

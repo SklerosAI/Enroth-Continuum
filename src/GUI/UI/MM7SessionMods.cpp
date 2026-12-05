@@ -23,17 +23,40 @@ static std::string onOff(bool enabled) {
 }
 
 void drawMM7SessionModsButton() {
-    drawButton({19, 315, 214, 26}, "Session mods");
+    drawButton(engine->gameTitle() == GameTitle::MM8 ? Recti(213, 438, 214, 26) : Recti(19, 315, 214, 26), "Session mods");
 }
 
 GUIWindow_MM7SessionMods::GUIWindow_MM7SessionMods()
     : GUIWindow(WINDOW_MM7_SESSION_MODS, {0, 0}, render->GetRenderDimensions()) {
-    CreateButton("SessionMods_Back", {172, 305}, {132, 28}, BUTTON_TYPE_NORMAL, 0,
+    CreateButton("SessionMods_Back", engine->gameTitle() == GameTitle::MM8 ? Pointi(254, 376) : Pointi(172, 305), {132, 28}, BUTTON_TYPE_NORMAL, 0,
                  UIMSG_Escape, 0, INPUT_ACTION_INVALID, "Back");
     setKeyboardControlGroup(1, false, 0, 0);
 }
 
 void GUIWindow_MM7SessionMods::Update() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        render->FillRect({0, 0, 640, 480}, colorTable.Tacha);
+        render->FillRect({12, 12, 616, 456}, colorTable.CarnabyTan);
+        render->FillRect({18, 18, 604, 444}, colorTable.Cioccolato);
+        DrawTitleText(assets->pFontArrus.get(), 0, 48, colorTable.PaleCanary, "Session mods", 0, frameRect);
+        DrawText(assets->pFontLucida.get(), {68, 104}, colorTable.White, "Active in this MM8 session", frameRect);
+        const bool enabled = mm8::mods::monsterLootRerollEnabled(GameTitle::MM8);
+        const bool chests = mm8::mods::chestRerollEnabled(GameTitle::MM8);
+        const std::array rows = {
+            std::string("Fortune's Turn: ") + onOff(enabled),
+            std::string("Monster loot: ") + onOff(enabled && engine->config->gameplay.MM8MonsterLootRerollInGame.value()),
+            std::string("Chests & other loot: ") + onOff(chests && engine->config->gameplay.MM8OtherLootRerollInGame.value())
+        };
+        int y = 154;
+        for (const auto &row : rows) {
+            DrawText(assets->pFontLucida.get(), {68, y}, colorTable.PaleCanary, row, frameRect);
+            y += 34;
+        }
+        DrawText(assets->pFontLucida.get(), {68, 294}, colorTable.White,
+                 "Change launch options in Atlas.\nUse the in-game loot switches for this session.", frameRect);
+        drawButton({254, 376, 132, 28}, "Back");
+        return;
+    }
     if (engine->gameTitle() != GameTitle::MM7)
         return;
     render->FillRect({8, 8, 460, 344}, colorTable.Tacha);

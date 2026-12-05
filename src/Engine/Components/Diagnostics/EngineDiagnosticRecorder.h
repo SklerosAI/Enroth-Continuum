@@ -16,7 +16,7 @@
 
 class DistLogSink;
 class Engine;
-class Party;
+struct Party;
 
 // Pure serialization of normalized platform events. Native opaque pointers are intentionally excluded.
 Json diagnosticInput(const PlatformEvent &event);

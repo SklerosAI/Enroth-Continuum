@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <mutex>
 
 #include "LogSink.h"
 
@@ -15,5 +16,7 @@ class DistLogSink : public LogSink {
     void removeLogSink(LogSink *logSink);
 
  private:
+     // Removal waits for active writes so optional runtime tees can be destroyed safely.
+     std::mutex _mutex;
      std::vector<LogSink *> _logSinks;
 };

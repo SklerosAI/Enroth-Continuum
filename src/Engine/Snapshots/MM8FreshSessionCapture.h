@@ -52,6 +52,7 @@ struct MM8FreshSessionSource {
     std::string_view mapName;
     std::string_view saveTitle;
     const MM8DateSchedule &dates;
+    const Blob *thumbnailPcx = nullptr; // Optional borrowed native260x160 image; outer save owns its lifetime.
 };
 
 /**

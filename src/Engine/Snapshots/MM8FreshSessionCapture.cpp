@@ -1,4 +1,5 @@
 #include "MM8FreshSessionCapture.h"
+#include "MM8SaveThumbnail.h"
 
 #include <algorithm>
 #include <memory>
@@ -131,6 +132,10 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     MM8OverlayRecord overlays(Blob::fromString(std::string(MM8OverlayRecord::byteSize, '\0')));
     captureMM8Overlays(source.overlays, overlays, resources.overlays, &overlays);
     std::vector<MM8SaveEnvelopeFile> files = std::move(party.beaconImages);
+    if (source.thumbnailPcx) {
+        (void)decodeMM8SaveThumbnail(*source.thumbnailPcx);
+        files.push_back({std::string(MM8_SAVE_THUMBNAIL_ENTRY), Blob::share(*source.thumbnailPcx)});
+    }
     append(&files, "party.bin", party.party);
     append(&files, "header.bin", header);
     append(&files, "clock.bin", clock);
@@ -247,6 +252,10 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     MM8SaveEnvelope result;
     deserialize(originalBytes, &result);
     std::vector<MM8SaveEnvelopeFile> files;
+    if (source.thumbnailPcx) {
+        (void)decodeMM8SaveThumbnail(*source.thumbnailPcx);
+        files.push_back({std::string(MM8_SAVE_THUMBNAIL_ENTRY), Blob::share(*source.thumbnailPcx)});
+    }
     append(&files, "party.bin", party.party);
     append(&files, "header.bin", header);
     append(&files, "clock.bin", clock);

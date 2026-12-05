@@ -32,6 +32,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8MapDecode.cpp
         MM8MapEntityReferences.cpp
         MM8BeaconResources.cpp
+        MM8SaveThumbnail.cpp
         MM8SessionHeader.cpp
         MM8SessionClock.cpp
         MM8DateSchedule.cpp
@@ -88,6 +89,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8MapDecode.h
         MM8MapEntityReferences.h
         MM8BeaconResources.h
+        MM8SaveThumbnail.h
         MM8SessionHeader.h
         MM8SessionClock.h
         MM8DateSchedule.h
@@ -138,6 +140,7 @@ if(OE_BUILD_TESTS)
         Tests/MM8PartyFieldProjection_ut.cpp
         Tests/MM8NewSessionBacking_ut.cpp
         Tests/MM8SessionBacking_ut.cpp
+        Tests/MM8SaveThumbnail_ut.cpp
         Tests/MM8SessionHeader_ut.cpp
         Tests/MM8SessionClock_ut.cpp
         Tests/MM8DateSchedule_ut.cpp

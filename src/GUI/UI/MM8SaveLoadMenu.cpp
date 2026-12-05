@@ -10,12 +10,15 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8SaveThumbnail.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Timer.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -61,6 +64,17 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
                 slot.header.name = localization->str(LSTR_QUICKSAVE);
             if (slot.header.name.empty())
                 slot.header.name = name.substr(0, name.size() - 4);
+            const auto &packet = candidate->session->originalPacket();
+            if (std::ranges::any_of(packet.entries(), [](const auto &entry) {
+                    return ascii::noCaseEquals(entry.name, MM8_SAVE_THUMBNAIL_ENTRY);
+                })) {
+                try {
+                    slot.thumbnail = GraphicsImage::Create(decodeMM8SaveThumbnail(packet.read(MM8_SAVE_THUMBNAIL_ENTRY)));
+                } catch (const std::exception &error) {
+                    // A presentation-only image cannot invalidate a valid gameplay save or choose a backup.
+                    MM_DEBUG("MM8 save preview ignored for '{}': {}", name, error.what());
+                }
+            }
             slots.push_back(std::move(slot));
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());

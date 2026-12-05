@@ -16,6 +16,7 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
@@ -26,6 +27,7 @@
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8SaveThumbnail.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/MapTable.h"
@@ -151,12 +153,16 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         requireSessionBoundary(boundary);
         const auto &resources = engine->_mm8SessionResources->view();
         validateMM8AppearanceParty(*pParty, resources);
+        // Redraw only the departing/current world viewport, never the Save-menu overlay or a stale presented frame.
+        // The same explicit image follows both ordinary saves and the recruit-admission checkpoint branch.
+        const Blob thumbnail = encodeMM8SaveThumbnail(render->MakeViewportScreenshot(
+            MM8_SAVE_THUMBNAIL_SIZE.w, MM8_SAVE_THUMBNAIL_SIZE.h));
         const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
         const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
         const auto &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
         const auto dates = snapshotMM8DateSchedule();
         const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
-            engine->_globalEventMap, engine->_localEventMap, mapName, title, dates};
+            engine->_globalEventMap, engine->_localEventMap, mapName, title, dates, &thumbnail};
         if (admission) {
             if (boundary != SessionSaveBoundary::PausedSaveMenu || !rosterAdmissionCheckpointToken() || !rosterAdmission->handedOff)
                 throw Exception("The recruit admission checkpoint was canceled or changed");

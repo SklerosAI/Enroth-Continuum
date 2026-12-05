@@ -53,6 +53,7 @@
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8SaveThumbnail.h"
 #include "Engine/Snapshots/MM8BeaconResources.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
@@ -615,7 +616,16 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     EXPECT_THROW(captureMM8FreshSession(futureSource, resources), Exception);
     pParty->playing_time = savedTime;
     auto packet = captureMM8FreshSession(source, resources);
-    EXPECT_EQ(packet.entries().size(), deltas.size() + 10);
+    EXPECT_EQ(packet.entries().size(), deltas.size() + 10); // Image-free legacy packets remain valid.
+    const Blob preview = encodeMM8SaveThumbnail(RgbaImage::solid(Color(19, 37, 71), 260, 160));
+    auto previewSource = source;
+    previewSource.thumbnailPcx = &preview;
+    auto previewPacket = captureMM8FreshSession(previewSource, resources);
+    EXPECT_EQ(previewPacket.entries().size(), packet.entries().size() + 1);
+    EXPECT_EQ(previewPacket.read(MM8_SAVE_THUMBNAIL_ENTRY).str(), preview.str());
+    const Blob malformedPreview = Blob::fromString("bad optional image");
+    previewSource.thumbnailPcx = &malformedPreview;
+    EXPECT_THROW(captureMM8FreshSession(previewSource, resources), Exception);
     packet.upsert("future.bin", Blob::fromString("opaque extension retained"));
     packet.upsert("lloyd494.pcx", Blob::fromString("dormant native preview"));
     Blob packetBytes;
@@ -715,6 +725,24 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     pParty->uNumGold += 123;
     dates.records[0].lastFiringTicks = 1234;
     dates.records[9].padding = {3, 7};
+    previewSource.thumbnailPcx = &preview;
+    const auto retainedPreview = captureMM8RetainedSession(previewSource, resources, loaded.originalPacket());
+    Blob retainedPreviewBytes;
+    serialize(retainedPreview, &retainedPreviewBytes);
+    const MM8StagedSession pictured(retainedPreviewBytes, resources);
+    beginMM8ImportedSessionBacking(*pParty, pictured);
+    const auto preservedPreview = captureMM8RetainedSession(source, resources, pictured.originalPacket());
+    EXPECT_EQ(preservedPreview.read(MM8_SAVE_THUMBNAIL_ENTRY).str(), preview.str());
+    const Blob replacementPreview = encodeMM8SaveThumbnail(RgbaImage::solid(Color(83, 173, 241), 260, 160));
+    previewSource.thumbnailPcx = &replacementPreview;
+    const auto refreshedPreview = captureMM8RetainedSession(previewSource, resources, pictured.originalPacket());
+    EXPECT_EQ(refreshedPreview.read(MM8_SAVE_THUMBNAIL_ENTRY).str(), replacementPreview.str());
+    EXPECT_EQ(pictured.originalPacket().read(MM8_SAVE_THUMBNAIL_ENTRY).str(), preview.str());
+    EXPECT_EQ(refreshedPreview.read("party.bin").str(), retainedPreview.read("party.bin").str());
+    EXPECT_EQ(refreshedPreview.read("future.bin").str(), "opaque extension retained");
+    previewSource.thumbnailPcx = &malformedPreview;
+    EXPECT_THROW(captureMM8RetainedSession(previewSource, resources, pictured.originalPacket()), Exception);
+    beginMM8ImportedSessionBacking(*pParty, loaded);
     const auto recaptured = captureMM8RetainedSession(source, resources, loaded.originalPacket());
     Blob recapturedBytes;
     serialize(recaptured, &recapturedBytes);

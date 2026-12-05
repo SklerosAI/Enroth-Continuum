@@ -28,8 +28,8 @@ static GUIButton *creationStatControl(std::string_view name, int stat) {
 
 static Recti creationStatValueBounds(int stat = 0) {
     switch (engine->gameTitle()) {
-    case GameTitle::MM6: return {112, 160 + stat * (assets->pFontCreate->GetHeight() - 2), 44, assets->pFontCreate->GetHeight()};
-    case GameTitle::MM7: return {112, 169 + stat * (assets->pFontCreate->GetHeight() - 2), 44, assets->pFontCreate->GetHeight()};
+    case GameTitle::MM6: return {108, 160 + stat * (assets->pFontCreate->GetHeight() - 2), 48, assets->pFontCreate->GetHeight()};
+    case GameTitle::MM7: return {108, 169 + stat * (assets->pFontCreate->GetHeight() - 2), 48, assets->pFontCreate->GetHeight()};
     case GameTitle::MM8: {
         const auto *minus = creationStatControl("Minus", stat);
         const auto *plus = creationStatControl("Plus", stat);
@@ -62,13 +62,13 @@ static void creationBonusThresholds(EngineController &game, TestController &test
             return inCell(line) && line.text == annotation;
         });
         ASSERT_NE(found, text.back().end()) << annotation;
-        const int annotationWidth = (assets->pFontSmallnum->GetLineWidth(found->text) + 1) / 2;
+        const int annotationWidth = (assets->pFontSmallnum->GetLineWidth(found->text) * 5 + 7) / 8;
         GUIFont *numberFont = assets->pFontCreate.get();
         if (numberFont->GetLineWidth(number->text) + 2 + annotationWidth > bounds.w)
             numberFont = assets->pFontSmallnum.get();
         EXPECT_LE(number->position.x + numberFont->GetLineWidth(number->text) + 2, found->position.x);
         EXPECT_LE(found->position.x + annotationWidth, bounds.x + bounds.w);
-        EXPECT_LE(found->position.y + (assets->pFontSmallnum->GetHeight() + 1) / 2, bounds.y + bounds.h);
+        EXPECT_LE(found->position.y + (assets->pFontSmallnum->GetHeight() * 5 + 7) / 8, bounds.y + bounds.h);
         const auto label = std::ranges::find_if(text.back(), [&](const DrawnText &line) {
             return line.text == localization->attributeName(static_cast<Attribute>(stat)) && line.position.y == bounds.y;
         });

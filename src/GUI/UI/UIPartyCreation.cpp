@@ -58,8 +58,8 @@ void drawPartyCreationStatValue(const Character &character, Attribute stat, int 
     const std::string annotation = bonus > 0 ? fmt::format("(+{})", bonus) : fmt::format("({})", bonus);
     GUIFont *small = assets->pFontSmallnum.get();
     constexpr int gap = 2;
-    const int annotationWidth = (small->GetLineWidth(annotation) + 1) / 2;
-    const int annotationHeight = (small->GetHeight() + 1) / 2;
+    const int annotationWidth = (small->GetLineWidth(annotation) * 5 + 7) / 8;
+    const int annotationHeight = (small->GetHeight() * 5 + 7) / 8;
     if (font->GetLineWidth(number) + gap + annotationWidth > bounds.w)
         font = small;
     const int numberWidth = font->GetLineWidth(number);
@@ -72,7 +72,7 @@ void drawPartyCreationStatValue(const Character &character, Attribute stat, int 
         engine->callObserver->notify(CALL_GUIWINDOW_DRAWTEXT, annotation);
         engine->callObserver->notify(CALL_GUIWINDOW_DRAWN_TEXT, DrawnText{annotation, annotationColor, annotationPosition});
     }
-    small->DrawTextLineScaled(annotation, annotationColor, annotationColor, frame.topLeft() + annotationPosition, 0.5f);
+    small->DrawTextLineScaled(annotation, annotationColor, annotationColor, frame.topLeft() + annotationPosition, 0.625f);
 }
 
 
@@ -464,17 +464,12 @@ void GUIWindow_PartyCreation::Update() {
     uPosActiveItem = pGUIWindow_CurrentMenu->GetControl(pGUIWindow_CurrentMenu->pCurrentPosActiveItem);
     // cycle arrows backwards
     int arrowAnimTextureNum = ui_partycreation_arrow_l.size() - 1 - (animTimer->time().realtimeMilliseconds() % ARROW_SPIN_PERIOD_MS) / (ARROW_SPIN_PERIOD_MS / ui_partycreation_arrow_l.size());
-    if (isMM6) {
+    // A leading arrow keeps the selected stat clear without covering its signed bonus.
+    if (isMM6)
         render->DrawQuad2D(ui_partycreation_arrow_l[arrowAnimTextureNum],
                            {uPosActiveItem->rect.x - mm6::party_creation::kFocusArrowLeftGap, uPosActiveItem->rect.y});
-        render->DrawQuad2D(ui_partycreation_arrow_r[arrowAnimTextureNum],
-                           {158 * (uPlayerCreationUI_SelectedCharacter + 1) - ui_partycreation_arrow_r[arrowAnimTextureNum]->width(),
-                            uPosActiveItem->rect.y});
-    } else {
-        render->DrawQuad2D(ui_partycreation_arrow_l[arrowAnimTextureNum], {158 * (uPlayerCreationUI_SelectedCharacter + 1) - ui_partycreation_arrow_l[arrowAnimTextureNum]->width(),
-            uPosActiveItem->rect.y});
+    else
         render->DrawQuad2D(ui_partycreation_arrow_r[arrowAnimTextureNum], {uPosActiveItem->rect.x - 12, uPosActiveItem->rect.y});
-    }
 
     pText = localization->str(LSTR_SKILLS);
     for (int i = pText.size() - 1; i >= 0; i--)
@@ -537,7 +532,7 @@ void GUIWindow_PartyCreation::Update() {
             DrawText(assets->pFontCreate.get(), {uX, y}, pParty->pCharacters[i].GetStatColor(stat),
                 localization->attributeName(stat), pGUIWindow_CurrentMenu->frameRect);
             drawPartyCreationStatValue(pParty->pCharacters[i], stat, pParty->pCharacters[i].GetActualStat(stat),
-                assets->pFontCreate.get(), {112 + 158 * i, y, 44, assets->pFontCreate->GetHeight()}, pGUIWindow_CurrentMenu->frameRect);
+                assets->pFontCreate.get(), {108 + 158 * i, y, 48, assets->pFontCreate->GetHeight()}, pGUIWindow_CurrentMenu->frameRect);
         }
 
         posY = isMM6 ? mm6::party_creation::kSkillY : 311;

@@ -391,7 +391,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
+        return filter == "MM8OffscreenFrame.DISABLED_MenusCapture" ||
+               filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM8Currency.DISABLED_OffscreenCapture" ||
                filter == "MM8Bounties.DISABLED_AuthoredBountyCapture" ||
                filter == "MM8Bounties.DISABLED_AttackHuntCapture" ||

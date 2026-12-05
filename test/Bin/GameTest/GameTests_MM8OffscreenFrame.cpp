@@ -22,9 +22,12 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIButton.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
@@ -144,6 +147,73 @@ static void loadCaptureMap(EngineController &game, MapId map) {
     game.tick();
     game.skipLoadingScreen();
     ASSERT_EQ(engine->_currentLoadedMapId, map);
+}
+
+GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
+    createProtagonistThroughCreationScreen(game);
+    game.moveMouse(0, 0);
+    auto quads = tapes.hudQuads();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_TRUE(gameTimer->isPaused());
+    ASSERT_EQ(pGUIWindow_CurrentMenu->vButtons.size(), 6u);
+    const auto drawn = quads.flatten();
+    for (const DrawnQuad &quad : {DrawnQuad{"options", {0, 0}}, DrawnQuad{"bt_newu", {71, 155}},
+                                 DrawnQuad{"bu_saveu", {71, 249}}, DrawnQuad{"bu_loadu", {71, 342}},
+                                 DrawnQuad{"bt_contu", {353, 155}}, DrawnQuad{"bt_quitu", {353, 249}},
+                                 DrawnQuad{"bu_rtrnu", {353, 342}}}) {
+        EXPECT_TRUE(drawn.contains(quad)) << quad.texture;
+    }
+    for (const GUIButton *button : pGUIWindow_CurrentMenu->vButtons) {
+        EXPECT_NE(button->id, "GameMenu_SessionMods");
+        EXPECT_FALSE(button->label.empty());
+    }
+    game.moveMouse(180, 280);
+    game.tick(2);
+    EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"bu_saveh", {71, 249}}));
+    game.pressAndReleaseButton(BUTTON_LEFT, 180, 280);
+    game.tick(2);
+    EXPECT_EQ(engine->_statusBar->get(), "Saving is unavailable in the MM8 session preview.");
+    game.pressAndReleaseButton(BUTTON_LEFT, 180, 370);
+    game.tick(2);
+    EXPECT_EQ(engine->_statusBar->get(), "Loading is unavailable in the MM8 session preview.");
+    game.pressAndReleaseButton(BUTTON_LEFT, 460, 185);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_OPTIONS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressAndReleaseButton(BUTTON_LEFT, 460, 370);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_FALSE(gameTimer->isPaused());
+}
+
+GAME_TEST(MM8OffscreenFrame, DISABLED_MenusCapture) {
+    assertHiddenOffscreenWindow();
+    const char *capturePath = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(capturePath, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capturePath));
+    const std::string path(capturePath);
+    auto capture = [&](std::string_view suffix) {
+        const auto output = fmt::format("{}-{}.png", path.substr(0, path.size() - 4), suffix);
+        writeOffscreenCapture(output.c_str(), drawOffscreenGameFrame(game, true));
+        ASSERT_FALSE(window->isVisible());
+    };
+    createProtagonistThroughCreationScreen(game);
+    game.moveMouse(0, 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    capture("escape");
+    game.moveMouse(180, 280);
+    game.tick(2);
+    capture("save-hover");
+    game.pressAndReleaseButton(BUTTON_LEFT, 460, 185);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    capture("controls");
 }
 
 GAME_TEST(MM8OffscreenFrame, DISABLED_FirstOutdoorCapture) {

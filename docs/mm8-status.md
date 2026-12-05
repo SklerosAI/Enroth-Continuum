@@ -13,6 +13,10 @@ at delivery source `07e73459b`; bundle and protected-state verification pass. Na
 found a blocking pause menu: all six large buttons are blank and their shared hit regions do not match MM8 art.
 The flag returns to ARMED for that repair. No further feature batch is selected.
 
+The source repair uses MM8's localized up/down/hover button images at their native positions, draws the background
+at the full-canvas origin and removes the MM7-only session-mods button from MM8. Renewed focused input, hidden
+rendering, regression and installed acceptance are pending.
+
 The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and
 starts at the native beginning, following opening quests and recruitment in whatever order they choose. Combat,
 chests, equipment and services are exercised as encountered, with ordinary save, quit and relaunch available.

@@ -205,6 +205,33 @@ GUIWindow_GameMenu::GUIWindow_GameMenu()
     : GUIWindow(WINDOW_GAME_MENU, {0, 0}, render->GetRenderDimensions()) {
     // MM8-Rel.exe reads its options screen from EnglishD.lod (0x4CC088).
     game_ui_menu_options = engine->gameTitle() == GameTitle::MM8 ? assets->getLocalizedIcon("options") : assets->getIcon("options");
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8-Rel.exe 0x4CBD0F creates six separate EnglishD button images on the full options canvas.
+        auto button = [this](std::string_view id, std::string_view stem, Pointi position,
+                             UIMessageType message, InputAction action, std::string_view label) {
+            GraphicsImage *up = assets->getLocalizedIcon(std::string(stem) + "U");
+            GraphicsImage *down = assets->getLocalizedIcon(std::string(stem) + "D");
+            GraphicsImage *hover = assets->getLocalizedIcon(std::string(stem) + "H");
+            const Sizei size = up->size();
+            // OnButtonClick uses texture zero for the pressed frame.
+            return CreateButton(std::string(id), position, {size.w - 1, size.h - 1}, BUTTON_TYPE_NORMAL,
+                                0, message, 0, action, label, {down, up, hover});
+        };
+        pBtn_NewGame = button("GameMenu_NewGame", "bt_New", {71, 155}, UIMSG_StartNewGame,
+                              INPUT_ACTION_NEW_GAME, localization->str(LSTR_NEW_GAME));
+        pBtn_SaveGame = button("GameMenu_SaveGame", "bu_Save", {71, 249}, UIMSG_Game_OpenSaveGameDialog,
+                               INPUT_ACTION_SAVE_GAME, localization->str(LSTR_SAVE_GAME));
+        pBtn_LoadGame = button("GameMenu_LoadGame", "bu_Load", {71, 342}, UIMSG_Game_OpenLoadGameDialog,
+                               INPUT_ACTION_LOAD_GAME, localization->str(LSTR_LOAD_GAME));
+        pBtn_GameControls = button("GameMenu_Controls", "bt_Cont", {353, 155}, UIMSG_Game_OpenOptionsDialog,
+                                   INPUT_ACTION_OPEN_CONTROLS, localization->str(LSTR_SOUND_KEYBOARD_GAME_OPTIONS));
+        pBtn_QuitGame = button("GameMenu_Quit", "bt_Quit", {353, 249}, UIMSG_Quit,
+                               INPUT_ACTION_EXIT_GAME, localization->str(LSTR_QUIT));
+        pBtn_Resume = button("GameMenu_Resume", "bu_Rtrn", {353, 342}, UIMSG_GameMenu_ReturnToGame,
+                             INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME));
+        setKeyboardControlGroup(6, false, 0, 0);
+        return;
+    }
     game_ui_menu_new = assets->getIcon("new1");
     game_ui_menu_load = assets->getIcon("load1");
     game_ui_menu_save = assets->getIcon("save1");
@@ -251,6 +278,16 @@ GUIWindow_GameMenu::GUIWindow_GameMenu()
 }
 
 void GUIWindow_GameMenu::Update() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // The native options background is 640x480 at (0, 0), independent of the world viewport.
+        render->DrawQuad2D(game_ui_menu_options, {0, 0});
+        for (GUIButton *button : vButtons) {
+            const size_t texture = button->field_2C_is_pushed ? 0 : button->Contains(mouse->position()) ? 2 : 1;
+            render->DrawQuad2D(button->vTextures[texture], button->rect.topLeft());
+            button->field_2C_is_pushed = false;
+        }
+        return;
+    }
     // -----------------------------------
     // 004156F0 GUI_UpdateWindows --- part
     render->DrawQuad2D(game_ui_menu_options, pViewport.topLeft());

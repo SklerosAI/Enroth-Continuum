@@ -96,8 +96,8 @@ Keep these conventions separate.
 
 Source implementation has a separate **coded-system breadth** measure: about **70 percent overall** and
 **80 percent for the core/platform inventory**. The fixed inventory below has 58 named systems: 32 implemented
-baselines, 20 partial implementations and six absent MM8 features. Equal system weights of 1, 0.5 and 0 give
-42 of 58 system equivalents, or roughly 72 percent. This is a planning index of implementation breadth, not a
+baselines, 21 partial implementations and five absent MM8 features. Equal system weights of 1, 0.5 and 0 give
+42.5 of 58 system equivalents, or roughly 73 percent. This is a planning index of implementation breadth, not a
 measurement of code volume, native correctness, remaining effort or time to completion.
 
 An **I** system has a production implementation for its named baseline. It may still have native edge cases,
@@ -173,7 +173,7 @@ reason for each state change. Split or merge systems only with an explicit denom
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
 | SYS-51 | [Enhanced Minotaur requested package](../docs/mm8-mods-and-custom-characters.md) | A |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
-| SYS-53 | [MM8 Fortune reroll providers](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-53 | [MM8 Fortune reroll providers](../src/GUI/UI/MM8FortunesTurn.cpp), native chest provenance and versioned receipts; integrated validation pending | P |
 | SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |

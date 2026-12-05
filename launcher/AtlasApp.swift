@@ -642,7 +642,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             || runtime?["state"] as? String == "incomplete" || staleRuntime
         if !recorderExitWarningShown, incomplete || freeStorageMiB(at: session) == nil {
             recorderExitWarningShown = true
-            showRecordingWarning("Diagnostic recording is incomplete or its drive is unavailable. Gameplay can continue; inspect the session before relying on it.")
+            showRecordingWarning("Diagnostic recording is incomplete, unavailable or not updating. Gameplay can continue; inspect the session before relying on it.")
         }
         if status?["state"] as? String == "finalizing", !recordingFinalizing {
             recordingFinalizing = true

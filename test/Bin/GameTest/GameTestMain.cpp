@@ -393,6 +393,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
         return filter == "MM8CreationStatBonuses.DISABLED_OffscreenCapture" ||
+               filter == "MM8InterfaceCapture.DISABLED_RemainingSurfaceMatrix" ||
+               filter == "MM8DialogueLayout.DISABLED_NativeStreetAndServiceCaptureMatrix" ||
                filter == "MM8Arcomage.NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign" ||
                filter == "MM8OffscreenFrame.DISABLED_MenusCapture" ||
                filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||

@@ -558,8 +558,8 @@ GAME_TEST(MM8ChestTransactions, FullScreenChestCellEdgesAndBottomRowRemainClicka
     Item amber;
     amber.itemId = kAmber;
     amber.SetIdentified();
-    inventory.add({0, 0}, amber);
-    inventory.add({0, 8}, amber);
+    inventory.add(Pointi(0, 0), amber);
+    inventory.add(Pointi(0, 8), amber);
     game.tick();
     const Pointi origin = chestTable[vChests[0].chestTypeId].inventoryOffset;
     const Pointi firstEdge((origin.x - 8) * 640 / 460, (origin.y - 23) * 480 / 344);
@@ -570,7 +570,7 @@ GAME_TEST(MM8ChestTransactions, FullScreenChestCellEdgesAndBottomRowRemainClicka
     game.pressAndReleaseButton(BUTTON_LEFT, {firstEdge.x, 437});
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, kAmber);
-    EXPECT_TRUE(inventory.empty());
+    EXPECT_EQ(std::ranges::distance(inventory.entries()), 0);
     pParty->placeHeldItemInInventoryOrDrop();
     game.pressGuiButton("Game_Character1");
     game.tick();

@@ -515,3 +515,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-04: Installed and verified repaired whole-app delivery `c18a5a9ff`: native MM8 creation, manual save,
   fresh-process load, continued input and exact quicksave backup pass. Preserved owner data and snapshots, removed
   superseded bundles and paused development at AWAITING_OWNER_PLAYTEST for ordinary New Game play.
+- 2026-12-05: Installed passive rolling diagnostics with video disabled and repaired empty-active-character
+  observation. Native MM8/MM6 recording-on/off, MM8 live retention and Atlas panel review pass. Final MM7 recording
+  checks need Computer Use permission. Delivery remains ARMED and feature development stays paused.
+- 2026-12-05: Removed superseded installed, staged and build-output Enroth apps under owner authorization. Retained
+  one current app in `/Applications` with its three helpers, protected owner data, compiler caches and safety snapshots.

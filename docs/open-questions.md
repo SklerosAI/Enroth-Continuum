@@ -137,10 +137,11 @@ mandatory headless acceptance gates.
 ## MM8
 
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
-  AWAITING_OWNER_PLAYTEST. Complete app `c18a5a9ff` is installed and verified after the native pause-menu repair.
-  Ordinary installed creation, save, fresh-process load and continued input pass in a temporary profile; the
-  owner's profile has no character or supplied save. Development is paused for the owner's 10–15 minute normal
-  New Game playtest, with opening quests/recruitment chosen freely. Review feedback and continue normal development.
+  ARMED while the diagnostic-only replacement finishes delivery acceptance. Repaired source `2a2ba10e8` is installed.
+  Native MM8/MM6 recording-on/off and MM8 live retention pass. Native MM7 recording checks still need Computer Use
+  permission for that helper. Atlas's installed diagnostics panel passes visual review. Development remains paused.
+  The owner's 10–15 minute playtest begins with normal New Game and freely chosen opening quests and recruitment.
+  Review feedback and continue normal development after the playtest.
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter
@@ -210,8 +211,9 @@ mandatory headless acceptance gates.
 
 ## Platform and release
 
-- **Screen Recording permission.** Atlas is ad-hoc signed, so macOS may ask for Screen Recording again after each
-  install before rolling video works.
+- **Diagnostic delivery permission.** Video is disabled. Passive diagnostics need no Screen Recording permission.
+  Native MM7 acceptance currently needs Computer Use permission for the separate MM7 helper. This blocks test
+  interaction, rather than establishing an MM7 runtime defect.
 - **Lint scope.** Clang-tidy 22 is now available in an isolated local environment. The repository configuration and
   all nine changed MM7 panel translation units pass single-job analysis. A full-repository `check_tidy` run is not
   claimed.

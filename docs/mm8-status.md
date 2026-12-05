@@ -6,9 +6,19 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**. The complete app from delivery source `c18a5a9ff` is
-rebuilt, installed and verified. MM8 runtime `12af9fe2e` repairs the pause menu found during installed acceptance.
-Feature development is paused for the owner's first ordinary New Game playtest.
+**MM8_FIRST_PLAYTEST_STOP = ARMED**. Feature development remains paused. The complete diagnostic-only replacement
+from MM8 and Atlas source `2a2ba10e8` is installed. Its mechanical installation checks pass. Final native MM7
+recording-on/off checks remain blocked by Computer Use permission for that helper, so the playtest handoff is pending.
+
+The recorder's empty-active-character startup abort is repaired. Native MM8 recording-on/off and MM6
+recording-on/off checks pass with disposable profiles. The MM8 recorded session verifies live rolling retention
+over 273 seconds, ordinary creation, opening-world input, manual save and normal quit. The installed Atlas panel
+shows the shared diagnostics switch enabled, video off and separate title destinations. Owner data is unchanged.
+The owner authorizes duplicate app removal to repair app selection before the remaining permission check. The current
+bundle is retained on the Mac in `/Applications`, with one helper per title inside it. Superseded installed, staged
+and build-output app bundles are removed. Compiler objects, dependencies and external safety snapshots are retained.
+
+The previous complete delivery `c18a5a9ff` passed the following bounded acceptance before the recorder replacement.
 
 Visible-coordinate menu input, three reviewed hidden frames, full regular regression and scoped quality pass.
 The installed helper also passes native creation, manual save, ordinary quit, fresh-process manual load,
@@ -33,7 +43,7 @@ not a prerequisite.
 | Readiness gate | Current evidence |
 | --- | --- |
 | Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
-| Accepted current candidate | Pass at `12af9fe2e`. Full regular regression, scoped quality and native pause-menu checks pass. Prior timer/opening fresh-process proofs retain unchanged owner code. |
+| Accepted current candidate | `2a2ba10e8` passes guarded regular regression, scoped quality and MM8/MM6 native recording. MM7 recording remains pending permission. |
 | Ordinary persistent launch | Pass. Separate-profile launch arguments, installed native UI/save/relaunch, exact backup publication and protected owner state are verified. |
 
 [Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the
@@ -151,7 +161,7 @@ reason for each state change. Split or merge systems only with an explicit denom
 | SYS-46 | [Custom appearance/voice identity/providers](../src/Engine/MM8/MM8AppearanceManifest.cpp) | I |
 | SYS-47 | [Sound/music/movie production paths](../src/Engine/MM8/MM8HouseMovies.cpp) | P |
 | SYS-48 | [Remaining screens/render/physical input](../src/GUI/MM8HudLayout.h) | P |
-| SYS-49 | [MM8 recording/replay admission](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) | A |
+| SYS-49 | [MM8 deterministic trace/replay admission](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) | A |
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
 | SYS-51 | [Enhanced Minotaur requested package](../docs/mm8-mods-and-custom-characters.md) | A |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
@@ -269,7 +279,7 @@ path. Separate installed opening/input/save acceptance now passes; a complete ca
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-The December 4 whole-app replacement packages MM8 and Atlas from `c18a5a9ff`, a documentation-only successor of
+The historical December 4 whole-app replacement packages MM8 and Atlas from `c18a5a9ff`, a documentation-only successor of
 accepted runtime `12af9fe2e`. MM6 and MM7 are rebuilt at actual source `b3c1528de`. MM7's runtime, build, resource,
 test, launcher and third-party source objects are identical to accepted title ref `e93475a01`; its actual build
 identity remains `b3c1528de`. All three embedded build identities, signatures and complete bundle hashes agree.

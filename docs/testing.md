@@ -654,7 +654,8 @@ event trace. Cloning preserves the exact text;
 trace deserialization rebinds the event to the current window. Legacy key-only traces keep their existing representation.
 Synthetic `EngineController` key helpers emit native MM8 text only while that editor owns input; raw `postEvent`
 replay never invents a second text event. This trace primitive does not admit MM8 `play`/`retrace` or native-profile
-recording; those remain separately refused until a title-correct trace/save path is accepted.
+deterministic trace recording. Those remain refused until a title-correct trace/save path is accepted. Passive
+diagnostic journals are a separate supported path and do not establish deterministic replay admission.
 
 ## Hidden frame captures
 
@@ -889,6 +890,12 @@ Atlas uses [the passive supervisor](../tools/engine_diagnostic_recording.py) wit
 journal for the bundled MM6, MM7 and MM8 helpers. See [Gameplay diagnostics](gameplay-diagnostics.md) for its coverage
 and failure contract. Tooling checks run with `python3 tools/tests/test_engine_diagnostic_recording.py`.
 `RollingDiagnostics.*` and `EngineDiagnostics.*` are regular unit selections and require the regression guard.
+
+Keep `ENROTH_RECORDING_PATH` unset for regular GameTest rounds because TestController owns the engine observer.
+Native recording acceptance uses the installed helper's ordinary CLI with fresh disposable profiles and private
+recording sessions. Verify recording off creates no journal, and recording on preserves inputs, semantic outputs
+and clean final status. Live retirement checks exceed 180 seconds of wall time and verify older owned chunks
+retire while three remain. Advancing game time alone does not prove this boundary.
 
 The older [MM7 capture script](../tools/mm7_playtest_capture.sh) and its
 [reference](../tools/MM7_PLAYTEST_CAPTURE.md) describe the previous optional video recorder. Atlas no longer bundles

@@ -6,7 +6,10 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed MM7 runtime is `b6c2c3044`, with verified copied-save compatibility and protected originals unchanged.
+The current installed MM7 helper records actual build source `def3e1687` and accepted title reference `622ef3c8`.
+The complete package uses MM8 and Atlas source `2a2ba10e8`. Video is disabled and passive rolling diagnostics are
+implemented for all three bundled titles. Native MM7 recording-on/off acceptance remains pending Computer Use
+permission for that helper. The current package has not completed final delivery acceptance.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -617,7 +620,7 @@ Details are in [Mods and Atlas](mods-and-atlas.md) and [Dragoon](mm7-dragoon.md)
 ## Full audit plan
 
 - Ordinary Mac keyboard, mouse, focus, window, fullscreen and display-scale acceptance on the installed candidate.
-- Heard music, voices, sound and movies, with owner recording and macOS permission acceptance.
+- Heard music, voices, sound and movies, with ordinary owner play and diagnostic recording acceptance.
 - Long graphical play through an ending, with installed save/reload and successive title sessions.
 - The Strange Temple's settled native exit position and the named reference questions in [MM7 audit](mm7-audit.md).
 - A fresh current end-to-end wrapper invocation if that build-route check is wanted. The accepted personal Mac

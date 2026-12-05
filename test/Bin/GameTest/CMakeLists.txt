@@ -105,6 +105,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp
         GameTests_MM8ChestProfile.cpp
+        GameTests_MM8FortuneProfile.cpp
         GameTests_MM8JourneyProfile.cpp
         GameTests_MM8MapTimersProfile.cpp
         GameTests_MM8RegionalJourneyProfile.cpp

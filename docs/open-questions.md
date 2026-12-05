@@ -136,12 +136,11 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is TRIGGERED.
-  Repaired source `12af9fe2e` passes regression, quality and hidden native menu checks. The earlier installed
-  candidate exposed blank pause-menu buttons and mismatched hit regions. Rebuild the whole app from the repair,
-  verify installed native input/save continuation, then pause
-  for the owner's 10–15 minute ordinary New Game playtest. The owner creates
-  the character and chooses opening quests/recruitment freely. Review feedback and continue normal development.
+- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
+  AWAITING_OWNER_PLAYTEST. Complete app `c18a5a9ff` is installed and verified after the native pause-menu repair.
+  Ordinary installed creation, save, fresh-process load and continued input pass in a temporary profile; the
+  owner's profile has no character or supplied save. Development is paused for the owner's 10–15 minute normal
+  New Game playtest, with opening quests/recruitment chosen freely. Review feedback and continue normal development.
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter
@@ -169,7 +168,7 @@ mandatory headless acceptance gates.
   backbuffer audit passes eight hidden modes and direct window-coordinate input. A reproduced upper-left scaling bug
   with larger internal resolutions is fixed by scoping creation to its native canvas, including disabled filtering.
   Comparison with the owner's observed build/display, fullscreen, Retina and higher-resolution gameplay remains
-  open. Delivery `07e73459b` includes the creation corrections and native creation renders correctly. Broader installed
+  open. Delivery `c18a5a9ff` includes the creation corrections and native creation renders correctly. Broader installed
   scale acceptance remains pending. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit
@@ -185,8 +184,8 @@ mandatory headless acceptance gates.
   [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
 - **Vanilla runtime foundation.** The installed title-locked MM8 candidate includes explicit native profiles and
   ordinary Atlas launch arguments. Source input journeys cover creation, recruitment, combat, services and
-  fresh-process save continuation. Native installed input/save acceptance, native imports and complete campaign
-  branches remain open.
+  fresh-process save continuation. Bounded installed input/save acceptance passes. Native imports, owner play and
+  complete campaign branches remain open.
   See [MM8 status](mm8-status.md).
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
   checks. Resource/audio providers use MM8 archive roles. Broader rule execution, media presentation and campaign

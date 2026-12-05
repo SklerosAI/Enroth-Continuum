@@ -106,6 +106,14 @@ controls and panel cases pass with the repair. The final common gates below incl
 
 ## Final installed candidate
 
+The December 4 whole-app delivery `c18a5a9ff` rebuilds the MM7 helper at actual source `b3c1528de`. Runtime,
+resource, build, test, launcher and third-party source objects are identical to accepted MM7 ref `e93475a01`;
+the binary and build record truthfully retain actual source `b3c1528de`. Full regular and enabled-option shipping
+checks pass, including the equipment catalogue and its inspected representative frames. Embedded provenance,
+signatures, notices and protected owner state are verified. Extended owner play remains separate.
+
+### Previous November 30 and December 2 package
+
 The 2026-12-02 MM6 replacement retains the MM7 helper and its build record byte-for-byte. See the current
 [MM6 installation record](mm6-campaign-status.md#final-installed-candidate) for that transaction.
 

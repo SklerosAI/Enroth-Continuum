@@ -512,3 +512,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and mismatched shared hit regions. Reopened the first-playtest gate for repair before owner handoff.
 - 2026-12-04: Repaired MM8 native pause-menu assets, placement and input regions; 3,511 enabled regression cases,
   scoped quality and three inspected hidden frames pass. Retriggered whole-app delivery before owner play.
+- 2026-12-04: Installed and verified repaired whole-app delivery `c18a5a9ff`: native MM8 creation, manual save,
+  fresh-process load, continued input and exact quicksave backup pass. Preserved owner data and snapshots, removed
+  superseded bundles and paused development at AWAITING_OWNER_PLAYTEST for ordinary New Game play.

@@ -6,14 +6,16 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = TRIGGERED**. Source candidate `12af9fe2e` passes the bounded source gates after
-repairing the pause menu found during installed acceptance. Stop feature development, rebuild and reinstall the
-whole app, then verify the repaired native input/save path and pause for the owner's first playtest. The prior
-`07e73459b` replacement passes mechanical checks but failed pause-menu presentation; it is not the handoff build.
+**MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**. The complete app from delivery source `c18a5a9ff` is
+rebuilt, installed and verified. MM8 runtime `12af9fe2e` repairs the pause menu found during installed acceptance.
+Feature development is paused for the owner's first ordinary New Game playtest.
 
-The repair uses MM8's localized up/down/hover button images at native positions, draws its full-canvas background
-at the origin and omits the MM7-only session-mods button. Visible-coordinate input, three reviewed hidden frames,
-full regular regression and scoped quality checks pass. Renewed installed acceptance remains pending.
+Visible-coordinate menu input, three reviewed hidden frames, full regular regression and scoped quality pass.
+The installed helper also passes native creation, manual save, ordinary quit, fresh-process manual load,
+continued input and native quicksave rotation with an exact overwrite backup, using a separate temporary profile.
+Atlas's installed layout and unchanged ordinary MM8 entry wiring pass their checks. The owner's default MM8
+profile has native first-menu configuration/logging only, with no character or supplied save. Verified external
+snapshots are retained; superseded installed and staged app bundles are removed. Source build caches remain.
 
 The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and
 starts at the native beginning, following opening quests and recruitment in whatever order they choose. Combat,
@@ -28,14 +30,15 @@ not a prerequisite.
 
 ### Readiness trigger
 
-| Pre-install gate | Current evidence and remaining work |
+| Readiness gate | Current evidence |
 | --- | --- |
 | Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
 | Accepted current candidate | Pass at `12af9fe2e`. Full regular regression, scoped quality and native pause-menu checks pass. Prior timer/opening fresh-process proofs retain unchanged owner code. |
-| Ordinary persistent launch | Source arguments, profile-path and launcher checks pass. Staged and installed verification follows under the required delivery actions. |
+| Ordinary persistent launch | Pass. Separate-profile launch arguments, installed native UI/save/relaunch, exact backup publication and protected owner state are verified. |
 
 [Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the
-[ordinary MM8 CLI](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp). Installed delivery is a separate acceptance gate.
+[ordinary MM8 CLI](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp). Bounded installed delivery acceptance passes;
+owner play and full campaign acceptance remain separate.
 
 These source gates select the frozen candidate for delivery. Record exact source, binary and settings identities
 and the supporting receipts. Staged and installed checks below must pass before AWAITING_OWNER_PLAYTEST.
@@ -223,15 +226,16 @@ conditional MM7 skips are declared separately. Scoped style checks cover 43 chan
 36 changed C++ files. The accepted MM6/MM7 shipping source passes its separate full and enabled-option checks.
 
 The native timer owner, ordinary opening journey and regional continuation each pass writer, continuation and
-verification processes at `b3a104ebb`; the later menu repair leaves their timer/persistence owner code unchanged. Timer-tail and placement values are declared transaction fixtures. Opening acquisition
+verification processes at `b3a104ebb`; the later menu repair leaves their timer/persistence owner code unchanged.
+Timer-tail and placement values are declared transaction fixtures. Opening acquisition
 and regional services use their separate input journeys, with the opening baseline preserved unchanged.
 The normal-start chest and seven native service/rest frames pass hidden rendering and visual review. Fresh
 creation captures retain the ordinary 09:00 publication boundary. Component fixtures that need a later greeting
 state their 10:00 clock prerequisite and observe the original NPC/quest callback.
 
-These results establish bounded source readiness for the first playtest. Whole-app delivery and installed
-acceptance remain open. The whole-app replacement passes mechanical verification; native installed input/save
-checks remain pending. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
+These results establish bounded source readiness. Delivery `c18a5a9ff` also passes the installed ordinary
+creation/save/relaunch check described above. Owner play and full campaign acceptance remain open.
+Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
 Exact original floating-point rounding for ordinary year/month/week setup remains an open S24 precision boundary.
 Complete GrayFace and campaign acceptance remain separate. See [timer ownership](mm8-architecture.md),
 [rules](../src/Engine/MM8/MM8MapTimerRules.cpp) and [live cases](../test/Bin/GameTest/GameTests_MM8MapTimers.cpp).
@@ -258,28 +262,38 @@ physical items and the separate fork claim agree. The overwrite backup exactly r
 Match-result callbacks and initial counters are declared fixtures. This establishes durability, not eleven played
 matches or natural campaign acquisition. The unchanged default all-beacon profile remains separate evidence.
 The earlier RAM-only preview did not support saving/loading. The current delivery enables the explicit-profile
-path; ordinary installed input/save acceptance and a complete campaign are not established by these tests.
+path. Separate installed opening/input/save acceptance now passes; a complete campaign remains open.
 
 ## Current state
 
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-The December 4 whole-app replacement packages MM8 and Atlas from `07e73459b`, a documentation-only successor of
-accepted runtime `b3a104ebb`. MM6 and MM7 are rebuilt at actual source `b3c1528de`. MM7's runtime, build, resource,
+The December 4 whole-app replacement packages MM8 and Atlas from `c18a5a9ff`, a documentation-only successor of
+accepted runtime `12af9fe2e`. MM6 and MM7 are rebuilt at actual source `b3c1528de`. MM7's runtime, build, resource,
 test, launcher and third-party source objects are identical to accepted title ref `e93475a01`; its actual build
 identity remains `b3c1528de`. All three embedded build identities, signatures and complete bundle hashes agree.
 
-A fresh verified external snapshot precedes replacement. Protected saves, profiles, mods, settings and recordings
-remain unchanged after mechanical verification. Native installed creation, opening map, inventory and quest book render correctly. The pause menu has six blank
-buttons and mismatched shared hit regions, blocking the save/relaunch handoff. Transaction and staging bundles
-await repaired-candidate acceptance and final cleanup. Atlas reaches the normal main menu and returns through Quit.
-The owner's default MM8 profile contains only native first-menu configuration/logging, with no character or save.
+The preceding candidate exposed the blank pause menu during native checks. Its corrected replacement passes
+ordinary installed character creation, opening-world input, inventory, quest book, pause menu, manual save and
+fresh-process manual load. The same protagonist, items and quest return, continued input works, both processes
+quit normally, and quicksave rotation retains an exact overwrite backup. These checks use an empty temporary
+profile, never a supplied owner save or starting state.
+
+Fresh verified external snapshots precede replacement. Existing owner saves, profiles, mods, settings and
+recordings are preserved. Default MM8 first-menu initialization adds no character or save. The original snapshot
+remains unchanged; the repaired delivery preserves that initialized state exactly. No superseded app or duplicate
+delivery stage remains. Source build caches and private validation evidence are retained.
+
+Installed Atlas renders its MM8 entry correctly. Actual Atlas-to-MM8 normal-menu entry and Quit were checked on
+the preceding candidate; the relevant launcher, page and ordinary CLI source is identical in the repaired package.
+Fresh installed-helper creation/save/load supplies the repaired runtime check. Physical input feel, heard audio,
+other display scales, extended play and complete campaign acceptance remain owner/later validation items.
 
 Atlas now offers **Play MM8**, selecting the separate persistent `Profiles/MM8-Atlas` path. The title-locked helper
 accepts explicit `--user-path`; without it, RAM-only preview behavior remains. Ordinary New Game and the native
 opening are the owner's entry point. No supplied save, special location or prescribed quest order is provided.
-General OpenEnroth MM8 admission, complete campaign, native imports and ordinary Mac acceptance remain separate.
+General OpenEnroth MM8 admission, complete campaign, native imports and owner Mac acceptance remain separate.
 The independent GameTest admission still defaults to explicit data and RAM-only user data.
 
 ### Superseded November 30 preview

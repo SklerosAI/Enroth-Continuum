@@ -111,6 +111,14 @@ check requires native damage bounds rather than equal rolls after helpers advanc
 
 ## Final installed candidate
 
+The December 4 whole-app delivery `c18a5a9ff` rebuilds MM6 at accepted source `b3c1528de`, whose runtime,
+resource, test, launcher, build and third-party source objects are identical to the previous `e824e1bae` helper.
+The owner repairs described below are retained. Full unit and regular MM6 shipping checks plus enabled Minotaur
+controls pass. Embedded provenance, signatures and protected owner state are verified. No campaign milestone is
+closed by MM8's opening playtest; MM6 owner play remains separate.
+
+### Previous December 2 owner-repair package
+
 The Release build from `e824e1bae`, compiled as `ECv0.1.1-902-ge824e1bae`, is installed on 2026-12-02. It restores house-exit
 farewells and closing-door sound, native chest deposits across pages, pointer-based inventory swaps and walking
 under hanging decorations. A held opening Space press cannot immediately loot the newly opened chest.

@@ -8,7 +8,7 @@
 #include "Engine/Objects/Actor.h"
 
 struct EvtContext;
-struct EvtInstruction;
+class EvtInstruction;
 
 namespace mm8 {
 /** Compact only canonical consumed transactions, using an explicit current native generation/Removed-owner proof.

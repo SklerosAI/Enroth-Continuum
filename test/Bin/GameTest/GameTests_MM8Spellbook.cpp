@@ -699,8 +699,12 @@ GAME_TEST(MM8Spellbook, DISABLED_CaptureNativeSpellbook) {
         writeOffscreenCapture(target.c_str(), frame);
     };
     struct CapturePage { int base; int page; const char *name; };
-    const std::array pages = {CapturePage{0, 0, "fire-selected"}, CapturePage{2, 7, "light-page"},
-        CapturePage{10, 9, "dark-elf-page"}, CapturePage{12, 10, "vampire-page"}, CapturePage{14, 11, "dragon-page"}};
+    // The same legal native forms as TwelveNativePagesKeepTheirPicturesTabsAndKnownSpellButtons.
+    const std::array pages = {CapturePage{0, 0, "fire-selected"}, CapturePage{0, 1, "air-page"},
+        CapturePage{0, 2, "water-page"}, CapturePage{0, 3, "earth-page"}, CapturePage{2, 4, "spirit-page"},
+        CapturePage{2, 5, "mind-page"}, CapturePage{2, 6, "body-page"}, CapturePage{2, 7, "light-page"},
+        CapturePage{0, 8, "dark-page"}, CapturePage{10, 9, "dark-elf-page"}, CapturePage{12, 10, "vampire-page"},
+        CapturePage{14, 11, "dragon-page"}};
     for (const auto &entry : pages) {
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(prepareNativeBookCaster(game, entry.base));
@@ -711,9 +715,33 @@ GAME_TEST(MM8Spellbook, DISABLED_CaptureNativeSpellbook) {
             hero.setSpellKnown(mm8::engineSpell(11 * entry.page + slot).value());
         hero.mm8SpellbookPage = entry.page;
         ASSERT_NO_FATAL_FAILURE(openNativeBook(game));
+        ASSERT_EQ(hero.mm8SpellbookPage, entry.page);
+        for (int page = 0; page < 12; ++page) {
+            const auto *school = bookButton(fmt::format("SpellBook_School{}", page));
+            ASSERT_EQ(school != nullptr, page == entry.page) << page;
+            if (school) {
+                ASSERT_EQ(school->msg, UIMSG_OpenSpellbookPage);
+                ASSERT_EQ(school->msg_param, entry.page);
+            }
+        }
+        ASSERT_NE(bookButton("SpellBook_SetQuickSpell"), nullptr);
+        ASSERT_NE(bookButton("SpellBook_Exit"), nullptr);
+        for (int slot = 1; slot <= 11; ++slot) {
+            const auto *spell = bookButton(fmt::format("SpellBook_Spell{}", slot - 1));
+            if (entry.page >= 9 && slot > 4) {
+                ASSERT_EQ(spell, nullptr);
+                continue;
+            }
+            const auto expected = mm8::engineSpell(11 * entry.page + slot).value();
+            ASSERT_TRUE(hero.knowsSpell(expected));
+            ASSERT_NE(spell, nullptr);
+            ASSERT_EQ(spell->msg, UIMSG_SelectSpell);
+            ASSERT_EQ(spell->msg_param, std::to_underlying(expected));
+        }
         if (entry.page == 0) {
             game.pressGuiButton("SpellBook_Spell1");
             game.tick();
+            ASSERT_EQ(spellbookSelectedSpell, SPELL_FIRE_FIRE_BOLT);
         }
         game.moveMouse({580, 470});
         game.tick();
@@ -725,6 +753,26 @@ GAME_TEST(MM8Spellbook, DISABLED_CaptureNativeSpellbook) {
             game.moveMouse({580, 470});
             game.tick();
             ASSERT_NO_FATAL_FAILURE(capture("quick-installed"));
+        }
+        if (entry.page == 1) {
+            game.pressGuiButton("SpellBook_Exit");
+            game.tick();
+            for (int slot = 1; slot <= 11; ++slot)
+                hero.setSpellKnown(mm8::engineSpell(11 * entry.page + slot).value(), false);
+            ASSERT_EQ(hero.getActualSkillValue(SKILL_AIR), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+            ASSERT_NO_FATAL_FAILURE(openNativeBook(game));
+            ASSERT_EQ(hero.mm8SpellbookPage, entry.page);
+            ASSERT_NE(bookButton("SpellBook_School1"), nullptr);
+            ASSERT_NE(bookButton("SpellBook_SetQuickSpell"), nullptr);
+            ASSERT_NE(bookButton("SpellBook_Exit"), nullptr);
+            ASSERT_EQ(spellbookSelectedSpell, SPELL_NONE);
+            for (int slot = 1; slot <= 11; ++slot) {
+                ASSERT_FALSE(hero.knowsSpell(mm8::engineSpell(11 * entry.page + slot).value()));
+                ASSERT_EQ(bookButton(fmt::format("SpellBook_Spell{}", slot - 1)), nullptr);
+            }
+            game.moveMouse({580, 470});
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(capture("air-empty"));
         }
         if (entry.page == 10) {
             auto *button = bookButton("SpellBook_Spell1");

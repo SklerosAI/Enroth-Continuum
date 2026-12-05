@@ -136,9 +136,11 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is TRIGGERED.
-  The bounded source gates pass at `b3a104ebb`. Feature development stops for the whole-app rebuild/reinstall and
-  installed verification, then a pause for the owner's 10–15 minute ordinary New Game playtest. The owner creates
+- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is ARMED.
+  The bounded source gates pass at `b3a104ebb`. Whole-app replacement `07e73459b` passes mechanical verification;
+  installed checks found blank pause-menu buttons and mismatched hit regions. Repair and reverify that blocker,
+  then pause
+  for the owner's 10–15 minute ordinary New Game playtest. The owner creates
   the character and chooses opening quests/recruitment freely. Review feedback and continue normal development.
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
@@ -167,7 +169,8 @@ mandatory headless acceptance gates.
   backbuffer audit passes eight hidden modes and direct window-coordinate input. A reproduced upper-left scaling bug
   with larger internal resolutions is fixed by scoping creation to its native canvas, including disabled filtering.
   Comparison with the owner's observed build/display, fullscreen, Retina and higher-resolution gameplay remains
-  open. The installed helper's recorded source predates the layout corrections and is unchanged. See
+  open. Delivery `07e73459b` includes the creation corrections and native creation renders correctly. Broader installed
+  scale acceptance remains pending. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit
   unavailable-body panels for the two extra face-table slots without supplied portrait or body art. Native item/pose/part
@@ -180,11 +183,10 @@ mandatory headless acceptance gates.
   have native panel alignment, matching hover/click regions and inspected hidden captures. Complete per-item visual
   fitting, platform scales, other inspection surfaces and installed creation-screen alignment still need acceptance. See
   [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
-- **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
-  creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full
-  campaign acceptance remains open. Current source supports native session capture, atomic profile storage and fresh-process
-  GUI save/load through an explicitly selected isolated MM8 profile. Native imports, complete campaign branches and
-  installed Mac acceptance remain open.
+- **Vanilla runtime foundation.** The installed title-locked MM8 candidate includes explicit native profiles and
+  ordinary Atlas launch arguments. Source input journeys cover creation, recruitment, combat, services and
+  fresh-process save continuation. Native installed input/save acceptance, native imports and complete campaign
+  branches remain open.
   See [MM8 status](mm8-status.md).
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
   checks. Resource/audio providers use MM8 archive roles. Broader rule execution, media presentation and campaign

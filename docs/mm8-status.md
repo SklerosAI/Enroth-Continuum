@@ -6,10 +6,12 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = TRIGGERED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
+**MM8_FIRST_PLAYTEST_STOP = ARMED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
 stop feature development, rebuild and reinstall the whole Enroth Continuum app, then pause for the owner's first
-MM8 playtest. Source candidate `b3a104ebb` passes the bounded source gates. Feature development stops while the whole app is
-rebuilt and installed. Installed acceptance remains open. Recheck this flag before any further roadmap batch.
+MM8 playtest. Source candidate `b3a104ebb` passes the bounded source gates. The complete app is rebuilt and replaced
+at delivery source `07e73459b`; bundle and protected-state verification pass. Native installed UI/save acceptance
+found a blocking pause menu: all six large buttons are blank and their shared hit regions do not match MM8 art.
+The flag returns to ARMED for that repair. No further feature batch is selected.
 
 The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and
 starts at the native beginning, following opening quests and recruitment in whatever order they choose. Combat,
@@ -226,7 +228,8 @@ creation captures retain the ordinary 09:00 publication boundary. Component fixt
 state their 10:00 clock prerequisite and observe the original NPC/quest callback.
 
 These results establish bounded source readiness for the first playtest. Whole-app delivery and installed
-acceptance remain open. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
+acceptance remain open. The whole-app replacement passes mechanical verification; native installed input/save
+checks remain pending. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
 Exact original floating-point rounding for ordinary year/month/week setup remains an open S24 precision boundary.
 Complete GrayFace and campaign acceptance remain separate. See [timer ownership](mm8-architecture.md),
 [rules](../src/Engine/MM8/MM8MapTimerRules.cpp) and [live cases](../test/Bin/GameTest/GameTests_MM8MapTimers.cpp).
@@ -241,7 +244,7 @@ native skills, combat effects and tooltip caps. See [the collection](arcomage-th
 MM8's championship also exposes an eleven-inn progress list at the barkeep and in the quest book. The quest book
 uses MM8's native parchment, page tabs and localized close button. Reminders follow the native quest and venue
 ledger and disappear after Tonk's hand-in. Focused input and hidden captures cover both journal pages, the page
-controls, the barkeep list and map changes. This source follow-up is not installed and adds no persistence owner
+controls, the barkeep list and map changes. This follow-up is included in delivery `07e73459b` and adds no persistence owner
 or campaign admission.
 
 BOOK-08's three ordinary-file processes now verify partial venue results, full-width win/loss totals, eligibility,
@@ -252,34 +255,32 @@ physical items and the separate fork claim agree. The overwrite backup exactly r
 
 Match-result callbacks and initial counters are declared fixtures. This establishes durability, not eleven played
 matches or natural campaign acquisition. The unchanged default all-beacon profile remains separate evidence.
-Installed-preview saving and loading remain unavailable. A playable campaign and ordinary Mac acceptance are not
-established by these tests.
+The earlier RAM-only preview did not support saving/loading. The current delivery enables the explicit-profile
+path; ordinary installed input/save acceptance and a complete campaign are not established by these tests.
 
 ## Current state
 
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-A complete MM8 campaign is not yet verified. The installed title-locked MM8 session-preview helper can start a new character,
-walk, fight, cast spells, use the spellbook and ordinary services, and revisit maps using native deltas in memory.
-Atlas labels it **Try MM8 preview** and states that saving and loading are unavailable. Dialogue recruitment,
-the Adventurer's Inn and some screens remain unfinished in that installed build. The fifth portrait has no key.
-Resumed source work is described below.
+The December 4 whole-app replacement packages MM8 and Atlas from `07e73459b`, a documentation-only successor of
+accepted runtime `b3a104ebb`. MM6 and MM7 are rebuilt at actual source `b3c1528de`. MM7's runtime, build, resource,
+test, launcher and third-party source objects are identical to accepted title ref `e93475a01`; its actual build
+identity remains `b3c1528de`. All three embedded build identities, signatures and complete bundle hashes agree.
 
-The installed preview keeps configuration and saves in RAM, reads only explicitly selected MM8 data and refuses disk-profile
-arguments. It never imports an MM6 or MM7 profile. Save/load menu actions, quick keys and the legacy codec refuse
-MM8 cleanly. Quitting discards the session. General OpenEnroth MM8 admission remains closed. The independent
-headless GameTest admission defaults to explicit data and RAM-only user data. An exact-filter disposable-profile
-gate now exercises the source native save/load path without touching installed profiles.
+A fresh verified external snapshot precedes replacement. Protected saves, profiles, mods, settings and recordings
+remain unchanged after mechanical verification. Native installed creation, opening map, inventory and quest book render correctly. The pause menu has six blank
+buttons and mismatched shared hit regions, blocking the save/relaunch handoff. Transaction and staging bundles
+await repaired-candidate acceptance and final cleanup. Atlas reaches the normal main menu and returns through Quit.
+The owner's default MM8 profile contains only native first-menu configuration/logging, with no character or save.
 
-The current source title-locked MM8 helper accepts an explicit `--user-path` for an isolated native profile. Without
-it, the helper keeps the RAM-only preview. The general runtime flag remains unimplemented, and this source admission
-does not establish full campaign or installed Mac acceptance. The installed helper is unchanged.
+Atlas now offers **Play MM8**, selecting the separate persistent `Profiles/MM8-Atlas` path. The title-locked helper
+accepts explicit `--user-path`; without it, RAM-only preview behavior remains. Ordinary New Game and the native
+opening are the owner's entry point. No supplied save, special location or prescribed quest order is provided.
+General OpenEnroth MM8 admission, complete campaign, native imports and ordinary Mac acceptance remain separate.
+The independent GameTest admission still defaults to explicit data and RAM-only user data.
 
-The installed preview packages its earlier source checkpoint. It does not close the full campaign, native-save, media or
-ordinary Mac acceptance gates.
-
-### Installed November 30 preview
+### Superseded November 30 preview
 
 The 2026-12-02 [MM6 replacement](mm6-campaign-status.md#final-installed-candidate) preserves the MM8 helper and
 its build record byte-for-byte. The earlier common Release `b6c2c3044` retains this preview with unchanged MM8
@@ -410,9 +411,9 @@ storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. The internal MM8 Pa
 The owner resumes full MM8 implementation with subagents. Development worktrees, caches, captures and artifacts
 share the SSD's 128 GB budget without count caps, subject to the [resource floors](agent-workflow.md#budget).
 Source work continues
-on `codex/mm8` from the consolidated common build. The installed RAM-only preview remains the installed acceptance
-boundary. Current source additionally supports an explicitly selected, isolated native MM8 profile as described
-below. It does not change the installed preview.
+on `codex/mm8` from the consolidated common build. At resumption the installed helper was the RAM-only preview.
+The December 4 replacement described above includes the subsequent native-profile source work; its native
+installed acceptance remains separate.
 
 The resumed source work adds:
 

@@ -506,3 +506,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   remain separate delivery gates.
 - 2026-12-04: MM8 ordinary first-playtest source gates pass at `b3a104ebb`, including full regression, scoped quality
   and nine fresh-process checks. The whole-app delivery stop is triggered.
+- 2026-12-04: Rebuilt all three helpers and Atlas, replaced the complete app at delivery `07e73459b` and verified
+  bundle provenance plus unchanged protected owner state after an external snapshot. Native installed UI/save acceptance remains open.
+- 2026-12-04: Installed MM8 creation, opening world, inventory and quest-book checks exposed blank pause-menu buttons
+  and mismatched shared hit regions. Reopened the first-playtest gate for repair before owner handoff.

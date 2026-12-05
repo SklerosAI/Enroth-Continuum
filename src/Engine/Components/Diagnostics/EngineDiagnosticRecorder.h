@@ -16,9 +16,13 @@
 
 class DistLogSink;
 class Engine;
+class Party;
 
 // Pure serialization of normalized platform events. Native opaque pointers are intentionally excluded.
 Json diagnosticInput(const PlatformEvent &event);
+
+// Reads only occupied bodies. Absent parties return null; an inactive party has a null active_character.
+Json diagnosticPartyState(const Party *party);
 
 class EngineDiagnosticRecorder : private PlatformEventFilter, private ProxyOpenGLContext, private PlatformApplicationAware, private EngineCallObserver, private LogSink {
  public:

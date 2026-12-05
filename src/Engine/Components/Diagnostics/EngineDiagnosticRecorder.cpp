@@ -86,6 +86,23 @@ Json diagnosticInput(const PlatformEvent &event) {
     return result;
 }
 
+Json diagnosticPartyState(const Party *party) {
+    if (!party)
+        return nullptr;
+    const Json active = party->hasActiveCharacter() ? Json(party->activeCharacterIndex()) : Json(nullptr);
+    Json result = {{"party",
+                    {{"x", party->pos.x},
+                     {"y", party->pos.y},
+                     {"z", party->pos.z},
+                     {"yaw", party->_viewYaw},
+                     {"pitch", party->_viewPitch},
+                     {"active_character", active},
+                     {"playing_ticks", party->playing_time.ticks()}}},
+                   {"characters", Json::array()}};
+    for (const auto &character : party->pCharacters) result["characters"].push_back({{"hp", character.health}, {"mp", character.mana}});
+    return result;
+}
+
 std::unique_ptr<EngineDiagnosticRecorder> EngineDiagnosticRecorder::fromEnvironment(DistLogSink *logs, GameTitle title) noexcept {
     const char *path = std::getenv("ENROTH_RECORDING_PATH");
     if (!path || !*path)
@@ -281,16 +298,10 @@ void EngineDiagnosticRecorder::recordFrame(std::int64_t renderMicroseconds) noex
                 if (_engine->callObserver != this)
                     _writer->markIncomplete("Engine diagnostic observer was replaced");
             }
-            if (_engine && pParty) {
-                state["party"] = {{"x", pParty->pos.x},
-                                  {"y", pParty->pos.y},
-                                  {"z", pParty->pos.z},
-                                  {"yaw", pParty->_viewYaw},
-                                  {"pitch", pParty->_viewPitch},
-                                  {"active_character", pParty->activeCharacterIndex()},
-                                  {"playing_ticks", pParty->GetPlayingTime().ticks()}};
-                state["characters"] = Json::array();
-                for (const auto &character : pParty->pCharacters) state["characters"].push_back({{"hp", character.health}, {"mp", character.mana}});
+            if (_engine) {
+                Json party = diagnosticPartyState(pParty);
+                if (!party.is_null())
+                    state.update(party);
             }
             if (gameTimer)
                 state["dt_ticks"] = gameTimer->dt().ticks();

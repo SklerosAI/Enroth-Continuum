@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <memory>
@@ -75,9 +76,15 @@ static void captureInterface(EngineController &game, const char *stem, std::stri
         // A new session has no admitted MM8 character wire yet. Render the actual menu directly,
         // just as the main-menu loop does, without asking the in-game HUD to resolve characters.
         game.runGameRoutine([&] {
+            ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+            ASSERT_EQ(pGUIWindow_CurrentMenu, nullptr);
+            // MainMenuState owns this registered window privately. CurrentMenu is reserved for in-game menus.
+            const auto menu = std::ranges::find(lWindowList, WINDOW_MAIN_MENU, &GUIWindow::eWindowType);
+            ASSERT_NE(menu, lWindowList.end());
+            ASSERT_EQ(std::ranges::count(lWindowList, WINDOW_MAIN_MENU, &GUIWindow::eWindowType), 1);
             render->ClearTarget(Color(0, 0, 0));
             render->BeginScene2D();
-            pGUIWindow_CurrentMenu->Update();
+            (*menu)->Update(); // No world/HUD drawing or Party/native-character access on the uncreated session.
             render->flushAndScale();
             frame = render->MakeFullScreenshot();
             for (Color &pixel : frame.pixels())

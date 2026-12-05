@@ -147,9 +147,10 @@ mandatory headless acceptance gates.
   actual Inn dismissal/inspection/rehiring and spellbook navigation. Native chest, Fortune popup, Arcomage and held
   help observations remain separate from their passing source-bound checks.
 
-- **MM8 save previews.** Old and freshly written saves omit their preview image. Save writing and menu loading both
-  need explicit thumbnail ownership and native presentation. Keep old image-free saves loadable and verify a newly
-  saved preview through a fresh process. See SAVE-20 in the [full checklist](mm8-full-implementation-todo.md).
+- **MM8 save-preview delivery.** Source `a844a4f4a` repairs image writing and native menu loading. Real-save hidden
+  frames and fresh processes verify preview retention, image-free-save upgrades and bad-picture isolation from
+  gameplay admission. The installed `a2dad4d1a` package predates this repair. Include it in the next complete
+  replacement and installed checks. See SAVE-20 in the [full checklist](mm8-full-implementation-todo.md).
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter

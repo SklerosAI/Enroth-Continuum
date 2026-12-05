@@ -31,10 +31,14 @@ help. Those four surfaces were not all naturally reached in the bounded installe
 source-bound visual/input evidence. The installed checks do not establish a complete campaign, heard audio or
 complete Fortune coverage. SYS-53 remains partial.
 
-Installed acceptance exposes another presentation gap: both old and newly written MM8 saves omit the preview image,
-so their load-menu preview is black. [SAVE-20](mm8-full-implementation-todo.md) remains open for save-time image
-ownership, preview loading, native layout and compatibility. Development continues with this gap and the remaining
-validation roadmap. The first-playtest flag remains COMPLETED and no further pause is armed.
+Installed acceptance exposes another presentation gap: the repair package's old and newly written MM8 saves omit
+the preview image, so their load-menu preview is black. Source `a844a4f4a` repairs [SAVE-20](mm8-full-implementation-todo.md)
+with native gameplay images, bounded optional-image loading, reviewed real-save hidden frames and fresh-process
+image-free-save upgrade. Missing, corrupt and oversized pictures leave valid gameplay slots available. Focused
+envelope/save checks, required MM7 controls and scoped quality pass. The installed `a2dad4d1a` package predates this
+source repair. Its next complete replacement requires the usual final-candidate and installed checks.
+Development continues with the remaining validation roadmap. The first-playtest flag remains COMPLETED and no
+further pause is armed.
 
 The previous complete replacement from MM8 and Atlas source `2a2ba10e8` is the package used for the owner's first
 opening playtest. Its recording acceptance remains historical evidence for unchanged recorder algorithms.

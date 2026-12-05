@@ -13,9 +13,11 @@ The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) i
 ordinary opening playtest and resumed development. Repair delivery `a2dad4d1a` passes full regression and bounded
 installed acceptance, including normal creation, copied owner saves, new manual-save fresh-process continuation,
 Inn transactions, spellbook navigation and three-title recording-on/off. No further pause is armed.
-Continue this roadmap with reproduced presentation and transaction gaps taking priority. MM8 save previews remain
-black because current saves omit their image and the menu loader lacks thumbnail admission. Resolve SAVE-20 with
-native layout, fresh-process image persistence and image-free-save compatibility checks.
+Continue this roadmap with reproduced presentation and transaction gaps taking priority. Source `a844a4f4a` closes
+SAVE-20 with native layout, real-save hidden rendering, fresh-process image persistence and image-free-save
+compatibility checks. The installed repair predates that source change. Native Fortune provider entry and paid
+service continuation remain the next bounded mod checks. Final whole-app replacement and installed acceptance
+remain separate from routine focused batches.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 

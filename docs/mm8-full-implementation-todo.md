@@ -736,8 +736,9 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 - [ ] **SAVE-18** Restore clock and RNG at the documented paused boundary before callbacks, and publish
   selection/receipt only after completion.
 - [ ] **SAVE-19** Verify post-publication failure quarantines the world and returns safely to Main Menu.
-- [ ] **SAVE-20** Capture and persist the native save preview, load it into the menu, and verify native presentation
-  through a fresh process. Keep existing image-free saves loadable. Current old and new MM8 saves omit the image.
+- [x] **SAVE-20** Capture and persist the native save preview, load it into the menu, and verify native presentation
+  through a fresh process. Source `a844a4f4a` passes real-save hidden rendering, image-free-save upgrade and bounded
+  corrupt/oversized-picture compatibility. Current installed delivery remains separate.
 - [ ] **SAVE-21** Verify save, quit, fresh relaunch, load, continue, save again and a further fresh reload over
   long-lived sessions.
 

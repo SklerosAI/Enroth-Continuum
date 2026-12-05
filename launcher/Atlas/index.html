@@ -284,7 +284,8 @@
   document.getElementById('play-mm7').addEventListener('click',()=>send('play-mm7'));
   document.getElementById('play-mm8').addEventListener('click',()=>send('play-mm8'));
   document.getElementById('play-openenroth').addEventListener('click',()=>send('play-openenroth'));
-  for(const kind of ['video','diagnostics'])document.getElementById('record-'+kind+'-toggle').addEventListener('click',e=>send('record-'+kind+'-'+(e.currentTarget.textContent==='Turn on'?'on':'off')));
+  document.getElementById('record-diagnostics-toggle').addEventListener('click',e=>
+    send('record-diagnostics-'+(e.currentTarget.textContent==='Turn on'?'on':'off')));
   document.getElementById('record-folder').addEventListener('click',()=>send('choose-record-folder'));
   document.getElementById('open-record-folder').addEventListener('click',()=>send('open-record-folder'));
   document.getElementById('mod-toggle').addEventListener('click',()=>send(document.getElementById('mod-toggle').textContent==='Play Vanilla'?'mods-off':'mods-on'));

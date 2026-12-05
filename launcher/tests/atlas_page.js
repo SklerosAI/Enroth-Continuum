@@ -19,10 +19,11 @@ function element(id) {
     click() { this.listeners.click?.({currentTarget: this, preventDefault() {}}); },
   };
 }
+const declaredIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
 const elements = {};
 const sent = [];
 const document = {
-  getElementById(id) { return elements[id] ??= element(id); },
+  getElementById(id) { return declaredIds.has(id) ? (elements[id] ??= element(id)) : null; },
   createElement() { return element(''); },
   querySelectorAll() { return []; },
 };
@@ -80,7 +81,7 @@ assert.strictEqual(document.getElementById('play-mm7').disabled, true);
 assert.strictEqual(mm6.disabled, true);
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);
 
-// The two recording toggles are independent.
+// Diagnostics are the sole recording control. Unknown DOM ids must return null, as in WebKit.
 window.Atlas.receive(state({recordVideo: false, recordDiagnostics: true}));
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').textContent, 'Turn off');
 document.getElementById('record-diagnostics-toggle').click();

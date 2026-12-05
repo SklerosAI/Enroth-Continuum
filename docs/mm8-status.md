@@ -10,8 +10,10 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 resumed development. The feedback prioritizes native MM8 screen composition, the original chest layout with a visible exit,
 the original Adventurer's Inn layout, Arcomage rendering and play, skill-cap help during creation, and stat-bonus
 annotations during creation in all three games. The owner also requests MM8 Fortune's Turn during this repair round.
-These repairs, reward adapters and visual acceptance are in progress. The installed
-candidate remains the playtested build until a verified whole-app replacement is ready.
+The repairs and reward adapters pass focused input and hidden visual checks. Native chest, corpse and bookshelf
+rewards pass fresh-process save continuation with Fortune disabled and enabled, including once-only item and gold
+claims. Full candidate regression and installed acceptance remain open. The installed candidate remains the
+playtested build until a verified whole-app replacement is ready.
 
 The complete replacement
 from MM8 and Atlas source `2a2ba10e8` is installed and accepted for the bounded opening playtest. Native recording-on
@@ -173,7 +175,7 @@ reason for each state change. Split or merge systems only with an explicit denom
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
 | SYS-51 | [Enhanced Minotaur requested package](../docs/mm8-mods-and-custom-characters.md) | A |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
-| SYS-53 | [MM8 Fortune reroll providers](../src/GUI/UI/MM8FortunesTurn.cpp), native chest provenance and versioned receipts. Integrated validation pending | P |
+| SYS-53 | [Fortune providers](../src/GUI/UI/MM8FortunesTurn.cpp), saved native receipts. Input, hidden UI and fresh-process rewards pass. Installed/combined-mod gates remain | P |
 | SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |

@@ -14,6 +14,11 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8Bounty.h"
+#include "Engine/MM8/MM8BountyRules.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/MM8SharedSpells1.h"
 #include "Engine/Evt/MM6ItemEventWrite.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
@@ -31,6 +36,7 @@
 #include "GUI/UI/Houses/MM6House.h"
 #include "GUI/UI/Houses/TownHall.h"
 #include "GUI/UI/MM6FortunesTurn.h"
+#include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/UIPopup.h"
 #include "Library/Random/MersenneTwisterRandomEngine.h"
 #include "Utility/String/Format.h"
@@ -44,12 +50,16 @@ struct ClickedLootReward {
     Item item;
     std::vector<Item> shelfItems;
     std::optional<int> recipient;
+    std::string mm8Receipt = {};
 };
 std::vector<ClickedLootReward> clickedRewards;
 struct PendingEnchant {
     int characterIndex;
     int inventoryIndex;
     Mastery mastery;
+    uint64_t mm8Session = 0;
+    std::string mm8Instance = {};
+    std::optional<MM8ItemRecord> mm8Item = {};
 };
 std::optional<PendingEnchant> pendingEnchant;
 
@@ -136,7 +146,23 @@ void openNextClickedReward();
 
 GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(int actorId) :
     GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(actorId) {
-    _offer = pActors[_actorId].rollRerollLoot();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        _mm8Receipt = mm8::prepareCorpseFortune(actorId);
+        _offer = mm8::fortuneOffer(_mm8Receipt);
+    } else {
+        _offer = pActors[_actorId].rollRerollLoot();
+    }
+    initializeControls();
+}
+
+GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(std::string mm8Receipt) :
+    GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _mm8Receipt(std::move(mm8Receipt)), _actorId(-1) {
+    const auto &receipt = pParty->mm8Fortune.offers.at(_mm8Receipt);
+    _kind = receipt.kind == mm8::FortuneSource::Corpse ? Kind::Monster :
+            receipt.kind == mm8::FortuneSource::PaidService ? Kind::Ore : Kind::Clicked;
+    if (_kind == Kind::Monster)
+        _actorId = Pid::fromPacked(receipt.objectPid).id();
+    _offer = mm8::fortuneOffer(_mm8Receipt);
     initializeControls();
 }
 
@@ -160,6 +186,12 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(std::vector<Item> shelfItems, Item 
 GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(HouseId bountyHall) :
     GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(-1),
     _kind(Kind::Bounty), _bountyHall(bountyHall) {
+    initializeControls();
+}
+
+GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(size_t mm8Board, bool npc) :
+    GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(-1), _kind(Kind::Bounty),
+    _mm8BountyBoard(mm8Board), _mm8BountyNpc(npc), _mm8BountyDeadline(pParty->mm8BountyBoards.at(mm8Board).nextGeneration) {
     initializeControls();
 }
 
@@ -188,11 +220,11 @@ void GUIWindow_MonsterLoot::initializeControls() {
 }
 
 void GUIWindow_MonsterLoot::Update() {
-    if (engine->gameTitle() == GameTitle::MM6)
+    if (engine->gameTitle() != GameTitle::MM7)
         render->EndTextNew(); // MM6's status line and house text lie under the frame, and queued text draws after quads.
     DrawPopupWindow(95, 35, 450, 380);
     if (_kind == Kind::Bounty) {
-        MonsterId monster = pParty->monster_id_for_hunting[_bountyHall];
+        MonsterId monster = _mm8BountyBoard >= 0 ? pParty->mm8BountyBoards.at(_mm8BountyBoard).target : pParty->monster_id_for_hunting[_bountyHall];
         if (monster != MONSTER_INVALID) {
             DrawText(assets->pFontArrus.get(), {125, 58}, colorTable.PaleCanary, "Bounty hunt", frameRect);
             DrawText(assets->pFontArrus.get(), {125, 135}, colorTable.PaleCanary,
@@ -200,7 +232,7 @@ void GUIWindow_MonsterLoot::Update() {
             DrawText(assets->pFontLucida.get(), {125, 181}, colorTable.PaleCanary,
                      fmt::format("Level: {}", pMonsterStats->infos[monster].level), frameRect);
             DrawText(assets->pFontLucida.get(), {125, 214}, colorTable.PaleCanary,
-                     fmt::format("Reward: {} gold", 100 * pMonsterStats->infos[monster].level), frameRect);
+                     fmt::format("Reward: {} gold", (_mm8BountyBoard >= 0 ? mm8::bountyRules().rewardMultiplier : 100) * pMonsterStats->infos[monster].level), frameRect);
         }
     } else if (_offer.item.itemId != ITEM_NULL) {
         const Item &item = _offer.item;
@@ -253,6 +285,11 @@ void GUIWindow_MonsterLoot::Update() {
 }
 
 void GUIWindow_MonsterLoot::reroll() {
+    if (!_mm8Receipt.empty()) {
+        if (mm8::rerollFortuneOffer(_mm8Receipt))
+            _offer = mm8::fortuneOffer(_mm8Receipt);
+        return;
+    }
     switch (_kind) {
         case Kind::Clicked:
         case Kind::Ore:
@@ -262,6 +299,19 @@ void GUIWindow_MonsterLoot::reroll() {
             _offer = pActors[_actorId].rollRerollLoot();
             break;
         case Kind::Bounty:
+            if (_mm8BountyBoard >= 0) {
+                const auto &board = pParty->mm8BountyBoards.at(_mm8BountyBoard);
+                if (!otherLootRerollSwitchedOn() || board.nextGeneration != _mm8BountyDeadline)
+                    break;
+                auto reply = mm8::openBounty(pParty, _mm8BountyBoard, _mm8BountyNpc, true);
+                if (reply.text.empty())
+                    break;
+                if (_mm8BountyNpc)
+                    current_npc_text = std::move(reply.text);
+                else if (auto *hall = dynamic_cast<GUIWindow_TownHall *>(window_SpeakInHouse.get()))
+                    hall->refreshBountyPreview();
+                break;
+            }
             if (engine->gameTitle() == GameTitle::MM6) {
                 if (GUIWindow_MM6House *house = mm6HouseWindow())
                     house->rerollBounty();
@@ -288,6 +338,8 @@ void GUIWindow_MonsterLoot::reroll() {
 ItemEnchantment rollWeaponSpellEnchantment(ItemType itemType, Mastery mastery) {
     if (!isWeapon(itemType) || (mastery != MASTERY_MASTER && mastery != MASTERY_GRANDMASTER))
         return ITEM_ENCHANTMENT_NULL;
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::rollWeaponEnchantment(itemType);
     int totalWeight = 0;
     for (ItemEnchantment enchantment : pItemTable->specialEnchantments.indices()) {
         const auto &data = pItemTable->specialEnchantments[enchantment];
@@ -324,6 +376,15 @@ void rerollMonsterLootPopup() {
 void takeMonsterLootPopup() {
     if (!lootPopup || current_screen_type != SCREEN_MONSTER_LOOT)
         return;
+    if (!lootPopup->mm8ReceiptKey().empty()) {
+        if (!mm8::takeFortuneOffer(lootPopup->mm8ReceiptKey()))
+            return;
+        auto remaining = std::move(clickedRewards);
+        closeMonsterLootPopup();
+        clickedRewards = std::move(remaining);
+        openNextClickedReward();
+        return;
+    }
     int actorId = lootPopup->actorId();
     GUIWindow_MonsterLoot::Kind kind = lootPopup->kind();
     MonsterLootOffer offer = lootPopup->offer();
@@ -356,9 +417,9 @@ void takeMonsterLootPopup() {
 void closeMonsterLootPopup() {
     if (lootPopup && lootPopup->isClickedLoot())
         clickedRewards.clear();
-    if (lootPopup && lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Ore && engine->gameTitle() == GameTitle::MM6) {
+    if (lootPopup && lootPopup->mm8ReceiptKey().empty() && lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Ore && engine->gameTitle() == GameTitle::MM6) {
         mm6::takeFortuneItem(lootPopup->offer().item);
-    } else if (lootPopup && lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Ore) {
+    } else if (lootPopup && lootPopup->mm8ReceiptKey().empty() && lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Ore) {
         if (isSpawnableArtifact(lootPopup->offer().item.itemId))
             pParty->isArtifactGenerated[lootPopup->offer().item.itemId] = true;
         pParty->setHoldingItem(lootPopup->offer().item);
@@ -382,7 +443,9 @@ void openNextClickedReward() {
         return;
     ClickedLootReward reward = clickedRewards.front();
     clickedRewards.erase(clickedRewards.begin());
-    if (reward.shelfItems.empty())
+    if (!reward.mm8Receipt.empty())
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(std::move(reward.mm8Receipt));
+    else if (reward.shelfItems.empty())
         lootPopup = std::make_unique<GUIWindow_MonsterLoot>(reward.level, reward.type, reward.item);
     else
         lootPopup = std::make_unique<GUIWindow_MonsterLoot>(std::move(reward.shelfItems), reward.item, reward.recipient);
@@ -397,6 +460,20 @@ void beginClickedLootCapture() {
 void finishClickedLootCapture() {
     capturingClickedLoot = false;
     openNextClickedReward();
+}
+
+bool clickedLootCaptureActive() {
+    return capturingClickedLoot;
+}
+
+void queueMM8ClickedLoot(const std::string &key) {
+    clickedRewards.push_back({ITEM_TREASURE_LEVEL_INVALID, RANDOM_ITEM_ANY, {}, {}, {}, key});
+}
+
+void openMM8FortuneReceipt(const std::string &key) {
+    const auto found = pParty->mm8Fortune.offers.find(key);
+    if (!lootPopup && found != pParty->mm8Fortune.offers.end() && !found->second.consumed)
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(key);
 }
 
 bool captureClickedRandomLoot(ItemTreasureLevel level, RandomItemType type) {
@@ -539,15 +616,35 @@ void openBountyRerollPopup(HouseId hall) {
         lootPopup = std::make_unique<GUIWindow_MonsterLoot>(hall);
 }
 
+void openMM8BountyRerollPopup(size_t board, bool npc) {
+    if (engine->gameTitle() != GameTitle::MM8 || !fortuneRerollActive() || board >= pParty->mm8BountyBoards.size() ||
+        (current_screen_type != SCREEN_HOUSE && current_screen_type != SCREEN_NPC_DIALOGUE))
+        return;
+    const auto &offer = pParty->mm8BountyBoards[board];
+    if (offer.target != MONSTER_INVALID && !offer.killed && (!npc || !offer.progress) && offer.nextGeneration >= pParty->GetPlayingTime())
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(board, npc);
+}
+
 void openWeaponEnchantRerollPopup(int characterIndex, int inventoryIndex, Mastery mastery) {
     if (fortuneRerollActive() && current_screen_type == SCREEN_GAME)
         lootPopup = std::make_unique<GUIWindow_MonsterLoot>(characterIndex, inventoryIndex, mastery);
 }
 
 void queueWeaponEnchantReroll(int characterIndex, int inventoryIndex, Mastery mastery) {
-    if (!engine || engine->gameTitle() != GameTitle::MM7 || !otherLootRerollSwitchedOn())
+    if (!engine || (engine->gameTitle() != GameTitle::MM7 && engine->gameTitle() != GameTitle::MM8) || !otherLootRerollSwitchedOn())
         return;
-    pendingEnchant = PendingEnchant{characterIndex, inventoryIndex, mastery};
+    PendingEnchant pending{characterIndex, inventoryIndex, mastery};
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto entry = pParty->pCharacters[characterIndex].inventory.entry(inventoryIndex);
+        if (!entry)
+            return;
+        pending.mm8Session = mm8SessionBackingGeneration();
+        pending.mm8Instance = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(characterIndex)).instanceId;
+        pending.mm8Item = captureMM8ItemFields(*entry.get(), mm8::liveItemDefinition(entry->itemId));
+        pending.mm8Item->setRawDword(MM8ItemDword::FLAGS,
+            pending.mm8Item->rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_ENCHANT_ANIMATION_MASK));
+    }
+    pendingEnchant = std::move(pending);
     if (current_screen_type == SCREEN_GAME)
         openPendingWeaponEnchantRerollPopup();
 }
@@ -556,7 +653,18 @@ void openPendingWeaponEnchantRerollPopup() {
     if (!pendingEnchant || current_screen_type != SCREEN_GAME)
         return;
     PendingEnchant pending = *std::exchange(pendingEnchant, std::nullopt);
+    if (pending.characterIndex < 0 || pending.characterIndex >= static_cast<int>(pParty->pCharacters.size()))
+        return;
     InventoryEntry entry = pParty->pCharacters[pending.characterIndex].inventory.entry(pending.inventoryIndex);
+    if (pending.mm8Item) {
+        if (engine->gameTitle() != GameTitle::MM8 || pending.mm8Session != mm8SessionBackingGeneration() || !entry ||
+            pending.mm8Instance != pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(pending.characterIndex)).instanceId)
+            return;
+        auto record = captureMM8ItemFields(*entry.get(), mm8::liveItemDefinition(entry->itemId));
+        record.setRawDword(MM8ItemDword::FLAGS, record.rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_ENCHANT_ANIMATION_MASK));
+        if (record != *pending.mm8Item)
+            return;
+    }
     if (entry && isWeapon(entry->type()) && entry->specialEnchantment != ITEM_ENCHANTMENT_NULL)
         openWeaponEnchantRerollPopup(pending.characterIndex, pending.inventoryIndex, pending.mastery);
 }

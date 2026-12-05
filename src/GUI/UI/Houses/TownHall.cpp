@@ -117,7 +117,9 @@ void GUIWindow_TownHall::houseDialogueOptionSelected(DialogueId option) {
     _currentDialogue = option;
     if (option == DIALOGUE_TOWNHALL_BOUNTY_HUNT) {
         bountyHuntingDialogueOptionClicked();
-        if (engine->gameTitle() != GameTitle::MM8)
+        if (engine->gameTitle() == GameTitle::MM8)
+            openMM8BountyRerollPopup(std::to_underlying(houseId()) - mm8::bountyRules().firstTownHall, false);
+        else
             openBountyRerollPopup(houseId());
     } else if (option == DIALOGUE_TOWNHALL_PAY_FINE) {
         keyboardInputHandler->StartTextInput(TEXT_INPUT_NUMBER, 10, this);
@@ -206,5 +208,10 @@ std::string GUIWindow_TownHall::bountyHuntingText() {
 }
 
 void GUIWindow_TownHall::refreshBountyPreview() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int row = std::to_underlying(houseId()) - mm8::bountyRules().firstTownHall;
+        _bountyHuntText = mm8::openBounty(pParty, row, false).text;
+        return;
+    }
     _bountyHuntMonsterId = pParty->monster_id_for_hunting[houseId()];
 }

@@ -1872,6 +1872,9 @@ void CastSpellInfoHelpers::castSpell() {
                         Character &owner = pParty->pCharacters[pCastSpell->targetCharacterIndex];
                         const mm8::EnchantResult result = mm8::enchantItem(*owner.inventory.entry(pCastSpell->targetInventoryIndex), spell_mastery, spell_level);
                         if (result == mm8::ENCHANT_SUCCEEDED) {
+                            const auto entry = owner.inventory.entry(pCastSpell->targetInventoryIndex);
+                            if (entry && isWeapon(entry->type()) && entry->specialEnchantment != ITEM_ENCHANTMENT_NULL)
+                                queueWeaponEnchantReroll(pCastSpell->targetCharacterIndex, pCastSpell->targetInventoryIndex, spell_mastery);
                             ItemEnchantmentTimer = Duration::fromRealtimeSeconds(2);
                             break;
                         }

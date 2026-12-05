@@ -53,6 +53,10 @@ static ItemEnchantment pickSpecialEnchantment(ItemType type) {
     return candidates.back();
 }
 
+ItemEnchantment rollWeaponEnchantment(ItemType type) {
+    return isWeapon(type) ? pickSpecialEnchantment(type) : ITEM_ENCHANTMENT_NULL;
+}
+
 static void addStandardEnchantment(Item &item, ItemTreasureLevel strengthLevel) {
     item.standardEnchantment = pickStandardEnchantment(item.type());
     const Segment<int> range = pItemTable->standardEnchantmentRangeByTreasureLevel[strengthLevel];

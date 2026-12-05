@@ -15,6 +15,7 @@ set(GUI_UI_SOURCES
         UIChest.cpp
         UIMonsterLoot.cpp
         MM6FortunesTurn.cpp
+        MM8FortunesTurn.cpp
         UICredits.cpp
         UIDialogue.cpp
         UIBranchlessDialogue.cpp
@@ -60,6 +61,7 @@ set(GUI_UI_HEADERS
         MM8ChestLayout.h
         UIMonsterLoot.h
         MM6FortunesTurn.h
+        MM8FortunesTurn.h
         UICredits.h
         UIDialogue.h
         UIBranchlessDialogue.h

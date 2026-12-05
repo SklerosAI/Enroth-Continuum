@@ -1,0 +1,311 @@
+#include "MM8FortunesTurn.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <utility>
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtContext.h"
+#include "Engine/Evt/EvtInstruction.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8Currency.h"
+#include "Engine/Party.h"
+#include "Engine/Random/Random.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "GUI/UI/UIMonsterLoot.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
+
+namespace mm8 {
+namespace {
+std::string currentMap() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID)
+        throw Exception("MM8 Fortune needs a current native map");
+    return ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+}
+
+std::string eventPrefix(const EvtContext &context) {
+    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+    return fmt::format("{}:event:{}:{}:{}:{}:", currentMap(), generation, std::to_underlying(context.source), context.objectPid.packed(), context.eventId);
+}
+
+MM8ItemRecord snapshot(const Item &item) {
+    return item.itemId == ITEM_NULL ? captureMM8DefaultNullItem(item) : captureMM8ItemFields(item, liveItemDefinition(item.itemId));
+}
+
+Item restore(const MM8ItemRecord &record) {
+    Item result;
+    const auto id = static_cast<ItemId>(record.rawDword(MM8ItemDword::NUMBER));
+    if (id == ITEM_NULL)
+        applyMM8WorldItem(record, MM8InventoryContext({}), &result);
+    else
+        applyMM8ItemFields(record, liveItemDefinition(id), &result);
+    return result;
+}
+
+Item shelfItem(int id) {
+    Item result;
+    if (id) {
+        // Native Add(PlayerItemInHands) owns this initial identified state; viewing the preview adds no flags.
+        setItemIdIntoNull(&result, static_cast<ItemId>(id), std::to_underlying(ITEM_IDENTIFIED));
+        result.postGenerate(ITEM_SOURCE_SCRIPT);
+    }
+    return result;
+}
+
+bool randomRewardEnabled() {
+    return engine && engine->gameTitle() == GameTitle::MM8 && otherLootRerollSwitchedOn();
+}
+
+FortuneOffer eventOffer(const EvtContext &context, int instruction, FortuneSource kind) {
+    FortuneOffer result;
+    result.kind = kind;
+    result.mapName = currentMap();
+    result.objectPid = context.objectPid.packed();
+    result.event = context.eventId;
+    result.instruction = instruction;
+    return result;
+}
+
+void queueReceipt(const std::string &key) {
+    if (clickedLootCaptureActive())
+        queueMM8ClickedLoot(key);
+    else
+        openMM8FortuneReceipt(key);
+}
+} // namespace
+
+Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type) {
+    const auto artifacts = pParty->mm8GeneratedArtifacts;
+    MM_AT_SCOPE_EXIT(pParty->mm8GeneratedArtifacts = artifacts);
+    Item result;
+    pItemTable->generateItem(level, type, &result);
+    return result;
+}
+
+MonsterLootOffer rollCorpseFortune(const Actor &actor) {
+    MonsterLootOffer offer;
+    offer.gold = grng->randomDice(actor.monsterInfo.goldDiceRolls, actor.monsterInfo.goldDiceSides);
+    // Keep ordinary MM8 LootActor's draw order even when this source has no eligible item level.
+    if (grng->random(100) < actor.monsterInfo.treasureDropChance && actor.monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID)
+        offer.item = rollFortuneItem(actor.monsterInfo.treasureLevel, actor.monsterInfo.treasureType);
+    return offer;
+}
+
+std::string corpseFortuneKey(int actor) {
+    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+    return fmt::format("{}:corpse:{}:{}", currentMap(), generation, actor);
+}
+
+bool corpseFortuneConsumed(int actor) {
+    if (pParty->mm8Fortune.offers.empty() || engine->_currentLoadedMapId == MAP_INVALID)
+        return false;
+    const auto found = pParty->mm8Fortune.offers.find(corpseFortuneKey(actor));
+    return found != pParty->mm8Fortune.offers.end() && found->second.consumed;
+}
+
+bool resumeCorpseFortune(int actor) {
+    if (pParty->mm8Fortune.offers.empty() || engine->_currentLoadedMapId == MAP_INVALID)
+        return false;
+    const auto key = corpseFortuneKey(actor);
+    const auto found = pParty->mm8Fortune.offers.find(key);
+    if (found == pParty->mm8Fortune.offers.end())
+        return false;
+    if (!found->second.consumed) {
+        if (fortunesTurnSwitchedOn())
+            openMM8FortuneReceipt(key);
+        else
+            engine->_statusBar->setEvent("Enable Fortune's Turn monster loot to claim this pending reward.");
+    }
+    return true;
+}
+
+std::string prepareCorpseFortune(int actor) {
+    const auto key = corpseFortuneKey(actor);
+    if (pParty->mm8Fortune.offers.contains(key))
+        return key;
+    FortuneOffer receipt;
+    receipt.kind = FortuneSource::Corpse;
+    receipt.mapName = currentMap();
+    receipt.objectPid = Pid::actor(actor).packed();
+    receipt.treasureLevel = std::to_underlying(pActors.at(actor).monsterInfo.treasureLevel);
+    receipt.itemType = std::to_underlying(pActors.at(actor).monsterInfo.treasureType);
+    const auto offer = rollCorpseFortune(pActors.at(actor));
+    receipt.currentOffer = snapshot(offer.item);
+    receipt.gold = currencyBits(offer.gold);
+    pParty->mm8Fortune.offers.emplace(key, std::move(receipt));
+    return key;
+}
+
+MonsterLootOffer fortuneOffer(const std::string &key) {
+    const auto &receipt = pParty->mm8Fortune.offers.at(key);
+    return {currencyStorage(receipt.gold), restore(receipt.currentOffer)};
+}
+
+bool rerollFortuneOffer(const std::string &key) {
+    auto found = pParty->mm8Fortune.offers.find(key);
+    if (found == pParty->mm8Fortune.offers.end() || found->second.consumed)
+        return false;
+    auto &receipt = found->second;
+    if (receipt.kind == FortuneSource::Corpse ? !fortunesTurnSwitchedOn() : !otherLootRerollSwitchedOn())
+        return false;
+    MonsterLootOffer next;
+    if (receipt.kind == FortuneSource::Corpse) {
+        const auto pid = Pid::fromPacked(receipt.objectPid);
+        if (pid.type() != OBJECT_Actor || pid.id() >= pActors.size() || corpseFortuneKey(pid.id()) != key || pActors[pid.id()].aiState != Dead)
+            return false;
+        next = rollCorpseFortune(pActors[pid.id()]);
+    } else if (receipt.kind == FortuneSource::Bookshelf) {
+        if (receipt.bookshelfChoices.empty())
+            return false;
+        next.item = shelfItem(grng->randomSample(receipt.bookshelfChoices));
+    } else {
+        next.item = rollFortuneItem(static_cast<ItemTreasureLevel>(receipt.treasureLevel), static_cast<RandomItemType>(receipt.itemType));
+    }
+    const auto record = snapshot(next.item);
+    receipt.currentOffer = record;
+    receipt.gold = currencyBits(next.gold);
+    return true;
+}
+
+bool takeFortuneOffer(const std::string &key) {
+    auto found = pParty->mm8Fortune.offers.find(key);
+    if (found == pParty->mm8Fortune.offers.end() || found->second.consumed)
+        return false;
+    const auto &receipt = found->second;
+    const Item item = restore(receipt.currentOffer);
+    if (item.itemId != ITEM_NULL && pParty->pPickedItem.itemId != ITEM_NULL) {
+        engine->_statusBar->setEvent("Put away the held item before taking this reward.");
+        return false;
+    }
+    const int id = std::to_underlying(item.itemId);
+    if (id >= 500 && id <= 542 && pParty->mm8GeneratedArtifacts[id - 500]) {
+        engine->_statusBar->setEvent("This artifact has already been claimed. Reroll this reward.");
+        return false;
+    }
+    int actor = -1;
+    if (receipt.kind == FortuneSource::Corpse) {
+        const auto pid = Pid::fromPacked(receipt.objectPid);
+        if (pid.type() != OBJECT_Actor || pid.id() >= pActors.size() || corpseFortuneKey(pid.id()) != key || pActors[pid.id()].aiState != Dead)
+            return false;
+        actor = pid.id();
+    }
+    // Prepare fallible text and native item projection before publishing the once-only receipt or any payment.
+    FoundGold gold;
+    if (receipt.gold)
+        gold = pParty->foundGold(receipt.gold, GOLD_RECEIVE_SHARE);
+    found->second.consumed = true;
+    if (receipt.gold)
+        pParty->SetGold(addCurrency(currencyBits(pParty->uNumGold), currencyWord(gold.gold - gold.hirelingShare)), true);
+
+    if (id >= 500 && id <= 542)
+        pParty->mm8GeneratedArtifacts[id - 500] = true;
+    if (actor >= 0)
+        pActors[actor].Remove();
+    // setHoldingItem publishes its plain item copy before cursor presentation. The source and gold are already
+    // committed, so a later presentation callback cannot permit a second Take of an already delivered reward.
+    if (item.itemId != ITEM_NULL)
+        pParty->setHoldingItem(item);
+    if (!gold.status.empty())
+        engine->_statusBar->setEvent(std::move(gold.status));
+    return true;
+}
+
+bool resumeFortuneEvent(const EvtContext &context) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || pParty->mm8Fortune.offers.empty() || context.duringMapLoad ||
+        (current_screen_type != SCREEN_GAME && current_screen_type != SCREEN_HOUSE && current_screen_type != SCREEN_NPC_DIALOGUE))
+        return false;
+    const auto prefix = eventPrefix(context);
+    bool handled = false;
+    for (const auto &[key, receipt] : pParty->mm8Fortune.offers) {
+        if (!key.starts_with(prefix))
+            continue;
+        // Consumed transactions return to the native prerequisites. Refill or an authored MapVar reset may
+        // legitimately make a source available again; only a pending, already side-effected offer bypasses them.
+        if (!receipt.consumed) {
+            handled = true;
+            if (randomRewardEnabled())
+                queueReceipt(key);
+            else
+                engine->_statusBar->setEvent("Enable Fortune's Turn other loot to claim this pending reward.");
+        }
+    }
+    return handled;
+}
+
+bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction &ir, bool paidService) {
+    if (!randomRewardEnabled() || (!clickedLootCaptureActive() && !paidService) || ir.data.give_item_descr.item_id != ITEM_NULL)
+        return false;
+    const auto level = ir.data.give_item_descr.treasure_level;
+    if (!isRandomTreasureLevel(level))
+        return false;
+    const auto prefix = eventPrefix(context) + std::to_string(ir.step) + ":";
+    uint32_t transaction = 0;
+    for (const auto &[key, receipt] : pParty->mm8Fortune.offers)
+        if (key.starts_with(prefix))
+            transaction = std::max(transaction, receipt.transaction + 1);
+    const auto key = prefix + std::to_string(transaction);
+    auto receipt = eventOffer(context, ir.step, paidService ? FortuneSource::PaidService : FortuneSource::ClickedRandom);
+    receipt.transaction = transaction;
+    receipt.treasureLevel = std::to_underlying(level);
+    receipt.itemType = std::to_underlying(ir.data.give_item_descr.treasure_type);
+    receipt.currentOffer = snapshot(rollFortuneItem(level, ir.data.give_item_descr.treasure_type));
+    pParty->mm8Fortune.offers.emplace(key, std::move(receipt));
+    queueReceipt(key);
+    return true;
+}
+
+bool captureFortuneBookshelf(const EvtContext &context, int instruction, std::span<const ItemId> choices) {
+    if (!randomRewardEnabled() || !clickedLootCaptureActive() || choices.empty())
+        return false;
+    const auto prefix = eventPrefix(context) + std::to_string(instruction) + ":";
+    uint32_t transaction = 0;
+    for (const auto &[key, receipt] : pParty->mm8Fortune.offers)
+        if (key.starts_with(prefix))
+            transaction = std::max(transaction, receipt.transaction + 1);
+    const auto key = prefix + std::to_string(transaction);
+    auto receipt = eventOffer(context, instruction, FortuneSource::Bookshelf);
+    receipt.transaction = transaction;
+    for (ItemId item : choices)
+        receipt.bookshelfChoices.push_back(std::to_underlying(item));
+    receipt.currentOffer = snapshot(shelfItem(grng->randomSample(receipt.bookshelfChoices)));
+    pParty->mm8Fortune.offers.emplace(key, std::move(receipt));
+    queueReceipt(key);
+    return true;
+}
+
+bool isNativeOreFortuneReward(const EvtContext &context, std::span<const EvtInstruction> instructions, const EvtInstruction &reward) {
+    if (!randomRewardEnabled() || (current_screen_type != SCREEN_HOUSE && current_screen_type != SCREEN_NPC_DIALOGUE) ||
+        context.source != EVT_SOURCE_GLOBAL || context.eventId < 594 || context.eventId > 596 ||
+        reward.opcode != EVENT_GiveItem || reward.data.give_item_descr.item_id != ITEM_NULL)
+        return false;
+    const int branch = (reward.step - 9) / 4;
+    if (reward.step < 9 || reward.step > 29 || reward.step != 9 + 4 * branch ||
+        std::to_underlying(reward.data.give_item_descr.treasure_level) != 6 - branch ||
+        std::to_underlying(reward.data.give_item_descr.treasure_type) != context.eventId - 574)
+        return false;
+    for (int i = 0; i < 6; ++i) {
+        const auto compare = std::ranges::find(instructions, i, &EvtInstruction::step);
+        const auto subtract = std::ranges::find(instructions, 8 + 4 * i, &EvtInstruction::step);
+        const auto grant = std::ranges::find(instructions, 9 + 4 * i, &EvtInstruction::step);
+        if (compare == instructions.end() || compare->opcode != EVENT_Compare ||
+            compare->data.variable_descr.type != VAR_PlayerItemInHands || compare->data.variable_descr.value != 691 - i ||
+            subtract == instructions.end() || grant == instructions.end() || subtract->opcode != EVENT_Subtract ||
+            subtract->data.variable_descr.type != VAR_PlayerItemInHands || subtract->data.variable_descr.value != 691 - i ||
+            grant->opcode != EVENT_GiveItem || grant->data.give_item_descr.item_id != ITEM_NULL ||
+            std::to_underlying(grant->data.give_item_descr.treasure_level) != 6 - i ||
+            std::to_underlying(grant->data.give_item_descr.treasure_type) != context.eventId - 574)
+            return false;
+    }
+    return true;
+}
+} // namespace mm8

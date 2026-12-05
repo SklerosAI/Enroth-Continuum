@@ -65,6 +65,7 @@
 #include "GUI/UI/MM6FortunesTurn.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIMonsterLoot.h"
+#include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -3924,6 +3925,8 @@ void StatusBarItemFound(int64_t num_gold_found, std::string_view item_unidentifi
 
 //----- (00426A5A) --------------------------------------------------------
 void Actor::LootActor() {
+    if (engine->gameTitle() == GameTitle::MM8 && mm8::resumeCorpseFortune(id))
+        return;
     if (canRerollLoot()) {
         openMonsterLootPopup(id);
         return;
@@ -4049,6 +4052,8 @@ MonsterLootOffer Actor::rollRerollLoot() {
         return offer;
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6::rollCorpseFortune(*this);
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::rollCorpseFortune(*this);
 
     MersenneTwisterRandomEngine seeded;
     seeded.seed(grng->random(INT_MAX) + 1);
@@ -4080,6 +4085,10 @@ MonsterLootOffer Actor::rollRerollLoot() {
 }
 
 void Actor::takeRerollLoot(const MonsterLootOffer &offer) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        mm8::takeFortuneOffer(mm8::corpseFortuneKey(id));
+        return;
+    }
     if (aiState != Dead || ActorHasItem() || carriedItemId != ITEM_NULL)
         return;
     pParty->placeHeldItemInInventoryOrDrop();

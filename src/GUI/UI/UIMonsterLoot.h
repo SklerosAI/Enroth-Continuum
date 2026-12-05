@@ -3,6 +3,7 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include "Engine/Objects/Actor.h"
@@ -12,10 +13,12 @@ class GUIWindow_MonsterLoot : public GUIWindow {
  public:
     enum class Kind { Monster, Clicked, Ore, Bounty, Enchantment };
     explicit GUIWindow_MonsterLoot(int actorId);
+    explicit GUIWindow_MonsterLoot(std::string mm8Receipt);
     GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItemType type, Item firstItem);
     GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItemType type, Item firstItem, Kind kind);
     GUIWindow_MonsterLoot(std::vector<Item> shelfItems, Item firstItem, std::optional<int> recipient);
     explicit GUIWindow_MonsterLoot(HouseId bountyHall);
+    GUIWindow_MonsterLoot(size_t mm8Board, bool npc);
     GUIWindow_MonsterLoot(int characterIndex, int inventoryIndex, Mastery mastery);
     void Update() override;
     void reroll();
@@ -23,12 +26,14 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     bool isClickedLoot() const { return _kind == Kind::Clicked; }
     Kind kind() const { return _kind; }
     const MonsterLootOffer &offer() const { return _offer; }
+    const std::string &mm8ReceiptKey() const { return _mm8Receipt; }
     bool timerWasPaused() const { return _timerWasPaused; }
     ScreenType previousScreen() const { return _previousScreen; }
     std::optional<int> bookshelfRecipient() const { return _bookshelfRecipient; }
 
  private:
     void initializeControls();
+    std::string _mm8Receipt;
     int _actorId;
     ItemTreasureLevel _treasureLevel = ITEM_TREASURE_LEVEL_INVALID;
     RandomItemType _treasureType = RANDOM_ITEM_ANY;
@@ -37,6 +42,9 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     ScreenType _previousScreen = SCREEN_GAME;
     Kind _kind = Kind::Monster;
     HouseId _bountyHall = HOUSE_INVALID;
+    int _mm8BountyBoard = -1;
+    bool _mm8BountyNpc = false;
+    Time _mm8BountyDeadline;
     int _characterIndex = -1;
     int _inventoryIndex = -1;
     Mastery _mastery = MASTERY_NONE;
@@ -54,6 +62,9 @@ bool monsterLootPopupOpen();
 // Scope random script rewards to a direct click on a decoration or face.
 void beginClickedLootCapture();
 void finishClickedLootCapture();
+bool clickedLootCaptureActive();
+void queueMM8ClickedLoot(const std::string &key);
+void openMM8FortuneReceipt(const std::string &key);
 bool captureClickedRandomLoot(ItemTreasureLevel level, RandomItemType type);
 /**
  * Capture an authored bookshelf choice, retaining duplicate and empty outcomes as separate random edges.
@@ -77,6 +88,7 @@ void updateFortunesTurnToggles();
 bool fortuneRerollActive();
 void openOreRerollPopup(ItemTreasureLevel level, RandomItemType type);
 void openBountyRerollPopup(HouseId hall);
+void openMM8BountyRerollPopup(size_t board, bool npc);
 void openWeaponEnchantRerollPopup(int characterIndex, int inventoryIndex, Mastery mastery);
 void queueWeaponEnchantReroll(int characterIndex, int inventoryIndex, Mastery mastery);
 void openPendingWeaponEnchantRerollPopup();

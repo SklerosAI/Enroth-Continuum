@@ -17,7 +17,7 @@ struct BountyReply {
 };
 
 /** Validate and prepare every candidate reply before RNG or fixed-size service/reward publication. */
-BountyReply openBounty(Party *party, size_t board, bool npc);
+BountyReply openBounty(Party *party, size_t board, bool npc, bool reroll = false);
 /** Feedback follows committed service state, so repeated queued clicks cannot duplicate a reward. */
 void showBountyFeedback(BountyReply *reply);
 

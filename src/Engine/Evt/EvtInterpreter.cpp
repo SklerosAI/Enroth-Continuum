@@ -86,6 +86,7 @@
 #include "GUI/UI/UITransition.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIMonsterLoot.h"
+#include "GUI/UI/MM8FortunesTurn.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -1127,6 +1128,9 @@ EvtTransition EvtInterpreter::execute(int startStep) {
     if (!_context.eventId || !_events.size())
         return EVT_TRANSITION_NONE;
 
+    if (startStep == 0 && engine->gameTitle() == GameTitle::MM8 && mm8::resumeFortuneEvent(_context))
+        return EVT_TRANSITION_NONE;
+
     // Castle Harmondale's golem reload event omits the animation quest-bit gate. Without it, merely assembling the
     // golem changes the dormant map actor and dismisses the hired golem before Thomas Grey animates it.
     if (isOriginalCastleGolemEvent(_context, _events) &&
@@ -2072,6 +2076,9 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                                    ir.data.give_item_descr.item_id, activeMemberIndex());
                 break;
             }
+            if (engine->gameTitle() == GameTitle::MM8 &&
+                mm8::captureFortuneRandomReward(_context, ir, mm8::isNativeOreFortuneReward(_context, _events, ir)))
+                break;
             if (isOriginalOreSmithReward(_context, _events, ir) && fortuneRerollActive() &&
                 (current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_NPC_DIALOGUE)) {
                 openOreRerollPopup(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type);
@@ -2504,8 +2511,7 @@ bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {
 }
 
 std::optional<EvtFlow> EvtInterpreter::captureBookshelfReward(const EvtInstruction &ir) {
-    if ((engine->gameTitle() != GameTitle::MM6 && engine->gameTitle() != GameTitle::MM7) ||
-        _context.source != EVT_SOURCE_MAP || _who == CHOOSE_PARTY || !otherLootRerollSwitchedOn())
+    if (_context.source != EVT_SOURCE_MAP || _who == CHOOSE_PARTY || !otherLootRerollSwitchedOn())
         return std::nullopt;
 
     const auto &random = ir.data.random_goto_descr;
@@ -2556,9 +2562,9 @@ std::optional<EvtFlow> EvtInterpreter::captureBookshelfReward(const EvtInstructi
             return std::nullopt;
 
     // Keep every authored edge, including duplicates and empty results. The common tail owns shelf exhaustion.
-    const bool captured = engine->gameTitle() == GameTitle::MM6
-        ? captureClickedBookshelfLoot(choices, [this] { return activeMemberIndex(); })
-        : captureClickedBookshelfLoot(choices);
+    const bool captured = engine->gameTitle() == GameTitle::MM8 ? mm8::captureFortuneBookshelf(_context, ir.step, choices) :
+        engine->gameTitle() == GameTitle::MM6 ? captureClickedBookshelfLoot(choices, [this] { return activeMemberIndex(); }) :
+        captureClickedBookshelfLoot(choices);
     if (!captured)
         return std::nullopt;
     return *common == -1 ? EvtFlow{EVT_FLOW_STOP} : EvtFlow{EVT_FLOW_JUMP, *common};

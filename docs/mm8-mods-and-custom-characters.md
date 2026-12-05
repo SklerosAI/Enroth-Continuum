@@ -523,6 +523,16 @@ The authored Arcomage championship reward chest is excluded, preserving its sepa
 | Reward trades/services | Bind MM8's actual equivalents of the existing reward-exchange hooks. Consume payment once and preserve the service's native item pool. |
 | Weapon Enchant Item | Reroll only a successful eligible random weapon enchantment. Spend the original cast's mana and recovery once. |
 
+The MM8 source adapters use separate exact launch flags (`ENROTH_MM8_MONSTER_LOOT_REROLL` and the chest-only
+`ENROTH_MM8_CHEST_REROLL`) and independent MM8 monster/other-loot session checkboxes. Non-chest previews reuse the
+shared popup with native MM8 gameplay draws, item records and artifact availability. Corpse and clicked-source
+receipts include the native map respawn generation; pending transactions reopen without repeating native costs or
+event effects. Consumed world transactions return to the native prerequisites so an authored reset can admit a
+new reward. Ore trades use MM8's own complete payment/reward signatures. Bounties retain the current period and
+native NPC versus town-hall pools; killed, claimed and NPC-progress refusals cannot reroll. Successful weapon
+Enchant Item uses MM8's native weighted pool without repeating the cast's mana or recovery. Native by-ID shelf
+books retain their authored identified initialization; viewing a preview changes no item flags.
+
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.
 MM7-specific diagnostic setup, such as its one-time dragon corpse, is not a portable MM8 world event.

@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "Engine/Objects/CharacterEnums.h"
+#include "Engine/Objects/ItemEnums.h"
 #include "Engine/Spells/SpellEnums.h"
 
 class Character;
@@ -61,5 +62,7 @@ bool hasteIgnoresWeakness(const Character &character);
  * @return                              How the cast ends.
  */
 EnchantResult enchantItem(Item &item, Mastery mastery, int spellLevel);
+/** Successful weapon-enchantment rerolls use the exact native 0..1 special-enchantment pool and weighted draw. */
+ItemEnchantment rollWeaponEnchantment(ItemType type);
 
 } // namespace mm8

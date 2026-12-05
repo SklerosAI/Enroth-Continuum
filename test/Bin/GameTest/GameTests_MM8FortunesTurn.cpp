@@ -1,0 +1,587 @@
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "BookshelfForTest.h"
+#include "MM8BountyTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Engine.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/MM8/MM8Bounty.h"
+#include "Engine/MM8/MM8BountyRules.h"
+#include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8FortuneState.h"
+#include "Engine/Mods/PrivateMods.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/MM8SharedSpells1.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/MM8FortunesTurn.h"
+#include "GUI/UI/UIMonsterLoot.h"
+#include "Utility/Math/TrigLut.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+
+namespace {
+class FortuneLaunch {
+ public:
+    FortuneLaunch() {
+        if (const char *old = std::getenv("ENROTH_MM8_MONSTER_LOOT_REROLL"))
+            _old = old;
+        ::setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", "1", 1);
+    }
+    ~FortuneLaunch() {
+        closeMonsterLootPopup();
+        if (_old)
+            ::setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", _old->c_str(), 1);
+        else
+            ::unsetenv("ENROTH_MM8_MONSTER_LOOT_REROLL");
+    }
+ private:
+    std::optional<std::string> _old;
+};
+
+void createFortuneHero(EngineController &game, Class clazz = CLASS_MM8_KNIGHT) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != clazz; ++face) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F);
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(true);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
+}
+
+GUIWindow_MonsterLoot *popup() {
+    for (GUIWindow *window : lWindowList)
+        if (auto *result = dynamic_cast<GUIWindow_MonsterLoot *>(window))
+            return result;
+    return nullptr;
+}
+
+int makeCorpse(EngineController &game) {
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *actor = game.spawnMonster(pParty->pos + forward * 400, static_cast<MonsterId>(4), SPAWN_DUMMY);
+    actor->hp = 1;
+    actor->monsterInfo.goldDiceRolls = 2;
+    actor->monsterInfo.goldDiceSides = 6;
+    actor->monsterInfo.treasureDropChance = 100;
+    actor->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_6;
+    actor->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    return actor->id;
+}
+
+void killAndClick(EngineController &game, int actor) {
+    for (int frame = 0; frame < 300 && !pActors[actor].IsNotAlive(); ++frame) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    for (int frame = 0; frame < 100 && pActors[actor].aiState != Dead; ++frame)
+        game.tick();
+    ASSERT_EQ(pActors[actor].aiState, Dead);
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+}
+
+void clickEvent(EngineController &game, int event) {
+    // Explicit interpreter transaction fixture: source identity is declared; popup controls are ordinary input.
+    game.runGameRoutine([&] {
+        beginClickedLootCapture();
+        runEvent(EvtContext(EVT_SOURCE_MAP, event, Pid::face(0)));
+        finishClickedLootCapture();
+    });
+    game.tick();
+}
+
+void installRandomEvent(int event, ItemId fixed = ITEM_NULL) {
+    EvtInstruction gate;
+    gate.opcode = EVENT_Compare;
+    gate.data.variable_descr = {static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + 1), 1};
+    gate.target_step = 4;
+    engine->_localEventMap.add(event, gate);
+    EvtInstruction effect;
+    effect.step = 1;
+    effect.opcode = EVENT_Add;
+    effect.data.variable_descr = {VAR_MapPersistentVariable_0, 1};
+    engine->_localEventMap.add(event, effect);
+    EvtInstruction reward;
+    reward.step = 2;
+    reward.opcode = EVENT_GiveItem;
+    reward.data.give_item_descr = {ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, fixed};
+    engine->_localEventMap.add(event, reward);
+    effect.step = 3;
+    effect.data.variable_descr.type = static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + 1);
+    engine->_localEventMap.add(event, effect);
+    EvtInstruction exit;
+    exit.step = 4;
+    exit.opcode = EVENT_Exit;
+    engine->_localEventMap.add(event, exit);
+}
+
+} // namespace
+
+GAME_TEST(MM8FortunesTurn, HudSwitchesAreIndependentAndNeverChangeTheLaunchCapability) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    game.tick();
+    EXPECT_TRUE(fortunesTurnSwitchedOn());
+    EXPECT_TRUE(otherLootRerollSwitchedOn());
+    game.pressGuiButton("MonsterLoot_InGameToggle");
+    game.tick();
+    EXPECT_FALSE(fortunesTurnSwitchedOn());
+    EXPECT_TRUE(otherLootRerollSwitchedOn());
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    EXPECT_FALSE(otherLootRerollSwitchedOn());
+    EXPECT_TRUE(mm8::mods::monsterLootRerollEnabled(GameTitle::MM8));
+    game.pressGuiButton("MonsterLoot_InGameToggle");
+    game.tick();
+    EXPECT_TRUE(fortunesTurnSwitchedOn());
+    EXPECT_FALSE(otherLootRerollSwitchedOn());
+}
+
+GAME_TEST(MM8FortunesTurn, CorpseInputRetainsPreviewRefusesOccupiedCursorAndPaysOnlyTheAcceptedResultOnce) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const int actor = makeCorpse(game);
+    const auto artifacts = pParty->mm8GeneratedArtifacts;
+    const auto gold = pParty->uNumGold;
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
+    ASSERT_NE(popup(), nullptr);
+    const std::string key = popup()->mm8ReceiptKey();
+    ASSERT_FALSE(key.empty());
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, artifacts);
+    EXPECT_EQ(pParty->uNumGold, gold);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_FALSE(popup()->offer().item.IsIdentified());
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, artifacts);
+    const auto accepted = pParty->mm8Fortune.offers.at(key);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->mm8Fortune.offers.at(key), accepted);
+    EXPECT_EQ(pParty->uNumGold, gold);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(true);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    EXPECT_EQ(pParty->mm8Fortune.offers.at(key), accepted);
+    game.runGameRoutine([] {
+        Item held;
+        mm8::setItemIdIntoNull(&held, static_cast<ItemId>(180)); // MM8 Amber, one native inventory cell.
+        pParty->setHoldingItem(held);
+        for (Character &hero : pParty->pCharacters)
+            for (int i = 0; i < 140 && mm8::addItemById(&hero.inventory, static_cast<ItemId>(180)); ++i) {}
+    });
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_TRUE(monsterLootPopupOpen());
+    EXPECT_FALSE(pParty->mm8Fortune.offers.at(key).consumed);
+    EXPECT_EQ(pParty->uNumGold, gold);
+    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(180));
+    game.runGameRoutine([] { pParty->pPickedItem.Reset(); });
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
+    EXPECT_EQ(mm8::currencyBits(pParty->uNumGold), mm8::currencyBits(gold) + accepted.gold);
+    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(accepted.currentOffer.rawDword(MM8ItemDword::NUMBER)));
+    EXPECT_EQ(pActors[actor].aiState, Removed);
+}
+
+GAME_TEST(MM8FortunesTurn, ClickedRandomEffectsExecuteOnceThroughRerollCancelCodecRoundTripAndToggle) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    installRandomEvent(900);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    ASSERT_NE(popup(), nullptr);
+    const std::string key = popup()->mm8ReceiptKey();
+    EXPECT_EQ(engine->_persistentVariables.mapVars[0], 1);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[1], 1);
+    for (int i = 0; i < 4; ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+    }
+    const auto pending = pParty->mm8Fortune;
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    const Blob encoded = mm8::encodeFortuneState(pending);
+    pParty->mm8Fortune = {};
+    mm8::decodeFortuneState(encoded, &pParty->mm8Fortune);
+    EXPECT_EQ(pParty->mm8Fortune, pending);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->mm8Fortune, pending);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    ASSERT_TRUE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->mm8Fortune, pending);
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(engine->_persistentVariables.mapVars[0], 1);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[1], 1);
+    pParty->pPickedItem.Reset();
+    engine->_persistentVariables.mapVars[1] = 0; // Explicit reset for the separate fixed-reward control.
+    installRandomEvent(901, static_cast<ItemId>(180));
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 901));
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(180)); // Fixed rewards retain the native route.
+}
+
+GAME_TEST(MM8FortunesTurn, NativeD09BookshelfUsesEveryAuthoredEdgeWithoutRepeatingItsExhaustion) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    ASSERT_EQ(engine->_persistentVariables.mapVars[52], 0);
+    {
+        bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Native outer branch, first book, exhaustion tail.
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        ASSERT_TRUE(random.consumed());
+    }
+    ASSERT_NE(popup(), nullptr);
+    const std::string key = popup()->mm8ReceiptKey();
+    const auto source = pParty->mm8Fortune.offers.at(key);
+    ASSERT_EQ(source.kind, mm8::FortuneSource::Bookshelf);
+    ASSERT_EQ(source.bookshelfChoices.size(), 6u);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[52], 1);
+    for (int edge = 0; edge < 6; ++edge) {
+        bookshelf_test::ScopedBookshelfRng random({edge});
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+        EXPECT_TRUE(random.consumed());
+        EXPECT_EQ(popup()->offer().item.itemId, static_cast<ItemId>(source.bookshelfChoices[edge]));
+        EXPECT_EQ(engine->_persistentVariables.mapVars[52], 1);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    game.pressAndReleaseButton(BUTTON_LEFT); // Same shelf reopens its retained sixth (empty) result.
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    EXPECT_EQ(popup()->offer().item.itemId, ITEM_NULL);
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[52], 1);
+    engine->_persistentVariables.mapVars[52] = 0; // Declared native availability reset, without deleting old receipts.
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    {
+        bookshelf_test::ScopedBookshelfRng random({3, 1, 0});
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        EXPECT_TRUE(random.consumed());
+    }
+    ASSERT_NE(popup(), nullptr);
+    EXPECT_NE(popup()->mm8ReceiptKey(), key);
+    const auto &reset = pParty->mm8Fortune.offers.at(popup()->mm8ReceiptKey());
+    EXPECT_EQ(reset.transaction, 1u);
+    EXPECT_TRUE(popup()->offer().item.IsIdentified()); // Native by-ID book grants are already identified.
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[52], 1);
+}
+
+GAME_TEST(MM8FortunesTurn, NativeBountyPopupKeepsThePeriodAndRejectsKilledOrClaimedTargets) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    bounty_test::enterProvider(game);
+    bounty_test::request(game);
+    ASSERT_NE(popup(), nullptr);
+    ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Bounty);
+    const auto deadline = pParty->mm8BountyBoards[0].nextGeneration;
+    const auto gold = pParty->uNumGold;
+    for (int i = 0; i < 10; ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+        const int target = std::to_underlying(pParty->mm8BountyBoards[0].target);
+        EXPECT_GE(target, 1);
+        EXPECT_LE(target, mm8::bountyRules().npcMonsterCount);
+        EXPECT_FALSE(target >= mm8::bountyRules().npcExcludedFirst && target <= mm8::bountyRules().npcExcludedLast);
+        EXPECT_EQ(pParty->mm8BountyBoards[0].nextGeneration, deadline);
+        EXPECT_EQ(pParty->uNumGold, gold);
+    }
+    pParty->mm8BountyBoards[0].progress = 1; // Native NPC refusal, including a board previously offered by a town hall.
+    const auto refused = pParty->mm8BountyBoards[0];
+    const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_EQ(pParty->mm8BountyBoards[0].target, refused.target);
+    EXPECT_EQ(pParty->mm8BountyBoards[0].progress, refused.progress);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+    pParty->mm8BountyBoards[0].progress = 0;
+    pParty->mm8BountyBoards[0].killed = true;
+    const auto killed = pParty->mm8BountyBoards[0].target;
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_EQ(pParty->mm8BountyBoards[0].target, killed);
+    EXPECT_EQ(pParty->uNumGold, gold);
+    pParty->mm8BountyBoards[0].target = MONSTER_INVALID;
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_EQ(pParty->mm8BountyBoards[0].target, MONSTER_INVALID);
+    EXPECT_EQ(pParty->uNumGold, gold);
+}
+
+GAME_TEST(MM8FortunesTurn, NativeOreTradeSignaturesKeepPaymentOnceWhileEachNewPaidTradeGetsItsOwnReceipt) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    bounty_test::enterProvider(game); // Real house surface; the original exchange program is an explicit backend fixture.
+    const EvtProgram native = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
+    for (int event : {594, 595, 596}) {
+        const auto &instructions = native.function(event);
+        for (int step : {9, 13, 17, 21, 25, 29})
+            EXPECT_TRUE(mm8::isNativeOreFortuneReward(EvtContext(EVT_SOURCE_GLOBAL, event), instructions, native.instruction(event, step)));
+        auto changed = instructions;
+        const auto cost = std::ranges::find(changed, 8, &EvtInstruction::step);
+        ASSERT_NE(cost, changed.end());
+        cost->data.variable_descr.value = 686; // The wrong native payment must not acquire Fortune authority.
+        EXPECT_FALSE(mm8::isNativeOreFortuneReward(EvtContext(EVT_SOURCE_GLOBAL, event), changed, native.instruction(event, 9)));
+    }
+    game.runGameRoutine([] {
+        Item ore;
+        mm8::setItemIdIntoNull(&ore, static_cast<ItemId>(691));
+        pParty->setHoldingItem(ore);
+        runEvent(EvtContext(EVT_SOURCE_GLOBAL, 594));
+    });
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    const std::string first = popup()->mm8ReceiptKey();
+    ASSERT_EQ(pParty->mm8Fortune.offers.at(first).kind, mm8::FortuneSource::PaidService);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    const auto pending = pParty->mm8Fortune.offers.at(first);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 594)); }); // No ore remains; reopen must not charge again.
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    EXPECT_EQ(pParty->mm8Fortune.offers.at(first), pending);
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(first).consumed);
+    game.runGameRoutine([] {
+        Item ore;
+        mm8::setItemIdIntoNull(&ore, static_cast<ItemId>(691));
+        pParty->setHoldingItem(ore);
+        runEvent(EvtContext(EVT_SOURCE_GLOBAL, 594));
+    });
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    const std::string second = popup()->mm8ReceiptKey();
+    EXPECT_NE(second, first);
+    EXPECT_EQ(pParty->mm8Fortune.offers.at(second).transaction, 1u);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(first).consumed);
+}
+
+GAME_TEST(MM8FortunesTurn, SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolAndSpendCastManaAndRecoveryOnce) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game, CLASS_MM8_NECROMANCER));
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    auto &caster = pParty->pCharacters[0];
+    ASSERT_GE(caster.maxSkillMastery(SKILL_WATER), MASTERY_MASTER);
+    caster.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_MASTER));
+    caster.setSpellKnown(SPELL_WATER_ENCHANT_ITEM);
+    caster.mana = 100;
+    caster.timeToRecovery = 0_ticks;
+    caster.inventory.clear();
+    Item weapon;
+    for (int id = 1; id <= 151; ++id) {
+        Item candidate;
+        mm8::setItemIdIntoNull(&candidate, static_cast<ItemId>(id));
+        if (isWeapon(candidate.type()) && candidate.GetValue() >= 250) {
+            weapon = candidate;
+            break;
+        }
+    }
+    ASSERT_NE(weapon.itemId, ITEM_NULL);
+    const Item &enchanted = *caster.inventory.add(Pointi(0, 0), weapon);
+    game.castSpell(0, SPELL_WATER_ENCHANT_ITEM);
+    game.pressAndReleaseButton(BUTTON_LEFT, {22, 48});
+    for (int frame = 0; frame < 100 && !monsterLootPopupOpen(); ++frame)
+        game.tick();
+    ASSERT_NE(popup(), nullptr);
+    ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Enchantment);
+    ASSERT_LT(caster.mana, 100);
+    const int paidMana = caster.mana;
+    const auto paidRecovery = caster.timeToRecovery;
+    for (int i = 0; i < 12; ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+        ASSERT_NE(enchanted.specialEnchantment, ITEM_ENCHANTMENT_NULL);
+        const auto &native = pItemTable->specialEnchantments[enchanted.specialEnchantment];
+        EXPECT_LE(native.enchantmentLevel, 1);
+        EXPECT_GT(native.chanceByItemType[enchanted.type()], 0);
+        EXPECT_EQ(caster.mana, paidMana);
+        EXPECT_EQ(caster.timeToRecovery, paidRecovery);
+        EXPECT_EQ(enchanted.itemId, weapon.itemId);
+        EXPECT_EQ(enchanted.flags & ITEM_IDENTIFIED, weapon.flags & ITEM_IDENTIFIED);
+    }
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_EQ(caster.mana, paidMana);
+    EXPECT_FALSE(monsterLootPopupOpen());
+}
+
+GAME_TEST(MM8FortunesTurn, DISABLED_CapturePendingOffersAndBothHudSwitches) {
+    FortuneLaunch launch;
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    const char *stem = std::getenv("MM8_FORTUNE_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const auto capture = [&](const char *name) {
+        const std::string path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        const auto frame = drawOffscreenGameFrame(game, true);
+        ASSERT_EQ(frame.size(), Sizei(640, 480));
+        writeOffscreenCapture(path.c_str(), frame);
+    };
+    ASSERT_NO_FATAL_FAILURE(capture("hud-on"));
+    const int actor = makeCorpse(game);
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
+    ASSERT_NE(popup(), nullptr);
+    ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Monster);
+    ASSERT_NO_FATAL_FAILURE(capture("corpse-preview"));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    installRandomEvent(900);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    ASSERT_NE(popup(), nullptr);
+    ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Clicked);
+    ASSERT_NO_FATAL_FAILURE(capture("random-preview"));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("MonsterLoot_InGameToggle");
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_FALSE(fortunesTurnSwitchedOn());
+    ASSERT_FALSE(otherLootRerollSwitchedOn());
+    ASSERT_NO_FATAL_FAILURE(capture("hud-off"));
+}
+
+GAME_TEST(MM8FortunesTurn, PreviewUsesTheNativeGameplayEndpointAndDoesNotPublishArtifactOrItemOwnership) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const int actor = makeCorpse(game);
+    const auto originalArtifacts = pParty->mm8GeneratedArtifacts;
+    auto *random = application->component<EngineRandomComponent>();
+    const auto before = random->captureGameplayState();
+    MonsterLootOffer native;
+    native.gold = grng->randomDice(pActors[actor].monsterInfo.goldDiceRolls, pActors[actor].monsterInfo.goldDiceSides);
+    if (grng->random(100) < pActors[actor].monsterInfo.treasureDropChance)
+        pItemTable->generateItem(pActors[actor].monsterInfo.treasureLevel, pActors[actor].monsterInfo.treasureType, &native.item);
+    const auto expected = random->captureGameplayState();
+    random->restoreGameplayState(before);
+    pParty->mm8GeneratedArtifacts = originalArtifacts;
+    const auto preview = mm8::rollCorpseFortune(pActors[actor]);
+    EXPECT_EQ(preview.gold, native.gold);
+    EXPECT_EQ(preview.item.mm8RawRecord, native.item.mm8RawRecord);
+    EXPECT_EQ(random->captureGameplayState(), expected);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, originalArtifacts);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_TRUE(pParty->mm8Fortune.offers.empty());
+}
+
+GAME_TEST(MM8FortunesTurn, TwoPendingPreviewsCannotClaimTheSameNativeArtifact) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    installRandomEvent(900);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    ASSERT_NE(popup(), nullptr);
+    const std::string first = popup()->mm8ReceiptKey();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    engine->_persistentVariables.mapVars[1] = 0; // Independent declared source with its own native availability gate.
+    installRandomEvent(902);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 902));
+    ASSERT_NE(popup(), nullptr);
+    const std::string second = popup()->mm8ReceiptKey();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    Item artifact;
+    mm8::setItemIdIntoNull(&artifact, static_cast<ItemId>(500));
+    artifact.postGenerate(ITEM_SOURCE_SCRIPT);
+    const auto record = captureMM8ItemFields(artifact, mm8::liveItemDefinition(artifact.itemId));
+    pParty->mm8Fortune.offers.at(first).currentOffer = record;
+    pParty->mm8Fortune.offers.at(second).currentOffer = record; // Declared coincident native previews; no owner has collected it.
+    ASSERT_FALSE(pParty->mm8GeneratedArtifacts[0]);
+    openMM8FortuneReceipt(first);
+    game.tick();
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_TRUE(pParty->mm8GeneratedArtifacts[0]);
+    ASSERT_TRUE(pParty->mm8Fortune.offers.at(first).consumed);
+    pParty->pPickedItem.Reset();
+    openMM8FortuneReceipt(second);
+    game.tick();
+    const auto gold = pParty->uNumGold;
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_TRUE(monsterLootPopupOpen());
+    EXPECT_FALSE(pParty->mm8Fortune.offers.at(second).consumed);
+    EXPECT_EQ(pParty->uNumGold, gold);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    EXPECT_NE(popup()->offer().item.itemId, static_cast<ItemId>(500));
+}

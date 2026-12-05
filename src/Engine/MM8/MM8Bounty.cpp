@@ -24,7 +24,7 @@
 
 namespace mm8 {
 
-BountyReply openBounty(Party *party, size_t board, bool npc) {
+BountyReply openBounty(Party *party, size_t board, bool npc, bool reroll) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || !party || party != pParty ||
         party->pCharacters.gameTitle() != GameTitle::MM8 || party->pCharacters.empty() || party->pCharacters.size() > 5 ||
         board >= party->mm8BountyBoards.size() || (npc && board != 0) || !engine->_mm8SessionResources)
@@ -53,8 +53,11 @@ BountyReply openBounty(Party *party, size_t board, bool npc) {
         throw Exception("MM8 retained bounty target is outside its native bank");
     const bool expired = staged.nextGeneration < party->GetPlayingTime();
     BountyReply result;
-    if (expired) {
-        staged.nextGeneration = nextBountyMonth(party->GetPlayingTime());
+    if (reroll && (expired || staged.killed || staged.target == MONSTER_INVALID || (npc && staged.progress)))
+        return result;
+    if (expired || reroll) {
+        if (expired)
+            staged.nextGeneration = nextBountyMonth(party->GetPlayingTime());
         staged.killed = false;
         // Build every possible text first. No allocating operation follows the first gameplay draw.
         std::vector<std::string> replies(count + 1);

@@ -153,6 +153,7 @@ GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
     createProtagonistThroughCreationScreen(game);
     game.moveMouse(0, 0);
     auto quads = tapes.hudQuads();
+    test.startTaping();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);

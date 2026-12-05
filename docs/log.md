@@ -510,3 +510,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   bundle provenance plus unchanged protected owner state after an external snapshot. Native installed UI/save acceptance remains open.
 - 2026-12-04: Installed MM8 creation, opening world, inventory and quest-book checks exposed blank pause-menu buttons
   and mismatched shared hit regions. Reopened the first-playtest gate for repair before owner handoff.
+- 2026-12-04: Repaired MM8 native pause-menu assets, placement and input regions; 3,511 enabled regression cases,
+  scoped quality and three inspected hidden frames pass. Retriggered whole-app delivery before owner play.

@@ -136,10 +136,10 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is ARMED.
-  The bounded source gates pass at `b3a104ebb`. Whole-app replacement `07e73459b` passes mechanical verification;
-  installed checks found blank pause-menu buttons and mismatched hit regions. Repair and reverify that blocker,
-  then pause
+- **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is TRIGGERED.
+  Repaired source `12af9fe2e` passes regression, quality and hidden native menu checks. The earlier installed
+  candidate exposed blank pause-menu buttons and mismatched hit regions. Rebuild the whole app from the repair,
+  verify installed native input/save continuation, then pause
   for the owner's 10–15 minute ordinary New Game playtest. The owner creates
   the character and chooses opening quests/recruitment freely. Review feedback and continue normal development.
 

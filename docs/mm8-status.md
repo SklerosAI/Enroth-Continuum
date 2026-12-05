@@ -6,16 +6,14 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = ARMED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
-stop feature development, rebuild and reinstall the whole Enroth Continuum app, then pause for the owner's first
-MM8 playtest. Source candidate `b3a104ebb` passes the bounded source gates. The complete app is rebuilt and replaced
-at delivery source `07e73459b`; bundle and protected-state verification pass. Native installed UI/save acceptance
-found a blocking pause menu: all six large buttons are blank and their shared hit regions do not match MM8 art.
-The flag returns to ARMED for that repair. No further feature batch is selected.
+**MM8_FIRST_PLAYTEST_STOP = TRIGGERED**. Source candidate `12af9fe2e` passes the bounded source gates after
+repairing the pause menu found during installed acceptance. Stop feature development, rebuild and reinstall the
+whole app, then verify the repaired native input/save path and pause for the owner's first playtest. The prior
+`07e73459b` replacement passes mechanical checks but failed pause-menu presentation; it is not the handoff build.
 
-The source repair uses MM8's localized up/down/hover button images at their native positions, draws the background
-at the full-canvas origin and removes the MM7-only session-mods button from MM8. Renewed focused input, hidden
-rendering, regression and installed acceptance are pending.
+The repair uses MM8's localized up/down/hover button images at native positions, draws its full-canvas background
+at the origin and omits the MM7-only session-mods button. Visible-coordinate input, three reviewed hidden frames,
+full regular regression and scoped quality checks pass. Renewed installed acceptance remains pending.
 
 The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and
 starts at the native beginning, following opening quests and recruitment in whatever order they choose. Combat,
@@ -33,7 +31,7 @@ not a prerequisite.
 | Pre-install gate | Current evidence and remaining work |
 | --- | --- |
 | Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
-| Accepted current candidate | Pass at `b3a104ebb`. Full regular regression, scoped quality and nine fresh-process checks pass. |
+| Accepted current candidate | Pass at `12af9fe2e`. Full regular regression, scoped quality and native pause-menu checks pass. Prior timer/opening fresh-process proofs retain unchanged owner code. |
 | Ordinary persistent launch | Source arguments, profile-path and launcher checks pass. Staged and installed verification follows under the required delivery actions. |
 
 [Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the
@@ -220,12 +218,12 @@ MM8 retains all 24 bytes of the existing native MapExtra tail in separate indoor
 opaque prefix and four low-word firing markers. Default-on `fix_map_timers` uses MM8-specific native scheduling,
 ordered registration and callback-safe publication. The persistent date bank remains a separate owner.
 
-Frozen source `b3a104ebb` passes 2,017 units, 652 regular MM8 cases and 841 regular MM7 controls. The 42 expected
-conditional MM7 skips are declared separately. Scoped style checks cover 42 changed files and clang-tidy22 covers
-35 changed C++ files. The accepted MM6/MM7 shipping source passes its separate full and enabled-option checks.
+Frozen source `12af9fe2e` passes 2,017 units, 653 regular MM8 cases and 841 regular MM7 controls. The 42 expected
+conditional MM7 skips are declared separately. Scoped style checks cover 43 changed files and clang-tidy22 covers
+36 changed C++ files. The accepted MM6/MM7 shipping source passes its separate full and enabled-option checks.
 
 The native timer owner, ordinary opening journey and regional continuation each pass writer, continuation and
-verification processes. Timer-tail and placement values are declared transaction fixtures. Opening acquisition
+verification processes at `b3a104ebb`; the later menu repair leaves their timer/persistence owner code unchanged. Timer-tail and placement values are declared transaction fixtures. Opening acquisition
 and regional services use their separate input journeys, with the opening baseline preserved unchanged.
 The normal-start chest and seven native service/rest frames pass hidden rendering and visual review. Fresh
 creation captures retain the ordinary 09:00 publication boundary. Component fixtures that need a later greeting

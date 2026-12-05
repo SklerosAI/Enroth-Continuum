@@ -117,3 +117,12 @@ bool chestRerollEnabled(GameTitle title, const char *flag);
 bool chestRerollEnabled(GameTitle title);
 
 }  // namespace mm6::mods
+
+namespace mm8::mods {
+/** Exact MM8-only Fortune's Turn launch capability; session checkboxes remain independent. */
+bool monsterLootRerollEnabled(GameTitle title, const char *flag);
+bool monsterLootRerollEnabled(GameTitle title);
+/** Fortune's Turn or the explicit MM8 chest-only compatibility switch. */
+bool chestRerollEnabled(GameTitle title, const char *flag);
+bool chestRerollEnabled(GameTitle title);
+} // namespace mm8::mods

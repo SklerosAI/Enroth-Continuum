@@ -434,6 +434,8 @@ bool captureClickedBookshelfLoot(std::span<const ItemId> choices, std::function<
 bool fortunesTurnSwitchedOn() {
     if (engine && engine->gameTitle() == GameTitle::MM6)
         return mm6::fortunesTurnOn();
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        return mm8::mods::monsterLootRerollEnabled(engine->gameTitle()) && engine->config->gameplay.MM8MonsterLootRerollInGame.value();
     return engine && mm7::mods::monsterLootRerollEnabled(engine->gameTitle()) &&
            engine->config->gameplay.MonsterLootRerollInGame.value();
 }
@@ -443,19 +445,21 @@ bool otherLootRerollSwitchedOn() {
         return false;
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6::mods::monsterLootRerollEnabled(engine->gameTitle()) && engine->config->gameplay.MM6OtherLootRerollInGame.value();
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::mods::monsterLootRerollEnabled(engine->gameTitle()) && engine->config->gameplay.MM8OtherLootRerollInGame.value();
     return mm7::mods::monsterLootRerollEnabled(engine->gameTitle()) && engine->config->gameplay.OtherLootRerollInGame.value();
 }
 
 void updateFortunesTurnToggles() {
     const GameTitle title = engine->gameTitle();
-    if (title != GameTitle::MM6 && title != GameTitle::MM7)
-        return;
-    const bool monsters = title == GameTitle::MM6 ? mm6::mods::monsterLootRerollEnabled(title) : mm7::mods::monsterLootRerollEnabled(title);
-    const bool others = title == GameTitle::MM6 ? mm6::mods::chestRerollEnabled(title) : mm7::mods::chestRerollEnabled(title);
+    const bool monsters = title == GameTitle::MM6 ? mm6::mods::monsterLootRerollEnabled(title) :
+        title == GameTitle::MM8 ? mm8::mods::monsterLootRerollEnabled(title) : mm7::mods::monsterLootRerollEnabled(title);
+    const bool others = title == GameTitle::MM6 ? mm6::mods::chestRerollEnabled(title) :
+        title == GameTitle::MM8 ? mm8::mods::chestRerollEnabled(title) : mm7::mods::chestRerollEnabled(title);
     const bool monsterState = title == GameTitle::MM6 ? engine->config->gameplay.MM6MonsterLootRerollInGame.value() :
-                                                      engine->config->gameplay.MonsterLootRerollInGame.value();
+        title == GameTitle::MM8 ? engine->config->gameplay.MM8MonsterLootRerollInGame.value() : engine->config->gameplay.MonsterLootRerollInGame.value();
     const bool otherState = title == GameTitle::MM6 ? engine->config->gameplay.MM6OtherLootRerollInGame.value() :
-                                                    engine->config->gameplay.OtherLootRerollInGame.value();
+        title == GameTitle::MM8 ? engine->config->gameplay.MM8OtherLootRerollInGame.value() : engine->config->gameplay.OtherLootRerollInGame.value();
     struct Row {
         const char *id;
         const char *tooltip;
@@ -464,6 +468,8 @@ void updateFortunesTurnToggles() {
     };
     const char *otherTooltip = title == GameTitle::MM7 ?
         "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties, ore trades and weapon enchantments. Monster loot unchanged." :
+        title == GameTitle::MM8 ?
+        "Fortune's Turn: reroll chests, native random rewards, bookshelves, bounties and successful weapon enchantments. Monster loot unchanged." :
         "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
     const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle",
         "Fortune's Turn: reroll monster corpse loot. Does not change chest or other loot rerolls.", monsters, monsterState},

@@ -1652,6 +1652,11 @@ void Game::processQueuedMessages() {
                         engine->config->gameplay.MM6MonsterLootRerollInGame.toggle();
                     if (uMessageParam == 1 && mm6::mods::chestRerollEnabled(engine->gameTitle()))
                         engine->config->gameplay.MM6OtherLootRerollInGame.toggle();
+                } else if (engine->gameTitle() == GameTitle::MM8) {
+                    if (uMessageParam == 0 && mm8::mods::monsterLootRerollEnabled(engine->gameTitle()))
+                        engine->config->gameplay.MM8MonsterLootRerollInGame.toggle();
+                    if (uMessageParam == 1 && mm8::mods::chestRerollEnabled(engine->gameTitle()))
+                        engine->config->gameplay.MM8OtherLootRerollInGame.toggle();
                 }
                 continue;
             case UIMSG_InventoryLeftClick:

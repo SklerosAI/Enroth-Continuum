@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -181,4 +182,21 @@ UNIT_TEST(MM7PrivatePortraits, LoadingAndFallback) {
     EXPECT_EQ(portraits.get(2, PORTRAIT_DEAD, CONDITION_DEAD), nullptr);
     EXPECT_EQ(portraits.get(3, PORTRAIT_NORMAL, CONDITION_GOOD), nullptr);
     EXPECT_EQ(portraits.get(-1, PORTRAIT_NORMAL, CONDITION_GOOD), nullptr);
+}
+
+UNIT_TEST(MM8PrivateMods, FortuneCapabilitiesRequireExactTitleAndSeparateFlags) {
+    for (const char *flag : std::array<const char *, 7>{nullptr, "", "0", "true", "01", " 1", "1 "}) {
+        EXPECT_FALSE(mm8::mods::monsterLootRerollEnabled(GameTitle::MM8, flag));
+        EXPECT_FALSE(mm8::mods::chestRerollEnabled(GameTitle::MM8, flag));
+    }
+    EXPECT_TRUE(mm8::mods::monsterLootRerollEnabled(GameTitle::MM8, "1"));
+    EXPECT_TRUE(mm8::mods::chestRerollEnabled(GameTitle::MM8, "1"));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
+        EXPECT_FALSE(mm8::mods::monsterLootRerollEnabled(title, "1"));
+        EXPECT_FALSE(mm8::mods::chestRerollEnabled(title, "1"));
+    }
+    EXPECT_FALSE(mm6::mods::monsterLootRerollEnabled(GameTitle::MM8, "1"));
+    EXPECT_FALSE(mm7::mods::monsterLootRerollEnabled(GameTitle::MM8, "1"));
+    EXPECT_FALSE(mm6::mods::chestRerollEnabled(GameTitle::MM8, "1"));
+    EXPECT_FALSE(mm7::mods::chestRerollEnabled(GameTitle::MM8, "1"));
 }

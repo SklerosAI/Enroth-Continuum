@@ -186,6 +186,12 @@ class GameConfig : public Config {
         Bool MM6OtherLootRerollInGame = {this, "mm6_other_loot_reroll_in_game", true,
             "In-game checkbox for MM6 chest and other non-monster Fortune's Turn rerolls."};
 
+        Bool MM8MonsterLootRerollInGame = {this, "mm8_monster_loot_reroll_in_game", true,
+            "In-game monster loot checkbox for the opt-in MM8 Fortune's Turn reroll mod."};
+
+        Bool MM8OtherLootRerollInGame = {this, "mm8_other_loot_reroll_in_game", true,
+            "In-game checkbox for MM8 chest and other non-monster Fortune's Turn rerolls."};
+
         Int Gravity = {this, "gravity", 5,
             "Gravity strength, the higher the more gravity, 0 disables gravity completely."};
 

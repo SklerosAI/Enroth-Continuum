@@ -258,3 +258,18 @@ bool chestRerollEnabled(GameTitle title) {
 }
 
 }  // namespace mm6::mods
+
+namespace mm8::mods {
+bool monsterLootRerollEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+bool monsterLootRerollEnabled(GameTitle title) {
+    return monsterLootRerollEnabled(title, std::getenv("ENROTH_MM8_MONSTER_LOOT_REROLL"));
+}
+bool chestRerollEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+bool chestRerollEnabled(GameTitle title) {
+    return chestRerollEnabled(title, std::getenv("ENROTH_MM8_CHEST_REROLL")) || monsterLootRerollEnabled(title);
+}
+} // namespace mm8::mods

@@ -31,6 +31,7 @@
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIMonsterLoot.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -316,6 +317,7 @@ void drawMM8Hud() {
     }
     engine->_statusBar->draw();
     drawPartyPanel();
+    updateFortunesTurnToggles();
 }
 
 void drawMM8FoodAndGold() {

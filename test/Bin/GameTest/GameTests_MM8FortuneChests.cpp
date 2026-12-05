@@ -140,7 +140,7 @@ GAME_TEST(MM8FortuneChests, SessionModsShowsEffectiveTitleOwnedSwitchesAndReturn
     game.tick(2);
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
+    game.tick(2);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }
 

@@ -36,6 +36,7 @@
 
 extern std::array<ArcomagePlayer, 2> am_Players;
 extern int current_player_num;
+extern int current_card_slot_index;
 extern int max_tower_height;
 
 static void createArcomageHero(EngineController &game) {
@@ -141,6 +142,23 @@ static void openFirstArcomageMatch(EngineController &game) {
     ASSERT_EQ(current_player_num, 0);
 }
 
+static void clickArcomageCard(EngineController &game, int slot, PlatformMouseButton button = BUTTON_LEFT) {
+    ASSERT_TRUE(pArcomageGame->_gameInProgress);
+    ASSERT_EQ(current_player_num, 0);
+    ASSERT_GE(slot, 0);
+    ASSERT_LT(slot, 10);
+    ASSERT_NE(am_Players[0].cards_at_hand[slot], -1);
+    const int count = std::ranges::count_if(am_Players[0].cards_at_hand, [](int card) { return card != -1; });
+    const int spacing = (render->GetRenderDimensions().w - 96 * count) / (count + 1);
+    const Pointi point = Pointi(spacing + slot * (96 + spacing) + 48, 327 + 64) + am_Players[0].card_shift[slot];
+    // Unlike ordinary GUI buttons, Arcomage plays the slot selected by the preceding hover frame.
+    // Button events do not synthesize pointer motion, so reproduce both parts of the player's gesture.
+    game.moveMouse(point);
+    game.tick();
+    ASSERT_EQ(current_card_slot_index, slot);
+    game.pressAndReleaseButton(button, point);
+}
+
 GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
     createArcomageHero(game);
     openFirstArcomageMatch(game);
@@ -159,7 +177,8 @@ GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
     std::ranges::copy(hand, am_Players[0].cards_at_hand);
     const int quarry = am_Players[0].quarry_level;
     auto turns = tapes.custom([] { return current_player_num; });
-    game.pressAndReleaseButton(BUTTON_LEFT, {48, 391});
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, 0));
     game.tick(7); // The card effect runs at animation stage 15, before the AI's turn.
     EXPECT_EQ(am_Players[0].quarry_level, quarry + 1);
     game.tick(100);
@@ -171,12 +190,13 @@ GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {
         ++discardSlot;
     ASSERT_LT(discardSlot, 6);
     const int discard = am_Players[0].cards_at_hand[discardSlot];
-    game.pressAndReleaseButton(BUTTON_RIGHT, {9 + discardSlot * 105 + 48, 391});
+    ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, discardSlot, BUTTON_RIGHT));
     game.tick(100);
     EXPECT_TRUE(pArcomageGame->_gameInProgress);
     EXPECT_EQ(current_player_num, 0);
     EXPECT_EQ(turns, tape(0, 1, 0, 1, 0));
     EXPECT_NE(am_Players[0].cards_at_hand[discardSlot], discard);
+    test.stopTaping();
     if (const char *path = std::getenv("ENROTH_MM8_ARCOMAGE_CAPTURE")) {
         ASSERT_TRUE(isOffscreenCapturePath(path));
         ASSERT_FALSE(std::filesystem::exists(path));
@@ -206,7 +226,7 @@ GAME_TEST(MM8Arcomage, NativeWallExchangeSwapsInsteadOfAddingNinetyEight) {
     am_Players[1].wall_height = 30;
     am_Players[0].resource_bricks = 30;
     am_Players[0].cards_at_hand[0] = 91; // Native wall-exchange card, selected through ordinary input.
-    game.pressAndReleaseButton(BUTTON_LEFT, {48, 391});
+    ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, 0));
     game.tick(7);
     EXPECT_EQ(am_Players[0].wall_height, 30);
     EXPECT_EQ(am_Players[1].wall_height, 10);
@@ -229,7 +249,7 @@ GAME_TEST(MM8Arcomage, NativeLightningShardUsesStrictTowerVersusEnemyWallConditi
         am_Players[1].wall_height = 30;
         am_Players[0].resource_gems = 30;
         am_Players[0].cards_at_hand[0] = 95; // Declared native conditional-card hand fixture; actual play input follows.
-        game.pressAndReleaseButton(BUTTON_LEFT, {48, 391});
+        ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, 0));
         game.tick(7); // Observe its effect before the AI can play a response.
         EXPECT_EQ(am_Players[1].tower_height, tower > 30 ? 32 : 40);
         EXPECT_EQ(am_Players[1].wall_height, tower > 30 ? 30 : 22);

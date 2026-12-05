@@ -1584,10 +1584,11 @@ static void drawMinotaurPaperdoll(Character *player) {
 }
 
 //----- (0043CC7C) --------------------------------------------------------
-void CharacterUI_DrawPaperdoll(Character *player) {
+void CharacterUI_DrawPaperdoll(Character *player, std::optional<bool> mm8RingsOverride) {
     if (engine->gameTitle() == GameTitle::MM8) {
+        const bool rings = mm8RingsOverride.value_or(bRingsShownInCharScreen);
         equipmentHitMap.clear();
-        if (const auto *registered = prepareMM8AppearancePaperdoll(*player, bRingsShownInCharScreen)) {
+        if (const auto *registered = prepareMM8AppearancePaperdoll(*player, rings)) {
             if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))
                 for (GUIButton *button : record->vButtons)
                     if (button->msg == UIMSG_ChangeDetaliz)
@@ -1610,7 +1611,7 @@ void CharacterUI_DrawPaperdoll(Character *player) {
             return;
         }
         const bool unavailable = !mm8PaperdollFaces().at(player->uCurrentFace).suppliedBody;
-        const auto layers = makeMM8PaperdollLayers(*player, bRingsShownInCharScreen);
+        const auto layers = makeMM8PaperdollLayers(*player, rings);
         render->SetUIClipRect(mm8PaperdollViewport);
         // Inventory casting can outlive the last character record and its global button pointer.
         if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))

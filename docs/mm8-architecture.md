@@ -227,8 +227,9 @@ Rehiring restores the same character, not a fresh template. Inn inspection keeps
 Item transfers involving characters outside the active party remain separate work.
 
 Event, dialogue and Inn actions share `MM8RosterActions`. The Inn lists receipt-enabled inactive native records
-1 through 49 in pages of eight, and protects the first occupied slot from dismissal. Its row and confirmation
-messages carry a generation token so a queued click cannot acquire another character after paging or reopening.
+1 through 49 in eight-card views that scroll one two-character row at a time, and protects the first occupied slot
+from dismissal. Its row and confirmation messages carry a generation token so a queued click cannot acquire another
+character after scrolling or reopening.
 Membership publication remaps recovery, selection history, selected character, runtime party-buff casters, delayed
 reactions, portrait effects and queued casts before publishing the new occupied order. Canceled pending scrolls
 return to the party cursor. Retained offers open a read-only record through Inspect or a card double click. Stats,
@@ -1004,9 +1005,17 @@ female voice through either arrow and restore the earlier voice through Default 
 
 Creation fits the registered bare pose and free arms into its full-height body panel, using the declared creation
 background and first portrait frame. Its drawing clip extends through the complete figure canvas, while inventory
-picking retains the shorter native viewport. Inn cards and selected previews use the retained registered bust.
+picking retains the shorter native viewport. Inn cards use the retained registered bust. Its selected preview draws
+the equipped paperdoll from a read-only character copy, independent of the last inspection's jewelry tab.
 Native Inn resource names are one-based even though stored face IDs are zero-based, matching the original face
 increment at `MM8-Rel.exe` `0x4CAC8B..0x4CAC99`.
+
+The native Inn roster panel starts at `(0,23)`. Its 63-by-73 portraits occupy two columns at x32 and x97, with
+75-pixel row spacing from y46. Native animated selection frames surround the selected card. The equipped figure
+uses the character-screen viewport on the right, with Hire and Exit at their native lower anchors. The abbreviated
+summary starts at `(192,47)`, pairs combat and resource fields in two columns and places biography text beneath it.
+Inspect, dismissal and configured-recruit admission remain bounded extensions below the summary, using the same
+stable roster identities as the native actions.
 
 Saved-world admission validates both rendered equipment views for every retained registered body, including inactive
 roster members. The selected live catalog and native item meanings must match. Save checks run before capture or

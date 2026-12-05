@@ -39,6 +39,7 @@
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/MM8Spellbook.h"
+#include "GUI/UI/Houses/MM8InnLayout.h"
 #include "Utility/Math/TrigLut.h"
 
 static void createHero(EngineController &game) {
@@ -157,6 +158,15 @@ static void recruitFixture(int roster) {
 
 static bool innButton(std::string_view id) {
     return std::ranges::any_of(window_SpeakInHouse->vButtons, [id](const GUIButton *button) { return button->id == id; });
+}
+
+static GUIButton *findInnButton(std::string_view id) {
+    const auto found = std::ranges::find(window_SpeakInHouse->vButtons, id, &GUIButton::id);
+    if (found == window_SpeakInHouse->vButtons.end()) {
+        ADD_FAILURE() << id;
+        return nullptr;
+    }
+    return *found;
 }
 
 static unsigned innAction(std::string_view id) {
@@ -604,6 +614,111 @@ GAME_TEST(MM8OffscreenFrame, DISABLED_InnCapture) {
     ASSERT_FALSE(window->grabsMouse());
 }
 
+GAME_TEST(MM8OffscreenFrame, DISABLED_InnRosterRowsCapture) {
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *directory = std::getenv("MM8_INN_CAPTURE_DIR");
+    ASSERT_NE(directory, nullptr);
+    createHero(game);
+    // Explicit availability fixture for native scrolling and confirmation screens, not a claimed acquisition route.
+    for (int roster = 1; roster <= 12; ++roster)
+        pParty->_questBits.set(static_cast<QuestBit>(400 + roster));
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    const auto capture = [&](const char *name) {
+        const auto path = fmt::format("{}/{}.png", directory, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    capture("native-first-row");
+    game.pressGuiButton("MM8Inn_Next");
+    game.tick();
+    capture("native-scrolled-row");
+    game.pressGuiButton("MM8Inn_Offer2");
+    game.tick();
+    capture("native-selected-recruit");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    capture("native-dismiss-confirmation");
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+}
+
+GAME_TEST(MM8Inn, NativeRosterGeometryAndRowScrollingUseTheDisplayedRecruit) {
+    createHero(game);
+    // Availability fixture supplies more than one visible native roster panel.
+    for (int roster = 1; roster <= 12; ++roster)
+        pParty->_questBits.set(static_cast<QuestBit>(400 + roster));
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    for (int i = 0; i < 8; ++i) {
+        const auto *button = findInnButton(fmt::format("MM8Inn_Offer{}", i + 1));
+        ASSERT_NE(button, nullptr);
+        EXPECT_EQ(button->rect, Recti(32 + 65 * (i % 2), 46 + 75 * (i / 2), 63, 73));
+        EXPECT_EQ(button->label, pParty->pCharacters.rosterAt(i + 1).name);
+    }
+    EXPECT_EQ(findInnButton("MM8Inn_Next")->rect.topLeft(), Pointi(8, 324));
+    EXPECT_EQ(findInnButton("MM8Inn_Hire")->rect.topLeft(), Pointi(520, 380));
+    EXPECT_EQ(findInnButton("MM8Inn_Exit")->rect.topLeft(), Pointi(520, 450));
+    const auto occupied = rosterIds();
+    const int selected = pParty->activeCharacterIndex();
+    game.pressAndReleaseButton(BUTTON_LEFT, {16, 332}); // Native down arrow, rather than a synthetic dialogue call.
+    game.tick();
+    EXPECT_EQ(findInnButton("MM8Inn_Offer1")->label, pParty->pCharacters.rosterAt(3).name);
+    EXPECT_EQ(findInnButton("MM8Inn_Previous")->rect.topLeft(), Pointi(8, 45));
+    game.pressAndReleaseButton(BUTTON_LEFT, {110, 70}); // Second card now refers to stable roster record four.
+    game.tick();
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 4}));
+    EXPECT_EQ(selected, 0);
+    EXPECT_EQ(occupied, std::vector<size_t>({0}));
+}
+
+GAME_TEST(MM8Inn, NativeSummaryUsesTheRetainedRecruitWithoutChangingActiveSelection) {
+    createHero(game);
+    pParty->_questBits.set(static_cast<QuestBit>(401));
+    Character &member = pParty->pCharacters.rosterAt(1);
+    member.health = 17;
+    member.mana = 11;
+    member.uSkillPoints = 9;
+    member.mm8Biography = "Retained recruit biography.";
+    const auto items = inventorySignature(member.inventory);
+    const auto occupied = rosterIds();
+    const int selected = pParty->activeCharacterIndex();
+    auto text = tapes.drawnTexts();
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressAndReleaseButton(BUTTON_LEFT, {50, 70});
+    game.tick();
+    const auto field = [&](LstrId label, std::string value, int x) {
+        return std::ranges::any_of(text.back(), [&](const DrawnText &line) {
+            return line.position.x == x && line.text == fmt::format("{}: {}", localization->str(label), value);
+        });
+    };
+    EXPECT_TRUE(field(LSTR_NAME, member.name, 192));
+    EXPECT_TRUE(field(LSTR_HP, "17", 192));
+    EXPECT_TRUE(field(LSTR_SP, "11", 332));
+    EXPECT_TRUE(field(LSTR_POINTS, "9", 332));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) { return line.text == "Retained recruit biography."; }));
+    EXPECT_EQ(rosterIds(), occupied);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    EXPECT_EQ(member.health, 17);
+    EXPECT_EQ(member.mana, 11);
+    EXPECT_EQ(inventorySignature(member.inventory), items);
+    game.pressGuiButton("MM8Inn_Inspect");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(rosterIds(), occupied);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+}
+
 GAME_TEST(MM8Inn, PagesRejectStaleRowsAndHireConfirmations) {
     createHero(game);
     // Availability fixture exercises more offers than the authored early quest path supplies.
@@ -624,13 +739,13 @@ GAME_TEST(MM8Inn, PagesRejectStaleRowsAndHireConfirmations) {
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
-    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 10}));
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 4}));
     EXPECT_FALSE(innButton("MM8Inn_Hire"));
     exitNativeRecruitHouse(game);
     enterNativeRecruitHouse(game, static_cast<HouseId>(185));
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectProprietorDialogueOption, oldHire, 0);
     game.tick();
-    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 10}));
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 4}));
     exitNativeRecruitHouse(game);
 }
 

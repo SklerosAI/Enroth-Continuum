@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <list>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <string>
 
@@ -241,7 +242,7 @@ void GameUI_DrawCharacterSelectionFrame();
 
 // character ui
 void CharacterUI_InventoryTab_Draw(Character *player, bool a2);
-void CharacterUI_DrawPaperdoll(Character *player);
+void CharacterUI_DrawPaperdoll(Character *player, std::optional<bool> mm8RingsOverride = std::nullopt);
 void CharacterUI_DrawPaperdollWithRingOverlay(Character *player);
 void CharacterUI_ReleaseButtons();
 void CharacterUI_DrawPickedItemUnderlay(Vec2i offset);

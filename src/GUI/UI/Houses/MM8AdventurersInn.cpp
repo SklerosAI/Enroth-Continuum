@@ -22,10 +22,13 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Utility/Exception.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
@@ -35,6 +38,7 @@
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/Houses/MM8InnLayout.h"
 
 std::string mm8NativeInnBustName(int face) {
     if (face < 0 || face >= mm8::kPortraitCount)
@@ -45,10 +49,6 @@ std::string mm8NativeInnBustName(int face) {
 
 static const mm8::CustomRecruitCatalog *customRecruits() {
     return engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
-}
-
-static Pointi offerPosition(int row) {
-    return {32 + 75 * (row % 2), 46 + 75 * (row / 2)};
 }
 
 static void drawPreviewText(GUIFont *font, std::string_view text, Recti bounds, Recti window) {
@@ -77,6 +77,46 @@ static void drawPreviewText(GUIFont *font, std::string_view text, Recti bounds, 
     for (size_t index = 0; index < lines.size(); ++index)
         GUIWindow::DrawText(font, bounds.topLeft() + Pointi(0, static_cast<int>(index) * lineStep), colorTable.White,
             lines[index], window, window.y + bounds.y + bounds.h);
+}
+
+static void drawRecruitSummary(Character &member, std::string_view biography, int biographyBottom, Recti window) {
+    // Native 0x4CB84A keeps the abbreviated roster summary separate from the full character record.
+    GUIFont *font = assets->pFontArrus.get();
+    const int step = font->GetHeight() + 2;
+    int y = 47;
+    const auto field = [&](LstrId label, std::string_view value, int x, int width) {
+        drawPreviewText(font, fmt::format("{}: {}", localization->str(label), value),
+            {x, y, width, font->GetHeight()}, window);
+    };
+    field(LSTR_NAME, member.name, 192, 250);
+    y += step;
+    field(LSTR_CLASS, localization->className(member), 192, 250);
+    y += step;
+    field(LSTR_HP, fmt::format("{}", member.health), 192, 132);
+    field(LSTR_LEVEL, fmt::format("{}", member.GetActualLevel()), 332, 124);
+    y += step;
+    field(LSTR_AC, fmt::format("{}", member.GetActualAC()), 192, 132);
+    field(LSTR_SP, fmt::format("{}", member.mana), 332, 124);
+    y += step;
+    field(LSTR_ATTACK, fmt::format("{:+}", member.GetActualAttack(false)), 192, 132);
+    field(LSTR_DMG, member.GetMeleeDamageString(), 332, 124);
+    y += step;
+    field(LSTR_SHOOT, fmt::format("{:+}", member.GetRangedAttack()), 192, 132);
+    field(LSTR_DMG, member.GetRangedDamageString(), 332, 124);
+    y += step;
+    int knownSkills = 0;
+    for (int native = 0; native < 39; ++native)
+        if (member.getSkillValue(*mm8::engineSkill(native)))
+            ++knownSkills;
+    field(LSTR_SKILLS, fmt::format("{}", knownSkills), 192, 132);
+    field(LSTR_POINTS, fmt::format("{}", member.uSkillPoints), 332, 124);
+    y += step;
+    field(LSTR_COND, localization->characterConditionName(member.GetMajorConditionIdx()), 192, 250);
+    y += step;
+    field(LSTR_QSPELL, member.uQuickSpell == SPELL_NONE ? localization->str(LSTR_NONE) :
+        pSpellStats->pInfos[member.uQuickSpell].pShortName, 192, 250);
+    y += 3 * step;
+    drawPreviewText(font, biography, {192, y, 250, std::max(0, biographyBottom - y)}, window);
 }
 
 void GUIWindow_MM8AdventurersInn::drawConfiguredPreview(const mm8::CustomRecruitDefinition &definition) {
@@ -114,6 +154,10 @@ GUIWindow_MM8AdventurersInn::GUIWindow_MM8AdventurersInn(HouseId houseId) : GUIW
     currentHouseNpc = -1;
     _currentDialogue = DIALOGUE_MAIN;
     rebuild();
+    if (!_offers.empty()) {
+        _selected = _offers.front();
+        rebuild();
+    }
 }
 
 GUIWindow_MM8AdventurersInn::~GUIWindow_MM8AdventurersInn() {
@@ -140,48 +184,59 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
         return std::ranges::find(_newOffers, id, &mm8::CustomRecruitInstance::instanceId) == _newOffers.end();
     });
     const size_t count = _admissionMode ? _newOffers.size() : _offers.size();
-    if (_page * 8 >= count)
-        _page = count == 0 ? 0 : (count - 1) / 8;
+    if (_scrollRow * mm8InnScrollStride >= count)
+        _scrollRow = count == 0 ? 0 : (count - 1) / mm8InnScrollStride;
     if (_selected && !std::ranges::contains(_offers, *_selected))
         _selected.reset();
-    pBtn_ExitCancel = CreateButton("MM8Inn_Exit", {520, 450}, {100, 24}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_BUILDING));
+    pBtn_ExitCancel = CreateButton("MM8Inn_Exit", mm8InnExitPosition, assets->getLocalizedIcon("but24u")->size(),
+        BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_BUILDING),
+        {assets->getLocalizedIcon("but24u"), assets->getLocalizedIcon("but24d")});
     constexpr std::array<InputAction, 5> actions = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2,
         INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4, INPUT_ACTION_SELECT_CHAR_5};
     for (int slot = 0; slot < static_cast<int>(pParty->pCharacters.size()); ++slot)
         CreateButton(fmt::format("Game_Character{}", slot + 1), mm8HudPortraitPosition(slot), mm8HudPortraitHitSize,
             BUTTON_TYPE_CHARACTER, 94, UIMSG_SelectCharacter, slot, actions[slot]);
     auto action = [&](std::string id, Pointi position, Sizei size, DialogueId dialogue, const std::string &label) {
-        CreateButton(id, position, size, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption,
+        return CreateButton(id, position, size, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption,
             0x40000000 | generation | std::to_underlying(dialogue), INPUT_ACTION_INVALID, label);
     };
-    for (size_t row = 0; row < 8 && _page * 8 + row < count; ++row) {
+    const size_t first = _scrollRow * mm8InnScrollStride;
+    for (size_t row = 0; row < mm8InnVisibleOffers && first + row < count; ++row) {
         const auto dialogue = static_cast<DialogueId>(std::to_underlying(DIALOGUE_MM8_INN_SELECT_1) + row);
         if (_admissionMode) {
-            const auto &instance = _newOffers[_page * 8 + row];
+            const auto &instance = _newOffers[first + row];
             const auto definition = customRecruits()->findDefinition(instance.definitionId);
-            action(fmt::format("MM8Inn_ConfiguredOffer{}", row + 1), offerPosition(row), {70, 72}, dialogue,
+            action(fmt::format("MM8Inn_ConfiguredOffer{}", row + 1), mm8InnOfferPosition(row), mm8InnOfferSize, dialogue,
                 fmt::format("{} [{}]", definition->name, instance.instanceId));
         } else {
-            const Character &member = pParty->pCharacters.rosterAt(_offers[_page * 8 + row].binding.rosterIndex);
-            action(fmt::format("MM8Inn_Offer{}", row + 1), offerPosition(row), {70, 72}, dialogue, member.name);
+            const Character &member = pParty->pCharacters.rosterAt(_offers[first + row].binding.rosterIndex);
+            action(fmt::format("MM8Inn_Offer{}", row + 1), mm8InnOfferPosition(row), mm8InnOfferSize, dialogue, member.name);
         }
     }
-    if (_page)
-        action("MM8Inn_Previous", {32, 350}, {65, 20}, DIALOGUE_MM8_INN_PREVIOUS, "<");
-    if ((_page + 1) * 8 < count)
-        action("MM8Inn_Next", {107, 350}, {65, 20}, DIALOGUE_MM8_INN_NEXT, ">");
+    if (_scrollRow) {
+        GUIButton *button = action("MM8Inn_Previous", mm8InnPreviousPosition, assets->getIcon("ar_up_up")->size(),
+            DIALOGUE_MM8_INN_PREVIOUS, "Previous recruits");
+        button->vTextures = {assets->getIcon("ar_up_up"), assets->getIcon("ar_up_dn")};
+    }
+    if ((_scrollRow + 1) * mm8InnScrollStride < count) {
+        GUIButton *button = action("MM8Inn_Next", mm8InnNextPosition, assets->getIcon("ar_dn_up")->size(),
+            DIALOGUE_MM8_INN_NEXT, "Next recruits");
+        button->vTextures = {assets->getIcon("ar_dn_up"), assets->getIcon("ar_dn_dn")};
+    }
     if (_admissionMode) {
-        action("MM8Inn_ExistingRoster", {200, 340}, {120, 24}, DIALOGUE_MM8_INN_RETAINED, "Roster");
+        action("MM8Inn_ExistingRoster", mm8InnInspectRect.topLeft(), mm8InnInspectRect.size(), DIALOGUE_MM8_INN_RETAINED, "Roster");
         if (!_selectedAdmissions.empty())
-            action("MM8Inn_AddToCampaign", {328, 340}, {132, 24}, DIALOGUE_MM8_INN_ADMIT,
+            action("MM8Inn_AddToCampaign", mm8InnDismissRect.topLeft(), mm8InnDismissRect.size(), DIALOGUE_MM8_INN_ADMIT,
                 fmt::format("Add {} recruit{}", _selectedAdmissions.size(), _selectedAdmissions.size() == 1 ? "" : "s"));
     } else if (!_newOffers.empty()) {
-        action("MM8Inn_ConfiguredRecruits", {200, 305}, {280, 24}, DIALOGUE_MM8_INN_CONFIGURED, "New configured recruits");
+        action("MM8Inn_ConfiguredRecruits", mm8InnConfiguredRect.topLeft(), mm8InnConfiguredRect.size(),
+            DIALOGUE_MM8_INN_CONFIGURED, "New configured recruits");
     }
     if (!_admissionMode && _selected) {
-        action("MM8Inn_Hire", {520, 380}, {100, 25}, DIALOGUE_MM8_INN_HIRE, localization->str(LSTR_HIRE));
-        action("MM8Inn_Inspect", {200, 270}, {228, 25}, DIALOGUE_MM8_INN_INSPECT, "Inspect character");
+        GUIButton *hire = action("MM8Inn_Hire", mm8InnHirePosition, assets->getLocalizedIcon("but25u")->size(),
+            DIALOGUE_MM8_INN_HIRE, localization->str(LSTR_HIRE));
+        hire->vTextures = {assets->getLocalizedIcon("but25u"), assets->getLocalizedIcon("but25d")};
+        action("MM8Inn_Inspect", mm8InnInspectRect.topLeft(), mm8InnInspectRect.size(), DIALOGUE_MM8_INN_INSPECT, "Inspect");
     }
     const auto active = pParty->hasActiveCharacter() ?
         mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits()) : std::nullopt;
@@ -190,7 +245,7 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
         _dismissConfirmation.reset();
     // Native 0x4CCA26 protects occupied slot one, rather than the roster-zero identity.
     if (!_admissionMode && active && pParty->activeCharacterIndex() > 0 && pParty->pCharacters.size() > 1)
-        action("MM8Inn_Dismiss", {200, 340}, {280, 24}, DIALOGUE_MM8_INN_DISMISS,
+        action("MM8Inn_Dismiss", mm8InnDismissRect.topLeft(), mm8InnDismissRect.size(), DIALOGUE_MM8_INN_DISMISS,
             _dismissConfirmation ? localization->str(static_cast<LstrId>(704)) :
             localization->format(LSTR_DISMISS_S, pParty->activeCharacter().name));
 }
@@ -214,8 +269,8 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
     if (option >= DIALOGUE_MM8_INN_SELECT_1 && option <= DIALOGUE_MM8_INN_SELECT_8) {
         const size_t row = std::to_underlying(option) - std::to_underlying(DIALOGUE_MM8_INN_SELECT_1);
         if (_admissionMode) {
-            if (_page * 8 + row < _newOffers.size()) {
-                const auto &instance = _newOffers[_page * 8 + row];
+            if (_scrollRow * mm8InnScrollStride + row < _newOffers.size()) {
+                const auto &instance = _newOffers[_scrollRow * mm8InnScrollStride + row];
                 if (!pParty->pCharacters.mm8RosterForInstance(instance.instanceId)) {
                     if (!_selectedAdmissions.erase(instance.instanceId))
                         _selectedAdmissions.insert(instance.instanceId);
@@ -226,8 +281,8 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
             return;
         }
         const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits());
-        if (_page * 8 + row < _offers.size()) {
-            const auto selected = std::ranges::find(live, _offers[_page * 8 + row]);
+        if (_scrollRow * mm8InnScrollStride + row < _offers.size()) {
+            const auto selected = std::ranges::find(live, _offers[_scrollRow * mm8InnScrollStride + row]);
             if (selected != live.end()) {
                 _selected = *selected;
                 if (doubleClick) {
@@ -242,15 +297,16 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
         }
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_PREVIOUS || option == DIALOGUE_MM8_INN_NEXT) {
-        if (option == DIALOGUE_MM8_INN_PREVIOUS && _page)
-            --_page;
-        else if (option == DIALOGUE_MM8_INN_NEXT && (_page + 1) * 8 < (_admissionMode ? _newOffers.size() : _offers.size()))
-            ++_page;
+        if (option == DIALOGUE_MM8_INN_PREVIOUS && _scrollRow)
+            --_scrollRow;
+        else if (option == DIALOGUE_MM8_INN_NEXT &&
+                 (_scrollRow + 1) * mm8InnScrollStride < (_admissionMode ? _newOffers.size() : _offers.size()))
+            ++_scrollRow;
         _selected.reset();
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_CONFIGURED || option == DIALOGUE_MM8_INN_RETAINED) {
         _admissionMode = option == DIALOGUE_MM8_INN_CONFIGURED;
-        _page = 0;
+        _scrollRow = 0;
         _selected.reset();
         _dismissConfirmation.reset();
         _previewAdmission.reset();
@@ -305,7 +361,7 @@ bool GUIWindow_MM8AdventurersInn::goBack() {
     mm8::cancelRosterAdmissionFromInn(this);
     if (_admissionMode) {
         _admissionMode = false;
-        _page = 0;
+        _scrollRow = 0;
         _selectedAdmissions.clear();
         _previewAdmission.reset();
         rebuild();
@@ -326,25 +382,30 @@ void GUIWindow_MM8AdventurersInn::Update() {
         mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits()) : std::nullopt;
     if (_displayedActive != active)
         rebuild();
-    GraphicsImage *background = assets->getIcon("rost_bg");
-    // The native roster panel is 460x344. Align its cards below the MM8 top bar and extend its stone surface
-    // across the wider MM8 viewport, including the selected-character preview on the right.
-    render->DrawQuad2D(background, {190, 30, 240, 280}, mm8HudViewport);
-    render->DrawQuad2D(background, {0, 23});
     drawMM8Hud();
+    render->DrawQuad2D(assets->getIcon("rost_bg"), mm8InnBackgroundPosition);
+    render->DrawQuad2D(assets->getIcon("ib-8pxbar"), mm8InnSeparatorPosition);
     const size_t count = _admissionMode ? _newOffers.size() : _offers.size();
-    for (size_t row = 0; row < 8 && _page * 8 + row < count; ++row) {
+    const size_t first = _scrollRow * mm8InnScrollStride;
+    const int selectionFrame = 1 + static_cast<int>((animTimer->time().realtimeMilliseconds() / 250) % 4);
+    for (size_t row = 0; row < mm8InnVisibleOffers && first + row < count; ++row) {
+        bool selected = false;
         if (_admissionMode) {
-            const auto &instance = _newOffers[_page * 8 + row];
+            const auto &instance = _newOffers[first + row];
             const auto definition = customRecruits()->findDefinition(instance.definitionId);
-            render->DrawQuad2D(assets->getIcon(mm8NativeInnBustName(definition->portrait)), offerPosition(row));
-            DrawText(assets->pFontSmallnum.get(), offerPosition(row) + Pointi(50, 50), colorTable.White,
-                _selectedAdmissions.contains(instance.instanceId) ? "[x]" : "[ ]", frameRect);
+            render->DrawQuad2D(assets->getIcon(mm8NativeInnBustName(definition->portrait)), mm8InnOfferPosition(row));
+            selected = _selectedAdmissions.contains(instance.instanceId);
+            DrawText(assets->pFontSmallnum.get(), mm8InnOfferPosition(row) + Pointi(43, 50), colorTable.White,
+                selected ? "[x]" : "[ ]", frameRect);
         } else {
-            const Character &member = pParty->pCharacters.rosterAt(_offers[_page * 8 + row].binding.rosterIndex);
+            const auto &offer = _offers[first + row];
+            const Character &member = pParty->pCharacters.rosterAt(offer.binding.rosterIndex);
             auto *bust = registeredMM8InnBust(member);
-            render->DrawQuad2D(bust ? bust : assets->getIcon(mm8NativeInnBustName(member.uCurrentFace)), offerPosition(row));
+            render->DrawQuad2D(bust ? bust : assets->getIcon(mm8NativeInnBustName(member.uCurrentFace)), mm8InnOfferPosition(row));
+            selected = _selected == offer;
         }
+        if (selected)
+            render->DrawQuad2D(assets->getIcon(fmt::format("rost_HL{}", selectionFrame)), mm8InnSelectionPosition(row));
     }
     if (_admissionMode) {
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, "Add configured recruits", frameRect);
@@ -357,32 +418,34 @@ void GUIWindow_MM8AdventurersInn::Update() {
                 drawConfiguredPreview(*definition);
             }
         }
-    } else if (_selected) {
-        const Character &member = pParty->pCharacters.rosterAt(_selected->binding.rosterIndex);
-        GraphicsImage *portrait = registeredMM8InnBust(member);
-        if (!portrait)
-            portrait = assets->getIcon(mm8NativeInnBustName(member.uCurrentFace));
-        render->DrawQuad2D(portrait, {0, 0, portrait->width(), portrait->height()}, {486, 56, 126, 146});
-        DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, member.name, frameRect);
-        DrawText(assets->pFontArrus.get(), {200, 80}, colorTable.White,
-            localization->expand(localization->className(member)), frameRect);
-        DrawText(assets->pFontArrus.get(), {200, 110}, colorTable.White,
-            fmt::format("{}: {}\n{}: {}\n{}: {}", localization->str(LSTR_LEVEL), member.GetActualLevel(),
-                localization->str(LSTR_HIT_POINTS), member.health, localization->str(LSTR_SPELL_POINTS), member.mana), frameRect);
-        if (_selected->binding.rosterIndex >= 50 && customRecruits()) {
+    } else if (_selected || pParty->hasActiveCharacter()) {
+        // The native right view is the equipped paperdoll, not an enlarged portrait. Drawing a copy keeps retained
+        // recruits read-only and forces the body view independently of a previously inspected jewelry tab.
+        Character preview = _selected ? pParty->pCharacters.rosterAt(_selected->binding.rosterIndex) : pParty->activeCharacter();
+        CharacterUI_DrawPaperdoll(&preview, false);
+        std::string biography = preview.mm8Biography;
+        if (_selected && _selected->binding.rosterIndex >= 50 && customRecruits()) {
             const auto definition = customRecruits()->findDefinition(_selected->binding.definitionId);
             if (definition && !pParty->pCharacters.mm8FirstHirePaid(_selected->binding.rosterIndex))
-                DrawText(assets->pFontArrus.get(), {200, 185}, colorTable.White,
-                    fmt::format("Hiring fee: {} gold", definition->hireCost), frameRect);
+                biography = fmt::format("Hiring fee: {} gold\n{}", definition->hireCost, biography);
+        }
+        drawRecruitSummary(preview, biography, _newOffers.empty() ? 334 : 307, frameRect);
+    }
+    render->DrawQuad2D(assets->getLocalizedIcon("but24u"), mm8InnExitPosition);
+    if (!_admissionMode && _selected)
+        render->DrawQuad2D(assets->getLocalizedIcon("but25u"), mm8InnHirePosition);
+    for (GUIButton *button : vButtons) {
+        if (button->msg != UIMSG_SelectProprietorDialogueOption)
+            continue;
+        const auto option = static_cast<DialogueId>(button->msg_param & 0xff);
+        if (option == DIALOGUE_MM8_INN_PREVIOUS || option == DIALOGUE_MM8_INN_NEXT) {
+            render->DrawQuad2D(assets->getIcon(option == DIALOGUE_MM8_INN_PREVIOUS ? "ar_up_up" : "ar_dn_up"), button->rect.topLeft());
+        } else if (option != DIALOGUE_MM8_INN_HIRE &&
+                   (option < DIALOGUE_MM8_INN_SELECT_1 || option > DIALOGUE_MM8_INN_SELECT_8)) {
+            render->FillRect(button->rect, Color(77, 85, 69));
+            render->FillRect({button->rect.x + 1, button->rect.y + 1, button->rect.w - 2, button->rect.h - 2}, Color(34, 43, 35));
+            drawPreviewText(assets->pFontLucida.get(), button->label,
+                {button->rect.x + 4, button->rect.y + 4, button->rect.w - 8, button->rect.h - 4}, frameRect);
         }
     }
-    render->DrawQuad2D(assets->getLocalizedIcon("but24u"), {520, 450});
-    if (!_admissionMode && _selected)
-        render->DrawQuad2D(assets->getLocalizedIcon("but25u"), {520, 380});
-    for (GUIButton *button : vButtons)
-        if (button->msg == UIMSG_SelectProprietorDialogueOption &&
-            (button->msg_param & 0xff) != std::to_underlying(DIALOGUE_MM8_INN_HIRE) &&
-            ((button->msg_param & 0xff) < std::to_underlying(DIALOGUE_MM8_INN_SELECT_1) ||
-             (button->msg_param & 0xff) > std::to_underlying(DIALOGUE_MM8_INN_SELECT_8)))
-            button->DrawLabel(button->label, assets->pFontArrus.get(), colorTable.White);
 }

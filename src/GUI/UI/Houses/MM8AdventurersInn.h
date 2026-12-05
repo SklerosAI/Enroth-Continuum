@@ -31,7 +31,7 @@ class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
     std::optional<mm8::RecruitOffer> _selected;
     std::optional<mm8::RecruitOffer> _dismissConfirmation;
     std::optional<mm8::RecruitOffer> _displayedActive;
-    size_t _page = 0;
+    size_t _scrollRow = 0;
     bool _admissionMode = false;
     std::vector<mm8::CustomRecruitInstance> _newOffers;
     std::set<std::string> _selectedAdmissions;

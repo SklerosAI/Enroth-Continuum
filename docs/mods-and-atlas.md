@@ -228,7 +228,7 @@ The November 25 audit checks real AppKit menu objects, selector/shortcut contrac
 Hidden nonpersistent WebKit checks load hash-matched installed HTML with synthetic state and an inert bridge, using
 real navigation at default and minimum logical sizes. The inspected viewports have no horizontal overflow.
 These checks execute no production launcher actions. Actual native commands, physical keyboard/focus/window input,
-settled display behavior and Screen Recording permission remain ordinary Mac acceptance work.
+and settled display behavior retain their separately recorded ordinary Mac acceptance scope.
 
 ## Recording
 
@@ -263,7 +263,7 @@ A Debug helper works but is larger and slower, so the installed Atlas packages a
 | `--mm7-app PATH` | Title-locked `MM7.app`. Required unless `--reuse-from` supplies one |
 | `--mm6-app PATH` | `MM6.app`, only after its play gate |
 | `--mm8-app PATH` | Title-locked `MM8.app`, only after its relevant headless and playtest-readiness gates |
-| `--openenroth-app PATH` | Upstream `OpenEnroth.app`. A sibling `BUILD-INFO.txt` is copied to `Contents/Resources/Helpers/OpenEnroth-BUILD-INFO.txt`, where the recorder reads the upstream commit |
+| `--openenroth-app PATH` | Upstream `OpenEnroth.app`. A sibling `BUILD-INFO.txt` is copied to `Contents/Resources/Helpers/OpenEnroth-BUILD-INFO.txt`, for helper provenance |
 | `--mm7-deps-build-root DIR` | Output of `tools/build_mm7_macos_dependencies.py`. Verifies and bundles its source notices |
 | `--reuse-from APP` | Existing Atlas whose helpers (and their `BUILD-INFO.txt`) are carried forward unless replaced explicitly |
 | `--output PATH` | Default `build/Atlas/Enroth Continuum.app` |

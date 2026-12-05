@@ -22,37 +22,18 @@ data path and user path. It does not package original Might & Magic data.
   shows. On its first start with an empty profile it copies any `saves` folder
   from the data folder into the profile. Without the helper the button stays
   visible but disabled, with a short explanation.
-- Two independent recording toggles apply to either Play button, and persist.
-  Choose an existing folder on this Mac or an external drive before launching.
-  **Record video** keeps a rolling display replay of the last two minutes.
-  **Record diagnostics** keeps game log ranges, stable save snapshots with a
-  checkpoint of changed saves every 10 minutes, the timeline, the build identity and
-  launch command, the exit status, macOS crash reports for the helper and light
-  CPU and memory samples. Diagnostics need no Screen Recording permission.
-  Atlas versions with a single recording switch carry its setting into both
-  toggles. With video on, press **Command-Shift-R** while the game runs
-  to keep the replay in a new clip folder. If the game crashes, quits on a
-  signal or exits with an error, Atlas tells the recorder and the replay is
-  kept as a clip automatically. After every exit, the latest two-minute replay
-  remains in the session's `video` folder; new chunks replace old ones while a
-  recording runs.
-  Diagnostics keep at most the newest 3 copies of each save per session and
-  copy a save at a checkpoint only when it changed. Each recording start keeps
-  the newest 20 sessions in the recording folder. Sessions with clips or crash
-  reports are never deleted. Atlas reports them, and recordings over 2 GiB in
-  all, when the game closes. Atlas warns when recording storage or system
-  memory runs low, and the recorder stops below 2 GB free. Recording stops when the game
-  exits, while normal gameplay and saves stay in its profile. Video needs macOS
-  Screen Recording permission for Enroth Continuum. Atlas is ad-hoc signed,
-  so macOS may ask again after each new install.
-  The hotkey uses the Carbon hot key API, which needs neither Accessibility
-  nor Input Monitoring permission. Atlas registers it only while a session
-  with video runs, and other apps do not receive Command-Shift-R meanwhile.
-  If an external drive is remounted or replaced, choose its folder again so
-  Atlas can verify the destination before the next recorded launch.
+- **Record diagnostics** applies to the bundled MM6, MM7 and MM8 helpers and persists across launches.
+  Video is disabled. The recorder keeps normalized inputs, engine output requests, rendered GUI text,
+  sampled state, frame timing, logs, stdout/stderr and process diagnostics in two completed one-minute
+  blocks plus the current block. The window freezes on exit or crash. Previous sessions remain intact.
+  It uses no screen or microphone capture and does not create save snapshots or deterministic replay.
+  Failures or overflow mark the journal incomplete while gameplay continues.
+  See [Gameplay diagnostics](../docs/gameplay-diagnostics.md) for coverage, bounds and failure handling.
+  Choose an available recording folder before launching. If its drive is remounted or replaced, choose
+  its folder again so Atlas can verify the destination. External upstream engines do not support this journal.
 - **Play MM6** launches the bundled, title-locked MM6 helper only when its own
   MM6 data folder is ready. It uses `Profiles/MM6-Atlas`, never an MM7 profile,
-  and does not enable MM7 recording or private-mod settings. It is a playtest
+  and does not enable MM7 private-mod settings. Shared diagnostic recording applies. It is a playtest
   candidate: use it to exercise MM6 and report problems; it is not a claim that
   every campaign path has received a visible owner playthrough.
 - **Play MM8** launches the bundled, title-locked MM8 helper when its own data folder is ready.

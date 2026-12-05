@@ -33,6 +33,7 @@ class GUIWindow_MonsterLoot : public GUIWindow {
 
  private:
     void initializeControls();
+    void drawMM8();
     std::string _mm8Receipt;
     int _actorId;
     ItemTreasureLevel _treasureLevel = ITEM_TREASURE_LEVEL_INVALID;

@@ -85,6 +85,9 @@ inline constexpr std::array<std::string_view, 8> mm8HudMinimapArrows = {{
     "MAPDIR1", "MAPDIR2", "MAPDIR3", "MAPDIR4", "MAPDIR5", "MAPDIR6", "MAPDIR7", "MAPDIR8"
 }};
 inline constexpr MM8HudButton mm8HudMapPlusButton = {{624, 373}, "map+up", {}, "map+ht"};
+// Port-only Fortune switches occupy the map frame's left stone strip, clear of the map and party vitals.
+inline constexpr std::array<Recti, 2> mm8HudFortuneSwitchRects = {{{482, 400, 12, 12}, {482, 415, 12, 12}}};
+
 inline constexpr MM8HudButton mm8HudMapMinusButton = {{624, 460}, "map-up", {}, "map-ht"};
 
 /**

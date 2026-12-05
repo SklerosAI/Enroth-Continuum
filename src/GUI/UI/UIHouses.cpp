@@ -1067,8 +1067,11 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
         offset += (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - topOptionShift - spacing * activeOptions - allTextHeight) / 2 - spacing / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
     }
 
-    if (engine->gameTitle() == GameTitle::MM8)
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Proprietor names are queued above the options. Flush them before changing the text scissor.
+        render->EndTextNew();
         render->SetUIClipRect({SIDE_TEXT_BOX_POS_X, SIDE_TEXT_BOX_BODY_TEXT_OFFSET, SIDE_TEXT_BOX_WIDTH, 230});
+    }
     for (int i = 0; i < pDialogueWindow->pNumPresenceButton; ++i) {
         int buttonIndex = i + pDialogueWindow->pStartingPosActiveItem;
         GUIButton *button = pDialogueWindow->GetControl(buttonIndex);
@@ -1091,8 +1094,10 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
             button->label.clear();
         }
     }
-    if (engine->gameTitle() == GameTitle::MM8)
+    if (engine->gameTitle() == GameTitle::MM8) {
+        render->EndTextNew();
         render->ResetUIClipRect();
+    }
 }
 
 void GUIWindow_House::houseDialogManager() {

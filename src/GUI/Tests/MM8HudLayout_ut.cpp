@@ -371,6 +371,27 @@ UNIT_TEST(MM8HudLayout, PartySlots) {
     }
 }
 
+UNIT_TEST(MM8HudLayout, FortuneSwitchesPreserveNativePartyAndMapSurfaces) {
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    const MM8HudData hud(*data);
+    const Recti stoneStrip(482, 389, 16, 40);
+    EXPECT_FALSE(mm8HudFortuneSwitchRects[0].intersects(mm8HudFortuneSwitchRects[1]));
+    for (const Recti &rect : mm8HudFortuneSwitchRects) {
+        EXPECT_TRUE(stoneStrip.contains(rect));
+        EXPECT_FALSE(rect.intersects(mm8HudMinimapRect));
+        for (int i = 0; i < mm8HudPartySlotCount; ++i) {
+            EXPECT_FALSE(rect.intersects(Recti(mm8HudPortraitPosition(i), mm8HudPortraitHitSize)));
+            EXPECT_FALSE(rect.intersects(hud.rect(mm8HudVitalBarResources.frame, mm8HudVitalFramePositions[i])));
+            EXPECT_FALSE(rect.intersects(hud.rect(mm8HudAlertResources.green, mm8HudAlertPosition(i))));
+            EXPECT_FALSE(rect.intersects(hud.rect(mm8HudBuffMarker, mm8HudBuffMarkerPosition(i))));
+        }
+        EXPECT_FALSE(rect.intersects(hud.rect(mm8HudMapPlusButton.normal, mm8HudMapPlusButton.position)));
+        EXPECT_FALSE(rect.intersects(hud.rect(mm8HudMapMinusButton.normal, mm8HudMapMinusButton.position)));
+    }
+}
+
 UNIT_TEST(MM8HudLayout, MainMenu) {
     // The MM8 title screen fills the screen, and its four buttons stack without overlap on its right side.
     const std::unique_ptr<MM8TestData> data = MM8TestData::open();

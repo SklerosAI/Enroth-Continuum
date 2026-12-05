@@ -12,6 +12,7 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/Processor.h"
@@ -30,6 +31,8 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIButton.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "Utility/Math/TrigLut.h"
@@ -487,10 +490,33 @@ GAME_TEST(MM8FortunesTurn, DISABLED_CapturePendingOffersAndBothHudSwitches) {
     const char *stem = std::getenv("MM8_FORTUNE_CAPTURE_STEM");
     ASSERT_NE(stem, nullptr);
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const auto checkControls = [&] {
+        if (popup()) {
+            for (const GUIButton *button : popup()->vButtons) {
+                ASSERT_TRUE(Recti(469, 23, 171, 344).contains(button->rect)) << button->id;
+                EXPECT_LT(button->rect.y + button->rect.h, mm8HudBaseBar.position.y);
+                ASSERT_EQ(button->vTextures.size(), 1);
+                const RgbaImage &background = button->vTextures[0]->rgba();
+                EXPECT_EQ(background.size(), button->rect.size());
+                EXPECT_TRUE(std::ranges::all_of(background.pixels(), [](Color pixel) { return pixel.a == 255; }));
+                for (const GUIButton *other : popup()->vButtons)
+                    if (button != other)
+                        EXPECT_FALSE(button->rect.intersects(other->rect));
+            }
+        } else {
+            for (int i = 0; i < 2; ++i) {
+                const char *id = i == 0 ? "MonsterLoot_InGameToggle" : "OtherLoot_InGameToggle";
+                const auto found = std::ranges::find(pPrimaryWindow->vButtons, std::string(id), &GUIButton::id);
+                ASSERT_NE(found, pPrimaryWindow->vButtons.end());
+                EXPECT_EQ((*found)->rect, mm8HudFortuneSwitchRects[i]);
+            }
+        }
+    };
     const auto capture = [&](const char *name) {
         const std::string path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         const auto frame = drawOffscreenGameFrame(game, true);
+        ASSERT_NO_FATAL_FAILURE(checkControls());
         ASSERT_EQ(frame.size(), Sizei(640, 480));
         writeOffscreenCapture(path.c_str(), frame);
     };

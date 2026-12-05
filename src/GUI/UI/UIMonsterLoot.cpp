@@ -21,6 +21,7 @@
 #include "Engine/Spells/MM8SharedSpells1.h"
 #include "Engine/Evt/MM6ItemEventWrite.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
@@ -33,6 +34,8 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIButton.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/Houses/MM6House.h"
 #include "GUI/UI/Houses/TownHall.h"
 #include "GUI/UI/MM6FortunesTurn.h"
@@ -44,6 +47,9 @@
 namespace {
 std::unique_ptr<GUIWindow_MonsterLoot> lootPopup;
 bool capturingClickedLoot = false;
+constexpr Recti mm8FortuneRerollRect(484, 245, 144, 30);
+constexpr Recti mm8FortuneTakeRect(484, 280, 144, 30);
+constexpr Recti mm8FortuneCloseRect(514, 325, 83, 30);
 struct ClickedLootReward {
     ItemTreasureLevel level;
     RandomItemType type;
@@ -207,19 +213,32 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(int characterIndex, int inventoryIn
 void GUIWindow_MonsterLoot::initializeControls() {
     _timerWasPaused = gameTimer->isPaused();
     _previousScreen = current_screen_type;
-    CreateButton("MonsterLoot_Reroll", {180, 365}, {112, 30}, BUTTON_TYPE_NORMAL, 0,
-                 UIMSG_MONSTER_LOOT_Reroll, 0, INPUT_ACTION_INVALID, "Reroll fortune");
-    CreateButton("MonsterLoot_Take", {345, 365}, {112, 30}, BUTTON_TYPE_NORMAL, 0,
-                 UIMSG_MONSTER_LOOT_Take, 0, INPUT_ACTION_INVALID,
-                 _kind == Kind::Bounty || _kind == Kind::Enchantment ? "Keep this result" : "Take this loot");
-    CreateButton("MonsterLoot_Close", {500, 46}, {28, 28}, BUTTON_TYPE_NORMAL, 0,
-                 UIMSG_Escape, 0, INPUT_ACTION_INVALID,
-                 _kind == Kind::Monster || _kind == Kind::Clicked ? "Leave loot" : "Keep result and close");
+    if (engine->gameTitle() == GameTitle::MM8) {
+        createMM8DialogueButton(this, "MonsterLoot_Reroll", mm8FortuneRerollRect, UIMSG_MONSTER_LOOT_Reroll, 0,
+                                INPUT_ACTION_INVALID, "Reroll fortune");
+        createMM8DialogueButton(this, "MonsterLoot_Take", mm8FortuneTakeRect, UIMSG_MONSTER_LOOT_Take, 0,
+                                INPUT_ACTION_INVALID, _kind == Kind::Bounty || _kind == Kind::Enchantment ? "Keep this result" : "Take this loot");
+        createMM8DialogueButton(this, "MonsterLoot_Close", mm8FortuneCloseRect, UIMSG_Escape, 0,
+                                INPUT_ACTION_INVALID, _kind == Kind::Monster || _kind == Kind::Clicked ? "Leave loot" : "Keep result and close");
+    } else {
+        CreateButton("MonsterLoot_Reroll", {180, 365}, {112, 30}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_MONSTER_LOOT_Reroll, 0, INPUT_ACTION_INVALID, "Reroll fortune");
+        CreateButton("MonsterLoot_Take", {345, 365}, {112, 30}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_MONSTER_LOOT_Take, 0, INPUT_ACTION_INVALID,
+                     _kind == Kind::Bounty || _kind == Kind::Enchantment ? "Keep this result" : "Take this loot");
+        CreateButton("MonsterLoot_Close", {500, 46}, {28, 28}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+                     _kind == Kind::Monster || _kind == Kind::Clicked ? "Leave loot" : "Keep result and close");
+    }
     current_screen_type = SCREEN_MONSTER_LOOT;
     gameTimer->setPaused(true);
 }
 
 void GUIWindow_MonsterLoot::Update() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        drawMM8();
+        return;
+    }
     if (engine->gameTitle() != GameTitle::MM7)
         render->EndTextNew(); // MM6's status line and house text lie under the frame, and queued text draws after quads.
     DrawPopupWindow(95, 35, 450, 380);
@@ -282,6 +301,65 @@ void GUIWindow_MonsterLoot::Update() {
              {349 + assets->pFontLucida->AlignText_Center(104, acceptLabel), 371},
              colorTable.PaleCanary, acceptLabel, frameRect);
     DrawText(assets->pFontLucida.get(), {510, 55}, colorTable.PaleCanary, "X", frameRect);
+}
+
+void GUIWindow_MonsterLoot::drawMM8() {
+    // Use MM8's normal upper inventory canvas and right panel; keep the five-person party bar visible.
+    render->EndTextNew();
+    render->DrawQuad2D(assets->getIcon("topbar2"), {0, 0});
+    render->DrawQuad2D(assets->getIcon("ib-8pxbar"), {0, 23});
+    render->DrawQuad2D(assets->getIcon("leather"), {8, 23});
+    render->DrawQuad2D(assets->getIcon("ib-mb-A"), {469, 0});
+    const Recti content(24, 35, 424, 308);
+    render->SetUIClipRect(content);
+    if (_kind == Kind::Bounty) {
+        const MonsterId monster = _mm8BountyBoard >= 0 ? pParty->mm8BountyBoards.at(_mm8BountyBoard).target :
+            pParty->monster_id_for_hunting[_bountyHall];
+        DrawText(assets->pFontArrus.get(), {0, 0}, colorTable.PaleCanary, "Bounty hunt", content);
+        if (monster != MONSTER_INVALID) {
+            DrawText(assets->pFontArrus.get(), {0, 45}, colorTable.PaleCanary, pMonsterStats->infos[monster].name, content);
+            DrawText(assets->pFontLucida.get(), {0, 85}, colorTable.White,
+                     fmt::format("Level: {}", pMonsterStats->infos[monster].level), content);
+            DrawText(assets->pFontLucida.get(), {0, 115}, colorTable.White,
+                     fmt::format("Reward: {} gold", mm8::bountyRules().rewardMultiplier * pMonsterStats->infos[monster].level), content);
+        }
+    } else {
+        const std::string title = _kind == Kind::Monster ? pActors[_actorId].GetDisplayName() :
+            _kind == Kind::Ore ? "Ore smith result" : _kind == Kind::Enchantment ? "Enchanted weapon" : "Found item";
+        DrawText(assets->pFontArrus.get(), {0, 0}, colorTable.PaleCanary, title, content);
+        if (_kind == Kind::Monster)
+            DrawText(assets->pFontLucida.get(), {0, 32}, colorTable.White,
+                     _offer.gold ? fmt::format("Gold: {}", mm8::currencyBalance(_offer.gold)) : "No gold", content);
+        const Item &item = _offer.item;
+        DrawText(assets->pFontArrus.get(), {0, 64}, colorTable.PaleCanary,
+                 item.itemId == ITEM_NULL ? "No item" : item.GetIdentifiedName(), content);
+        if (item.itemId != ITEM_NULL) {
+            const Recti details(24, 135, 424, 208);
+            int y = 0;
+            for (const std::string &line : itemStatLines(item)) {
+                DrawText(assets->pFontComic.get(), {0, y}, colorTable.PaleCanary,
+                         assets->pFontComic->WrapText(line, details.w, 0), details, 343);
+                y += assets->pFontComic->CalcTextHeight(line, details.w, 0) + 4;
+            }
+            const std::string &description = pItemTable->items[item.itemId].description;
+            if (!description.empty())
+                DrawText(assets->pFontSmallnum.get(), {0, y + 7}, colorTable.White,
+                         assets->pFontSmallnum->WrapText(description, details.w, 0), details, 343);
+        }
+    }
+    render->EndTextNew();
+    render->ResetUIClipRect();
+    if (_kind != Kind::Bounty && _offer.item.itemId != ITEM_NULL) {
+        const Recti preview(482, 38, 144, 190);
+        GraphicsImage *icon = assets->getIcon(_offer.item.GetIconName());
+        render->SetUIClipRect(preview);
+        render->DrawQuad2D(icon, {preview.x + (preview.w - icon->width()) / 2, preview.y + (preview.h - icon->height()) / 2});
+        render->DrawTwodVerts();
+        render->ResetUIClipRect();
+    }
+    drawMM8DialogueButton(mm8FortuneRerollRect, "Reroll");
+    drawMM8DialogueButton(mm8FortuneTakeRect, _kind == Kind::Bounty || _kind == Kind::Enchantment ? "Keep" : "Take");
+    drawMM8DialogueButton(mm8FortuneCloseRect, localization->str(LSTR_EXIT_DIALOGUE));
 }
 
 void GUIWindow_MonsterLoot::reroll() {
@@ -557,11 +635,11 @@ void updateFortunesTurnToggles() {
         "########", "#wwwwww#", "###++###", "#ww++ww#", "#wwwwww#", "#wwwwww#", "#wwwwww#", "########"};
     for (int index = 0; index < static_cast<int>(rows.size()); ++index) {
         const Row &row = rows[index];
-        // Two 12px squares per row, below the first portrait's oval and inside the bottom-left HUD corner.
-        const Recti rect(2, 453 + index * 13, 25, 12);
+        const bool compact = title == GameTitle::MM8;
+        const Recti rect = compact ? mm8HudFortuneSwitchRects[index] : Recti(2, 453 + index * 13, 25, 12);
         const auto button = std::ranges::find(pPrimaryWindow->vButtons, row.id, &GUIButton::id);
         if (row.shown && button == pPrimaryWindow->vButtons.end()) {
-            pPrimaryWindow->CreateButton(row.id, rect.topLeft(), rect.size(), BUTTON_TYPE_NORMAL, 0,
+            pPrimaryWindow->CreateButton(row.id, rect.topLeft(), compact ? Sizei(rect.w - 1, rect.h - 1) : rect.size(), BUTTON_TYPE_NORMAL, 0,
                                         UIMSG_MONSTER_LOOT_Toggle, index, INPUT_ACTION_INVALID, row.tooltip);
             std::rotate(pPrimaryWindow->vButtons.begin(), pPrimaryWindow->vButtons.end() - 1, pPrimaryWindow->vButtons.end());
         } else if (!row.shown && button != pPrimaryWindow->vButtons.end()) {
@@ -571,9 +649,9 @@ void updateFortunesTurnToggles() {
         }
         if (!row.shown || current_screen_type != SCREEN_GAME)
             continue;
-        for (int column : {0, 1}) {
+        for (int column = 0; column < (compact ? 1 : 2); ++column) {
             const Recti cell(rect.x + column * 13, rect.y, 12, 12);
-            render->FillRect(cell, colorTable.Tacha);
+            render->FillRect(cell, compact && !row.checked ? colorTable.Gray : colorTable.Tacha);
             render->FillRect({cell.x + 1, cell.y + 1, 10, 10}, colorTable.Cioccolato);
         }
         const auto &icon = index == 0 ? skull : chest;
@@ -582,12 +660,12 @@ void updateFortunesTurnToggles() {
                 const char pixel = icon[y][x];
                 if (pixel == ' ')
                     continue;
-                const Color ink = index == 0 || pixel == '+' ? colorTable.PaleCanary :
+                const Color ink = compact && !row.checked ? colorTable.Gray : index == 0 || pixel == '+' ? colorTable.PaleCanary :
                                   pixel == 'w' ? Color(156, 88, 36) : Color(215, 167, 73);
                 render->FillRect({rect.x + 2 + x, rect.y + 2 + y, 1, 1}, ink);
             }
         }
-        if (row.checked) {
+        if (row.checked && !compact) {
             for (int i = 0; i < 8; ++i) {
                 render->FillRect({rect.x + 15 + i, rect.y + 2 + i, 1, 1}, colorTable.PaleCanary);
                 render->FillRect({rect.x + 22 - i, rect.y + 2 + i, 1, 1}, colorTable.PaleCanary);

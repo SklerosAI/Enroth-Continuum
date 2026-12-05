@@ -451,7 +451,20 @@ GAME_TEST(MM8DialogueLayout, DISABLED_NativeStreetAndServiceCaptureMatrix) {
     checkMM8DialogueComposition(game, test, tapes, [&](const std::string &name) {
         const std::string path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
-        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+        const RgbaImage frame = drawOffscreenGameFrame(game, true);
+        // These two authored proprietors have a nonempty blue name at native y113. An option-scissor leak
+        // previously clipped both to a bottom sliver despite the text observer seeing the full strings.
+        if (name == "service-21" || name == "service-30") {
+            int namePixels = 0;
+            for (int y = 116; y < 132; ++y)
+                for (int x = SIDE_TEXT_BOX_POS_X; x < SIDE_TEXT_BOX_POS_X + SIDE_TEXT_BOX_WIDTH; ++x) {
+                    const Color pixel = frame[y][x];
+                    if (pixel.b > 160 && pixel.g > 90 && pixel.r < 70)
+                        ++namePixels;
+                }
+            EXPECT_GT(namePixels, 20) << name;
+        }
+        writeOffscreenCapture(path.c_str(), frame);
     });
 }
 

@@ -11,18 +11,32 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 
 #include "GUI/GUIFont.h"
+#include "GUI/GUIButton.h"
 #include "GUI/UI/UIPartyCreation.h"
 
-static Recti firstCreationStatValueBounds() {
+static GUIButton *creationStatControl(std::string_view name, int stat) {
+    const auto found = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, fmt::format("PartyCreation_{}{}", name, stat), &GUIButton::id);
+    return found == pGUIWindow_CurrentMenu->vButtons.end() ? nullptr : *found;
+}
+
+static Recti creationStatValueBounds(int stat = 0) {
     switch (engine->gameTitle()) {
     case GameTitle::MM6: return {112, 160, 35, assets->pFontCreate->GetHeight()};
     case GameTitle::MM7: return {112, 169, 35, assets->pFontCreate->GetHeight()};
-    case GameTitle::MM8: return {127, 296, 38, assets->pFontCreate->GetHeight()};
+    case GameTitle::MM8: {
+        const auto *minus = creationStatControl("Minus", stat);
+        const auto *plus = creationStatControl("Plus", stat);
+        if (!minus || !plus)
+            return {};
+        const int left = minus->rect.x + minus->rect.w + 3;
+        return {left, minus->rect.y - 2, plus->rect.x - 2 - left, assets->pFontCreate->GetHeight()};
+    }
     }
     return {};
 }
@@ -33,19 +47,36 @@ static void creationBonusThresholds(EngineController &game, TestController &test
     ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
     auto &hero = pParty->pCharacters[0];
     const auto originalStats = hero._stats;
-    const Recti bounds = firstCreationStatValueBounds();
     auto text = tapes.drawnTexts();
     test.startTaping();
-    const auto expectValue = [&](int value, std::string_view annotation) {
+    const auto expectValue = [&](int value, std::string_view annotation, int stat = 0) {
+        const Recti bounds = creationStatValueBounds(stat);
+        ASSERT_GT(bounds.w, 0);
         const auto inCell = [&](const DrawnText &line) { return bounds.contains(line.position); };
-        EXPECT_TRUE(std::ranges::any_of(text.back(), [&](const DrawnText &line) {
+        const auto number = std::ranges::find_if(text.back(), [&](const DrawnText &line) {
             return inCell(line) && line.text == std::to_string(value);
-        }));
+        });
+        ASSERT_NE(number, text.back().end()) << value;
         auto found = std::ranges::find_if(text.back(), [&](const DrawnText &line) {
             return inCell(line) && line.text == annotation;
         });
         ASSERT_NE(found, text.back().end()) << annotation;
-        EXPECT_LE(found->position.x + assets->pFontSmallnum->GetLineWidth(found->text), bounds.x + bounds.w);
+        const int annotationWidth = assets->pFontSmallnum->GetLineWidth(found->text);
+        GUIFont *numberFont = assets->pFontCreate.get();
+        if (numberFont->GetLineWidth(number->text) + 2 + annotationWidth > bounds.w)
+            numberFont = assets->pFontSmallnum.get();
+        EXPECT_LE(number->position.x + numberFont->GetLineWidth(number->text) + 2, found->position.x);
+        EXPECT_LE(found->position.x + annotationWidth, bounds.x + bounds.w);
+        if (engine->gameTitle() == GameTitle::MM8) {
+            const auto *minus = creationStatControl("Minus", stat);
+            const auto *plus = creationStatControl("Plus", stat);
+            ASSERT_NE(minus, nullptr);
+            ASSERT_NE(plus, nullptr);
+            EXPECT_GE(number->position.x, minus->rect.x + minus->vTextures[1]->width() + 2);
+            EXPECT_LE(found->position.x + annotationWidth, plus->rect.x - 2);
+            EXPECT_LE(plus->rect.x + plus->vTextures[1]->width(), 203); // Entire painted control stays inside the left pane.
+            EXPECT_EQ(plus->rect.y, minus->rect.y);
+        }
     };
     // Fixed threshold examples exercise the actual rendered value/annotation, including the compact three-digit case.
     for (const auto &[value, annotation] : std::array{
@@ -56,6 +87,13 @@ static void creationBonusThresholds(EngineController &game, TestController &test
         game.tick();
         ASSERT_EQ(hero.GetActualMight(), value);
         ASSERT_NO_FATAL_FAILURE(expectValue(value, annotation));
+    }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (Attribute stat : allStatAttributes())
+            hero._stats[stat] = 127;
+        game.tick();
+        for (Attribute stat : allStatAttributes())
+            ASSERT_NO_FATAL_FAILURE(expectValue(127, "(+12)", std::to_underlying(stat)));
     }
     hero._stats = originalStats;
     game.tick();
@@ -101,10 +139,10 @@ static void creationBonusCapture(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
-    // A declared display fixture makes negative, neutral and positive thresholds visible without changing rules.
+    // MM8 stresses every widened row; the other titles retain negative, neutral and positive display thresholds.
     constexpr std::array values = {12, 13, 15, 17, 21, 25, 127};
     for (Attribute stat : allStatAttributes())
-        pParty->pCharacters[0]._stats[stat] = values[std::to_underlying(stat)];
+        pParty->pCharacters[0]._stats[stat] = engine->gameTitle() == GameTitle::MM8 ? 127 : values[std::to_underlying(stat)];
     game.moveMouse({630, 475});
     game.tick();
     RgbaImage frame;

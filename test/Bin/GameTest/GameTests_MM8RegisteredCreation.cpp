@@ -613,7 +613,10 @@ GAME_TEST(MM8RegisteredCreation, NativeStatAndSkillPixelsChangeOnlyTheirDisplaye
     creation_test::chooseStarting(game);
     auto &hero = pParty->pCharacters.rosterAt(0);
     const auto before = hero._stats;
-    game.pressAndReleaseButton(BUTTON_LEFT, {172, 304}); // Native Might plus, beside the centered number.
+    game.pressAndReleaseButton(BUTTON_LEFT, {172, 304}); // The old plus position now belongs to the displayed bonus.
+    game.tick();
+    EXPECT_EQ(hero._stats, before);
+    game.pressAndReleaseButton(BUTTON_LEFT, {192, 304}); // Expanded MM8 value cell keeps the plus inside the left pane.
     game.tick();
     EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], before[ATTRIBUTE_MIGHT] + 1);
     for (Attribute stat : allStatAttributes())

@@ -165,9 +165,11 @@ GAME_TEST(MM8CreationScaling, DISABLED_PresentedWindowCapture) {
             clickCreationWindow(game, {mode.canvas.x + nativePoint.x * mode.canvas.w / 640,
                 mode.canvas.y + nativePoint.y * mode.canvas.h / 480});
         };
-        // The native artwork's plus/minus centers and right-column skill label must operate their own owners.
+        // The expanded stat cell's plus/minus centers and right-column skill label operate their own owners.
         const int might = hero._stats[ATTRIBUTE_MIGHT];
-        click({175, 305});
+        click({175, 305}); // The old plus position now displays the signed bonus, without spending points.
+        EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], might);
+        click({192, 305});
         EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], might + 1);
         click({112, 305});
         EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], might);
@@ -235,7 +237,7 @@ GAME_TEST(MM8CreationScaling, ConfiguredResolutionReturnsAfterCancelAndReentry) 
             EXPECT_EQ(engine->config->graphics.RenderFilter.value(), filter);
             auto &hero = pParty->pCharacters.rosterAt(0);
             const int might = hero._stats[ATTRIBUTE_MIGHT];
-            clickCreationWindow(game, {422, 457}); // Native plus center (175,305), in a 960x720 canvas with 160px side bars.
+            clickCreationWindow(game, {448, 457}); // Expanded plus (192,305), in a 960x720 canvas with 160px side bars.
             EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], might + 1);
             game.pressGuiButton("PartyCreation_Cancel");
             game.tick(2);

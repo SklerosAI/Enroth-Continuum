@@ -572,7 +572,9 @@ sets birth year 1152. A separate creation window uses these rules for one protag
 stat-button input. Its post-creation equipment, book and racial-spell grants come from the native executable dispatch.
 Creation displays each raw attribute with its signed engine parameter bonus, such as `15 (+1)` or `12 (-1)`.
 The annotation follows point edits and class changes without changing allocation costs or thresholds. The same
-display is used by MM6 and MM7. Holding the right mouse button over a selected or available MM8 skill shows its
+display is used by MM6 and MM7. MM8 widens its counter backing and moves the plus controls within the left pane;
+the displayed number and its stat-help hit area share the space between the actual minus and plus buttons.
+Holding the right mouse button over a selected or available MM8 skill shows its
 mastery descriptions in white for the current class, yellow for an explicit promotion and red when unavailable.
 Registered class forms use their own mastery caps and promotion targets, rather than those of their native shadow.
 The active native name widget has a 31-byte bound and Escape cancels the whole creation screen. The port prefills

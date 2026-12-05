@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <cstddef>
@@ -40,6 +41,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     Skill availableSkill(int row) const;
 
     std::unique_ptr<GUIFont> _font;
+    std::array<Recti, 7> _statValueBounds;
     GraphicsImage *_background = nullptr;
     std::unique_ptr<GraphicsImage> _portrait;
     struct BodyLayer {

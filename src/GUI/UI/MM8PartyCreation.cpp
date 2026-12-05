@@ -186,8 +186,13 @@ GUIWindow_MM8PartyCreation::GUIWindow_MM8PartyCreation() :
         const int y = 296 + i * _font->GetHeight();
         CreateButton(fmt::format("PartyCreation_Stat{}", i), {4, y}, {90, _font->GetHeight() - 1},
             BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreation_SelectAttribute, i);
-        imageButton(fmt::format("PartyCreation_Minus{}", i), {105, y + 2}, UIMSG_PlayerCreationClickMinus, i, "cminup", "cmindn", "cminht");
-        imageButton(fmt::format("PartyCreation_Plus{}", i), {167, y + 2}, UIMSG_PlayerCreationClickPlus, i, "cplusup", "cplusdn", "cplusht");
+        auto *minus = imageButton(fmt::format("PartyCreation_Minus{}", i), {105, y + 2},
+            UIMSG_PlayerCreationClickMinus, i, "cminup", "cmindn", "cminht");
+        auto *plus = imageButton(fmt::format("PartyCreation_Plus{}", i), {184, y + 2},
+            UIMSG_PlayerCreationClickPlus, i, "cplusup", "cplusdn", "cplusht");
+        // Keep the complete signed bonus between the actual controls, including their last painted pixel.
+        const int left = minus->rect.x + minus->vTextures[1]->width() + 2;
+        _statValueBounds[i] = {left, y, plus->rect.x - 2 - left, _font->GetHeight()};
     }
     for (int i = 0; i < 9; ++i)
         CreateButton(fmt::format("PartyCreation_Skill{}", i), availableCreationSkillPosition(i), {99, 27}, BUTTON_TYPE_NORMAL, 0,
@@ -219,6 +224,8 @@ GUIWindow_MM8PartyCreation::~GUIWindow_MM8PartyCreation() {
 void GUIWindow_MM8PartyCreation::Update() {
     render->FillRect(frameRect, colorTable.Black); // Transparent room pixels must not retain the previous model/frame.
     render->DrawQuad2D(_background, {0, 0});
+    // Extend the native counter backing inside the left pane for the wider raw-value/bonus cells.
+    render->DrawQuad2D(_background, {97, 290, 98, 144}, {97, 290, 106, 144});
     if (!resourcesCurrent()) {
         Recti popup(115, 180, 410, 100);
         DrawMessageBox(popup, "Your character pack changed. Press Escape and create a new character again.");
@@ -262,7 +269,7 @@ void GUIWindow_MM8PartyCreation::Update() {
         const int y = 296 + std::to_underlying(stat) * _font->GetHeight();
         DrawText(_font.get(), {4, y}, stat == _selectedStat ? colorTable.PaleCanary : colorTable.White,
                  localization->attributeName(stat), frameRect);
-        drawPartyCreationStatValue(hero, stat, hero._stats[stat], _font.get(), {127, y, 38, _font->GetHeight()}, frameRect);
+        drawPartyCreationStatValue(hero, stat, hero._stats[stat], _font.get(), _statValueBounds[std::to_underlying(stat)], frameRect);
     }
     for (int order = 0; order < 4; ++order) {
         const Skill skill = hero.GetSkillIdxByOrder(order);
@@ -361,8 +368,7 @@ void GUIWindow_MM8PartyCreation::showHint(Pointi position) {
         }
     }
     for (Attribute stat : allStatAttributes()) {
-        const int y = 296 + std::to_underlying(stat) * _font->GetHeight();
-        if (Recti(128, y, 35, _font->GetHeight()).contains(position)) {
+        if (_statValueBounds[std::to_underlying(stat)].contains(position)) {
             title = localization->attributeName(stat);
             description = localization->attributeDescription(stat);
         }

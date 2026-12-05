@@ -84,7 +84,7 @@ static TestMultiTape<SpellId> spellSpritesTape(CommonTapeRecorder &tapes) {
     return tapes.custom([caster] {
         AccessibleVector<SpellId> result;
         for (const SpriteObject &sprite : pSpriteObjects)
-            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID != SPELL_NONE && sprite.spell_caster_pid == caster)
+            if (sprite.uObjectDescID != 0 && sprite.spriteId != SPRITE_NULL && sprite.uSpellID != SPELL_NONE && sprite.spell_caster_pid == caster)
                 result.push_back(sprite.uSpellID);
         return result;
     });

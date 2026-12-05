@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Application/GameConfig.h"
 #include "Core/Serialization/PlatformKeySerialization.h"
@@ -105,11 +106,7 @@ static void createControlsParty(EngineController &game) {
     game.skipLoadingScreen();
     game.tick(2);
     if (engine->gameTitle() == GameTitle::MM8) {
-        for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++i)
-            game.tick();
-        ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        game.tick();
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     }
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }

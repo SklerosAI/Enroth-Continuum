@@ -414,16 +414,32 @@ GAME_TEST(MM8ActorAI, StruckDarkElfManRalliesTheWomen) {
     auto manHpTape = actorTapes.hp(man);
     auto hostilityTape = actorTapes.custom({man, woman, lizardman}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
     auto aggressorTape = actorTapes.custom({man, woman, lizardman}, [](const Actor &actor) { return actor.ActorEnemy(); });
+    auto attackMessages = tapes.uiMessages();
+    auto attackRecovery = charTapes.isRecovering(0);
+    auto attackSpeeches = tapes.speeches();
     test.startTaping();
 
     game.tick();
-    game.pointMouseAtActor(man);
-    for (int frame = 0; frame < 100 && manHpTape.delta() == 0; frame++) {
+    assertMeleePick(game, man); // Actual opaque target pixel, damageability and radius-adjusted melee range.
+    Character &hero = pParty->pCharacters[0];
+    const auto mainHand = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    const std::string handDiagnostic = fmt::format("mainHand={} wand={} charges={} bow={} canAct={} active={} recovery={}",
+        mainHand ? std::to_underlying(mainHand->itemId) : 0, mainHand && mainHand->isWand(), mainHand ? mainHand->numCharges : 0,
+        static_cast<bool>(hero.inventory.entry(ITEM_SLOT_BOW)), hero.CanAct(), pParty->activeCharacterIndex(),
+        ::testing::PrintToString(hero.timeToRecovery));
+    for (int frame = 0; frame < 600 && manHpTape.delta() == 0; frame++) {
+        SCOPED_TRACE(handDiagnostic);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(man));
         game.pressAndReleaseKey(PlatformKey::KEY_A);
-        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+        game.tick(); // Native recovery and misses permit only a few actual swings in the former100-frame budget.
     }
 
-    EXPECT_LT(manHpTape.delta(), 0);
+    EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
+    EXPECT_CONTAINS(attackRecovery, true);
+    ASSERT_LT(manHpTape.delta(), 0)
+        << handDiagnostic << " messages=" << ::testing::PrintToString(attackMessages.flatten())
+        << " recovery=" << ::testing::PrintToString(attackRecovery)
+        << " speeches=" << ::testing::PrintToString(attackSpeeches.flatten());
     EXPECT_EQ(hostilityTape, tape({HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY},
                                   {HOSTILITY_LONG, HOSTILITY_LONG, HOSTILITY_FRIENDLY}));
     EXPECT_EQ(aggressorTape, tape({false, false, false}, {true, true, false}));

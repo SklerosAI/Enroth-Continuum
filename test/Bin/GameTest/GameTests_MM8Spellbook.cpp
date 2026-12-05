@@ -603,9 +603,10 @@ GAME_TEST(MM8Spellbook, AQueuedLearnedSpellCancelsWhenItsSchoolBecomesIneffectiv
     const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     const int actor = game.spawnMonster(pParty->pos + forward * 600, static_cast<MonsterId>(91),
                                        SPAWN_DUMMY | SPAWN_FRIENDLY)->id; // Native Cyclops.
-    const auto fireSprites = [] {
-        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
-            return sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT;
+    const Pid caster(OBJECT_Character, static_cast<int>(pParty->pCharacters.rosterIdAt(0)));
+    const auto fireSprites = [caster] {
+        return std::ranges::count_if(pSpriteObjects, [caster](const SpriteObject &sprite) {
+            return sprite.uObjectDescID != 0 && sprite.spell_caster_pid == caster && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT;
         });
     };
     ASSERT_EQ(fireSprites(), 0);
@@ -775,10 +776,13 @@ GAME_TEST(MM8Spellbook, InstalledQuickSpellShiftClickUsesKnownOwnershipAfterAllM
                                        SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
     ASSERT_TRUE(pActors[actor].CanAct());
     ASSERT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
-    const auto activeFireSprites = [] {
-        return static_cast<int>(std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
-            return sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT;
-        }));
+    const Pid caster(OBJECT_Character, static_cast<int>(pParty->pCharacters.rosterIdAt(0)));
+    // Remove releases the descriptor but retains spell/source history in the reusable slot.
+    const auto isActiveFireSprite = [caster](const SpriteObject &sprite) {
+        return sprite.uObjectDescID != 0 && sprite.spell_caster_pid == caster && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT;
+    };
+    const auto activeFireSprites = [isActiveFireSprite] {
+        return static_cast<int>(std::ranges::count_if(pSpriteObjects, isActiveFireSprite));
     };
     ASSERT_EQ(activeFireSprites(), 0);
     auto health = actorTapes.hp(actor);
@@ -787,7 +791,13 @@ GAME_TEST(MM8Spellbook, InstalledQuickSpellShiftClickUsesKnownOwnershipAfterAllM
     auto quick = charTapes.quickSpell(0);
     auto known = charTapes.custom(0, [](const Character &c) { return c.knowsSpell(SPELL_FIRE_FIRE_BOLT); });
     auto allMagic = tapes.custom([] { return engine->config->debug.AllMagic.value(); });
-    auto sprites = tapes.sprites();
+    auto sprites = tapes.custom([isActiveFireSprite] {
+        AccessibleVector<SpriteId> result;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (isActiveFireSprite(sprite))
+                result.push_back(sprite.spriteId);
+        return result;
+    });
     test.startTaping();
     ASSERT_NO_FATAL_FAILURE(openNativeBook(game));
     game.pressGuiButton("SpellBook_School0");

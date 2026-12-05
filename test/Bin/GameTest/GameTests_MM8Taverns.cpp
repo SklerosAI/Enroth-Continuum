@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -46,6 +47,7 @@ static std::map<HouseId, std::string> authoredTaverns() {
 static void checkTavernRest(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
                             const std::function<void(const char *)> &capture = {}) {
     createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     bounty_test::recruitDeliveryCleric(game);
     engine->config->debug.NoDamage.setValue(true); // Explicit protection for late-map door placement, not a combat claim.
     if (capture)

@@ -532,6 +532,9 @@ new reward. Ore trades use MM8's own complete payment/reward signatures. Bountie
 native NPC versus town-hall pools; killed, claimed and NPC-progress refusals cannot reroll. Successful weapon
 Enchant Item uses MM8's native weighted pool without repeating the cast's mana or recovery. Native by-ID shelf
 books retain their authored identified initialization; viewing a preview changes no item flags.
+Completed receipt metadata compacts only with native authority: current Removed corpses and proven retired map
+generations can retire consumed rows. Repeated world and paid sources keep their latest numeric consumed serial
+plus every pending offer. Unknown receipt keys remain intact but acquire no authority to resume a native event.
 
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.

@@ -1,6 +1,11 @@
 #include "MM8FortunesTurn.h"
 
 #include <algorithm>
+#include <charconv>
+#include <map>
+#include <optional>
+#include <string_view>
+#include <vector>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -24,13 +29,81 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
+#include "Utility/String/Split.h"
 
 namespace mm8 {
 namespace {
+struct OfferIdentity {
+    int generation;
+    std::string group;
+};
+
+template<class T>
+bool canonicalNumber(std::string_view text, T *value) {
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), *value);
+    return error == std::errc() && end == text.data() + text.size() && std::to_string(*value) == text;
+}
+
+std::optional<OfferIdentity> offerIdentity(const std::string &key, const FortuneOffer &receipt) {
+    const std::vector<std::string_view> parts = split(key).by(':');
+    if (parts.size() < 4 || parts[0] != receipt.mapName)
+        return std::nullopt;
+    int generation = 0;
+    if (!canonicalNumber(parts[2], &generation) || generation < 0)
+        return std::nullopt;
+    if (receipt.kind == FortuneSource::Corpse) {
+        uint32_t actor = 0;
+        if (parts.size() != 4 || parts[1] != "corpse" || !canonicalNumber(parts[3], &actor) || actor > Pid::ID_MAX ||
+            receipt.objectPid != Pid::actor(actor).packed() || receipt.event || receipt.instruction || receipt.transaction)
+            return std::nullopt;
+        return OfferIdentity{generation, {}};
+    }
+    uint32_t source = 0, object = 0, event = 0, instruction = 0, transaction = 0;
+    if (parts.size() != 8 || parts[1] != "event" || !canonicalNumber(parts[3], &source) || source > 1 ||
+        !canonicalNumber(parts[4], &object) || object > UINT16_MAX || !canonicalNumber(parts[5], &event) || !event || event > UINT16_MAX ||
+        !canonicalNumber(parts[6], &instruction) || instruction > UINT8_MAX || !canonicalNumber(parts[7], &transaction) ||
+        object != receipt.objectPid || event != receipt.event || instruction != receipt.instruction || transaction != receipt.transaction ||
+        receipt.kind < FortuneSource::ClickedRandom || receipt.kind > FortuneSource::PaidService)
+        return std::nullopt;
+    return OfferIdentity{generation, key.substr(0, key.rfind(':')) + ":kind:" + std::to_string(std::to_underlying(receipt.kind))};
+}
+
+uint32_t nextTransaction(const std::string &prefix) {
+    uint32_t result = 0;
+    for (const auto &[key, receipt] : pParty->mm8Fortune.offers) {
+        if (!key.starts_with(prefix) || !offerIdentity(key, receipt))
+            continue;
+        if (receipt.transaction == UINT32_MAX)
+            throw Exception("MM8 Fortune source transaction counter is exhausted");
+        result = std::max(result, receipt.transaction + 1);
+    }
+    // Opaque rows reserve their key, but acquire no authority to resume a native event or set its serial.
+    while (pParty->mm8Fortune.offers.contains(prefix + std::to_string(result))) {
+        if (result == UINT32_MAX)
+            throw Exception("MM8 Fortune source transaction keys are exhausted");
+        ++result;
+    }
+    return result;
+}
+
+void compactLiveOffers();
+
 std::string currentMap() {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID)
         throw Exception("MM8 Fortune needs a current native map");
     return ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+}
+
+void compactLiveOffers() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
+        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
+        return;
+    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+    std::vector<uint32_t> removed;
+    for (const auto &actor : pActors)
+        if (actor.aiState == Removed && actor.id >= 0 && actor.id <= Pid::ID_MAX)
+            removed.push_back(Pid::actor(actor.id).packed());
+    compactFortuneOffers(&pParty->mm8Fortune, currentMap(), generation, removed);
 }
 
 std::string eventPrefix(const EvtContext &context) {
@@ -84,6 +157,36 @@ void queueReceipt(const std::string &key) {
 }
 } // namespace
 
+void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int generation, std::span<const uint32_t> removedActorPids) {
+    struct Row { std::string key; OfferIdentity identity; };
+    std::vector<Row> candidates;
+    std::vector<std::string> erase;
+    std::map<std::string, uint32_t> latest;
+    // Complete fallible preparation precedes erasure; no borrowed row survives a map mutation.
+    for (const auto &[key, receipt] : state->offers) {
+        if (!receipt.consumed)
+            continue;
+        const auto identity = offerIdentity(key, receipt);
+        if (!identity)
+            continue;
+        const bool currentMap = receipt.mapName == nativeMap && generation >= 0;
+        const bool retiredGeneration = currentMap && identity->generation < generation;
+        const bool removedCorpse = currentMap && identity->generation == generation && receipt.kind == FortuneSource::Corpse &&
+            std::ranges::find(removedActorPids, receipt.objectPid) != removedActorPids.end();
+        if (retiredGeneration || removedCorpse) {
+            erase.push_back(key);
+        } else if (receipt.kind != FortuneSource::Corpse) {
+            latest[identity->group] = std::max(latest[identity->group], receipt.transaction);
+            candidates.push_back({key, *identity});
+        }
+    }
+    for (const auto &candidate : candidates)
+        if (state->offers.at(candidate.key).transaction < latest.at(candidate.identity.group))
+            erase.push_back(candidate.key);
+    for (const auto &key : erase)
+        state->offers.erase(key);
+}
+
 Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type) {
     const auto artifacts = pParty->mm8GeneratedArtifacts;
     MM_AT_SCOPE_EXIT(pParty->mm8GeneratedArtifacts = artifacts);
@@ -110,7 +213,13 @@ bool corpseFortuneConsumed(int actor) {
     if (pParty->mm8Fortune.offers.empty() || engine->_currentLoadedMapId == MAP_INVALID)
         return false;
     const auto found = pParty->mm8Fortune.offers.find(corpseFortuneKey(actor));
-    return found != pParty->mm8Fortune.offers.end() && found->second.consumed;
+    return found != pParty->mm8Fortune.offers.end() && offerIdentity(found->first, found->second) && found->second.consumed;
+}
+
+bool corpseFortuneEligible(int actor) {
+    const auto key = corpseFortuneKey(actor);
+    const auto found = pParty->mm8Fortune.offers.find(key);
+    return found == pParty->mm8Fortune.offers.end() || offerIdentity(found->first, found->second).has_value();
 }
 
 bool resumeCorpseFortune(int actor) {
@@ -118,7 +227,7 @@ bool resumeCorpseFortune(int actor) {
         return false;
     const auto key = corpseFortuneKey(actor);
     const auto found = pParty->mm8Fortune.offers.find(key);
-    if (found == pParty->mm8Fortune.offers.end())
+    if (found == pParty->mm8Fortune.offers.end() || !offerIdentity(found->first, found->second))
         return false;
     if (!found->second.consumed) {
         if (fortunesTurnSwitchedOn())
@@ -130,6 +239,7 @@ bool resumeCorpseFortune(int actor) {
 }
 
 std::string prepareCorpseFortune(int actor) {
+    compactLiveOffers();
     const auto key = corpseFortuneKey(actor);
     if (pParty->mm8Fortune.offers.contains(key))
         return key;
@@ -148,12 +258,14 @@ std::string prepareCorpseFortune(int actor) {
 
 MonsterLootOffer fortuneOffer(const std::string &key) {
     const auto &receipt = pParty->mm8Fortune.offers.at(key);
+    if (!offerIdentity(key, receipt))
+        throw Exception("MM8 Fortune receipt is not bound to its native source");
     return {currencyStorage(receipt.gold), restore(receipt.currentOffer)};
 }
 
 bool rerollFortuneOffer(const std::string &key) {
     auto found = pParty->mm8Fortune.offers.find(key);
-    if (found == pParty->mm8Fortune.offers.end() || found->second.consumed)
+    if (found == pParty->mm8Fortune.offers.end() || found->second.consumed || !offerIdentity(found->first, found->second))
         return false;
     auto &receipt = found->second;
     if (receipt.kind == FortuneSource::Corpse ? !fortunesTurnSwitchedOn() : !otherLootRerollSwitchedOn())
@@ -179,7 +291,7 @@ bool rerollFortuneOffer(const std::string &key) {
 
 bool takeFortuneOffer(const std::string &key) {
     auto found = pParty->mm8Fortune.offers.find(key);
-    if (found == pParty->mm8Fortune.offers.end() || found->second.consumed)
+    if (found == pParty->mm8Fortune.offers.end() || found->second.consumed || !offerIdentity(found->first, found->second))
         return false;
     const auto &receipt = found->second;
     const Item item = restore(receipt.currentOffer);
@@ -217,6 +329,7 @@ bool takeFortuneOffer(const std::string &key) {
         pParty->setHoldingItem(item);
     if (!gold.status.empty())
         engine->_statusBar->setEvent(std::move(gold.status));
+    compactLiveOffers(); // Native Removed state and item/gold publication now own the completed transaction.
     return true;
 }
 
@@ -227,7 +340,7 @@ bool resumeFortuneEvent(const EvtContext &context) {
     const auto prefix = eventPrefix(context);
     bool handled = false;
     for (const auto &[key, receipt] : pParty->mm8Fortune.offers) {
-        if (!key.starts_with(prefix))
+        if (!key.starts_with(prefix) || !offerIdentity(key, receipt) || receipt.kind == FortuneSource::Corpse)
             continue;
         // Consumed transactions return to the native prerequisites. Refill or an authored MapVar reset may
         // legitimately make a source available again; only a pending, already side-effected offer bypasses them.
@@ -245,14 +358,12 @@ bool resumeFortuneEvent(const EvtContext &context) {
 bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction &ir, bool paidService) {
     if (!randomRewardEnabled() || (!clickedLootCaptureActive() && !paidService) || ir.data.give_item_descr.item_id != ITEM_NULL)
         return false;
+    compactLiveOffers();
     const auto level = ir.data.give_item_descr.treasure_level;
     if (!isRandomTreasureLevel(level))
         return false;
     const auto prefix = eventPrefix(context) + std::to_string(ir.step) + ":";
-    uint32_t transaction = 0;
-    for (const auto &[key, receipt] : pParty->mm8Fortune.offers)
-        if (key.starts_with(prefix))
-            transaction = std::max(transaction, receipt.transaction + 1);
+    const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);
     auto receipt = eventOffer(context, ir.step, paidService ? FortuneSource::PaidService : FortuneSource::ClickedRandom);
     receipt.transaction = transaction;
@@ -267,11 +378,9 @@ bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction 
 bool captureFortuneBookshelf(const EvtContext &context, int instruction, std::span<const ItemId> choices) {
     if (!randomRewardEnabled() || !clickedLootCaptureActive() || choices.empty())
         return false;
+    compactLiveOffers();
     const auto prefix = eventPrefix(context) + std::to_string(instruction) + ":";
-    uint32_t transaction = 0;
-    for (const auto &[key, receipt] : pParty->mm8Fortune.offers)
-        if (key.starts_with(prefix))
-            transaction = std::max(transaction, receipt.transaction + 1);
+    const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);
     auto receipt = eventOffer(context, instruction, FortuneSource::Bookshelf);
     receipt.transaction = transaction;

@@ -3925,6 +3925,9 @@ void StatusBarItemFound(int64_t num_gold_found, std::string_view item_unidentifi
 
 //----- (00426A5A) --------------------------------------------------------
 void Actor::LootActor() {
+    // Match the ordinary interaction router even for a queued/stale direct call after receipt compaction.
+    if (engine->gameTitle() == GameTitle::MM8 && aiState != Dead)
+        return;
     if (engine->gameTitle() == GameTitle::MM8 && mm8::resumeCorpseFortune(id))
         return;
     if (canRerollLoot()) {
@@ -4043,7 +4046,7 @@ bool Actor::canRerollLoot() const {
     for (const Item &item : items)
         if (item.itemId != ITEM_NULL)
             return false;
-    return true;
+    return engine->gameTitle() != GameTitle::MM8 || mm8::corpseFortuneEligible(id);
 }
 
 MonsterLootOffer Actor::rollRerollLoot() {

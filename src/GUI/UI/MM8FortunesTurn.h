@@ -2,6 +2,7 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 
 #include "Engine/MM8/MM8FortuneState.h"
 #include "Engine/Objects/Actor.h"
@@ -10,11 +11,16 @@ struct EvtContext;
 struct EvtInstruction;
 
 namespace mm8 {
+/** Compact only canonical consumed transactions, using an explicit current native generation/Removed-owner proof.
+ * Pending or unknown receipts always survive. Each world source retains its numerically latest consumed serial. */
+void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int generation, std::span<const uint32_t> removedActorPids);
+
 /** Native gameplay draws and native MM8 item records; previews leave artifact generation/collection untouched. */
 Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type);
 MonsterLootOffer rollCorpseFortune(const Actor &actor);
 std::string corpseFortuneKey(int actor);
 bool corpseFortuneConsumed(int actor);
+bool corpseFortuneEligible(int actor);
 bool resumeCorpseFortune(int actor);
 std::string prepareCorpseFortune(int actor);
 MonsterLootOffer fortuneOffer(const std::string &key);

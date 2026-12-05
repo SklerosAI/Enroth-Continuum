@@ -20,12 +20,14 @@
 #include "Engine/MM8/MM8BountyRules.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8FortuneState.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Spells/MM8SharedSpells1.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
@@ -234,10 +236,13 @@ GAME_TEST(MM8FortunesTurn, CorpseInputRetainsPreviewRefusesOccupiedCursorAndPays
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
     game.tick();
     EXPECT_FALSE(monsterLootPopupOpen());
-    EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
+    EXPECT_FALSE(pParty->mm8Fortune.offers.contains(key)); // Native Removed state safely retires this consumed corpse receipt.
     EXPECT_EQ(mm8::currencyBits(pParty->uNumGold), mm8::currencyBits(gold) + accepted.gold);
     EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(accepted.currentOffer.rawDword(MM8ItemDword::NUMBER)));
     EXPECT_EQ(pActors[actor].aiState, Removed);
+    const auto after = pParty->uNumGold;
+    game.runGameRoutine([&] { pActors[actor].LootActor(); }); // A stale queued source call cannot loot the removed owner again.
+    EXPECT_EQ(pParty->uNumGold, after);
 }
 
 GAME_TEST(MM8FortunesTurn, ClickedRandomEffectsExecuteOnceThroughRerollCancelCodecRoundTripAndToggle) {
@@ -610,4 +615,152 @@ GAME_TEST(MM8FortunesTurn, TwoPendingPreviewsCannotClaimTheSameNativeArtifact) {
     game.tick();
     ASSERT_NE(popup(), nullptr);
     EXPECT_NE(popup()->offer().item.itemId, static_cast<ItemId>(500));
+}
+
+GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAndEveryPendingOfferThroughForkRoundTrip) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    mm8::FortuneState state;
+    const uint32_t pid = Pid::face(12).packed();
+    const auto offer = [&](int generation, uint32_t serial, bool consumed) {
+        mm8::FortuneOffer row;
+        row.kind = mm8::FortuneSource::PaidService;
+        row.mapName = "out01.odm";
+        row.objectPid = pid;
+        row.event = 594;
+        row.instruction = 9;
+        row.transaction = serial;
+        row.consumed = consumed;
+        const auto key = fmt::format("out01.odm:event:{}:1:{}:594:9:{}", generation, pid, serial);
+        state.offers.emplace(key, row);
+        return key;
+    };
+    const std::string pendingOld = offer(6, 2, false);
+    const std::string pendingCurrent = offer(7, 20000, false);
+    const auto oldValue = state.offers.at(pendingOld);
+    const auto currentValue = state.offers.at(pendingCurrent);
+    std::string latest;
+    for (uint32_t serial = 0; serial < 12050; ++serial) {
+        latest = offer(7, serial, true);
+        mm8::compactFortuneOffers(&state, "out01.odm", 7, {});
+        ASSERT_LE(state.offers.size(), 3u) << serial; // Exceeds the old8192-row limit without growing history.
+    }
+    ASSERT_EQ(state.offers.size(), 3u);
+    EXPECT_EQ(state.offers.at(latest).transaction, 12049u); // Numeric ordering wins over lexicographic9999.
+    EXPECT_EQ(state.offers.at(pendingOld), oldValue);
+    EXPECT_EQ(state.offers.at(pendingCurrent), currentValue);
+    MM8ForkState fork = makeMM8NeutralForkState(makeMM8NativeForkContext());
+    fork.fortune = state;
+    Blob bytes;
+    encodeMM8ForkState(fork, GameTitle::MM8, &bytes);
+    MM8ForkState fresh;
+    decodeMM8ForkState(bytes, GameTitle::MM8, &fresh);
+    EXPECT_EQ(fresh.fortune, state);
+    state = std::move(fresh.fortune); // Continue with the newly decoded owner, not the old source object.
+    const std::string next = offer(7, 12050, true);
+    mm8::compactFortuneOffers(&state, "out01.odm", 7, {});
+    EXPECT_TRUE(state.offers.contains(next));
+    EXPECT_FALSE(state.offers.contains(latest));
+    EXPECT_EQ(state.offers.size(), 3u);
+}
+
+GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireOnlyConsumedOwnersAndKeepUnknownOrPendingRows) {
+    mm8::FortuneState state;
+    const auto corpse = [&](std::string map, int generation, int actor, bool consumed) {
+        mm8::FortuneOffer row;
+        row.kind = mm8::FortuneSource::Corpse;
+        row.mapName = map;
+        row.objectPid = Pid::actor(actor).packed();
+        row.consumed = consumed;
+        const std::string key = fmt::format("{}:corpse:{}:{}", map, generation, actor);
+        state.offers.emplace(key, row);
+        return key;
+    };
+    const auto removed = corpse("out01.odm", 10, 3, true);
+    const auto stillDead = corpse("out01.odm", 10, 4, true);
+    const auto old = corpse("out01.odm", 9, 5, true);
+    const auto pending = corpse("out01.odm", 9, 6, false);
+    const auto foreign = corpse("out02.odm", 1, 3, true);
+    const auto future = corpse("out01.odm", 11, 7, true);
+    mm8::FortuneOffer unknown = state.offers.at(removed);
+    state.offers.emplace("custom-provider:opaque", unknown);
+    const std::array<uint32_t, 1> proof = {Pid::actor(3).packed()};
+    mm8::compactFortuneOffers(&state, "out01.odm", 10, proof);
+    EXPECT_FALSE(state.offers.contains(removed));
+    EXPECT_FALSE(state.offers.contains(old));
+    EXPECT_TRUE(state.offers.contains(stillDead));
+    EXPECT_TRUE(state.offers.contains(pending));
+    EXPECT_TRUE(state.offers.contains(foreign));
+    EXPECT_TRUE(state.offers.contains(future));
+    EXPECT_TRUE(state.offers.contains("custom-provider:opaque"));
+    for (int generation = 12; generation < 112; ++generation) {
+        corpse("out01.odm", generation - 1, 8, true);
+        mm8::compactFortuneOffers(&state, "out01.odm", generation, {});
+        EXPECT_TRUE(state.offers.contains(pending));
+        EXPECT_TRUE(state.offers.contains(foreign));
+        EXPECT_TRUE(state.offers.contains("custom-provider:opaque"));
+        EXPECT_LE(state.offers.size(), 4u); // Arbitrarily many proven native refills do not accumulate completed corpses.
+    }
+    Blob encoded = mm8::encodeFortuneState(state);
+    mm8::FortuneState fresh;
+    mm8::decodeFortuneState(encoded, &fresh);
+    EXPECT_EQ(fresh, state);
+}
+
+GAME_TEST(MM8FortunesTurn, RepeatedNativeGuardResetAndTakeKeepSerialAndEffectsAcrossFreshForkPublication) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    installRandomEvent(900);
+    for (uint32_t serial = 0; serial < 26; ++serial) {
+        if (serial == 13) {
+            ASSERT_NE(engine->_mm8SessionResources->view().forkContext, nullptr);
+            const auto &context = *engine->_mm8SessionResources->view().forkContext;
+            const auto saved = captureMM8ForkState(*pParty, context);
+            Blob bytes;
+            encodeMM8ForkState(saved, GameTitle::MM8, &bytes);
+            MM8ForkState loaded;
+            decodeMM8ForkState(bytes, GameTitle::MM8, &loaded);
+            pParty->mm8Fortune = {};
+            applyMM8ForkState(loaded, context, pParty);
+            EXPECT_EQ(pParty->mm8Fortune, saved.fortune);
+            EXPECT_EQ(engine->_persistentVariables.mapVars[0], 13);
+        }
+        engine->_persistentVariables.mapVars[1] = 0; // Declared native availability reset; original prerequisites still run.
+        ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+        ASSERT_NE(popup(), nullptr);
+        const std::string key = popup()->mm8ReceiptKey();
+        EXPECT_EQ(pParty->mm8Fortune.offers.at(key).transaction, serial);
+        game.pressGuiButton("MonsterLoot_Take");
+        game.tick();
+        EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
+        EXPECT_EQ(pParty->mm8Fortune.offers.size(), 1u);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], serial + 1);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[1], 1);
+        pParty->pPickedItem.Reset();
+    }
+}
+
+GAME_TEST(MM8FortunesTurn, MismatchedOwnPrefixReceiptCannotInterceptNativeEffectsOrBecomeTheActiveOffer) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    installRandomEvent(900);
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    ASSERT_NE(popup(), nullptr);
+    const std::string opaqueKey = popup()->mm8ReceiptKey();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    pParty->mm8Fortune.offers.at(opaqueKey).mapName = "out02.odm"; // The key and owned source no longer agree.
+    const auto opaque = pParty->mm8Fortune.offers.at(opaqueKey);
+    engine->_persistentVariables.mapVars[1] = 0;
+    ASSERT_NO_FATAL_FAILURE(clickEvent(game, 900));
+    ASSERT_NE(popup(), nullptr);
+    const std::string admitted = popup()->mm8ReceiptKey();
+    EXPECT_NE(admitted, opaqueKey);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[0], 2);
+    EXPECT_EQ(engine->_persistentVariables.mapVars[1], 1);
+    EXPECT_EQ(pParty->mm8Fortune.offers.at(opaqueKey), opaque); // Preserve opaque state without granting provider authority.
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_TRUE(pParty->mm8Fortune.offers.at(admitted).consumed);
+    EXPECT_EQ(pParty->mm8Fortune.offers.at(opaqueKey), opaque);
 }

@@ -464,7 +464,7 @@ GAME_TEST(MM8RegisteredCreation, HeldSkillHelpShowsCurrentPromotionAndUnavailabl
     creation_test::Fixture fixture(game, true);
     creation_test::chooseStarting(game);
     auto &hero = pParty->pCharacters.rosterAt(0);
-    ASSERT_EQ(hero.GetSkillIdxByOrder(0), SKILL_BOW);
+    ASSERT_EQ(hero.GetSkillIdxByOrder(0), SKILL_AXE);
     const auto stats = hero._stats;
     const auto skills = hero.mm8ActiveSkills;
     auto text = tapes.drawnTexts();

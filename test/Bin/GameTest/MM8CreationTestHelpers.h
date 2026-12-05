@@ -36,7 +36,7 @@ inline std::unique_ptr<MM8SessionResourceBundle> provider(bool masteryHelp = fal
     hidden.playerCreation = false;
     hidden.rules.name = "Hidden promoted form";
     if (masteryHelp) {
-        source.rules.masteryCaps[3] = 2; // This starting form learns Expert Bow without promotion.
+        source.rules.masteryCaps[3] = 2; // This starting form learns Expert Axe without promotion.
         hidden.rules.masteryCaps[3] = 3; // Its explicit promotion adds Master, but never Grandmaster.
         source.promotions.push_back({hidden.identity});
     }

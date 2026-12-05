@@ -24,6 +24,7 @@ class GameBindings;
 class OverlaySystem;
 class ScriptingSystem;
 class EngineController;
+class EngineDiagnosticRecorder;
 
 class GameStarter {
  public:
@@ -54,6 +55,8 @@ class GameStarter {
     GameStarterOptions _options;
     FileSystemStarter _fsStarter;
     LogStarter _logStarter;
+    std::unique_ptr<EngineDiagnosticRecorder> _pendingDiagnostics;
+    EngineDiagnosticRecorder *_diagnostics = nullptr;
     std::unique_ptr<Environment> _environment;
     std::shared_ptr<GameConfig> _config;
     std::unique_ptr<Platform> _platform;

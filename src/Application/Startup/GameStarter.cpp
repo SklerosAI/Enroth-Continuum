@@ -24,6 +24,7 @@
 #include "Engine/Graphics/Renderer/RendererFactory.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
+#include "Engine/Components/Diagnostics/EngineDiagnosticRecorder.h"
 #include "Engine/Components/Trace/EngineTracePlayer.h"
 #include "Engine/Components/Trace/EngineTraceRecorder.h"
 #include "Engine/Components/Trace/EngineTraceSimplePlayer.h"
@@ -129,14 +130,23 @@ GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options
     try {
         initialize();
     } catch (const std::exception &e) {
+        if (_diagnostics)
+            _diagnostics->attachEngine(nullptr);
         mm7::setStartupNativeProfileRoot(GameTitle::MM7, true, {});
         mm8::setStartupSessionProfile(GameTitle::MM8, true, {});
         MM_CRITICAL("Terminated with exception: {}", e.what());
+        throw;
+    } catch (...) {
+        if (_diagnostics)
+            _diagnostics->attachEngine(nullptr);
         throw;
     }
 }
 
 void GameStarter::initialize() {
+    // Opt in before startup logs or the first platform event; failure never changes ordinary startup.
+    _pendingDiagnostics = EngineDiagnosticRecorder::fromEnvironment(_logStarter.rootSink(), _options.gameTitle);
+    _diagnostics = _pendingDiagnostics.get();
     gameStartingYear = gameTitleStartupInfo(_options.gameTitle).startingYear;
     if (_options.gameTitle == GameTitle::MM6) {
         mm6::resetRawCursorShopProcessOwners(GameTitle::MM6);
@@ -292,6 +302,9 @@ void GameStarter::initialize() {
     _application->installComponent(std::make_unique<KeyboardController>());
     _application->installComponent(std::make_unique<GameWindowHandler>());
     _application->installComponent(std::make_unique<GameTraceHandler>());
+    // Filters run in reverse installation order: record all normalized input before any consumer.
+    if (_pendingDiagnostics)
+        _application->installComponent(std::move(_pendingDiagnostics));
     if (_options.offscreenCapture)
         _application->installComponent(std::make_unique<OffscreenCaptureGuard>());
     _application->component<EngineRandomComponent>()->setTracing(_options.tracingRng);
@@ -318,6 +331,8 @@ void GameStarter::initialize() {
     // Init engine.
     _engine = std::make_unique<Engine>(_config, *_overlaySystem, _options.gameTitle);
     ::engine = _engine.get();
+    if (_diagnostics)
+        _diagnostics->attachEngine(_engine.get());
     _engine->Initialize();
 
     // Init game.
@@ -343,10 +358,16 @@ GameStarter::~GameStarter() {
     mm8::setStartupSessionProfile(GameTitle::MM8, true, {});
     _game.reset();
     resetMM8AppearanceGraphics();
+    if (_diagnostics)
+        _diagnostics->attachEngine(nullptr);
     _engine.reset();
     _overlaySystem.reset();
     _scriptingSystem.reset();
     _renderer.reset();
+    if (_diagnostics) {
+        _application->removeComponent<EngineDiagnosticRecorder>();
+        _diagnostics = nullptr;
+    }
 
     ::engine = nullptr;
     ::render = nullptr;

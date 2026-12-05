@@ -83,6 +83,11 @@ class EngineCallObserver {
         notify(call, typeid(T), &data);
     }
 
+    // Forward a type-erased notification through a passive observer chain without changing its payload type.
+    void dispatch(EngineCall call, const std::type_info &type, const void *data) {
+        notify(call, type, data);
+    }
+
  protected:
     virtual void notify(EngineCall call, const std::type_info &type, const void *data) = 0;
 };

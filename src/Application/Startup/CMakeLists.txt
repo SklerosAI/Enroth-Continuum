@@ -25,6 +25,7 @@ target_link_libraries(application_startup
         application_startup_paths
         engine
         engine_components_control
+        engine_components_diagnostics
         engine_components_deterministic
         engine_components_trace
         engine_graphics

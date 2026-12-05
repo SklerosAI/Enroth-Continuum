@@ -25,7 +25,7 @@ set(GUI_HEADERS
 add_library(gui STATIC ${GUI_SOURCES} ${GUI_HEADERS})
 target_check_style(gui)
 
-target_link_libraries(gui PUBLIC gui_ui engine utility)
+target_link_libraries(gui PUBLIC gui_ui engine utility library_diagnostics)
 
 if(OE_BUILD_TESTS)
     add_library(test_gui_mm8_hud_layout OBJECT Tests/MM8HudLayout_ut.cpp)

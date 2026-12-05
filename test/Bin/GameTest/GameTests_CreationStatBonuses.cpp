@@ -22,7 +22,7 @@ static Recti firstCreationStatValueBounds() {
     switch (engine->gameTitle()) {
     case GameTitle::MM6: return {112, 160, 35, assets->pFontCreate->GetHeight()};
     case GameTitle::MM7: return {112, 169, 35, assets->pFontCreate->GetHeight()};
-    case GameTitle::MM8: return {127, 296, 38, 18};
+    case GameTitle::MM8: return {127, 296, 38, assets->pFontCreate->GetHeight()};
     }
     return {};
 }

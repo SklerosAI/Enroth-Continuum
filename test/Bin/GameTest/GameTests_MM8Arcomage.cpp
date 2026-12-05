@@ -38,6 +38,10 @@ extern std::array<ArcomagePlayer, 2> am_Players;
 extern int current_player_num;
 extern int current_card_slot_index;
 extern int max_tower_height;
+extern char drawn_card_anim_start;
+extern char playdiscard_anim_start;
+extern int played_card_id;
+extern int discarded_card_id;
 
 static void createArcomageHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -140,11 +144,20 @@ static void openFirstArcomageMatch(EngineController &game) {
     game.tick(40);
     ASSERT_TRUE(pArcomageGame->_gameInProgress);
     ASSERT_EQ(current_player_num, 0);
+    // Only the AI receives its initial five cards synchronously. The human's six cards are dealt by
+    // PlayerTurn, one eleven-frame animation at a time; clicks during that deal are intentionally ignored.
+    for (int frame = 0; frame < 128 && drawn_card_anim_start; ++frame)
+        game.tick();
+    ASSERT_FALSE(drawn_card_anim_start);
+    ASSERT_FALSE(playdiscard_anim_start);
+    ASSERT_EQ(std::ranges::count_if(am_Players[0].cards_at_hand, [](int card) { return card != -1; }), 6);
 }
 
 static void clickArcomageCard(EngineController &game, int slot, PlatformMouseButton button = BUTTON_LEFT) {
     ASSERT_TRUE(pArcomageGame->_gameInProgress);
     ASSERT_EQ(current_player_num, 0);
+    ASSERT_FALSE(drawn_card_anim_start);
+    ASSERT_FALSE(playdiscard_anim_start);
     ASSERT_GE(slot, 0);
     ASSERT_LT(slot, 10);
     ASSERT_NE(am_Players[0].cards_at_hand[slot], -1);
@@ -156,7 +169,12 @@ static void clickArcomageCard(EngineController &game, int slot, PlatformMouseBut
     game.moveMouse(point);
     game.tick();
     ASSERT_EQ(current_card_slot_index, slot);
+    const int card = am_Players[0].cards_at_hand[slot];
     game.pressAndReleaseButton(button, point);
+    game.tick();
+    ASSERT_TRUE(playdiscard_anim_start);
+    ASSERT_EQ(am_Players[0].cards_at_hand[slot], -1);
+    ASSERT_EQ(button == BUTTON_LEFT ? played_card_id : discarded_card_id, card);
 }
 
 GAME_TEST(MM8Arcomage, NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign) {

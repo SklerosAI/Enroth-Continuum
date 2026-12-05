@@ -120,6 +120,10 @@ void validateGameStarterOptions(const GameStarterOptions &options) {
 GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options)) {
     validateGameStarterOptions(_options);
 
+    // Opt in before startup logs or the first platform event; failure never changes ordinary startup.
+    _pendingDiagnostics = EngineDiagnosticRecorder::fromEnvironment(_logStarter.rootSink(), _options.gameTitle);
+    _diagnostics = _pendingDiagnostics.get();
+
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
     Engine::LogEngineBuildInfo(_options.gameTitle, _options.mm7AppIdentity);
     if (_options.mm8SessionPreview)
@@ -141,9 +145,6 @@ GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options
 }
 
 void GameStarter::initialize() {
-    // Opt in before startup logs or the first platform event; failure never changes ordinary startup.
-    _pendingDiagnostics = EngineDiagnosticRecorder::fromEnvironment(_logStarter.rootSink(), _options.gameTitle);
-    _diagnostics = _pendingDiagnostics.get();
     gameStartingYear = gameTitleStartupInfo(_options.gameTitle).startingYear;
     if (_options.gameTitle == GameTitle::MM6) {
         mm6::resetRawCursorShopProcessOwners(GameTitle::MM6);

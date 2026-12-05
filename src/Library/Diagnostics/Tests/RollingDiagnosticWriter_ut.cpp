@@ -38,7 +38,7 @@ struct DiagnosticSession {
     }
     std::filesystem::path root, session;
 };
-Json status(const std::filesystem::path &session) {
+Json readRecordingStatus(const std::filesystem::path &session) {
     std::ifstream input(session / "engine-diagnostics/status.json");
     return Json::parse(input);
 }
@@ -122,7 +122,7 @@ UNIT_TEST(RollingDiagnostics, RetainsTwoCompletedMinutesAndActiveWithIndependent
         EXPECT_TRUE(textBaseline);
         EXPECT_TRUE(stateBaseline);
     }
-    const Json final = status(paths.session);
+    const Json final = readRecordingStatus(paths.session);
     EXPECT_EQ(final["state"], "stopped");
     EXPECT_EQ(final["complete"], true);
     EXPECT_EQ(final["first_gap_sequence"], 0);
@@ -149,9 +149,9 @@ UNIT_TEST(RollingDiagnostics, ChunkLimitIsIncompleteAndNeverOverwritesValidPrefi
     EXPECT_LE(std::filesystem::file_size(paths.session / "engine-diagnostics/chunk-0.jsonl"), 2048u);
     const auto records = lines(paths.session / "engine-diagnostics/chunk-0.jsonl");
     EXPECT_EQ(records[1]["kind"], "first");
-    EXPECT_EQ(status(paths.session)["state"], "incomplete");
-    EXPECT_EQ(status(paths.session)["complete"], false);
-    EXPECT_GT(status(paths.session)["first_gap_sequence"].get<std::uint64_t>(), 0u);
+    EXPECT_EQ(readRecordingStatus(paths.session)["state"], "incomplete");
+    EXPECT_EQ(readRecordingStatus(paths.session)["complete"], false);
+    EXPECT_GT(readRecordingStatus(paths.session)["first_gap_sequence"].get<std::uint64_t>(), 0u);
 }
 
 UNIT_TEST(RollingDiagnostics, QueueAndIndividualRecordLimitsFailExplicitly) {
@@ -164,7 +164,7 @@ UNIT_TEST(RollingDiagnostics, QueueAndIndividualRecordLimitsFailExplicitly) {
         RollingDiagnosticWriter writer(paths.session, limits);
         EXPECT_FALSE(writer.append("too_large", {{"text", std::string(512, 'x')}}));
         writer.finish();
-        const Json final = status(paths.session);
+        const Json final = readRecordingStatus(paths.session);
         EXPECT_EQ(final["state"], "incomplete");
         EXPECT_EQ(final["accepted_sequence"], 0);
         EXPECT_EQ(final["written_sequence"], 0);
@@ -188,7 +188,7 @@ UNIT_TEST(RollingDiagnostics, DestinationDisconnectionDoesNotCreateAFallback) {
     EXPECT_FALSE(std::filesystem::exists(paths.session));
     EXPECT_EQ(bytes(moved / "engine-diagnostics/chunk-0.jsonl"), beforeChunk);
     EXPECT_EQ(bytes(moved / "engine-diagnostics/status.json"), beforeStatus);
-    EXPECT_EQ(status(moved)["state"], "active");  // Stale active status is never successful finalization.
+    EXPECT_EQ(readRecordingStatus(moved)["state"], "active");  // Stale active status is never successful finalization.
     EXPECT_EQ(lines(moved / "engine-diagnostics/chunk-0.jsonl").size(), 2u);
 }
 
@@ -213,7 +213,7 @@ UNIT_TEST(RollingDiagnostics, FreeSpaceFloorRefusesStartupAndStopsWritesWithoutA
     EXPECT_FALSE(writer.healthy());
     EXPECT_EQ(bytes(paths.session / "engine-diagnostics/chunk-0.jsonl"), beforeChunk);
     EXPECT_EQ(bytes(paths.session / "engine-diagnostics/status.json"), beforeStatus);
-    EXPECT_EQ(status(paths.session)["state"], "active");
+    EXPECT_EQ(readRecordingStatus(paths.session)["state"], "active");
 }
 
 UNIT_TEST(RollingDiagnostics, GuiPayloadsAndLogsAreEscapedWhileSiblingProfileStaysExact) {

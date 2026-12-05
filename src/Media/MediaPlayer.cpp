@@ -881,9 +881,9 @@ void MPlayer::HouseMovieLoop() {
     rect.y = render->config->graphics.HouseMovieY1.value();
     rect.w = wsize.w - render->config->graphics.HouseMovieX2.value();
     rect.h = wsize.h - render->config->graphics.HouseMovieY2.value();
-    if (engine->gameTitle() == GameTitle::MM6)
+    if (engine->gameTitle() == GameTitle::MM6) {
         rect = Recti(8, 8, pMovie_Track->GetWidth(), pMovie_Track->GetHeight()); // MM6 copies its 460x344 room movies unscaled.
-    else if (engine->gameTitle() == GameTitle::MM8) {
+    } else if (engine->gameTitle() == GameTitle::MM8) {
         // The configured margins name both edges. The native 460x344 movie ends before the conversation frame.
         rect.w -= rect.x;
         rect.h -= rect.y;

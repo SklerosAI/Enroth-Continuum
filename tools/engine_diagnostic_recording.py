@@ -335,15 +335,18 @@ def run(args):
     collector.start()
     arguments = args.arguments[1:] if args.arguments[:1] == ['--'] else args.arguments
     environment = dict(os.environ, ENROTH_RECORDING_PATH=str(session))
-    # Never signal a game merely because its recorder was interrupted.
+    # The handler cannot acquire emit_lock: a signal can interrupt that same main-thread lock.
+    pending_signals = set()
     def interrupted(signum, _frame):
-        collector.emit('supervisor-signal', signal=signum)
+        pending_signals.add(signum)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, interrupted)
+    # Preserve ignored SIGPIPE across exec: a recorder crash/closed reader must yield EPIPE, not kill the helper.
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     started = time.monotonic_ns()
     try:
         child = subprocess.Popen([str(helper), *arguments], env=environment, stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE, bufsize=0)
+                                 stderr=subprocess.PIPE, bufsize=0, restore_signals=False)
     except Exception:
         collector.emit('launch-failed')
         collector.finish(dict(launch_failed=True))
@@ -379,30 +382,52 @@ def run(args):
             monitor_stop.wait(5)
     monitor_thread = threading.Thread(target=monitor, daemon=True)
     monitor_thread.start()
-    selector = selectors.DefaultSelector()
-    for stream, name in ((child.stdout, 'stdout'), (child.stderr, 'stderr')):
-        os.set_blocking(stream.fileno(), False)
-        selector.register(stream, selectors.EVENT_READ, name)
+    selector = None
+    streams = (child.stdout, child.stderr)
     collector.emit('process-start', pid=child.pid)
-    exited_at = None
     try:
-        while selector.get_map() or child.poll() is None:
-            for key, _ in selector.select(timeout=0.2):
-                payload = os.read(key.fileobj.fileno(), READ_BYTES)
-                if payload:
-                    collector.emit('output', stream=key.data, byte_count=len(payload),
-                                   data_base64=base64.b64encode(payload).decode('ascii'))
-                else:
-                    selector.unregister(key.fileobj)
-                    key.fileobj.close()
-            now = time.monotonic()
-            collector.emit('heartbeat')
-            if child.poll() is not None:
-                if exited_at is None:
-                    exited_at = now
-                if now - exited_at >= 2 and selector.get_map():
-                    collector.coverage_gaps.append('inherited-pipe-drain-incomplete')
-                    break
+        try:
+            selector = selectors.DefaultSelector()
+            for stream, name in zip(streams, ('stdout', 'stderr')):
+                os.set_blocking(stream.fileno(), False)
+                selector.register(stream, selectors.EVENT_READ, name)
+            exited_at = None
+            while selector.get_map() or child.poll() is None:
+                for key, _ in selector.select(timeout=0.2):
+                    try:
+                        payload = os.read(key.fileobj.fileno(), READ_BYTES)
+                    except (BlockingIOError, InterruptedError):
+                        continue
+                    if payload:
+                        collector.emit('output', stream=key.data, byte_count=len(payload),
+                                       data_base64=base64.b64encode(payload).decode('ascii'))
+                    else:
+                        selector.unregister(key.fileobj)
+                        key.fileobj.close()
+                now = time.monotonic()
+                while pending_signals:
+                    collector.emit('supervisor-signal', signal=pending_signals.pop())
+                collector.emit('heartbeat')
+                if child.poll() is not None:
+                    if exited_at is None:
+                        exited_at = now
+                    if now - exited_at >= 2 and selector.get_map():
+                        collector.coverage_gaps.append('inherited-pipe-drain-incomplete')
+                        break
+        except Exception as error:
+            # Keep lifecycle ownership even if pipe/selector collection fails. SIGPIPE stays ignored in the helper.
+            collector.coverage_gaps.append('pipe-collection-failed')
+            print('EC_RECORDING_ERROR=Pipe collection failed: ' + str(error), file=sys.stderr, flush=True)
+            for stream in streams:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+            while child.poll() is None:
+                while pending_signals:
+                    collector.emit('supervisor-signal', signal=pending_signals.pop())
+                collector.emit('heartbeat')
+                time.sleep(0.2)
         result = child.wait()
         monitor_stop.set()
         monitor_thread.join(timeout=2.5)
@@ -414,9 +439,16 @@ def run(args):
         return result if result >= 0 else 128 - result
     finally:
         monitor_stop.set()
-        for key in list(selector.get_map().values()):
-            key.fileobj.close()
-        selector.close()
+        for stream in streams:
+            try:
+                stream.close()
+            except OSError:
+                pass
+        if selector is not None:
+            try:
+                selector.close()
+            except OSError:
+                pass
         if not collector.thread.is_alive() and not monitor_thread.is_alive():
             destination.close()
 

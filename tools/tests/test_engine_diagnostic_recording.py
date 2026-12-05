@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Synthetic supervisor checks; no game, screen recorder or proprietary data."""
 import base64
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -11,6 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'engine_diagnostic_recording.py'
@@ -35,11 +38,26 @@ class SupervisorTest(unittest.TestCase):
         self.helper = self.app / 'Contents/Helpers/MM6.app/Contents/MacOS/MM6'
         self.helper.parent.mkdir(parents=True)
         self.process = None
+        self.owned_child = None
+        self.original_signals = {sig: signal.getsignal(sig) for sig in (signal.SIGPIPE, signal.SIGTERM, signal.SIGINT)}
 
     def tearDown(self):
         if self.process and self.process.poll() is None:
             self.process.kill()
             self.process.wait(timeout=5)
+        if self.owned_child:
+            pid = self.owned_child['realgame_pid']
+            command = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'command='], capture_output=True, text=True)
+            identity = recording.process_identity(pid)
+            expected_start = self.owned_child['startidentity'].get('lstart')
+            # Only this test's exact unique helper, never a PID chosen without identity evidence.
+            if str(self.helper) in command.stdout and (not expected_start or identity.get('lstart') == expected_start):
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+        for sig, handler in self.original_signals.items():
+            signal.signal(sig, handler)
         self.temp.cleanup()
 
     def helper_source(self, text):
@@ -120,7 +138,8 @@ p=pathlib.Path(os.environ['ENROTH_RECORDING_PATH'])/'engine-diagnostics';p.mkdir
         self.helper_source("""import os,time,pathlib
 p=pathlib.Path(os.environ['ENROTH_RECORDING_PATH'])
 os.write(1,b'begin')
-while not (p.parent/'change-now').exists(): time.sleep(.02)
+deadline=time.monotonic()+5
+while not (p.parent/'change-now').exists() and time.monotonic()<deadline: time.sleep(.02)
 (p.parent/'still-running').write_text('yes')
 for i in range(50):os.write(1,b'x'*16384)
 (p.parent/'child-done').write_text('yes')
@@ -130,6 +149,7 @@ for i in range(50):os.write(1,b'x'*16384)
         while not (self.session / 'process.json').exists():
             self.assertLess(time.monotonic(), deadline)
             time.sleep(.02)
+        self.owned_child = json.loads((self.session / 'process.json').read_text())
         original = self.root / 'original'
         self.session.rename(original)
         self.session.mkdir(mode=0o700)
@@ -288,6 +308,84 @@ for i in range(50):os.write(1,b'x'*16384)
         source = json.loads((self.session / 'process.json').read_text())['buildsource']
         self.assertEqual(source['commit'], 'b3c1528de45c4ccaa9864e0d371a73b860d3526f')
         self.assertEqual(source['build_info_sha256'], recording.digest(info))
+
+    def shell_pipe_helper(self):
+        self.helper.write_text("""#!/bin/sh
+if [ "${2:-}" = probe ]; then
+    kill -PIPE "$$"
+    printf ignored > "$1/pipe-disposition"
+fi
+printf 'startup output\n'
+printf ready > "$1/child-ready"
+count=0
+while [ ! -e "$1/write-after-parent" ] && [ "$count" -lt 250 ]; do
+    /bin/sleep .02
+    count=$((count+1))
+done
+printf 'after parent died\n' 2>/dev/null
+printf '%s' "$?" > "$1/write-result"
+printf alive > "$1/child-alive"
+exit 0
+""")
+        self.helper.chmod(0o700)
+
+    def wait_for_file(self, path, seconds=5):
+        deadline = time.monotonic() + seconds
+        while not path.exists():
+            self.assertLess(time.monotonic(), deadline, str(path))
+            time.sleep(.02)
+
+    def test_killed_supervisor_cannot_sigpipe_its_helper(self):
+        self.shell_pipe_helper()
+        self.process = subprocess.Popen(self.command(str(self.root), 'probe'), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.wait_for_file(self.root / 'child-ready')
+        self.wait_for_file(self.session / 'process.json')
+        self.owned_child = json.loads((self.session / 'process.json').read_text())
+        disposition = (self.root / 'pipe-disposition').read_text()
+        self.assertEqual(disposition, 'ignored')
+        self.process.kill()  # Exact owned wrapper only: emulate unexpected SIGKILL, not a polite stop.
+        self.process.communicate(timeout=5)
+        (self.root / 'write-after-parent').write_text('go')
+        self.wait_for_file(self.root / 'child-alive')
+        self.assertNotEqual((self.root / 'write-result').read_text(), '0')  # Closed pipe returned EPIPE.
+        self.assertEqual((self.root / 'child-alive').read_text(), 'alive')
+
+    def test_default_sigpipe_negative_control_dies_on_closed_reader(self):
+        self.shell_pipe_helper()
+        child = subprocess.Popen([str(self.helper), str(self.root)], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, restore_signals=True)
+        try:
+            self.wait_for_file(self.root / 'child-ready')
+            child.stdout.close()
+            (self.root / 'write-after-parent').write_text('go')
+            self.assertEqual(child.wait(timeout=5), -signal.SIGPIPE)
+            self.assertFalse((self.root / 'child-alive').exists())
+        finally:
+            if child.poll() is None:
+                child.terminate()  # Exact owned negative-control child only.
+                child.wait(timeout=5)
+
+    def test_selector_setup_failure_still_owns_child_until_exit(self):
+        self.helper_source("""import pathlib,time,os
+path=pathlib.Path(os.environ['ENROTH_RECORDING_PATH']).parent/'child-completed'
+time.sleep(.1)
+path.write_text('yes')
+os._exit(7)
+""")
+        args = SimpleNamespace(session=self.session, build='mm6', profile=self.profile, app=self.app,
+                               helper=self.helper, min_free_mib=128, expected_volume_id=self.session.stat().st_dev,
+                               arguments=[])
+        error = io.StringIO()
+        with mock.patch.object(recording.selectors, 'DefaultSelector', side_effect=OSError('injected selector failure')):
+            with contextlib.redirect_stderr(error):
+                result = recording.run(args)
+        self.assertEqual(result, 7)
+        self.assertTrue((self.root / 'child-completed').exists())
+        self.assertIn('Pipe collection failed', error.getvalue())
+        status = json.loads((self.session / 'status.json').read_text())
+        self.assertEqual(status['state'], 'final')
+        self.assertIn('pipe-collection-failed', status['gaps'])
+        self.assertEqual(status['child_exit']['returncode'], 7)
 
     def test_video_option_refused(self):
         self.helper_source('print("must not launch")')

@@ -2367,6 +2367,10 @@ void ApplyCardToPlayer(int player_num, int uCardID) {
         case CHECK_GREATER_TOWER:
             if (player->tower_height > enemy->tower_height) goto desired_effects;
             goto secondary_effects;
+        case CHECK_TOWER_GREATER_THAN_ENEMY_WALL:
+            if (engine->gameTitle() != GameTitle::MM8 || player->tower_height > enemy->wall_height)
+                goto desired_effects;
+            goto secondary_effects;
         default:
         desired_effects:
             num_actions_left =

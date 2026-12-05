@@ -57,7 +57,8 @@ enum class ArcomageCheck {
     CHECK_EQUAL_WALL = 17,
     CHECK_EQUAL_TOWER = 18,
     CHECK_GREATER_WALL = 19,
-    CHECK_GREATER_TOWER = 20
+    CHECK_GREATER_TOWER = 20,
+    CHECK_TOWER_GREATER_THAN_ENEMY_WALL = 25 // Native MM8 Lightning Shard.
 };
 using enum ArcomageCheck;
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <string>
 #include <utility>
 
 #include "Engine/Engine.h"
@@ -98,9 +99,10 @@ ArcomageCards decodeArcomageCards(const Executable &exe) {
         const int resource = exe.u8(address + 36);
         const int discard = exe.u8(address + 43);
         const int check = exe.i32(address + 44);
+        const bool knownCheck = (check >= 0 && check <= 20) || check == std::to_underlying(CHECK_TOWER_GREATER_THAN_ENEMY_WALL);
         if (!name || name->empty() || name->size() >= sizeof(card.pCardName) ||
             slot < 0 || slot >= 120 || slot % 40 >= 34 || slots[slot] ||
-            resource != slot / 40 + 1 || discard > 1 || check < 0 || check > 20)
+            resource != slot / 40 + 1 || discard > 1 || !knownCheck)
             throw Exception("'{}' has an invalid Arcomage card at 0x{:X}", exe.displayPath(), address);
         std::ranges::copy(*name, card.pCardName);
         card.slot = slot;

@@ -218,6 +218,31 @@ GAME_TEST(MM8Arcomage, NativeWallExchangeSwapsInsteadOfAddingNinetyEight) {
     EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
 }
 
+GAME_TEST(MM8Arcomage, NativeLightningShardUsesStrictTowerVersusEnemyWallCondition) {
+    createArcomageHero(game);
+    for (int tower : {31, 30, 29}) {
+        SCOPED_TRACE(tower);
+        openFirstArcomageMatch(game);
+        max_tower_height = 100;
+        am_Players[0].tower_height = tower;
+        am_Players[1].tower_height = 40;
+        am_Players[1].wall_height = 30;
+        am_Players[0].resource_gems = 30;
+        am_Players[0].cards_at_hand[0] = 95; // Declared native conditional-card hand fixture; actual play input follows.
+        game.pressAndReleaseButton(BUTTON_LEFT, {48, 391});
+        game.tick(7); // Observe its effect before the AI can play a response.
+        EXPECT_EQ(am_Players[1].tower_height, tower > 30 ? 32 : 40);
+        EXPECT_EQ(am_Players[1].wall_height, tower > 30 ? 30 : 22);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(30);
+        ASSERT_FALSE(pArcomageGame->_gameInProgress);
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        game.goToGame();
+    }
+}
+
 GAME_TEST(MM8Arcomage, NativeVenuesPayOnceAndRequireAllElevenWins) {
     createArcomageHero(game);
     pParty->SetGold(0);

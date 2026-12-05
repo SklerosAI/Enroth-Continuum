@@ -348,7 +348,7 @@ GAME_TEST(MM8Taverns, DISABLED_FoodPurchaseCapture) {
 }
 
 
-static void checkMM8ConversationExit(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+static void checkMM8ConversationExit(EngineController &game, TestController &test, const TestMultiTape<DrawnLine> &lines,
                                      std::string_view id) {
     ASSERT_NE(pDialogueWindow, nullptr);
     const auto found = std::ranges::find(pDialogueWindow->vButtons, id, &GUIButton::id);
@@ -360,17 +360,18 @@ static void checkMM8ConversationExit(EngineController &game, TestController &tes
     const RgbaImage &background = button->vTextures[0]->rgba();
     EXPECT_EQ(background.size(), MM8_DIALOGUE_EXIT_RECT.size());
     EXPECT_TRUE(std::ranges::all_of(background.pixels(), [](Color pixel) { return pixel.a == 255; }));
-    auto lines = tapes.titleLines();
     test.startTaping();
     game.tick();
     test.stopTaping();
-    EXPECT_TRUE(std::ranges::any_of(lines.flatten(), [](const DrawnLine &line) {
+    ASSERT_GT(lines.size(), 0u);
+    EXPECT_TRUE(std::ranges::any_of(lines.back(), [](const DrawnLine &line) {
         return line.text == localization->str(LSTR_EXIT_DIALOGUE) && MM8_DIALOGUE_EXIT_RECT.contains(line.position);
     }));
 }
 
 static void checkMM8DialogueComposition(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
                                        const std::function<void(const std::string &)> &capture = {}) {
+    auto lines = tapes.titleLines(); // One observer registration shared by every surface in this matrix.
     createClassProfileHero(game);
     engine->config->debug.NoDamage.setValue(true); // Explicit map-door protection; this exercises presentation/input.
     if (capture)
@@ -381,7 +382,7 @@ static void checkMM8DialogueComposition(EngineController &game, TestController &
         game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
     ASSERT_EQ(speakingNpcId, 31);
-    ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, tapes, "NpcDialogue_Exit"));
+    ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, lines, "NpcDialogue_Exit"));
     for (const GUIButton *button : pDialogueWindow->vButtons) {
         if (!button->id.starts_with("NpcDialogue_Option") || button->label.empty())
             continue;
@@ -411,7 +412,7 @@ static void checkMM8DialogueComposition(EngineController &game, TestController &
         pParty->playing_time = Time::fromHours(houseTable[house].uOpenTime);
         ASSERT_NO_FATAL_FAILURE(enterVenue(game, map, house));
         ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
-        ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, tapes, "House_Exit"));
+        ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, lines, "House_Exit"));
         for (const GUIButton *button : pDialogueWindow->vButtons) {
             if (!button->id.starts_with("HouseDialogue_Option") || button->label.empty())
                 continue;
@@ -428,7 +429,7 @@ static void checkMM8DialogueComposition(EngineController &game, TestController &
     }
     EXPECT_GE(visited, 10);
     ASSERT_NO_FATAL_FAILURE(bounty_test::enterProvider(game));
-    ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, tapes, "House_Exit"));
+    ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, lines, "House_Exit"));
     if (capture)
         capture("house-npc-bounty");
     game.pressGuiButton("House_Exit");

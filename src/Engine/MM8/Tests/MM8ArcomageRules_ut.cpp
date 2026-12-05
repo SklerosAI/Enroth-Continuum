@@ -72,6 +72,12 @@ UNIT_TEST(MM8ArcomageRules, ReadsCompleteNativeCardSetAndRejectsWrongAtlasSlots)
     bytes[43] = 1;
     putWord(44, 21);
     EXPECT_THROW((void)decode(), Exception);
+    putWord(44, 25); // MM8's additional tower-versus-enemy-wall comparison.
+    EXPECT_EQ(decode().front().compare_param, CHECK_TOWER_GREATER_THAN_ENEMY_WALL);
+    putWord(44, 24); // The unused intervening discriminators remain refused.
+    EXPECT_THROW((void)decode(), Exception);
+    putWord(44, 26);
+    EXPECT_THROW((void)decode(), Exception);
     putWord(44, 1);
     putWord(32, 34); // The white unused region after each resource's 34 actual cards.
     EXPECT_THROW((void)decode(), Exception);
@@ -105,6 +111,9 @@ UNIT_TEST(MM8ArcomageRules, OwnedSettingsAndOriginalQuestLockedReward) {
     EXPECT_EQ(cards[56].slot, 80);
     EXPECT_EQ(cards[91].slot, 33);
     EXPECT_EQ(cards[91].to_player_wall, 98);
+    EXPECT_EQ(cards[95].compare_param, CHECK_TOWER_GREATER_THAN_ENEMY_WALL);
+    EXPECT_EQ(cards[95].to_enemy_tower, -8);
+    EXPECT_EQ(cards[95].to_enemy_buildings2, -8);
     EXPECT_EQ(cards.back().slot, 113);
     for (const auto &row : conditions) {
         EXPECT_GT(row.max_tower, row.tower_height);

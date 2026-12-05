@@ -732,6 +732,12 @@ must regenerate exactly. Explicit chest geometry is supplied by the MM8 caller. 
 9 by 9 item grids, while records beyond those cells remain meaningful stash owners. Unsupported graph states
 refuse before publication instead of invoking legacy repair or generation.
 
+The original chest screen draws its 460 by 344 chest image at `(8,23)`, with unscaled 32-pixel inventory cells.
+MM8-Rel.exe's draw routine at `0x4205AF` adds the top bar, left strip and 172 by 368 right panel, then places the
+framed chest icon at `(521,38)`. The constructor at `0x4D33EB` places the localized Close button at `(514,310)`.
+The ordinary party portraits and status bar remain below the panel. Cursor images and item input use native pixels.
+The optional Fortune reroll button occupies spare space in the right panel and leaves the native inventory grid unchanged.
+
 Explicit MM8 actor and sprite snapshots use the same leaf dispatcher. Context-taking indoor/outdoor delta overloads
 stage their actor, sprite and chest owners together, retaining MM8 extra actor buffs and wire sprite identifiers.
 Late item, geometry or extra-buff refusals leave the current owners untouched. This is item-owner preflight, not

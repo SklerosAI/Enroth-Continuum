@@ -41,7 +41,7 @@
 static int mm8LevitateIcon = -1;
 
 static bool fullScreenMM8Window() {
-    if (current_screen_type == SCREEN_BOOKS || current_screen_type == SCREEN_SPELL_BOOK || current_screen_type == SCREEN_CHEST ||
+    if (current_screen_type == SCREEN_BOOKS || current_screen_type == SCREEN_SPELL_BOOK ||
         current_screen_type == SCREEN_MENU || current_screen_type == SCREEN_OPTIONS || current_screen_type == SCREEN_KEYBOARD_OPTIONS ||
         current_screen_type == SCREEN_VIDEO_OPTIONS || current_screen_type == SCREEN_SAVEGAME || current_screen_type == SCREEN_LOADGAME ||
         current_screen_type == SCREEN_QUICK_REFERENCE)
@@ -295,7 +295,7 @@ void drawMM8Hud() {
     const bool characterScreen = current_screen_type == SCREEN_CHARACTERS ||
         current_screen_type == SCREEN_NPC_DIALOGUE || current_screen_type == SCREEN_HOUSE ||
         current_screen_type == SCREEN_CHANGE_LOCATION || current_screen_type == SCREEN_INPUT_BLV ||
-        current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_CHEST_INVENTORY ||
+        current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_CHEST || current_screen_type == SCREEN_CHEST_INVENTORY ||
         dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get());
     drawImage(mm8HudTopBar);
     drawImage(mm8HudBaseBar);

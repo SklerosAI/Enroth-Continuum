@@ -1895,7 +1895,7 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             break;
         }
         case SCREEN_CHEST: {
-            if (engine->gameTitle() == GameTitle::MM8 && pY >= mm8ChestContentHeight)
+            if (engine->gameTitle() == GameTitle::MM8 && !mm8ChestItemArea.contains(mousePos))
                 break;
             if (!pParty->activeCharacter().CanAct()) {
                 Recti popup_window(0, 40, 384, 180);
@@ -1911,8 +1911,7 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                 // this could be put into a chest function
 
                 Chest &chest = vChests[pGUIWindow_CurrentChest->chestId()];
-                const Pointi chestMouse = engine->gameTitle() == GameTitle::MM8 ? mm8ChestNativePoint(mousePos) : mousePos;
-                const Pointi cell = mapToInventoryGrid(chestMouse, chestTable[chest.chestTypeId].inventoryOffset);
+                const Pointi cell = mapToInventoryGrid(mousePos, chestTable[chest.chestTypeId].inventoryOffset);
                 InventoryEntry entry = engine->gameTitle() == GameTitle::MM6
                                            ? mm6::chestPageEntry(chest, pGUIWindow_CurrentChest->page(), cell)
                                            : chest.inventory.entry(engine->gameTitle() == GameTitle::MM8 ? cell :

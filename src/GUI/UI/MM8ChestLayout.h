@@ -3,24 +3,16 @@
 #include "Library/Geometry/Point.h"
 #include "Library/Geometry/Rect.h"
 
-// The owner-requested full-screen chest zooms MM8's 460x344 panel, originally drawn at (8,23).
-// Inventory cells and saved item geometry remain native. Input is mapped back before inventory lookup.
+// Original MM8: draw 0x4205AF and constructor 0x4D33EB. The ordinary party HUD remains below y367.
 inline constexpr Recti mm8ChestPanel(8, 23, 460, 344);
-inline constexpr Recti mm8ChestExitRect(540, 438, 86, 30);
-inline constexpr int mm8ChestContentHeight = 438;
+inline constexpr Recti mm8ChestItemArea(7, 23, 461, 344);
+inline constexpr Pointi mm8ChestRightPanelPosition(469, 0);
+inline constexpr Pointi mm8ChestIconFramePosition(517, 34);
+inline constexpr Pointi mm8ChestIconPosition(521, 38);
+inline constexpr Recti mm8ChestExitRect(514, 310, 83, 30);
+inline constexpr Recti mm8ChestRerollRect(500, 260, 112, 30);
 
+// Shared test/fixture callers pass native pixels directly. Chest art, item icons and mouse input have no zoom.
 constexpr Pointi mm8ChestScreenPoint(Pointi native) {
-    return {(native.x - mm8ChestPanel.x) * 640 / mm8ChestPanel.w,
-            (native.y - mm8ChestPanel.y) * 480 / mm8ChestPanel.h};
-}
-
-constexpr Pointi mm8ChestNativePoint(Pointi screen) {
-    return {(screen.x * mm8ChestPanel.w + mm8ChestPanel.w - 1) / 640 + mm8ChestPanel.x,
-            (screen.y * mm8ChestPanel.h + mm8ChestPanel.h - 1) / 480 + mm8ChestPanel.y};
-}
-
-constexpr Recti mm8ChestScreenRect(Recti native) {
-    const Pointi first = mm8ChestScreenPoint({native.x, native.y});
-    const Pointi last = mm8ChestScreenPoint({native.x + native.w, native.y + native.h});
-    return {first.x, first.y, last.x - first.x, last.y - first.y};
+    return native;
 }

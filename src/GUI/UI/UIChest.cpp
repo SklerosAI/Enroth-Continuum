@@ -18,7 +18,6 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/MM8ChestLayout.h"
-#include "GUI/MM8HudLayout.h"
 
 #include "Io/Mouse.h"
 
@@ -30,7 +29,9 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
                                        localization->str(LSTR_EXIT_DIALOGUE), {assets->getIcon("buttesc2")});
     } else if (engine->gameTitle() == GameTitle::MM8) {
         pBtn_ExitCancel = CreateButton("Chest_Exit", mm8ChestExitRect.topLeft(), {mm8ChestExitRect.w - 1, mm8ChestExitRect.h - 1}, BUTTON_TYPE_NORMAL, 0,
-                                       UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE));
+                                       UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE),
+                                       {assets->getLocalizedIcon("c_close_dn"), assets->getLocalizedIcon("c_close_up"),
+                                        assets->getLocalizedIcon("c_close_ht")});
     } else {
         pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                        localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
@@ -39,25 +40,11 @@ GUIWindow_Chest::GUIWindow_Chest(int chestId) : GUIWindow(WINDOW_CHEST, {0, 0}, 
         CreateButton("Chest_Reroll", {337, 326}, {104, 23}, BUTTON_TYPE_NORMAL, 0,
                      UIMSG_CHEST_Reroll, 0, INPUT_ACTION_INVALID, "Reroll chest loot");
     // The chest click area includes its lower wooden rim. Give the inset button first refusal.
-    CreateButton(engine->gameTitle() == GameTitle::MM8 ? Pointi(0, 0) : Pointi(7, 8),
-                 engine->gameTitle() == GameTitle::MM8 ? Sizei(639, mm8ChestContentHeight - 1) : Sizei(460, 343),
+    CreateButton(engine->gameTitle() == GameTitle::MM8 ? mm8ChestItemArea.topLeft() : Pointi(7, 8),
+                 engine->gameTitle() == GameTitle::MM8 ? Sizei(mm8ChestItemArea.w - 1, mm8ChestItemArea.h - 1) : Sizei(460, 343),
                  BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_ClickItem, 0);
     current_screen_type = SCREEN_CHEST;
-    updateMM8CharacterButtons();
     gameTimer->setPaused(true);
-}
-
-void GUIWindow_Chest::updateMM8CharacterButtons() {
-    if (engine->gameTitle() != GameTitle::MM8)
-        return;
-    for (GUIButton *button : vButtons) {
-        if (button->msg != UIMSG_SelectCharacter)
-            continue;
-        const int slot = button->msg_param;
-        const bool inventory = current_screen_type == SCREEN_CHEST_INVENTORY;
-        button->rect = inventory ? Recti(mm8HudPortraitPosition(slot), mm8HudPortraitHitSize) : Recti(16 + 34 * slot, 438, 28, 30);
-        button->uButtonType = inventory ? BUTTON_TYPE_CHARACTER : BUTTON_TYPE_NORMAL;
-    }
 }
 
 void GUIWindow_Chest::drawExitButton() {
@@ -67,32 +54,23 @@ void GUIWindow_Chest::drawExitButton() {
         return;
     }
     if (engine->gameTitle() == GameTitle::MM8) {
-        const auto drawButton = [&](Recti rect, std::string_view text, bool selected) {
-            render->FillRect(rect, selected ? colorTable.PaleCanary : colorTable.Tacha);
-            render->FillRect({rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, colorTable.CarnabyTan);
-            GUIFont *font = assets->pFontSmallnum.get();
-            DrawText(font, {rect.x + font->AlignText_Center(rect.w, text), rect.y + (rect.h - font->GetHeight()) / 2},
-                     colorTable.White, text, frameRect);
-        };
-        drawButton(mm8ChestExitRect, localization->str(LSTR_EXIT_DIALOGUE), false);
-        if (current_screen_type == SCREEN_CHEST) {
-            for (GUIButton *button : vButtons)
-                if (button->msg == UIMSG_SelectCharacter)
-                    drawButton(button->rect, fmt::format("{}", button->msg_param + 1),
-                               pParty->hasActiveCharacter() && pParty->activeCharacterIndex() == button->msg_param);
-            DrawText(assets->pFontSmallnum.get(), {194, 446}, colorTable.White, "Select a party member to view inventory", frameRect);
-        }
+        render->DrawQuad2D(assets->getIcon("topbar2"), {0, 0});
+        render->DrawQuad2D(assets->getIcon("ib-8pxbar"), {0, 23});
+        render->DrawQuad2D(assets->getIcon("ib-mb-A"), mm8ChestRightPanelPosition);
+        render->DrawQuad2D(assets->getIcon("evtnpc"), mm8ChestIconFramePosition);
+        render->DrawQuad2D(assets->getIcon("ticonCH"), mm8ChestIconPosition);
+        render->DrawQuad2D(pBtn_ExitCancel->vTextures[pBtn_ExitCancel->Contains(mouse->position()) ? 2 : 1], mm8ChestExitRect.topLeft());
         return;
     }
     render->DrawQuad2D(ui_exit_cancel_button_background, pBtn_ExitCancel->rect.topLeft());
 }
 
 void GUIWindow_Chest::Update() {
-    updateMM8CharacterButtons();
     if (engine->gameTitle() == GameTitle::MM6) {
         updatePageButton();
         updateRerollButton();
-    }
+    } else if (engine->gameTitle() == GameTitle::MM8)
+        updateRerollButton();
     if (current_screen_type == SCREEN_CHEST_INVENTORY && pParty->hasActiveCharacter()) {
         draw_leather();
         CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);
@@ -106,23 +84,11 @@ void GUIWindow_Chest::Update() {
         int chestHeghtCells = chestTable[chestDescId].size.h;
 
         GraphicsImage *chest_background = assets->getIcon(chestTable[chestDescId].textureName);
-        const bool fullScreen = engine->gameTitle() == GameTitle::MM8;
-        if (fullScreen)
-            render->DrawQuad2D(chest_background, Recti(Pointi(), chest_background->size()), Recti(0, 0, 640, 480));
-        else
-            render->DrawQuad2D(chest_background, {8, 8});
+        render->DrawQuad2D(chest_background, engine->gameTitle() == GameTitle::MM8 ? mm8ChestPanel.topLeft() : Pointi(8, 8));
 
         const Recti nativeGrid(chest_offs_x, chest_offs_y, 32 * chestWidthCells, 32 * chestHeghtCells);
-        render->SetUIClipRect(fullScreen ? mm8ChestScreenRect(nativeGrid) : nativeGrid);
-        if (fullScreen && pParty->pPickedItem.itemId != ITEM_NULL) {
-            const Pointi cell = mapToInventoryGrid(mm8ChestNativePoint(mouse->position()) + mouse->pickedItemOffset,
-                                                   nativeGrid.topLeft(), &pParty->pPickedItem);
-            const Sizei size = pParty->pPickedItem.inventorySize();
-            render->FillRect(mm8ChestScreenRect({chest_offs_x + cell.x * 32, chest_offs_y + cell.y * 32, size.w * 32, size.h * 32}),
-                             Color(96, 96, 96, 128));
-        } else if (!fullScreen) {
-            CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });
-        }
+        render->SetUIClipRect(nativeGrid);
+        CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });
         render->ResetUIClipRect();
 
         auto drawItem = [&](const Item &item, Pointi cell) {
@@ -134,11 +100,7 @@ void GUIWindow_Chest::Update() {
 
             assert(0 < itemPixelPosX && itemPixelPosX < 640);
             assert(0 < itemPixelPosY && itemPixelPosY < 480);
-            if (fullScreen)
-                render->DrawQuad2D(item_texture, Recti(Pointi(), item_texture->size()),
-                    mm8ChestScreenRect(Recti({itemPixelPosX, itemPixelPosY}, item_texture->size())));
-            else
-                render->DrawQuad2D(item_texture, {itemPixelPosX, itemPixelPosY});
+            render->DrawQuad2D(item_texture, {itemPixelPosX, itemPixelPosY});
         };
 
         if (_page == 0) {
@@ -196,7 +158,8 @@ int GUIWindow_Chest::pageCount() const {
 void GUIWindow_Chest::updateRerollButton() {
     const bool shown = current_screen_type == SCREEN_CHEST && Chest::canReroll(_chestId);
     if (shown && !_rerollButton) {
-        _rerollButton = CreateButton("Chest_Reroll", {396, 254}, {66, 24}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_Reroll, 0,
+        const Recti rect = engine->gameTitle() == GameTitle::MM8 ? mm8ChestRerollRect : Recti(396, 254, 67, 25);
+        _rerollButton = CreateButton("Chest_Reroll", rect.topLeft(), {rect.w - 1, rect.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_Reroll, 0,
                                      INPUT_ACTION_INVALID, "Reroll chest loot");
         std::rotate(vButtons.begin(), vButtons.end() - 1, vButtons.end()); // Ahead of the chest grid's button, which covers it.
     } else if (!shown && _rerollButton) {

@@ -31,8 +31,6 @@ class GUIWindow_Chest : public GUIWindow {
      */
     void drawExitButton();
 
-    void updateMM8CharacterButtons();
-
     /**
      * @return                          Pages of the MM6 chest.
      */
@@ -45,7 +43,7 @@ class GUIWindow_Chest : public GUIWindow {
     void updatePageButton();
 
     /**
-     * Shows the Reroll button of an MM6 chest on the chest screen while the chest reroll mod can reroll the chest.
+     * Shows the MM6/MM8 Reroll button while the title's chest reroll mod can reroll the chest.
      */
     void updateRerollButton();
 

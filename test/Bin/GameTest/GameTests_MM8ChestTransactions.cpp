@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <numbers>
@@ -23,6 +24,9 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ItemTable.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/MM8HudLayout.h"
 
 #include "Utility/Exception.h"
 
@@ -523,21 +527,30 @@ GAME_TEST(MM8ChestTransactions, SprungTrapAndTakenItemStayAfterReturn) {
     EXPECT_EQ(removed(packTape[1], packTape[0]), taken);
 }
 
-GAME_TEST(MM8ChestTransactions, FullScreenChestHasVisibleExitAndAlignedItemInput) {
+GAME_TEST(MM8ChestTransactions, NativeChestHasOriginalPanelIconExitAndOrdinaryPartyHud) {
     createClassProfileHero(game);
-    auto text = tapes.drawnTexts();
+    auto quads = tapes.hudQuads();
     test.startTaping();
     openDaggerWoundChest(game);
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
-    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &drawn) {
-        return drawn.text == localization->str(LSTR_EXIT_DIALOGUE) && drawn.position.x >= 540 && drawn.position.y >= 438;
-    }));
+    const auto exit = std::ranges::find(pGUIWindow_CurrentChest->vButtons, "Chest_Exit", &GUIButton::id);
+    ASSERT_NE(exit, pGUIWindow_CurrentChest->vButtons.end());
+    EXPECT_EQ((*exit)->rect, Recti(514, 310, 83, 30));
+    EXPECT_EQ((*exit)->vTextures.size(), 3u);
+    for (const DrawnQuad &quad : std::array{
+            DrawnQuad{chestTable[vChests[0].chestTypeId].textureName, {8, 23}},
+            DrawnQuad{"topbar2", {0, 0}}, DrawnQuad{"ib-8pxbar", {0, 23}}, DrawnQuad{"ib-mb-a", {469, 0}},
+            DrawnQuad{"evtnpc", {517, 34}}, DrawnQuad{"ticonch", {521, 38}},
+            DrawnQuad{"c_close_up", {514, 310}}, DrawnQuad{"basebar", {0, 367}}})
+        EXPECT_TRUE(quads.back().contains(quad)) << quad.texture;
+    const auto portrait = std::ranges::find(pGUIWindow_CurrentChest->vButtons, "Game_Character1", &GUIButton::id);
+    ASSERT_NE(portrait, pGUIWindow_CurrentChest->vButtons.end());
+    EXPECT_EQ((*portrait)->rect, Recti(mm8HudPortraitPosition(0), mm8HudPortraitHitSize));
+    EXPECT_EQ((*portrait)->uButtonType, BUTTON_TYPE_CHARACTER);
     const Pointi cell = firstGridCell(0, false);
     const ItemId expected = vChests[0].inventory.entry(cell)->itemId;
     const Pointi origin = chestTable[vChests[0].chestTypeId].inventoryOffset;
-    // Independent expected zoom: the 460x344 panel at (8,23) fills the 640x480 canvas.
-    const Pointi pixel((origin.x + cell.x * 32 + 16 - 8) * 640 / 460,
-                       (origin.y + cell.y * 32 + 16 - 23) * 480 / 344);
+    const Pointi pixel = origin + cell * 32 + Pointi(16, 16);
     game.pressAndReleaseButton(BUTTON_LEFT, pixel);
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, expected);
@@ -548,7 +561,7 @@ GAME_TEST(MM8ChestTransactions, FullScreenChestHasVisibleExitAndAlignedItemInput
     EXPECT_EQ(chestWindow(), -1);
 }
 
-GAME_TEST(MM8ChestTransactions, FullScreenChestCellEdgesAndBottomRowRemainClickable) {
+GAME_TEST(MM8ChestTransactions, NativeChestCellEdgesAndBottomRowRemainClickable) {
     createClassProfileHero(game);
     openDaggerWoundChest(game);
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
@@ -562,12 +575,12 @@ GAME_TEST(MM8ChestTransactions, FullScreenChestCellEdgesAndBottomRowRemainClicka
     inventory.add(Pointi(0, 8), amber);
     game.tick();
     const Pointi origin = chestTable[vChests[0].chestTypeId].inventoryOffset;
-    const Pointi firstEdge((origin.x - 8) * 640 / 460, (origin.y - 23) * 480 / 344);
+    const Pointi firstEdge = origin;
     game.pressAndReleaseButton(BUTTON_LEFT, firstEdge);
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, kAmber);
     pParty->placeHeldItemInInventoryOrDrop();
-    game.pressAndReleaseButton(BUTTON_LEFT, {firstEdge.x, 437});
+    game.pressAndReleaseButton(BUTTON_LEFT, {firstEdge.x, origin.y + 9 * 32 - 1});
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, kAmber);
     EXPECT_EQ(std::ranges::distance(inventory.entries()), 0);
@@ -578,6 +591,10 @@ GAME_TEST(MM8ChestTransactions, FullScreenChestCellEdgesAndBottomRowRemainClicka
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    // The right-panel icon is outside the chest grid, rather than a stretched copy of the grid.
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 180});
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     game.pressGuiButton("Chest_Exit");
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
@@ -598,14 +615,15 @@ GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
     game.tick();
     const RgbaImage frame = drawOffscreenGameFrame(game, true);
     ASSERT_EQ(frame.size(), Sizei(640, 480));
-    int filled = 0;
-    for (int y = 0; y < 430; ++y)
-        for (int x = 480; x < 640; ++x) {
-            const Color pixel = frame[y][x];
-            filled += pixel.r > 25 || pixel.g > 25 || pixel.b > 25;
-        }
-    EXPECT_GT(filled, 30000); // The former empty right side is now chest artwork, rather than a black MM7 sidebar.
-    ::testing::Test::RecordProperty("full_screen_right_panel_filled_pixels", filled);
+    const RgbaImage &chest = assets->getIcon(chestTable[vChests[0].chestTypeId].textureName)->rgba();
+    ASSERT_EQ(chest.size(), Sizei(460, 344));
+    for (Pointi sample : {Pointi(4, 4), Pointi(200, 4), Pointi(450, 200), Pointi(200, 340)})
+        EXPECT_EQ(frame[sample + Pointi(8, 23)], chest[sample]);
+    const RgbaImage &panel = assets->getIcon("ib-mb-A")->rgba();
+    ASSERT_EQ(panel.size(), Sizei(172, 368));
+    for (Pointi sample : {Pointi(11, 250), Pointi(151, 200), Pointi(11, 100)})
+        EXPECT_EQ(frame[sample + Pointi(469, 0)], panel[sample]);
+    ::testing::Test::RecordProperty("native_chest_canvas", "460x344 at8,23 with172x368 panel at469,0 and normal party HUD");
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     writeOffscreenCapture(path, frame);

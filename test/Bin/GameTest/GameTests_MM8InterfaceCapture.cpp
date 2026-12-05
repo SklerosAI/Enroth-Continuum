@@ -17,10 +17,12 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIButton.h"
@@ -229,6 +231,29 @@ static void captureSaveLoad(EngineController &game, const char *stem) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static void openLearnedTargeting(EngineController &game, SpellId spell) {
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    const Character &caster = pParty->pCharacters[0];
+    ASSERT_TRUE(caster.CanAct());
+    ASSERT_EQ(caster.timeToRecovery, 0_ticks);
+    ASSERT_TRUE(caster.knowsSpell(spell));
+    const Skill skill = skillForSpell(spell);
+    ASSERT_TRUE(caster.getActualSkillValue(skill));
+    ASSERT_LE(caster.getActualSkillValue(skill).mastery(), caster.maxSkillMastery(skill));
+    const int mana = caster.mana;
+    ASSERT_GT(mana, 0);
+    game.castSpell(0, spell); // Real spellbook selection and confirmation, without bypassing native casting.
+    // Confirmation deliberately queues CastSpellFromBook for the next frame, after the book has closed.
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell->spellInfo()->uSpellID, spell);
+    ASSERT_EQ(caster.mana, mana); // Opening a target prompt must not commit a cast or its recovery.
+    ASSERT_EQ(caster.timeToRecovery, 0_ticks);
+}
+
 static void captureTargeting(EngineController &game, const char *stem) {
     game.runGameRoutine([] {
         // Five occupied, nonadjacent retained identities make the last portrait a meaningful target.
@@ -259,7 +284,7 @@ static void captureTargeting(EngineController &game, const char *stem) {
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "monster-help"));
     game.releaseButton(BUTTON_RIGHT);
     game.tick();
-    game.castSpell(0, SPELL_SPIRIT_BLESS); // EngineController follows the actual spellbook buttons.
+    ASSERT_NO_FATAL_FAILURE(openLearnedTargeting(game, SPELL_SPIRIT_BLESS));
     ASSERT_NE(dynamic_cast<TargetedSpellUI_Character *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
     game.hoverGuiButton("CastSpell_Character5");
     game.tick();
@@ -267,7 +292,7 @@ static void captureTargeting(EngineController &game, const char *stem) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
-    game.castSpell(0, SPELL_BODY_FIRST_AID);
+    ASSERT_NO_FATAL_FAILURE(openLearnedTargeting(game, SPELL_BODY_FIRST_AID));
     ASSERT_NE(dynamic_cast<TargetedSpellUI_ActorOrCharacter *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
     game.hoverGuiButton("CastSpell_Character5");
     game.tick();
@@ -275,7 +300,7 @@ static void captureTargeting(EngineController &game, const char *stem) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
-    game.castSpell(0, SPELL_MIND_MIND_BLAST);
+    ASSERT_NO_FATAL_FAILURE(openLearnedTargeting(game, SPELL_MIND_MIND_BLAST));
     ASSERT_NE(dynamic_cast<TargetedSpellUI_Actor *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
     game.pointMouseAtActor(actor);
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "target-actor"));
@@ -285,7 +310,8 @@ static void captureTargeting(EngineController &game, const char *stem) {
     game.runGameRoutine([] { mm8::setItemIdIntoNull(&pParty->pPickedItem, static_cast<ItemId>(358)); }); // Native Mind Blast scroll.
     game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
     game.tick(2);
-    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_NE(dynamic_cast<TargetedSpellUI_Actor *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell->spellInfo()->uSpellID, SPELL_MIND_MIND_BLAST);
     game.pointMouseAtActor(actor);
     ASSERT_NO_FATAL_FAILURE(captureInterface(game, stem, "target-scroll"));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -298,6 +324,7 @@ static void captureTargeting(EngineController &game, const char *stem) {
         game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
         game.tick(2);
         ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_EQ(pGUIWindow_CastTargetedSpell->spellInfo()->uSpellID, mm8::spellForScroll(static_cast<ItemId>(item)));
         if (item == 341) {
             ASSERT_NE(dynamic_cast<TargetedSpellUI_Telekinesis *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
             game.pointMouseAtActor(actor);
@@ -325,6 +352,7 @@ static void captureInventoryHelpAndIndoorMap(EngineController &game, const char 
         mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(358), std::to_underlying(ITEM_IDENTIFIED));
         ASSERT_TRUE(hero.inventory.tryAdd({0, 0}, scroll));
     });
+    game.activateCharacter(0); // Opening a portrait requires it to be the active member, including after targeting cancellation.
     game.pressGuiButton("Game_Character1");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);

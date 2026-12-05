@@ -12,12 +12,32 @@ the original Adventurer's Inn layout, Arcomage rendering and play, skill-cap hel
 annotations during creation in all three games. The owner also requests MM8 Fortune's Turn during this repair round.
 The repairs and reward adapters pass focused input and hidden visual checks. Native chest, corpse and bookshelf
 rewards pass fresh-process save continuation with Fortune disabled and enabled, including once-only item and gold
-claims. Full candidate regression and installed acceptance remain open. The installed candidate remains the
-playtested build until a verified whole-app replacement is ready.
+claims. Full candidate regression and bounded installed acceptance pass for the repair delivery at `a2dad4d1a`.
+Atlas and MM8 come from that revision. The rebuilt MM6/MM7 helpers come from `f15939a21`, with source equivalent to
+the continuing MM7 branch at `920277ed8` for their runtime and launcher paths.
 
-The complete replacement
-from MM8 and Atlas source `2a2ba10e8` is installed and accepted for the bounded opening playtest. Native recording-on
-and recording-off checks pass for MM6, MM7 and MM8. The installed package is unchanged by this documentation update.
+The complete replacement is installed in `/Applications/Enroth Continuum.app`. Native recording-on/off checks pass
+for all three helpers. MM8 passes ordinary creation, opening-world input, independent Fortune session switches,
+shop and training-house rendering, Spirit/Body spellbook navigation, and original-style Adventurer's Inn selection,
+dismissal, inspection and rehiring. All three owner playtest saves load from verified private copies. A new manual
+save survives ordinary quit and fresh-process load with its character, inventory and position retained.
+Original owner saves, profiles and settings remain unchanged against the fresh verified external snapshot.
+Superseded installed, staged and generated app bundles are removed. Compiler and dependency caches remain.
+
+The repair candidate passes the complete guarded unit and three-title regular checkpoint, including all separately
+enabled optional controls, required fresh-process transaction gates, scoped style and changed-line static analysis.
+The hidden UI catalogue covers distinct native surfaces, including chest, Fortune popups, Arcomage and held skill
+help. Those four surfaces were not all naturally reached in the bounded installed smoke and retain separate
+source-bound visual/input evidence. The installed checks do not establish a complete campaign, heard audio or
+complete Fortune coverage. SYS-53 remains partial.
+
+Installed acceptance exposes another presentation gap: both old and newly written MM8 saves omit the preview image,
+so their load-menu preview is black. [SAVE-20](mm8-full-implementation-todo.md) remains open for save-time image
+ownership, preview loading, native layout and compatibility. Development continues with this gap and the remaining
+validation roadmap. The first-playtest flag remains COMPLETED and no further pause is armed.
+
+The previous complete replacement from MM8 and Atlas source `2a2ba10e8` is the package used for the owner's first
+opening playtest. Its recording acceptance remains historical evidence for unchanged recorder algorithms.
 
 The recorder's empty-active-character startup abort is repaired. Native MM8 recording-on/off and MM6
 recording-on/off checks pass with disposable profiles. The MM8 recorded session verifies live rolling retention
@@ -53,7 +73,7 @@ not a prerequisite.
 | Readiness gate | Current evidence |
 | --- | --- |
 | Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
-| Accepted current candidate | `2a2ba10e8` passes guarded regular regression, scoped quality and native recording-on/off for all three titles. |
+| Accepted current candidate | Repair source `a2dad4d1a` passes guarded full regression, scoped quality, required transaction gates and bounded native checks. MM6/MM7 helper source is `f15939a21`. |
 | Ordinary persistent launch | Pass. Separate-profile launch arguments, installed native UI/save/relaunch, exact backup publication and protected owner state are verified. |
 
 [Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the

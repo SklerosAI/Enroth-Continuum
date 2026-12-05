@@ -9,14 +9,13 @@ It authorizes no implementation or test execution. The [status page](mm8-status.
 the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
 Use this page for the next execution order rather than replaying the older implementation milestones.
 
-The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) interrupts this sequence as soon as
-its bounded readiness criteria pass. Stop feature work, rebuild and reinstall the whole app, then pause for owner
-feedback. Do not postpone this early delivery until P3–P6, all-system coverage or a completed campaign.
-Delivery `c18a5a9ff` is installed and verified, including the corrected native pause menu and ordinary
-creation/save/fresh-process load. Development is paused at AWAITING_OWNER_PLAYTEST. The 10–15 minute playtest
-starts through normal New Game and character creation, then opening quests and recruitment as the owner chooses.
-There is no supplied save, special starting location or prescribed quest order. After feedback is reviewed,
-continue normal development with reproduced blockers taking priority.
+The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) is COMPLETED. The owner finished the
+ordinary opening playtest and resumed development. Repair delivery `a2dad4d1a` passes full regression and bounded
+installed acceptance, including normal creation, copied owner saves, new manual-save fresh-process continuation,
+Inn transactions, spellbook navigation and three-title recording-on/off. No further pause is armed.
+Continue this roadmap with reproduced presentation and transaction gaps taking priority. MM8 save previews remain
+black because current saves omit their image and the menu loader lacks thumbnail admission. Resolve SAVE-20 with
+native layout, fresh-process image persistence and image-free-save compatibility checks.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 
@@ -37,15 +36,15 @@ Absence of a located complete-domain proof also does not establish that its code
 |---|---|---|
 | SYS-49 MM8 recording/replay | Positive MM8 feature is absent and title entry explicitly refuses it | Separate delivery branch, not a prerequisite for existing profile/game-test journeys |
 | SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Generic class platform exists, requested packages do not | After class, spell, progression and saved-form contracts |
-| SYS-53 Fortune's Turn | Input, hidden UI and fresh chest/corpse/bookshelf saves pass. Candidate/install pending | Owner priority. Artifact/storage combinations follow their owners |
+| SYS-53 Fortune's Turn | Bounded input, rendering, persistence and installed switches pass. Full source census and continuation remain | Owner priority. Artifact/storage follow their owners |
 | SYS-54 All Artifacts/Storage | MM8 package and its durable collected/storage owners are absent | Design the owner/schema boundary before Fortune combinations |
 | SYS-55 vendor-on-visit refresh | Native shops exist, requested optional MM8 behavior does not | After stock, deadlines and loot contracts |
 | SYS-42 genuine original-save continuation corpus | Lawful original-game fixtures and supported-state policy | Independent compatibility branch, do not block fresh port-produced campaigns |
-| Current installed-candidate acceptance | Candidate provenance and required capabilities must be frozen | Compare provenance early, install and physical acceptance late |
+| Current installed-candidate acceptance | Repair passes bounded installed checks. Full campaign and final capabilities remain | Compare provenance early, install and physical acceptance late |
 
 Sibling-title tests and refusal controls do not supply positive evidence for these requested MM8 features.
 Original imports already have parser/staging evidence. The missing original-game trajectory is a narrower claim.
-Installed preview evidence also exists, but it does not establish the current candidate's acceptance.
+The repair's bounded installed evidence does not establish final whole-campaign or complete mod acceptance.
 
 ### Partial required-domain coverage
 

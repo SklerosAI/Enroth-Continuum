@@ -508,7 +508,8 @@ Fortune receipts have an explicit port-owned representation in
 neutral sessions retain version1, and existing version1 saves remain readable. The bounded receipt codec preserves
 native random-marker bytes and pending/consumed offer state without interpreting native item padding. Runtime
 input and hidden rendering controls pass. Native chest, corpse and bookshelf rewards pass bounded fresh-process
-save continuation. Installed and combined-mod acceptance remain open.
+save continuation. The installed repair verifies independent session switches and opt-in startup. Native popup
+observation, complete source-family/continuation coverage and combined-mod acceptance remain open.
 Atlas stores an independent MM8 Fortune choice and passes only MM8 reroll flags to its helper. Chest generation
 retains explicit original random-marker provenance; rerolls use MM8's native generator and preserve authored owners.
 The first successful chest transfer or deposit ends eligibility. Session switches can leave retained receipts inert.

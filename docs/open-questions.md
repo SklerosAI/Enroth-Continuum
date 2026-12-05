@@ -138,13 +138,18 @@ mandatory headless acceptance gates.
 
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
   COMPLETED. The owner finished the ordinary opening playtest and resumed development on December 5. Installed
-  source `2a2ba10e8` remains the playtested package. Native diagnostic acceptance is separate from the UI defects
-  found during owner play.
+  repair source `a2dad4d1a` replaces the playtested `2a2ba10e8` package after full regression and bounded installed
+  acceptance. Development remains active.
 
-- **Opening UI playtest repairs.** Chests leave unused space and lack a visible exit. NPC conversations and house
-  services retain MM7 panel assumptions. The Adventurer's Inn needs the original MM8 layout. Arcomage has blank or
-  incorrect card surfaces. Review each distinct UI implementation, including spellbook states, with rendered captures
-  and input checks before replacement. Creation also needs held-right-click skill limits and stat-bonus annotations.
+- **Opening UI playtest repairs.** The installed repair restores original MM8 chest composition and Close, native
+  Inn roster/full equipped paperdolls, Arcomage cards and repeated-match input, held creation skill limits and
+  three-title stat bonuses. Distinct surfaces pass hidden rendering/input checks. Bounded installed checks include
+  actual Inn dismissal/inspection/rehiring and spellbook navigation. Native chest, Fortune popup, Arcomage and held
+  help observations remain separate from their passing source-bound checks.
+
+- **MM8 save previews.** Old and freshly written saves omit their preview image. Save writing and menu loading both
+  need explicit thumbnail ownership and native presentation. Keep old image-free saves loadable and verify a newly
+  saved preview through a fresh process. See SAVE-20 in the [full checklist](mm8-full-implementation-todo.md).
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter

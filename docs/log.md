@@ -526,3 +526,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   original Adventurer's Inn layout, Arcomage and creation help now lead the repair priorities.
 - 2026-12-05: MM8 playtest repairs pass focused input and hidden visual review. Fortune chest, corpse and bookshelf
   rewards pass fresh-process continuation and once-only claims. Full candidate and whole-app acceptance remain open.
+- 2026-12-05: MM8 repair `a2dad4d1a` installed after full guarded regression, source visual/transaction gates and
+  bounded native checks for all three rebuilt helpers. Owner saves remain unchanged, obsolete apps are removed,
+  and SAVE-20 preview work remains open.

@@ -143,11 +143,14 @@ static void openFirstArcomageMatch(EngineController &game) {
     game.pressGuiButton("HouseDialogue_Option2");
     game.tick(40);
     ASSERT_TRUE(pArcomageGame->_gameInProgress);
-    ASSERT_EQ(current_player_num, 0);
     // Only the AI receives its initial five cards synchronously. The human's six cards are dealt by
     // PlayerTurn, one eleven-frame animation at a time; clicks during that deal are intentionally ignored.
-    for (int frame = 0; frame < 128 && drawn_card_anim_start; ++frame)
+    // A reopened match can still be on the AI's opening turn at the first observation. Let it play normally.
+    for (int frame = 0; frame < 256 && pArcomageGame->_gameInProgress &&
+        (current_player_num != 0 || drawn_card_anim_start || playdiscard_anim_start); ++frame)
         game.tick();
+    ASSERT_TRUE(pArcomageGame->_gameInProgress);
+    ASSERT_EQ(current_player_num, 0);
     ASSERT_FALSE(drawn_card_anim_start);
     ASSERT_FALSE(playdiscard_anim_start);
     ASSERT_EQ(std::ranges::count_if(am_Players[0].cards_at_hand, [](int card) { return card != -1; }), 6);
@@ -254,6 +257,33 @@ GAME_TEST(MM8Arcomage, NativeWallExchangeSwapsInsteadOfAddingNinetyEight) {
     game.tick(30);
     EXPECT_FALSE(pArcomageGame->_gameInProgress);
     EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+GAME_TEST(MM8Arcomage, ResigningDuringCardAnimationDoesNotSkipTheReopenedHumanTurn) {
+    createArcomageHero(game);
+    auto turns = tapes.custom([] { return current_player_num; });
+    for (int match = 0; match < 2; ++match) {
+        SCOPED_TRACE(match);
+        if (match)
+            test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(openFirstArcomageMatch(game));
+        if (match) {
+            test.stopTaping();
+            EXPECT_EQ(turns, tape(0)); // A stale interrupted animation must not grant the opponent an opening turn.
+        }
+        am_Players[0].resource_bricks = 30;
+        am_Players[0].cards_at_hand[0] = 3; // Declared ordinary native card, played through real input.
+        ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, 0));
+        ASSERT_TRUE(playdiscard_anim_start);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        ASSERT_TRUE(pArcomageGame->_checkExit);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(30);
+        ASSERT_FALSE(pArcomageGame->_gameInProgress);
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        game.goToGame();
+    }
 }
 
 GAME_TEST(MM8Arcomage, NativeLightningShardUsesStrictTowerVersusEnemyWallCondition) {

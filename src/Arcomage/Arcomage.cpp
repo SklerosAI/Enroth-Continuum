@@ -2964,8 +2964,32 @@ void ArcomageGame::PrepareArcomage() {
     }
 
     // create new explosion effect struct array
-    for (size_t i = 0; i < am_effects_array.size(); ++i)
+    for (size_t i = 0; i < am_effects_array.size(); ++i) {
+        if (engine->gameTitle() == GameTitle::MM8)
+            am_effects_array[i] = {};
         am_effects_array[i].explosion_eff = explosion_effect_struct::New();
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Resigning can interrupt PlayerTurn before it clears its animation and action state. None of that
+        // aborted turn belongs to the next match: in particular, an old play animation must not skip its opening turn.
+        played_card_id = -1;
+        discarded_card_id = -1;
+        playdiscard_anim_start = 0;
+        drawn_card_anim_start = 0;
+        drawn_card_anim_cnt = 10;
+        hide_card_anim_count = 5;
+        num_cards_to_discard = 0;
+        num_actions_left = 0;
+        opponents_turn = 0;
+        Card_Hover_Index = -1;
+        mouseControl = true;
+        anim_card_spd_drawncard = {};
+        anim_card_pos_drawncard = {};
+        anim_card_spd_playdiscard = {};
+        anim_card_pos_playdiscard = {};
+        pArcomageGame->_amMsg = {};
+    }
 
     // load in start condtions and create initial deck and deal
     SetStartGameData();
@@ -2975,6 +2999,8 @@ void ArcomageGame::PrepareArcomage() {
     current_card_slot_index = -1;
     drawn_card_slot_index = -1;
     need_to_discard_card = 0;
+    if (engine->gameTitle() == GameTitle::MM8)
+        drawn_card_anim_start = 0; // The synchronous initial AI deal is not a pending human draw animation.
 
     // set exiting params
     pArcomageGame->_forceExit = 0;

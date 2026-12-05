@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "BookshelfForTest.h"
@@ -21,6 +22,7 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Timer.h"
@@ -57,6 +59,19 @@ std::pair<std::string, mm8::FortuneOffer> offerOf(const Party &party, mm8::Fortu
     throw Exception("Fortune offer checkpoint lacks its expected native source");
 }
 
+MM8ItemRecord nativeItem(const Item &item) {
+    if (!item.mm8RawRecord)
+        return captureMM8DefaultNullItem(item);
+    return captureMM8WorldItem(item, mm8::liveInventoryContext());
+}
+
+std::vector<MM8ItemRecord> ownedItems(const Party &party) {
+    std::vector<MM8ItemRecord> result;
+    for (const auto entry : party.pCharacters[0].inventory.entries())
+        result.push_back(nativeItem(*entry));
+    return result;
+}
+
 GUIWindow_MonsterLoot *popup() {
     for (GUIWindow *window : lWindowList)
         if (auto *result = dynamic_cast<GUIWindow_MonsterLoot *>(window))
@@ -72,6 +87,8 @@ void loadOffers(EngineController &game, std::string_view name, const MM8StagedSe
             EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), expected.rng());
             EXPECT_EQ(forkOf(*pParty), forkOf(expected.party()));
             EXPECT_EQ(pParty->uNumGold, expected.party().uNumGold);
+            EXPECT_EQ(nativeItem(pParty->pPickedItem), nativeItem(expected.party().pPickedItem));
+            EXPECT_EQ(ownedItems(*pParty), ownedItems(expected.party()));
             EXPECT_EQ(pParty->mm8GeneratedArtifacts, expected.party().mm8GeneratedArtifacts);
             if (expected.indoorDelta()) {
                 EXPECT_EQ(engine->_persistentVariables.mapVars, expected.indoorDelta()->eventVariables.mapVars);
@@ -89,6 +106,8 @@ void loadOffers(EngineController &game, std::string_view name, const MM8StagedSe
     loadClassProfile(game, name);
     ASSERT_TRUE(observed);
     EXPECT_EQ(forkOf(*pParty), forkOf(expected.party()));
+    EXPECT_EQ(nativeItem(pParty->pPickedItem), nativeItem(expected.party().pPickedItem));
+    EXPECT_EQ(ownedItems(*pParty), ownedItems(expected.party()));
 }
 
 void openShelf(EngineController &game) {
@@ -237,12 +256,29 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_ContinueProfile) {
     ASSERT_NE(popup(), nullptr);
     EXPECT_EQ(pParty->mm8Fortune.offers.at(book.first), book.second);
     EXPECT_EQ(engine->_persistentVariables.mapVars[52], 1);
+    const auto shelfRandom = application->component<EngineRandomComponent>()->captureGameplayState();
+    const auto shelfArtifacts = pParty->mm8GeneratedArtifacts;
     game.pressGuiButton("MonsterLoot_Reroll");
     game.tick();
+    EXPECT_NE(application->component<EngineRandomComponent>()->captureGameplayState(), shelfRandom);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, shelfArtifacts);
+    const auto acceptedBook = pParty->mm8Fortune.offers.at(book.first);
+    EXPECT_FALSE(acceptedBook.consumed);
+    ASSERT_FALSE(acceptedBook.bookshelfChoices.empty());
+    EXPECT_NE(std::ranges::find(acceptedBook.bookshelfChoices,
+        static_cast<int32_t>(acceptedBook.currentOffer.rawDword(MM8ItemDword::NUMBER))), acceptedBook.bookshelfChoices.end());
+    EXPECT_EQ(acceptedBook.bookshelfChoices, book.second.bookshelfChoices);
+    const auto booksBefore = std::ranges::count(ownedItems(*pParty), acceptedBook.currentOffer);
     game.pressGuiButton("MonsterLoot_Take");
     game.tick();
     EXPECT_TRUE(pParty->mm8Fortune.offers.at(book.first).consumed);
+    EXPECT_EQ(nativeItem(pParty->pPickedItem), acceptedBook.currentOffer);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
+    game.tick(); // A duplicate Take cannot create another cursor or inventory owner.
+    EXPECT_EQ(nativeItem(pParty->pPickedItem), acceptedBook.currentOffer);
+    EXPECT_EQ(std::ranges::count(ownedItems(*pParty), acceptedBook.currentOffer), booksBefore);
     ASSERT_NO_FATAL_FAILURE(holdNothing(game));
+    EXPECT_EQ(std::ranges::count(ownedItems(*pParty), acceptedBook.currentOffer), booksBefore + 1);
     const auto corpse = offerOf(*pParty, mm8::FortuneSource::Corpse);
     game.teleportTo(pMapTable->GetMapInfo(corpse.second.mapName), Vec3f(), 0);
     const int actor = Pid::fromPacked(corpse.second.objectPid).id();
@@ -256,6 +292,8 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_ContinueProfile) {
     EXPECT_NE(application->component<EngineRandomComponent>()->captureGameplayState(), random);
     EXPECT_EQ(pParty->mm8GeneratedArtifacts, artifacts);
     const auto accepted = pParty->mm8Fortune.offers.at(corpse.first);
+    ASSERT_NE(accepted.currentOffer.rawDword(MM8ItemDword::NUMBER), 0u);
+    const auto corpseItemsBefore = std::ranges::count(ownedItems(*pParty), accepted.currentOffer);
     const auto gold = pParty->uNumGold;
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
@@ -264,11 +302,17 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(pActors[actor].aiState, Removed);
     EXPECT_FALSE(pParty->mm8Fortune.offers.contains(corpse.first));
     EXPECT_EQ(mm8::currencyBits(pParty->uNumGold), mm8::currencyBits(gold) + accepted.gold);
+    EXPECT_EQ(nativeItem(pParty->pPickedItem), accepted.currentOffer);
+    EXPECT_EQ(std::ranges::count(ownedItems(*pParty), accepted.currentOffer), corpseItemsBefore);
     ASSERT_NO_FATAL_FAILURE(holdNothing(game));
+    EXPECT_EQ(std::ranges::count(ownedItems(*pParty), accepted.currentOffer), corpseItemsBefore + 1);
+    const auto claimedItems = ownedItems(*pParty);
     const auto claimed = forkOf(*pParty);
     ASSERT_NO_FATAL_FAILURE(quicksave(game));
     const auto quick = saved("quicksave0.mm8");
     EXPECT_EQ(forkOf(quick->party()), claimed);
+    EXPECT_EQ(ownedItems(quick->party()), claimedItems);
+    EXPECT_EQ(nativeItem(quick->party().pPickedItem), nativeItem(pParty->pPickedItem));
     ASSERT_NE(quick->outdoorDelta(), nullptr);
     ASSERT_LT(actor, quick->outdoorDelta()->actors.size());
     EXPECT_EQ(quick->outdoorDelta()->actors[actor].aiState, std::to_underlying(Removed));
@@ -288,6 +332,8 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_EQ(pActors.at(actor).aiState, Removed);
     EXPECT_FALSE(pParty->mm8Fortune.offers.contains(corpse.first));
     EXPECT_TRUE(pParty->mm8Fortune.offers.at(book.first).consumed);
+    const auto retainedItems = ownedItems(*pParty);
+    EXPECT_EQ(retainedItems.size(), ownedItems(first->party()).size() + 2);
     const auto gold = pParty->uNumGold;
     game.runGameRoutine([&] { pActors[actor].LootActor(); }); // Stale owner input remains inert after fresh native publication.
     EXPECT_EQ(pParty->uNumGold, gold);
@@ -308,5 +354,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(engine->_persistentVariables.mapVars[52], 1);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
+    EXPECT_EQ(ownedItems(*pParty), retainedItems);
+    EXPECT_EQ(nativeItem(pParty->pPickedItem), nativeItem(quick->party().pPickedItem));
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }

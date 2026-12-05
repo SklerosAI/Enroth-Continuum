@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
@@ -63,6 +64,7 @@
 #include "Library/Logger/Logger.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Exception.h"
 
 std::vector<Chest> vChests;
 

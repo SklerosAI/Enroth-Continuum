@@ -7,9 +7,10 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 ## First playtest stop flag
 
 **MM8_FIRST_PLAYTEST_STOP = COMPLETED**. The owner completed the first ordinary opening playtest on December 5 and
-resumed development. The feedback prioritizes native MM8 screen composition, a full-screen chest with a visible exit,
+resumed development. The feedback prioritizes native MM8 screen composition, the original chest layout with a visible exit,
 the original Adventurer's Inn layout, Arcomage rendering and play, skill-cap help during creation, and stat-bonus
-annotations during creation in all three games. These repairs and visual acceptance are in progress. The installed
+annotations during creation in all three games. The owner also requests MM8 Fortune's Turn during this repair round.
+These repairs, reward adapters and visual acceptance are in progress. The installed
 candidate remains the playtested build until a verified whole-app replacement is ready.
 
 The complete replacement
@@ -30,8 +31,8 @@ The previous complete delivery `c18a5a9ff` passed the following bounded acceptan
 Visible-coordinate menu input, three reviewed hidden frames, full regular regression and scoped quality pass.
 The installed helper also passes native creation, manual save, ordinary quit, fresh-process manual load,
 continued input and native quicksave rotation with an exact overwrite backup, using a separate temporary profile.
-Atlas's installed layout and unchanged ordinary MM8 entry wiring pass their checks. The owner's default MM8
-profile has native first-menu configuration/logging only, with no character or supplied save. Verified external
+Atlas's installed layout and unchanged ordinary MM8 entry wiring pass their checks. At that earlier acceptance, the default MM8
+profile contained native first-menu configuration/logging only. The owner has since played the opening and its saves must be preserved. Verified external
 snapshots are retained; superseded installed and staged app bundles are removed. Source build caches remain.
 
 The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and

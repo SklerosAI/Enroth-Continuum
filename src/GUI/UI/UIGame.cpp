@@ -230,9 +230,10 @@ GUIWindow_GameMenu::GUIWindow_GameMenu()
                                INPUT_ACTION_EXIT_GAME, localization->str(LSTR_QUIT));
         pBtn_Resume = button("GameMenu_Resume", "bu_Rtrn", {353, 342}, UIMSG_GameMenu_ReturnToGame,
                              INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME));
-        CreateButton("GameMenu_SessionMods", {213, 438}, {213, 25}, BUTTON_TYPE_NORMAL, 0,
-                     UIMSG_OpenMM7SessionMods, 0, INPUT_ACTION_INVALID, "Session mods");
-        setKeyboardControlGroup(7, false, 0, 0);
+        if (mm8::mods::chestRerollEnabled(GameTitle::MM8))
+            CreateButton("GameMenu_SessionMods", {213, 438}, {213, 25}, BUTTON_TYPE_NORMAL, 0,
+                         UIMSG_OpenMM7SessionMods, 0, INPUT_ACTION_INVALID, "Session mods");
+        setKeyboardControlGroup(static_cast<int>(vButtons.size()), false, 0, 0);
         return;
     }
     game_ui_menu_new = assets->getIcon("new1");

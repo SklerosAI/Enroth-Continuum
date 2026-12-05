@@ -112,9 +112,9 @@ GAME_TEST(MM8FortuneChests, SessionModsShowsEffectiveTitleOwnedSwitchesAndReturn
     auto text = tapes.drawnTexts();
     test.startTaping();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
+    game.tick(2);
     game.pressGuiButton("GameMenu_SessionMods");
-    game.tick();
+    game.tick(2); // Pause-menu messages are handled after their first draw.
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
     const auto hasLine = [&](std::string_view line) {
         return std::ranges::any_of(text.back(), [&](const DrawnText &draw) { return draw.text == line; });
@@ -132,7 +132,7 @@ GAME_TEST(MM8FortuneChests, SessionModsShowsEffectiveTitleOwnedSwitchesAndReturn
         writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
     }
     game.pressGuiButton("SessionMods_Back");
-    game.tick();
+    game.tick(2);
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();

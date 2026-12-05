@@ -160,7 +160,7 @@ Each title keeps its own profile so saves and configs never mix. An MM7 Atlas pr
   only when the Atlas profile has none. It then applies two one-time window defaults (resizable, and windowed on first
   run), tracked by a version number in preferences, so a player's later window choice is kept. A resizable window is the
   player's route to fullscreen, since macOS greys out the fullscreen button of a fixed-size window.
-- MM6 gets no recording and no Private mods switch. The child environment drops `ENROTH_MM7_MOD_DIR`,
+- MM6 supports the shared diagnostic recorder and gets no Private mods switch. The child environment drops `ENROTH_MM7_MOD_DIR`,
   `ENROTH_MM7_ALL_ARTIFACTS_STORAGE`, `ENROTH_MM7_CHEST_REROLL`, `ENROTH_MM7_MONSTER_LOOT_REROLL`,
   `ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY` and `OPENENROTH_MM7_PATH`.
 - MM6 honours three Atelier options of its own, set on every Play MM6 launch whatever the Private mods switch says:
@@ -177,7 +177,7 @@ Each title keeps its own profile so saves and configs never mix. An MM7 Atlas pr
   Atlas creates `Profiles/MM8-Atlas` before passing it with `--user-path`. The helper owns the native MM8 title
   marker, configuration, logs and saves. Launch opens the normal menu for New Game or the owner's saved game;
   Atlas supplies no starting save or quest route. MM8 remains an opening-area playtest, with complete campaign
-  coverage still under validation. MM7 recording, private-mod settings and the MM7 Vault do not apply.
+  coverage still under validation. Shared diagnostic recording applies. MM7 private-mod settings and the MM7 Vault do not apply.
 
 ### Upstream OpenEnroth
 
@@ -232,14 +232,15 @@ settled display behavior and Screen Recording permission remain ordinary Mac acc
 
 ## Recording
 
-Two persistent toggles, **Record video** and **Record diagnostics**, apply to Play MM7 and Play upstream OpenEnroth.
-The Atlas bundles `tools/mm7_playtest_capture.sh` as `Contents/Resources/Atlas/mm7_playtest_capture.sh` and runs it
-beside the game. Video keeps a rolling two-minute replay. **Command-Shift-R** keeps the current replay as a clip, and a
-crash or abnormal exit keeps one automatically. Diagnostics keep log ranges, changed save snapshots, the build identity
-and launch command, the exit status and crash reports. The hotkey uses the Carbon hot key API and is registered only
-while a video session runs. Video needs macOS Screen Recording permission. Diagnostics do not. The recording folder,
-its drive identity and the toggles live in `recording.mm7.*` preferences. Retention limits and the capture script's
-own options are documented in [MM7_PLAYTEST_CAPTURE.md](../tools/MM7_PLAYTEST_CAPTURE.md) and on the testing page.
+One persistent **Record diagnostics** toggle applies to the bundled MM6, MM7 and MM8 helpers. Video recording is
+disabled, including old saved video preferences. Atlas starts the passive diagnostic supervisor before launching
+the helper, so the helper's earliest stdout and stderr are included. External upstream helpers do not provide this
+engine journal and cannot use this toggle.
+
+The recorder retains two completed one-minute blocks plus the current block, then freezes them when the game exits.
+Inputs, semantic engine output, GUI text, sampled state, frame timing and process diagnostics are recorded without
+screen or microphone capture. Earlier sessions remain intact. This is a diagnostic history, not deterministic replay
+or an exhaustive memory dump. See [Gameplay diagnostics](gameplay-diagnostics.md) for coverage, limits and locations.
 
 ## Building and staging the Atlas
 
@@ -282,22 +283,22 @@ What the assembler checks and does:
    `Contents/Resources/Notices/MM7-Media`. This is explicit because a helper linked against older cached libraries
    cannot be told apart from bundle metadata alone.
 5. Compiles `AtlasApp.swift`, `AtlasLifecyclePolicy.swift`, `MM7ProfilePath.swift` and `GameBuild.swift` with `-O`
-   against AppKit, WebKit and Carbon
+   against AppKit and WebKit
    into `Contents/MacOS/EnrothContinuum`. The Swift module cache lives in `~/Library/Caches/EnrothContinuum`.
-6. Copies the page, the capture script, the icon, and `LICENSE`, `CREDITS.md` and `docs/upstream.md` (as
+6. Copies the page, the diagnostic supervisor, the icon, and `LICENSE`, `CREDITS.md` and `docs/upstream.md` (as
    `UPSTREAM.md`) into `Contents/Resources/Notices`.
 7. Copies helpers with `ditto`, re-verifies them, and ad-hoc signs each helper and then the app (`codesign --sign -`).
 8. Builds in a temporary folder beside the output and swaps it in with a rename. A failed build or a wrong-title helper
    leaves the previous staged Atlas intact.
 
-The Atlas is ad-hoc signed, so macOS may ask again for Screen Recording permission after each new install.
+The Atlas is ad-hoc signed. Its diagnostic recorder requires no Screen Recording permission.
 
 ## Launcher tests
 
 Both checks run without building the app or the engine.
 
 ```sh
-xcrun swiftc launcher/MM7ProfilePath.swift launcher/GameBuild.swift launcher/tests/main.swift -o "$TMPDIR/atlas-tests"
+xcrun swiftc launcher/MM7ProfilePath.swift launcher/GameBuild.swift launcher/DiagnosticRecording.swift launcher/tests/main.swift -o "$TMPDIR/atlas-tests"
 "$TMPDIR/atlas-tests"          # prints "MM7 profile path and game build checks passed"
 node launcher/tests/atlas_page.js   # prints "Atlas page checks passed"
 ```

@@ -78,16 +78,16 @@ assert.strictEqual(upstream.disabled, true);
 assert.strictEqual(upstream.textContent, 'OpenEnroth is running');
 assert.strictEqual(document.getElementById('play-mm7').disabled, true);
 assert.strictEqual(mm6.disabled, true);
-assert.strictEqual(document.getElementById('record-video-toggle').disabled, true);
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);
 
 // The two recording toggles are independent.
 window.Atlas.receive(state({recordVideo: false, recordDiagnostics: true}));
-assert.strictEqual(document.getElementById('record-video-toggle').textContent, 'Turn on');
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').textContent, 'Turn off');
-document.getElementById('record-video-toggle').click();
 document.getElementById('record-diagnostics-toggle').click();
-assert.deepStrictEqual(sent.slice(-2), ['record-video-on', 'record-diagnostics-off']);
+assert.strictEqual(sent.at(-1), 'record-diagnostics-off');
+assert.ok(!html.includes('id="record-video-toggle"'));
+assert.ok(html.includes('MM6, MM7 and MM8'));
+assert.ok(html.includes('Video recording is off.'));
 
 // The MM7 artifact/storage preference is saved independently, but applies only with Private mods.
 window.Atlas.receive(state({modsEnabled: false, allArtifactsStorage: true}));
@@ -219,7 +219,6 @@ for (const runningBuild of ['mm6', 'mm7', 'mm8', 'openenroth']) {
   for (const id of ['play-mm6', 'play-mm7', 'play-mm8', 'play-openenroth']) {
     assert.strictEqual(document.getElementById(id).disabled, true, `${id} during ${runningBuild}`);
   }
-  assert.strictEqual(document.getElementById('record-video-toggle').disabled, true);
   assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);
   if (runningBuild === 'mm8') {
     assert.match(mm8.textContent, /MM8/);

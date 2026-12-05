@@ -180,14 +180,14 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
         cache = Path.home() / "Library/Caches/EnrothContinuum/SwiftModules"
         cache.mkdir(parents=True, exist_ok=True)
         run(swiftc, "-O", "-sdk", sdk, "-module-cache-path", cache,
-            "-framework", "AppKit", "-framework", "WebKit", "-framework", "Carbon",
-            ROOT / "launcher/AtlasApp.swift", ROOT / "launcher/MM7ProfilePath.swift",
+            "-framework", "AppKit", "-framework", "WebKit",
+            ROOT / "launcher/AtlasApp.swift", ROOT / "launcher/MM7ProfilePath.swift", ROOT / "launcher/DiagnosticRecording.swift",
             ROOT / "launcher/GameBuild.swift", ROOT / "launcher/AtlasLifecyclePolicy.swift",
             "-o", contents / "MacOS/EnrothContinuum")
         shutil.copy2(ROOT / "launcher/Info.plist", contents / "Info.plist")
         shutil.copy2(ROOT / "launcher/Atlas/index.html", contents / "Resources/Atlas/index.html")
         shutil.copy2(ROOT / "launcher/Atlas/dragoon-class-icon.png", contents / "Resources/Atlas/dragoon-class-icon.png")
-        shutil.copy2(ROOT / "tools/mm7_playtest_capture.sh", contents / "Resources/Atlas/mm7_playtest_capture.sh")
+        shutil.copy2(ROOT / "tools/engine_diagnostic_recording.py", contents / "Resources/Atlas/engine_diagnostic_recording.py")
         for source, name in ((ROOT / "LICENSE", "LICENSE"), (ROOT / "CREDITS.md", "CREDITS.md"),
                              (ROOT / "docs/upstream.md", "UPSTREAM.md")):
             shutil.copy2(source, contents / "Resources/Notices" / name)

@@ -885,18 +885,15 @@ The harness helpers (`driveMovementInput`, `fightActorWithAttackInput`) are in
 
 ## Playtest recording
 
-[tools/mm7_playtest_capture.sh](../tools/mm7_playtest_capture.sh) passively records an owner-played MM7 session, either
-the fork's `MM7` helper or the upstream OpenEnroth helper. It never starts or configures the game. Atlas starts it after
-Play. It can also run by hand with the subcommands `start`, `note`, `clip`, `status` and `stop`.
+Atlas uses [the passive supervisor](../tools/engine_diagnostic_recording.py) with the engine's bounded rolling
+journal for the bundled MM6, MM7 and MM8 helpers. See [Gameplay diagnostics](gameplay-diagnostics.md) for its coverage
+and failure contract. Tooling checks run with `python3 tools/tests/test_engine_diagnostic_recording.py`.
+`RollingDiagnostics.*` and `EngineDiagnostics.*` are regular unit selections and require the regression guard.
 
-A session keeps the build identity, a timeline, byte-range copies of the game logs, changed saves (newest 3 copies of
-each), CPU and memory samples, crash reports after an abnormal exit and, with `--video`, a rolling screen recording that
-keeps only the last two minutes. `clip`, or an abnormal exit, saves the rolling window into a kept clip. The newest 20
-sessions are kept. The recorder refuses a destination tracked by Git or inside the MM7 profile, and stops if the
-destination volume is missing or replaced.
-
-The full option list, file layout and caps are in [tools/MM7_PLAYTEST_CAPTURE.md](../tools/MM7_PLAYTEST_CAPTURE.md).
-`python3 tools/tests/test_mm7_playtest_capture.py` tests the recorder against stubs without recording the screen.
+The older [MM7 capture script](../tools/mm7_playtest_capture.sh) and its
+[reference](../tools/MM7_PLAYTEST_CAPTURE.md) describe the previous optional video recorder. Atlas no longer bundles
+or invokes it. Its existing sessions are preserved. Legacy capture checks do not establish continuous engine-input
+coverage for the current recorder.
 
 ## Source
 

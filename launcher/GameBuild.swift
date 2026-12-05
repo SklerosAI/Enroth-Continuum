@@ -33,7 +33,7 @@ enum GameBuild: String {
         }
     }
 
-    var supportsRecording: Bool { self == .fork || self == .upstream }
+    var supportsRecording: Bool { self != .upstream }
 
     func bundledHelperExecutable(in app: URL) -> URL {
         app.appendingPathComponent("Contents/Helpers/\(helperName).app/Contents/MacOS/\(helperName)")
@@ -100,6 +100,8 @@ enum GameBuild: String {
                      mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
                      minotaurCleric: Bool = false) -> [String: String] {
         var environment = base
+        // Only the current opt-in launch may arm recording; never inherit a previous session.
+        environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
         if self == .mm8 {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
                 environment.removeValue(forKey: key)

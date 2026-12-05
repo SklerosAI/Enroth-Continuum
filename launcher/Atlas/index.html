@@ -50,7 +50,7 @@
     .mood-tile .clear { background:transparent;border:0;color:var(--brass);text-decoration:underline }
     .armor-fields { display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-top:15px }.armor-fields label { display:grid;gap:6px;color:var(--muted);font-size:12px }.armor-fields input,.armor-fields select { color:var(--ink);background:#2B2F33;border:1px solid #5A606B;border-radius:6px;padding:9px 10px;font:14px -apple-system,BlinkMacSystemFont,sans-serif;min-height:39px }.armor-fields input { width:88px }.armor-fields select { width:255px }
     .notice { min-height:25px;color:var(--brass);font-size:12px;letter-spacing:.01em;margin-top:13px;white-space:pre-line }
-    .record-path { max-width:520px;overflow-wrap:anywhere }
+    .record-path { max-width:520px;overflow-wrap:anywhere;white-space:pre-line }
     .save-list { list-style:none;margin:10px 0 0;padding:0 }.save-list li { display:flex;justify-content:space-between;border-top:1px solid #3A4450;padding:11px 0;font-size:13px }.save-list time { color:var(--muted) }
     @media(max-width:1040px){.shell{grid-template-columns:200px minmax(0,1fr)}main{padding:26px}.cards{gap:9px}.card{padding:15px}}
     @media(max-width:850px){.cards{grid-template-columns:1fr}.card{min-height:190px}.roman{margin-bottom:10px}.card h3{min-height:0}.rule-grid{grid-template-columns:repeat(2,1fr)}}
@@ -79,11 +79,10 @@
         <article class="card primary"><span class="roman">VII</span><small>The first open gate</small><h3>For Blood and Honor</h3><div class="meta">Data <strong id="mm7-data">Checking…</strong><br>Latest save <strong id="latest-save">Checking…</strong></div><div class="actions"><button class="play" id="play-mm7">Play MM7</button><button id="play-openenroth" disabled>Play upstream OpenEnroth</button><p class="minor" id="openenroth-note">Checking for the upstream OpenEnroth helper…</p></div></article>
         <article class="card"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor" id="mm8-note">Saves use a separate MM8 profile. Opening-area playtest; the full campaign remains under validation.</p><button id="play-mm8" disabled>Play MM8</button><button data-detail="mm8">Explore campaign</button></article>
       </div>
-      <div class="panel"><h3>Gameplay recording</h3><p>Capture your MM7 play session locally for later bug review, with either engine. Recording starts with Play and ends when the game closes. The newest two minutes remain available after exit. Game audio is not captured.</p>
-        <div class="row"><div><strong>Record video</strong><p>Keeps a rolling replay of the last two minutes of the display. It never grows past that unless you save a clip. Needs macOS Screen Recording permission.</p></div><button class="secondary" id="record-video-toggle">Turn on</button></div>
-        <div class="row"><div><strong>Record diagnostics</strong><p>Game logs, save checkpoints every 10 minutes, build identity, exit status, macOS crash reports and light CPU and memory samples. No screen access is needed.</p></div><button class="secondary" id="record-diagnostics-toggle">Turn on</button></div>
-        <div class="row"><div><strong>Save the last two minutes</strong><p>The latest replay is retained automatically. Press <kbd>⌘⇧R</kbd> while the game is running to preserve another copy in a protected clip folder; crashes do this too.</p></div><span class="pill">Rolling replay</span></div>
-        <div class="row"><div><strong>Save recordings to</strong><p class="record-path" id="record-path">This Mac</p><p>Each session is kept in its own new folder.</p></div><div><button class="secondary" id="record-folder">Choose folder…</button> <button class="secondary" id="open-record-folder">Open folder</button></div></div>
+      <div class="panel"><h3>Gameplay diagnostics</h3><p>Keep a private rolling record for MM6, MM7 and MM8. Game inputs, actions, engine-state summaries, output events, logs and process health help investigate problems. Video recording is off.</p>
+        <div class="row"><div><strong>Record diagnostics</strong><p>Records the bundled engines from startup. No screen or microphone access is needed.</p></div><button class="secondary" id="record-diagnostics-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Latest two minutes</strong><p>The rolling window stays available after the game closes or crashes. Earlier recording sessions are left intact.</p></div><span class="pill">Local diagnostics</span></div>
+        <div class="row"><div><strong>Save recordings to</strong><p class="record-path" id="record-path">This Mac</p><p>Each game uses a separate folder and each launch a new session.</p></div><div><button class="secondary" id="record-folder">Choose folder…</button> <button class="secondary" id="open-record-folder">Open folder</button></div></div>
         <p class="minor" id="record-status">Recording is off.</p>
       </div>
       <div class="footnote">MM6 and MM7 run through separate bundled, OpenEnroth-derived helpers. MM8 offers an opening-area playtest with its own persistent profile.</div>
@@ -196,7 +195,7 @@
     const mm6=document.getElementById('play-mm6');mm6.disabled=busy||!state.mm6Available||!state.data.mm6;
     mm6.textContent=state.running&&state.runningBuild==='mm6'?'MM6 is running':state.data.mm6?'Play MM6':'Choose MM6 data';
     safeText('mm6-engine',state.mm6Available?'Playtest helper':'In progress');
-    safeText('mm6-note',state.mm6Available?'Uses its own MM6 profile and your local MM6 data. Recording controls apply to MM7 only.':'Unavailable: this Atlas build has no MM6 helper.');
+    safeText('mm6-note',state.mm6Available?'Uses its own MM6 profile and your local MM6 data.':'Unavailable: this Atlas build has no MM6 helper.');
     const play=document.getElementById('play-mm7');play.disabled=busy;play.textContent=state.running?(state.runningBuild==='mm7'?'MM7 is running':state.runningBuild==='mm8'?'MM8 playtest is running':state.runningBuild==='mm6'?'MM6 is running':'OpenEnroth is running'):state.recordingFinalizing?'Finishing recording':state.data.mm7?'Play MM7':'Choose MM7 data';
     const mm8=document.getElementById('play-mm8');mm8.disabled=busy||!state.mm8Available||!state.data.mm8;
     mm8.textContent=state.running&&state.runningBuild==='mm8'?'MM8 playtest is running':'Play MM8';
@@ -204,14 +203,12 @@
     safeText('mm8-note',state.mm8Available?'Saves use a separate MM8 profile. Opening-area playtest; the full campaign remains under validation.':'Unavailable: this Atlas build has no MM8 helper.');
     const upstream=document.getElementById('play-openenroth');upstream.disabled=busy||!state.upstreamAvailable||!state.data.mm7;
     upstream.textContent=state.running&&state.runningBuild==='openenroth'?'OpenEnroth is running':'Play upstream OpenEnroth';
-    safeText('openenroth-note',state.upstreamAvailable?'The current upstream engine, for playtesting. It uses its own profile and your MM7 data.':'Unavailable: install OpenEnroth.app in Applications.');
-    safeText('record-video-toggle',state.recordVideo?'Turn off':'Turn on');
+    safeText('openenroth-note',state.upstreamAvailable?'The external upstream engine uses its own profile and MM7 data. Rolling diagnostics use the bundled MM6, MM7 and MM8 helpers.':'Unavailable: install OpenEnroth.app in Applications.');
     safeText('record-diagnostics-toggle',state.recordDiagnostics?'Turn off':'Turn on');
-    document.getElementById('record-video-toggle').disabled=busy;
     document.getElementById('record-diagnostics-toggle').disabled=busy;
     document.getElementById('record-folder').disabled=!!state.running||!!state.recordingFinalizing;
-    safeText('record-path',state.recordingPath||'This Mac · Enroth Continuum recordings');
-    safeText('record-status',state.recordingSession?(state.running?'Recording session: ':'Latest recording: ')+state.recordingSession:state.recordingEnabled?'Ready to record the next launch.':'Recording is off.');
+    safeText('record-path',state.recordingPaths?Object.entries(state.recordingPaths).map(([title,path])=>title+' · '+path).join('\n'):state.recordingPath||'This Mac · Enroth Continuum recordings');
+    safeText('record-status',state.recordingSession?(state.running?'Recording session: ':'Latest recording: ')+state.recordingSession:state.recordingEnabled?'Ready to record the next MM6, MM7 or MM8 launch.':'Recording is off.');
     const saves=document.getElementById('save-list');saves.replaceChildren();
     if (!state.saves.length){const li=document.createElement('li');li.textContent='No MM7 saves found yet.';saves.append(li)}
     for(const save of state.saves){const li=document.createElement('li'),name=document.createElement('span'),date=document.createElement('time');name.textContent=save.name;date.textContent=save.date;li.append(name,date);saves.append(li)}

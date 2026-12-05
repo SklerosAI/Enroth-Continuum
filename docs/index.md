@@ -86,6 +86,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Testing](testing.md): unit and game tests, consolidated spell batches, tapes, hidden captures and the gate runners.
 - [Build and dev setup on macOS](build-and-dev-setup.md): toolchain, targets, style checks, the offline MM7 build and
   local game data.
+- [Gameplay diagnostics](gameplay-diagnostics.md): passive rolling input, engine output and process history for all three helpers.
 - [Mods and the Atlas launcher](mods-and-atlas.md): Atlas, session mods, Fortune rerolls, artifact/storage features
   and deferred Arcomage goals after MM8: standalone play, the MM6 inn challenge and additional ArcoMage HD AI opponents.
 

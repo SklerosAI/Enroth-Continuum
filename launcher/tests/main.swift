@@ -196,13 +196,16 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(clean["ENROTH_MM6_ARCOMAGE_MM7_DATA"] == nil)
 }
 
-// MM8 uses its own persistent profile and ordinary menu, never an MM7 profile or recording target.
+// MM8 uses its own persistent profile and ordinary menu, with title-isolated recording.
 precondition(GameBuild.mm8.rawValue == "mm8")
 precondition(GameBuild.mm8.helperName == "MM8")
 precondition(GameBuild.mm8.displayName.lowercased().contains("mm8"))
 precondition(GameBuild.mm8.displayName.lowercased().contains("playtest"))
 precondition(GameBuild.mm8.dataTitle == "mm8")
-precondition(!GameBuild.mm8.supportsRecording)
+precondition(GameBuild.mm8.supportsRecording)
+precondition(GameBuild.mm6.supportsRecording)
+precondition(GameBuild.fork.supportsRecording)
+precondition(!GameBuild.upstream.supportsRecording)
 let mm8Profile = supportPath.appendingPathComponent("Profiles/MM8-Atlas", isDirectory: true)
 for profileOverride in [[:], [key: profilePath.path], [key: "relative/invalid-mm7-profile"]] {
     precondition(GameBuild.mm8.profilePath(environment: profileOverride, supportPath: supportPath) == mm8Profile)
@@ -250,3 +253,29 @@ for enabled in [false, true] {
     precondition(clean["ENROTH_MM8_UNRELATED"] == "preserve")
 }
 print("MM8 playtest helper, persistent profile arguments, recording and environment isolation checks passed")
+
+// Opt-in policy retains legacy diagnostics while video is never used to arm the recorder.
+precondition(!DiagnosticRecording.isEnabled([:]))
+precondition(!DiagnosticRecording.isEnabled(["recording.mm7.video": true]))
+precondition(DiagnosticRecording.isEnabled(["recording.mm7.diagnostics": true]))
+precondition(!DiagnosticRecording.isEnabled(["recording.diagnostics.enabled": false, "recording.mm7.diagnostics": true]))
+precondition(DiagnosticRecording.isEnabled(["recording.diagnostics.enabled": true]))
+for build in [GameBuild.mm6, .fork, .mm8] {
+    let directory = DiagnosticRecording.baseDirectory(for: build, support: supportPath, preferences: [:])
+    precondition(directory == supportPath.appendingPathComponent("Recordings/" + build.dataTitle.uppercased(), isDirectory: true))
+    let custom = DiagnosticRecording.baseDirectory(for: build, support: supportPath,
+        preferences: ["recording.\(build.dataTitle).path": "/chosen folder/" + build.dataTitle])
+    precondition(custom.path == "/chosen folder/" + build.dataTitle)
+    let environment = build.environment(base: ["ENROTH_RECORDING_PATH": "/stale-session"], modRoot: nil,
+        vendorRefresh: false, allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
+    precondition(environment["ENROTH_RECORDING_PATH"] == nil)
+    let argv = DiagnosticRecording.arguments(script: URL(fileURLWithPath: "/app path/recorder.py"),
+        session: URL(fileURLWithPath: "/recording path/session"), build: build,
+        profile: URL(fileURLWithPath: "/profile path/" + build.dataTitle), app: URL(fileURLWithPath: "/app path/App.app"),
+        helper: URL(fileURLWithPath: "/app path/" + build.helperName), volumeID: "123", gameArguments: ["--game", build.dataTitle])
+    precondition(argv.suffix(3) == ["--", "--game", build.dataTitle])
+    precondition(!argv.contains("--video"))
+    precondition(argv[argv.firstIndex(of: "--session")! + 1] == "/recording path/session")
+}
+precondition(DiagnosticRecording.marker == Data("Enroth Continuum rolling diagnostics v1\n".utf8))
+print("Cross-title diagnostic opt-in, spaced argv and stale-session isolation checks passed")

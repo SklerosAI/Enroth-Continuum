@@ -1,5 +1,4 @@
 import AppKit
-import Carbon
 import Darwin
 import Foundation
 import ImageIO
@@ -10,36 +9,16 @@ private let gameTitles = ["mm6", "mm7", "mm8"]
 private let portraitMoods = ["normal", "talk", "smile", "sad", "hurt", "pain", "afraid", "cast",
                              "sleep", "unconscious", "weak", "cursed", "drunk", "insane", "sick",
                              "paralyzed", "stone", "zombie", "dead", "eradicated"]
-private let rollingVideoHotKeyID: UInt32 = 1
-private weak var rollingVideoHotKeyOwner: AtlasApp?
-
-private func rollingVideoHotKeyHandler(_ nextHandler: EventHandlerCallRef?, _ event: EventRef?,
-                                       _ userData: UnsafeMutableRawPointer?) -> OSStatus {
-    var hotKey = EventHotKeyID()
-    let status = GetEventParameter(event, EventParamName(kEventParamDirectObject),
-                                   EventParamType(kEventParamDirectObject), nil,
-                                   MemoryLayout<EventHotKeyID>.size, nil, &hotKey)
-    if status == noErr && hotKey.id == rollingVideoHotKeyID {
-        DispatchQueue.main.async { rollingVideoHotKeyOwner?.saveRollingVideoClip() }
-    }
-    return noErr
-}
-
 final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var game: Process?
     private var gameBuild: GameBuild?
-    private var recorder: Process?
     private var recordingSession: URL?
     private var recordingMonitor: Timer?
     private var recordingFinalizing = false
-    private var recordingStartFailed = false
     private var storageWarningShown = false
     private var recorderExitWarningShown = false
-    private var rollingVideoHotKey: EventHotKeyRef?
-    private var reportedWarningLines = 0
-    private var memoryWarningShown = false
     private let preferences = UserDefaults.standard
     private var portraitPreviewCache: [URL: (Date, String)] = [:]
 
@@ -111,36 +90,27 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
 
     private var recordingBasePath: URL {
-        if let chosen = preferences.string(forKey: "recording.mm7.path") {
+        if let chosen = preferences.string(forKey: "recording.path") {
             return URL(fileURLWithPath: chosen, isDirectory: true)
         }
-        return supportPath.appendingPathComponent("Recordings/MM7", isDirectory: true)
+        return supportPath.appendingPathComponent("Recordings", isDirectory: true)
     }
 
-    /** Both toggles default to the single recording switch of earlier Atlas versions. */
-    private var recordVideo: Bool {
-        preferences.object(forKey: "recording.mm7.video") == nil
-            ? preferences.bool(forKey: "recording.mm7.enabled") : preferences.bool(forKey: "recording.mm7.video")
+    private func recordingBasePath(for build: GameBuild) -> URL {
+        DiagnosticRecording.baseDirectory(for: build, support: supportPath, preferences: preferences.dictionaryRepresentation())
     }
 
-    private var recordDiagnostics: Bool {
-        preferences.object(forKey: "recording.mm7.diagnostics") == nil
-            ? preferences.bool(forKey: "recording.mm7.enabled") : preferences.bool(forKey: "recording.mm7.diagnostics")
-    }
+    private var recordDiagnostics: Bool { DiagnosticRecording.isEnabled(preferences.dictionaryRepresentation()) }
+    private var recordingEnabled: Bool { recordDiagnostics }
 
-    private var recordingEnabled: Bool { recordVideo || recordDiagnostics }
-
-    private func setRecording(_ key: String, _ enabled: Bool) {
-        preferences.set(recordVideo, forKey: "recording.mm7.video")
-        preferences.set(recordDiagnostics, forKey: "recording.mm7.diagnostics")
-        preferences.set(enabled, forKey: key)
-        let video = recordVideo ? "Video recording is on" : "Video recording is off"
-        let diagnostics = recordDiagnostics ? "diagnostics are on" : "diagnostics are off"
-        sendState(message: "\(video) and \(diagnostics) for the next launch.")
+    private func setRecording(_ enabled: Bool) {
+        preferences.set(enabled, forKey: "recording.diagnostics.enabled")
+        sendState(message: enabled ? "Rolling diagnostics will record the next MM6, MM7 or MM8 launch. Video is off."
+                                  : "Gameplay recording is off for the next launch.")
     }
 
     private var recordingScript: URL? {
-        Bundle.main.url(forResource: "mm7_playtest_capture", withExtension: "sh", subdirectory: "Atlas")
+        Bundle.main.url(forResource: "engine_diagnostic_recording", withExtension: "py", subdirectory: "Atlas")
     }
 
     private func dataPath(for title: String) -> URL? {
@@ -188,8 +158,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installNativeMenus()
-        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), rollingVideoHotKeyHandler, 1, &eventType, nil, nil)
+        for title in gameTitles where preferences.object(forKey: "recording.\(title).video") as? Bool != false {
+            preferences.set(false, forKey: "recording.\(title).video")
+        }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(self, name: "atlas")
@@ -220,12 +191,31 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
     private var lifecyclePolicy: AtlasLifecyclePolicy {
         AtlasLifecyclePolicy(hasGameProcess: game != nil, recordingFinalizing: recordingFinalizing,
-                             recorderIsRunning: recorder?.isRunning == true)
+                             recorderIsRunning: false)
     }
 
-    private func activateRunningGame() {
-        if let game, game.isRunning {
-            NSRunningApplication(processIdentifier: game.processIdentifier)?.activate()
+    @discardableResult private func activateRunningGame() -> Bool {
+        guard let game, game.isRunning else { return false }
+        var pid = game.processIdentifier
+        if let session = recordingSession {
+            let path = session.appendingPathComponent("process.json")
+            guard let data = try? Data(contentsOf: path),
+                  let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let child = value["realgame_pid"] as? Int32 else { return false }
+            pid = child
+        }
+        guard let application = NSRunningApplication(processIdentifier: pid), let build = gameBuild,
+              application.bundleURL?.resolvingSymlinksInPath() == build.helperExecutable(in: Bundle.main.bundleURL)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().resolvingSymlinksInPath() else { return false }
+        return application.activate()
+    }
+
+    private func activateLaunchedGame(_ launched: Process, attempts: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.game === launched, launched.isRunning else { return }
+            if !self.activateRunningGame(), attempts > 1 {
+                self.activateLaunchedGame(launched, attempts: attempts - 1)
+            }
         }
     }
 
@@ -349,11 +339,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "play-openenroth" { play(.upstream) }
         else if action == "record-video-on" || action == "record-video-off" {
             guard game == nil, !recordingFinalizing else { return }
-            setRecording("recording.mm7.video", action.hasSuffix("-on"))
+            sendState(message: "Video recording is disabled. Use rolling diagnostics for MM6, MM7 and MM8.")
         }
         else if action == "record-diagnostics-on" || action == "record-diagnostics-off" {
             guard game == nil, !recordingFinalizing else { return }
-            setRecording("recording.mm7.diagnostics", action.hasSuffix("-on"))
+            setRecording(action.hasSuffix("-on"))
         }
         else if action == "choose-record-folder" { chooseRecordingFolder() }
         else if action == "open-record-folder" {
@@ -439,10 +429,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "upstreamAvailable": GameBuild.upstream.isAvailable(in: Bundle.main.bundleURL),
             "recordingFinalizing": recordingFinalizing,
             "recordingEnabled": recordingEnabled,
-            "recordVideo": recordVideo,
+            "recordVideo": false,
             "recordDiagnostics": recordDiagnostics,
             "recordingPath": recordingBasePath.path,
-            "recordingSession": recordingSession?.path ?? preferences.string(forKey: "recording.mm7.latestSession") ?? "",
+            "recordingSession": recordingSession?.path ?? preferences.string(forKey: "recording.latestSession") ?? preferences.string(forKey: "recording.mm7.latestSession") ?? "",
+            "recordingPaths": Dictionary(uniqueKeysWithValues: [GameBuild.mm6, .fork, .mm8].map { ($0.dataTitle.uppercased(), recordingBasePath(for: $0).path) }),
             "modSupport": true,
             "modsEnabled": preferences.bool(forKey: "mods.mm7.enabled"),
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
@@ -515,12 +506,16 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = "Use for recordings"
-        panel.message = "Choose a local folder or an external drive folder for private MM7 recordings."
+        panel.message = "Choose a folder for private MM6, MM7 and MM8 diagnostic recordings."
         if panel.runModal() == .OK, let folder = panel.url,
            let volumeID = recordingVolumeID(at: folder) {
-            preferences.set(folder.standardizedFileURL.path, forKey: "recording.mm7.path")
-            preferences.set(volumeID, forKey: "recording.mm7.volumeID")
-            sendState(message: "MM7 recordings will go to the chosen folder.")
+            preferences.set(folder.standardizedFileURL.path, forKey: "recording.path")
+            for title in gameTitles {
+                let destination = folder.appendingPathComponent(title.uppercased(), isDirectory: true)
+                preferences.set(destination.path, forKey: "recording.\(title).path")
+                preferences.set(volumeID, forKey: "recording.\(title).volumeID")
+            }
+            sendState(message: "Diagnostics will use a separate folder for each game under the chosen folder.")
         }
     }
 
@@ -536,10 +531,18 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         return bytes.int64Value > 0 ? Int(bytes.int64Value / 1_048_576) : nil
     }
 
-    private func recordingPreflight(profilePath: URL, dataPath: URL) -> String? {
+    private func recordingPreflight(build: GameBuild, profilePath: URL, dataPath: URL) -> String? {
         guard recordingScript != nil else { return "The bundled gameplay recorder is missing." }
-        let folder = recordingBasePath
-        if preferences.string(forKey: "recording.mm7.path") == nil {
+        let folder = recordingBasePath(for: build)
+        var ancestor = folder.resolvingSymlinksInPath().standardizedFileURL
+        while ancestor.path != "/" {
+            if FileManager.default.fileExists(atPath: ancestor.appendingPathComponent(".git").path) {
+                return "Choose a recording folder outside a Git checkout."
+            }
+            ancestor.deleteLastPathComponent()
+        }
+        let chosen = preferences.string(forKey: "recording.\(build.dataTitle).path") != nil
+        if !chosen || recordingVolumeID(at: folder.deletingLastPathComponent()) == preferences.string(forKey: "recording.\(build.dataTitle).volumeID") {
             do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
             catch { return "Could not create the local recording folder: \(error.localizedDescription)" }
         }
@@ -548,17 +551,18 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
               isDirectory.boolValue, FileManager.default.isWritableFile(atPath: folder.path) else {
             return "The recording folder is unavailable or unwritable. Reconnect the external drive or choose another folder."
         }
-        if preferences.string(forKey: "recording.mm7.path") != nil {
-            guard let selectedVolume = preferences.string(forKey: "recording.mm7.volumeID"),
+        if chosen {
+            guard let selectedVolume = preferences.string(forKey: "recording.\(build.dataTitle).volumeID"),
                   recordingVolumeID(at: folder) == selectedVolume else {
                 return "The recording drive changed or was remounted. Choose its folder again before recording."
             }
         }
         let destination = folder.resolvingSymlinksInPath().standardizedFileURL.path + "/"
-        for protected in [profilePath, dataPath] {
+        for protected in [supportPath.appendingPathComponent("Profiles"), supportPath.appendingPathComponent("Game Data"),
+                          supportPath.appendingPathComponent("Mods"), supportPath.appendingPathComponent("Backups"), profilePath, dataPath] {
             let path = protected.resolvingSymlinksInPath().standardizedFileURL.path + "/"
             if destination.hasPrefix(path) {
-                return "Choose a recording folder outside the MM7 profile and game data folders."
+                return "Choose a recording folder outside profiles, game data, mods and backups."
             }
         }
         guard let free = freeStorageMiB(at: folder) else {
@@ -585,163 +589,38 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         return value
     }
 
-    private func startRecorder(build: GameBuild, profilePath: URL, gameProcess: Process,
-                               expectedVolumeID: String) throws {
-        guard let script = recordingScript else { throw NSError(domain: "AtlasRecording", code: 1,
-            userInfo: [NSLocalizedDescriptionKey: "The bundled gameplay recorder is missing."]) }
+    /** Prepares the opt-in destination before the supervised helper can produce its first output or input. */
+    private func prepareRecordingSession(build: GameBuild, expectedVolumeID: String) throws -> URL {
+        let folder = recordingBasePath(for: build).resolvingSymlinksInPath().standardizedFileURL
+        guard recordingVolumeID(at: folder) == expectedVolumeID else {
+            throw NSError(domain: "AtlasRecording", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "The recording destination changed before launch."])
+        }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let session = recordingBasePath.appendingPathComponent("mm7-playtest-\(stamp)-\(UUID().uuidString.prefix(8))", isDirectory: true)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [script.path, "start", "--profile", profilePath.path,
-                             "--session", session.path, "--app", Bundle.main.bundleURL.path,
-                             "--game-pid", String(gameProcess.processIdentifier), "--build", build.rawValue,
-                             recordVideo ? "--video" : "--no-video",
-                             recordDiagnostics ? "--diagnostics" : "--no-diagnostics",
-                             "--display", "1", "--video-chunk-seconds", "60", "--save-checkpoint-seconds", "600", "--min-free-mib", "2048",
-                             "--expected-volume-id", expectedVolumeID]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let deadline = Date().addingTimeInterval(3)
-        var ready = false
-        repeat {
-            if process.isRunning, recordingStatus(at: session)?["state"] as? String == "running" {
-                ready = true
-                break
-            }
-            if !process.isRunning { break }
-            Thread.sleep(forTimeInterval: 0.05)
-        } while Date() < deadline
-        guard ready else {
-            if process.isRunning { _ = Darwin.kill(process.processIdentifier, SIGTERM) }
+        let session = folder.appendingPathComponent("\(build.rawValue)-diagnostics-\(stamp)-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: session, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        let marker = session.appendingPathComponent(DiagnosticRecording.markerName)
+        try DiagnosticRecording.marker.write(to: marker, options: .withoutOverwriting)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: marker.path)
+        guard recordingVolumeID(at: session) == expectedVolumeID else {
             throw NSError(domain: "AtlasRecording", code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "The recorder did not create a ready session. Check the destination and try again."])
+                          userInfo: [NSLocalizedDescriptionKey: "The recording drive changed while preparing the session."])
         }
-        recorder = process
-        recordingSession = session
-        if recordVideo { registerRollingVideoHotKey() }
-        preferences.set(session.path, forKey: "recording.mm7.latestSession")
-        storageWarningShown = false
-        recorderExitWarningShown = false
-        reportedWarningLines = 0
-        memoryWarningShown = false
-        recordingMonitor?.invalidate()
-        recordingMonitor = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
-            self?.checkRecordingHealth()
-        }
+        return session
     }
 
-    private func registerRollingVideoHotKey() {
-        guard rollingVideoHotKey == nil else { return }
-        let hotKeyID = EventHotKeyID(signature: OSType(0x4543_5243), id: rollingVideoHotKeyID)
-        var hotKey: EventHotKeyRef?
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_R), UInt32(cmdKey | shiftKey), hotKeyID,
-                                         GetApplicationEventTarget(), 0, &hotKey)
-        guard status == noErr else {
-            showRecordingWarning("Could not register the rolling-video hotkey. Logs and save checkpoints continue.")
-            return
-        }
-        rollingVideoHotKeyOwner = self
-        rollingVideoHotKey = hotKey
-    }
-
-    private func unregisterRollingVideoHotKey() {
-        if let rollingVideoHotKey { UnregisterEventHotKey(rollingVideoHotKey) }
-        rollingVideoHotKey = nil
-        if rollingVideoHotKeyOwner === self { rollingVideoHotKeyOwner = nil }
-    }
-
-    fileprivate func saveRollingVideoClip() {
-        guard game?.isRunning == true, recorder?.isRunning == true, let session = recordingSession,
-              let script = recordingScript else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [script.path, "clip", "--session", session.path]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return }
-        NSSound.beep()
-        sendState(message: "Saving the last two minutes of video. The clip is complete within a minute.")
-    }
-
-    private func requestRecorderStop(session: URL, normalExit: Bool, exitDetail: String) {
-        let request = session.appendingPathComponent(".stop-requested")
-        let sanitizedDetail = exitDetail
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\t", with: " ")
-        let contents = "\(normalExit ? "normal" : "abnormal")\n\(sanitizedDetail.prefix(200))\n"
-        if (try? contents.write(to: request, atomically: true, encoding: .utf8)) != nil {
-            return
-        }
-
-        // The recorder's CLI performs the same atomic handoff. Keep it as a
-        // fallback for an unexpected Foundation write failure, but do not make
-        // the normal exit path depend on scheduling another short-lived process.
-        guard let script = recordingScript else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = [script.path, "stop", "--session", session.path,
-                             "--game-exit", normalExit ? "normal" : "abnormal", "--exit-detail", exitDetail]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        if (try? process.run()) != nil {
-            process.waitUntilExit()
-        }
-    }
-
-    private func reportFinishedGame(_ finished: Process, build: GameBuild, session: URL?, recorderProcess: Process?,
-                                    warningText: String, attempt: Int = 0) {
-        if recorderProcess?.isRunning == true {
-            if attempt == 90 { // The recorder can wait up to 75 s for the last video chunk of a crash clip.
-                if let recorderProcess { _ = Darwin.kill(recorderProcess.processIdentifier, SIGTERM) }
-                sendState(message: "The recorder is taking longer than expected to finish, so Atlas is stopping it.")
-            }
-            if attempt == 100, let recorderProcess {
-                _ = Darwin.kill(recorderProcess.processIdentifier, SIGKILL)
-            }
-            if attempt >= 105 {
-                recordingFinalizing = false
-                guard game == nil else { return }
-                sendState(message: "\(build.displayName) closed. The recorder did not finish cleanly. Inspect its private session folder before relying on the capture." + warningText)
-                return
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-                self?.reportFinishedGame(finished, build: build, session: session, recorderProcess: recorderProcess,
-                                         warningText: warningText, attempt: attempt + 1)
-            }
-            return
-        }
-        recordingFinalizing = false
-        guard game == nil else { return } // A newer MM7 launch owns the Atlas state.
+    private func reportFinishedGame(_ finished: Process, build: GameBuild, session: URL?, warningText: String) {
         let normalExit = finished.terminationReason == .exit && finished.terminationStatus == 0
         var message = normalExit ? "Returned from \(build.displayName). Your saves remain on this Mac."
                                  : "\(build.displayName) exited unexpectedly. Check your latest save before continuing."
         if let session {
-            message += " Recording session: \(session.path)"
-            if let status = recordingStatus(at: session) {
-                let state = status["state"] as? String ?? "unknown"
-                let video = status["video"] as? String ?? "unknown"
-                if state != "stopped" && state != "game-exited" {
-                    message += " Recording ended with \(state); inspect status.json and warnings.txt."
-                }
-                if video == "failed" {
-                    message += " Screen video failed. Check Screen Recording permission for Enroth Continuum in System Settings."
-                }
-                if let clips = status["clips"] as? Int, clips > 0 {
-                    message += " Saved \(clips) video clip\(clips == 1 ? "" : "s") in its clips folder."
-                }
-                if FileManager.default.fileExists(atPath: session.appendingPathComponent("warnings.txt").path) {
-                    message += " Check warnings.txt before relying on the capture."
-                }
-                if let storage = status["storage_warnings"] as? [String], !storage.isEmpty {
-                    message += " " + storage.joined(separator: " ")
-                }
+            let status = recordingStatus(at: session)
+            if status?["state"] as? String == "final", status?["recording_state"] as? String == "complete" {
+                message += " The rolling diagnostic window is retained in \(session.path)."
             } else {
-                message += " Recording completion was not confirmed; inspect the session folder."
-            }
-            if recorderProcess?.terminationStatus != 0 && recorderProcess?.isRunning == false {
-                message += " The recorder process exited with an error."
+                message += " Diagnostic recording is incomplete; inspect \(session.path)."
+                if let error = status?["error"] as? String { message += " " + error }
             }
         }
         sendState(message: message + warningText)
@@ -749,55 +628,23 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
     private func checkRecordingHealth() {
         guard game?.isRunning == true, let session = recordingSession else { return }
-        let free = freeStorageMiB(at: recordingBasePath)
-        if !storageWarningShown {
-            if free == nil {
-                storageWarningShown = true
-                showRecordingWarning("The recording drive is unavailable. MM7 can continue, but the recorder may have stopped.")
-            } else if let free, free < 4_096 {
-                storageWarningShown = true
-                showRecordingWarning("The recording drive has under 4 GB free. The recorder will stop at 2 GB to protect the drive; MM7 can continue.")
-            }
+        if !storageWarningShown, let free = freeStorageMiB(at: session), free < 2_048 {
+            storageWarningShown = true
+            showRecordingWarning("The recording drive is low on space. Diagnostics may stop; gameplay can continue.")
         }
-        if !recorderExitWarningShown, recorder?.isRunning != true {
+        let status = recordingStatus(at: session)
+        let runtimePath = session.appendingPathComponent("engine-diagnostics/status.json")
+        let runtime = (try? Data(contentsOf: runtimePath)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let incomplete = status?["recording_state"] as? String == "incomplete" || runtime?["state"] as? String == "incomplete"
+        if !recorderExitWarningShown, incomplete || freeStorageMiB(at: session) == nil {
             recorderExitWarningShown = true
-            showRecordingWarning("The recorder stopped before the game closed. Check the session folder before relying on this recording.")
+            showRecordingWarning("Diagnostic recording is incomplete or its drive is unavailable. Gameplay can continue; inspect the session before relying on it.")
         }
-        let warningFile = session.appendingPathComponent("warnings.txt")
-        if let contents = try? String(contentsOf: warningFile, encoding: .utf8) {
-            let lines = contents.split(separator: "\n").count
-            if lines > reportedWarningLines {
-                reportedWarningLines = lines
-                showRecordingWarning("The recorder reported a new problem. Check warnings.txt in the session folder; MM7 can continue.")
-            }
+        if status?["state"] as? String == "finalizing", !recordingFinalizing {
+            recordingFinalizing = true
+            showAtlas()
+            sendState(message: "The game closed. Finishing its diagnostic record…")
         }
-        if !memoryWarningShown {
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                guard let self, let percent = self.memoryFreePercent(), percent < 10 else { return }
-                DispatchQueue.main.async {
-                    guard self.game?.isRunning == true, !self.memoryWarningShown else { return }
-                    self.memoryWarningShown = true
-                    self.showRecordingWarning("System memory is below 10% free. Save your game soon and close other apps if performance drops.")
-                }
-            }
-        }
-    }
-
-    private func memoryFreePercent() -> Int? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/memory_pressure")
-        process.arguments = ["-Q"]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0,
-              let text = String(data: data, encoding: .utf8),
-              let match = text.range(of: "System-wide memory free percentage: ") else { return nil }
-        let tail = text[match.upperBound...]
-        return Int(tail.prefix(while: { $0.isNumber }))
     }
 
     private func play(_ build: GameBuild) {
@@ -832,14 +679,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         let shouldRecord = build.supportsRecording && recordingEnabled
-        if shouldRecord, let issue = recordingPreflight(profilePath: profilePath, dataPath: dataPath) {
+        if shouldRecord, let issue = recordingPreflight(build: build, profilePath: profilePath, dataPath: dataPath) {
             sendState(message: issue)
             return
         }
-        let expectedVolumeID = shouldRecord
-            ? (preferences.string(forKey: "recording.mm7.path") != nil
-                ? preferences.string(forKey: "recording.mm7.volumeID")
-                : recordingVolumeID(at: recordingBasePath)) : nil
+        let expectedVolumeID = shouldRecord ? recordingVolumeID(at: recordingBasePath(for: build)) : nil
         if shouldRecord && expectedVolumeID == nil {
             sendState(message: "Could not verify the recording drive. Choose the folder again.")
             return
@@ -881,40 +725,31 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                 process.environment?["ENROTH_MM6_ARCOMAGE_MM7_DATA"] = source.path
             }
             let startedAt = Date()
+            if shouldRecord, let expectedVolumeID, let script = recordingScript {
+                let session = try prepareRecordingSession(build: build, expectedVolumeID: expectedVolumeID)
+                recordingSession = session
+                process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+                process.arguments = DiagnosticRecording.arguments(script: script, session: session, build: build,
+                    profile: profilePath, app: Bundle.main.bundleURL, helper: engine, volumeID: expectedVolumeID,
+                    gameArguments: build.arguments(dataPath: dataPath, profilePath: profilePath))
+                process.environment?["ENROTH_RECORDING_PATH"] = session.path
+            } else {
+                recordingSession = nil
+            }
+            let session = recordingSession
             process.terminationHandler = { [weak self] finished in
                 DispatchQueue.main.async {
                     guard let self, self.game === finished else { return }
-                    let session = self.recordingSession
-                    let recorderProcess = self.recorder
-                    let recordingStartFailed = self.recordingStartFailed
-                    let videoWasRecording = self.rollingVideoHotKey != nil
                     self.recordingMonitor?.invalidate()
                     self.recordingMonitor = nil
-                    self.unregisterRollingVideoHotKey()
                     self.game = nil
                     self.gameBuild = nil
-                    self.recorder = nil
                     self.recordingSession = nil
-                    self.recordingStartFailed = false
-                    self.recordingFinalizing = session != nil
-                    let normalExit = finished.terminationReason == .exit && finished.terminationStatus == 0
-                    let exitDetail = finished.terminationReason == .uncaughtSignal
-                        ? "uncaught signal \(finished.terminationStatus)" : "exit status \(finished.terminationStatus)"
-                    if let session {
-                        self.requestRecorderStop(session: session, normalExit: normalExit, exitDetail: exitDetail)
-                    }
-                    self.window.makeKeyAndOrderFront(nil)
-                    NSApp.activate(ignoringOtherApps: true)
+                    self.recordingFinalizing = false
+                    self.showAtlas()
                     let warnings = build == .fork ? self.modWarnings(since: startedAt, profilePath: profilePath) : []
-                    let warningText = (warnings.isEmpty ? "" : "\n" + warnings.joined(separator: "\n"))
-                        + (recordingStartFailed ? "\nGameplay recording did not start for this session." : "")
-                    if session != nil {
-                        self.sendState(message: normalExit || !videoWasRecording
-                                       ? "\(name) closed. Finalizing the recording…"
-                                       : "\(name) exited unexpectedly. Saving the last two minutes of video…")
-                    }
-                    self.reportFinishedGame(finished, build: build, session: session, recorderProcess: recorderProcess,
-                                            warningText: warningText)
+                    self.reportFinishedGame(finished, build: build, session: session,
+                                            warningText: warnings.isEmpty ? "" : "\n" + warnings.joined(separator: "\n"))
                 }
             }
             try process.run()
@@ -922,27 +757,24 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             gameBuild = build
             recordingMonitor?.invalidate()
             recordingMonitor = nil
-            recorder = nil
-            recordingSession = nil
-            recordingStartFailed = false
-            if shouldRecord, let expectedVolumeID {
-                do {
-                    try startRecorder(build: build, profilePath: profilePath, gameProcess: process,
-                                      expectedVolumeID: expectedVolumeID)
-                } catch {
-                    recordingStartFailed = true
-                    showRecordingWarning("\(name) opened, but recording could not start: \(error.localizedDescription)")
+            storageWarningShown = false
+            recorderExitWarningShown = false
+            if let session {
+                preferences.set(session.path, forKey: "recording.latestSession")
+                preferences.set(session.path, forKey: "recording.\(build.dataTitle).latestSession")
+                recordingMonitor = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+                    self?.checkRecordingHealth()
                 }
             }
-            sendState(message: shouldRecord && recorder?.isRunning == true
-                      ? "Opening \(name); recording is starting…"
-                      : build == .mm8 ? "Opening MM8 playtest in its separate MM8 profile…"
-                      : build.supportsRecording ? "Opening \(name)…" : "Opening \(name) in its separate MM6 profile…")
+            sendState(message: shouldRecord ? "Opening \(name) with rolling non-visual diagnostics…"
+                                           : "Opening \(name)…")
             window.orderOut(nil)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                NSRunningApplication(processIdentifier: process.processIdentifier)?.activate()
-            }
+            activateLaunchedGame(process, attempts: 12)
         } catch {
+            recordingSession = nil
+            recordingFinalizing = false
+            recordingMonitor?.invalidate()
+            recordingMonitor = nil
             sendState(message: "Could not open \(name): \(error.localizedDescription)")
         }
     }

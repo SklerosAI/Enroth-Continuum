@@ -17,6 +17,10 @@
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 
+#include "GUI/GUIButton.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/MM8ChestLayout.h"
+
 #include "Library/Environment/Interface/Environment.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Memory/Blob.h"
@@ -61,6 +65,21 @@ GAME_TEST(MM8FortuneChests, RerollKeepsAuthoredItemsAndTakeClosesEligibility) {
         EXPECT_EQ(captureMM8WorldItem(*vChests[0].inventory.entry(fixedIndex), mm8::liveInventoryContext()), fixed);
         EXPECT_EQ(pParty->GetGold(), gold);
         EXPECT_EQ(pParty->mm8Fortune, receipts);
+    }
+    if (const char *path = std::getenv("MM8_FORTUNE_CHEST_CAPTURE_PATH")) {
+        ASSERT_TRUE(isOffscreenCapturePath(path));
+        ASSERT_FALSE(window->isVisible());
+        ASSERT_FALSE(window->grabsMouse());
+        game.hoverGuiButton("Chest_Reroll");
+        game.tick();
+        const auto frame = drawOffscreenGameFrame(game, true);
+        ASSERT_EQ(frame.size(), Sizei(640, 480));
+        const auto button = std::ranges::find(pGUIWindow_CurrentChest->vButtons, "Chest_Reroll", &GUIButton::id);
+        ASSERT_NE(button, pGUIWindow_CurrentChest->vButtons.end());
+        EXPECT_EQ((*button)->rect, mm8ChestRerollRect);
+        EXPECT_FALSE((*button)->rect.intersects(mm8ChestExitRect));
+        EXPECT_LT((*button)->rect.y + (*button)->rect.h, mm8HudBaseBar.position.y);
+        writeOffscreenCapture(path, frame);
     }
     clickChestCell(game, 0, fixedPosition.topLeft());
     EXPECT_EQ(pParty->pPickedItem.itemId, powerStone);

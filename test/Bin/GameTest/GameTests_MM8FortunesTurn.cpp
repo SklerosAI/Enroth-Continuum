@@ -104,6 +104,31 @@ GUIWindow_MonsterLoot *popup() {
     return nullptr;
 }
 
+void captureNativeFortunePopup(EngineController &game, const char *variable) {
+    const char *path = std::getenv(variable);
+    if (!path)
+        return;
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_NE(popup(), nullptr);
+    const auto frame = drawOffscreenGameFrame(game, true);
+    ASSERT_EQ(frame.size(), Sizei(640, 480));
+    ASSERT_EQ(popup()->vButtons.size(), 3u);
+    for (const GUIButton *button : popup()->vButtons) {
+        ASSERT_TRUE(Recti(469, 23, 171, 344).contains(button->rect)) << button->id;
+        EXPECT_LE(button->rect.y + button->rect.h, mm8HudBaseBar.position.y);
+        ASSERT_EQ(button->vTextures.size(), 1u);
+        const RgbaImage &background = button->vTextures[0]->rgba();
+        EXPECT_EQ(background.size(), button->rect.size());
+        EXPECT_TRUE(std::ranges::all_of(background.pixels(), [](Color pixel) { return pixel.a == 255; }));
+        for (const GUIButton *other : popup()->vButtons)
+            if (button != other)
+                EXPECT_FALSE(button->rect.intersects(other->rect));
+    }
+    writeOffscreenCapture(path, frame);
+}
+
 int makeCorpse(EngineController &game) {
     for (Actor &actor : pActors)
         actor.aiState = Removed;
@@ -414,6 +439,7 @@ GAME_TEST(MM8FortunesTurn, NativeBountyPopupKeepsThePeriodAndRejectsKilledOrClai
         EXPECT_EQ(pParty->mm8BountyBoards[0].nextGeneration, deadline);
         EXPECT_EQ(pParty->uNumGold, gold);
     }
+    ASSERT_NO_FATAL_FAILURE(captureNativeFortunePopup(game, "MM8_FORTUNE_BOUNTY_CAPTURE_PATH"));
     pParty->mm8BountyBoards[0].progress = 1; // Native NPC refusal, including a board previously offered by a town hall.
     const auto refused = pParty->mm8BountyBoards[0];
     const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
@@ -537,6 +563,7 @@ GAME_TEST(MM8FortunesTurn, SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolA
         EXPECT_EQ(enchanted.itemId, weapon.itemId);
         EXPECT_EQ(enchanted.flags & ITEM_IDENTIFIED, weapon.flags & ITEM_IDENTIFIED);
     }
+    ASSERT_NO_FATAL_FAILURE(captureNativeFortunePopup(game, "MM8_FORTUNE_ENCHANT_CAPTURE_PATH"));
     game.pressGuiButton("MonsterLoot_Take");
     game.tick();
     EXPECT_EQ(caster.mana, paidMana);

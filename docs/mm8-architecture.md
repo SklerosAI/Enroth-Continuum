@@ -440,15 +440,15 @@ Only absent previews in the reserved native fifty-by-five filename domain are re
 advance provenance. The outer durable transaction must install a new receipt only after successful publication.
 
 Save previews are an optional native `image.pcx` owner. The live save boundary redraws the current world
-viewport at MM8's native260×160 size before capturing gameplay state; it supplies the same image to ordinary and
+viewport at MM8's native 260×160 size before capturing gameplay state. It supplies the same image to ordinary and
 recruit-admission checkpoints. Detached fresh capture inserts it, retained capture refreshes it when supplied, and
 an absent image input preserves an imported preview. The menu bounds the encoded image and checks native dimensions
 before decoding pixels or allocating a texture. Missing, corrupt or unsupported preview images leave an otherwise
 valid gameplay slot loadable and never select an older backup merely for its picture. Existing image-free saves
-remain compatible and acquire a preview only when ordinarily saved again. Native presentation draws the image1:1
-at(324,200), ending at y360 above the action buttons. The native date rectangle(339,310,229,30) intentionally
-overlays the image's lower portion; it is not a reason to shrink or move the preview. The accepted original
-executable's save path at0x45E4F0..0x45E53D and menu routine0x45F19B establish those dimensions and composition.
+remain compatible and acquire a preview only when ordinarily saved again. Native presentation draws the image at
+1:1 scale at (324, 200), ending at y=360 above the action buttons. The native date rectangle (339, 310, 229, 30)
+intentionally overlays the image's lower portion. The accepted original executable's save path at
+0x45E4F0–0x45E53D and menu routine 0x45F19B establish those dimensions and composition.
 
 Map decode enforces a 64 MiB per-entry source/output policy before allocation. Fixed-capacity inflation checks the
 actual output and exact stream consumption, rather than trusting the declared output size and allowing growth.

@@ -293,6 +293,8 @@ class Inventory {
 
     /** Place a saved item at its original record index after checking bounds and occupancy. */
     InventoryEntry tryRestoreAt(int index, Pointi position, const Item &item);
+    /** Restore an unplaced item or random marker to its original physical owner. */
+    InventoryEntry tryRestoreStashAt(int index, const Item &item);
     InventoryEntry tryRestoreAt(int index, ItemSlot slot, const Item &item);
 
     /** Restore with a matching explicit definition, including IDs outside the legacy table's range. */
@@ -410,6 +412,8 @@ class ChestInventory : private Inventory {
     using Inventory::canAdd;
     using Inventory::add;
     using Inventory::tryAdd;
+    using Inventory::tryRestoreAt;
+    using Inventory::tryRestoreStashAt;
     using Inventory::canStash;
     using Inventory::stash;
     using Inventory::tryStash;

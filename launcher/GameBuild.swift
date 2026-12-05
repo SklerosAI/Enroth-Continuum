@@ -98,14 +98,18 @@ enum GameBuild: String {
                      allArtifactsStorage: Bool, chestReroll: Bool, monsterLootReroll: Bool,
                      dragoonClass: Bool, mm6AllArtifacts: Bool = false,
                      mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
-                     minotaurCleric: Bool = false) -> [String: String] {
+                     minotaurCleric: Bool = false, mm8FortunesTurn: Bool = false) -> [String: String] {
         var environment = base
         // Only the current opt-in launch may arm recording; never inherit a previous session.
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
+        environment.removeValue(forKey: "ENROTH_MM8_CHEST_REROLL")
+        environment.removeValue(forKey: "ENROTH_MM8_MONSTER_LOOT_REROLL")
         if self == .mm8 {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
                 environment.removeValue(forKey: key)
             }
+            environment["ENROTH_MM8_CHEST_REROLL"] = mm8FortunesTurn ? "1" : "0"
+            environment["ENROTH_MM8_MONSTER_LOOT_REROLL"] = mm8FortunesTurn ? "1" : "0"
             return environment
         }
         for key in ["ENROTH_MM6_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_ICONS", "ENROTH_MINOTAUR_MM8_DATA"] {

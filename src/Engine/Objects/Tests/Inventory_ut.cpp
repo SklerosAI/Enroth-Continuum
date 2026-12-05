@@ -18,6 +18,20 @@ GAME_TEST(Inventory, Initialization) {
     EXPECT_EQ(inventory.capacity(), 50);
 }
 
+GAME_TEST(Inventory, RestoreUnplacedOwnerRefusesOccupiedAndOutOfRangeSlots) {
+    ChestInventory inventory(Sizei(9, 9));
+    Item marker;
+    marker.itemId = static_cast<ItemId>(-3);
+    ASSERT_TRUE(inventory.tryRestoreStashAt(17, marker));
+    EXPECT_EQ(inventory.entry(17)->itemId, marker.itemId);
+    EXPECT_EQ(inventory.entry(17).zone(), INVENTORY_ZONE_STASH);
+    EXPECT_FALSE(inventory.tryRestoreStashAt(17, marker));
+    EXPECT_FALSE(inventory.tryRestoreStashAt(-1, marker));
+    EXPECT_FALSE(inventory.tryRestoreStashAt(140, marker));
+    EXPECT_FALSE(inventory.tryRestoreStashAt(18, Item()));
+    EXPECT_EQ(inventory.size(), 1);
+}
+
 GAME_TEST(Inventory, Storage) {
     // Checking that adding an item to grid works and provides expected results.
     Inventory inventory(Sizei(5, 5), Inventory::MAX_ITEMS);

@@ -1,5 +1,6 @@
 #include "Engine/Objects/Chest.h"
 
+#include <algorithm>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -14,6 +15,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Tables/DecorationTable.h"
@@ -348,6 +352,12 @@ void generateMarkerLoot(Chest &chest, InventoryEntry marker, ItemTreasureLevel l
 }
 
 void claimChestReroll(Chest &chest) {
+    if (engine->gameTitle() == GameTitle::MM8 && engine->_currentLoadedMapId != MAP_INVALID) {
+        for (size_t i = 0; i < vChests.size(); ++i)
+            if (&vChests[i] == &chest)
+                pParty->mm8Fortune.chests.erase(fmt::format("{}:chest:{}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, i));
+        return;
+    }
     std::vector<InventoryEntry> markers;
     for (InventoryEntry entry : chest.inventory.entries()) {
         if (entry->chestRerollSource == kRerollMarker && isRandomItem(entry->itemId))
@@ -562,7 +572,15 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
                 entry->postGenerate(ITEM_SOURCE_CHEST);
                 if (chest.flags & CHEST_OPENED)
                     entry->SetIdentified();
-                entry = chest.inventory.add(pos, chest.inventory.take(entry));
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    const int index = entry.index();
+                    Item item = chest.inventory.take(entry);
+                    entry = chest.inventory.tryRestoreAt(index, pos, item, {item.itemId, itemSize});
+                    if (!entry)
+                        throw Exception("MM8 chest could not retain its native physical item owner");
+                } else {
+                    entry = chest.inventory.add(pos, chest.inventory.take(entry));
+                }
                 break;
             }
         }
@@ -793,62 +811,137 @@ void GenerateItemsInChest() {
     }
 }
 
-void GenerateMM8ItemsInChest() {
-    // Native 0x44EC9D carries the latest extra choice across subsequent markers and chests.
-    int lastLootChoice = grng->random(100);
-    const int mapLevel = std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel);
-    for (Chest &chest : vChests) {
-        for (int index = 0; index < Inventory::MAX_ITEMS; ++index) {
-            InventoryEntry marker = chest.inventory.entry(index);
-            if (!marker || !isRandomItem(marker->itemId))
-                continue;
-            const int count = grng->random(5) + 1;
-            const auto range = mm8::chestTreasureRange(std::to_underlying(marker->itemId), mapLevel);
-            const auto level = static_cast<ItemTreasureLevel>(grng->randomSample(range));
-            if (level == ITEM_TREASURE_LEVEL_7) {
-                Item artifact = *marker;
-                if (!artifact.GenerateArtifact()) {
-                    artifact.Reset();
-                    // Native 0x44EF8E requests the fourth-argument enchantment mode after artifact exhaustion.
-                    pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
-                }
-                *marker = artifact;
-                continue;
+static void generateMM8ChestItems(Chest &chest, int mapLevel, int *lastLootChoice) {
+    for (int index = 0; index < Inventory::MAX_ITEMS; ++index) {
+        InventoryEntry marker = chest.inventory.entry(index);
+        if (!marker || !isRandomItem(marker->itemId))
+            continue;
+        const int count = grng->random(5) + 1;
+        const auto range = mm8::chestTreasureRange(std::to_underlying(marker->itemId), mapLevel);
+        const auto level = static_cast<ItemTreasureLevel>(grng->randomSample(range));
+        if (level == ITEM_TREASURE_LEVEL_7) {
+            Item artifact = *marker;
+            if (!artifact.GenerateArtifact()) {
+                artifact.Reset();
+                // Native 0x44EF8E requests the fourth-argument enchantment mode after artifact exhaustion.
+                pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
             }
-            auto loot = [level](int choice, bool identifyGold, const Item &seed) {
-                Item item = seed;
-                if (choice >= 60) {
-                    pItemTable->generateItem(level, RANDOM_ITEM_ANY, &item);
-                } else if (choice >= 20) {
-                    item.generateGold(level);
-                    if (!identifyGold)
-                        item.flags &= ~ITEM_IDENTIFIED;
-                } else {
-                    item.Reset();
-                }
-                return item;
-            };
-            Item first = loot(lastLootChoice, true, *marker);
-            if (first.itemId != ITEM_NULL)
-                *marker = first;
-            else
-                chest.inventory.take(marker);
-            int freeIndex = 0;
-            for (int extra = 1; extra < count; ++extra) {
-                while (freeIndex < Inventory::MAX_ITEMS && chest.inventory.entry(freeIndex))
-                    ++freeIndex;
-                if (freeIndex == Inventory::MAX_ITEMS)
-                    break;
-                lastLootChoice = grng->random(100);
-                Item item = loot(lastLootChoice, false, chest.inventory.vacantItem(freeIndex));
-                if (item.itemId != ITEM_NULL)
-                    chest.inventory.stash(item);
+            *marker = artifact;
+            continue;
+        }
+        auto loot = [level](int choice, bool identifyGold, const Item &seed) {
+            Item item = seed;
+            if (choice >= 60) {
+                pItemTable->generateItem(level, RANDOM_ITEM_ANY, &item);
+            } else if (choice >= 20) {
+                item.generateGold(level);
+                if (!identifyGold)
+                    item.flags &= ~ITEM_IDENTIFIED;
+            } else {
+                item.Reset();
             }
+            return item;
+        };
+        Item first = loot(*lastLootChoice, true, *marker);
+        if (first.itemId != ITEM_NULL)
+            *marker = first;
+        else
+            chest.inventory.take(marker);
+        int freeIndex = 0;
+        for (int extra = 1; extra < count; ++extra) {
+            while (freeIndex < Inventory::MAX_ITEMS && chest.inventory.entry(freeIndex))
+                ++freeIndex;
+            if (freeIndex == Inventory::MAX_ITEMS)
+                break;
+            *lastLootChoice = grng->random(100);
+            Item item = loot(*lastLootChoice, false, chest.inventory.vacantItem(freeIndex));
+            if (item.itemId != ITEM_NULL)
+                chest.inventory.stash(item);
         }
     }
 }
 
+static std::string mm8ChestFortuneKey(int chestId) {
+    return fmt::format("{}:chest:{}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, chestId);
+}
+
+void GenerateMM8ItemsInChest() {
+    // Native 0x44EC9D carries the latest extra choice across subsequent markers and chests.
+    int lastLootChoice = grng->random(100);
+    const int mapLevel = std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel);
+    for (int chestId = 0; chestId < static_cast<int>(vChests.size()); ++chestId) {
+        Chest &chest = vChests[chestId];
+        mm8::FortuneChest receipt;
+        receipt.mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+        receipt.chest = chestId;
+        for (InventoryConstEntry entry : chest.inventory.entries()) {
+            if (isRandomItem(entry->itemId))
+                receipt.markers.push_back({static_cast<uint32_t>(entry.index()), captureMM8WorldItem(*entry, MM8InventoryContext({}))});
+            else
+                receipt.fixedSlots.push_back(entry.index());
+        }
+        // Fresh native markers denote new generation/refill, never a parked preview replay.
+        if (!receipt.markers.empty()) {
+            const auto key = mm8ChestFortuneKey(chestId);
+            pParty->mm8Fortune.chests.erase(key);
+            if (mm8::mods::chestRerollEnabled(GameTitle::MM8))
+                pParty->mm8Fortune.chests.emplace(key, std::move(receipt));
+        }
+        generateMM8ChestItems(chest, mapLevel, &lastLootChoice);
+    }
+}
+
+static bool rerollMM8Chest(int chestId) {
+    const auto found = pParty->mm8Fortune.chests.find(mm8ChestFortuneKey(chestId));
+    if (found == pParty->mm8Fortune.chests.end())
+        return false;
+    const auto &receipt = found->second;
+    Chest &chest = vChests[chestId];
+    Chest original = chest;
+    const auto artifacts = pParty->mm8GeneratedArtifacts;
+    auto *random = application->component<EngineRandomComponent>();
+    const auto rng = random->captureGameplayState();
+    try {
+        std::vector<int> discarded;
+        for (InventoryConstEntry entry : chest.inventory.entries())
+            if (std::ranges::find(receipt.fixedSlots, static_cast<uint32_t>(entry.index())) == receipt.fixedSlots.end())
+                discarded.push_back(entry.index());
+        for (int index : discarded) {
+            auto entry = chest.inventory.entry(index);
+            const int id = std::to_underlying(entry->itemId);
+            if (id >= 500 && id <= 542) {
+                bool carried = false;
+                for (const Character &character : pParty->pCharacters.roster())
+                    for (InventoryConstEntry owned : character.inventory.entries())
+                        carried |= owned->itemId == entry->itemId;
+                if (!carried)
+                    pParty->mm8GeneratedArtifacts[id - 500] = false;
+            }
+            chest.inventory.take(entry);
+        }
+        for (const auto &marker : receipt.markers) {
+            Item item;
+            applyMM8WorldItem(marker.original, MM8InventoryContext({}), &item);
+            if (!chest.inventory.tryRestoreStashAt(marker.slot, item))
+                throw Exception("MM8 Fortune chest marker cannot replace its original physical owner");
+        }
+        int lastLootChoice = grng->random(100);
+        generateMM8ChestItems(chest, std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel), &lastLootChoice);
+        Chest::PlaceItems(chestId);
+    } catch (...) {
+        chest = std::move(original);
+        pParty->mm8GeneratedArtifacts = artifacts;
+        random->restoreGameplayState(rng);
+        throw;
+    }
+    return true;
+}
+
 bool Chest::canReroll(int chestId) {
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        return mm8::mods::chestRerollEnabled(GameTitle::MM8) && engine->config->gameplay.MM8OtherLootRerollInGame.value() &&
+            engine->_currentLoadedMapId != MAP_INVALID && chestId >= 0 && chestId < static_cast<int>(vChests.size()) &&
+            pParty->mm8Fortune.chests.contains(mm8ChestFortuneKey(chestId));
     if (!engine || (engine->gameTitle() == GameTitle::MM6 && !engine->config->gameplay.MM6OtherLootRerollInGame.value()) ||
         (engine->gameTitle() == GameTitle::MM7 && !engine->config->gameplay.OtherLootRerollInGame.value()))
         return false;
@@ -873,6 +966,9 @@ bool Chest::reroll(int chestId) {
     if (current_screen_type != SCREEN_CHEST ||
         pParty->pPickedItem.itemId != ITEM_NULL || engine->_currentLoadedMapId == MAP_INVALID)
         return false;
+
+    if (engine->gameTitle() == GameTitle::MM8)
+        return rerollMM8Chest(chestId);
 
     Chest before = vChests[chestId];
     auto ledgerBefore = pParty->isArtifactGenerated;

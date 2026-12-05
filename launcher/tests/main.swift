@@ -236,7 +236,7 @@ precondition(GameBuild.mm8.isAvailable(in: stubApp))
 let mm8ForeignFlags = mm6FlagBase.merging(minotaurBase) { $1 }.merging([
     "ENROTH_MM6_FUTURE_MOD": "1", "ENROTH_MM7_FUTURE_MOD": "1",
     "ENROTH_MINOTAUR_FUTURE_ART": "/stale/art", "ENROTH_MM8_UNRELATED": "preserve",
-    "LANG": "en_US.UTF-8"
+    "LANG": "en_US.UTF-8", "ENROTH_MM8_CHEST_REROLL": "stale", "ENROTH_MM8_MONSTER_LOOT_REROLL": "stale"
 ]) { $1 }
 for enabled in [false, true] {
     let clean = GameBuild.mm8.environment(base: mm8ForeignFlags, modRoot: enabled ? mods : nil,
@@ -244,15 +244,25 @@ for enabled in [false, true] {
                                          chestReroll: enabled, monsterLootReroll: enabled,
                                          dragoonClass: enabled, mm6AllArtifacts: enabled,
                                          mm6ChestReroll: enabled, mm6MonsterLootReroll: enabled,
-                                         minotaurCleric: enabled)
+                                         minotaurCleric: enabled, mm8FortunesTurn: enabled)
     precondition(clean.keys.allSatisfy {
         !$0.hasPrefix("ENROTH_MM6_") && !$0.hasPrefix("ENROTH_MM7_") && !$0.hasPrefix("ENROTH_MINOTAUR_")
     })
     precondition(clean["HOME"] == "/home")
     precondition(clean["LANG"] == "en_US.UTF-8")
     precondition(clean["ENROTH_MM8_UNRELATED"] == "preserve")
+    precondition(clean["ENROTH_MM8_CHEST_REROLL"] == (enabled ? "1" : "0"))
+    precondition(clean["ENROTH_MM8_MONSTER_LOOT_REROLL"] == (enabled ? "1" : "0"))
 }
 print("MM8 playtest helper, persistent profile arguments, recording and environment isolation checks passed")
+
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let sibling = build.environment(base: mm8ForeignFlags, modRoot: nil, vendorRefresh: false,
+                                    allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+                                    dragoonClass: false, mm8FortunesTurn: true)
+    precondition(sibling["ENROTH_MM8_CHEST_REROLL"] == nil)
+    precondition(sibling["ENROTH_MM8_MONSTER_LOOT_REROLL"] == nil)
+}
 
 // Opt-in policy retains legacy diagnostics while video is never used to arm the recorder.
 precondition(!DiagnosticRecording.isEnabled([:]))

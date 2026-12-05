@@ -141,6 +141,12 @@ InventoryEntry Inventory::tryRestoreAt(int index, Pointi position, const Item &i
     return tryRestoreAt(index, position, item, {item.itemId, item.inventorySize()});
 }
 
+InventoryEntry Inventory::tryRestoreStashAt(int index, const Item &item) {
+    if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL || item.itemId == ITEM_NULL || !canStash())
+        return {};
+    return stashAt(item, index);
+}
+
 InventoryEntry Inventory::tryRestoreAt(int index, ItemSlot slot, const Item &item) {
     if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL ||
         item.itemId < ITEM_FIRST_VALID || item.itemId > ITEM_LAST_VALID ||

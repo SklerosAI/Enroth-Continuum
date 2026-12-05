@@ -503,6 +503,12 @@ campaign receipts, rather than another hard-coded recruit path.
 
 ### Fortune's Turn coverage
 
+Fortune receipts have an explicit port-owned representation in
+[MM8FortuneState](../src/Engine/MM8/MM8FortuneState.h). Nonempty receipts use version2 of `ec8fork.bin`;
+neutral sessions retain version1, and existing version1 saves remain readable. The bounded receipt codec preserves
+native random-marker bytes and pending/consumed offer state without interpreting native item padding. Runtime
+adapter, fresh-process and installed acceptance remain required before closing this feature's validation gate.
+
 | Reward source | Port requirement |
 | --- | --- |
 | Random chest loot | Keep original random-slot provenance. Preserve fixed items, flags, traps and eligibility. Taking loot closes reroll eligibility. |

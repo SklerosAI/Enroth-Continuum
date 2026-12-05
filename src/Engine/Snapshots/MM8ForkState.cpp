@@ -15,7 +15,7 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
-static constexpr size_t maximumForkBytes = 1024 * 1024;
+static constexpr size_t maximumForkBytes = 5 * 1024 * 1024;
 static constexpr size_t forkHeaderBytes = 20;
 
 static void requireForkTitle(GameTitle title) {
@@ -111,7 +111,7 @@ void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
     requireForkTitle(title);
     validateForkState(state);
     std::string bytes = "EC8F";
-    appendForkWord(&bytes, 1);
+    appendForkWord(&bytes, state.fortune.empty() ? 1 : 2);
     appendForkWord(&bytes, 8);
     appendForkWord(&bytes, state.architectRingClaimed | (state.warlordRingClaimed << 1) | (state.magisterRingClaimed << 2));
     appendForkWord(&bytes, static_cast<uint32_t>(state.characters.size()));
@@ -128,6 +128,13 @@ void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
         bytes += character.instanceId;
         bytes += character.definitionId;
     }
+    if (!state.fortune.empty()) {
+        const Blob fortune = mm8::encodeFortuneState(state.fortune);
+        if (fortune.size() + 4 > maximumForkBytes - bytes.size())
+            throw Exception("MM8 Fortune receipts exceed the bounded fork owner");
+        appendForkWord(&bytes, static_cast<uint32_t>(fortune.size()));
+        bytes += fortune.str();
+    }
     *dst = Blob::fromString(std::move(bytes));
 }
 
@@ -137,7 +144,8 @@ void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) 
     if (bytes.size() < forkHeaderBytes || bytes.size() > maximumForkBytes || bytes.substr(0, 4) != "EC8F")
         throw Exception("Invalid MM8 fork state envelope");
     size_t offset = 4;
-    if (takeForkWord(bytes, &offset) != 1 || takeForkWord(bytes, &offset) != 8)
+    const auto forkVersion = takeForkWord(bytes, &offset);
+    if ((forkVersion != 1 && forkVersion != 2) || takeForkWord(bytes, &offset) != 8)
         throw Exception("Unsupported MM8 fork state version or title");
     const uint32_t flags = takeForkWord(bytes, &offset);
     const uint32_t count = takeForkWord(bytes, &offset);
@@ -165,6 +173,15 @@ void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) 
         character.architectAlchemyTraining = traits;
         state.characters.push_back(std::move(character));
     }
+    if (forkVersion == 2) {
+        const auto size = takeForkWord(bytes, &offset);
+        if (size != bytes.size() - offset)
+            throw Exception("MM8 Fortune fork payload length differs from its owner");
+        mm8::decodeFortuneState(Blob::view(bytes.substr(offset, size)), &state.fortune);
+        if (state.fortune.empty())
+            throw Exception("MM8 version2 fork owner requires Fortune receipts");
+        offset += size;
+    }
     if (offset != bytes.size())
         throw Exception("MM8 fork state contains trailing bytes");
     validateForkState(state);
@@ -185,6 +202,7 @@ MM8ForkState captureMM8ForkState(const Party &party, const MM8ForkContext &conte
     state.architectRingClaimed = party.architectRingClaimed;
     state.warlordRingClaimed = party.warlordRingClaimed;
     state.magisterRingClaimed = party.magisterRingClaimed;
+    state.fortune = party.mm8Fortune;
     for (size_t index = 0; index < state.characters.size(); index++)
         state.characters[index].architectAlchemyTraining = party.pCharacters.rosterAt(context.bindings()[index].rosterIndex).architectAlchemyTraining;
     return state;
@@ -220,6 +238,10 @@ void validateMM8ForkBindings(const MM8ForkState &state, const MM8ForkContext &co
 void applyMM8ForkState(const MM8ForkState &state, const MM8ForkContext &context, Party *party) {
     requireForkTitle(party->pCharacters.gameTitle());
     const auto traits = resolveForkBindings(state, context, party->pCharacters.rosterSize());
+    // Validate the complete receipt graph before publishing any party fields.
+    (void)mm8::encodeFortuneState(state.fortune);
+    auto fortune = state.fortune;
+    std::swap(party->mm8Fortune, fortune);
     party->architectRingClaimed = state.architectRingClaimed;
     party->warlordRingClaimed = state.warlordRingClaimed;
     party->magisterRingClaimed = state.magisterRingClaimed;

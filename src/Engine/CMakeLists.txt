@@ -15,6 +15,7 @@ set(ENGINE_SOURCES
         MM7/MM7AtomicSaveFile.cpp
         MM7/MM7SaveValidation.cpp
         MM8/MM8SessionFile.cpp
+        MM8/MM8FortuneState.cpp
         MM8/MM8SessionResources.cpp
         MM8/MM8SessionPersistence.cpp
         MM8/MM8RosterAdmission.cpp
@@ -53,6 +54,7 @@ set(ENGINE_SOURCES
 set(ENGINE_HEADERS
         AtomicSaveFile.h
         MM8/MM8SessionFile.h
+        MM8/MM8FortuneState.h
         MM8/MM8SessionCompatibility.h
         MM8/MM8SessionResources.h
         MM8/MM8SessionPersistence.h

@@ -9,6 +9,7 @@
 
 #include "Engine/GameTitle.h"
 #include "Engine/MM8/MM8CharacterIdentity.h"
+#include "Engine/MM8/MM8FortuneState.h"
 
 class Blob;
 struct Party;
@@ -31,6 +32,7 @@ struct MM8ForkState {
     bool warlordRingClaimed = false;
     bool magisterRingClaimed = false;
     std::vector<MM8ForkCharacterState> characters;
+    mm8::FortuneState fortune;
     bool operator==(const MM8ForkState &) const = default;
 };
 
@@ -50,7 +52,7 @@ MM8ForkContext makeMM8NativeForkContext(const mm8::RecruitCatalog &catalog);
 MM8ForkContext makeMM8NativeForkContext();
 MM8ForkState makeMM8NeutralForkState(const MM8ForkContext &context);
 
-/** Version1/title8, bounded1MiB, variable-count ID-keyed records. Unknown flags/versions and malformed identities refuse. */
+/** Version1/title8 for neutral Fortune state; version2 adds bounded explicit Fortune receipts. */
 void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst);
 /** Checks lengths, uniqueness and exact EOF before replacing dst. No resource/global lookup or live publication. */
 void decodeMM8ForkState(const Blob &bytes, GameTitle title, MM8ForkState *dst);

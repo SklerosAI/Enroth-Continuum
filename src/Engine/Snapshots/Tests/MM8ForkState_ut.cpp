@@ -22,6 +22,79 @@ static MM8ForkState sampleForkState() {
     return state;
 }
 
+static mm8::FortuneState sampleFortuneState() {
+    mm8::FortuneState state;
+    mm8::FortuneChest chest;
+    chest.mapName = "out01.odm";
+    chest.chest = 3;
+    chest.fixedSlots = {4, 9};
+    MM8ItemRecord marker;
+    marker.setRawDword(MM8ItemDword::NUMBER, uint32_t(-3));
+    marker.setRawByte(MM8ItemByte::PADDING, 0xA5);
+    chest.markers.push_back({2, marker});
+    state.chests.emplace("out01.odm:chest:3", chest);
+    mm8::FortuneOffer offer;
+    offer.kind = mm8::FortuneSource::Bookshelf;
+    offer.mapName = "d01.blv";
+    offer.event = 31;
+    offer.instruction = 5;
+    offer.currentOffer.setRawDword(MM8ItemDword::NUMBER, 601);
+    offer.bookshelfChoices = {0, 601, 601, 602};
+    offer.treasureLevel = 3;
+    offer.recipientInstance = "mm8:protagonist";
+    state.offers.emplace("d01.blv:shelf:31:5", offer);
+    return state;
+}
+
+UNIT_TEST(MM8FortuneState, ReceiptsRoundTripNativeMarkerBytesAndPendingOrConsumedOffers) {
+    auto state = sampleFortuneState();
+    mm8::FortuneState restored;
+    const auto pending = mm8::encodeFortuneState(state);
+    mm8::decodeFortuneState(pending, &restored);
+    EXPECT_EQ(restored, state);
+    state.offers.begin()->second.consumed = true;
+    mm8::decodeFortuneState(mm8::encodeFortuneState(state), &restored);
+    EXPECT_EQ(restored, state);
+    EXPECT_NE(mm8::encodeFortuneState(restored).str(), pending.str());
+}
+
+UNIT_TEST(MM8FortuneState, MalformedOrDuplicateProvenanceRefusesWithoutReplacingState) {
+    const auto baseline = sampleFortuneState();
+    const auto bytes = mm8::encodeFortuneState(baseline);
+    auto output = baseline;
+    for (size_t length = 0; length < bytes.size(); ++length) {
+        EXPECT_THROW(mm8::decodeFortuneState(Blob::view(bytes.str().substr(0, length)), &output), Exception);
+        ASSERT_EQ(output, baseline);
+    }
+    EXPECT_THROW(mm8::decodeFortuneState(Blob::fromString(std::string(bytes.str()) + "extra"), &output), Exception);
+    auto invalid = baseline;
+    invalid.chests.begin()->second.fixedSlots.push_back(2); // A random marker cannot also own a fixed slot.
+    EXPECT_THROW(mm8::encodeFortuneState(invalid), Exception);
+    invalid = baseline;
+    invalid.offers.begin()->second.bookshelfChoices.push_back(803);
+    EXPECT_THROW(mm8::encodeFortuneState(invalid), Exception);
+    EXPECT_EQ(output, baseline);
+}
+
+UNIT_TEST(MM8ForkState, FortuneRequiresVersionTwoWhileExistingNeutralPacketsRemainVersionOne) {
+    auto state = sampleForkState();
+    Blob legacy;
+    encodeMM8ForkState(state, GameTitle::MM8, &legacy);
+    ASSERT_EQ(legacy.str()[4], 1);
+    state.fortune = sampleFortuneState();
+    Blob extended;
+    encodeMM8ForkState(state, GameTitle::MM8, &extended);
+    EXPECT_EQ(extended.str()[4], 2);
+    MM8ForkState restored;
+    decodeMM8ForkState(extended, GameTitle::MM8, &restored);
+    EXPECT_EQ(restored, state);
+    decodeMM8ForkState(legacy, GameTitle::MM8, &restored);
+    EXPECT_TRUE(restored.fortune.empty());
+    auto missing = std::string(legacy.str());
+    missing[4] = 2;
+    EXPECT_THROW(decodeMM8ForkState(Blob::view(missing), GameTitle::MM8, &restored), Exception);
+}
+
 UNIT_TEST(MM8ForkState, VariableIdentityRecordsHaveCanonicalOrderAndDistinctInstances) {
     auto state = sampleForkState();
     Blob first;

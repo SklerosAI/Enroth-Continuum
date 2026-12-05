@@ -24,6 +24,7 @@ enum class MM8ItemByte {
 class MM8ItemRecord {
  public:
     static constexpr size_t byteSize = 36;
+    bool operator==(const MM8ItemRecord &) const = default;
 
     std::span<const std::byte, byteSize> bytes() const { return _bytes; }
     uint32_t rawDword(MM8ItemDword field) const;

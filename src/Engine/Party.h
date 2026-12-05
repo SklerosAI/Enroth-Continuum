@@ -11,6 +11,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/PartyCharacters.h"
 #include "Engine/MM8/MM8PartyServices.h"
+#include "Engine/MM8/MM8FortuneState.h"
 #include "Engine/Timer.h"
 
 #include "Engine/Data/SoundEnums.h"
@@ -363,6 +364,7 @@ struct Party {
     IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactGenerated;  // 7ba
     IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactCollected;
     std::array<bool, 43> mm8GeneratedArtifacts = {}; // Native MM8 artifact IDs 500..542, separate from legacy saves.
+    mm8::FortuneState mm8Fortune;
     bool artifactCollectionInitialized = false;
     bool architectRingClaimed = false;
     bool warlordRingClaimed = false;

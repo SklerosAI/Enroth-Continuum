@@ -13,6 +13,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/NPC.h"
@@ -23,6 +24,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGame.h"
@@ -227,6 +229,11 @@ GAME_TEST(MM8CharacterUI, QuickReferenceUsesFiveNativeColumnsAndCountsRacialSkil
         return text.text == "2" && text.position.y == skillsY && text.position.x >= 534 && text.position.x < 618;
     }));
     EXPECT_TRUE(quadTape.flatten().contains(DrawnQuad{"quikref", {0, 0}}));
+    for (int slot = 0; slot < 5; ++slot) {
+        auto *face = game_ui_player_faces[slot][pParty->pCharacters[slot].portraitImageIndex];
+        ASSERT_NE(face, nullptr);
+        EXPECT_TRUE(quadTape.flatten().contains(DrawnQuad{face->name(), mm8HudPortraitPosition(slot)}));
+    }
     EXPECT_FALSE(std::ranges::any_of(frame, [](const DrawnText &text) { return text.text == "InactiveOnly"; }));
     pParty->setActiveCharacterIndex(-1);
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
@@ -307,6 +314,30 @@ GAME_TEST(MM8OffscreenFrame, DISABLED_QuickReferenceCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+    // Actual portrait pixels must remain visible under the live bottom character controls, not only draw-call tapes.
+    for (int slot = 0; slot < 5; ++slot) {
+        SCOPED_TRACE(slot);
+        auto *face = game_ui_player_faces[slot][pParty->pCharacters[slot].portraitImageIndex];
+        ASSERT_NE(face, nullptr);
+        const auto &pixels = face->rgba();
+        ASSERT_GE(pixels.width(), 46);
+        ASSERT_GE(pixels.height(), 52);
+        const Pointi origin = mm8HudPortraitPosition(slot);
+        int opaque = 0, mismatch = 0;
+        for (int y = 24; y < 52; ++y) {
+            for (int x = 16; x < 46; ++x) {
+                const Color expected = pixels[y][x];
+                if (expected.a != 255)
+                    continue;
+                ++opaque;
+                const Color actual = frame[origin.y + y][origin.x + x];
+                mismatch += std::abs(int(expected.r) - actual.r) > 2 || std::abs(int(expected.g) - actual.g) > 2 ||
+                    std::abs(int(expected.b) - actual.b) > 2;
+            }
+        }
+        EXPECT_GT(opaque, 100);
+        EXPECT_LE(mismatch, opaque / 100);
+    }
     writeOffscreenCapture(capture, frame);
 }
 

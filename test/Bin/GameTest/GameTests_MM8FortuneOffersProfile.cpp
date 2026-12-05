@@ -119,16 +119,21 @@ void activateReadyMember(EngineController &game) {
     for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
+    // An already-active member's digit opens the character window; only an inactive member needs selection.
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
     ASSERT_TRUE(pParty->hasActiveCharacter());
     ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 void openShelf(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(activateReadyMember(game));
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d09.blv"));
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick(2);
 }
@@ -218,6 +223,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(departure->party().uNumGold, gold);
     game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(), 0); // Explicit destination fixture, after real native parking.
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_EQ(engine->_persistentVariables.mapVars[52], 0);
     {
         bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Declared native outer/book/exhaustion choices, not a forged reward.
@@ -254,6 +260,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_VerifyDisabledProfile) {
     const bool paused = gameTimer->isPaused();
     gameTimer->setPaused(true);
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick(2);
@@ -375,6 +382,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_VerifyRetainedProfile) {
     MM_AT_SCOPE_EXIT(gameTimer->setPaused(paused));
     gameTimer->setPaused(true);
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick(2);

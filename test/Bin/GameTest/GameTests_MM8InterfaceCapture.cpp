@@ -352,10 +352,14 @@ static void captureInventoryHelpAndIndoorMap(EngineController &game, const char 
         mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(358), std::to_underlying(ITEM_IDENTIFIED));
         ASSERT_TRUE(hero.inventory.tryAdd({0, 0}, scroll));
     });
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
+    // An already-active member's digit opens the character window; only an inactive member needs selection.
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
     ASSERT_TRUE(pParty->hasActiveCharacter());
     ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.pressGuiButton("Game_Character1");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);

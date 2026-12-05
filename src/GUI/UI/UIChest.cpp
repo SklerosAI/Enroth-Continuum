@@ -69,8 +69,9 @@ void GUIWindow_Chest::Update() {
     if (engine->gameTitle() == GameTitle::MM6) {
         updatePageButton();
         updateRerollButton();
-    } else if (engine->gameTitle() == GameTitle::MM8)
+    } else if (engine->gameTitle() == GameTitle::MM8) {
         updateRerollButton();
+    }
     if (current_screen_type == SCREEN_CHEST_INVENTORY && pParty->hasActiveCharacter()) {
         draw_leather();
         CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);

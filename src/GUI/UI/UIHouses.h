@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Engine/Tables/HouseTable.h"
@@ -21,6 +22,12 @@ constexpr int SIDE_TEXT_BOX_POS_Y = 113;
 constexpr int SIDE_TEXT_BOX_BODY_TEXT_HEIGHT = 174;
 constexpr int SIDE_TEXT_BOX_BODY_TEXT_OFFSET = 138;
 constexpr int SIDE_TEXT_BOX_MAX_SPACING = 32;
+
+// Native MM8 conversation Escape hit area. Its original generic button image is absent
+// from the owned MM8 archives, so compose an opaque stone button and localize its label.
+inline constexpr Recti MM8_DIALOGUE_EXIT_RECT{471, 445, 169, 35};
+GUIButton *createMM8DialogueExitButton(GUIWindow *window, std::string id, std::string_view hint);
+void drawMM8DialogueExitButton();
 
 void BackToHouseMenu();
 

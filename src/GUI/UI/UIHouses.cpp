@@ -66,6 +66,52 @@
 
 GraphicsImage *_591428_endcap = nullptr;
 
+namespace {
+GraphicsImage *mm8DialogueExitBackground() {
+    static std::unique_ptr<GraphicsImage> image;
+    if (!image) {
+        const RgbaImage &stone = assets->getIcon("ib-mb-a")->rgba();
+        // Preserve the native frame's three-pixel border, with its opaque stone
+        // interior. Do not use RexitU: its baked label means "Exit Rest".
+        RgbaImage button = RgbaImage::solid(Color(57, 65, 61), MM8_DIALOGUE_EXIT_RECT.size());
+        if (stone.width() < button.width() || stone.height() < button.height()) {
+            image = GraphicsImage::Create(std::move(button));
+            return image.get();
+        }
+        for (int y = 0; y < button.height(); ++y) {
+            int sy = y < 3 ? y : y >= button.height() - 3 ? stone.height() - (button.height() - y) : y;
+            for (int x = 0; x < button.width(); ++x) {
+                int sx = x < 3 ? x : x >= button.width() - 3 ? stone.width() - (button.width() - x) : x;
+                button[y][x] = stone[sy][sx];
+                button[y][x].a = 255;
+            }
+        }
+        image = GraphicsImage::Create(std::move(button));
+    }
+    return image.get();
+}
+
+void drawHouseExit() {
+    if (engine->gameTitle() == GameTitle::MM8)
+        drawMM8DialogueExitButton();
+    else
+        render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
+}
+} // namespace
+
+GUIButton *createMM8DialogueExitButton(GUIWindow *window, std::string id, std::string_view hint) {
+    // CreateButton accepts the old closed-interval dimensions; its stored rect adds one.
+    return window->CreateButton(std::move(id), MM8_DIALOGUE_EXIT_RECT.topLeft(),
+                               {MM8_DIALOGUE_EXIT_RECT.w - 1, MM8_DIALOGUE_EXIT_RECT.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, std::string(hint), {mm8DialogueExitBackground()});
+}
+
+void drawMM8DialogueExitButton() {
+    render->ResetUIClipRect();
+    render->DrawQuad2D(mm8DialogueExitBackground(), MM8_DIALOGUE_EXIT_RECT.topLeft());
+    GUIWindow::DrawTitleText(assets->pFontArrus.get(), 0, (MM8_DIALOGUE_EXIT_RECT.h - assets->pFontArrus->GetHeight()) / 2,
+                            colorTable.White, localization->str(LSTR_EXIT_DIALOGUE), 3, MM8_DIALOGUE_EXIT_RECT);
+}
+
 std::vector<HouseNpcDesc> houseNpcs;
 int currentHouseNpc;
 
@@ -474,9 +520,11 @@ void NPCHireableDialogPrepare() {
     NPCData *v1 = houseNpcs[currentHouseNpc].npc;
 
     pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), Sizei(render->GetRenderDimensions().w, 350));
-    pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0,
-        UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_CANCEL), {ui_exit_cancel_button_background}
-    );
+    if (engine->gameTitle() == GameTitle::MM8)
+        pBtn_ExitCancel = createMM8DialogueExitButton(pDialogueWindow.get(), "House_Exit", localization->str(LSTR_CANCEL));
+    else
+        pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_CANCEL), {ui_exit_cancel_button_background});
     pDialogueWindow->CreateButton({0, 0}, {0, 0}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseScreenClick, 0);
     if (!pNPCStats->pProfessions[v1->profession].pBenefits.empty()) {
         pDialogueWindow->CreateButton("HouseNpcDialogue_ProfessionDetails", {480, 160}, {140, 30}, BUTTON_TYPE_NORMAL, 0,
@@ -922,8 +970,11 @@ void GUIWindow_House::reinitDialogueWindow() {
         pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), Sizei(render->GetPresentDimensions().w, 345));
     }
 
-    pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
-        localization->str(LSTR_END_CONVERSATION), {ui_exit_cancel_button_background});
+    if (engine->gameTitle() == GameTitle::MM8)
+        pBtn_ExitCancel = createMM8DialogueExitButton(pDialogueWindow.get(), "House_Exit", localization->str(LSTR_END_CONVERSATION));
+    else
+        pBtn_ExitCancel = pDialogueWindow->CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+            localization->str(LSTR_END_CONVERSATION), {ui_exit_cancel_button_background});
     pDialogueWindow->CreateButton({8, 8}, {450, 320}, BUTTON_TYPE_NORMAL, 0, UIMSG_HouseScreenClick, 0, INPUT_ACTION_INVALID, "");
 }
 
@@ -960,11 +1011,23 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
 
     assert(optionsText.size() == pDialogueWindow->pNumPresenceButton);
 
+    GUIFont *font = assets->pFontArrus.get();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        int total = 0;
+        for (const std::string &option : optionsText)
+            if (!option.empty())
+                total += font->CalcTextHeight(option, window.w, 0) + 6;
+        const int available = denseSpacing ? 368 - topOptionShift : SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - topOptionShift;
+        if (total > available)
+            font = assets->pFontCreate.get();
+    }
     int allTextHeight = 0;
     int activeOptions = 0;
     for (int i = 0; i < optionsText.size(); ++i) {
         if (!optionsText[i].empty()) {
-            allTextHeight += assets->pFontArrus->CalcTextHeight(optionsText[i], window.w, 0);
+            allTextHeight += font->CalcTextHeight(optionsText[i], window.w, 0);
+            if (engine->gameTitle() == GameTitle::MM8)
+                allTextHeight += 6;
             activeOptions++;
         }
     }
@@ -973,34 +1036,40 @@ void GUIWindow_House::drawOptions(std::vector<std::string> &optionsText, Color s
     int offset = topOptionShift;
     if (!denseSpacing) {
         spacing = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - topOptionShift - allTextHeight) / (activeOptions ? activeOptions : 1);
+        if (engine->gameTitle() == GameTitle::MM8)
+            spacing = std::max(0, spacing);
         if (spacing > SIDE_TEXT_BOX_MAX_SPACING) {
             spacing = SIDE_TEXT_BOX_MAX_SPACING;
         }
         offset += (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - topOptionShift - spacing * activeOptions - allTextHeight) / 2 - spacing / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8)
+        render->SetUIClipRect({SIDE_TEXT_BOX_POS_X, SIDE_TEXT_BOX_BODY_TEXT_OFFSET, SIDE_TEXT_BOX_WIDTH, 230});
     for (int i = 0; i < pDialogueWindow->pNumPresenceButton; ++i) {
         int buttonIndex = i + pDialogueWindow->pStartingPosActiveItem;
         GUIButton *button = pDialogueWindow->GetControl(buttonIndex);
 
         if (!optionsText[i].empty()) {
             Color textColor = (pDialogueWindow->pCurrentPosActiveItem == buttonIndex) ? selectColor : colorTable.White;
-            int textHeight = assets->pFontArrus->CalcTextHeight(optionsText[i], window.w, 0);
+            int textHeight = font->CalcTextHeight(optionsText[i], window.w, 0);
             button->rect.y = spacing + offset;
             button->rect.h = textHeight + 6;
             button->label = optionsText[i];
             if (denseSpacing) {
-                offset += assets->pFontArrus->GetHeight() - 3 + textHeight;
+                offset += font->GetHeight() - 3 + textHeight;
             } else {
                 offset = button->rect.y + textHeight - 1 + 6;
             }
-            DrawTitleText(assets->pFontArrus.get(), 0, button->rect.y, textColor, optionsText[i], 3, window);
+            DrawTitleText(font, 0, button->rect.y, textColor, optionsText[i], 3, window);
         } else if (button) {
             button->rect.y = 0;
             button->rect.h = 0;
             button->label.clear();
         }
     }
+    if (engine->gameTitle() == GameTitle::MM8)
+        render->ResetUIClipRect();
 }
 
 void GUIWindow_House::houseDialogManager() {
@@ -1028,7 +1097,7 @@ void GUIWindow_House::houseDialogManager() {
     pWindow.w += 8;
     if (currentHouseNpc == -1) {
         // Either house have no residents or current screen is for selecting resident to begin dialogue
-        render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
+        drawHouseExit();
 
         if (buildingType() == HOUSE_TYPE_JAIL) {
             houseSpecificDialogue();
@@ -1068,7 +1137,7 @@ void GUIWindow_House::houseDialogManager() {
     render->DrawQuad2D(houseNpcs[currentHouseNpc].icon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});
     if (current_screen_type == SCREEN_SHOP_INVENTORY) {
         CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);
-        render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
+        drawHouseExit();
         return;
     }
     if (currentHouseNpc || houseNpcs[0].type != HOUSE_PROPRIETOR) {
@@ -1083,7 +1152,7 @@ void GUIWindow_House::houseDialogManager() {
         render->DrawQuad2D(dialogue_ui_x_x_u, {556, 451});
         render->DrawQuad2D(dialogue_ui_x_ok_u, {476, 451});
     } else {
-        render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
+        drawHouseExit();
     }
 }
 
@@ -1203,8 +1272,11 @@ GUIWindow_House::GUIWindow_House(HouseId houseId) : GUIWindow(WINDOW_HOUSE_INTER
                                        INPUT_ACTION_INVALID, "", {assets->getIcon("buttesc2")});
         return;
     }
-    pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
-                                   localization->str(LSTR_EXIT_BUILDING), {ui_exit_cancel_button_background});
+    if (engine->gameTitle() == GameTitle::MM8)
+        pBtn_ExitCancel = createMM8DialogueExitButton(this, "House_Exit", localization->str(LSTR_EXIT_BUILDING));
+    else
+        pBtn_ExitCancel = CreateButton({471, 445}, {169, 35}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+                                       localization->str(LSTR_EXIT_BUILDING), {ui_exit_cancel_button_background});
 
     _dialogueBackground = dialogueBackground(pParty->alignment);
     if (buildingType() >= HOUSE_TYPE_WEAPON_SHOP && buildingType() <= HOUSE_TYPE_MIRRORED_PATH_GUILD)

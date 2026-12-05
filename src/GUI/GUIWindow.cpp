@@ -359,8 +359,26 @@ void GUIWindow::DrawDialoguePanel(std::string_view text) {
         return;
 
     int leatherWidth = ui_leather_mm7->width();
-    // MM8's world viewport spans the screen; this dialogue panel still ends before the NPC/topic column.
-    int frameWidth = engine->gameTitle() == GameTitle::MM8 ? std::min(pViewport.w, leatherWidth) : pViewport.w;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // The world viewport is 640 pixels wide in MM8; conversations retain
+        // the native 460-pixel left surface beside Ib-Mb-A at x=468.
+        const int width = std::min(460, leatherWidth);
+        GUIFont *font = assets->pFontArrus.get();
+        int height = font->CalcTextHeight(text, width, 12) + 7;
+        if (height > 344) {
+            font = assets->pFontCreate.get();
+            height = font->CalcTextHeight(text, width, 12) + 7;
+        }
+        height = std::min(height, 344);
+        const int top = 352 - height;
+        render->SetUIClipRect({8, 3, width, 352});
+        render->DrawQuad2D(ui_leather_mm7, Recti(0, 0, width, height), Recti(8, top, width, height));
+        render->DrawQuad2D(_591428_endcap, {8, top - 5});
+        DrawText(font, {12, top + 2}, colorTable.White, font->WrapText(text, width, 12), {0, 0, width + 8, 355}, 355);
+        render->ResetUIClipRect();
+        return;
+    }
+    int frameWidth = pViewport.w;
     int indent = 12;
 
     GUIFont *font = assets->pFontArrus.get();

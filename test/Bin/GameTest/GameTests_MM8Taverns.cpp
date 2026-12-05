@@ -14,6 +14,10 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
+#include "MM8BankTempleTestHelpers.h"
+
+#include "Engine/Graphics/Image.h"
+#include "Engine/Localization.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -336,6 +340,113 @@ GAME_TEST(MM8Taverns, DISABLED_FoodPurchaseCapture) {
     ASSERT_NE(stem, nullptr);
     checkTavernFood(game, test, tapes, [&](const char *name) {
         const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    });
+}
+
+
+static void checkMM8ConversationExit(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                     std::string_view id) {
+    ASSERT_NE(pDialogueWindow, nullptr);
+    const auto found = std::ranges::find(pDialogueWindow->vButtons, id, &GUIButton::id);
+    ASSERT_NE(found, pDialogueWindow->vButtons.end());
+    const GUIButton *button = *found;
+    EXPECT_EQ(button->rect, MM8_DIALOGUE_EXIT_RECT);
+    EXPECT_EQ(button->msg, UIMSG_Escape);
+    ASSERT_EQ(button->vTextures.size(), 1);
+    const RgbaImage &background = button->vTextures[0]->rgba();
+    EXPECT_EQ(background.size(), MM8_DIALOGUE_EXIT_RECT.size());
+    EXPECT_TRUE(std::ranges::all_of(background.pixels(), [](Color pixel) { return pixel.a == 255; }));
+    auto lines = tapes.titleLines();
+    test.startTaping();
+    game.tick();
+    test.stopTaping();
+    EXPECT_TRUE(std::ranges::any_of(lines.flatten(), [](const DrawnLine &line) {
+        return line.text == localization->str(LSTR_EXIT_DIALOGUE) && MM8_DIALOGUE_EXIT_RECT.contains(line.position);
+    }));
+}
+
+static void checkMM8DialogueComposition(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                       const std::function<void(const std::string &)> &capture = {}) {
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Explicit map-door protection; this exercises presentation/input.
+    if (capture)
+        engine->config->debug.NoVideo.setValue(false);
+    // Open the actual authored opening greeting with the existing declared clock fixture.
+    pParty->playing_time = Time::fromHours(10);
+    for (int frame = 0; frame < 40 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_EQ(speakingNpcId, 31);
+    ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, tapes, "NpcDialogue_Exit"));
+    for (const GUIButton *button : pDialogueWindow->vButtons) {
+        if (!button->id.starts_with("NpcDialogue_Option") || button->label.empty())
+            continue;
+        EXPECT_GE(button->rect.y, SIDE_TEXT_BOX_BODY_TEXT_OFFSET);
+        EXPECT_LE(button->rect.y + button->rect.h, 368);
+    }
+    if (capture)
+        capture("street-npc");
+    game.pressGuiButton("NpcDialogue_Exit");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+
+    // Every native service composition with an authored outdoor door gets a representative.
+    // MM8's bounty providers are house NPCs, not MM7 town-hall proprietors (covered below).
+    constexpr std::array types = {HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_ARMOR_SHOP, HOUSE_TYPE_MAGIC_SHOP,
+        HOUSE_TYPE_ALCHEMY_SHOP, HOUSE_TYPE_LIGHT_GUILD, HOUSE_TYPE_DARK_GUILD, HOUSE_TYPE_ELEMENTAL_GUILD,
+        HOUSE_TYPE_SELF_GUILD, HOUSE_TYPE_TAVERN, HOUSE_TYPE_BANK, HOUSE_TYPE_TEMPLE, HOUSE_TYPE_STABLE,
+        HOUSE_TYPE_BOAT, HOUSE_TYPE_TRAINING_GROUND};
+    int visited = 0;
+    for (HouseType type : types) {
+        const auto venues = authoredVenues(type);
+        if (venues.empty())
+            continue; // An unused native type has no entry surface to claim as covered.
+        SCOPED_TRACE(std::to_underlying(type));
+        const auto &[house, map] = *venues.begin();
+        // Choose the venue's native opening hour rather than bypassing its closed-door logic.
+        pParty->playing_time = Time::fromHours(houseTable[house].uOpenTime);
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, map, house));
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, tapes, "House_Exit"));
+        for (const GUIButton *button : pDialogueWindow->vButtons) {
+            if (!button->id.starts_with("HouseDialogue_Option") || button->label.empty())
+                continue;
+            EXPECT_GE(button->rect.y, SIDE_TEXT_BOX_BODY_TEXT_OFFSET);
+            EXPECT_LE(button->rect.y + button->rect.h, 368);
+        }
+        if (capture)
+            capture(fmt::format("service-{}", std::to_underlying(type)));
+        game.pressGuiButton("House_Exit");
+        game.tick(3);
+        game.goToGame(); // Some houses back out of the proprietor before closing.
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ++visited;
+    }
+    EXPECT_GE(visited, 10);
+    ASSERT_NO_FATAL_FAILURE(bounty_test::enterProvider(game));
+    ASSERT_NO_FATAL_FAILURE(checkMM8ConversationExit(game, test, tapes, "House_Exit"));
+    if (capture)
+        capture("house-npc-bounty");
+    game.pressGuiButton("House_Exit");
+    game.tick(3);
+    game.goToGame();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8DialogueLayout, NativeStreetAndEveryServiceHaveOpaqueLocalizedExitAndBoundedTopics) {
+    checkMM8DialogueComposition(game, test, tapes);
+}
+
+GAME_TEST(MM8DialogueLayout, DISABLED_NativeStreetAndServiceCaptureMatrix) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_DIALOGUE_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    checkMM8DialogueComposition(game, test, tapes, [&](const std::string &name) {
+        const std::string path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
     });

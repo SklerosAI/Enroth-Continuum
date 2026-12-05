@@ -343,18 +343,32 @@ void GUIWindow_Dialogue::Update() {
     Recti window = pDialogueWindow->frameRect;
     window.x = SIDE_TEXT_BOX_POS_X;
     window.w = SIDE_TEXT_BOX_WIDTH;
+    GUIFont *font = assets->pFontArrus.get();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        int height = 0;
+        for (int i = pDialogueWindow->pStartingPosActiveItem; i < pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton; ++i) {
+            const GUIButton *button = pDialogueWindow->GetControl(i);
+            if (!button)
+                break;
+            height += font->CalcTextHeight(button->label, window.w, 0);
+        }
+        if (height > SIDE_TEXT_BOX_BODY_TEXT_HEIGHT)
+            font = assets->pFontCreate.get();
+    }
     int index = 0;
     int all_text_height = 0;
     for (int i = pDialogueWindow->pStartingPosActiveItem; i < pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton; ++i) {
         GUIButton *pButton = pDialogueWindow->GetControl(i);
         if (!pButton)
             break;
-        all_text_height += assets->pFontArrus->CalcTextHeight(pButton->label, window.w, 0);
+        all_text_height += font->CalcTextHeight(pButton->label, window.w, 0);
         index++;
     }
 
     if (index) {
         int v45 = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - all_text_height) / index;
+        if (engine->gameTitle() == GameTitle::MM8)
+            v45 = std::max(0, v45);
         if (v45 > SIDE_TEXT_BOX_MAX_SPACING)
             v45 = SIDE_TEXT_BOX_MAX_SPACING;
         int v42 = (SIDE_TEXT_BOX_BODY_TEXT_HEIGHT - v45 * index - all_text_height) / 2 - v45 / 2 + SIDE_TEXT_BOX_BODY_TEXT_OFFSET;
@@ -363,17 +377,20 @@ void GUIWindow_Dialogue::Update() {
             if (!pButton)
                 break;
             pButton->rect.y = v45 + v42;
-            int pTextHeight = assets->pFontArrus->CalcTextHeight(pButton->label, window.w, 0);
+            int pTextHeight = font->CalcTextHeight(pButton->label, window.w, 0);
             pButton->rect.h = pTextHeight + 1;
             v42 = pButton->rect.y + pTextHeight - 1;
             Color pTextColor = ui_game_dialogue_option_normal_color;
             if (pDialogueWindow->pCurrentPosActiveItem == i) {
                 pTextColor = ui_game_dialogue_option_highlight_color;
             }
-            DrawTitleText(assets->pFontArrus.get(), 0, pButton->rect.y, pTextColor, pButton->label, 3, window);
+            DrawTitleText(font, 0, pButton->rect.y, pTextColor, pButton->label, 3, window);
         }
     }
-    render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
+    if (engine->gameTitle() == GameTitle::MM8)
+        drawMM8DialogueExitButton();
+    else
+        render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
 }
 
 void GUIWindow_Dialogue::refreshMM8ScriptedTopics(const EvtContext &context) {
@@ -393,6 +410,8 @@ void GUIWindow_Dialogue::initializeTopicButtons(std::span<const DialogueId> opti
     DeleteButtons();
     if (engine->gameTitle() == GameTitle::MM6) {
         pBtn_ExitCancel = mm6::createNpcDialogueExitButton(this);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        pBtn_ExitCancel = createMM8DialogueExitButton(this, "NpcDialogue_Exit", localization->str(LSTR_EXIT_DIALOGUE));
     } else {
         pBtn_ExitCancel = CreateButton("NpcDialogue_Exit", {0x1D7u, 0x1BDu}, {0xA9u, 0x23u}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                        localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
@@ -468,6 +487,8 @@ void selectNPCDialogueOption(DialogueId option) {
             pDialogueWindow->DeleteButtons();
             if (engine->gameTitle() == GameTitle::MM6) {
                 pBtn_ExitCancel = mm6::createNpcDialogueExitButton(pDialogueWindow.get());
+            } else if (engine->gameTitle() == GameTitle::MM8) {
+                pBtn_ExitCancel = createMM8DialogueExitButton(pDialogueWindow.get(), "NpcDialogue_Exit", localization->str(LSTR_EXIT_DIALOGUE));
             } else {
                 pBtn_ExitCancel = pDialogueWindow->CreateButton("NpcDialogue_Exit", {471, 445}, {0xA9u, 0x23u}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0,
                                                                 INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});

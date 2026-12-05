@@ -764,13 +764,15 @@ int platformMain(int argc, char **argv) {
             filter == mm8BountyAutosaveReadFilter || filter == mm8BountyProfileVerifyFilter;
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
-        const bool profileCapture = filter == mm8SavePreviewsCaptureFilter || filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
+        const bool profileCapture = filter == mm8SavePreviewsCaptureFilter ||
+            filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
             filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||
             filter == mm8EnvironmentProfileCaptureFilter;
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
-        const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter || filter == mm8ShopProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
+        const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
+            filter == mm8ShopProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -781,7 +783,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8PartyDeathProfileWriteFilter || filter == mm8PartyDeathLethalFrameFilter || filter == mm8MagicGuildProfileWriteFilter ||
             filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
-        const bool hasMm8ProfileGate = mm8ProfileWriter || std::ranges::contains(mm8SavePreviewsFilters, filter) || std::ranges::contains(mm8ShopProfileFilters, filter) ||
+        const bool hasMm8ProfileGate = mm8ProfileWriter || std::ranges::contains(mm8SavePreviewsFilters, filter) ||
+            std::ranges::contains(mm8ShopProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8MapTimersProfileFilters, filter) ||

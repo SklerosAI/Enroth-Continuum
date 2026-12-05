@@ -8,8 +8,9 @@ harnesses that prove it, the runtime paths and what remains.
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
 The current installed MM7 helper records actual build source `def3e1687` and accepted title reference `622ef3c8`.
 The complete package uses MM8 and Atlas source `2a2ba10e8`. Video is disabled and passive rolling diagnostics are
-implemented for all three bundled titles. Native MM7 recording-on/off acceptance remains pending Computer Use
-permission for that helper. The current package has not completed final delivery acceptance.
+implemented for all three bundled titles. Native MM7 recording-on/off checks pass with disposable profiles and
+normal quit. The recorded engine and supervisor streams finish complete without gaps. Recording off creates no
+journal. The current package passes the bounded MM8 first-playtest delivery gate, separate from full campaign acceptance.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.

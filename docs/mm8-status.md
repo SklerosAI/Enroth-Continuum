@@ -6,15 +6,16 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## First playtest stop flag
 
-**MM8_FIRST_PLAYTEST_STOP = ARMED**. Feature development remains paused. The complete diagnostic-only replacement
-from MM8 and Atlas source `2a2ba10e8` is installed. Its mechanical installation checks pass. Final native MM7
-recording-on/off checks remain blocked by Computer Use permission for that helper, so the playtest handoff is pending.
+**MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**. Feature development remains paused. The complete replacement
+from MM8 and Atlas source `2a2ba10e8` is installed and accepted for the bounded opening playtest. Native recording-on
+and recording-off checks pass for MM6, MM7 and MM8. The installed package is unchanged by this documentation update.
 
 The recorder's empty-active-character startup abort is repaired. Native MM8 recording-on/off and MM6
 recording-on/off checks pass with disposable profiles. The MM8 recorded session verifies live rolling retention
 over 273 seconds, ordinary creation, opening-world input, manual save and normal quit. The installed Atlas panel
-shows the shared diagnostics switch enabled, video off and separate title destinations. Owner data is unchanged.
-The owner authorizes duplicate app removal to repair app selection before the remaining permission check. The current
+shows the shared diagnostics switch enabled, video off and separate title destinations. Owner saves and configuration
+are preserved. The MM7 recorded session finishes cleanly with no diagnostic gaps, and recording off creates no journal.
+The owner authorizes duplicate app removal to repair app selection. The current
 bundle is retained on the Mac in `/Applications`, with one helper per title inside it. Superseded installed, staged
 and build-output app bundles are removed. Compiler objects, dependencies and external safety snapshots are retained.
 
@@ -43,7 +44,7 @@ not a prerequisite.
 | Readiness gate | Current evidence |
 | --- | --- |
 | Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
-| Accepted current candidate | `2a2ba10e8` passes guarded regular regression, scoped quality and MM8/MM6 native recording. MM7 recording remains pending permission. |
+| Accepted current candidate | `2a2ba10e8` passes guarded regular regression, scoped quality and native recording-on/off for all three titles. |
 | Ordinary persistent launch | Pass. Separate-profile launch arguments, installed native UI/save/relaunch, exact backup publication and protected owner state are verified. |
 
 [Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the

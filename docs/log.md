@@ -520,3 +520,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   checks need Computer Use permission. Delivery remains ARMED and feature development stays paused.
 - 2026-12-05: Removed superseded installed, staged and build-output Enroth apps under owner authorization. Retained
   one current app in `/Applications` with its three helpers, protected owner data, compiler caches and safety snapshots.
+- 2026-12-05: Completed native MM7 recording-on/off acceptance. All three titles pass the bounded diagnostic checks
+  with video disabled. Set MM8 AWAITING_OWNER_PLAYTEST for ordinary New Game and leave feature development paused.

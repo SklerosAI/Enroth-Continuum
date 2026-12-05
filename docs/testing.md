@@ -897,6 +897,10 @@ recording sessions. Verify recording off creates no journal, and recording on pr
 and clean final status. Live retirement checks exceed 180 seconds of wall time and verify older owned chunks
 retire while three remain. Advancing game time alone does not prove this boundary.
 
+After native Quit, check the desktop process inventory instead of requesting another accessibility tree from the
+closed app. A desktop tool may relaunch an app while obtaining its state. Bind each UI observation to the installed
+helper's actual PID and disposable profile arguments, and record unexpected default-profile launches separately.
+
 The older [MM7 capture script](../tools/mm7_playtest_capture.sh) and its
 [reference](../tools/MM7_PLAYTEST_CAPTURE.md) describe the previous optional video recorder. Atlas no longer bundles
 or invokes it. Its existing sessions are preserved. Legacy capture checks do not establish continuous engine-input

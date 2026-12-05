@@ -137,9 +137,9 @@ mandatory headless acceptance gates.
 ## MM8
 
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
-  ARMED while the diagnostic-only replacement finishes delivery acceptance. Repaired source `2a2ba10e8` is installed.
-  Native MM8/MM6 recording-on/off and MM8 live retention pass. Native MM7 recording checks still need Computer Use
-  permission for that helper. Atlas's installed diagnostics panel passes visual review. Development remains paused.
+  AWAITING_OWNER_PLAYTEST. Repaired source `2a2ba10e8` is installed. Native MM6/MM7/MM8 recording-on/off and MM8 live
+  retention pass. Atlas's installed diagnostics panel passes visual review. Saves and configuration are preserved.
+  Development remains paused.
   The owner's 10–15 minute playtest begins with normal New Game and freely chosen opening quests and recruitment.
   Review feedback and continue normal development after the playtest.
 
@@ -211,9 +211,6 @@ mandatory headless acceptance gates.
 
 ## Platform and release
 
-- **Diagnostic delivery permission.** Video is disabled. Passive diagnostics need no Screen Recording permission.
-  Native MM7 acceptance currently needs Computer Use permission for the separate MM7 helper. This blocks test
-  interaction, rather than establishing an MM7 runtime defect.
 - **Lint scope.** Clang-tidy 22 is now available in an isolated local environment. The repository configuration and
   all nine changed MM7 panel translation units pass single-job analysis. A full-repository `check_tidy` run is not
   claimed.

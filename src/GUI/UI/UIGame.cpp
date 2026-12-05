@@ -537,6 +537,26 @@ GUIWindow_GameVideoOptions::GUIWindow_GameVideoOptions()
     : GUIWindow(WINDOW_VIDEO_OPTIONS, {0, 0}, render->GetRenderDimensions()) {
     // -------------------------------------
     // GameMenuUI_OptionsVideo_Load --- part
+    if (engine->gameTitle() == GameTitle::MM8) {
+        game_ui_menu_options_video_background = assets->getLocalizedIcon("optvid");
+        const std::array<std::string_view, 10> levels = {
+            "convol10", "convol20", "convol30", "convol40", "convol50", "convol60", "convol70", "convol80", "convol90", "convol00"
+        };
+        for (size_t i = 0; i < levels.size(); ++i)
+            game_ui_menu_options_video_gamma_positions[i] = assets->getIcon(levels[i]);
+        // The full MM8 plate already contains the arrow frames and ten 20px cells.
+        pBtn_SliderLeft = CreateButton("Video_GammaDecrease", {65, 202}, {16, 17}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_ChangeGammaLevel, 4, INPUT_ACTION_INVALID, "", {assets->getIcon("con_ArrL")});
+        CreateButton("Video_GammaSlider", {84, 201}, {199, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeGammaLevel, 0);
+        pBtn_SliderRight = CreateButton("Video_GammaIncrease", {284, 202}, {16, 17}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_ChangeGammaLevel, 5, INPUT_ACTION_INVALID, "", {assets->getIcon("con_ArrR")});
+        createMM8OptionsButton(this, "Video_BloodSplats", {65, 354}, {235, 24}, UIMSG_ToggleBloodsplats, 0, "bl_blsp", false);
+        createMM8OptionsButton(this, "Video_ColoredLights", {65, 383}, {235, 24}, UIMSG_ToggleColoredLights, 0, "bl_colt", false);
+        createMM8OptionsButton(this, "Video_Tinting", {65, 411}, {235, 24}, UIMSG_ToggleTint, 0, "bl_tint", false);
+        createMM8OptionsButton(this, "Video_Return", {349, 380}, {231, 54}, UIMSG_Escape, 0, "bt_Rtrn");
+        gamma_preview_image = GraphicsImage::Create(render->MakeViewportScreenshot(276, 174));
+        return;
+    }
     game_ui_menu_options_video_background = assets->getIcon("optvid");
     game_ui_menu_options_video_bloodsplats = assets->getIcon("opvdH-bs");
     game_ui_menu_options_video_coloredlights = assets->getIcon("opvdH-cl");
@@ -582,6 +602,36 @@ void GUIWindow_GameVideoOptions::Update() {
     // -----------------------------------
     // 004156F0 GUI_UpdateWindows --- part
     int gammalevel = engine->config->graphics.Gamma.value();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        render->DrawQuad2D(game_ui_menu_options_video_background, {0, 0});
+        render->DrawQuad2D(assets->getLocalizedIcon("bl_brite"), {69, 153});
+        render->DrawQuad2D(assets->getLocalizedIcon("bl_prevu"), {350, 153});
+        render->DrawQuad2D(game_ui_menu_options_video_gamma_positions[gammalevel], {84 + 20 * gammalevel, 202});
+        if (gamma_preview_image)
+            render->DrawQuad2D(gamma_preview_image.get(), {326, 194});
+        DrawTitleText(assets->pFontSmallnum.get(), 0, 8, colorTable.Black,
+            localization->str(LSTR_GAMMA_CONTROLS_THE_RELATIVE_BRIGHTNESS), 3, {64, 225, 238, 118});
+        for (GUIButton *button : vButtons) {
+            bool enabled;
+            switch (button->msg) {
+            case UIMSG_ToggleBloodsplats: enabled = engine->config->graphics.BloodSplats.value(); break;
+            case UIMSG_ToggleColoredLights: enabled = engine->config->graphics.ColoredLights.value(); break;
+            case UIMSG_ToggleTint: enabled = engine->config->graphics.Tinting.value(); break;
+            default:
+                if (button->id == "Video_Return") {
+                    const size_t image = button->field_2C_is_pushed ? 1 : button->rect.contains(mouse->position()) ? 2 : 0;
+                    GraphicsImage *face = button->vTextures[image];
+                    const Pointi padding((button->rect.w - face->width()) / 2, (button->rect.h - face->height()) / 2);
+                    render->DrawQuad2D(face, button->rect.topLeft() + padding);
+                    button->field_2C_is_pushed = false;
+                }
+                continue;
+            }
+            // Native U is gold/enabled; D is the gray off state, not an MM7 checkmark overlay.
+            render->DrawQuad2D(button->vTextures[enabled ? 0 : 1], button->rect.topLeft());
+        }
+        return;
+    }
 
     render->DrawQuad2D(game_ui_menu_options_video_background, {8, 8});  // draw base texture
     // if ( !render->bWindowMode && render->IsGammaSupported() )

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "Application/Game.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8BankTempleTestHelpers.h"
@@ -28,6 +29,7 @@
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "GUI/UI/UIRest.h"
+#include "GUI/UI/UIGame.h"
 #include "Utility/ScopeGuard.h"
 
 static std::map<HouseId, std::string> authoredTaverns() {
@@ -450,4 +452,102 @@ GAME_TEST(MM8DialogueLayout, DISABLED_NativeStreetAndServiceCaptureMatrix) {
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
     });
+}
+
+
+GAME_TEST(MM8VideoOptions, NativeControlsDrawAndRouteGammaTogglesReturnAndEscape) {
+    const int originalGamma = engine->config->graphics.Gamma.value();
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    game.moveMouse(0, 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    auto quads = tapes.hudQuads();
+    auto help = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.pressGuiButton("Controls_Video");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_VIDEO_OPTIONS);
+    ASSERT_NE(dynamic_cast<GUIWindow_GameVideoOptions *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    ASSERT_NE(gamma_preview_image, nullptr);
+    EXPECT_EQ(gamma_preview_image->size(), Sizei(276, 174));
+    ASSERT_EQ(pGUIWindow_CurrentMenu->vButtons.size(), 7u);
+    const auto drawn = quads.flatten();
+    for (const DrawnQuad &quad : {DrawnQuad{"optvid", {0, 0}}, DrawnQuad{"bl_brite", {69, 153}},
+                                 DrawnQuad{"bl_prevu", {350, 153}}, DrawnQuad{"bt_rtrnu", {354, 386}}})
+        EXPECT_TRUE(drawn.contains(quad)) << quad.texture;
+    EXPECT_TRUE(help.flatten().contains(std::string(localization->str(LSTR_GAMMA_CONTROLS_THE_RELATIVE_BRIGHTNESS))));
+    for (const GUIButton *button : pGUIWindow_CurrentMenu->vButtons) {
+        EXPECT_TRUE(Recti(0, 0, 640, 480).contains(button->rect));
+        for (GraphicsImage *texture : button->vTextures)
+            EXPECT_GT(texture->width(), 8); // Reject missing-asset placeholder controls.
+    }
+    EXPECT_EQ(pBtn_SliderLeft->rect, Recti(65, 202, 17, 18));
+    EXPECT_EQ(pBtn_SliderRight->rect, Recti(284, 202, 17, 18));
+    // Every value is selected through its visible native cell; no config assignment substitutes for input.
+    for (int level = 0; level < 10; ++level) {
+        SCOPED_TRACE(level);
+        game.pressAndReleaseButton(BUTTON_LEFT, {84 + 20 * level + 10, 211});
+        game.tick(2);
+        EXPECT_EQ(engine->config->graphics.Gamma.value(), level);
+        ASSERT_NE(gamma_preview_image, nullptr);
+        EXPECT_EQ(gamma_preview_image->size(), Sizei(276, 174));
+        const std::string texture = level == 9 ? "convol00" : fmt::format("convol{}0", level + 1);
+        EXPECT_TRUE(quads.flatten().contains(DrawnQuad{texture, {84 + 20 * level, 202}}));
+    }
+    game.pressGuiButton("Video_GammaIncrease");
+    game.tick(2);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), 9);
+    game.pressGuiButton("Video_GammaDecrease");
+    game.tick(2);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), 8);
+    game.pressAndReleaseButton(BUTTON_LEFT, {84, 211});
+    game.tick(2);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), 0);
+    game.pressGuiButton("Video_GammaDecrease");
+    game.tick(2);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), 0);
+    game.pressGuiButton("Video_GammaIncrease");
+    game.tick(2);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), 1);
+
+    const auto toggle = [&](const char *id, const char *stem, int y, auto &setting) {
+        const bool before = setting.value();
+        const auto control = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, std::string(id), &GUIButton::id);
+        ASSERT_NE(control, pGUIWindow_CurrentMenu->vButtons.end());
+        EXPECT_EQ((*control)->rect, Recti(65, y, 236, 25));
+        game.pressGuiButton(id);
+        game.tick(2);
+        EXPECT_EQ(setting.value(), !before);
+        EXPECT_TRUE(quads.flatten().contains(DrawnQuad{fmt::format("{}{}", stem, before ? "d" : "u"), {65, y}}));
+        game.pressGuiButton(id);
+        game.tick(2);
+        EXPECT_EQ(setting.value(), before);
+    };
+    toggle("Video_BloodSplats", "bl_blsp", 354, engine->config->graphics.BloodSplats);
+    toggle("Video_ColoredLights", "bl_colt", 383, engine->config->graphics.ColoredLights);
+    toggle("Video_Tinting", "bl_tint", 411, engine->config->graphics.Tinting);
+    test.stopTaping();
+    game.pressGuiButton("Video_Return");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick(2);
+    game.pressGuiButton("Controls_Video");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_VIDEO_OPTIONS);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), 1);
+    game.pressAndReleaseButton(BUTTON_LEFT, {84 + 20 * originalGamma + 10, 211});
+    game.tick(2);
+    EXPECT_EQ(engine->config->graphics.Gamma.value(), originalGamma);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressGuiButton("GameMenu_Resume");
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }

@@ -296,22 +296,23 @@ void Menu::EventLoop() {
             }
 
             case UIMSG_ChangeGammaLevel: {
+                const bool mm8 = engine->gameTitle() == GameTitle::MM8;
                 int gammalevel = engine->config->graphics.Gamma.value();
                 if (param == 4) {
                     gammalevel--;
-                    new OnButtonClick({21, 161}, {0, 0}, pBtn_SliderLeft, std::string(), false);
+                    new OnButtonClick(mm8 ? pBtn_SliderLeft->rect.topLeft() : Pointi(21, 161), {0, 0}, pBtn_SliderLeft, std::string(), false);
                 } else if (param == 5) {
                     gammalevel++;
-                    new OnButtonClick({213, 161}, {0, 0}, pBtn_SliderRight, std::string(), false);
+                    new OnButtonClick(mm8 ? pBtn_SliderRight->rect.topLeft() : Pointi(213, 161), {0, 0}, pBtn_SliderRight, std::string(), false);
                 } else {
                     Pointi pt = mouse->position();
-                    gammalevel = (pt.x - 42) / 17;
+                    gammalevel = mm8 ? (pt.x - 84) / 20 : (pt.x - 42) / 17;
                 }
 
                 engine->config->graphics.Gamma.setValue(gammalevel);
                 pAudioPlayer->playUISound(SOUND_ClickMovingSelector);
 
-                gamma_preview_image = GraphicsImage::Create(render->MakeViewportScreenshot(155, 117));
+                gamma_preview_image = GraphicsImage::Create(render->MakeViewportScreenshot(mm8 ? 276 : 155, mm8 ? 174 : 117));
                 continue;
             }
             case UIMSG_ToggleBloodsplats:

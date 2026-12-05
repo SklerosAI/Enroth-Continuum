@@ -38,6 +38,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8FortunesTurn.h"
+#include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "Utility/Math/TrigLut.h"
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -512,6 +513,10 @@ GAME_TEST(MM8FortunesTurn, SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolA
     ASSERT_NE(weapon.itemId, ITEM_NULL);
     const Item &enchanted = *caster.inventory.add(Pointi(0, 0), weapon);
     game.castSpell(0, SPELL_WATER_ENCHANT_ITEM);
+    game.tick(); // Spellbook confirmation queues the targeting request for its next frame.
+    ASSERT_NE(dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
+    EXPECT_EQ(caster.mana, 100);
+    EXPECT_EQ(caster.timeToRecovery, 0_ticks);
     game.pressAndReleaseButton(BUTTON_LEFT, {22, 48});
     for (int frame = 0; frame < 100 && !monsterLootPopupOpen(); ++frame)
         game.tick();

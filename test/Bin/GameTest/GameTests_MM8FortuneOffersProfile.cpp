@@ -110,7 +110,21 @@ void loadOffers(EngineController &game, std::string_view name, const MM8StagedSe
     EXPECT_EQ(ownedItems(*pParty), ownedItems(expected.party()));
 }
 
+void activateReadyMember(EngineController &game) {
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(pParty->pCharacters[0].CanAct());
+    // Combat can leave the sole hero recovering and Escape then leaves no active member. Corpse looting
+    // still works in that state, but native face events require an active party member before they run.
+    for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    game.activateCharacter(0);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+}
+
 void openShelf(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(activateReadyMember(game));
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d09.blv"));
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
     game.pressAndReleaseButton(BUTTON_LEFT);
@@ -188,6 +202,9 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_WriteProfile) {
     const auto gold = pParty->uNumGold;
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+    ASSERT_FALSE(monsterLootPopupOpen());
+    ASSERT_NO_FATAL_FAILURE(activateReadyMember(game));
+    ASSERT_TRUE(otherLootRerollSwitchedOn());
     game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(), 0); // Native parked-map persistence is part of the gate.
     ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
     ASSERT_EQ(engine->_persistentVariables.mapVars[52], 0);
@@ -195,7 +212,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_WriteProfile) {
         bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Declared native outer/book/exhaustion choices, not a forged reward.
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick(2);
-        ASSERT_TRUE(random.consumed());
+        ASSERT_TRUE(random.consumed()) << "Native RNG bounds: " << ::testing::PrintToString(random.bounds());
     }
     ASSERT_NE(popup(), nullptr);
     ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Clicked);
@@ -221,6 +238,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_VerifyDisabledProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto checkpoint = saved("save000.mm8");
     ASSERT_NO_FATAL_FAILURE(loadOffers(game, "save000.mm8", *checkpoint));
+    ASSERT_NO_FATAL_FAILURE(activateReadyMember(game));
     const auto fork = forkOf(*pParty);
     const bool paused = gameTimer->isPaused();
     gameTimer->setPaused(true);
@@ -339,6 +357,7 @@ GAME_TEST(MM8FortuneOffersProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(pParty->uNumGold, gold);
     EXPECT_FALSE(monsterLootPopupOpen());
     game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(), 0);
+    ASSERT_NO_FATAL_FAILURE(activateReadyMember(game));
     ASSERT_EQ(engine->_persistentVariables.mapVars[52], 1);
     const auto fork = forkOf(*pParty);
     const bool paused = gameTimer->isPaused();

@@ -7,15 +7,18 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 ## Local 0.2 release wrap
 
 **MM8_RELEASE_WRAP_PAUSE = ARMED**. The owner redirects the current batch to an SSD-independent MM6 alpha delivery.
-MM8 feature work is paused while that release closes. The verified save-preview implementation is included in the
+MM8 feature work remains paused after release delivery until the owner resumes it. The verified save-preview implementation is included in the
 installed MM8 helper at `821b393ee`. The local Atlas and MM6/MM7 helpers come from tag `ECv0.2.0` at `7859346b0`.
-The tag remains unpublished while final native acceptance is pending.
+The tag was published on 2026-12-06 after final native acceptance passed.
 
 The app, all three helpers, game data, profiles and active diagnostics are local. All three actual installed helpers
 start and produce engine journals with both the SSD volume and development image unmounted, using copied profiles.
 These are bounded headless checks, with intentional process stops. The full source regression and prior real-save
-preview rendering/continuation checks pass. Actual installed Atlas buttons and native save/relaunch still await an
-unlocked desktop. Original owner files remain unchanged against the fresh external snapshot. Superseded installed,
+preview rendering/continuation checks pass. All three actual installed Atlas buttons and native copied-profile load,
+quicksave, normal quit and fresh-process reload pass with the SSD unmounted. MM8's new save preview renders correctly
+in the native Load menu. All three recorded Atlas launches finalize with complete engine diagnostics, no gaps and
+video disabled. Original save, backup and profile-marker payloads remain unchanged against the fresh external snapshot;
+ordinary configuration, log and recording-pointer changes are reviewed. Superseded installed,
 staged and generated app bundles are removed. Compiler objects and dependency caches remain on SSD.
 
 The 0.2 Atlas shows original local artwork and **Play MM6**, **Play MM7**, **Playtest MM8**. The obsolete upstream
@@ -58,7 +61,8 @@ with native gameplay images, bounded optional-image loading, reviewed real-save 
 image-free-save upgrade. Missing, corrupt and oversized pictures leave valid gameplay slots available. Focused
 envelope/save checks, required MM7 controls and scoped quality pass. The prior installed `a2dad4d1a` package predates this
 source repair. The 0.2 replacement above includes it and passes its final source checks. Native installed acceptance
-remains pending. The first-playtest flag remains COMPLETED, independently of the release-wrap pause above.
+now passes, including a real preview and quicksave reload in a fresh process with the SSD unmounted. The first-playtest
+flag remains COMPLETED, independently of the release-wrap pause above.
 
 The previous complete replacement from MM8 and Atlas source `2a2ba10e8` is the package used for the owner's first
 opening playtest. Its recording acceptance remains historical evidence for unchanged recorder algorithms.

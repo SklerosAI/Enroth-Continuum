@@ -532,3 +532,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-05: Wrapped the verified MM8 preview batch into the local 0.2 trilogy package. Actual helpers boot with
   the SSD unmounted. MM8 feature work pauses while final native release acceptance awaits desktop unlock.
+- 2026-12-06: Published `ECv0.2.0` after three-title offline native launch and quicksave/relaunch checks passed,
+  including MM8's real save preview and complete nonvideo diagnostics. Saves are preserved; feature work stays paused.

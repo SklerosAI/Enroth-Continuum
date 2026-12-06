@@ -139,7 +139,8 @@ mandatory headless acceptance gates.
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
   COMPLETED. The owner finished the ordinary opening playtest and resumed development on December 5. Installed
   repair source `a2dad4d1a` replaces the playtested `2a2ba10e8` package after full regression and bounded installed
-  acceptance. MM8 feature development is now paused for the local 0.2 release acceptance.
+  acceptance. The 0.2 release acceptance is complete and the tag is published. MM8 feature development remains paused
+  until the owner resumes it.
 
 - **Opening UI playtest repairs.** The installed repair restores original MM8 chest composition and Close, native
   Inn roster/full equipped paperdolls, Arcomage cards and repeated-match input, held creation skill limits and
@@ -150,7 +151,9 @@ mandatory headless acceptance gates.
 - **MM8 save-preview delivery.** Source `a844a4f4a` repairs image writing and native menu loading. Real-save hidden
   frames and fresh processes verify preview retention, image-free-save upgrades and bad-picture isolation from
   gameplay admission. The local 0.2 package now includes helper `821b393ee` with this repair. Its final source
-  checks and actual helper startup with the SSD unmounted pass. Native installed acceptance awaits desktop unlock. See SAVE-20 in the [full checklist](mm8-full-implementation-todo.md).
+  checks and native installed acceptance pass with the SSD unmounted. A newly written quicksave displays its real
+  preview and reloads in a fresh process after normal quit. The installed preview-delivery gate is closed. See SAVE-20
+  in the [full checklist](mm8-full-implementation-todo.md).
 
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter

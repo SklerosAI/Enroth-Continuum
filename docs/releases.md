@@ -8,7 +8,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | --- | --- | --- |
 | `ECv0.1.0` | MM7 | Published 2026-11-16 |
 | `ECv0.1.1` | MM7 patch | Published 2026-11-20 |
-| `ECv0.2.0` | MM6 alpha | Local annotated tag and exact-tag app installed. Final native acceptance pending. |
+| `ECv0.2.0` | MM6 alpha | Published 2026-12-06; exact-tag app installed and offline native acceptance passed. |
 | `ECv0.3.0` | MM8 | Planned after MM6 |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
@@ -21,7 +21,7 @@ no release ever contains game data. A published tag is never moved or rewritten.
 | --- | --- | --- | --- |
 | `ECv0.1.0` | Annotated, tag object `9757e16d394f`, pushed to `origin` | Commit `50d7d4197eece1805866a2cc33977f44b9a2dd87`, tree `dd124fb2abdf302eaeb2beb6dfeae0b8bf63a4d1` | The MM7 release |
 | `ECv0.1.1` | Annotated, tag object `d5907f2d30e3`, pushed to `origin` | Commit `e7ed060979d2942f92f0dd10f312914a3efd0947`, tree `54e392993be87d53d30211d57af135c869af8879` | The MM7 patch |
-| `ECv0.2.0` | Annotated, local tag object `6636b69739367ea68f3779b5deef117ab50ea1d2` | Commit `7859346b089f341355a75205d8869c8428f601b7`, tree `112904f105e392d5ef8bb8eea258d54c0002ff78` | MM6 alpha, publication awaits final native acceptance |
+| `ECv0.2.0` | Annotated, pushed to `origin`; tag object `6636b69739367ea68f3779b5deef117ab50ea1d2` | Commit `7859346b089f341355a75205d8869c8428f601b7`, tree `112904f105e392d5ef8bb8eea258d54c0002ff78` | MM6 alpha, offline native acceptance passed |
 | `nightly` | Lightweight, local only | Upstream commit `8010ac364` (2026-11-09) | A stale local copy of upstream OpenEnroth's moving `nightly` tag. Not a fork release. |
 
 Check a tag with `git tag -l` and `git show <tag> --no-patch`.
@@ -62,9 +62,10 @@ loot preview and Fortune's Turn. It still reports `0.1.1` and the tag did not mo
 ahead of the tag. The installed Atlas also carries a Release MM6 helper from `claude/mm6` at `626f5f431` for owner
 playtests, which reports `ECv0.1.1-255-g626f5f431`.
 
-## ECv0.2.0 local alpha installation
+## ECv0.2.0 alpha release and local installation
 
-The 0.2 candidate packages the continuing MM6/MM7 runtime with an updated local Atlas. MM6 is an alpha,
+The [0.2 source tag](https://github.com/SklerosAI/Enroth-Continuum/tree/ECv0.2.0), published on 2026-12-06,
+packages the continuing MM6/MM7 runtime with an updated local Atlas. MM6 is an alpha,
 MM7 keeps its existing campaign and profile, and MM8 remains an opening-area playtest. This does not close
 MM6's remaining ordinary campaign acceptance or MM8's validation roadmap.
 
@@ -74,10 +75,17 @@ checks also pass. The actual installed MM6, MM7 and MM8 helpers start and write 
 volume and development image unmounted, using verified copied profiles. Those bounded headless checks intentionally
 stop the helpers and do not establish normal exit, visible buttons or fresh-process native save/reload.
 
-The Mac relocked during the builds. Actual installed Atlas button and native save/relaunch checks remain pending
-an unlocked desktop. The tag is local and unpublished. All original saves, settings and profile files remain
-unchanged against the fresh verified external snapshot. The exact superseded installed bundle, duplicate full stage
-and generated helper bundles are removed. Compiler objects, dependency caches and receipts stay on the SSD.
+Final native acceptance passes with both SSD volumes unmounted: all three actual Atlas buttons launch the correct
+game, and each installed helper loads an existing copied profile, writes a quicksave, quits normally and reloads
+that quicksave in a fresh process. MM8's real save preview renders correctly. All six copied-profile processes exit
+normally. Each Atlas recording also finalizes normally with complete engine diagnostics, no gaps and video disabled.
+These bounded checks do not establish a full campaign or heard-media acceptance.
+
+All original save, backup and profile-marker payloads remain unchanged against the fresh verified external snapshot.
+Reviewed configuration additions, window position, logs and recording-session preferences reflect ordinary launches.
+The signed installed tree is unchanged. The exact superseded installed bundle, duplicate full stage and generated
+helper bundles are removed. Compiler objects, dependency caches and private receipts stay on the SSD. Feature
+development remains paused after delivery until the owner resumes it.
 
 The Atlas and MM6 helper report `0.2.0`. MM7 retains its `0.1.1` title version and its exact newer source record.
 The MM8 helper comes from the separately validated `codex/mm8` revision

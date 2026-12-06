@@ -5,9 +5,11 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough, pending retesting of the latest repair candidate.** The current local alpha
+**NO-GO for an end-to-end owner playthrough, pending owner acceptance beyond the bounded release checks.** The current alpha
 `7859346b0` is installed and passes its guarded source checks and actual helper startup with the SSD unmounted.
-Final Atlas button and native save/relaunch checks await an unlocked desktop. The `f0349739d` results below are historical.
+The `ECv0.2.0` tag was published on 2026-12-06 after the actual Atlas button and copied-profile load, quicksave,
+normal quit and fresh-process reload passed with the SSD unmounted. That installed-app gate is closed. The
+`f0349739d` results below are historical; full ordinary campaign acceptance remains open.
 
 The owner has played an earlier build in New Sorpigal and identified defects. The installed replacement includes
 the chest, preview, loading and icon repairs, plus a native enemy-AI audit covering all 173 variants. Owner

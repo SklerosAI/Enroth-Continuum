@@ -41,6 +41,8 @@ shared code. Original game data never enters the repository (see [Source and pri
 | MM7 | Playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Working gate closed 2026-11-11, full audit planned. | `MM7` app, `--game mm7`, `EC_MM7_ONLY` |
 | MM6 | Published `ECv0.2.0` alpha. Headless campaign and bounded native save/relaunch pass. Ordinary campaign acceptance is open. | `MM6` app, `--game mm6`, `EC_MM6_ONLY` |
 | MM8 | [Opening-area playtest](mm8-status.md) with recruitment and durable port-produced saves. Full campaign/import acceptance is open. | `MM8` app, `--game mm8`, `EC_MM8_ONLY` |
+| MM6 | `ECv0.2.0` alpha published 2026-12-06. Automated fresh/resumed C0–C9 gates and bounded offline native save/relaunch pass; ordinary full-campaign owner acceptance remains open. | `MM6` app, `--game mm6`, `EC_MM6_ONLY` |
+| MM8 | [Unsaved session preview](mm8-status.md) in Atlas. Native saves, dialogue recruitment and full campaign acceptance remain open. Planned release `ECv0.3.0`. | `MM8` app, `--game mm8`, `EC_MM8_ONLY`; RAM-only user data |
 
 MM7's working gate closed with the Light campaign chain to its ending. The Dark chain followed in the audit. MM6 New
 Game, New Sorpigal, its dungeons, services, travel, combat and save and load work in tests and owner playtests. MM8

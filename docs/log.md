@@ -807,3 +807,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-23 — The [Atlas creation budget](mods-and-atlas.md#character-creation-bonus-point-mod) adds independent MM6, MM7 and MM8 launch choices under B83.
 - 2026-12-05: Installed the local `ECv0.2.0` MM6 alpha and artwork Atlas with separate MM7/MM8 helpers.
   Verified actual helper startup with the SSD unmounted and preserved owner files. Native acceptance awaits desktop unlock.
+- 2026-12-06: Published `ECv0.2.0` after three-title offline Atlas launches, native copied-profile quicksave/relaunch
+  and complete nonvideo diagnostics passed. Original saves and backups are preserved. Feature development is paused.

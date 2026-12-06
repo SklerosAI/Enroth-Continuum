@@ -8,7 +8,8 @@ Enable **Record diagnostics** in Atlas before pressing Play. The setting applies
 The old MM7 diagnostic preference supplies the initial value until the shared toggle is changed. Video recording
 is disabled. The recorder uses no screen or microphone capture and supplies no starting save or quest route.
 
-Each launch creates a private session in its title's recording folder. The default is
+Each launch creates a private session in its title's recording folder. Keep the active recording root on local storage for offline play.
+Archived recordings and development caches can remain on an external SSD. The default is
 `~/Library/Application Support/Enroth Continuum/Recordings/MM6`, `MM7` or `MM8`. An existing per-title destination
 remains selected. Choosing a new common folder creates separate title folders beneath it. The launcher displays
 all three paths. Earlier sessions and existing saves remain intact.

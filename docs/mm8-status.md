@@ -4,7 +4,28 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 For remaining-work triage and shared validation bundles, use the [validation plan](mm8-validation-plan.md).
 
+## Local 0.2 release wrap
+
+**MM8_RELEASE_WRAP_PAUSE = ARMED**. The owner redirects the current batch to an SSD-independent MM6 alpha delivery.
+MM8 feature work is paused while that release closes. The verified save-preview implementation is included in the
+installed MM8 helper at `821b393ee`. The local Atlas and MM6/MM7 helpers come from tag `ECv0.2.0` at `7859346b0`.
+The tag remains unpublished while final native acceptance is pending.
+
+The app, all three helpers, game data, profiles and active diagnostics are local. All three actual installed helpers
+start and produce engine journals with both the SSD volume and development image unmounted, using copied profiles.
+These are bounded headless checks, with intentional process stops. The full source regression and prior real-save
+preview rendering/continuation checks pass. Actual installed Atlas buttons and native save/relaunch still await an
+unlocked desktop. Original owner files remain unchanged against the fresh external snapshot. Superseded installed,
+staged and generated app bundles are removed. Compiler objects and dependency caches remain on SSD.
+
+The 0.2 Atlas shows original local artwork and **Play MM6**, **Play MM7**, **Playtest MM8**. The obsolete upstream
+comparison button is removed. MM8 remains an opening-area playtest. The paid-ore provider plan is preserved privately,
+but no source implementation started before the release redirect, and its empty temporary lanes are retired.
+The remaining roadmap resumes only after the owner resumes MM8 development.
+
 ## First playtest stop flag
+
+The following describes the prior `a2dad4d1a` repair acceptance, superseded by the local 0.2 installation above.
 
 **MM8_FIRST_PLAYTEST_STOP = COMPLETED**. The owner completed the first ordinary opening playtest on December 5 and
 resumed development. The feedback prioritizes native MM8 screen composition, the original chest layout with a visible exit,
@@ -16,7 +37,7 @@ claims. Full candidate regression and bounded installed acceptance pass for the 
 Atlas and MM8 come from that revision. The rebuilt MM6/MM7 helpers come from `f15939a21`, with source equivalent to
 the continuing MM7 branch at `920277ed8` for their runtime and launcher paths.
 
-The complete replacement is installed in `/Applications/Enroth Continuum.app`. Native recording-on/off checks pass
+That prior complete replacement was installed in `/Applications/Enroth Continuum.app`. Native recording-on/off checks pass
 for all three helpers. MM8 passes ordinary creation, opening-world input, independent Fortune session switches,
 shop and training-house rendering, Spirit/Body spellbook navigation, and original-style Adventurer's Inn selection,
 dismissal, inspection and rehiring. All three owner playtest saves load from verified private copies. A new manual
@@ -35,10 +56,9 @@ Installed acceptance exposes another presentation gap: the repair package's old 
 the preview image, so their load-menu preview is black. Source `a844a4f4a` repairs [SAVE-20](mm8-full-implementation-todo.md)
 with native gameplay images, bounded optional-image loading, reviewed real-save hidden frames and fresh-process
 image-free-save upgrade. Missing, corrupt and oversized pictures leave valid gameplay slots available. Focused
-envelope/save checks, required MM7 controls and scoped quality pass. The installed `a2dad4d1a` package predates this
-source repair. Its next complete replacement requires the usual final-candidate and installed checks.
-Development continues with the remaining validation roadmap. The first-playtest flag remains COMPLETED and no
-further pause is armed.
+envelope/save checks, required MM7 controls and scoped quality pass. The prior installed `a2dad4d1a` package predates this
+source repair. The 0.2 replacement above includes it and passes its final source checks. Native installed acceptance
+remains pending. The first-playtest flag remains COMPLETED, independently of the release-wrap pause above.
 
 The previous complete replacement from MM8 and Atlas source `2a2ba10e8` is the package used for the owner's first
 opening playtest. Its recording acceptance remains historical evidence for unchanged recorder algorithms.

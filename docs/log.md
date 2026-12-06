@@ -529,3 +529,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-05: MM8 repair `a2dad4d1a` installed after full guarded regression, source visual/transaction gates and
   bounded native checks for all three rebuilt helpers. Owner saves remain unchanged, obsolete apps are removed,
   and SAVE-20 preview work remains open.
+
+- 2026-12-05: Wrapped the verified MM8 preview batch into the local 0.2 trilogy package. Actual helpers boot with
+  the SSD unmounted. MM8 feature work pauses while final native release acceptance awaits desktop unlock.

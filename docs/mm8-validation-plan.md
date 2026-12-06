@@ -12,12 +12,16 @@ Use this page for the next execution order rather than replaying the older imple
 The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) is COMPLETED. The owner finished the
 ordinary opening playtest and resumed development. Repair delivery `a2dad4d1a` passes full regression and bounded
 installed acceptance, including normal creation, copied owner saves, new manual-save fresh-process continuation,
-Inn transactions, spellbook navigation and three-title recording-on/off. No further pause is armed.
-Continue this roadmap with reproduced presentation and transaction gaps taking priority. Source `a844a4f4a` closes
-SAVE-20 with native layout, real-save hidden rendering, fresh-process image persistence and image-free-save
-compatibility checks. The installed repair predates that source change. Native Fortune provider entry and paid
-service continuation remain the next bounded mod checks. Final whole-app replacement and installed acceptance
-remain separate from routine focused batches.
+Inn transactions, spellbook navigation and three-title recording-on/off. The owner subsequently redirects the
+batch to the local 0.2 MM6 alpha and SSD-independent installation. **MM8_RELEASE_WRAP_PAUSE** is armed on the
+[status page](mm8-status.md#local-02-release-wrap). No new MM8 feature work starts during that delivery.
+
+Source `a844a4f4a` closes SAVE-20 with native layout, real-save hidden rendering, fresh-process image persistence
+and image-free-save compatibility checks. The local 0.2 package includes that implementation in helper `821b393ee`.
+Final source checks and actual installed helper startup with the SSD unmounted pass. Native Atlas buttons and
+save/relaunch acceptance await an unlocked desktop. Native Fortune provider entry and paid service continuation
+remain the next bounded mod checks after the owner resumes development. They were planned but not implemented
+before the release redirect.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 

@@ -7,21 +7,7 @@ data path and user path. It does not package original Might & Magic data.
 ## Current behavior
 
 - MM7 launches, saves, exits, and reloads through The Atlas.
-- **Play upstream OpenEnroth**, next to Play MM7, launches the current upstream
-  OpenEnroth build on the same MM7 data, for playtesting upstream. It prefers an
-  optional bundled `Contents/Helpers/OpenEnroth.app`; otherwise it uses the separate
-  `/Applications/OpenEnroth.app` installation. Either route runs exactly
-  `--data-path <MM7 data> --user-path <profile>`, which is upstream's own CLI.
-  Upstream plays MM7 only and has no `--game` option. Its profile is
-  `Profiles/MM7-OpenEnroth`, created before launch because upstream requires an
-  existing folder, and never the fork's `MM7-Atlas`. Atlas removes
-  `OPENENROTH_MM7_PATH` from its environment and passes no fork mod, artifact,
-  storage or vendor settings, so upstream never falls back to `~/.openenroth` or another data
-  folder. Upstream writes its config, saves and `logs/openenroth_*.log` into
-  that profile and only reads the data folder, as its `GameStarter` source
-  shows. On its first start with an empty profile it copies any `saves` folder
-  from the data folder into the profile. Without the helper the button stays
-  visible but disabled, with a short explanation.
+- **Play MM6** and **Play MM7** are the released launcher actions. The obsolete upstream comparison button is removed.
 - **Record diagnostics** applies to the bundled MM6, MM7 and MM8 helpers and persists across launches.
   Video is disabled. The recorder keeps normalized inputs, engine output requests, rendered GUI text,
   sampled state, frame timing, logs, stdout/stderr and process diagnostics in two completed one-minute
@@ -29,12 +15,13 @@ data path and user path. It does not package original Might & Magic data.
   It uses no screen or microphone capture and does not create save snapshots or deterministic replay.
   Failures or overflow mark the journal incomplete while gameplay continues.
   See [Gameplay diagnostics](../docs/gameplay-diagnostics.md) for coverage, bounds and failure handling.
+  Active recordings default to local `Application Support/Enroth Continuum/Recordings/<title>`.
+  Keep this directory local for SSD-independent play. Archived sessions and development caches can stay on the SSD.
   Choose an available recording folder before launching. If its drive is remounted or replaced, choose
   its folder again so Atlas can verify the destination. External upstream engines do not support this journal.
 - **Play MM6** launches the bundled, title-locked MM6 helper only when its own
   MM6 data folder is ready. It uses `Profiles/MM6-Atlas`, never an MM7 profile,
-  and does not enable MM7 private-mod settings. Shared diagnostic recording applies. It is a playtest
-  candidate: use it to exercise MM6 and report problems; it is not a claim that
+  and does not enable MM7 private-mod settings. Shared diagnostic recording applies. The 0.2 release marks it as an alpha: use it to exercise MM6 and report problems; it does not claim that
   every campaign path has received a visible owner playthrough.
 - **Play MM8** launches the bundled, title-locked MM8 helper when its own data folder is ready.
   Atlas creates `Profiles/MM8-Atlas` and passes it explicitly with `--user-path`. The helper initializes

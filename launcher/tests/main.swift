@@ -27,7 +27,7 @@ try "EnrothContinuum-MM7-visible-gate-v1\n".write(to: marker, atomically: true, 
 try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: profilePath.path)
 precondition(MM7ProfilePath.resolve(environment: [key: profilePath.path], supportPath: supportPath) == nil)
 
-// The upstream button stays disabled until its helper is bundled, and never shares the fork's profile.
+// Legacy upstream helper resolution remains isolated, even though the release page omits its comparison button.
 let stubApp = fileManager.temporaryDirectory.resolvingSymlinksInPath()
     .appendingPathComponent("atlas-build-test-\(UUID().uuidString).app", isDirectory: true)
 defer { try? fileManager.removeItem(at: stubApp) }

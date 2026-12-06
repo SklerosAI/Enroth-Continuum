@@ -5,7 +5,7 @@ the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
-MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
+MM6 is being packaged as the `ECv0.2.0` alpha. This is not a campaign-complete claim. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
 from the candidate `e824e1bae`, see [Owner playtest build](#owner-playtest-build).
 
@@ -13,7 +13,7 @@ An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths 
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
 and the candidate's Release helper is installed and checked headless. Ordinary interaction, heard media and the
 owner's visible working gate on the current build remain open. The verdict and its four conditions are on
-[playthrough go/no-go](mm6-playthrough-go-no-go.md). The planned MM6 release is `ECv0.2.0`, date undecided.
+[playthrough go/no-go](mm6-playthrough-go-no-go.md). The owner authorized the `ECv0.2.0` alpha delivery on 2026-12-05. Installed acceptance and tagging are pending.
 Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
 
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate

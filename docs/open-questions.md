@@ -11,6 +11,17 @@ scope and the remaining campaign, compatibility and delivery gates.
 
 ## MM6: high priority
 
+- **Arena playtest report (2026-12-06).** The owner reports that the Arena does not seem to work in the installed
+  `ECv0.2.0` alpha. The failing interaction and cause are not yet reproduced. Investigate when development resumes.
+- **Horseshoe playtest report (2026-12-06).** The owner reports that horseshoes are not working in the installed
+  `ECv0.2.0` alpha. The failing interaction and cause are not yet reproduced. Check item use and the skill-point reward
+  when development resumes. See [character item use](../src/Engine/Objects/Character.cpp).
+- **Two-handed weapon hand layering (2026-12-06).** The owner reports incorrect layering of the lower hand when
+  wielding two-handed weapons in the installed MM6 `ECv0.2.0` alpha. Reproduce the equipment combination and check
+  paperdoll draw order when development resumes. The affected character bodies and weapons are not yet identified.
+
+Development remains paused while the owner continues playing. These reports authorize backlog notes only.
+
 - **Owner replacement retest.** Replacement `e824e1bae` is installed with chest transfers and reopening, inventory
   swaps, house-exit audio, hanging-decoration collision and remappable scroll flight repaired. Broad campaign
   evidence belongs to historical builds. The replacement passes focused interaction, equipment, save and startup checks.

@@ -18,17 +18,18 @@
     .side-bottom { margin-top:auto;padding:15px 10px;border-top:1px solid var(--line);color:#8893A1;font-size:11px;line-height:1.55 }.side-bottom a { color:var(--blue) }
     main { min-width:0;max-height:100vh;overflow:auto;background:var(--deep);padding:30px 36px 48px }
     .topline { display:flex;align-items:center;justify-content:space-between;color:#A8DFFF;font-size:11px;letter-spacing:.12em;text-transform:uppercase }.statusdot { display:inline-block;width:7px;height:7px;border-radius:50%;background:#00C853;margin-right:7px }
-    .hero { margin:24px 0 26px;min-height:150px;border:1px solid #5A606B;border-radius:8px;padding:25px 28px;background:var(--panel);position:relative;overflow:hidden }.hero:after { content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 45%,#6A37C822);pointer-events:none }
+    .hero { margin:20px 0 22px;min-height:110px;border:1px solid #5A606B;border-radius:8px;padding:25px 28px;background:var(--panel);position:relative;overflow:hidden }.hero:after { content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 45%,#6A37C822);pointer-events:none }
     .eyebrow { color:var(--blue);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:650 }
     h1 { font:650 clamp(35px,4vw,52px)/1.05 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.045em;margin:8px 0 9px } h2 { font:650 27px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:9px 0 8px } h3 { font:650 20px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:7px 0 }
     p { color:#A8DFFF;margin:0 }.hero p { max-width:520px;font-size:15px }
     .sectionline { display:flex;align-items:end;justify-content:space-between;margin:0 0 14px } .sectionline h2 { margin:0;font-size:25px } .sectionline span { font-size:12px;color:var(--muted) }
     .cards { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px }
     .card { display:flex;flex-direction:column;min-height:245px;padding:19px;border:1px solid #5A606B;border-radius:8px;background:var(--panel);box-shadow:none;transition:border-color .18s,background .18s }.card:hover { border-color:var(--blue);background:#343a40 }.card.primary { border-color:var(--blue);background:#30353b }
-    .roman { align-self:flex-start;display:inline-grid;place-items:center;width:34px;height:30px;border:1px solid #6A37C8;border-radius:5px;font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--muted);margin-bottom:18px }
+    .campaign-art { width:calc(100% + 38px);height:144px;object-fit:cover;object-position:center top;border-radius:7px 7px 0 0;margin:-19px -19px 16px;background:#10131B }
+    .roman { align-self:flex-start;display:inline-grid;place-items:center;width:34px;height:30px;border:1px solid #6A37C8;border-radius:5px;font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--muted);margin-bottom:12px }
     .card small { color:#A8DFFF;letter-spacing:.09em;text-transform:uppercase;font-size:10px }.card h3 { line-height:1.15;min-height:48px }.card .meta { margin-top:9px;color:#A8DFFF;font-size:12px;line-height:1.6 }.card .meta strong { color:var(--ink);font-weight:600 }
     .card button { margin-top:auto;min-height:40px;border-radius:6px;border:1px solid #5A606B;color:var(--ink);background:#3A4450 }.card button.play { color:#10131B;background:var(--blue);border-color:var(--blue);font-weight:650 }.card button:hover { filter:brightness(1.12) }.card button:disabled { opacity:.5;cursor:default;filter:none }
-    .card .actions { margin-top:auto;display:grid;gap:8px }.card .actions button { margin-top:0;width:100% }.card .actions .minor { font-size:11px }
+    .card .campaign-note { margin:8px 0 14px }.card .actions { margin-top:auto;display:grid;gap:8px }.card .actions button { margin-top:0;width:100% }.card .actions .minor { font-size:11px }
     .footnote { margin:22px 0;color:#8893A1;font-size:12px }
     .view { display:none }.view.active { display:block }
     .pagehero { margin:35px 0 24px }.pagehero p { max-width:640px }
@@ -52,7 +53,7 @@
     .notice { min-height:25px;color:var(--brass);font-size:12px;letter-spacing:.01em;margin-top:13px;white-space:pre-line }
     .record-path { max-width:520px;overflow-wrap:anywhere;white-space:pre-line }
     .save-list { list-style:none;margin:10px 0 0;padding:0 }.save-list li { display:flex;justify-content:space-between;border-top:1px solid #3A4450;padding:11px 0;font-size:13px }.save-list time { color:var(--muted) }
-    @media(max-width:1040px){.shell{grid-template-columns:200px minmax(0,1fr)}main{padding:26px}.cards{gap:9px}.card{padding:15px}}
+    @media(max-width:1040px){.shell{grid-template-columns:200px minmax(0,1fr)}main{padding:26px}.cards{gap:9px}.card{padding:15px}.campaign-art{width:calc(100% + 30px);margin:-15px -15px 15px}}
     @media(max-width:850px){.cards{grid-template-columns:1fr}.card{min-height:190px}.roman{margin-bottom:10px}.card h3{min-height:0}.rule-grid{grid-template-columns:repeat(2,1fr)}}
   </style>
 </head>
@@ -72,12 +73,12 @@
   <main>
     <div class="topline"><span id="breadcrumb">CAMPAIGNS</span><span><i class="statusdot"></i> LOCAL DATA</span></div>
     <div id="campaigns" class="view active">
-      <div class="hero"><span class="eyebrow">Enroth Continuum</span><h1>Choose a campaign.</h1><p>Launch a local game with its own data and save profile.</p></div>
+      <div class="hero"><span class="eyebrow">Enroth Continuum · 0.2</span><h1>Choose a campaign.</h1><p>Launch a local game with its own data and save profile.</p></div>
       <div class="sectionline"><h2>Campaigns</h2><span>Game data stays on this Mac</span></div>
       <div class="cards">
-        <article class="card"><span class="roman">VI</span><small>New Sorpigal awaits</small><h3>Mandate of Heaven</h3><div class="meta">Data <strong id="mm6-data">Checking…</strong><br>Engine <strong id="mm6-engine">Checking…</strong></div><div class="actions"><button class="play" id="play-mm6" disabled>Play MM6</button><p class="minor" id="mm6-note">Checking for the MM6 helper…</p></div></article>
-        <article class="card primary"><span class="roman">VII</span><small>The first open gate</small><h3>For Blood and Honor</h3><div class="meta">Data <strong id="mm7-data">Checking…</strong><br>Latest save <strong id="latest-save">Checking…</strong></div><div class="actions"><button class="play" id="play-mm7">Play MM7</button><button id="play-openenroth" disabled>Play upstream OpenEnroth</button><p class="minor" id="openenroth-note">Checking for the upstream OpenEnroth helper…</p></div></article>
-        <article class="card"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor" id="mm8-note">Saves use a separate MM8 profile.</p><button id="play-mm8" disabled>Play MM8</button><button data-detail="mm8">Explore campaign</button></article>
+        <article class="card"><img class="campaign-art" onerror="this.hidden=true" src="mm6.png" alt="Might and Magic VI original title artwork"><span class="roman">VI</span><small>MM6 alpha · New Sorpigal awaits</small><h3>Mandate of Heaven</h3><div class="meta">Data <strong id="mm6-data">Checking…</strong><br>Engine <strong id="mm6-engine">Checking…</strong></div><p class="minor campaign-note" id="mm6-note">Checking for the MM6 helper…</p><div class="actions"><button class="play" id="play-mm6" disabled>Play MM6</button></div></article>
+        <article class="card primary"><img class="campaign-art" onerror="this.hidden=true" src="mm7.png" alt="Might and Magic VII original title artwork"><span class="roman">VII</span><small>The first open gate</small><h3>For Blood and Honor</h3><div class="meta">Data <strong id="mm7-data">Checking…</strong><br>Latest save <strong id="latest-save">Checking…</strong></div><p class="minor campaign-note">Uses your MM7 profile and local data.</p><div class="actions"><button class="play" id="play-mm7">Play MM7</button></div></article>
+        <article class="card"><img class="campaign-art" onerror="this.hidden=true" src="mm8.png" alt="Might and Magic VIII original title artwork"><span class="roman">VIII</span><small>Jadame calls</small><h3>Day of the Destroyer</h3><div class="meta">Data <strong id="mm8-data">Checking…</strong><br>Engine <strong id="mm8-engine">Checking…</strong></div><p class="minor" id="mm8-note">Saves use a separate MM8 profile.</p><button id="play-mm8" disabled>Play MM8</button><button data-detail="mm8">Explore campaign</button></article>
       </div>
       <div class="panel"><h3>Gameplay diagnostics</h3><p>Keep a private rolling record for MM6, MM7 and MM8. Game inputs, actions, engine-state summaries, output events, logs and process health help investigate problems. Video recording is off.</p>
         <div class="row"><div><strong>Record diagnostics</strong><p>Records the bundled engines from startup. No screen or microphone access is needed.</p></div><button class="secondary" id="record-diagnostics-toggle">Turn on</button></div>
@@ -270,16 +271,13 @@
     const busy=!!state.running||!!state.recordingFinalizing;
     const mm6=document.getElementById('play-mm6');mm6.disabled=busy||!state.mm6Available||!state.data.mm6;
     mm6.textContent=state.running&&state.runningBuild==='mm6'?'MM6 is running':state.data.mm6?'Play MM6':'Choose MM6 data';
-    safeText('mm6-engine',state.mm6Available?'Playtest helper':'In progress');
-    safeText('mm6-note',state.mm6Available?'Uses its own MM6 profile and your local MM6 data.':'Unavailable: this Atlas build has no MM6 helper.');
-    const play=document.getElementById('play-mm7');play.disabled=busy;play.textContent=state.running?(state.runningBuild==='mm7'?'MM7 is running':state.runningBuild==='mm8'?'MM8 is running':state.runningBuild==='mm6'?'MM6 is running':'OpenEnroth is running'):state.recordingFinalizing?'Finishing recording':state.data.mm7?'Play MM7':'Choose MM7 data';
+    safeText('mm6-engine',state.mm6Available?'0.2 alpha':'Unavailable');
+    safeText('mm6-note',state.mm6Available?'Alpha build · uses its own MM6 profile and local data.':'Unavailable: this Atlas build has no MM6 helper.');
+    const play=document.getElementById('play-mm7');play.disabled=busy;play.textContent=state.running?(state.runningBuild==='mm7'?'MM7 is running':state.runningBuild==='mm8'?'MM8 is running':state.runningBuild==='mm6'?'MM6 is running':'Game is running'):state.recordingFinalizing?'Finishing recording':state.data.mm7?'Play MM7':'Choose MM7 data';
     const mm8=document.getElementById('play-mm8');mm8.disabled=busy||!state.mm8Available||!state.data.mm8;
     mm8.textContent=state.running&&state.runningBuild==='mm8'?'MM8 is running':'Play MM8';
     safeText('mm8-engine',state.mm8Available?'Full campaign':'In progress');
     safeText('mm8-note',state.mm8Available?'Saves use a separate MM8 profile.':'Unavailable: this Atlas build has no MM8 helper.');
-    const upstream=document.getElementById('play-openenroth');upstream.disabled=busy||!state.upstreamAvailable||!state.data.mm7;
-    upstream.textContent=state.running&&state.runningBuild==='openenroth'?'OpenEnroth is running':'Play upstream OpenEnroth';
-    safeText('openenroth-note',state.upstreamAvailable?'The external upstream engine uses its own profile and MM7 data. Rolling diagnostics use the bundled MM6, MM7 and MM8 helpers.':'Unavailable: install OpenEnroth.app in Applications.');
     safeText('record-diagnostics-toggle',state.recordDiagnostics?'Turn off':'Turn on');
     document.getElementById('record-diagnostics-toggle').disabled=busy;
     document.getElementById('record-folder').disabled=!!state.running||!!state.recordingFinalizing;
@@ -390,7 +388,6 @@
   document.getElementById('play-mm6').addEventListener('click',()=>send('play-mm6'));
   document.getElementById('play-mm7').addEventListener('click',()=>send('play-mm7'));
   document.getElementById('play-mm8').addEventListener('click',()=>send('play-mm8'));
-  document.getElementById('play-openenroth').addEventListener('click',()=>send('play-openenroth'));
   document.getElementById('record-diagnostics-toggle').addEventListener('click',e=>
     send('record-diagnostics-'+(e.currentTarget.textContent==='Turn on'?'on':'off')));
   document.getElementById('record-folder').addEventListener('click',()=>send('choose-record-folder'));

@@ -49,19 +49,16 @@ function state(overrides) {
     armor: {saved: false}, ...overrides,
   };
 }
-const upstream = document.getElementById('play-openenroth');
-const note = document.getElementById('openenroth-note');
 const mm6 = document.getElementById('play-mm6');
 
-// The upstream button is disabled with an explanation, not hidden, before any state arrives.
-assert.strictEqual(upstream.disabled, true);
-assert.strictEqual(upstream.hidden, false);
-
-// A missing upstream helper keeps the button disabled and says why.
+// Official campaign cards expose only the three title-owned launch actions.
+assert.strictEqual(document.getElementById('play-openenroth'), null);
+assert.strictEqual(document.getElementById('openenroth-note'), null);
+for (const title of ['mm6', 'mm7', 'mm8']) {
+  assert(html.includes(`src="${title}.png"`), `${title} has local campaign artwork`);
+}
+assert.match(html, /MM6 alpha/);
 window.Atlas.receive(state({}));
-assert.strictEqual(upstream.disabled, true);
-assert.strictEqual(upstream.hidden, false);
-assert.match(note.textContent, /install OpenEnroth\.app in Applications/);
 assert.strictEqual(document.getElementById('play-mm7').disabled, false);
 assert.strictEqual(mm6.disabled, true);
 
@@ -71,18 +68,10 @@ assert.strictEqual(mm6.disabled, false);
 mm6.click();
 assert.strictEqual(sent.at(-1), 'play-mm6');
 
-// With the helper present the button is enabled and sends its own action.
-window.Atlas.receive(state({upstreamAvailable: true}));
-assert.strictEqual(upstream.disabled, false);
-assert.doesNotMatch(note.textContent, /Unavailable/);
-upstream.click();
+// MM7 retains its own launch action and every title is busy while a helper runs.
 document.getElementById('play-mm7').click();
-assert.deepStrictEqual(sent.slice(-2), ['play-openenroth', 'play-mm7']);
-
-// Either running build disables both play buttons and the recording toggles.
-window.Atlas.receive(state({upstreamAvailable: true, running: true, runningBuild: 'openenroth'}));
-assert.strictEqual(upstream.disabled, true);
-assert.strictEqual(upstream.textContent, 'OpenEnroth is running');
+assert.strictEqual(sent.at(-1), 'play-mm7');
+window.Atlas.receive(state({running: true, runningBuild: 'mm7'}));
 assert.strictEqual(document.getElementById('play-mm7').disabled, true);
 assert.strictEqual(mm6.disabled, true);
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);
@@ -223,7 +212,7 @@ assert.strictEqual(sent.at(-1), 'play-mm8');
 for (const runningBuild of ['mm6', 'mm7', 'mm8', 'openenroth']) {
   window.Atlas.receive(state({mm6Available: true, mm8Available: true, upstreamAvailable: true,
     data: {...titles, mm6: true, mm8: true}, running: true, runningBuild}));
-  for (const id of ['play-mm6', 'play-mm7', 'play-mm8', 'play-openenroth']) {
+  for (const id of ['play-mm6', 'play-mm7', 'play-mm8']) {
     assert.strictEqual(document.getElementById(id).disabled, true, `${id} during ${runningBuild}`);
   }
   assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);

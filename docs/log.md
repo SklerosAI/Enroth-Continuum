@@ -805,3 +805,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   evidence closes EVT-01, EVT-02, EVT-16, CAMPAIGN-02, CAMPAIGN-04, CAMPAIGN-05, MEDIA-01, WORLD-01, WORLD-02, WORLD-03, CUSTOM-41, SAVE-13, SAVE-21, DATA-13. The next full checkpoint remains 162.
 
 - 2026-12-23 — The [Atlas creation budget](mods-and-atlas.md#character-creation-bonus-point-mod) adds independent MM6, MM7 and MM8 launch choices under B83.
+- 2026-12-05: Installed the local `ECv0.2.0` MM6 alpha and artwork Atlas with separate MM7/MM8 helpers.
+  Verified actual helper startup with the SSD unmounted and preserved owner files. Native acceptance awaits desktop unlock.

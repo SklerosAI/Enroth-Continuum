@@ -79,6 +79,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 ## Tooling
 
+- [Gameplay diagnostics](gameplay-diagnostics.md): passive rolling engine journals for the three bundled games.
+
 - [Trilogy agent interface](trilogy-agent-interface.md): planned machine-readable state, actions, events and endings
   across MM6, MM7 and MM8 for eventual agent play.
 - [The Three Rings of Arcomage](arcomage-three-rings.md): native trilogy championship rings, acquisition chests,

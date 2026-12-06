@@ -1,19 +1,25 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-12-02: installed interaction repairs and flight controls,
+Where Might and Magic VI stands through 2026-12-05: installed interaction repairs and flight controls,
 the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
-MM6 is being packaged as the `ECv0.2.0` alpha. This is not a campaign-complete claim. The `ECv0.1.0` release ships an MM6 helper
-behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `e824e1bae`, see [Owner playtest build](#owner-playtest-build).
+MM6 is installed as the local `ECv0.2.0` alpha from exact-tag source `7859346b0`. This is not a campaign-complete
+claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**, with owner-local original artwork on each card.
+The app, title helpers, game data, profiles and active diagnostics resolve locally. Full guarded unit and MM6/MM7
+checks, enabled optional controls and the requested medium regression pass. All three actual installed helpers
+start and write engine journals with the SSD volume and development image unmounted. Owner files are unchanged
+against the fresh external snapshot. Superseded app bundles are removed, while development caches remain on SSD.
+
+The tag is local and unpublished. Final actual Atlas buttons and native save/relaunch checks await an unlocked
+desktop. See [releases](releases.md). Older installed-build records below are historical.
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
 and the candidate's Release helper is installed and checked headless. Ordinary interaction, heard media and the
 owner's visible working gate on the current build remain open. The verdict and its four conditions are on
-[playthrough go/no-go](mm6-playthrough-go-no-go.md). The owner authorized the `ECv0.2.0` alpha delivery on 2026-12-05. Installed acceptance and tagging are pending.
+[playthrough go/no-go](mm6-playthrough-go-no-go.md). The owner authorized the `ECv0.2.0` alpha delivery on 2026-12-05. The exact-tag build is installed, with final native acceptance pending.
 Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
 
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate

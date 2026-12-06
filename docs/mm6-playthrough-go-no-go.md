@@ -5,8 +5,9 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough, pending retesting of the latest repair candidate.** Runtime
-`f0349739d` is installed and verified headless. Earlier installations are historical.
+**NO-GO for an end-to-end owner playthrough, pending retesting of the latest repair candidate.** The current local alpha
+`7859346b0` is installed and passes its guarded source checks and actual helper startup with the SSD unmounted.
+Final Atlas button and native save/relaunch checks await an unlocked desktop. The `f0349739d` results below are historical.
 
 The owner has played an earlier build in New Sorpigal and identified defects. The installed replacement includes
 the chest, preview, loading and icon repairs, plus a native enemy-AI audit covering all 173 variants. Owner

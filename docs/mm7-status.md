@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-12-01: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-05: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -11,6 +11,10 @@ The complete package uses MM8 and Atlas source `2a2ba10e8`. Video is disabled an
 implemented for all three bundled titles. Native MM7 recording-on/off checks pass with disposable profiles and
 normal quit. The recorded engine and supervisor streams finish complete without gaps. Recording off creates no
 journal. The current package passes the bounded MM8 first-playtest delivery gate, separate from full campaign acceptance.
+The installed MM7 runtime is `7859346b0`, packaged with the local `ECv0.2.0` MM6 alpha. The tag is not yet published.
+Its engine and save paths retain the accepted `f15939a21` runtime. Full unit/MM6/MM7 and optional controls pass.
+The actual helper starts and writes its journal with the SSD unmounted. Protected originals are unchanged.
+Final installed Atlas button and native save/relaunch checks await an unlocked desktop. See [releases](releases.md).
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.

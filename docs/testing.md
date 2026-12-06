@@ -49,6 +49,9 @@ below is the only way to carry a regular-suite result into a new receipt.
 ### Required regular-suite guard
 
 Agents MUST use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit/game regression rounds.
+CI checks that `AGENTS.md`, `.claude/CLAUDE.md` and `HACKING.md` require this guard and its cadence. It also rejects
+obsolete broad unit/game target instructions in the HOWTO testing section.
+
 Build the `OpenEnroth_UnitTest` and `OpenEnroth_GameTest` binaries separately. Do not invoke `Run_*` suite targets or
 launch regular binaries directly to bypass the guard. Policy/tool self-tests and existing CI jobs are separate checks.
 
@@ -110,16 +113,65 @@ batch with `early_reason`. At `boundary: "final"`, the guard also requires full 
 suites. Full selections use `full: true` instead of `filter`.
 Every selection needs a behavior-specific `reason`. No fixed MM6/MM7 test count or percentage replaces this review.
 
+A full **game** selection at a `checkpoint` or `final` boundary may set `shards` to an integer from 2 through 64.
+The guard runs fresh processes with the same binary, full title filter, data and settings. `--jobs 1` runs them
+serially. `--jobs 2` may overlap eligible shards within the global process budget described below. Unit checks,
+focused selections and batch boundaries cannot request shards. For example, a check inside a checkpoint plan can be:
+
+```json
+{"kind": "game", "title": "mm6", "full": true, "shards": 4,
+ "reason": "Full MM6 regular coverage across fresh processes"}
+```
+
+Before starting the engine, the guard discovers the selected tests through an unsharded machine-readable XML list
+from that binary. It excludes disabled cases and preserves registration order for Google Test's native partitions.
+Each shard must run its exact partition. Their disjoint union must cover every discovered regular case exactly once,
+with no missing, duplicate or foreign cases. The aggregate skipped set must match `expected_skips` under the same
+rules above. Discovery, every shard and the aggregate retain their proof files and hashes, with source, binary and
+data fences around each phase. A failed or interrupted shard leaves incomplete evidence and cannot pass the full
+selection. Receipts identify this as full regular coverage across fresh processes. It does not establish one
+long-lived process, a campaign chain or installed acceptance, and it does not change the cadence or resource floors.
+
 ```sh
 python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json"
 python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json" --run \
     --receipt "$ENROTH_ARTIFACT_ROOT/test-policy/new-round.json"
 ```
 
-Validation alone launches nothing. `--run` runs checks serially, with explicit filters, no inherited Google Test
-sharding and the standard headless/RAM-only game admission. Supply title data through `--mm6-data`, `--mm7-data`,
-`--mm8-data` or their usual environment variables. Use the SSD wrapper and tool environment on the owner's Mac.
-Receipts and XML/log output stay outside public source or in an ignored private directory.
+Validation alone launches nothing. `--run` uses explicit filters, no inherited Google Test sharding and the standard
+headless/RAM-only game admission. Only the guard supplies native shard settings for an explicit `shards` selection.
+Supply title data through `--mm6-data`, `--mm7-data`, `--mm8-data` or their usual environment variables. Use the SSD
+wrapper and tool environment on the owner's Mac. Receipts and XML/log output stay outside public source or in an
+ignored private directory.
+
+`--jobs` accepts 1 or 2. The default is 2 on macOS and 1 elsewhere. `--jobs 1` preserves serial execution, and
+parallel resource admission currently requires macOS. One coordinator owns a single global budget of at most two
+regular GAME child processes, including discovery and native shards. It does not allocate two workers per title
+or selection. UNIT selections run exclusively. Checks containing the required MM7 baseline finish before other
+game workers start. Scheduling changes neither required coverage nor the regression cadence above.
+
+An exclusive UNIT job may fork its own death-test helper. The current owner-local checkpoint wrapper retains all
+descendant RSS and whole-group cleanup while counting scheduled test roots separately. It refuses nested GAME jobs,
+unresolved unit ancestry and overlap between a UNIT root and another scheduled test root.
+
+On POSIX hosts, the guard holds a nonblocking regular-coordinator lock in the common Git directory, shared across
+worktrees. The owner's wrapper also holds the existing build and game locks for the whole round. Children inherit
+the guard's process group so group pause, resume and termination reach every worker. Do not run multiple independent
+coordinators, bypass locks or compile, reconfigure or edit the checked source while workers run. Specialized
+profile phases, retained captures, hidden GL captures and campaign chains remain serialized under their existing
+runners and locks. Their mutable files and ordered transactions are outside regular parallel admission.
+
+The Mac scheduler admits a first game worker at 35 percent free memory and a second at 50 percent, with normal
+memory pressure. It retains an 11 GiB free-disk reserve and aborts proactively below 30 percent free memory or on
+critical pressure. These margins do not lower the owner's hard 25 percent free-memory floor or any stronger
+wrapper/SSD reserve. A resource refusal stops new launches, terminates and reaps active children, and preserves
+failed or cancelled evidence. The requested job count is a ceiling, not a reason to ignore resource admission.
+
+Parallel receipts retain format 2 and add scheduling metadata for process launches, finishes, return codes,
+dependencies and resource samples. Atomic checkpoints may have `status: running` while work is active. Only a
+terminal receipt can donate completed passing selections through `--reuse`. Running receipts are refused, and
+cancelled or incomplete selections cannot donate acceptance. Final coverage, expected skips, source/binary/data
+fences and proof hashes retain the same requirements as serial execution.
 
 The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
 skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, a metadata digest
@@ -141,6 +193,9 @@ current runtime source identity and data metadata, and its XML and log still hav
 pass under the current rules. The runtime source identity covers tracked and untracked files as Git would commit
 them, except `docs/`, Markdown files and the guard itself, so committing tested content or editing documentation
 keeps evidence. Anything else runs fresh and the reason is printed. Receipts written before this format are refused.
+For a sharded result, reuse also revalidates the complete ordered discovery inventory and every shard's phase
+metadata, XML and log against their recorded hashes and coverage. Top-level aggregate
+counts alone cannot be reused as proof.
 The new receipt names the receipt and entry each reused result came from. Reuse never changes what the plan must
 cover, so a missing or failing selection still fails the round. The checks catch stale and inconsistent receipts,
 but a receipt and its XML rewritten together consistently would pass, because receipts carry no signature.

@@ -176,9 +176,16 @@ the number one past the highest existing one, so the freshest trace always sorts
 
 If you need to record a trace with non-standard FPS (e.g. if an issue doesn't reproduce on lower FPS values), set `debug.trace_frame_time_ms` config value before starting OpenEnroth for recording.
 
-To run all unit tests locally, build a `OpenEnroth_UnitTest` cmake target and run `<build-dir>/test/Bin/UnitTest/OpenEnroth_UnitTest`.
+Build the `OpenEnroth_UnitTest` and `OpenEnroth_GameTest` CMake targets separately.
+For local regular C++ unit/game regression rounds, agents MUST follow
+[the required regression cadence](docs/testing.md#required-regression-cadence) and use `tools/test_policy.py`
+with a private plan and receipt. Run focused checks after 3–4 coherent steps. Full suites belong to the integration
+and final-candidate checkpoints described there. Do not invoke broad `Run_*` targets or regular test binaries directly
+to bypass the guard. Supply the applicable game-data roots to the guard. Test data is located in `test/Data/`.
 
-To run all game tests locally, set `OPENENROTH_MM7_PATH` environment variable to point to the location of the game assets, then build `Run_GameTest_Headless_Parallel` cmake target. Alternatively, you can build `OpenEnroth_GameTest`, and run it manually, passing the paths to both game assets and the test data via command line. Run `OpenEnroth_GameTest --help` for a list of options. Note that you can pass `--headless` to run tests in headless mode. Test data is located in `test/Data/`.
+Existing specialized capture/profile/campaign runners retain their admission and resource checks and follow the same
+cadence. The trace inspection and debugging examples below describe those workflows. They do not replace a required
+guarded regression round.
 
 If you need to look closely at the recorded trace, you can play it by running `OpenEnroth play --speed 0.5 <path-to-trace.json>`. Alternatively, if you already have a unit test that runs the recorded trace, you can run `OpenEnroth_GameTest --speed 0.5 --gtest_filter=<test-suite-name>.<test-name> --test-path <path-to-test-data-folder>`. Note that `--gtest_filter` needs that `=` and won't work if you try passing the test name after a space. 
 

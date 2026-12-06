@@ -8,7 +8,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | --- | --- | --- |
 | `ECv0.1.0` | MM7 | Published 2026-11-16 |
 | `ECv0.1.1` | MM7 patch | Published 2026-11-20 |
-| `ECv0.2.0` | MM6 | Planned, date undecided. MM6 work collects on `claude/mm6` until then. |
+| `ECv0.2.0` | MM6 alpha | Candidate preparation authorized 2026-12-05. Installed acceptance and tag pending. |
 | `ECv0.3.0` | MM8 | Planned after MM6 |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
@@ -61,6 +61,25 @@ loot preview and Fortune's Turn. It still reports `0.1.1` and the tag did not mo
 ahead of the tag. The installed Atlas also carries a Release MM6 helper from `claude/mm6` at `626f5f431` for owner
 playtests, which reports `ECv0.1.1-255-g626f5f431`.
 
+## ECv0.2.0 alpha candidate
+
+The 0.2 candidate packages the continuing MM6/MM7 runtime with an updated local Atlas. MM6 is an alpha,
+MM7 keeps its existing campaign and profile, and MM8 remains an opening-area playtest. This does not close
+MM6's remaining ordinary campaign acceptance or MM8's validation roadmap.
+
+The Atlas and MM6 helper report `0.2.0`. MM7 retains its `0.1.1` title version and its exact newer source record.
+The MM8 helper comes from the separately validated `codex/mm8` revision
+`821b393ee1146d9ff357e339c9adb27d0409de30`, including the save-preview repair. Its implementation is not merged
+into the MM6/MM7 runtime just to assemble this release. Each bundled helper retains its own build provenance.
+
+Installed code, game data, profiles and active rolling diagnostics must resolve to local storage. The development
+SSD holds caches, build artifacts, prior diagnostic archives and verified external save-protection snapshots.
+The owner-reported offline failure was reproduced as a recording-directory symlink into the unmounted development
+image. Repairing this link preserves the existing archive and gives active diagnostics a local directory.
+
+The candidate has three artwork cards: **Play MM6**, **Play MM7** and **Playtest MM8**. Original artwork is supplied
+from the owner's local game data during packaging and is never committed or distributed with source.
+
 ## Post-tag personal MM7 audit candidate
 
 The November 25 installed record is the fresh tracked-source Release `abc24bdafc65`, with source-owned media
@@ -104,9 +123,7 @@ check.
   release's install check should launch each playable title and do one save and reload.
 - **Screen Recording permission.** The Atlas is ad-hoc signed, so macOS may ask again for Screen Recording after each
   install before the playtest recorder's video works.
-- **MM6 helper version.** The `MM6` target sets no version of its own. It inherits the directory's
-  `MACOSX_BUNDLE_*_VERSION_STRING`, which is `PROJECT_VERSION`, the output of `git describe`. So the helper reports a
-  string like `ECv0.1.1-255-g626f5f431`. `ECv0.2.0` needs explicit version strings like the `MM7` target's.
+- **MM6 helper version.** The 0.2 candidate sets explicit `0.2.0` bundle versions for the MM6 helper.
 - **MM6 Release build path.** `tools/build_mm7_macos.py` builds only the MM7 helper. `ECv0.2.0` needs a documented
   Release build of the MM6 helper from a clean export of the tag.
 

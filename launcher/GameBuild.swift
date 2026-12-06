@@ -19,7 +19,7 @@ enum GameBuild: String {
     var displayName: String {
         switch self {
         case .mm6: return "MM6"
-        case .mm8: return "MM8 preview"
+        case .mm8: return "MM8 playtest"
         case .fork: return "MM7"
         case .upstream: return "upstream OpenEnroth"
         }
@@ -33,7 +33,7 @@ enum GameBuild: String {
         }
     }
 
-    var supportsRecording: Bool { self == .fork || self == .upstream }
+    var supportsRecording: Bool { self != .upstream }
 
     func bundledHelperExecutable(in app: URL) -> URL {
         app.appendingPathComponent("Contents/Helpers/\(helperName).app/Contents/MacOS/\(helperName)")
@@ -72,7 +72,7 @@ enum GameBuild: String {
     func arguments(dataPath: URL, profilePath: URL) -> [String] {
         switch self {
         case .mm6: return ["--game", "mm6", "--data-path", dataPath.path, "--user-path", profilePath.path]
-        case .mm8: return ["--game", "mm8", "--data-path", dataPath.path]
+        case .mm8: return ["--game", "mm8", "--data-path", dataPath.path, "--user-path", profilePath.path]
         case .fork: return ["--game", "mm7", "--data-path", dataPath.path, "--user-path", profilePath.path]
         case .upstream: return ["--data-path", dataPath.path, "--user-path", profilePath.path]
         }
@@ -98,12 +98,18 @@ enum GameBuild: String {
                      allArtifactsStorage: Bool, chestReroll: Bool, monsterLootReroll: Bool,
                      dragoonClass: Bool, mm6AllArtifacts: Bool = false,
                      mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
-                     minotaurCleric: Bool = false) -> [String: String] {
+                     minotaurCleric: Bool = false, mm8FortunesTurn: Bool = false) -> [String: String] {
         var environment = base
+        // Only the current opt-in launch may arm recording; never inherit a previous session.
+        environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
+        environment.removeValue(forKey: "ENROTH_MM8_CHEST_REROLL")
+        environment.removeValue(forKey: "ENROTH_MM8_MONSTER_LOOT_REROLL")
         if self == .mm8 {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
                 environment.removeValue(forKey: key)
             }
+            environment["ENROTH_MM8_CHEST_REROLL"] = mm8FortunesTurn ? "1" : "0"
+            environment["ENROTH_MM8_MONSTER_LOOT_REROLL"] = mm8FortunesTurn ? "1" : "0"
             return environment
         }
         for key in ["ENROTH_MM6_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_ICONS", "ENROTH_MINOTAUR_MM8_DATA"] {

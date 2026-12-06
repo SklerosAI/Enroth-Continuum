@@ -7,55 +7,28 @@ data path and user path. It does not package original Might & Magic data.
 ## Current behavior
 
 - MM7 launches, saves, exits, and reloads through The Atlas.
-- **Play upstream OpenEnroth**, next to Play MM7, launches the current upstream
-  OpenEnroth build on the same MM7 data, for playtesting upstream. It prefers an
-  optional bundled `Contents/Helpers/OpenEnroth.app`; otherwise it uses the separate
-  `/Applications/OpenEnroth.app` installation. Either route runs exactly
-  `--data-path <MM7 data> --user-path <profile>`, which is upstream's own CLI.
-  Upstream plays MM7 only and has no `--game` option. Its profile is
-  `Profiles/MM7-OpenEnroth`, created before launch because upstream requires an
-  existing folder, and never the fork's `MM7-Atlas`. Atlas removes
-  `OPENENROTH_MM7_PATH` from its environment and passes no fork mod, artifact,
-  storage or vendor settings, so upstream never falls back to `~/.openenroth` or another data
-  folder. Upstream writes its config, saves and `logs/openenroth_*.log` into
-  that profile and only reads the data folder, as its `GameStarter` source
-  shows. On its first start with an empty profile it copies any `saves` folder
-  from the data folder into the profile. Without the helper the button stays
-  visible but disabled, with a short explanation.
-- Two independent recording toggles apply to either Play button, and persist.
-  Choose an existing folder on this Mac or an external drive before launching.
-  **Record video** keeps a rolling display replay of the last two minutes.
-  **Record diagnostics** keeps game log ranges, stable save snapshots with a
-  checkpoint of changed saves every 10 minutes, the timeline, the build identity and
-  launch command, the exit status, macOS crash reports for the helper and light
-  CPU and memory samples. Diagnostics need no Screen Recording permission.
-  Atlas versions with a single recording switch carry its setting into both
-  toggles. With video on, press **Command-Shift-R** while the game runs
-  to keep the replay in a new clip folder. If the game crashes, quits on a
-  signal or exits with an error, Atlas tells the recorder and the replay is
-  kept as a clip automatically. After every exit, the latest two-minute replay
-  remains in the session's `video` folder; new chunks replace old ones while a
-  recording runs.
-  Diagnostics keep at most the newest 3 copies of each save per session and
-  copy a save at a checkpoint only when it changed. Each recording start keeps
-  the newest 20 sessions in the recording folder. Sessions with clips or crash
-  reports are never deleted. Atlas reports them, and recordings over 2 GiB in
-  all, when the game closes. Atlas warns when recording storage or system
-  memory runs low, and the recorder stops below 2 GB free. Recording stops when the game
-  exits, while normal gameplay and saves stay in its profile. Video needs macOS
-  Screen Recording permission for Enroth Continuum. Atlas is ad-hoc signed,
-  so macOS may ask again after each new install.
-  The hotkey uses the Carbon hot key API, which needs neither Accessibility
-  nor Input Monitoring permission. Atlas registers it only while a session
-  with video runs, and other apps do not receive Command-Shift-R meanwhile.
-  If an external drive is remounted or replaced, choose its folder again so
-  Atlas can verify the destination before the next recorded launch.
+- **Play MM6** and **Play MM7** are the released launcher actions. The obsolete upstream comparison button is removed.
+- **Record diagnostics** applies to the bundled MM6, MM7 and MM8 helpers and persists across launches.
+  Video is disabled. The recorder keeps normalized inputs, engine output requests, rendered GUI text,
+  sampled state, frame timing, logs, stdout/stderr and process diagnostics in two completed one-minute
+  blocks plus the current block. The window freezes on exit or crash. Previous sessions remain intact.
+  It uses no screen or microphone capture and does not create save snapshots or deterministic replay.
+  Failures or overflow mark the journal incomplete while gameplay continues.
+  See [Gameplay diagnostics](../docs/gameplay-diagnostics.md) for coverage, bounds and failure handling.
+  Active recordings default to local `Application Support/Enroth Continuum/Recordings/<title>`.
+  Keep this directory local for SSD-independent play. Archived sessions and development caches can stay on the SSD.
+  Choose an available recording folder before launching. If its drive is remounted or replaced, choose
+  its folder again so Atlas can verify the destination. External upstream engines do not support this journal.
 - **Play MM6** launches the bundled, title-locked MM6 helper only when its own
   MM6 data folder is ready. It uses `Profiles/MM6-Atlas`, never an MM7 profile,
-  and does not enable MM7 recording or private-mod settings. It is a playtest
-  candidate: use it to exercise MM6 and report problems; it is not a claim that
-  every campaign path has received a visible owner playthrough. MM8 remains a
-  data-detection card until it has its own runnable helper.
+  and does not enable MM7 private-mod settings. Shared diagnostic recording applies. The 0.2 release marks it as an alpha: use it to exercise MM6 and report problems; it does not claim that
+  every campaign path has received a visible owner playthrough.
+- **Playtest MM8** launches the bundled, title-locked MM8 helper when its own data folder is ready.
+  Atlas creates `Profiles/MM8-Atlas` and passes it explicitly with `--user-path`; the helper initializes
+  its native title marker and keeps configuration, logs and `.mm8` saves there. It opens the normal menu:
+  start New Game or continue your own saved game. Atlas supplies no starting save or custom quest route.
+  This opening-area playtest does not claim complete campaign coverage. MM7 recording and private-mod
+  settings do not apply, and the Vault continues to list MM7 saves only.
 - The Vault lists MM7 saves and creates local backup copies.
 - The Atelier provides private portrait moods for four party positions,
   one MM7 armor template AC override, an optional fresh-vendor-stock-on-entry
@@ -175,6 +148,14 @@ from the editable `AtlasIcon.svg`. Packaging does not require Homebrew or SVG
 conversion tools. If the icon art changes, regenerate and review the tracked
 ICNS before committing the artwork.
 
+For an owner-local MM8 helper, `--mm8-icon-source /path/to/MM8-Rel.exe` packages the original executable's dragon-head
+icon. It defaults to `OPENENROTH_MM8_PATH/MM8-Rel.exe` when that data directory is supplied. The native 64x64 pixels
+and transparency mask are preserved in a 64px ICNS entry, without resizing or external image dependencies. The GOG
+cover-art ICO is a different image and is not selected. Only the staged `MM8.app` icon changes, before its existing
+signing step. Atlas, MM7 and the MM6 icon path retain their own artwork. Without an owned source, public builders keep
+the helper's existing icon. Generated artwork and the private `MM8-ICON-SOURCE.json` provenance stay in the staged
+bundle, outside Git. Tests use synthetic resources: `python3 -m unittest discover -s launcher/tests -p 'test_*native_icon.py'`.
+
 When staging an MM7 helper linked to the repository-owned media libraries,
 pass `--mm7-deps-build-root` with the output directory from
 [`build_mm7_macos_dependencies.py`](../tools/build_mm7_macos_dependencies.py).
@@ -208,3 +189,7 @@ not deleted by this app-bundle policy unless separately scoped for cleanup.
 
 The source of OpenEnroth and its contributor history remain part of this
 fork. See [../CREDITS.md](../CREDITS.md) and [../docs/upstream.md](../docs/upstream.md).
+
+Original campaign artwork may be supplied locally with `--campaign-artwork-dir`, containing `mm6.png`, `mm7.png`
+and `mm8.png`. The assembler copies these owner-provided images into the signed app. The images stay outside Git.
+Use `ENROTH_SWIFT_MODULE_CACHE_PATH` to keep compiler caches on the development SSD.

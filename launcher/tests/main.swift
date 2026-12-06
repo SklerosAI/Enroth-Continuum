@@ -27,7 +27,7 @@ try "EnrothContinuum-MM7-visible-gate-v1\n".write(to: marker, atomically: true, 
 try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: profilePath.path)
 precondition(MM7ProfilePath.resolve(environment: [key: profilePath.path], supportPath: supportPath) == nil)
 
-// The upstream button stays disabled until its helper is bundled, and never shares the fork's profile.
+// Legacy upstream helper resolution remains isolated, even though the release page omits its comparison button.
 let stubApp = fileManager.temporaryDirectory.resolvingSymlinksInPath()
     .appendingPathComponent("atlas-build-test-\(UUID().uuidString).app", isDirectory: true)
 defer { try? fileManager.removeItem(at: stubApp) }
@@ -196,13 +196,16 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(clean["ENROTH_MM6_ARCOMAGE_MM7_DATA"] == nil)
 }
 
-// MM8 is a separate RAM-only session preview, never an MM7 profile or recording target.
+// MM8 uses its own persistent profile and ordinary menu, with title-isolated recording.
 precondition(GameBuild.mm8.rawValue == "mm8")
 precondition(GameBuild.mm8.helperName == "MM8")
 precondition(GameBuild.mm8.displayName.lowercased().contains("mm8"))
-precondition(GameBuild.mm8.displayName.lowercased().contains("preview"))
+precondition(GameBuild.mm8.displayName.lowercased().contains("playtest"))
 precondition(GameBuild.mm8.dataTitle == "mm8")
-precondition(!GameBuild.mm8.supportsRecording)
+precondition(GameBuild.mm8.supportsRecording)
+precondition(GameBuild.mm6.supportsRecording)
+precondition(GameBuild.fork.supportsRecording)
+precondition(!GameBuild.upstream.supportsRecording)
 let mm8Profile = supportPath.appendingPathComponent("Profiles/MM8-Atlas", isDirectory: true)
 for profileOverride in [[:], [key: profilePath.path], [key: "relative/invalid-mm7-profile"]] {
     precondition(GameBuild.mm8.profilePath(environment: profileOverride, supportPath: supportPath) == mm8Profile)
@@ -213,9 +216,12 @@ for other in [GameBuild.mm6, .fork, .upstream] {
 }
 let mm8Data = URL(fileURLWithPath: "/data/MM8", isDirectory: true)
 let mm8Arguments = GameBuild.mm8.arguments(dataPath: mm8Data, profilePath: mm8Profile)
-precondition(mm8Arguments == ["--game", "mm8", "--data-path", "/data/MM8"])
-precondition(!mm8Arguments.contains("--user-path"))
-precondition(!mm8Arguments.contains(mm8Profile.path))
+precondition(mm8Arguments == ["--game", "mm8", "--data-path", "/data/MM8", "--user-path", mm8Profile.path])
+// Paths containing spaces stay single argv values. No fixture, save slot or alternate start is passed.
+let spacedMM8Data = URL(fileURLWithPath: "/private/Game Data/MM8", isDirectory: true)
+let spacedMM8Profile = URL(fileURLWithPath: "/private/Application Support/Profiles/MM8-Atlas", isDirectory: true)
+precondition(GameBuild.mm8.arguments(dataPath: spacedMM8Data, profilePath: spacedMM8Profile)
+             == ["--game", "mm8", "--data-path", spacedMM8Data.path, "--user-path", spacedMM8Profile.path])
 
 let mm8Executable = GameBuild.mm8.helperExecutable(in: stubApp, externalUpstreamApp: externalUpstream)
 precondition(mm8Executable.path.hasSuffix("Contents/Helpers/MM8.app/Contents/MacOS/MM8"))
@@ -230,7 +236,7 @@ precondition(GameBuild.mm8.isAvailable(in: stubApp))
 let mm8ForeignFlags = mm6FlagBase.merging(minotaurBase) { $1 }.merging([
     "ENROTH_MM6_FUTURE_MOD": "1", "ENROTH_MM7_FUTURE_MOD": "1",
     "ENROTH_MINOTAUR_FUTURE_ART": "/stale/art", "ENROTH_MM8_UNRELATED": "preserve",
-    "LANG": "en_US.UTF-8"
+    "LANG": "en_US.UTF-8", "ENROTH_MM8_CHEST_REROLL": "stale", "ENROTH_MM8_MONSTER_LOOT_REROLL": "stale"
 ]) { $1 }
 for enabled in [false, true] {
     let clean = GameBuild.mm8.environment(base: mm8ForeignFlags, modRoot: enabled ? mods : nil,
@@ -238,12 +244,48 @@ for enabled in [false, true] {
                                          chestReroll: enabled, monsterLootReroll: enabled,
                                          dragoonClass: enabled, mm6AllArtifacts: enabled,
                                          mm6ChestReroll: enabled, mm6MonsterLootReroll: enabled,
-                                         minotaurCleric: enabled)
+                                         minotaurCleric: enabled, mm8FortunesTurn: enabled)
     precondition(clean.keys.allSatisfy {
         !$0.hasPrefix("ENROTH_MM6_") && !$0.hasPrefix("ENROTH_MM7_") && !$0.hasPrefix("ENROTH_MINOTAUR_")
     })
     precondition(clean["HOME"] == "/home")
     precondition(clean["LANG"] == "en_US.UTF-8")
     precondition(clean["ENROTH_MM8_UNRELATED"] == "preserve")
+    precondition(clean["ENROTH_MM8_CHEST_REROLL"] == (enabled ? "1" : "0"))
+    precondition(clean["ENROTH_MM8_MONSTER_LOOT_REROLL"] == (enabled ? "1" : "0"))
 }
-print("MM8 preview helper, RAM-only arguments, recording and environment isolation checks passed")
+print("MM8 playtest helper, persistent profile arguments, recording and environment isolation checks passed")
+
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let sibling = build.environment(base: mm8ForeignFlags, modRoot: nil, vendorRefresh: false,
+                                    allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+                                    dragoonClass: false, mm8FortunesTurn: true)
+    precondition(sibling["ENROTH_MM8_CHEST_REROLL"] == nil)
+    precondition(sibling["ENROTH_MM8_MONSTER_LOOT_REROLL"] == nil)
+}
+
+// Opt-in policy retains legacy diagnostics while video is never used to arm the recorder.
+precondition(!DiagnosticRecording.isEnabled([:]))
+precondition(!DiagnosticRecording.isEnabled(["recording.mm7.video": true]))
+precondition(DiagnosticRecording.isEnabled(["recording.mm7.diagnostics": true]))
+precondition(!DiagnosticRecording.isEnabled(["recording.diagnostics.enabled": false, "recording.mm7.diagnostics": true]))
+precondition(DiagnosticRecording.isEnabled(["recording.diagnostics.enabled": true]))
+for build in [GameBuild.mm6, .fork, .mm8] {
+    let directory = DiagnosticRecording.baseDirectory(for: build, support: supportPath, preferences: [:])
+    precondition(directory == supportPath.appendingPathComponent("Recordings/" + build.dataTitle.uppercased(), isDirectory: true))
+    let custom = DiagnosticRecording.baseDirectory(for: build, support: supportPath,
+        preferences: ["recording.\(build.dataTitle).path": "/chosen folder/" + build.dataTitle])
+    precondition(custom.path == "/chosen folder/" + build.dataTitle)
+    let environment = build.environment(base: ["ENROTH_RECORDING_PATH": "/stale-session"], modRoot: nil,
+        vendorRefresh: false, allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
+    precondition(environment["ENROTH_RECORDING_PATH"] == nil)
+    let argv = DiagnosticRecording.arguments(script: URL(fileURLWithPath: "/app path/recorder.py"),
+        session: URL(fileURLWithPath: "/recording path/session"), build: build,
+        profile: URL(fileURLWithPath: "/profile path/" + build.dataTitle), app: URL(fileURLWithPath: "/app path/App.app"),
+        helper: URL(fileURLWithPath: "/app path/" + build.helperName), volumeID: "123", gameArguments: ["--game", build.dataTitle])
+    precondition(argv.suffix(3) == ["--", "--game", build.dataTitle])
+    precondition(!argv.contains("--video"))
+    precondition(argv[argv.firstIndex(of: "--session")! + 1] == "/recording path/session")
+}
+precondition(DiagnosticRecording.marker == Data("Enroth Continuum rolling diagnostics v1\n".utf8))
+print("Cross-title diagnostic opt-in, spaced argv and stale-session isolation checks passed")

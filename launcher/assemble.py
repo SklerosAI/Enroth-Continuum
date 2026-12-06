@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 from mm6_native_icon import default_icon_source, install_staged_mm6_icon, read_native_icon
+from mm8_native_icon import default_icon_source as default_mm8_icon_source, install_staged_mm8_icon, read_native_icon as read_mm8_native_icon
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -136,16 +137,51 @@ def verify_mm7_dependency_notices(build_root: Path) -> Path:
     return notices_root
 
 
+def campaign_artwork_sources(directory: Path | None) -> dict[str, Path]:
+    """Read only fixed owner-local artwork files; proprietary art never enters source."""
+    if directory is None:
+        return {}
+    directory = directory.expanduser().resolve(strict=True)
+    if not directory.is_dir():
+        raise ValueError("Campaign artwork source must be a directory")
+    result = {}
+    for title in ("mm6", "mm7", "mm8"):
+        source = directory / f"{title}.png"
+        if source.is_symlink() or not source.is_file():
+            raise ValueError(f"Campaign artwork is missing or linked: {title}.png")
+        if source.stat().st_size > 20 * 1024 * 1024:
+            raise ValueError(f"Campaign artwork is too large: {title}.png")
+        with source.open("rb") as stream:
+            header = stream.read(24)
+        if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+            raise ValueError(f"Campaign artwork must be PNG: {title}.png")
+        width = int.from_bytes(header[16:20], "big")
+        height = int.from_bytes(header[20:24], "big")
+        if not 1 <= width <= 8192 or not 1 <= height <= 8192:
+            raise ValueError(f"Campaign artwork has unsupported dimensions: {title}.png")
+        result[title] = source
+    return result
+
+
 def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path | None = None,
              build_infos: dict[str, Path] | None = None, reuse_from: Path | None = None,
-             mm6_icon_source: Path | None = None) -> None:
+             mm6_icon_source: Path | None = None, mm8_icon_source: Path | None = None,
+             campaign_artwork_dir: Path | None = None) -> None:
+    artwork = campaign_artwork_sources(campaign_artwork_dir)
     if mm6_icon_source is not None and "MM6" not in helpers:
         raise ValueError("--mm6-icon-source requires an MM6 helper")
+    if mm8_icon_source is not None and "MM8" not in helpers:
+        raise ValueError("--mm8-icon-source requires an MM8 helper")
     native_mm6_icon = None
     if "MM6" in helpers:
         icon_source = mm6_icon_source if mm6_icon_source is not None else default_icon_source()
         if icon_source is not None:
             native_mm6_icon = read_native_icon(icon_source.expanduser().resolve(strict=True))
+    native_mm8_icon = None
+    if "MM8" in helpers:
+        icon_source = mm8_icon_source if mm8_icon_source is not None else default_mm8_icon_source()
+        if icon_source is not None:
+            native_mm8_icon = read_mm8_native_icon(icon_source.expanduser().resolve(strict=True))
     sdk = Path(run("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path").stdout.strip())
     swiftc = Path(run("/usr/bin/xcrun", "--find", "swiftc").stdout.strip())
     if not sdk.is_dir() or not swiftc.is_file():
@@ -169,17 +205,20 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
         for folder in ("MacOS", "Resources/Atlas", "Resources/Notices", "Resources/Helpers", "Helpers"):
             (contents / folder).mkdir(parents=True)
 
-        cache = Path.home() / "Library/Caches/EnrothContinuum/SwiftModules"
+        cache = Path(os.environ.get("ENROTH_SWIFT_MODULE_CACHE_PATH",
+                                    str(Path.home() / "Library/Caches/EnrothContinuum/SwiftModules"))).expanduser()
         cache.mkdir(parents=True, exist_ok=True)
         run(swiftc, "-O", "-sdk", sdk, "-module-cache-path", cache,
-            "-framework", "AppKit", "-framework", "WebKit", "-framework", "Carbon",
-            ROOT / "launcher/AtlasApp.swift", ROOT / "launcher/MM7ProfilePath.swift",
+            "-framework", "AppKit", "-framework", "WebKit",
+            ROOT / "launcher/AtlasApp.swift", ROOT / "launcher/MM7ProfilePath.swift", ROOT / "launcher/DiagnosticRecording.swift",
             ROOT / "launcher/GameBuild.swift", ROOT / "launcher/AtlasLifecyclePolicy.swift",
             "-o", contents / "MacOS/EnrothContinuum")
         shutil.copy2(ROOT / "launcher/Info.plist", contents / "Info.plist")
         shutil.copy2(ROOT / "launcher/Atlas/index.html", contents / "Resources/Atlas/index.html")
+        for title, source in artwork.items():
+            shutil.copy2(source, contents / "Resources/Atlas" / f"{title}.png")
         shutil.copy2(ROOT / "launcher/Atlas/dragoon-class-icon.png", contents / "Resources/Atlas/dragoon-class-icon.png")
-        shutil.copy2(ROOT / "tools/mm7_playtest_capture.sh", contents / "Resources/Atlas/mm7_playtest_capture.sh")
+        shutil.copy2(ROOT / "tools/engine_diagnostic_recording.py", contents / "Resources/Atlas/engine_diagnostic_recording.py")
         for source, name in ((ROOT / "LICENSE", "LICENSE"), (ROOT / "CREDITS.md", "CREDITS.md"),
                              (ROOT / "docs/upstream.md", "UPSTREAM.md")):
             shutil.copy2(source, contents / "Resources/Notices" / name)
@@ -197,6 +236,11 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
                 icon_bytes, icon_provenance = native_mm6_icon
                 install_staged_mm6_icon(destination, icon_bytes, icon_provenance)
                 (contents / "Resources/Helpers/MM6-ICON-SOURCE.json").write_text(
+                    json.dumps(icon_provenance, indent=2) + "\n")
+            if title == "MM8" and native_mm8_icon is not None:
+                icon_bytes, icon_provenance = native_mm8_icon
+                install_staged_mm8_icon(destination, icon_bytes, icon_provenance)
+                (contents / "Resources/Helpers/MM8-ICON-SOURCE.json").write_text(
                     json.dumps(icon_provenance, indent=2) + "\n")
             run("codesign", "--force", "--sign", "-", destination)
             run("codesign", "--verify", "--strict", destination)
@@ -217,11 +261,15 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--campaign-artwork-dir", type=Path,
+                        help="Private local directory containing original mm6.png, mm7.png and mm8.png campaign art")
     parser.add_argument("--mm7-app", type=Path, help="Verified, title-locked MM7.app")
     parser.add_argument("--mm6-app", type=Path, help="Verified MM6.app, only after its play gate")
     parser.add_argument("--mm6-icon-source", type=Path,
                         help="Owner's MM6 GOG ICO; defaults to OPENENROTH_MM6_PATH/goggame-1207661253.ico when available")
     parser.add_argument("--mm8-app", type=Path, help="Verified MM8.app, only after its play gate")
+    parser.add_argument("--mm8-icon-source", type=Path,
+                        help="Owner's MM8-Rel.exe original icon; defaults to OPENENROTH_MM8_PATH/MM8-Rel.exe when available")
     parser.add_argument("--openenroth-app", type=Path,
                         help="Optional upstream OpenEnroth.app for playtesting; its sibling BUILD-INFO.txt is kept")
     parser.add_argument("--mm7-deps-build-root", type=Path,
@@ -252,7 +300,7 @@ def main() -> None:
         raise ValueError("A title-locked MM7.app is required; pass --mm7-app or --reuse-from")
     assemble(options.output.resolve(), helpers,
              options.mm7_deps_build_root.expanduser().resolve() if options.mm7_deps_build_root else None,
-             build_infos, options.reuse_from, options.mm6_icon_source)
+             build_infos, options.reuse_from, options.mm6_icon_source, options.mm8_icon_source, options.campaign_artwork_dir)
 
 
 if __name__ == "__main__":

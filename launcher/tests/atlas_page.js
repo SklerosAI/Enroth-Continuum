@@ -19,10 +19,11 @@ function element(id) {
     click() { this.listeners.click?.({currentTarget: this, preventDefault() {}}); },
   };
 }
+const declaredIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
 const elements = {};
 const sent = [];
 const document = {
-  getElementById(id) { return elements[id] ??= element(id); },
+  getElementById(id) { return declaredIds.has(id) ? (elements[id] ??= element(id)) : null; },
   createElement() { return element(''); },
   querySelectorAll() { return []; },
 };
@@ -42,19 +43,16 @@ function state(overrides) {
     armor: {saved: false}, ...overrides,
   };
 }
-const upstream = document.getElementById('play-openenroth');
-const note = document.getElementById('openenroth-note');
 const mm6 = document.getElementById('play-mm6');
 
-// The upstream button is disabled with an explanation, not hidden, before any state arrives.
-assert.strictEqual(upstream.disabled, true);
-assert.strictEqual(upstream.hidden, false);
-
-// A missing upstream helper keeps the button disabled and says why.
+// Official campaign cards expose only the three title-owned launch actions.
+assert.strictEqual(document.getElementById('play-openenroth'), null);
+assert.strictEqual(document.getElementById('openenroth-note'), null);
+for (const title of ['mm6', 'mm7', 'mm8']) {
+  assert(html.includes(`src="${title}.png"`), `${title} has local campaign artwork`);
+}
+assert.match(html, /MM6 alpha/);
 window.Atlas.receive(state({}));
-assert.strictEqual(upstream.disabled, true);
-assert.strictEqual(upstream.hidden, false);
-assert.match(note.textContent, /install OpenEnroth\.app in Applications/);
 assert.strictEqual(document.getElementById('play-mm7').disabled, false);
 assert.strictEqual(mm6.disabled, true);
 
@@ -64,30 +62,22 @@ assert.strictEqual(mm6.disabled, false);
 mm6.click();
 assert.strictEqual(sent.at(-1), 'play-mm6');
 
-// With the helper present the button is enabled and sends its own action.
-window.Atlas.receive(state({upstreamAvailable: true}));
-assert.strictEqual(upstream.disabled, false);
-assert.doesNotMatch(note.textContent, /Unavailable/);
-upstream.click();
+// MM7 retains its own launch action and every title is busy while a helper runs.
 document.getElementById('play-mm7').click();
-assert.deepStrictEqual(sent.slice(-2), ['play-openenroth', 'play-mm7']);
-
-// Either running build disables both play buttons and the recording toggles.
-window.Atlas.receive(state({upstreamAvailable: true, running: true, runningBuild: 'openenroth'}));
-assert.strictEqual(upstream.disabled, true);
-assert.strictEqual(upstream.textContent, 'OpenEnroth is running');
+assert.strictEqual(sent.at(-1), 'play-mm7');
+window.Atlas.receive(state({running: true, runningBuild: 'mm7'}));
 assert.strictEqual(document.getElementById('play-mm7').disabled, true);
 assert.strictEqual(mm6.disabled, true);
-assert.strictEqual(document.getElementById('record-video-toggle').disabled, true);
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);
 
-// The two recording toggles are independent.
+// Diagnostics are the sole recording control. Unknown DOM ids must return null, as in WebKit.
 window.Atlas.receive(state({recordVideo: false, recordDiagnostics: true}));
-assert.strictEqual(document.getElementById('record-video-toggle').textContent, 'Turn on');
 assert.strictEqual(document.getElementById('record-diagnostics-toggle').textContent, 'Turn off');
-document.getElementById('record-video-toggle').click();
 document.getElementById('record-diagnostics-toggle').click();
-assert.deepStrictEqual(sent.slice(-2), ['record-video-on', 'record-diagnostics-off']);
+assert.strictEqual(sent.at(-1), 'record-diagnostics-off');
+assert.ok(!html.includes('id="record-video-toggle"'));
+assert.ok(html.includes('MM6, MM7 and MM8'));
+assert.ok(html.includes('Video recording is off.'));
 
 // The MM7 artifact/storage preference is saved independently, but applies only with Private mods.
 window.Atlas.receive(state({modsEnabled: false, allArtifactsStorage: true}));
@@ -191,9 +181,9 @@ document.getElementById('dragoon-class-toggle').click();
 assert.strictEqual(sent.at(-1), 'dragoon-class-on');
 console.log('Atlas page checks passed');
 
-// MM8 remains visible as a bounded session preview and requires its own helper and data.
-assert(html.includes('id="play-mm8"'), 'MM8 has a distinct preview button');
-assert(html.includes('id="mm8-note"'), 'MM8 has a visible preview limitation note');
+// MM8 remains visible as a bounded opening-area playtest and requires its own helper and data.
+assert(html.includes('id="play-mm8"'), 'MM8 has a distinct playtest button');
+assert(html.includes('id="mm8-note"'), 'MM8 has a visible playtest limitation note');
 const mm8 = document.getElementById('play-mm8');
 const mm8Note = document.getElementById('mm8-note');
 for (const [available, dataReady] of [[false, false], [false, true], [true, false]]) {
@@ -205,28 +195,30 @@ window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}}));
 assert.strictEqual(mm8.disabled, false);
 assert.strictEqual(mm8.hidden, false);
 assert.strictEqual(mm8Note.hidden, false);
-assert.match(mm8Note.textContent, /Saving and loading are unavailable/);
+assert.strictEqual(mm8.textContent, 'Playtest MM8');
+assert.match(mm8Note.textContent, /full campaign remains under validation/);
+assert.doesNotMatch(html, /Saving and loading are unavailable|no saving or loading|session-only until MM8 supports saving/);
+assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
 mm8.click();
 assert.strictEqual(sent.at(-1), 'play-mm8');
 
-// A running preview is busy like the other titles; it never appears as upstream OpenEnroth.
+// A running playtest is busy like the other titles; it never appears as upstream OpenEnroth.
 for (const runningBuild of ['mm6', 'mm7', 'mm8', 'openenroth']) {
   window.Atlas.receive(state({mm6Available: true, mm8Available: true, upstreamAvailable: true,
     data: {...titles, mm6: true, mm8: true}, running: true, runningBuild}));
-  for (const id of ['play-mm6', 'play-mm7', 'play-mm8', 'play-openenroth']) {
+  for (const id of ['play-mm6', 'play-mm7', 'play-mm8']) {
     assert.strictEqual(document.getElementById(id).disabled, true, `${id} during ${runningBuild}`);
   }
-  assert.strictEqual(document.getElementById('record-video-toggle').disabled, true);
   assert.strictEqual(document.getElementById('record-diagnostics-toggle').disabled, true);
   if (runningBuild === 'mm8') {
     assert.match(mm8.textContent, /MM8/);
     assert.doesNotMatch(document.getElementById('play-mm7').textContent, /OpenEnroth is running/);
-    assert.match(mm8Note.textContent, /Saving and loading are unavailable/);
+    assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
   }
 }
 window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}, recordingFinalizing: true}));
 assert.strictEqual(mm8.disabled, true);
 window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}, recordVideo: true, recordDiagnostics: true}));
 assert.strictEqual(mm8.disabled, false);
-assert.match(mm8Note.textContent, /Saving and loading are unavailable/);
-console.log('MM8 preview availability, persistence warning and busy-state checks passed');
+assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
+console.log('MM8 playtest availability, persistent-profile notice and busy-state checks passed');

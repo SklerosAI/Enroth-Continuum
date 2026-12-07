@@ -1,6 +1,36 @@
 # MM8 status
 
 MM8's continuing source, installed opening-area playtest, accepted contracts and remaining development gates.
+MM8's runtime boundary, verified local data readiness and the first vanilla acceptance gate.
+
+## Current installed wrapper
+
+MM8 feature development remains paused. The installed MM8 helper retains source `821b393ee` and is byte-identical
+through the current owner-repair replacement. Atlas and the MM6/MM7 helpers now come from `ca9c4464a`.
+The published `ECv0.2.0` tag remains at `7859346b0`.
+
+MM6 and MM7 gain default-enabled horseshoe choices. [MM8 support](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice)
+is planned only. Mechanical replacement and duplicate-app cleanup pass, with original protected payloads unchanged.
+Native checks of this replacement await desktop unlock. See [releases](releases.md#december-6-post-tag-owner-repairs).
+
+The remaining sections are earlier source-boundary records. Current MM8 runtime and validation details live on the
+continuing `codex/mm8` branch and do not authorize further feature development.
+
+## Arcomage source adapter
+
+Internal headless tests use the inherited minigame with MM8's native conditions, first-tavern deck access and all
+11 venue results. The original Tonk Blueswan hand-in and Ravenshore reward chest retain their rewards; the Warlord's
+Ring is appended with full-chest retry and session claim protection. The compatible three-ring projection checks
+native skills, combat effects and tooltip caps. See [the collection](arcomage-three-rings.md).
+
+MM8's championship also exposes an eleven-inn progress list at the barkeep and in the quest book. The quest book
+uses MM8's native parchment, page tabs and localized close button. Reminders follow the native quest and venue
+ledger and disappear after Tonk's hand-in. Focused input and hidden captures cover both journal pages, the page
+controls, the barkeep list and map changes. This source follow-up is not installed and adds no persistence owner
+or campaign admission.
+
+This adapter adds no save encoder. Championship/claim state remains RAM-only in the session preview;
+durable reward uniqueness and a playable campaign are not established by these tests.
 
 ## Current state
 

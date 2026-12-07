@@ -11,6 +11,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   priorities and ownership.
 - [Remaining trilogy work](remaining-work-plan.md): research-informed title slices, early playtests, acceptance
   criteria and current execution boundaries.
+- [Remaining trilogy work](remaining-work-plan.md): research-informed MM6/MM7/MM8 priorities, playable slices,
+  acceptance criteria, early playtests and the explicit development pause.
 
 ## Status
 

@@ -813,3 +813,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   MM6/MM7 horseshoe choices. Automated, hidden visual and fresh-process Arena checks pass. Native checks await unlock.
 - 2026-12-06: Closed native acceptance for owner repairs with offline three-title Atlas launches and MM6/MM7
   horseshoe rewards, quicksave and fresh-process reload. Original saves are preserved. Development is paused for play.
+- 2026-12-07: Refined the remaining MM6/MM7/MM8 plan from public development and game-validation research,
+  with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.

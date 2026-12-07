@@ -5,6 +5,9 @@ the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
+The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) owns the proposed next slices.
+The 2026-12-07 update is planning only. Development remains paused while the owner plays.
+
 MM6 is installed from post-tag owner-repair source `ca9c4464a`. The published `ECv0.2.0` alpha tag remains at
 `7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
 with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.

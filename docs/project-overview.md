@@ -50,6 +50,8 @@ source on `codex/mm8` completes the December 12–13 100-outcome milestone and f
 source contracts while complete campaign and final installed acceptance remain open. Other title backlog work is
 unchanged by that milestone. See [MM8 status](mm8-status.md) for its exact scope.
 
+work proceeds in its own title branch when authorized. Development is currently paused.
+
 The current installed Atlas offers three title buttons. The former upstream comparison button is removed.
 
 Rules for claims about a title:
@@ -73,6 +75,8 @@ The December 6 MM6 repair round and MM6/MM7 horseshoe delivery have bounded inst
 The December 7 planning boundary is superseded by the completed December 12–13 MM8 source milestone.
 The [remaining-work plan](remaining-work-plan.md) proposes feedback-first MM6 acceptance, MM7 maintenance and the
 remaining MM8 reward/regional/campaign work under the December 12 MM8 resume instruction. It preserves completed foundations.
+On December 7 the owner authorizes research and plan refinement only. **Development remains paused.**
+remaining MM8 reward/regional/campaign work after a later resume instruction. It preserves completed foundations.
 No next title, implementation batch or installation is automatically started by this ordering.
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).

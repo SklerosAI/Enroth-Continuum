@@ -8,6 +8,8 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 The [remaining-work plan](remaining-work-plan.md) orders research, player feedback and acceptance after authorization.
 The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
 scope and the remaining campaign, compatibility and delivery gates.
+The [remaining-work plan](remaining-work-plan.md) orders these questions without treating every uncertainty as a
+confirmed defect. The 2026-12-07 revision is planning only and leaves development paused.
 
 ## MM6: high priority
 
@@ -256,6 +258,25 @@ mandatory headless acceptance gates.
 
 ## Platform and release
 
+- **Complete campaign acceptance.** The installed `821b393ee` helper supports opening creation, recruitment,
+  combat and durable port-produced saves with bounded native acceptance. It is not the former RAM-only preview.
+  Full campaign, authored alternatives and ordinary long-play acceptance remain open. See [MM8 status](mm8-status.md).
+- **Remaining native contracts.** Held travel-spell behavior, map-note writeback, guild/deadline branches and
+  exact Hour of Power behavior retain their named evidence boundaries on the continuing MM8 branch.
+  Native periodic timer ownership already exists. S24 setup-rounding precision is a narrower open oracle question.
+- **Required mods and compatibility.** Remaining Fortune provider/paid-service continuation is the next bounded
+  mod slice. Full artifact/storage, vendor, class/override and horseshoe delivery remain in the MM8 plan.
+  Original-save continuation needs its lawful corpus and supported-state policy, independently of port-save journeys.
+- **Presentation and evidence.** The first opening playtest and native UI repairs are complete bounded milestones.
+  Extend the distinct-surface review and authored regional journeys, rather than rebuilding recruitment, notes,
+  language readers or save foundations solely because an older page calls them missing.
+- **Implementation sequence.** [MM8-R1 through R6](remaining-work-plan.md#mm8-remaining-order) summarizes the order.
+  The detailed validation plan and fixed requirement IDs on `codex/mm8` retain their own acceptance predicates.
+
+
+- **Diagnostics versus replay.** The passive rolling recorder is installed for all three titles with video disabled.
+  It needs no Screen Recording or microphone permission. Full deterministic replay remains a separate capability.
+  See [gameplay diagnostics](gameplay-diagnostics.md).
 - **Lint scope.** Clang-tidy 22 is now available in an isolated local environment. The repository configuration and
   all nine changed MM7 panel translation units pass single-job analysis. A full-repository `check_tidy` run is not
   claimed.

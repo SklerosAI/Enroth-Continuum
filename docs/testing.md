@@ -17,6 +17,8 @@ How to write a test is not repeated here:
 
 This policy applies to Codex, Claude, subagents and local regression runners. Choose tests from the changed runtime
 paths, including indirect shared callers, rather than from the branch name or the title of the feature.
+The [remaining-work plan](remaining-work-plan.md) applies this cadence to future slices and early playtests.
+Its planning revision authorizes no test execution and does not change the guard's required checks.
 
 | Change or boundary | Required checks |
 | --- | --- |

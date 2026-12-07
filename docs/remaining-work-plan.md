@@ -11,6 +11,13 @@ Mac delivery remain separate. The installed app and owner saves are unchanged by
 The installed MM8 helper retains `821b393ee`. The separately verified installed MM6/MM7 helpers use `747a70b70`.
 Their current status and installed acceptance live on their continuing title branches. The published `ECv0.2.0`
 tag is unchanged. Planning creates no new execution evidence and closes no checklist rows.
+**DEVELOPMENT_PAUSE = ARMED.** The owner authorizes online research and planning only on 2026-12-07.
+This revision authorizes no implementation, test execution, builds, installations or game launches.
+All execution below is conditional on a later owner instruction to resume the relevant work.
+
+The installed Atlas and MM6/MM7 helpers retain `ca9c4464a`. The MM8 helper retains `821b393ee`.
+The December 6 owner-repair installation passes bounded native acceptance. The published `ECv0.2.0` tag is unchanged.
+The title status pages own those results. Planning neither creates new execution evidence nor closes checklist rows.
 
 MM7 remains the stable playable title. MM6 is an alpha with broader ordinary campaign acceptance open.
 MM8 supports an opening-area playtest and durable port-produced saves, with complete campaign, compatibility and
@@ -48,6 +55,8 @@ the next ordinary session. Native precision questions without a symptom receive 
 Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenance and remaining audit acceptance,
 and MM8 feature work in its existing dependency order. The completed 100-outcome source milestone is recorded
 on the status page. Remaining campaign and delivery work keeps the order below.
+and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
+The present planning task starts no execution and does not interrupt current owner play.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -134,6 +143,9 @@ R3 reuses the existing opening and regional service journeys. Native periodic ti
 exist, and GF-S24 settles their calendar setup rounding. Resolve only the unsupported
 state or timer boundary consumed by the chosen route before extending it. Preserve accepted Lloyd/Town Portal,
 map-note, guild/service and Hour of Power contracts while resolving their remaining domains. Include an authored indoor-item
+exist. Exact S24 floating-point setup rounding remains a narrower reference question. Resolve only the unsupported
+state or timer boundary consumed by the chosen route before extending it. Keep held Lloyd/Town Portal, map-note
+writeback, guild/deadline and Hour of Power questions attached to their own contracts. Include an authored indoor-item
 placement witness when the selected dungeon consumes that disputed path. Do not assume its native intent from a
 shared no-floor deletion branch. Malformed-format and inactive-zero compatibility policies retain separate reviews.
 
@@ -248,6 +260,7 @@ Record a deferred check with its trigger and stop when the selected milestone is
 installations proceed within a resumed task's authorized scope without repeated confirmation. New feature scope or
 release publication follows the owner's instruction. The named 100-outcome source milestone and its final
 regression are complete. Further campaign and installed-delivery milestones keep their separate acceptance gates.
+release publication follows the owner's instruction. This planning task ends here and leaves development paused.
 
 ## Source
 

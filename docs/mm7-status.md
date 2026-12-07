@@ -647,6 +647,18 @@ Details are in [Mods and Atlas](mods-and-atlas.md) and [Dragoon](mm7-dragoon.md)
 - The Strange Temple's settled native exit position and the named reference questions in [MM7 audit](mm7-audit.md).
 - A fresh current end-to-end wrapper invocation if that build-route check is wanted. The accepted personal Mac
   component milestone already passes.
+Use [MM7-R1 through R5](remaining-work-plan.md#mm7-remaining-order) for the remaining order and exit criteria.
+Triage new reports, sample unobserved input/media contexts, exercise selected mod acquisition/progression, settle
+named reference questions, then complete the declared ordinary campaign/audit scope. Preserve the existing
+headless and bounded native results rather than repeatedly proving unchanged owners.
+
+The installed horseshoe and copied-profile checks are complete. Ordinary Minotaur appearance acceptance, an actual
+All Artifacts/Storage transaction and graphical Dragoon progression remain separate owner questions.
+Passive diagnostics use no video or screen/microphone capture. A new recording-permission gate is not required.
+The Strange Temple settled landing and real-time morale precision remain native-reference questions, not automatic
+repair tasks. A fresh build-wrapper route is optional unless its inputs or delivery requirement change.
+
+The 2026-12-07 research update is planning only. Development remains paused.
 
 The [playthrough verdict](mm7-playthrough-go-no-go.md) names what changes invalidate the recorded automated GO.
 Raw evidence, saves, original engine bytes, images and logs remain private and ignored.

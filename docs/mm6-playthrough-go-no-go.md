@@ -5,11 +5,12 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough, pending owner acceptance beyond the bounded release checks.** The current alpha
-`7859346b0` is installed and passes its guarded source checks and actual helper startup with the SSD unmounted.
-The `ECv0.2.0` tag was published on 2026-12-06 after the actual Atlas button and copied-profile load, quicksave,
-normal quit and fresh-process reload passed with the SSD unmounted. That installed-app gate is closed. The
-`f0349739d` results below are historical; full ordinary campaign acceptance remains open.
+**Full ordinary campaign acceptance remains NO-GO. Bounded owner playtests are ready.**
+The installed owner-repair alpha is `ca9c4464a`. The published `ECv0.2.0` tag remains at `7859346b0`.
+Guarded source checks, the actual Atlas button, copied-profile quicksave, normal quit and fresh-process reload pass
+with the SSD unmounted. Horseshoe body use and retained reward are checked natively. The installed-app gate is closed.
+The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) separates short exploratory play from complete
+campaign acceptance. Its 2026-12-07 revision is planning only and leaves development paused.
 
 The owner has played an earlier build in New Sorpigal and identified defects. The installed replacement includes
 the chest, preview, loading and icon repairs, plus a native enemy-AI audit covering all 173 variants. Owner
@@ -17,22 +18,28 @@ acceptance of the replacement remains open.
 
 - **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
   headless.
-- **Condition 3.** The exact `f0349739d` runtime passes 656 default MM6 cases, 44 enabled AI/loot controls,
+- **Historical condition 3 evidence.** The exact `f0349739d` runtime passes 656 default MM6 cases, 44 enabled AI/loot controls,
   unit/MM7 controls, all 44 first-map children, fresh C0–C9 and genuine C6-to-C9 resume. Expected optional skips
   are recorded on [campaign status](mm6-campaign-status.md#final-installed-candidate).
-- **Condition 4.** The signed Atlas candidate built from `f0349739d` with the owned dependencies is installed.
+- **Historical condition 4 evidence.** The signed Atlas candidate built from `f0349739d` with the owned dependencies was installed.
   Exact bundle identity, deep strict signatures, current versions, bounded MM6 startup and wrong-title rejection
-  pass. Protected saves and settings remain unchanged. Owner launch and retesting of this replacement remain open.
+  pass. Protected saves and settings remain unchanged at that checkpoint. Current bounded installed acceptance is
+  recorded above. Broader ordinary owner acceptance remains open.
 
 Headless results do not establish visible acceptance. The owner's visible play is the separate M5 row on
 [campaign status](mm6-campaign-status.md#working-gate-rows).
 
-The verdict flips to **GO** only when all of these hold, on one commit named here:
+The full acceptance verdict flips to **GO** when these hold for the declared release scope and identified artifact:
 1. Every row under [Blockers](#blockers) is closed, each by a game test that does what the player does and checks that
    the game goes on.
 2. Every row marked *Required* under [Systems](#systems) is GO.
-3. The fresh-process campaign chain C0 to C9 and the first-map gate pass on that commit.
-4. A Release MM6 helper built from that commit is installed and launches from the Atlas.
+3. Applicable fresh-process C0 to C9 and first-map evidence remains valid under the regression policy. Reuse is
+   explicit and dependency-bound, rather than presenting a historical run as a new execution.
+4. The identified Release helper is installed, launches from Atlas and passes the affected ordinary save/relaunch gate.
+5. Ordinary owner play establishes travel beyond the opening region, a later dungeon, progression and an ending.
+
+These are completion conditions, not prerequisites for a short playtest. Do not repeat every campaign chain after
+an unrelated change. [Testing](testing.md#required-regression-cadence) owns the required affected-boundary checks.
 
 A blocker closes either by implementing the behaviour from MM6.exe, or by refusing it the way an unadmitted spellbook
 cast does, with a status line and no throw. A refusal keeps the game alive but leaves the system row *Partial*.
@@ -99,7 +106,7 @@ nothing about the installed helper or visible play.
 | Party death and respawn | Yes | GO headless | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
-| Installed Atlas MM6 helper | Yes | Partial | `f0349739d` installed 2026-11-29 and checked headless. Owner retesting of the replacement remains open. Condition 4. |
+| Installed Atlas MM6 helper | Yes | GO bounded installed | `ca9c4464a` passes native launch and copied-save restart. Broader owner campaign acceptance is separate. |
 
 ## Source
 

@@ -4,6 +4,14 @@ Whether MM7 is ready for an end-to-end playthrough and what the recorded automat
 
 ## Verdict
 
+The current installed `ca9c4464a` passes guarded affected-title checks and bounded native launch, horseshoe use and
+copied-profile quicksave/normal quit/fresh-process reload with the SSD unmounted. Full ordinary campaign and audit
+acceptance remain separate. The ending-chain results below retain their historical artifact identities.
+Use [MM7-R1 through R5](remaining-work-plan.md#mm7-remaining-order) for remaining work after authorization.
+The 2026-12-07 plan revision leaves development paused and requires no new execution.
+
+### Historical automated verdict
+
 **November 26 installed `0c6f95bab`: automated MM7 playthrough GO. Identity and copied-save loads pass.**
 
 The earlier installed `6e779e1dd` identity and copied-save evidence remain historical.
@@ -31,7 +39,7 @@ at `fe4cdeab7` and are included in the installed replacement. See [Dragoon](mm7-
 
 | System | Recorded readiness | Remaining boundary |
 |---|---|---|
-| Launch and party creation | Headless GO, with historical owner play evidence | Current visible startup, focus and controls |
+| Launch and party creation | Headless GO and current bounded native launch | Broader focus, creation and owner-input contexts |
 | Save, load and quick save | Atomic writes, structural preflight, selected fresh-process and owner-copy admissions pass | Every legacy state and production-helper Save action |
 | Main quest and promotions | Both alignment endings, war-dark alternative and promotion endpoints execute | Long ordinary graphical campaign |
 | Maps, travel and side quests | All maps have bounded runtime references and selected routes have input coverage | Every room, route, schedule and interaction combination |
@@ -39,7 +47,7 @@ at `fe4cdeab7` and are included in the installed replacement. See [Dragoon](mm7-
 | Vanilla and private mods | Default and enabled complement pass with title/profile isolation | Ordinary visible toggle, relaunch and owner transaction |
 | Interface and Atlas | Inspected hidden game frames, native menu plumbing and WebKit navigation pass | Physical Mac input, display scales and native commands |
 | Music, sound and movies | Decoding and representative hidden presentation pass | Current heard-media acceptance |
-| Recording | Collector, launcher and retention contracts have coverage | Owner-played recording and macOS permission |
+| Recording | Current nonvideo native launches finalize complete journals | Ordinary owner-play diagnostic context, not deterministic replay |
 | Successive titles | Title locks and preserved sibling helper checks pass | Ordinary visible save/reload across title sessions |
 
 The [audit page](mm7-audit.md) distinguishes reviewed facts, intentional fork improvements and unresolved native
@@ -47,8 +55,10 @@ questions. The full audit remains open at its ordinary Mac, audible and long-pla
 
 ## Re-evaluation
 
-A new player-reachable crash or failed durable save invalidates the corresponding GO. A changed runtime needs the
-combined suite and relevant campaign chains before a new installed candidate inherits the verdict. An expected
+A new player-reachable crash or failed durable save invalidates the corresponding GO. Changed runtime paths need
+the affected checks in [testing](testing.md#required-regression-cadence), with campaign chains at their affected
+transaction or campaign milestone. A new installed candidate receives its required final checkpoint and provenance
+review. Compatible historical evidence is not relabeled as a new run. An expected
 Dragoon-off refusal preserves the selected custom-class save and is part of the supported toggle behavior.
 
 Old upstream reports and general non-exhaustiveness are not automatically new blockers. A fresh end-to-end wrapper

@@ -167,9 +167,12 @@ launcher actions. See [Atlas controls](mods-and-atlas.md#native-mac-controls).
 
 ## Remaining ordinary acceptance
 
-The remaining full-audit work is actual Mac input, focus, windows, fullscreen and display behavior, heard media,
-owner recording with permission, and long graphical play with installed save/reload and title succession. The
-headless-only instruction excludes those actions. A completed Dragoon campaign is also unestablished.
+Follow [MM7-R1 through R5](remaining-work-plan.md#mm7-remaining-order) after an owner resume instruction.
+Bounded native menu, horseshoe and copied-profile save/relaunch checks are complete on `ca9c4464a`.
+Remaining full-audit work is broader Mac focus/window/display behavior, heard media, actual owner mod transactions,
+ordinary long graphical play and declared campaign routes. A completed graphical Dragoon campaign remains open.
+Passive rolling diagnostics require no Screen Recording or microphone permission and are not deterministic replay.
+The current 2026-12-07 authorization is research and planning only, so none of these actions starts now.
 
 Named native/reference questions retain the limits above. No extra runtime change follows solely from an old
 upstream issue list or from the general fact that testing is finite.

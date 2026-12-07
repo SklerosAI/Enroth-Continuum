@@ -33,6 +33,7 @@ For anyone new, human or agent:
 5. The status page for your title, [MM6 campaign status](mm6-campaign-status.md), [MM7 status](mm7-status.md) or
    [MM8 status](mm8-status.md).
    Use the [remaining-work plan](remaining-work-plan.md) for proposed priorities and acceptance boundaries.
+   Use the [remaining-work plan](remaining-work-plan.md) for the current proposed order and acceptance boundaries.
 6. For MM6 work, [MM6 port architecture](mm6-port-architecture.md) and then the topic page for your area.
 7. For agents, [agent workflow](agent-workflow.md).
 
@@ -44,6 +45,7 @@ first rule is that current source and tests outrank anything written here.
 - **Status:** [MM6 campaign status](mm6-campaign-status.md), [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md),
   [MM7 status](mm7-status.md),
   [open questions](open-questions.md), [releases](releases.md)
+- **Remaining work:** [trilogy plan](remaining-work-plan.md), including planning-only authorization and playtest triggers.
 - **Engine:** [engine architecture and runtime map](engine-architecture.md)
 - **Arcomage artifacts:** [The Three Rings of Arcomage](arcomage-three-rings.md)
 - **MM8:** [status](mm8-status.md), [asset readiness](mm8-assets.md), [implementation plan](mm8-implementation-plan.md),

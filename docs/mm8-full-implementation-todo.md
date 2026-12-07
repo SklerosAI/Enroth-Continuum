@@ -5,6 +5,9 @@ mods, future custom characters and Apple Silicon delivery.
 
 ## Scope and checkpoint
 
+Dated checkpoint paragraphs below are historical. Current installed scope belongs to [MM8 status](mm8-status.md).
+The 2026-12-07 plan revision retains all requirement IDs and checkboxes and authorizes no execution.
+
 Checkpoint: December 4, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
@@ -105,6 +108,8 @@ verification and campaign acceptance remain open. Installed apps and owner profi
 ## Immediate execution order
 
 Use the [validation plan](mm8-validation-plan.md#priority-hierarchy) for the current dependency order.
+The 2026-12-07 [shared plan](remaining-work-plan.md#mm8-remaining-order) refines playable slices and early feedback.
+This research-only update starts no work and changes no requirement checkbox. Preserve all fixed IDs and criteria.
 Preserve completed class/provider and persistence foundations rather than treating the older milestone order as a
 request to rebuild them. Reconcile existing evidence, resolve high-impact owner/loot/source gaps, then take a short
 supported input/save journey before expanding finite domains and complete campaign branches. Required mods attach
@@ -136,7 +141,7 @@ explicit contracts, rather than every theoretical combination of world states.
 | G3 / P5 | Complete supported save-state ownership and all durable entry points | Guarded port sessions and profile processes pass. General state coverage/native imports remain open. |
 | G4 / P6 | Every required vanilla system and reachable event/service behaves correctly | Individual systems have varying bounded coverage. |
 | G5 / P7 | Fresh and resumed campaign routes, all authored alternatives and original-save compatibility | Full campaign chains and native continuation are unproven. |
-| G6 / P8 | Frozen signed installed build, Mac input/media/long play and sibling-title isolation | Installed preview is unchanged. Ordinary acceptance remains open. |
+| G6 / P8 | Frozen signed build, Mac input/media/long play and title isolation | Bounded installed opening/save acceptance passes. Full declared scope remains open. |
 | G7 / P9 | Required mods, additional custom characters, combinations and durable installed behavior | Identity and selected adapters exist. Full delivery remains open. |
 
 ## Checklist navigation

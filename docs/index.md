@@ -9,6 +9,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Log](log.md): dated milestones, one line each.
 - [Project overview](project-overview.md): what Enroth Continuum is, title boundaries for MM6, MM7 and MM8,
   priorities and ownership.
+- [Remaining trilogy work](remaining-work-plan.md): research-informed title slices, early playtests, acceptance
+  criteria and the explicit development pause.
 
 ## Status
 

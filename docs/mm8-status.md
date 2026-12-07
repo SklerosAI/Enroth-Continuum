@@ -3,6 +3,8 @@
 MM8's runtime boundary, verified local data readiness and the first vanilla acceptance gate.
 
 For remaining-work triage and shared validation bundles, use the [validation plan](mm8-validation-plan.md).
+The 2026-12-07 [research-informed plan](remaining-work-plan.md#mm8-remaining-order) is documentation only.
+Development remains paused. This revision changes no runtime, execution evidence or completion accounting.
 
 ## Local 0.2 release wrap
 

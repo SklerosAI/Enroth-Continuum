@@ -4,8 +4,8 @@ The project's knowledge base: how the engine and the MM6 port work, where each t
 and contribute. Start here.
 
 Enroth Continuum is a source fork of [OpenEnroth](https://github.com/OpenEnroth/OpenEnroth) that runs Might and Magic
-VII and is porting Might and Magic VI, with VIII foundation work underway. The [project overview](project-overview.md) has the scope
-and the title boundaries.
+VII, provides an MM6 alpha and an MM8 opening-area playtest. The [project overview](project-overview.md) has the scope
+and title boundaries. Complete campaign and audit acceptance remain distinct from bounded playtest readiness.
 
 ## Reading order
 
@@ -16,6 +16,7 @@ For anyone new, human or agent:
 4. [Source and privacy](source-and-privacy.md), before touching game data.
 5. The status page for your title, [MM6 campaign status](mm6-campaign-status.md), [MM7 status](mm7-status.md) or
    [MM8 status](mm8-status.md).
+   Use the [remaining-work plan](remaining-work-plan.md) for proposed priorities and acceptance boundaries.
 6. For MM6 work, [MM6 port architecture](mm6-port-architecture.md) and then the topic page for your area.
 7. For agents, [agent workflow](agent-workflow.md).
 

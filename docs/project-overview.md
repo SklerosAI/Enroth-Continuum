@@ -20,11 +20,12 @@ shared code. Original game data never enters the repository (see [Source and pri
   with a bundled HTML interface. It shows one card per title and launches a separate, title-locked engine helper for
   each playable one.
 - **Separate runtimes and profiles.** Each title has its own helper app, data folder and profile under
-  `~/Library/Application Support/Enroth Continuum/` (`Game Data/<title>`, `Profiles/MM7-Atlas`, `Profiles/MM6-Atlas`).
+  `~/Library/Application Support/Enroth Continuum/` (`Game Data/<title>`, `Profiles/MM7-Atlas`, `Profiles/MM6-Atlas`,
+  `Profiles/MM8-Atlas`).
   No title reads or writes another title's data, saves, config or mods.
-- **Vanilla first.** The original campaigns stay playable without fork features. Mods are opt-in per launch from the
-  Atlas Atelier. Bug fixes that change MM6 game logic sit behind `gameplay.fix_*` flags that default on, so a vanilla
-  run is one switch away.
+- **Vanilla first.** Original behavior remains available without optional fork features. Atlas exposes explicit
+  per-title choices. The owner requests the MM6/MM7 horseshoe option enabled by default, with immediate native
+  2-point use when disabled. MM6 `gameplay.fix_*` flags retain their documented defaults.
 - **Durable saves.** Save, quit, relaunch and load must work in the real app, not only in tests.
 - **One source tree.** The end state is one worktree with MM6 and MM7 as separate engine code sections in one build.
 - **Later party transfer.** The owner wants an Atlas interpreter for opt-in party conversion along
@@ -38,15 +39,14 @@ shared code. Original game data never enters the repository (see [Source and pri
 | Title | Today | Runtime |
 | --- | --- | --- |
 | MM7 | Playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Working gate closed 2026-11-11, full audit planned. | `MM7` app, `--game mm7`, `EC_MM7_ONLY` |
-| MM6 | Playtest candidate. Automated fresh/resumed C0–C9 gates pass. Planned release `ECv0.2.0`. | `MM6` app, `--game mm6`, `EC_MM6_ONLY` |
-| MM8 | [Opening-area playtest candidate](mm8-status.md) installed and verified; paused for owner New Game play. Full campaign remains open. Planned release `ECv0.3.0`. | `MM8` app, `--game mm8`, `EC_MM8_ONLY`; separate persistent Atlas profile |
+| MM6 | Published `ECv0.2.0` alpha. Headless campaign and bounded native save/relaunch pass. Ordinary campaign acceptance is open. | `MM6` app, `--game mm6`, `EC_MM6_ONLY` |
+| MM8 | [Opening-area playtest](mm8-status.md) with recruitment and durable port-produced saves. Full campaign/import acceptance is open. | `MM8` app, `--game mm8`, `EC_MM8_ONLY` |
 
 MM7's working gate closed with the Light campaign chain to its ending. The Dark chain followed in the audit. MM6 New
 Game, New Sorpigal, its dungeons, services, travel, combat and save and load work in tests and owner playtests. MM8
-foundation work is authorized on 2026-11-27 and proceeds in its own title branch.
+work proceeds in its own title branch when authorized. Development is currently paused.
 
-The Atlas can also carry an upstream OpenEnroth helper as a second MM7 button for comparison. It uses its own
-`Profiles/MM7-OpenEnroth` and never the fork's profile.
+The current installed Atlas offers three title buttons. The former upstream comparison button is removed.
 
 Rules for claims about a title:
 
@@ -58,22 +58,22 @@ Rules for claims about a title:
 
 ## Priority order
 
-Set by the owner on 2026-11-10:
+The original title milestones set by the owner on 2026-11-10 remain:
 
 1. **MM7 working.** Done 2026-11-11.
-2. **MM6 working**, while keeping MM7 working. Active.
+2. **MM6 working**, while keeping MM7 working. Broader ordinary acceptance remains open.
 3. **Full MM7 audit.** In progress in parallel under the MM7 owner.
 4. **Full MM6 audit.**
 
-The owner prioritizes MM8 foundation work on 2026-11-27 and defers the new MM6 playtest defects. The selected
-headless creation, first-map movement and house gate passes. Full vanilla MM8 runtime acceptance remains open.
-See [MM8 status](mm8-status.md) and [the deferred defects](open-questions.md#mm6-high-priority).
+The December 6 MM6 repair round and MM6/MM7 horseshoe delivery have bounded installed acceptance.
+On December 7 the owner authorizes research and plan refinement only. **Development remains paused.**
+The [remaining-work plan](remaining-work-plan.md) proposes feedback-first MM6 acceptance, MM7 maintenance and the
+remaining MM8 reward/regional/campaign work after a later resume instruction. It preserves completed foundations.
+No next title, implementation batch or installation is automatically started by this ordering.
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).
-The deferred [MM6 Arcomage quest](mods-and-atlas.md#deferred-mm6-arcomage-quest) adds a win-at-every-inn challenge
-that unlocks the Magister's Ring in a New Sorpigal chest. It anchors
-[The Three Rings of Arcomage](arcomage-three-rings.md), a planned portable trilogy artifact collection with
-championship rewards in each game. No implementation is requested now.
+The MM6 native Arcomage championship and its reward are implemented. The remaining title-specific collection and
+transfer acceptance belongs to [The Three Rings of Arcomage](arcomage-three-rings.md).
 The [trilogy agent interface](trilogy-agent-interface.md) is another deferred update after MM8 delivery. All three
 games should expose machine-readable state, actions, events and explicit endings for eventual agent-driven play.
 Mac polish, packaging and public release work do not block the title work.

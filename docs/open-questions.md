@@ -5,6 +5,8 @@ Open questions and known bugs across MM6, MM7 and MM8, grouped by title and area
 Each item names a source file or test where one exists. Remove an item when its fix or answer lands, and say where.
 The open GrayFace MM6 backlog is tracked in [MM6 GrayFace patch reference](mm6-grayface-patch-reference.md) and
 summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeated here.
+The [remaining-work plan](remaining-work-plan.md) orders research, player feedback and acceptance after authorization.
+The 2026-12-07 revision is planning only and leaves development paused.
 
 ## MM6: high priority
 
@@ -114,7 +116,7 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 
 - **Ordinary Mac acceptance.** The finite November 24–25 headless audit and recorded source-owned component/install
   gates pass. Current physical keyboard/mouse/focus/window/fullscreen and display behavior, heard media, visible mod
-  enable/disable/relaunch, owner recording with permission, and long graphical play with installed save/reload and
+  enable/disable/relaunch, ordinary owner diagnostics, and long graphical play with installed save/reload and
   title succession remain open. See [MM7 audit](mm7-audit.md) and [playthrough verdict](mm7-playthrough-go-no-go.md).
 - **Strange Temple exit.** Static owner-native review corroborates raw-coordinate handoff. The first settled native
   outdoor position remains unobserved. Keep the bounded current landing until that reference exists.

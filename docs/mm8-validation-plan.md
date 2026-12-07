@@ -4,7 +4,9 @@ Dependency-ordered planning for remaining MM8 evidence, implementation gaps and 
 
 ## Scope and evidence rules
 
-This plan comes from the 2026-12-04 read-only source, test and receipt audit at `5c5464017`.
+This plan retains the 2026-12-04 source/test/evidence audit at `5c5464017` and its later accepted milestones.
+The 2026-12-07 online research revision adds the [shared remaining-work plan](remaining-work-plan.md).
+**DEVELOPMENT_PAUSE = ARMED.** The owner authorizes research and documentation only. No execution starts now.
 It authorizes no implementation or test execution. The [status page](mm8-status.md) owns progress accounting and
 the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
 Use this page for the next execution order rather than replaying the older implementation milestones.
@@ -14,7 +16,7 @@ ordinary opening playtest and resumed development. Repair delivery `a2dad4d1a` p
 installed acceptance, including normal creation, copied owner saves, new manual-save fresh-process continuation,
 Inn transactions, spellbook navigation and three-title recording-on/off. The owner subsequently redirects the
 batch to the local 0.2 MM6 alpha and SSD-independent installation. **MM8_RELEASE_WRAP_PAUSE** is armed on the
-[status page](mm8-status.md#local-02-release-wrap). Delivery is complete; no new MM8 feature work starts until the owner resumes it.
+[status page](mm8-status.md#local-02-release-wrap). Delivery is complete. No new MM8 feature work starts until the owner resumes it.
 
 Source `a844a4f4a` closes SAVE-20 with native layout, real-save hidden rendering, fresh-process image persistence
 and image-free-save compatibility checks. The local 0.2 package includes that implementation in helper `821b393ee`.
@@ -41,7 +43,7 @@ Absence of a located complete-domain proof also does not establish that its code
 
 | System or slice | Remaining prerequisite | Priority after authorization |
 |---|---|---|
-| SYS-49 MM8 recording/replay | Positive MM8 feature is absent and title entry explicitly refuses it | Separate delivery branch, not a prerequisite for existing profile/game-test journeys |
+| SYS-49 deterministic trace replay | Title-tagged replay remains refused. Passive journals already work | Separate replay branch, not a logging or fresh-campaign prerequisite |
 | SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Generic class platform exists, requested packages do not | After class, spell, progression and saved-form contracts |
 | SYS-53 Fortune's Turn | Bounded input, rendering, persistence and installed switches pass. Full source census and continuation remain | Owner priority. Artifact/storage follow their owners |
 | SYS-54 All Artifacts/Storage | MM8 package and its durable collected/storage owners are absent | Design the owner/schema boundary before Fortune combinations |
@@ -108,16 +110,36 @@ flowchart TD
     D --> E[Finite native domains and campaign branches]
     B --> F[Required mod adapters and combinations]
     A --> G[Original-save compatibility branch]
-    A --> R[Recording delivery branch]
+    A --> R[Deterministic replay branch]
     E --> H[Frozen candidate and installed acceptance]
     F --> H
     G --> H
     R --> H
 ```
 
-Original imports and recording do not gate the fresh port-produced journey. Each route needs only the ID/default
+Original imports and deterministic replay do not gate the fresh port-produced journey. Each route needs only the ID/default
 contracts and supported save states it consumes, not every GrayFace row or every legitimate save state first.
 The final candidate converges the separate required delivery axes.
+
+### Next bounded batch after explicit resumption
+
+The owner's next-feature priority remains native Fortune provider entry and paid-service continuation.
+This is MM8-R2 in the shared plan, not a new instruction to execute it. Choose one eligible native provider first.
+
+| Step | Planning predicate | Exit evidence |
+|---|---|---|
+| Contract | Identify the authored entry, accepted input, native cost/RNG timing and the mod's cancel policy. | Independent rule and exact unresolved predicate. |
+| Adapter | Add only the missing provider seam over existing retained reward/claim ownership. | Existing chest/corpse/bookshelf contracts remain intact. |
+| Player route | Enter through input, offer, reroll/refuse/cancel, accept and revisit. | Correct retained recipient, one cost, one benefit and no fixed-reward reroll. |
+| Continuation | Save at supported affected boundaries, restart, continue and retry the claim. | Durable owner/receipt state, no duplicate payment/reward and truthful refusal. |
+
+Cost timing is source-specific. Do not assume Cancel refunds an already paid trade or consumes an input before the
+native commit point. Full-inventory and artifact exclusions belong to the selected producer, not a generic guessed
+loot rule. Directly supplied rewards remain fixtures rather than natural acquisition evidence.
+
+Use the existing three-to-four-step cadence and affected transaction gate. Capture changed popup/provider UI in
+full context before broad regression. Do not rerun every unchanged image or campaign. Independent native regional
+work can proceed after authorization if a disputed mod oracle blocks only this adapter.
 
 ### P0: reconcile evidence before spending engine time
 
@@ -148,9 +170,10 @@ replacing them. Record assertions at transaction boundaries so one late failure 
 
 ### P2: extend the same trajectory into regional and progression coverage
 
-Check the first-playtest stop flag before extending this trajectory. Finish the in-flight timer/save validation
-and ordinary persistent launcher delivery needed by that gate, plus verification of normal opening quest/chest behavior.
-Other P2 branches follow the playtest and feedback review.
+The first-playtest flag is COMPLETED, and opening UI/save delivery is accepted. Preserve those milestones.
+Review new owner feedback before extending the regional trajectory. Further short playtests accompany meaningful
+player-visible slices under the [shared readiness rule](remaining-work-plan.md#playtesting-as-part-of-development).
+They do not wait for every catalogue, original import or required mod to be complete.
 
 Add training/mastery, guild access, bank/temple, journal/map-note ownership, rest, departure/autosave, parked-map
 return, clock/refill and a promotion route as their prerequisites settle. Verify identity, money/items, deadlines,
@@ -159,9 +182,10 @@ Use natural prerequisites where claiming acquisition. Declared quest/item fixtur
 
 The [regional input continuation](mm8-status.md#regional-input-and-file-continuation) now supplies donation,
 bank deposit/withdrawal, paid overnight rest, buff expiry and stock/deadline retention through fresh files.
-Next resolve S24's MM8-specific retained native timer words and scheduling before claiming periodic durability.
-The existing date bank remains a separate owner. Extend the naturally held delivery items through their authored
-portal gates into actual dungeon entry/exit and current/parked-map return. No deep loot or progression claim follows
+The retained native timer words and scheduling now have their own source and fresh-process evidence.
+Keep exact S24 calendar-setup rounding as a separate unresolved native precision boundary, rather than scheduling
+the timer owner again. The existing date bank remains a separate owner. Extend naturally held delivery items through
+their authored portal gates into actual dungeon entry/exit and current/parked-map return. No deep loot or progression claim follows
 from an entrance-only witness.
 
 Share the trajectory across CLASS, INN, SERVICE, WORLD, EVT and SAVE requirements. Keep distinct branches for
@@ -201,10 +225,14 @@ An unavailable original fixture blocks that claim, not unrelated port-produced c
 
 ### P6: freeze once for final coverage and installed acceptance
 
-Freeze source, binary, data/settings identities and required capabilities. Run the meaningful integration/full-suite
-checkpoint, deferred opt-in controls whose triggers now apply, affected profile/campaign gates and final presentation
+Freeze source, per-helper binary, data/settings identities and required capabilities.
+Earlier changed UI families and usable slices already receive targeted visual/native feedback. This final gate
+converges the complete declared scope rather than being the first opportunity for a playtest. Run the meaningful
+integration/full-suite checkpoint, deferred opt-in controls whose triggers now apply, affected profile/campaign gates and final presentation
 catalogue. Verify the current installed helper, title/profile isolation, input, scaling, audio/media and durable saves.
 Actual physical input, heard audio and long-session acceptance remain owner/platform evidence.
+The shared plan defines distinct-surface captures, transaction invariants, diagnostic/replay limits, compatible cache
+use and helper-only delivery. It adds no new dependency or mandatory broad test round to a planning change.
 
 ## Compute and execution policy
 

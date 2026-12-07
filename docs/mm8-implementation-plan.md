@@ -4,9 +4,10 @@ A source-linked roadmap from the verified local MM8 installation to a complete, 
 
 ## Scope and reading map
 
-The owner authorizes implementation on 2026-11-27 after the joint research and adds the requested mod suite below.
-The plan still distinguishes accepted design, implemented behavior and verified campaign results.
-The inspected code baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
+The historical implementation authorization dates to 2026-11-27. The owner now authorizes research and planning
+only on 2026-12-07. Development remains paused. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
+for the current proposed slices and acceptance boundaries. The foundation design below is not a request to repeat it.
+The historical inspected baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.
 
 Read the [architecture](mm8-architecture.md) for proposed shared services, [data and rules](mm8-data-and-rules.md)
@@ -25,6 +26,9 @@ These are opt-in for play and required delivery after their vanilla foundations 
 a separate verdict. Cross-title party transfer is a deferred follow-on described below. A public release remains optional.
 
 ## What the research establishes
+
+This table records the November 27 discovery checkpoint. Its missing-reader, roster and launcher findings are
+historical. Current source, the installed delivery and the title status supersede those implementation gaps.
 
 | Finding | Evidence level | Consequence |
 | --- | --- | --- |
@@ -138,7 +142,8 @@ repeat the whole discovery pass merely because another coding session starts.
 
 ## First implementation changes after authorization
 
-These are the first bounded changes under the owner's implementation authorization:
+This is the historical foundation sequence. These foundations are implemented on the continuing MM8 branch.
+Use the remaining-work and validation plans for new work after authorization:
 
 1. **Language LOD boundary.** Start in `Library/Lod/LodSnapshots`, reader/writer tests and `Library/LodFormats`.
    Add full-width native names, archive-aware payload decoding and synthetic common-prefix/long-name/size/bounds
@@ -265,9 +270,10 @@ before the next broad run.
 
 ### Test infrastructure for MM8
 
-`GameTestOptions` and `GameTestMain` now recognize MM8 explicitly, with positive MM8-only filter admission and
-RAM-only user data. The internal foundation flag requires headless mode and an explicit MM8 data path.
-General startup stays closed. Preserve these admission and filter boundaries as MM8 coverage expands.
+`GameTestOptions` and `GameTestMain` recognize MM8 explicitly, with positive MM8-only filter admission and
+RAM-only defaults for regular tests. The internal foundation flag requires headless mode and an explicit MM8 data
+path. The bundled title-locked MM8 helper separately supports explicit native profiles and ordinary Atlas launches.
+General upstream MM8 admission stays closed. Preserve these distinct entry and profile boundaries as coverage expands.
 Use `MM8`-prefixed suites and exclude both `MM6*` and `MM8*` from unfiltered MM7 runs. Test explicit filters too,
 including mixed-title filters and every offscreen/disposable-profile option.
 The trace player creates a `!!!save.mm7` entry and uses the current save/controller path. Keep MM8 trace playback
@@ -292,9 +298,11 @@ Headless results prove logic only. Owner-visible Mac acceptance separately cover
 window/fullscreen/Retina behavior, audible media and ordinary long play with installed save/reload.
 The initial library and rule-foundation work runs without visible game launches.
 
-The final candidate uses one frozen common build. Validate real MM8 title lock, bundle/profile metadata and notices,
-then stage Atlas with existing MM6/MM7 helpers preserved. `assemble.py` currently carries an MM8 placeholder whose
-runtime title is `mm7`, and `GameBuild` has no MM8 case. Neither can be treated as ready-made launch support.
+Freeze the candidate's source and per-helper identities. `GameBuild` has a real MM8 launch/profile model and the
+assembler verifies the native MM8 helper. Its `mm7` identity-table probe is a wrong-title rejection check, not MM8
+runtime selection. Preserve unchanged accepted sibling helpers. Use helper-only staging when the launcher/resources
+are unchanged and the current staging tool is available, or the full assembler for launcher changes. The installed
+MM8 helper is `821b393ee`. Prior native acceptance does not establish complete campaign or every display/media case.
 After verified replacement, remove superseded installed/staged apps under the repository's replacement policy.
 That policy never authorizes save/profile deletion.
 
@@ -336,28 +344,31 @@ Its mapping/balance policies can be agreed per party and later generalized proce
 
 ## Remaining research blockers and failure boundaries
 
-- **Executable consumer validation.** Identity and static table location are resolved in planning. Implement bounded
-  reads from the recognized GOG 1.0 image and verify formulas/consumers. The reference relink is not a drop-in rule source.
-- **Language archive consumers.** Library and tool support now preserves 64-byte names and converts 96-byte payload
-  headers. Runtime archive roles and their consumer wiring still need implementation and tests.
-- **Roster identity and restrictions.** Native protagonist/inn/dismissal semantics need an authoritative contract,
-  especially for inactive inventory, quest/recruit state and delayed actions.
-  Resolve 51 numbered table templates against the reference's 50 live records before assigning roster indexes.
-- **Wire completeness.** Successful decompression and sample graphics decoding do not settle every table/map/save field.
-- **Native saves.** The research has no native save continuation result. Codec compatibility requires owned fixtures
-  and an independent native or validated structural reference.
-- **Event semantics.** Loaded MM8-only operations, variable ranges and decoration mapping need PC-native dispositions.
-  Variable translation includes backing storage, not only renumbering. The MM7 map/decoration split cannot silently
-  alias MM8's wider map-variable range. Light groups, tile-table selection and map notes also need consumer tests.
-- **UI/media.** Art availability does not prove bindings, frame states, dimensions, hit areas or audible behavior.
+Current unresolved questions belong to the selected route and evidence class, rather than the original foundation
+schedule. The continuing MM8 validation plan and open questions retain the detailed native references.
 
-An unresolved item blocks the gate that consumes it. It does not justify importing MM7 behavior silently or claiming
-that MM8 is playable. Record a bounded prototype result honestly while continuing toward the full scope.
+- **Rule and source contracts.** Settle the named held travel-spell, Hour of Power and S24 setup-rounding boundaries
+  before changing their production rules. Existing timer/date owners are not missing implementation.
+- **Membership and pending actions.** Preserve retained identities through inactive state, reorder, dismiss/rehire,
+  registered forms and delayed transactions. Keep inactive-zero compatibility policy separate from native intent.
+- **Authored content.** Extend actual dungeon, parked-map, promotion and campaign routes. Disputed indoor item
+  placement needs a reachable/native witness or a disposition before claiming that route complete.
+- **Wire completeness.** Existing native codecs and ordinary port-produced save continuation do not establish all
+  supported pending states or original-save compatibility. Add only missing ownership and admission predicates.
+- **Original saves.** Keep lawful original-save continuation and its supported-state corpus as a separate claim.
+  Missing fixtures do not block unrelated fresh port campaigns.
+- **Event and service consumers.** Close remaining guild, deadline, map-note and provider/RNG branches by actual
+  input and continuation. Registered callbacks or direct reward fixtures prove narrower contracts.
+- **UI/media.** Preserve the completed opening UI repairs. Verify changed distinct surfaces in full context,
+  hit areas and cancellation as well as appearance. Heard media and ordinary long play stay separate.
+
+An unresolved item blocks the slice that consumes it. Do not substitute MM7 behavior, silently discard state or
+invent a new compatibility flag merely to get a test to pass. The current planning revision starts none of this work.
 
 ## Completion criteria
 
-The planning checkpoint is complete when source/data claims are attributed, disagreements are resolved or explicitly
-gated, both agents cross-review the same pages and navigation reaches every MM8 page. It precedes runtime implementation.
+A planning checkpoint identifies source owners, independent contracts, unresolved predicates, dependencies and
+exit evidence for the next slice. Planning completion is not runtime completion and authorizes no execution.
 The actual implementation is complete only when P0–P9 evidence covers the full-system matrix, including campaign,
 compatibility, installed saves, owner-visible behavior and the requested mod suite. Planning and implementation
 completion are distinct claims.

@@ -628,8 +628,9 @@ has. Arrow halving reads the shared Shield slot.
 ## Awards
 
 `awards.txt` has 100 numbered rows and no priority column values. `AwardTable.cpp` loads them for MM6 with all
-priorities at 0, refusing a missing or duplicate row. Rows whose text holds a `%` counter (bounties, deaths, prison
-terms and arena wins) are not shown, their MM6 counters aren't mapped. Guild membership is award `64 + guild`
+priorities at 0, refusing a missing or duplicate row. Arena rows 84 to 87 show the native rank win counters. Other
+rows whose text holds a `%` counter (bounties, deaths and prison terms) are not shown, their MM6 counters aren't mapped.
+Guild membership is award `64 + guild`
 (`MM6House.cpp`), and the Knight promotion awards gate some teacher prices.
 
 ## Source

@@ -249,8 +249,14 @@ matters for the Temple of the Sun's hours past 23, which stay that many hours pa
 
 NPC topics in MM6 are `global.evt` functions. `mm6::npcTopicRoute` (`MM6NpcEventState.h`) runs the global event when
 one exists for the topic id. MM6 topic ids overlap MM7's numeric ranges for teachers, guild offers and the arena, so the
-MM7 special handlers are skipped in MM6. A topic with no global function logs an error and returns to the main
-dialogue.
+MM7 special handlers are skipped in MM6. The Arena Master's native topic 400 on `zarena.blv` opens the Arena
+dialogue instead. Other topics with no global function log an error and return to the main dialogue.
+
+The Arena route follows MM6.exe's dialogue and fight routines at 0x4A3350 and 0x4A37C0. Page, Squire and Knight
+opponents start at half the highest actual party level, while Lord starts at that level. Opponents use MM6's native
+pool. Victory pays once per visit and gives the native rank award to all four characters. A pending fight pays nothing.
+Manual and quick saving are unavailable inside the Arena. Its authored exit retains its normal confirmation and
+Castle Ironfist destination. See [save format](mm6-save-format.md) for the durable win counters.
 
 Some topics have no script because MM6.exe answers them itself: guild membership (381 to 397), expert and master
 teachers (200 to 259), the town hall bounty (399) and the Seer's two topics below. MM6.exe's topic click (0x496B9B)

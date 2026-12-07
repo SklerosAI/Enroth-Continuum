@@ -491,6 +491,8 @@ SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path,
 }
 
 bool isCurrentMapArena() {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return engine->_currentLoadedMapId != MAP_INVALID && pMapTable->pInfos[engine->_currentLoadedMapId].fileName == "zarena.blv";
     return engine->gameTitle() == GameTitle::MM8
         ? engine->_currentLoadedMapId == pMapTable->GetMapInfo("d42.blv")
         : engine->_currentLoadedMapId == MAP_ARENA;

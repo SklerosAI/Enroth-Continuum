@@ -12,6 +12,7 @@
 #include "Engine/GameTitle.h"
 
 #include "MM6ArcomageSection.h"
+#include "MM6Arena.h"
 #include "MM6ArtifactCollectionSection.h"
 #include "MM6ChestRerollSection.h"
 #include "MM6LastTownSection.h"
@@ -54,6 +55,7 @@ struct SessionSaveFields {
     std::vector<std::uint8_t> thumbnailRgba;
     std::optional<SessionResumeFields> resume;
     ArcomageProgress arcomage;
+    ArenaWins arenaWins{};
 };
 
 std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, GameTitle title);
@@ -81,6 +83,7 @@ struct StagedSessionSave {
     std::string lastTown;
     std::unique_ptr<StagedSessionResume> resume;
     ArcomageProgress arcomage;
+    ArenaWins arenaWins{};
 };
 
 /**

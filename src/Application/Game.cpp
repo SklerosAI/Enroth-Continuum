@@ -812,7 +812,7 @@ void Game::processQueuedMessages() {
                 bool stayingPut = false;
                 if (destination.map() != MAP_INVALID) {
                     //pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Box);
-                    bool leavingArena = engine->gameTitle() != GameTitle::MM8 && isCurrentMapArena();
+                    bool leavingArena = engine->gameTitle() == GameTitle::MM7 && isCurrentMapArena();
                     onMapLeave();
                     startMapTransition(destination);
                     if (leavingArena)

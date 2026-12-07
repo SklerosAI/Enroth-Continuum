@@ -127,6 +127,8 @@ std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, Gam
         container.sections.push_back(std::move(*beacons));
     if (auto arcomage = encodeArcomageSection(fields.arcomage, title))
         container.sections.push_back(std::move(*arcomage));
+    if (auto arena = encodeArenaSection(fields.arenaWins, title))
+        container.sections.push_back(std::move(*arena));
     if (auto thumbnail = encodeSaveThumbnailSection(fields.thumbnailRgba, title))
         container.sections.push_back(std::move(*thumbnail));
     return encodeSaveContainer(container);
@@ -148,7 +150,11 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     result.lastTown = decodeLastTownSection(container, title);
     result.beacons = decodeBeaconSection(container, title);
     result.arcomage = decodeArcomageSection(container, title);
-    constexpr std::array<std::array<char, 4>, 6> optionalTags = {{{'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}, {'L', 'T', 'W', 'N'}, {'B', 'E', 'A', 'C'}, {'A', 'R', 'C', 'O'}}};
+    result.arenaWins = decodeArenaSection(container, title);
+    constexpr std::array<std::array<char, 4>, 7> optionalTags = {{
+        {'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}, {'L', 'T', 'W', 'N'},
+        {'B', 'E', 'A', 'C'}, {'A', 'R', 'C', 'O'}, {'A', 'R', 'N', 'A'}
+    }};
     std::erase_if(container.sections, [&](const SaveSection &section) { return std::ranges::contains(optionalTags, section.tag); });
     if (container.sections.size() != RAW_SECTIONS + 1)
         throw std::runtime_error("MM6 session save has a missing or extra section");
@@ -206,6 +212,9 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
     stageBeacons(fields.beacons, &result->represented.party.party, *pMapTable, title);
     result->resume = std::move(resume);
     result->arcomage = fields.arcomage;
+    result->arenaWins = fields.arenaWins;
+    for (ArenaLevel level : result->represented.party.party.uNumArenaWins.indices())
+        result->represented.party.party.uNumArenaWins[level] = fields.arenaWins[std::to_underlying(level) - 1];
     result->represented.party.party.mm6ArcomageWins = fields.arcomage.wins;
     result->represented.party.party.magisterRingClaimed = fields.arcomage.ringClaimed;
     if (result->represented.needsRecovery)
@@ -276,6 +285,8 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
         fields.lastTown = ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName);
     fields.beacons = captureBeacons(*pParty, *pMapTable, title);
     fields.arcomage = {pParty->mm6ArcomageWins, pParty->magisterRingClaimed};
+    for (ArenaLevel level : pParty->uNumArenaWins.indices())
+        fields.arenaWins[std::to_underlying(level) - 1] = pParty->uNumArenaWins[level];
     fields.resume = SessionResumeFields{
         captureGeneratedNpcFields(pActors, *pNPCStats, fields.raw.metadata.header.mapFileName, title),
         captureGameplayRngFields(*application->component<EngineRandomComponent>(), title)};

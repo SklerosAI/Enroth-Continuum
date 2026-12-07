@@ -175,6 +175,11 @@ a little-endian 32-bit victory mask for taverns 92 through 112, and one boolean 
 a nonboolean claim, a duplicate owner or another payload version refuse the save before publication. Older v7 saves
 without the section load an empty championship owner. Championship state forces a v7 save even on the first map.
 
+`ARNA` follows `ARCO` and holds version 1 plus the four native byte-sized Arena win counters, Page through Lord.
+It is omitted while all counters are zero. Missing sections in older files load zero wins. Duplicate, required,
+wrong-version and wrong-size owners refuse before publication. Nonzero Arena counters force a v7 save even on the
+first map. Native rank awards remain in each character's ordinary award bits. Arena fights cannot be saved in progress.
+
 The trilogy's compatible MM6 identities are Magister 299, Architect 399 and Warlord 581. The first two reuse unused native
 rows. Only the explicit compatible artifact identity 581 extends the plain item and cursor adapters. It must have a ring
 artifact template and cannot acquire standard or special enchantment semantics. Native random generation and shop

@@ -29,6 +29,7 @@
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "Engine/ArenaEnumFunctions.h"
+#include "Engine/MM6/MM6Arena.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Sprites.h"
@@ -541,7 +542,9 @@ DialogueId arenaMainDialogue() {
     if (killedMonsters >= pActors.size() || pActors.size() <= 0) {
         pParty->uNumArenaWins[pParty->arenaLevel]++;
         for (Character &player : pParty->pCharacters) {
-            player.giveAward(awardForArenaLevel(pParty->arenaLevel));
+            const AwardId award = engine->gameTitle() == GameTitle::MM6
+                ? mm6::arenaAwardForLevel(pParty->arenaLevel) : awardForArenaLevel(pParty->arenaLevel);
+            player.giveAward(award);
         }
         pParty->partyFindsGold(gold_transaction_amount, GOLD_RECEIVE_SHARE);
         pAudioPlayer->playUISound(SOUND_51heroism03);
@@ -579,11 +582,20 @@ void prepareArenaFight(ArenaLevel level) {
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 
     int characterMaxLevel = std::ranges::max(pParty->pCharacters | std::views::transform(&Character::GetActualLevel));
-    int monsterMinLevel = std::clamp(characterMaxLevel / 2, 2, 100);
-    int monsterMaxLevel = std::clamp(static_cast<int>(characterMaxLevel * monsterLevelMultiplierForArenaLevel(level)), 2, 100);
+    const bool nativeMM6 = engine->gameTitle() == GameTitle::MM6;
+    int monsterMinLevel = std::clamp(nativeMM6 ? mm6::arenaMinimumLevel(level, characterMaxLevel) : characterMaxLevel / 2, nativeMM6 ? 1 : 2, 100);
+    int monsterMaxLevel = std::clamp(static_cast<int>(characterMaxLevel * monsterLevelMultiplierForArenaLevel(level)), nativeMM6 ? 1 : 2, 100);
 
     std::vector<MonsterId> candidateIds;
-    for (MonsterId i : allArenaMonsters()) {
+    const std::vector<MonsterId> mm6Monsters = [&] {
+        std::vector<MonsterId> ids;
+        if (nativeMM6)
+            for (int id = 1; id <= 171; ++id)
+                ids.push_back(static_cast<MonsterId>(id));
+        return ids;
+    }();
+    const std::span<const MonsterId> arenaMonsters = nativeMM6 ? std::span<const MonsterId>(mm6Monsters) : allArenaMonsters();
+    for (MonsterId i : arenaMonsters) {
         if (pMonsterStats->infos[i].level >= monsterMinLevel && pMonsterStats->infos[i].level <= monsterMaxLevel) {
             candidateIds.push_back(i);
         }
@@ -1026,6 +1038,8 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, M
         current_npc_text = pNPCTopics[197 + 2 * rosterIndex].pText;
         return DIALOGUE_MM8_RECRUIT_OFFER;
     }
+    if (engine->gameTitle() == GameTitle::MM6 && eventId == 400 && isCurrentMapArena())
+        return arenaMainDialogue();
 
     mm6::NpcTopicRoute mm6Route = mm6::npcTopicRoute(
         engine->gameTitle(), eventId, engine->_globalEventMap.hasEvent(eventId));

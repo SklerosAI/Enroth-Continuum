@@ -173,6 +173,9 @@ SaveHeaderFields decodeV7SlotShell(std::span<const std::uint8_t> bytes) {
     constexpr std::array<char, 4> timerTag = {'T', 'I', 'M', 'R'};
     constexpr std::array<char, 4> artifactTag = {'A', 'R', 'T', 'C'};
     constexpr std::array<char, 4> rerollTag = {'C', 'H', 'R', 'L'};
+    constexpr std::array<char, 4> arenaTag = {'A', 'R', 'N', 'A'};
+    if (!container.sections.empty() && container.sections.back().tag == arenaTag && !container.sections.back().required)
+        container.sections.pop_back();
     constexpr std::array<char, 4> arcomageTag = {'A', 'R', 'C', 'O'};
     if (!container.sections.empty() && container.sections.back().tag == arcomageTag && !container.sections.back().required)
         container.sections.pop_back();

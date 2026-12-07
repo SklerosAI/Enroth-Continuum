@@ -34,6 +34,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6PaperdollEquip.h"
+#include "Engine/MM6/MM6Arena.h"
 #include "Engine/Party.h"
 #include "Engine/Data/AwardEnumFunctions.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -1345,10 +1346,12 @@ std::string GUIWindow_CharacterRecord::getAchievedAwardsString(int idx) {
         return counter == -1 ? text : fmt::sprintf(text, counter);
     }
 
-    // MM6's formatted award rows do not share MM7's numeric counter IDs.
-    // Keep all MM6 text out of the inherited sprintf cases until counters map.
+    // Only the mapped native MM6 Arena counters use formatted award rows.
     if (engine->gameTitle() == GameTitle::MM6) {
+        const int award = std::to_underlying(_achievedAwardsList[idx]);
         const std::string &text = pAwards[_achievedAwardsList[idx]].pText;
+        if (mm6::isArenaAward(_achievedAwardsList[idx]))
+            return fmt::sprintf(text, pParty->uNumArenaWins[static_cast<ArenaLevel>(award - 83)]);
         return canRenderAwardText(GameTitle::MM6, text) ? text : str;
     }
 
@@ -2541,7 +2544,8 @@ void GUIWindow_CharacterRecord::fillAwardsData() {
     _achievedAwardsList.clear();
     for (AwardId awardId : allAwards()) {
         if (pPlayer->_achievedAwardsBits[awardId] && !pAwards[awardId].pText.empty() &&
-            canRenderAwardText(engine->gameTitle(), pAwards[awardId].pText)) {
+            (canRenderAwardText(engine->gameTitle(), pAwards[awardId].pText) ||
+             (engine->gameTitle() == GameTitle::MM6 && mm6::isArenaAward(awardId)))) {
             _achievedAwardsList.push_back(awardId);
         }
     }

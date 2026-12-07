@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 spec = importlib.util.spec_from_file_location("refresh_helpers", Path(__file__).resolve().parents[1] / "refresh_helpers.py")
 refresh = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(refresh)
+CANONICAL_ATLAS_INFO = plistlib.loads((Path(__file__).resolve().parents[1] / "Info.plist").read_bytes())
 
 
 def macho(code=b"A" * 32, signature=b"S" * 16):
@@ -26,7 +27,7 @@ def bundle(path, title, payload=b"old"):
     (path / "Contents/MacOS").mkdir(parents=True)
     (path / "Contents/Resources").mkdir()
     (path / "Contents/Info.plist").write_bytes(plistlib.dumps({
-        "CFBundleIdentifier": "org.sklerosai.enrothcontinuum" + ("." + title.lower() if title != "Atlas" else ""),
+        "CFBundleIdentifier": CANONICAL_ATLAS_INFO["CFBundleIdentifier"] if title == "Atlas" else "org.sklerosai.enrothcontinuum." + title.lower(),
         "CFBundleExecutable": title if title != "Atlas" else "EnrothContinuum"}))
     (path / "Contents/MacOS" / (title if title != "Atlas" else "EnrothContinuum")).write_bytes(macho() if title == "Atlas" else payload)
     (path / "Contents/Resources/unchanged").write_bytes(payload)
@@ -70,6 +71,16 @@ class HelperRefreshTests(unittest.TestCase):
         for title in ("MM7", "MM8"):
             self.assertEqual(refresh.manifest(self.output / f"Contents/Helpers/{title}.app"),
                              refresh.manifest(self.source / f"Contents/Helpers/{title}.app"))
+
+    def test_atlas_identity_matches_tracked_plist_and_rejects_wrong_case(self):
+        self.assertEqual(refresh.ATLAS_BUNDLE_ID, CANONICAL_ATLAS_INFO["CFBundleIdentifier"])
+        path = self.source / "Contents/Info.plist"
+        info = plistlib.loads(path.read_bytes())
+        info["CFBundleIdentifier"] = CANONICAL_ATLAS_INFO["CFBundleIdentifier"].lower()
+        path.write_bytes(plistlib.dumps(info))
+        with self.assertRaisesRegex(ValueError, "canonical Atlas"):
+            self.stage()
+        self.assertFalse(self.output.exists())
 
     def test_multiple_titles_require_one_explicit_record_each(self):
         with self.assertRaises(ValueError):

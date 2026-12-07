@@ -20,6 +20,7 @@ from mm8_native_icon import install_staged_mm8_icon, read_native_icon as read_mm
 
 
 TITLES = {"MM6", "MM7", "MM8"}
+ATLAS_BUNDLE_ID = "org.sklerosai.EnrothContinuum"
 ATLAS_BINARY = "Contents/MacOS/EnrothContinuum"
 
 
@@ -133,7 +134,7 @@ def refresh(source: Path, output: Path, helpers: dict[str, Path], build_infos: d
     if any(within(receipt, path) or within(path, receipt) for path in [*inputs, output]):
         raise ValueError("Receipt overlaps an input or staging app")
     info = plistlib.loads((source / "Contents/Info.plist").read_bytes())
-    if info.get("CFBundleIdentifier") != "org.sklerosai.enrothcontinuum" or info.get("CFBundleExecutable") != "EnrothContinuum":
+    if info.get("CFBundleIdentifier") != ATLAS_BUNDLE_ID or info.get("CFBundleExecutable") != "EnrothContinuum":
         raise ValueError("Source is not the canonical Atlas bundle")
     if {p.name for p in (source / "Contents/Helpers").iterdir()} != {f"{t}.app" for t in TITLES}:
         raise ValueError("Source Atlas must contain exactly the three title helpers")

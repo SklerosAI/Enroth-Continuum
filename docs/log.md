@@ -809,3 +809,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Verified actual helper startup with the SSD unmounted and preserved owner files. Native acceptance awaits desktop unlock.
 - 2026-12-06: Published `ECv0.2.0` after three-title offline Atlas launches, native copied-profile quicksave/relaunch
   and complete nonvideo diagnostics passed. Original saves and backups are preserved. Feature development is paused.
+- 2026-12-06: Installed `ca9c4464a` with MM6 Arena, horseshoe and two-handed arm repairs, plus default-enabled
+  MM6/MM7 horseshoe choices. Automated, hidden visual and fresh-process Arena checks pass. Native checks await unlock.

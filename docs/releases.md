@@ -8,7 +8,7 @@ Enroth Continuum's release tags, their provenance, how a release is built and ch
 | --- | --- | --- |
 | `ECv0.1.0` | MM7 | Published 2026-11-16 |
 | `ECv0.1.1` | MM7 patch | Published 2026-11-20 |
-| `ECv0.2.0` | MM6 alpha | Published 2026-12-06; exact-tag app installed and offline native acceptance passed. |
+| `ECv0.2.0` | MM6 alpha | Published 2026-12-06. Initial exact-tag acceptance passed. Post-tag owner repairs are installed. |
 | `ECv0.3.0` | MM8 | Planned after MM6 |
 
 A release is an annotated Git tag on pushed source history. No GitHub Release page or binary asset is published, and
@@ -69,7 +69,7 @@ packages the continuing MM6/MM7 runtime with an updated local Atlas. MM6 is an a
 MM7 keeps its existing campaign and profile, and MM8 remains an opening-area playtest. This does not close
 MM6's remaining ordinary campaign acceptance or MM8's validation roadmap.
 
-The exact-tag app is installed at `/Applications/Enroth Continuum.app`. Full unit and MM6/MM7 regular checks,
+The initial exact-tag app was installed at `/Applications/Enroth Continuum.app`. Full unit and MM6/MM7 regular checks,
 including separately enabled optional controls, pass. The requested medium regression and the MM8 final source
 checks also pass. The actual installed MM6, MM7 and MM8 helpers start and write engine journals with both the SSD
 volume and development image unmounted, using verified copied profiles. Those bounded headless checks intentionally
@@ -99,6 +99,29 @@ image. Repairing this link preserves the existing archive and gives active diagn
 
 The candidate has three artwork cards: **Play MM6**, **Play MM7** and **Playtest MM8**. Original artwork is supplied
 from the owner's local game data during packaging and is never committed or distributed with source.
+
+## December 6 post-tag owner repairs
+
+The current local Atlas and MM6/MM7 helpers come from `ca9c4464a`, replacing the initial `7859346b0` installation.
+The published `ECv0.2.0` tag is unchanged. MM8 retains its separate `821b393ee` helper and opening-area playtest status.
+Its horseshoe extension is planned only.
+
+The MM6 replacement repairs horseshoe body and portrait use, lower-hand and sleeve layering with two-handed
+weapons, and the native Arena. MM6 and MM7 gain separate default-enabled horseshoe options offering 2 through 10
+skill points. Disabled options retain the immediate 2-point reward. Confirm consumes one shoe and Cancel keeps it.
+The Arena rank counters use an optional MM6 v7 owner, with older saves retaining their admission path.
+
+The replacement passes guarded unit/MM6/MM7 checks, focused counterfactual controls, fresh-process save continuation,
+and inspected hidden UI captures. The canonical local app passes mechanical signature and helper-provenance checks.
+Original saves, backups and profile markers are unchanged at mechanical replacement against a fresh verified external
+snapshot. Superseded bundles and duplicate stages are removed. Actual installed Atlas launches and copied-profile
+save/relaunch await desktop unlock. Prior exact-tag native checks do not close this replacement's native gate.
+These checks do not establish ordinary full-campaign or heard-media acceptance.
+
+Individual helpers can be rebuilt independently. [Helper-only staging](../launcher/refresh_helpers.py) retains Atlas
+code and resources and untouched sibling helpers, apart from the enclosing signature changes required by macOS.
+A staged candidate is signed and verified before a complete canonical-app replacement. This round also changes Atlas
+controls, so it includes the updated launcher. Later helper-only changes need no Atlas recompilation.
 
 ## Post-tag personal MM7 audit candidate
 

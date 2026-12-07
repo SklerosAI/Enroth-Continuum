@@ -19,6 +19,17 @@ The actual installed Atlas button and native copied-profile load, quicksave, nor
 pass with the SSD unmounted. Its recorded launch finalizes without gaps and with video disabled. Original saves,
 backups and profile markers are unchanged; ordinary config/log and recording-pointer changes are reviewed.
 See [releases](releases.md). Feature development remains paused after delivery.
+The installed MM7 runtime is post-tag owner-repair source `ca9c4464a`. The published `ECv0.2.0` MM6 alpha tag remains
+at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
+use. Turning it off retains the immediate 2-point reward. Cancel preserves the shoe and a confirmed choice consumes
+it once. The other repairs in this source are MM6-specific. Full guarded unit/MM6/MM7 and optional controls pass.
+See [horseshoe controls](mods-and-atlas.md#horseshoe-skill-point-choice-mm6-and-mm7).
+
+The candidate passes mechanical replacement and duplicate-app cleanup. Original saves, backups and profile markers
+are unchanged at that checkpoint against a fresh verified external snapshot. The complete replacement preserves the
+separately pinned MM8 helper. Actual installed Atlas launches and copied-profile save/relaunch await desktop unlock.
+The preceding exact-tag native acceptance is historical.
+See [releases](releases.md). Ordinary owner play remains distinct from bounded installed checks.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -44,8 +55,8 @@ The launch flag and Chests & other loot switch are required independently of the
 
 Focused headless input checks cover every edge of a native book lottery, Take/Escape, disabled controls, full
 inventories, blocked quicksave during the popup and accepted-book/shelf-state save and normal menu reload.
-These are source checks, not installed or physical-input acceptance. The installed app remains the November 30
-candidate. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
+These are source checks, not installed or physical-input acceptance. The installed app now carries owner-repair
+source `ca9c4464a`. Its final native acceptance remains pending. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
 
 ## Enemy AI source audit
 

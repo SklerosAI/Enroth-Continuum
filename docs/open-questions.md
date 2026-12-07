@@ -11,17 +11,11 @@ scope and the remaining campaign, compatibility and delivery gates.
 
 ## MM6: high priority
 
-- **Arena playtest report (2026-12-06).** The owner reports that the Arena does not seem to work in the installed
-  `ECv0.2.0` alpha. The failing interaction and cause are not yet reproduced. Investigate when development resumes.
-- **Horseshoe playtest report (2026-12-06).** The owner reports that horseshoes are not working in the installed
-  `ECv0.2.0` alpha. The failing interaction and cause are not yet reproduced. Check item use and the skill-point reward
-  when development resumes. See [character item use](../src/Engine/Objects/Character.cpp).
-- **Two-handed weapon hand layering (2026-12-06).** The owner reports incorrect layering of the lower hand when
-  wielding two-handed weapons in the installed MM6 `ECv0.2.0` alpha. Reproduce the equipment combination and check
-  paperdoll draw order when development resumes. The affected character bodies and weapons are not yet identified.
-
-The owner resumes these bounded MM6 repairs and the MM6/MM7 horseshoe mod on 2026-12-06, including rebuild and
-reinstall. Other feature development remains paused.
+The source repairs for the 2026-12-06 Arena, horseshoe and two-handed hand-layering reports are included in the
+installed `ca9c4464a` replacement. Its native checks await desktop unlock.
+See [MM6 campaign status](mm6-campaign-status.md#december-6-owner-repair-installation). MM6 and MM7 horseshoe choices
+are enabled by default, with the original immediate 2-point behavior when disabled.
+[MM8 support](mm8-mods-and-custom-characters.md) remains planned only. Broader ordinary owner acceptance stays open.
 
 - **Owner replacement retest.** Replacement `e824e1bae` is installed with chest transfers and reopening, inventory
   swaps, house-exit audio, hanging-decoration collision and remappable scroll flight repaired. Broad campaign

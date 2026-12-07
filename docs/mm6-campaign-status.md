@@ -5,29 +5,41 @@ the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
-MM6 is installed as the published `ECv0.2.0` alpha from exact-tag source `7859346b0`. This is not a campaign-complete
-claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**, with owner-local original artwork on each card.
-The app, title helpers, game data, profiles and active diagnostics resolve locally. Full guarded unit and MM6/MM7
-checks, enabled optional controls and the requested medium regression pass. All three actual installed helpers
-start and write engine journals with the SSD volume and development image unmounted. Original saves, backups and
-profile markers are unchanged against the fresh external snapshot. Superseded app bundles are removed, while
-development caches remain on SSD.
+MM6 is installed from post-tag owner-repair source `ca9c4464a`. The published `ECv0.2.0` alpha tag remains at
+`7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
+with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
 
-The tag was published on 2026-12-06 after all three actual Atlas buttons and native copied-profile quicksave,
-normal quit and fresh-process reload checks passed with the SSD unmounted. Recorded launches finalize with video
-disabled and no diagnostic gaps. See [releases](releases.md). Older installed-build records below are historical.
+The initial exact-tag installation passed its bounded release acceptance on 2026-12-06. The owner then resumed the
+MM6 repair round below. Original save, backup and profile-marker payloads are unchanged at mechanical replacement
+against a fresh verified external snapshot. Superseded installed and staged app bundles are removed. Development caches stay on the SSD.
+MM8 feature development remains paused. See [releases](releases.md). Older installed-build records below are historical.
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
-admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
-and the candidate's Release helper is installed and checked headless and in bounded native save/relaunch. Broader ordinary interaction, heard media and the
-owner's visible working gate on the current build remain open. The verdict and its four conditions are on
-[playthrough go/no-go](mm6-playthrough-go-no-go.md). The owner authorized the `ECv0.2.0` alpha delivery on 2026-12-05.
-The exact-tag build is installed and its bounded native acceptance is complete. Feature development remains paused.
-Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
+admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass.
+Broader ordinary interaction, heard media and the owner's full visible working gate remain open. The verdict and its
+conditions are on [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
+
+## December 6 owner repair installation
+
+The installed `ca9c4464a` replacement repairs the native horseshoe identity, the lower hand and sleeve layering of
+two-handed weapons, and the Arena Master's topic. Horseshoes work through character-body and portrait input.
+The separate MM6 and MM7 horseshoe options are enabled by default and offer 2 through 10 skill points. Turning an
+option off gives the original immediate 2 points. A confirmed choice consumes one shoe. Cancel or Escape keeps it.
+See [horseshoe controls](mods-and-atlas.md#horseshoe-skill-point-choice-mm6-and-mm7).
+
+The native MM6 Arena accepts each difficulty, uses MM6 opponents and awards, refuses manual saves during a fight,
+and preserves completed rank counters through ordinary save continuation. The native one-day refill resets the fight without
+resetting those counters. The folded second arm and sleeve draw in front of a two-handed weapon or lone spear.
+See [Arena events](mm6-events.md), [save ownership](mm6-save-format.md) and [paperdoll layers](mm6-media-and-ui.md).
+
+Guarded unit and MM6/MM7 checks, focused counterfactual checks, fresh-process Arena save continuation and inspected
+hidden captures pass. Mechanical replacement and duplicate-app cleanup pass. Actual installed Atlas launches and
+copied-profile save/relaunch remain pending desktop unlock. The prior exact-tag native acceptance is historical.
+These checks do not close ordinary full-campaign or heard-media acceptance.
 
 ## Installed Fortune's Turn controls
 

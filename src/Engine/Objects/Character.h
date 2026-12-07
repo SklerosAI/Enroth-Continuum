@@ -99,6 +99,8 @@ class Character {
      */
     void useItem(int targetCharacter, bool isPortraitClick);
 
+    void useHorseshoe(int skillPoints);
+
     int GetBaseMight() const;
     int GetBaseIntelligence() const;
     int GetBasePersonality() const;

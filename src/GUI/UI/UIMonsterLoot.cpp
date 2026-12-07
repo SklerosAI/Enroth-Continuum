@@ -36,6 +36,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Mods/HorseshoeSkillPoints.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
@@ -238,11 +239,13 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(int characterIndex, Item horseshoe)
     GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(-1),
     _kind(Kind::Horseshoe), _characterIndex(characterIndex) {
     _offer.item = horseshoe;
-    _mm8HorseshoeItem = captureMM8ItemFields(horseshoe, mm8::liveItemDefinition(horseshoe.itemId));
-    _mm8HorseshoeSession = mm8SessionBackingGeneration();
-    _mm8HorseshoeInstance = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(characterIndex)).instanceId;
-    _mm8HorseshoeName = pParty->pCharacters[characterIndex].name;
-    _mm8HorseshoeMap = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        _mm8HorseshoeItem = captureMM8ItemFields(horseshoe, mm8::liveItemDefinition(horseshoe.itemId));
+        _mm8HorseshoeSession = mm8SessionBackingGeneration();
+        _mm8HorseshoeInstance = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(characterIndex)).instanceId;
+        _mm8HorseshoeName = pParty->pCharacters[characterIndex].name;
+        _mm8HorseshoeMap = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    }
     initializeControls();
 }
 
@@ -250,12 +253,23 @@ void GUIWindow_MonsterLoot::initializeControls() {
     _timerWasPaused = gameTimer->isPaused();
     _previousScreen = current_screen_type;
     if (_kind == Kind::Horseshoe) {
-        for (int points = 2; points <= 10; ++points)
-            createMM8DialogueButton(this, fmt::format("Horseshoe_Points{}", points), mm8HorseshoeChoiceRect(points),
-                                    UIMSG_HORSESHOE_ChooseSkillPoints, points, INPUT_ACTION_INVALID,
-                                    fmt::format("Gain {} skill points", points));
-        createMM8DialogueButton(this, "Horseshoe_Cancel", mm8FortuneCloseRect, UIMSG_Escape, 0,
-                                INPUT_ACTION_INVALID, "Keep horseshoe");
+        if (engine->gameTitle() == GameTitle::MM8) {
+            for (int points = 2; points <= 10; ++points)
+                createMM8DialogueButton(this, fmt::format("Horseshoe_Points{}", points), mm8HorseshoeChoiceRect(points),
+                                        UIMSG_HORSESHOE_ChooseSkillPoints, points, INPUT_ACTION_INVALID,
+                                        fmt::format("Gain {} skill points", points));
+            createMM8DialogueButton(this, "Horseshoe_Cancel", mm8FortuneCloseRect, UIMSG_Escape, 0,
+                                    INPUT_ACTION_INVALID, "Keep horseshoe");
+        } else {
+            for (int points = 2; points <= 10; ++points) {
+                const int index = points - 2;
+                CreateButton(fmt::format("Horseshoe_Points{}", points), {190 + index % 3 * 88, 176 + index / 3 * 40},
+                             {82, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_HORSESHOE_ChooseSkillPoints, points,
+                             INPUT_ACTION_INVALID, fmt::format("Gain {} skill points", points));
+            }
+            CreateButton("Horseshoe_Cancel", {275, 310}, {90, 28}, BUTTON_TYPE_NORMAL, 0,
+                         UIMSG_Escape, 0, INPUT_ACTION_INVALID, "Keep horseshoe");
+        }
         current_screen_type = SCREEN_MONSTER_LOOT;
         gameTimer->setPaused(true);
         return;
@@ -288,6 +302,28 @@ void GUIWindow_MonsterLoot::Update() {
     }
     if (engine->gameTitle() != GameTitle::MM7)
         render->EndTextNew(); // MM6's status line and house text lie under the frame, and queued text draws after quads.
+    if (_kind == Kind::Horseshoe) {
+        DrawPopupWindow(172, 92, 296, 264);
+        DrawTitleText(assets->pFontArrus.get(), 0, 110, colorTable.PaleCanary, "Horseshoe", 0, {172, 0, 296, 480});
+        DrawTitleText(assets->pFontLucida.get(), 0, 140, colorTable.White,
+                      pParty->pCharacters[_characterIndex].name, 0, {172, 0, 296, 480});
+        for (int points = 2; points <= 10; ++points) {
+            const int index = points - 2;
+            const Pointi position(190 + index % 3 * 88, 176 + index / 3 * 40);
+            render->FillRect({position, Sizei(82, 32)}, colorTable.Tacha);
+            render->FillRect({position + Pointi(2, 2), Sizei(78, 28)}, colorTable.CarnabyTan);
+            render->FillRect({position + Pointi(4, 4), Sizei(74, 24)}, colorTable.Cioccolato);
+            const std::string label = fmt::format("+{}", points);
+            DrawText(assets->pFontLucida.get(), position + Pointi(4 + assets->pFontLucida->AlignText_Center(74, label), 8),
+                     colorTable.PaleCanary, label, frameRect);
+        }
+        DrawText(assets->pFontSmallnum.get(), {251, 294}, colorTable.White, "Choose skill points", frameRect);
+        render->FillRect({275, 310, 90, 28}, colorTable.Tacha);
+        render->FillRect({277, 312, 86, 24}, colorTable.Cioccolato);
+        DrawText(assets->pFontLucida.get(), {279 + assets->pFontLucida->AlignText_Center(82, "Cancel"), 316},
+                 colorTable.PaleCanary, "Cancel", frameRect);
+        return;
+    }
     DrawPopupWindow(95, 35, 450, 380);
     if (_kind == Kind::Bounty) {
         MonsterId monster = _mm8BountyBoard >= 0 ? pParty->mm8BountyBoards.at(_mm8BountyBoard).target : pParty->monster_id_for_hunting[_bountyHall];
@@ -647,6 +683,24 @@ void discardMonsterLootPopup() {
 
 bool monsterLootPopupOpen() {
     return lootPopup != nullptr;
+}
+
+void openHorseshoeSkillPointsPopup(int characterIndex) {
+    if (!lootPopup && horseshoe::skillPointChoiceEnabled(engine->gameTitle()) &&
+        characterIndex >= 0 && characterIndex < pParty->pCharacters.size() &&
+        pParty->pPickedItem.itemId == horseshoe::itemForTitle(engine->gameTitle()))
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(characterIndex, pParty->pPickedItem);
+}
+
+void chooseHorseshoeSkillPoints(int skillPoints) {
+    if (!lootPopup || current_screen_type != SCREEN_MONSTER_LOOT ||
+        lootPopup->kind() != GUIWindow_MonsterLoot::Kind::Horseshoe || skillPoints < 2 || skillPoints > 10)
+        return;
+    const int characterIndex = lootPopup->characterIndex();
+    const bool sameItem = pParty->pPickedItem.itemId == lootPopup->offer().item.itemId;
+    closeMonsterLootPopup();
+    if (sameItem && characterIndex >= 0 && characterIndex < pParty->pCharacters.size())
+        pParty->pCharacters[characterIndex].useHorseshoe(skillPoints);
 }
 
 namespace {

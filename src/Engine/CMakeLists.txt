@@ -113,6 +113,7 @@ set(ENGINE_HEADERS
         MM7/MM7AtomicSaveFile.h
         MM7/MM7SaveValidation.h
         Mods/ArcomageArtifacts.h
+        Mods/HorseshoeSkillPoints.h
         Mods/MinotaurEquipment.h
         Mods/MinotaurItemArt.h
         Mods/MinotaurCleric.h

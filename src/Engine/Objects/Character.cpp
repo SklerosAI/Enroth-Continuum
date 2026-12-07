@@ -18,6 +18,7 @@
 
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
+#include "Engine/Mods/HorseshoeSkillPoints.h"
 #include "Engine/Mods/MinotaurEquipment.h"
 #include "Engine/Mods/PrivateMods.h"
 
@@ -4523,13 +4524,12 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
         } else if (pParty->pPickedItem.itemId == ITEM_QUEST_GRYPHONHEARTS_TRUMPET) {
             pAudioPlayer->playUISound(SOUND_trumpet);
             return;
-        } else if (pParty->pPickedItem.itemId == ITEM_HORSESHOE) {
-            spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, targetCharacter);
-            //v5 = Pid(OBJECT_Character, player_num + 49);
-            //pAudioPlayer->playSound(SOUND_quest, v5);
-            pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
-            engine->_statusBar->setEvent(LSTR_2_SKILL_POINTS);
-            playerAffected->uSkillPoints += 2;
+        } else if (pParty->pPickedItem.itemId == horseshoe::itemForTitle(engine->gameTitle())) {
+            if (horseshoe::skillPointChoiceEnabled(engine->gameTitle()))
+                openHorseshoeSkillPointsPopup(targetCharacter);
+            else
+                playerAffected->useHorseshoe(2);
+            return;
         } else if (pParty->pPickedItem.itemId == ITEM_TEMPLE_IN_A_BOTTLE) {
             TeleportToNWCDungeon();
             return;
@@ -4542,6 +4542,16 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
         pParty->takeHoldingItem();
         return;
     }
+}
+
+void Character::useHorseshoe(int skillPoints) {
+    if (pParty->pPickedItem.itemId != horseshoe::itemForTitle(engine->gameTitle()) || skillPoints < 2 || skillPoints > 10)
+        return;
+    spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, characterIndex());
+    pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
+    engine->_statusBar->setEvent(fmt::format("+{} {}", skillPoints, localization->str(LSTR_SKILL_POINTS)));
+    uSkillPoints += skillPoints;
+    pParty->takeHoldingItem();
 }
 
 void Character::giveAward(AwardId award) {

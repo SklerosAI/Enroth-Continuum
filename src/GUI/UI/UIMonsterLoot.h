@@ -34,6 +34,7 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     ScreenType previousScreen() const { return _previousScreen; }
     std::optional<int> bookshelfRecipient() const { return _bookshelfRecipient; }
     std::optional<int> mm8HorseshoeRecipient() const;
+    int characterIndex() const { return _characterIndex; }
 
  private:
     void initializeControls();
@@ -80,6 +81,8 @@ void closeMonsterLootPopup();
  */
 void discardMonsterLootPopup();
 bool monsterLootPopupOpen();
+void openHorseshoeSkillPointsPopup(int characterIndex);
+void chooseHorseshoeSkillPoints(int skillPoints);
 
 // Scope random script rewards to a direct click on a decoration or face.
 void beginClickedLootCapture();

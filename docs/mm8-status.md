@@ -7,11 +7,16 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 ## Local 0.2 release wrap
 
 **MM8_RELEASE_WRAP_PAUSE = ARMED**. The owner redirects the current batch to an SSD-independent MM6 alpha delivery.
-MM8 feature work remains paused after release delivery until the owner resumes it. The verified save-preview implementation is included in the
-installed MM8 helper at `821b393ee`. The local Atlas and MM6/MM7 helpers come from tag `ECv0.2.0` at `7859346b0`.
-The tag was published on 2026-12-06 after final native acceptance passed.
+MM8 feature work remains paused until the owner resumes it. The current installed Atlas and MM6/MM7 helpers come
+from post-tag owner-repair source `ca9c4464a`. MM8 retains its separately validated helper at `821b393ee`, including
+the save-preview repair. The published `ECv0.2.0` tag remains at `7859346b0`.
 
-The app, all three helpers, game data, profiles and active diagnostics are local. All three actual installed helpers
+The replacement includes the MM6 Arena and hand-layering repairs and default-enabled MM6/MM7 horseshoe choices.
+MM8 horseshoe support remains planning only. Mechanical replacement and duplicate-app cleanup pass. Original save,
+backup and profile-marker payloads are unchanged at that checkpoint. Native installed Atlas launches and copied-profile
+save/relaunch await desktop unlock. The earlier native evidence below belongs to the initial exact-tag installation.
+
+The initial exact-tag app, helpers, game data, profiles and active diagnostics are local. Its three installed helpers
 start and produce engine journals with both the SSD volume and development image unmounted, using copied profiles.
 These are bounded headless checks, with intentional process stops. The full source regression and prior real-save
 preview rendering/continuation checks pass. All three actual installed Atlas buttons and native copied-profile load,

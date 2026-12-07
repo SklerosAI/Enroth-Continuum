@@ -207,6 +207,15 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
     EXPECT_EQ(gold.back(), 10700);
     EXPECT_EQ(awards.back(), (std::vector<bool>{true, true, true, true}));
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("outd3.odm"));
+    game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
+    EXPECT_TRUE(pActors.empty()); // The native zero-day refill discards the previous visit's parked opponents.
+    speakToArenaMaster(game);
+    ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_WELCOME);
+    game.pressGuiButton("NpcDialogue_Option0");
+    game.tick(2);
+    EXPECT_GE(pActors.size(), 6);
+    EXPECT_LE(pActors.size(), 8);
+    EXPECT_EQ(wins.back(), (mm6::ArenaWins{0, 0, 0, 1}));
 }
 
 GAME_TEST(MM6Arena, DISABLED_OffscreenCapture) {

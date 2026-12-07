@@ -179,6 +179,7 @@ enum GameBuild: String {
      * @param mm8VendorRefresh          MM8's independent vendor-entry refresh choice.
      * @param mm8HorseshoeSkillPoints    MM8's default-enabled horseshoe reward choice.
      * @param creationPointPool         Optional whole-point budget for the complete creation party.
+     * @param horseshoeSkillPoints      MM6 or MM7's default-enabled horseshoe skill-point choice. MM8 ignores it.
      * @return                          The environment to launch the helper with.
      */
     func environment(base: [String: String], modRoot: URL?, vendorRefresh: Bool,
@@ -190,8 +191,11 @@ enum GameBuild: String {
                      mm8EnhancedMinotaur: Bool = false, mm8MinotaurDefaultDark: Bool = false,
                      mm8AllArtifacts: Bool = false, mm8Storage: Bool = false, mm8DragoonClass: Bool = false,
                      mm8PrivatePortraits: Bool = false, mm8ArmorOverrides: Bool = false,
-                     mm8ModRoot: URL? = nil, creationPointPool: Int? = nil) -> [String: String] {
+                     mm8ModRoot: URL? = nil, creationPointPool: Int? = nil,
+                     horseshoeSkillPoints: Bool = true) -> [String: String] {
         var environment = base
+        environment.removeValue(forKey: "ENROTH_MM6_HORSESHOE_SKILL_POINTS")
+        environment.removeValue(forKey: "ENROTH_MM7_HORSESHOE_SKILL_POINTS")
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
         environment.removeValue(forKey: "ENROTH_CREATION_POINT_POOL")
         if self != .upstream, let creationPointPool, creationPointPoolRange.contains(creationPointPool) {
@@ -240,6 +244,7 @@ enum GameBuild: String {
         switch self {
         case .mm8: return environment
         case .mm6:
+            environment["ENROTH_MM6_HORSESHOE_SKILL_POINTS"] = horseshoeSkillPoints ? "1" : "0"
             environment["ENROTH_MM6_MINOTAUR_CLERIC"] = minotaurCleric ? "1" : "0"
             environment["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY"] = vendorRefresh ? "1" : "0"
             environment["ENROTH_MM6_ALL_ARTIFACTS"] = mm6AllArtifacts ? "1" : "0"
@@ -249,6 +254,7 @@ enum GameBuild: String {
             environment.removeValue(forKey: "ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY")
             environment.removeValue(forKey: "OPENENROTH_MM7_PATH")
         case .fork:
+            environment["ENROTH_MM7_HORSESHOE_SKILL_POINTS"] = horseshoeSkillPoints ? "1" : "0"
             environment["ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY"] = "0"
             environment["ENROTH_MM7_ALL_ARTIFACTS_STORAGE"] = "0"
             environment["ENROTH_MM7_CHEST_REROLL"] = "0"

@@ -510,3 +510,23 @@ func testCreationBudgetLaunchEnvironment() {
 testCreationBudgetRangeAndNativeDefault()
 testCreationBudgetPreferencePersistenceAndIsolation()
 testCreationBudgetLaunchEnvironment()
+
+// Horseshoe choice defaults on for MM6/MM7, including MM7 without Private mods.
+let horseshoeBase = ["ENROTH_MM6_HORSESHOE_SKILL_POINTS": "stale", "ENROTH_MM7_HORSESHOE_SKILL_POINTS": "stale"]
+for build in [GameBuild.mm6, .fork, .mm8, .upstream] {
+    let activeFlag = build == .mm6 ? "ENROTH_MM6_HORSESHOE_SKILL_POINTS" : "ENROTH_MM7_HORSESHOE_SKILL_POINTS"
+    for enabled in [false, true] {
+        let value = build.environment(base: horseshoeBase, modRoot: nil, vendorRefresh: false,
+                                      allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+                                      dragoonClass: false, horseshoeSkillPoints: enabled)
+        if build == .mm6 || build == .fork {
+            precondition(value[activeFlag] == (enabled ? "1" : "0"))
+            precondition(value[activeFlag == "ENROTH_MM6_HORSESHOE_SKILL_POINTS" ? "ENROTH_MM7_HORSESHOE_SKILL_POINTS" : "ENROTH_MM6_HORSESHOE_SKILL_POINTS"] == nil)
+        } else {
+            precondition(value["ENROTH_MM6_HORSESHOE_SKILL_POINTS"] == nil && value["ENROTH_MM7_HORSESHOE_SKILL_POINTS"] == nil)
+        }
+    }
+    let defaultValue = build.environment(base: horseshoeBase, modRoot: nil, vendorRefresh: false,
+                                        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
+    if build == .mm6 || build == .fork { precondition(defaultValue[activeFlag] == "1") }
+}

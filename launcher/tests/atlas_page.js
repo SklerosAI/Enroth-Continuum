@@ -322,3 +322,16 @@ for (const [title, size, value, enabled] of [['mm6', 4, 12.5, false], ['mm7', 4,
   slider.listeners.change();
   assert.strictEqual(sent.pop(), 'creation-budget:' + title + ':' + 200 * size);
 }
+
+// Horseshoe choices default on and remain independent of MM7 Private mods.
+for (const title of ['mm6', 'mm7']) {
+  window.Atlas.receive(state({modsEnabled: false}));
+  const toggle = document.getElementById(title+'-horseshoe-toggle');
+  assert.strictEqual(toggle.textContent, 'Turn off');
+  toggle.click();
+  assert.strictEqual(sent.at(-1), title+'-horseshoe-off');
+  window.Atlas.receive(state({[title+'HorseshoeSkillPoints']: false}));
+  assert.strictEqual(toggle.textContent, 'Turn on');
+  toggle.click();
+  assert.strictEqual(sent.at(-1), title+'-horseshoe-on');
+}

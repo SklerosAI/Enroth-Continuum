@@ -403,6 +403,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "backup-saves" { backupSaves() }
         else if action == "mods-on" { preferences.set(true, forKey: "mods.mm7.enabled"); sendState(message: "MM7 private mods will apply at the next launch.") }
         else if action == "mods-off" { preferences.set(false, forKey: "mods.mm7.enabled"); sendState(message: "Vanilla MM7 will run at the next launch.") }
+        else if action == "mm6-horseshoe-on" || action == "mm6-horseshoe-off" ||
+                    action == "mm7-horseshoe-on" || action == "mm7-horseshoe-off" {
+            let title = action.hasPrefix("mm6-") ? "mm6" : "mm7"
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.\(title).horseshoeSkillPoints")
+            sendState(message: "Horseshoe skill-point choice saved for the next \(title.uppercased()) launch.")
+        }
         else if action == "vendor-refresh-on" { preferences.set(true, forKey: "mods.vendorRefreshOnEntry"); preferences.set(true, forKey: "mods.mm6.vendorRefreshOnEntry"); sendState(message: "Fresh vendor stock is saved for MM6 and MM7. MM6 applies on its next launch, MM7 on the next private-mods launch.") }
         else if action == "vendor-refresh-off" { preferences.set(false, forKey: "mods.vendorRefreshOnEntry"); preferences.set(false, forKey: "mods.mm6.vendorRefreshOnEntry"); sendState(message: "Vendor stock will use its normal refresh schedule on the next launch.") }
         else if action == "all-artifacts-storage-on" { preferences.set(true, forKey: "mods.mm7.allArtifactsStorage"); sendState(message: "All Artifacts + Storage will apply on the next private-mods MM7 launch.") }
@@ -553,6 +559,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm8PrivateAssetsStatus": mm8PrivateAssetsStatus(),
             "mm8EnhancedMinotaur": preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
             "mm8MinotaurDefaultDark": preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
+            "mm6HorseshoeSkillPoints": horseshoeSkillPointsEnabled("mm6"),
+            "mm7HorseshoeSkillPoints": horseshoeSkillPointsEnabled("mm7"),
             "minotaurCleric": preferences.bool(forKey: "mods.minotaurCleric"),
             "dragoonClass": preferences.bool(forKey: "mods.mm7.dragoonClass"),
             "portraits": (1...4).map { validPortraitURL($0, mood: "normal") != nil },
@@ -928,7 +936,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm8PrivatePortraits: preferences.bool(forKey: "mods.mm8.privatePortraits"),
                                                     mm8ArmorOverrides: preferences.bool(forKey: "mods.mm8.armorOverrides"),
                                                     mm8ModRoot: mm8ModRoot,
-                                                    creationPointPool: build.savedCreationPointPool(in: preferences))
+                                                    creationPointPool: build.savedCreationPointPool(in: preferences),
+                                                    horseshoeSkillPoints: horseshoeSkillPointsEnabled(build.dataTitle))
             if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path
@@ -1165,6 +1174,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         if updated != contents {
             try updated.write(to: configPath, atomically: true, encoding: .utf8)
         }
+    }
+
+    private func horseshoeSkillPointsEnabled(_ title: String) -> Bool {
+        let key = "mods.\(title).horseshoeSkillPoints"
+        return preferences.object(forKey: key) == nil || preferences.bool(forKey: key)
     }
 
     private func fortunesTurnEnabled(_ title: String) -> Bool {

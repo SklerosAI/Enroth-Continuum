@@ -187,6 +187,34 @@ save/load behavior.
 
 Follow the [local MM8 delivery gate](../docs/releases.md#local-mm8-delivery-gate) for the frozen build,
 read-only candidate receipt, staged executable checks and installed Atlas checks.
+### Refresh game helpers without rebuilding Atlas
+
+`refresh_helpers.py` stages one or more already validated MM6, MM7 or MM8 helpers in a copy of the current signed
+Atlas. It does not compile Swift, rebuild sibling games, update launcher resources or write an installed bundle.
+For example, after building and checking the `MM6` target:
+
+```sh
+python3 launcher/refresh_helpers.py \
+  --from-atlas '/Applications/Enroth Continuum.app' \
+  --mm6-app /path/to/MM6.app --mm6-build-info /path/to/MM6-BUILD-INFO.txt \
+  --output '/path/to/staging/Enroth Continuum.app' --receipt /path/to/staging/refresh.json
+```
+
+Add `--mm7-app`/`--mm7-build-info` or `--mm8-app`/`--mm8-build-info` for other replacements. Every requested helper
+needs its exact, explicit title-matched build record with a full source commit. Native MM6/MM8 icon bytes and their
+provenance are retained from the current bundle unless a matching `--mm6-icon-source` or `--mm8-icon-source` is supplied.
+The helper verifier checks title identity, arm64 and wrong-title rejection. Existing dependency notices are retained.
+Use the full assembler when launcher resources, dependency notices or the packaging contract change.
+
+The output and receipt must be new staging paths outside Applications and outside all inputs. Linked paths or bundle
+payloads are refused. The receipt records exact before/after manifests and rejects changes outside requested helpers,
+their build/icon records and the parent signature. Atlas executable bytes outside its existing final embedded signature
+must remain identical. Unselected helpers and every Atlas resource must remain identical.
+
+The changed nested helper and the outer app are re-signed because macOS seals nested code. The staged wrapper still
+replaces the installed app after save protection and native acceptance. This avoids recompiling Atlas and rebuilding
+other games while preserving the single installed bundle. Test the staging boundary with
+`python3 -B -m unittest discover -s launcher/tests -p 'test_refresh_helpers.py'`.
 
 Unless the owner explicitly says otherwise, once a rebuilt app has passed that
 verification, remove all superseded installed and staged Enroth Continuum app

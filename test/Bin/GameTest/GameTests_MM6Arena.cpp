@@ -29,6 +29,11 @@
 #include "MM6SideQuests.h"
 #include "OffscreenCaptureForTest.h"
 
+static DialogueId arenaDialogueType() {
+    auto *dialogue = dynamic_cast<GUIWindow_Dialogue *>(pDialogueWindow.get());
+    return dialogue ? dialogue->displayedDialogueType() : DIALOGUE_NULL;
+}
+
 static void speakToArenaMaster(EngineController &game) {
     useMM6SideQuestIndoorEvent(game, 5);
     ASSERT_NE(pDialogueWindow, nullptr);
@@ -153,7 +158,7 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
         game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
         speakToArenaMaster(game);
         ASSERT_NE(pDialogueWindow, nullptr);
-        ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_WELCOME);
+        ASSERT_EQ(arenaDialogueType(), DIALOGUE_ARENA_WELCOME);
         game.pressGuiButton("NpcDialogue_Option3");
         game.tick(2);
         ASSERT_EQ(pActors.size(), 20);
@@ -176,13 +181,13 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
         for (int frame = 0; frame < 100 && !pParty->hasActiveCharacter(); ++frame)
             game.tick();
         speakToArenaMaster(game);
-        ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_REWARD);
+        ASSERT_EQ(arenaDialogueType(), DIALOGUE_ARENA_REWARD);
         EXPECT_EQ(wins.back(), (mm6::ArenaWins{0, 0, 0, 1}));
         EXPECT_EQ(gold.back(), 10700);
         EXPECT_EQ(awards.back(), (std::vector<bool>{true, true, true, true}));
         closeMM6SideQuestDialogue(game);
         speakToArenaMaster(game);
-        EXPECT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_ALREADY_WON);
+        EXPECT_EQ(arenaDialogueType(), DIALOGUE_ARENA_ALREADY_WON);
         EXPECT_EQ(gold.back(), 10700);
         closeMM6SideQuestDialogue(game);
         useMM6SideQuestIndoorEvent(game, 1);
@@ -210,7 +215,7 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
     game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
     EXPECT_TRUE(pActors.empty()); // The native zero-day refill discards the previous visit's parked opponents.
     speakToArenaMaster(game);
-    ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_WELCOME);
+    ASSERT_EQ(arenaDialogueType(), DIALOGUE_ARENA_WELCOME);
     game.pressGuiButton("NpcDialogue_Option0");
     game.tick(2);
     EXPECT_GE(pActors.size(), 6);
@@ -243,7 +248,7 @@ GAME_TEST(MM6Arena, DISABLED_OffscreenCapture) {
         character.uLevel = 21;
     game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
     speakToArenaMaster(game);
-    ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_WELCOME);
+    ASSERT_EQ(arenaDialogueType(), DIALOGUE_ARENA_WELCOME);
     capture("welcome");
     game.pressGuiButton("NpcDialogue_Option3");
     game.tick(2);
@@ -254,6 +259,6 @@ GAME_TEST(MM6Arena, DISABLED_OffscreenCapture) {
     for (Actor &actor : pActors)
         actor.aiState = Dead;
     speakToArenaMaster(game);
-    ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_REWARD);
+    ASSERT_EQ(arenaDialogueType(), DIALOGUE_ARENA_REWARD);
     capture("reward");
 }

@@ -12,6 +12,8 @@
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Arena.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
@@ -25,6 +27,7 @@
 #include "Utility/ScopeGuard.h"
 
 #include "MM6SideQuests.h"
+#include "OffscreenCaptureForTest.h"
 
 static void speakToArenaMaster(EngineController &game) {
     useMM6SideQuestIndoorEvent(game, 5);
@@ -202,4 +205,44 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
     EXPECT_EQ(gold.back(), 10700);
     EXPECT_EQ(awards.back(), (std::vector<bool>{true, true, true, true}));
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("outd3.odm"));
+}
+
+GAME_TEST(MM6Arena, DISABLED_OffscreenCapture) {
+    // Hidden views of the native Arena difficulty choices, active fight and reward dialogue.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_FALSE(window->isMouseRelative());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *configuredPath = std::getenv("MM6_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(configuredPath, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(configuredPath));
+    const std::filesystem::path path(configuredPath);
+    auto capture = [&](std::string_view suffix) {
+        const auto frame = drawOffscreenGameFrame(game, true);
+        EXPECT_EQ(frame.size(), Sizei(640, 480));
+        const auto output = path.parent_path() / (path.stem().string() + "-" + std::string(suffix) + ".png");
+        ASSERT_FALSE(std::filesystem::exists(output));
+        writeOffscreenCapture(output.c_str(), frame);
+        EXPECT_FALSE(window->isVisible());
+        EXPECT_FALSE(window->grabsMouse());
+        EXPECT_FALSE(window->isMouseRelative());
+    };
+    startMM6SideQuestGame(game);
+    for (Character &character : pParty->pCharacters)
+        character.uLevel = 21;
+    game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
+    speakToArenaMaster(game);
+    ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_WELCOME);
+    capture("welcome");
+    game.pressGuiButton("NpcDialogue_Option3");
+    game.tick(2);
+    ASSERT_EQ(pParty->arenaState, ARENA_STATE_FIGHTING);
+    ASSERT_EQ(pActors.size(), 20);
+    capture("fight");
+    // Fixture: the reward frame starts after all opponents have been defeated.
+    for (Actor &actor : pActors)
+        actor.aiState = Dead;
+    speakToArenaMaster(game);
+    ASSERT_EQ(pDialogueWindow->displayedDialogueType(), DIALOGUE_ARENA_REWARD);
+    capture("reward");
 }

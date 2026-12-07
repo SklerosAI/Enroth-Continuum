@@ -102,23 +102,23 @@ precondition(GameBuild.fork.environment(base: base, modRoot: mods, vendorRefresh
                                         allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)["ENROTH_MM7_MONSTER_LOOT_REROLL"] == "0")
 precondition(GameBuild.mm6.environment(base: base, modRoot: mods, vendorRefresh: true,
                                        allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: false)
-             == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "0",
+             == ["HOME": "/home", "ENROTH_MM6_HORSESHOE_SKILL_POINTS": "1", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false,
                                        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
-             == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
+             == ["HOME": "/home", "ENROTH_MM6_HORSESHOE_SKILL_POINTS": "1", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
                                        chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6AllArtifacts: true)
-             == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "1",
+             == ["HOME": "/home", "ENROTH_MM6_HORSESHOE_SKILL_POINTS": "1", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "1",
                  "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
                                        chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6ChestReroll: true)
-             == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
+             == ["HOME": "/home", "ENROTH_MM6_HORSESHOE_SKILL_POINTS": "1", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
                                        chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6MonsterLootReroll: true)
-             == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
+             == ["HOME": "/home", "ENROTH_MM6_HORSESHOE_SKILL_POINTS": "1", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 let mm6FlagBase = base.merging(["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "1",
                                  "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1", "ENROTH_MM6_MINOTAUR_CLERIC": "0"]) { $1 }

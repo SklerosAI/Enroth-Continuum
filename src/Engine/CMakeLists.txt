@@ -221,6 +221,10 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_private PUBLIC testing_unit engine)
     target_check_style(test_engine_mm8_private)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_private)
+    add_library(test_engine_horseshoe_skill_points OBJECT Mods/HorseshoeSkillPoints_ut.cpp)
+    target_link_libraries(test_engine_horseshoe_skill_points PUBLIC testing_unit engine)
+    target_check_style(test_engine_horseshoe_skill_points)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_horseshoe_skill_points)
 
     set(TEST_ENGINE_SOURCES
             Tests/Mm7TextRu_ut.cpp

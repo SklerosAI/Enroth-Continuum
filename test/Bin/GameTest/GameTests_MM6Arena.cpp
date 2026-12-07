@@ -54,6 +54,16 @@ static mm6::ArenaWins arenaWins() {
     return result;
 }
 
+static void leaveArena(EngineController &game) {
+    useMM6SideQuestIndoorEvent(game, 1);
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("outd3.odm"));
+}
+
 static void loadArenaQuicksave(EngineController &game) {
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(4);
@@ -197,16 +207,24 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
         EXPECT_EQ(arenaDialogueType(), DIALOGUE_ARENA_ALREADY_WON);
         EXPECT_EQ(gold.back(), 10700);
         closeMM6SideQuestDialogue(game);
-        useMM6SideQuestIndoorEvent(game, 1);
-        ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
-        game.pressGuiButton("Transition_Yes");
-        game.tick();
-        game.skipLoadingScreen();
-        game.tick();
-        ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("outd3.odm"));
+        leaveArena(game);
         game.pressAndReleaseKey(PlatformKey::KEY_F5);
         game.tick();
         ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/quicksave0.ec6"));
+        game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
+        EXPECT_EQ(pParty->arenaState, ARENA_STATE_INITIAL);
+        EXPECT_EQ(pParty->arenaLevel, ARENA_LEVEL_INVALID);
+        EXPECT_TRUE(pActors.empty());
+        speakToArenaMaster(game);
+        auto *revisitedDialogue = dynamic_cast<GUIWindow_Dialogue *>(pDialogueWindow.get());
+        ASSERT_NE(revisitedDialogue, nullptr);
+        ASSERT_EQ(revisitedDialogue->displayedDialogueType(), DIALOGUE_ARENA_WELCOME);
+        game.pressGuiButton("NpcDialogue_Option0");
+        game.tick(2);
+        EXPECT_GE(pActors.size(), 6);
+        EXPECT_LE(pActors.size(), 8);
+        EXPECT_EQ(wins.back(), (mm6::ArenaWins{0, 0, 0, 1}));
+        leaveArena(game); // Abandon this second fight without changing the completed-win quicksave.
         if (phase == "write")
             return;
         game.goToMainMenu();

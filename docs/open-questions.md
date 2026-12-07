@@ -12,13 +12,13 @@ scope and the remaining campaign, compatibility and delivery gates.
 ## MM6: high priority
 
 The source repairs for the 2026-12-06 Arena, horseshoe and two-handed hand-layering reports are included in the
-installed `ca9c4464a` replacement. Its native checks await desktop unlock.
+installed `ca9c4464a` replacement. Bounded native launch and copied-profile save/relaunch checks pass.
 See [MM6 campaign status](mm6-campaign-status.md#december-6-owner-repair-installation). MM6 and MM7 horseshoe choices
 are enabled by default, with the original immediate 2-point behavior when disabled.
-[MM8 support](mm8-mods-and-custom-characters.md) remains planned only. Broader ordinary owner acceptance stays open. Other feature development remains paused.
+[MM8 support](mm8-mods-and-custom-characters.md) remains planned only. Broader ordinary owner acceptance stays open. Development remains paused for owner play.
 
 - **Owner replacement retest.** Earlier replacement `e824e1bae` repaired chest transfers and reopening, inventory
-  swaps, house-exit audio, hanging-decoration collision and remappable scroll flight repaired. Broad campaign
+  swaps, house-exit audio, hanging-decoration collision and remappable scroll flight. Broad campaign
   evidence belongs to historical builds. The replacement passes focused interaction, equipment, save and startup checks.
   Ordinary owner retesting remains open, alongside heard media and extended play.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).

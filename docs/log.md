@@ -811,3 +811,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and complete nonvideo diagnostics passed. Original saves and backups are preserved. Feature development is paused.
 - 2026-12-06: Installed `ca9c4464a` with MM6 Arena, horseshoe and two-handed arm repairs, plus default-enabled
   MM6/MM7 horseshoe choices. Automated, hidden visual and fresh-process Arena checks pass. Native checks await unlock.
+- 2026-12-06: Closed native acceptance for owner repairs with offline three-title Atlas launches and MM6/MM7
+  horseshoe rewards, quicksave and fresh-process reload. Original saves are preserved. Development is paused for play.

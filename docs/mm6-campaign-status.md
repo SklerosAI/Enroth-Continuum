@@ -10,9 +10,9 @@ MM6 is installed from post-tag owner-repair source `ca9c4464a`. The published `E
 with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
 
 The initial exact-tag installation passed its bounded release acceptance on 2026-12-06. The owner then resumed the
-MM6 repair round below. Original save, backup and profile-marker payloads are unchanged at mechanical replacement
+MM6 repair round below. Original save, backup and profile-marker payloads remain unchanged after native acceptance
 against a fresh verified external snapshot. Superseded installed and staged app bundles are removed. Development caches stay on the SSD.
-MM8 feature development remains paused. See [releases](releases.md). Older installed-build records below are historical.
+Development is paused for owner play. See [releases](releases.md). Older installed-build records below are historical.
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass.
@@ -37,8 +37,11 @@ resetting those counters. The folded second arm and sleeve draw in front of a tw
 See [Arena events](mm6-events.md), [save ownership](mm6-save-format.md) and [paperdoll layers](mm6-media-and-ui.md).
 
 Guarded unit and MM6/MM7 checks, focused counterfactual checks, fresh-process Arena save continuation and inspected
-hidden captures pass. Mechanical replacement and duplicate-app cleanup pass. Actual installed Atlas launches and
-copied-profile save/relaunch remain pending desktop unlock. The prior exact-tag native acceptance is historical.
+hidden captures pass. Mechanical replacement and duplicate-app cleanup pass. All three installed Atlas launches
+pass with the SSD unmounted. Native MM6/MM7 body use, selected rewards, once-only consumption, quicksave, normal
+quit and fresh-process reload pass using copied profiles. The installed Atlas shows both options enabled by default.
+All three recorded launches finalize with complete engine diagnostics and video disabled. Owner INI payloads are
+unchanged, and ordinary log and recording-pointer changes are reviewed. Development is paused for owner play.
 These checks do not close ordinary full-campaign or heard-media acceptance.
 
 ## Installed Fortune's Turn controls

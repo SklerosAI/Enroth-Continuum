@@ -113,9 +113,12 @@ The Arena rank counters use an optional MM6 v7 owner, with older saves retaining
 
 The replacement passes guarded unit/MM6/MM7 checks, focused counterfactual controls, fresh-process save continuation,
 and inspected hidden UI captures. The canonical local app passes mechanical signature and helper-provenance checks.
-Original saves, backups and profile markers are unchanged at mechanical replacement against a fresh verified external
-snapshot. Superseded bundles and duplicate stages are removed. Actual installed Atlas launches and copied-profile
-save/relaunch await desktop unlock. Prior exact-tag native checks do not close this replacement's native gate.
+Original saves, backups and profile markers remain unchanged after native checks against a fresh verified external
+snapshot. Superseded bundles and duplicate stages are removed. All three installed Atlas buttons reach native menus
+with the SSD unmounted. MM6/MM7 body-click horseshoe rewards, once-only consumption, copied-profile quicksave,
+normal quit and fresh-process reload pass. The installed Atlas shows both horseshoe options enabled by default.
+All three recorded launches finalize with complete engine diagnostics and video disabled. Owner INI payloads remain
+unchanged. Ordinary log and recording-pointer changes are reviewed. Development is paused for owner play.
 These checks do not establish ordinary full-campaign or heard-media acceptance.
 
 Individual helpers can be rebuilt independently. [Helper-only staging](../launcher/refresh_helpers.py) retains Atlas

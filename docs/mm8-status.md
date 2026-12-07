@@ -11,7 +11,8 @@ The published `ECv0.2.0` tag remains at `7859346b0`.
 
 MM6 and MM7 gain default-enabled horseshoe choices. [MM8 support](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice)
 is planned only. Mechanical replacement and duplicate-app cleanup pass, with original protected payloads unchanged.
-Native checks of this replacement await desktop unlock. See [releases](releases.md#december-6-post-tag-owner-repairs).
+All three Atlas native menu checks and MM6/MM7 copied-profile save/relaunch checks pass with the SSD unmounted.
+See [releases](releases.md#december-6-post-tag-owner-repairs).
 
 The remaining sections are earlier source-boundary records. Current MM8 runtime and validation details live on the
 continuing `codex/mm8` branch and do not authorize further feature development.

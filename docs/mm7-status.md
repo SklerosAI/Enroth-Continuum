@@ -25,10 +25,12 @@ use. Turning it off retains the immediate 2-point reward. Cancel preserves the s
 it once. The other repairs in this source are MM6-specific. Full guarded unit/MM6/MM7 and optional controls pass.
 See [horseshoe controls](mods-and-atlas.md#horseshoe-skill-point-choice-mm6-and-mm7).
 
-The candidate passes mechanical replacement and duplicate-app cleanup. Original saves, backups and profile markers
-are unchanged at that checkpoint against a fresh verified external snapshot. The complete replacement preserves the
-separately pinned MM8 helper. Actual installed Atlas launches and copied-profile save/relaunch await desktop unlock.
-The preceding exact-tag native acceptance is historical.
+The installed app passes mechanical replacement and duplicate-app cleanup. Original saves, backups and profile
+markers remain unchanged against a fresh verified external snapshot. The separately pinned MM8 helper is preserved.
+All three actual Atlas buttons reach their native menus with the SSD unmounted. MM7 native horseshoe body use,
+Cancel/reopen, selected reward, once-only consumption and copied-profile quicksave, normal quit and fresh-process
+reload pass. Its recorded Atlas launch finalizes with complete engine diagnostics and video disabled. Owner INI
+payloads are unchanged, and ordinary log and recording-pointer changes are reviewed. Development is paused for play.
 See [releases](releases.md). Ordinary owner play remains distinct from bounded installed checks.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
@@ -56,7 +58,7 @@ The launch flag and Chests & other loot switch are required independently of the
 Focused headless input checks cover every edge of a native book lottery, Take/Escape, disabled controls, full
 inventories, blocked quicksave during the popup and accepted-book/shelf-state save and normal menu reload.
 These are source checks, not installed or physical-input acceptance. The installed app now carries owner-repair
-source `ca9c4464a`. Its final native acceptance remains pending. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
+source `ca9c4464a`, whose bounded native save/relaunch acceptance passes. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
 
 ## Enemy AI source audit
 

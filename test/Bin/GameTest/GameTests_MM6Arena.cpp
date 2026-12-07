@@ -46,6 +46,8 @@ static void loadArenaQuicksave(EngineController &game) {
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(4);
     const auto &slots = saveLoadMenu()->slots();
+    for (const auto &slot : slots)
+        EXPECT_NE(slot.header.locationName, "zarena.blv"); // Leaving the Arena must not create a resumable fight autosave.
     const auto quick = std::ranges::find(slots, "quicksave0.ec6", &SavegameSlot::fileName);
     ASSERT_NE(quick, slots.end());
     game.pressGuiButton(fmt::format("LoadMenu_Slot{}", quick - slots.begin()));
@@ -118,13 +120,13 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
     const bool external = configuredProfile && *configuredProfile;
     ASSERT_EQ(external, !phase.empty());
     const auto profile = external ? std::filesystem::canonical(configuredProfile) :
-        std::filesystem::temp_directory_path() / fmt::format("mm6-arena-{}", getpid());
+        std::filesystem::temp_directory_path() / fmt::format("mm6-restart-arena-{}", getpid());
     if (!external) {
         ASSERT_TRUE(std::filesystem::create_directory(profile));
         std::filesystem::permissions(profile, std::filesystem::perms::owner_all);
     }
     ASSERT_EQ(std::filesystem::canonical(profile.parent_path()), std::filesystem::canonical(std::filesystem::temp_directory_path()));
-    ASSERT_TRUE(profile.filename().string().starts_with("mm6-arena-"));
+    ASSERT_TRUE(profile.filename().string().starts_with("mm6-restart-arena-"));
     ASSERT_EQ(std::filesystem::status(profile).permissions() &
         (std::filesystem::perms::group_all | std::filesystem::perms::others_all), std::filesystem::perms::none);
     MM_AT_SCOPE_EXIT(

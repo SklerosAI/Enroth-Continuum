@@ -126,7 +126,7 @@ bool mm6LoadOverGame(std::string_view fileName) {
 }
 
 void mm6AutoSave() {
-    if (mm6::isHiveFinaleUnderway())
+    if (mm6::isHiveFinaleUnderway() || isCurrentArenaMap())
         return;
     if (!mm6::isManualSaveArmed()) {
         MM_INFO("MM6 autosave skipped, this game can't be saved");

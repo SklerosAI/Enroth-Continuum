@@ -178,7 +178,8 @@ without the section load an empty championship owner. Championship state forces 
 `ARNA` follows `ARCO` and holds version 1 plus the four native byte-sized Arena win counters, Page through Lord.
 It is omitted while all counters are zero. Missing sections in older files load zero wins. Duplicate, required,
 wrong-version and wrong-size owners refuse before publication. Nonzero Arena counters force a v7 save even on the
-first map. Native rank awards remain in each character's ordinary award bits. Arena fights cannot be saved in progress.
+first map. Native rank awards remain in each character's ordinary award bits. Arena fights cannot be saved in progress,
+and leaving the Arena does not replace the previous autosave with an Arena slot.
 
 The trilogy's compatible MM6 identities are Magister 299, Architect 399 and Warlord 581. The first two reuse unused native
 rows. Only the explicit compatible artifact identity 581 extends the plain item and cursor adapters. It must have a ring

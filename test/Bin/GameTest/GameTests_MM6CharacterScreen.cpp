@@ -899,6 +899,138 @@ GAME_TEST(MM6CharacterScreenHeadless, ArmorKeepsTheForearmUnderItsSleeveOverlay)
     EXPECT_CONTAINS(quads.back(), (DrawnQuad{"lr1arm2", {563, 98}}));
 }
 
+static ItemId mm6GripWeapon(Skill skill, bool twoHanded) {
+    for (ItemId id : pItemTable->items.indices()) {
+        const ItemData &item = pItemTable->items[id];
+        if (item.skill == skill && !item.iconName.empty() &&
+            item.type == (twoHanded ? ITEM_TYPE_TWO_HANDED : ITEM_TYPE_SINGLE_HANDED))
+            return id;
+    }
+    return ITEM_NULL;
+}
+
+static ItemId mm6GripArmor(std::string_view icon) {
+    for (ItemId id : pItemTable->items.indices())
+        if (ascii::noCaseEquals(pItemTable->items[id].iconName, icon))
+            return id;
+    return ITEM_NULL;
+}
+
+static void wearMM6GripItem(EngineController &game, ItemId item) {
+    game.runGameRoutine([&] { pParty->pCharacters[0].inventory.add(Item(item)); });
+    InventoryEntry entry = pParty->pCharacters[0].inventory.find(item);
+    ASSERT_TRUE(entry);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + entry.geometry().topLeft() * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {520, 150});
+    game.tick();
+}
+
+static void prepareMM6Grip(EngineController &game, int face, ItemId weapon, ItemId armor) {
+    game.runGameRoutine([&] {
+        Character &character = pParty->pCharacters[0];
+        character.inventory.clear();
+        character.uCurrentFace = face;
+        for (Skill skill : {SKILL_STAFF, SKILL_SWORD, SKILL_AXE, SKILL_SPEAR, SKILL_LEATHER, SKILL_PLATE})
+            character.setSkillValue(skill, CombinedSkillValue::novice());
+    });
+    game.goToInventory(0);
+    if (armor != ITEM_NULL)
+        wearMM6GripItem(game, armor);
+    wearMM6GripItem(game, weapon);
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, TwoHandedGripCoversTheWeaponAfterEquippingThroughInput) {
+    // The folded lower arm and its sleeve were behind two-handed weapons instead of gripping their front.
+    enterFirstMapFromNewGame(game);
+    auto quads = tapes.hudQuads();
+    auto equipment = tapes.custom([] {
+        const Character &character = pParty->pCharacters[0];
+        const auto main = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
+        const auto armor = character.inventory.entry(ITEM_SLOT_ARMOUR);
+        return std::array{main ? main->itemId : ITEM_NULL, armor ? armor->itemId : ITEM_NULL, pParty->pPickedItem.itemId};
+    });
+    test.startTaping();
+    for (int face : {0, 8}) {
+        const auto art = mm6::paperdollBaseArt(face);
+        ASSERT_TRUE(art);
+        for (Skill skill : {SKILL_STAFF, SKILL_SWORD, SKILL_AXE, SKILL_SPEAR}) {
+            const ItemId weapon = mm6GripWeapon(skill, skill != SKILL_SPEAR);
+            ASSERT_NE(weapon, ITEM_NULL);
+            for (ItemId armor : {ITEM_NULL, mm6GripArmor("lr1icon"), mm6GripArmor("pl1icon")}) {
+                SCOPED_TRACE(fmt::format("face={} weapon={} armor={}", face, std::to_underlying(weapon), std::to_underlying(armor)));
+                prepareMM6Grip(game, face, weapon, armor);
+                EXPECT_EQ(equipment.back(), (std::array{weapon, armor, ITEM_NULL}));
+                const auto &frame = quads.back();
+                auto drawIndex = [&](std::string_view texture) {
+                    return std::ranges::find_if(frame, [&](const DrawnQuad &quad) { return ascii::noCaseEquals(quad.texture, texture); }) - frame.begin();
+                };
+                const auto weaponIndex = drawIndex(pItemTable->items[weapon].iconName);
+                const auto handIndex = drawIndex(art->arm2);
+                ASSERT_LT(weaponIndex, frame.size());
+                ASSERT_LT(handIndex, frame.size());
+                EXPECT_LT(weaponIndex, handIndex);
+                EXPECT_LT(drawIndex("lefthand"), handIndex);
+                EXPECT_EQ(frame[handIndex].position, Pointi(481, 0) + art->arm2Offset);
+                if (armor != ITEM_NULL) {
+                    const auto *layers = mm6::paperdollArmorArt(pItemTable->items[armor].iconName);
+                    ASSERT_NE(layers, nullptr);
+                    const auto sleeveIndex = drawIndex(layers->arm2.image);
+                    ASSERT_LT(sleeveIndex, frame.size());
+                    EXPECT_LT(handIndex, sleeveIndex);
+                    EXPECT_EQ(frame[sleeveIndex].position, Pointi(481, 0) + layers->arm2.offset);
+                }
+                game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game.tick();
+            }
+        }
+        const ItemId sword = mm6GripWeapon(SKILL_SWORD, false);
+        ASSERT_NE(sword, ITEM_NULL);
+        prepareMM6Grip(game, face, sword, ITEM_NULL);
+        const auto &frame = quads.back();
+        auto arm = std::ranges::find(frame, art->arm1, &DrawnQuad::texture);
+        auto weapon = std::ranges::find(frame, pItemTable->items[sword].iconName, &DrawnQuad::texture);
+        ASSERT_NE(arm, frame.end());
+        ASSERT_NE(weapon, frame.end());
+        EXPECT_LT(arm - frame.begin(), weapon - frame.begin());
+        EXPECT_EQ(std::ranges::find(frame, art->arm2, &DrawnQuad::texture), frame.end());
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+}
+
+GAME_TEST(MM6OffscreenFrame, DISABLED_TwoHandedGripCapture) {
+    // Capture the reported lower-hand overlap on male/female native bodies with bare, leather and plate arms.
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *prefix = std::getenv("MM6_HAND_LAYER_CAPTURE_PATH");
+    ASSERT_NE(prefix, nullptr);
+    ASSERT_TRUE(std::string_view(prefix).starts_with("/private/tmp/"));
+    enterFirstMapFromNewGame(game);
+    const ItemId weapon = mm6GripWeapon(SKILL_STAFF, true);
+    ASSERT_NE(weapon, ITEM_NULL);
+    for (int face : {0, 8}) {
+        for (const auto &[name, armor] : std::array{
+                 std::pair{"bare", ITEM_NULL}, std::pair{"leather", mm6GripArmor("lr1icon")},
+                 std::pair{"plate", mm6GripArmor("pl1icon")}}) {
+            prepareMM6Grip(game, face, weapon, armor);
+            RgbaImage frame;
+            game.runGameRoutine([&] {
+                render->ClearTarget(Color(0, 0, 0));
+                engine->drawWorld();
+                engine->drawHUD();
+                render->flushAndScale();
+                engine->drawOverlay();
+                frame = render->MakeFullScreenshot();
+            });
+            FileOutputStream output{Path(fmt::format("{}-face{}-{}.png", prefix, face, name))};
+            output.write(png::encode(frame));
+            output.close();
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+    }
+}
+
 GAME_TEST(MM6MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) {
     // Minotaur bodies accept armor while helmet, boot and shield clicks leave the item on the cursor.
     if (!minotaur::ready(engine->gameTitle()))

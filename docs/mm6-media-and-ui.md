@@ -322,6 +322,8 @@ The paperdoll layers and offsets in [MM6PaperdollArt.h](../src/GUI/UI/MM6Paperdo
 MMExtension's MM6 `PaperDol.txt` at a pinned commit, in the same face order.
 Armor sleeves draw over the character's complete arm pose. Replacing the full arm with the sleeve was a rendering
 bug that removed the forearm and hand.
+With a two-handed weapon or an unaccompanied spear, the folded second arm and its sleeve draw in front of the
+weapon, as the reference's `hand2h` pieces do. One-handed arm and sleeve layers remain behind the weapon.
 
 The optional Minotaur art reads the canonical MM8 archive in place through `ENROTH_MM6_MINOTAUR_ICONS`.
 Atlas supplies its selected MM8 icon archive on MM6 launches. It does not duplicate or modify the installation.

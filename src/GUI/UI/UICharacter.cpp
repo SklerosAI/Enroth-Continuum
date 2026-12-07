@@ -1847,10 +1847,9 @@ void CharacterUI_DrawPaperdoll(Character *player, std::optional<bool> mm8RingsOv
         }
 
         // MM6 armor arm images are sleeve overlays. Keep the character's complete arm underneath.
-        if (isMM6) {
-            const Pointi position = Pointi(pPaperdoll_BodyX, pPaperdoll_BodyY) +
-                (bTwoHandedGrip ? mm6Art->arm2Offset : mm6Art->arm1Offset);
-            render->DrawQuad2D(bTwoHandedGrip ? paperdoll_dlaus[uPlayerID] : paperdoll_dlads[uPlayerID], position);
+        if (isMM6 && !bTwoHandedGrip) {
+            const Pointi position = Pointi(pPaperdoll_BodyX, pPaperdoll_BodyY) + mm6Art->arm1Offset;
+            render->DrawQuad2D(paperdoll_dlads[uPlayerID], position);
         }
 
         // offhand depending on grip
@@ -1866,12 +1865,7 @@ void CharacterUI_DrawPaperdoll(Character *player, std::optional<bool> mm8RingsOv
                 render->DrawQuad2D(paperdoll_dlads[uPlayerID], {item_X, item_Y});
             }
         } else {
-            if (mm6ArmorArt) {
-                const auto &layer = mm6ArmorArt->arm2;
-                InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR);
-                CharacterUI_DrawItem(pPaperdoll_BodyX + layer.offset.x, pPaperdoll_BodyY + layer.offset.y,
-                                     armor.get(), armor.index(), assets->getIcon(layer.image), !bRingsShownInCharScreen);
-            } else if (!isMM6) {
+            if (!isMM6) {
                 item_X = pPaperdoll_BodyX + (isMM6 ? mm6Art->arm2Offset.x : pPaperdoll_SecondLeftHand[bodyType][0]);
                 item_Y = pPaperdoll_BodyY + (isMM6 ? mm6Art->arm2Offset.y : pPaperdoll_SecondLeftHand[bodyType][1]);
                 render->DrawQuad2D(paperdoll_dlaus[uPlayerID], {item_X, item_Y});
@@ -2000,6 +1994,15 @@ void CharacterUI_DrawPaperdoll(Character *player, std::optional<bool> mm8RingsOv
         render->DrawQuad2D(assets->getIcon("LEFTHAND"), {pPaperdoll_BodyX + 32, pPaperdoll_BodyY + 160});
         if (itemOffHand && !itemOffHand->isShield())
             render->DrawQuad2D(assets->getIcon("RTHAND"), {pPaperdoll_BodyX + 125, pPaperdoll_BodyY + 186});
+        if (bTwoHandedGrip) {
+            render->DrawQuad2D(paperdoll_dlaus[uPlayerID], Pointi(pPaperdoll_BodyX, pPaperdoll_BodyY) + mm6Art->arm2Offset);
+            if (mm6ArmorArt) {
+                const auto &layer = mm6ArmorArt->arm2;
+                InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR);
+                CharacterUI_DrawItem(pPaperdoll_BodyX + layer.offset.x, pPaperdoll_BodyY + layer.offset.y,
+                                     armor.get(), armor.index(), assets->getIcon(layer.image), !bRingsShownInCharScreen);
+            }
+        }
     } else if (!isMM6 && (!isMinotaur || player->hasUnderwaterSuitEquipped())) {
         // mainhand's wrist
         {

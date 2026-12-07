@@ -13,8 +13,11 @@ the save-preview repair. The published `ECv0.2.0` tag remains at `7859346b0`.
 
 The replacement includes the MM6 Arena and hand-layering repairs and default-enabled MM6/MM7 horseshoe choices.
 MM8 horseshoe support remains planning only. Mechanical replacement and duplicate-app cleanup pass. Original save,
-backup and profile-marker payloads are unchanged at that checkpoint. Native installed Atlas launches and copied-profile
-save/relaunch await desktop unlock. The earlier native evidence below belongs to the initial exact-tag installation.
+backup and profile-marker payloads remain unchanged after native checks. All three installed Atlas buttons reach
+native menus with the SSD unmounted. MM6/MM7 copied-profile horseshoe rewards, quicksave, normal quit and fresh-process
+reload pass. The MM8 recorded menu launch finalizes with complete engine diagnostics and video disabled. This check
+preserves the separately accepted MM8 runtime. Development remains paused for owner play. The earlier native evidence
+below belongs to the initial exact-tag installation.
 
 The initial exact-tag app, helpers, game data, profiles and active diagnostics are local. Its three installed helpers
 start and produce engine journals with both the SSD volume and development image unmounted, using copied profiles.

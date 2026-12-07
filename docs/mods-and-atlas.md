@@ -656,6 +656,24 @@ eligible untouched chest. Taking or depositing an item still ends eligibility, e
 rewards, artifact ownership and pending loot retain their existing guards. MM6 has no weapon-enchantment reroll
 or new-game corpse setup. MM8 controls are unchanged.
 
+### Horseshoe skill-point choice (MM6 and MM7)
+
+The horseshoe mod is enabled by default independently for MM6 and MM7. Use a horseshoe on a character's body or
+portrait to open a popup naming that recipient. Choose an integer reward from 2 through 10 skill points. A confirmed
+choice consumes the held horseshoe once and adds the selected points to that character. Cancel or Escape keeps the
+shoe and points unchanged. Saving is blocked while the choice is pending.
+
+Atlas exposes separate **Horseshoe skill points · MM6** and **Horseshoe skill points · MM7** controls. They apply on
+the next title launch independently of MM7 Private mods. A missing saved preference means enabled. Turning the option
+off restores the original immediate 2-point reward. The title flags are `ENROTH_MM6_HORSESHOE_SKILL_POINTS` and
+`ENROTH_MM7_HORSESHOE_SKILL_POINTS`, with `1` enabled and `0` disabled. Foreign title flags are removed at launch.
+MM6 uses its native horseshoe item identity. MM8 support is [planned](mm8-mods-and-custom-characters.md), not enabled
+by the MM6/MM7 implementation.
+
+Source: [horseshoe policy](../src/Engine/Mods/HorseshoeSkillPoints.h),
+[item use](../src/Engine/Objects/Character.cpp), [popup](../src/GUI/UI/UIMonsterLoot.cpp),
+[input controls](../test/Bin/GameTest/GameTests_HorseshoeSkillPoints.cpp).
+
 ### Planned creation-point budget
 
 A future Atlas mod lets the owner increase or decrease each game's starting character-creation bonus pool.

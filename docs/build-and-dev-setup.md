@@ -296,3 +296,16 @@ personal Mac build milestone does not claim that review has been completed.
 - [LICENSE](../LICENSE), [CREDITS.md](../CREDITS.md)
 
 See also: [Testing](testing.md), [MM7 status](mm7-status.md), [Releases](releases.md), [Mods and Atlas](mods-and-atlas.md), [Source and privacy](source-and-privacy.md)
+
+## Updating one game helper
+
+MM6, MM7 and MM8 have separate CMake build targets. An engine-only update can use
+[`launcher/refresh_helpers.py`](../launcher/refresh_helpers.py) to stage selected helper replacements in a copy of
+the current signed Atlas without recompiling Swift or rebuilding the unselected games. Explicit title-matched
+build records are required. The staging receipt verifies that Atlas resources and unselected helpers stay unchanged,
+and that Atlas code outside its embedded signature is identical. Native title icons remain intact.
+
+The outer bundle must still be re-signed and replaced atomically because macOS seals its nested helpers. The tool
+never writes an installed app or a profile. Follow the normal save-protected installation and acceptance checks after
+staging. Atlas UI or launch-policy changes still require the full assembler. See
+[the helper-refresh command](../launcher/README.md#updating-individual-game-helpers).

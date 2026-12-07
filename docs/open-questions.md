@@ -20,7 +20,8 @@ scope and the remaining campaign, compatibility and delivery gates.
   wielding two-handed weapons in the installed MM6 `ECv0.2.0` alpha. Reproduce the equipment combination and check
   paperdoll draw order when development resumes. The affected character bodies and weapons are not yet identified.
 
-Development remains paused while the owner continues playing. These reports authorize backlog notes only.
+The owner resumes these bounded MM6 repairs and the MM6/MM7 horseshoe mod on 2026-12-06, including rebuild and
+reinstall. Other feature development remains paused.
 
 - **Owner replacement retest.** Replacement `e824e1bae` is installed with chest transfers and reopening, inventory
   swaps, house-exit audio, hanging-decoration collision and remappable scroll flight repaired. Broad campaign

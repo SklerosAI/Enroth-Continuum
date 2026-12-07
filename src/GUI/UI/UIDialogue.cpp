@@ -331,7 +331,7 @@ void GUIWindow_Dialogue::Update() {
             pButton->msg_param = 0;
         }
 
-        if (pParty->arenaState == ARENA_STATE_FIGHTING) {
+        if (pParty->arenaState == ARENA_STATE_FIGHTING && engine->gameTitle() != GameTitle::MM6) {
             int num_dead_actors = 0;
             for (const Actor &actor : pActors) {
                 if (actor.aiState == Dead ||

@@ -37,6 +37,13 @@ static DialogueId arenaDialogueType() {
 static void speakToArenaMaster(EngineController &game) {
     useMM6SideQuestIndoorEvent(game, 5);
     ASSERT_NE(pDialogueWindow, nullptr);
+    ASSERT_EQ(speakingNpcId, 307);
+    const auto topic = std::ranges::find_if(pDialogueWindow->vButtons, [](const GUIButton *button) {
+        return button->id == "NpcDialogue_Option0";
+    });
+    ASSERT_NE(topic, pDialogueWindow->vButtons.end());
+    ASSERT_FALSE((*topic)->label.empty());
+    ASSERT_GT((*topic)->rect.h, 0);
     selectMM6SideQuestDialogueTopic(game, 400);
 }
 

@@ -669,6 +669,18 @@ is open. Closed-popup ordinary saves use existing native skill-point and cursor/
 
 Round 1 passes native input, three fresh-process continuation phases and whole-frame hidden review. Installed
 delivery, natural horseshoe acquisition and complete feature acceptance remain separate open gates.
+### Planned horseshoe skill-point choice
+
+The owner requests this MM8 port on 2026-12-06. Implementation remains deferred while the current round repairs
+MM6 and MM7. Enable the mod by default and expose a separate MM8 Atlas choice. Using a native MM8 horseshoe on a
+character's body or portrait opens a popup with rewards from 2 through 10 skill points. Only a confirmed choice
+consumes one horseshoe and credits that retained character once. Cancel or Escape preserves the item and points.
+Disabling the mod uses the original immediate 2-point reward.
+
+Bind the pending recipient to retained roster identity across active positions and reject stale or invalid owners.
+Cover all nine rewards, body/portrait input, cancellation, repeated input, ordinary save/reload, default and disabled
+settings, and title isolation. Inspect the actual MM8 popup and preserve the native inventory/HUD composition.
+Do not activate the MM6/MM7 path for MM8 by reusing their item numbers or launch flags.
 
 ### Fortune's Turn coverage
 

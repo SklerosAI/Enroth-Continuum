@@ -589,9 +589,11 @@ void prepareArenaFight(ArenaLevel level) {
     std::vector<MonsterId> candidateIds;
     const std::vector<MonsterId> mm6Monsters = [&] {
         std::vector<MonsterId> ids;
-        if (nativeMM6)
-            for (int id = 1; id <= 171; ++id)
+        if (nativeMM6) {
+            for (int id = 1; id <= 171; ++id) {
                 ids.push_back(static_cast<MonsterId>(id));
+            }
+        }
         return ids;
     }();
     const std::span<const MonsterId> arenaMonsters = nativeMM6 ? std::span<const MonsterId>(mm6Monsters) : allArenaMonsters();

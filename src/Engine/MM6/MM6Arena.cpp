@@ -17,7 +17,8 @@ void requireMM6(GameTitle title) {
 
 std::optional<SaveSection> encodeArenaSection(const ArenaWins &wins, GameTitle title) {
     requireMM6(title);
-    if (std::ranges::all_of(wins, [](std::uint8_t value) { return value == 0; }))
+    const bool noWins = std::ranges::all_of(wins, [](std::uint8_t value) { return value == 0; });
+    if (noWins)
         return std::nullopt;
     SaveSection section{arenaTag, false, {1}};
     section.payload.insert(section.payload.end(), wins.begin(), wins.end());

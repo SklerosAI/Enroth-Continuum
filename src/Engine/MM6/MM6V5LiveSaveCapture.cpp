@@ -130,7 +130,8 @@ std::vector<std::uint8_t> captureUnchecked(
     std::span<const std::uint8_t> sourceV4,
     V5FirstMapCaptureBoundary boundary) {
     requireFirstMapLiveBoundary(boundary);
-    if (std::ranges::any_of(pParty->uNumArenaWins, [](std::uint8_t wins) { return wins != 0; }))
+    const bool hasArenaWins = std::ranges::any_of(pParty->uNumArenaWins, [](std::uint8_t wins) { return wins != 0; });
+    if (hasArenaWins)
         throw std::runtime_error("MM6 Arena progress requires the v7 save owner");
     if (pParty->mm6ArcomageWins || pParty->magisterRingClaimed)
         throw std::runtime_error("MM6 Arcomage progress requires the v7 save owner");

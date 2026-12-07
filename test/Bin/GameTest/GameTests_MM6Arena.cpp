@@ -64,6 +64,14 @@ static void leaveArena(EngineController &game) {
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("outd3.odm"));
 }
 
+static void passArenaRefillDay(EngineController &game) {
+    const MapId arena = pMapTable->GetMapInfo("zarena.blv");
+    ASSERT_EQ(pMapTable->pInfos[arena].respawnIntervalDays, 1);
+    // Fixture: the next Arena visit is on a later day. An ordinary Sunday coach return exceeds this one-day refill.
+    pParty->GetPlayingTime() += Duration::fromDays(1);
+    game.tick();
+}
+
 static void loadArenaQuicksave(EngineController &game) {
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(4);
@@ -211,6 +219,7 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
         game.pressAndReleaseKey(PlatformKey::KEY_F5);
         game.tick();
         ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/quicksave0.ec6"));
+        passArenaRefillDay(game);
         game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
         EXPECT_EQ(pParty->arenaState, ARENA_STATE_INITIAL);
         EXPECT_EQ(pParty->arenaLevel, ARENA_LEVEL_INVALID);
@@ -237,8 +246,9 @@ GAME_TEST(MM6Arena, WinSurvivesOrdinaryFileContinuation) {
     EXPECT_EQ(gold.back(), 10700);
     EXPECT_EQ(awards.back(), (std::vector<bool>{true, true, true, true}));
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("outd3.odm"));
+    passArenaRefillDay(game);
     game.teleportTo(pMapTable->GetMapInfo("zarena.blv"), Vec3f(3849, 2810, 193), 270);
-    EXPECT_TRUE(pActors.empty()); // The native zero-day refill discards the previous visit's parked opponents.
+    EXPECT_TRUE(pActors.empty()); // The native one-day refill discards the previous visit's parked opponents.
     speakToArenaMaster(game);
     ASSERT_EQ(arenaDialogueType(), DIALOGUE_ARENA_WELCOME);
     game.pressGuiButton("NpcDialogue_Option0");

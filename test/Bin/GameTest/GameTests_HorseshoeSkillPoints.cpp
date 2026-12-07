@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Mods/HorseshoeSkillPoints.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"

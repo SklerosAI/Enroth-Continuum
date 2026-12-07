@@ -1153,6 +1153,9 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 - [ ] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
   failed writes.
 - [ ] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
+- [ ] **MOD-15** Port the default-enabled horseshoe reward popup for 2–10 skill points, with body/portrait use,
+  retained recipient identity, cancel preservation, once-only consumption, native 2-point disabled behavior and
+  ordinary save/reload. Requested 2026-12-06. See the [horseshoe plan](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice).
 
 Source and existing controls: [full mod checklist](mm8-mods-and-custom-characters.md), [private mod
 interfaces](../src/Engine/Mods/PrivateMods.h), [Atlas/mod behavior](mods-and-atlas.md).

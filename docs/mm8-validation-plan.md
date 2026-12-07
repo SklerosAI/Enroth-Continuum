@@ -187,6 +187,11 @@ Use pairwise interactions, identified high-risk triples and one all-required-mod
 combinations when dependency analysis requires them. Do not run every possible flag combination by default.
 Acquire Arcomage rewards through the played venue route and reuse its existing durable claim protocol.
 
+The owner additionally requests the [horseshoe skill-point choice](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice)
+for MM8 on 2026-12-06. Attach its default-enabled 2–10-point popup to native horseshoe use and retained recipient
+identity after that item-consumption path is verified. Keep cancellation, one-time consumption, native-off behavior
+and save/reload in the same bounded mod batch. This is planned work only and does not resume MM8 implementation.
+
 ### P5: complete campaign and compatibility branches
 
 Extend fresh and resumed campaigns across authored alternatives, required family/content routes, ending and continued

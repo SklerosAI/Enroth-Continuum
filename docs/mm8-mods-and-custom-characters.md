@@ -490,6 +490,7 @@ not statements that the MM7 hooks already work for MM8.
 | Fortune's Turn | Unified chest and non-chest rerolls, ordinary item previews, Reroll/Take behavior and an in-game dice switch. |
 | All Artifacts | Lift the random-artifact cap and use collected uniqueness, with an honest generated ledger and unchanged native loot pools. |
 | Storage | Durable item storage independent of map refill, with safe deposit/withdrawal and save/reload. |
+| Horseshoe skill points | Default-enabled optional popup chooses 2–10 points on horseshoe use. Disabling it restores the native 2-point reward. |
 | Fresh vendor stock | Refresh shop banks and guild stock once per eligible visit through MM8's own generator and deadlines. |
 | Custom portraits | Validated portrait/mood assets with native fallbacks, bound to roster identity across every active slot and reordering. |
 | Armor overrides | Validated MM8 armor AC overrides through MM8 item identities, without changing original archives. |
@@ -500,6 +501,19 @@ not statements that the MM7 hooks already work for MM8.
 Dragoon uses an audited MM8 progression and promotion route. Do not copy MM7's four class forms or native IDs into
 MM8's two-tier model. Its Inn candidate and any conditional starting-class rule use the generic registration and
 campaign receipts, rather than another hard-coded recruit path.
+
+### Planned horseshoe skill-point choice
+
+The owner requests this MM8 port on 2026-12-06. Implementation remains deferred while the current round repairs
+MM6 and MM7. Enable the mod by default and expose a separate MM8 Atlas choice. Using a native MM8 horseshoe on a
+character's body or portrait opens a popup with rewards from 2 through 10 skill points. Only a confirmed choice
+consumes one horseshoe and credits that retained character once. Cancel or Escape preserves the item and points.
+Disabling the mod uses the original immediate 2-point reward.
+
+Bind the pending recipient to retained roster identity across active positions and reject stale or invalid owners.
+Cover all nine rewards, body/portrait input, cancellation, repeated input, ordinary save/reload, default and disabled
+settings, and title isolation. Inspect the actual MM8 popup and preserve the native inventory/HUD composition.
+Do not activate the MM6/MM7 path for MM8 by reusing their item numbers or launch flags.
 
 ### Fortune's Turn coverage
 

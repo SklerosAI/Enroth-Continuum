@@ -26,6 +26,12 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## Isolated graphics experiment
+
+The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08.
+It remains on `codex/mm6-hd-rendering`, unmerged and uninstalled. The generated-art dungeon pilot and MM7 work are
+paused. This experiment does not change the installed campaign or the acceptance boundary above.
+
 ## December 6 owner repair installation
 
 The installed `ca9c4464a` replacement repairs the native horseshoe identity, the lower hand and sleeve layering of

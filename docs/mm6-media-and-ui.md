@@ -20,6 +20,11 @@ comment says "CreateButton adds a pixel", the value passed is the original size 
 
 No MM6 image, movie or sound bytes are tracked. All art is read from the owner's install through the asset manager.
 
+## Experimental HD rendering
+
+The [isolated MM6 HD rendering experiment](mm6-hd-rendering.md) owns the opt-in settings, implementation boundaries
+and paused dungeon art pilot. Its renderer changes remain unmerged and uninstalled.
+
 ## Main menu
 
 `mainMenuResources(GameTitle)` in [MainMenuResources.h](../src/GUI/UI/MainMenuResources.h) holds the background,

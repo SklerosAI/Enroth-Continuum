@@ -24,6 +24,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Minotaur Cleric](minotaur-cleric.md): shared Atlas option, MM6 Cleric-with-Axe and MM7 Minotaur martial/Cleric magic rules.
 - [The Three Rings of Arcomage](arcomage-three-rings.md): native trilogy championship rewards, temporary equipment effects and persistence boundaries.
 - [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
+- [MM6 HD rendering experiment](mm6-hd-rendering.md): unmerged renderer branch, opt-in settings, verification boundaries and paused dungeon art pilot.
 - [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md): whether MM6 is ready for an end-to-end playthrough, the
   player-reachable crashes it tracks, the system rows and the conditions that flip the verdict.
 - [Open questions](open-questions.md): open questions and known bugs across MM6, MM7 and MM8.

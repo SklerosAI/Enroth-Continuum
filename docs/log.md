@@ -815,3 +815,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   horseshoe rewards, quicksave and fresh-process reload. Original saves are preserved. Development is paused for play.
 - 2026-12-07: Refined the remaining MM6/MM7/MM8 plan from public development and game-validation research,
   with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
+
+- 2026-12-08: Documented the isolated MM6 HD rendering experiment and paused Silver Helm Outpost art pilot. Engine changes remain unmerged and uninstalled.

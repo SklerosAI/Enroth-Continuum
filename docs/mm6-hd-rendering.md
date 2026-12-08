@@ -89,6 +89,34 @@ Private generation prompts, original and normalized candidates, format validatio
 ceiling area. The inspected wall, floor, HUD and portrait controls remain unchanged.
 Keep these private derivatives and their inventories outside Git. The engine branch remains unmerged.
 
+## Ceiling mipmap filtering comparison
+
+A follow-up compares ten sampler profiles on the same generated ceiling material. Only its isolated texture array
+changes filtering. World compression, camera, lighting and the remaining world/UI textures stay fixed.
+The hidden checks read the actual sampler parameters back from the GPU and compare the unchanged scene controls.
+
+In the inspected still frames, full isotropic mipmaps suppress strong moire but soften the ornament.
+A level-2 cap keeps excessive aliasing. A level-4 cap permits more filtering but retains some distant patterning.
+Anisotropic filtering preserves more ornament definition at the oblique viewing angle while allowing the full mip
+chain to suppress distant aliasing. The preferred still-frame profile is 16x anisotropy with a small -0.25 LOD bias.
+Moving-camera stability and frame-time cost remain unmeasured. A negative bias can bring aliasing back if pushed.
+
+These are capture-only controls in the unmerged MM6 branch, not new installed or default graphics settings.
+`MM6_CEILING_FILTER_CAPTURE` accepts `off`, `full`, `cap2`, `cap4`, `bias05`, `aniso4`, `aniso8`, `aniso16`,
+`aniso16-bias025` and `aniso16-bias05`. Use it with the isolated generated-ceiling data, the existing exact
+`MM6OffscreenFrame.DISABLED_MapCapture` offscreen filter and `MM6_HD_RENDERING_CAPTURE=sharp` so other surfaces
+retain their previous filtering. The helper intentionally requires one matching isolated ceiling texture array.
+The maximum LOD clamps sampling, not texture memory allocation. All captures still have a full generated mip chain.
+
+Private frames and sampler readbacks are under
+`$ENROTH_ARTIFACT_ROOT/mm6/ceiling-filter-2026-12-08/`. The local comparison gallery is
+`~/Desktop/Projects/mm6-ceiling-pilot/preview/filters.html`. Reproduction scripts and image checks live beside the
+previous ceiling experiment. All compared pixels outside the projected ceiling remain unchanged.
+No further art generation, MM7/MM8 checks, app installation or engine merge accompanies this comparison.
+
+References: [OpenGL LOD controls](https://docs.gl/gl4/glTexParameter) and
+[Khronos anisotropic filtering specification](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_filter_anisotropic.txt).
+
 ## Paused generated-art pilot
 
 The selected dungeon is **Silver Helm Outpost on the Misty Islands**, including every world texture and sprite

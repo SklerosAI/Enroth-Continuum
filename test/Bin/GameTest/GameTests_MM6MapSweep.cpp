@@ -30,6 +30,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -48,11 +49,13 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 
 #include "Utility/String/Format.h"
+#include "Utility/ScopeGuard.h"
 
 #include "MM6MapEntranceForTest.h"
 #include "OffscreenCaptureForTest.h"
@@ -774,6 +777,90 @@ static void applyCeilingCaptureFilter(std::string_view profile) {
     ASSERT_EQ(affected, 1);
 }
 
+// Explicit private motion mode on the existing exact-filter hidden capture admission. No simulation ticks.
+static void captureCeilingMotion(EngineController &game, const char *capturePath) {
+    const std::filesystem::path root = std::filesystem::path(capturePath).parent_path();
+    ASSERT_TRUE(std::filesystem::is_directory(root));
+    Vec3f initialPos;
+    int yaw = 0, pitch = 0, sector = 0;
+    Timer initialGameTimer, initialAnimTimer;
+    game.runGameRoutine([&] {
+        initialPos = pParty->pos;
+        yaw = pParty->_viewYaw;
+        pitch = pParty->_viewPitch;
+        initialGameTimer = *gameTimer;
+        initialAnimTimer = *animTimer;
+        sector = pIndoor->GetSector(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z);
+        window->setGrabsMouse(false);
+        window->setMouseRelative(false);
+    });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([&] {
+        pParty->pos = initialPos;
+        pParty->_viewYaw = yaw;
+        pParty->_viewPitch = pitch;
+        *gameTimer = initialGameTimer;
+        *animTimer = initialAnimTimer;
+    }));
+    ASSERT_GT(sector, 0);
+    const float angle = yaw * (2.0f * std::numbers::pi_v<float> / 2048.0f);
+    const Vec3f forward(std::cos(angle), std::sin(angle), 0);
+    const Vec3f right(std::sin(angle), -std::cos(angle), 0);
+    std::ofstream metadata(root / "frames.csv");
+    ASSERT_TRUE(metadata.good());
+    metadata << "path,index,seconds,x,y,z,yaw,pitch,camera_x,camera_y,camera_z,focal_pixels,center_x,center_y,fov_y,aspect,near,far,sector\n";
+    std::vector<Color> stationaryPixels;
+    for (std::string_view path : {"stationary", "lateral", "forward"}) {
+        const int count = path == "stationary" ? 8 : 96;
+        for (int i = 0; i < count; i++) {
+            const float phase = 2.0f * std::numbers::pi_v<float> * i / (count - 1);
+            Vec3f offset;
+            if (path == "lateral")
+                offset = right * (24.0f * std::sin(phase));
+            if (path == "forward")
+                offset = forward * (48.0f * (1.0f - std::cos(phase)));
+            if (i == count - 1)
+                offset = Vec3f();
+            game.runGameRoutine([&] {
+                pParty->pos = initialPos + offset;
+                pParty->_viewYaw = yaw;
+                pParty->_viewPitch = pitch;
+                // HUD draw routines consume dt too. Copying a fixed nonzero dt would still advance reactions.
+                gameTimer->restorePausedSimulationTime(initialGameTimer.time());
+                animTimer->restorePausedSimulationTime(initialAnimTimer.time());
+            });
+            RgbaImage frame = drawOffscreenGameFrame(game);
+            game.runGameRoutine([&] {
+                ASSERT_FALSE(window->isVisible());
+                ASSERT_FALSE(window->grabsMouse());
+                ASSERT_FALSE(window->isMouseRelative());
+                ASSERT_EQ(glGetError(), GL_NO_ERROR);
+                ASSERT_EQ(pIndoor->GetSector(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z), sector) << path << ":" << i;
+                metadata << fmt::format("{},{},{:.9g},{:.9g},{:.9g},{:.9g},{},{},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{}\n",
+                    path, i, i / 24.0, pParty->pos.x, pParty->pos.y, pParty->pos.z, yaw, pitch,
+                    pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z,
+                    pCamera3D->ViewPlaneDistPixels, pCamera3D->screenCenterX, pCamera3D->screenCenterY,
+                    pCamera3D->fov_y_deg, pCamera3D->aspect, pCamera3D->GetNearClip(), pCamera3D->GetFarClip(), sector);
+            });
+            if (::testing::Test::HasFatalFailure())
+                return;
+            ASSERT_EQ(frame.size(), Sizei(640, 480));
+            if (path == "stationary") {
+                if (i == 0) {
+                    stationaryPixels.assign(frame.pixels().begin(), frame.pixels().end());
+                } else {
+                    ASSERT_TRUE(std::equal(stationaryPixels.begin(), stationaryPixels.end(), frame.pixels().begin()))
+                        << "Stationary control changed before motion capture";
+                }
+            }
+            const std::string output = (root / fmt::format("{}-{:03}.png", path, i)).string();
+            ASSERT_TRUE(isOffscreenCapturePath(output.c_str()));
+            writeOffscreenCapture(output.c_str(), frame);
+        }
+    }
+    metadata.close();
+    ASSERT_TRUE(metadata.good());
+}
+
 GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     // Progress capture of any MM6 map from its first shipped entrance, for enroth-capture. MM6_OFFSCREEN_CAPTURE_MAP is
     // a map file name or an index into the map table that wraps around, MM6_OFFSCREEN_CAPTURE_PATH the PNG to write.
@@ -823,6 +910,12 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(frame.size(), Sizei(640, 480));
     writeOffscreenCapture(capturePath, frame);
+    if (const char *motion = std::getenv("MM6_CEILING_MOTION_CAPTURE")) {
+        ASSERT_EQ(std::string_view(motion), "1");
+        ASSERT_NE(std::getenv("MM6_CEILING_FILTER_CAPTURE"), nullptr);
+        ASSERT_EQ(fileName, "d07.blv");
+        captureCeilingMotion(game, capturePath);
+    }
 }
 
 GAME_TEST(MM6OutdoorSky, FirstVisitSky) {

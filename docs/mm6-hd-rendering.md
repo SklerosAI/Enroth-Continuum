@@ -71,12 +71,30 @@ Read its receipts and logs to establish which checks actually passed. Keep scree
 generated artwork, asset inventories, profiles and detailed logs out of Git and this wiki.
 The hidden capture admission is an exact disabled-test allowlist. The new GPU storage test is admitted only for MM6.
 
+## Single ceiling texture test
+
+The owner subsequently authorized one generative ceiling-material test, while leaving the full dungeon/sprite pilot
+paused. One generated reconstruction was normalized to native and 4x dimensions and loaded in private data variants.
+The 4x variant scales only the affected material's texture coordinates so that its physical repetition stays the same.
+No map geometry, sprites, walls, floors, portraits, UI or installed game data are replaced by this test.
+
+Matched hidden captures use the experimental renderer with mipmap filtering off. The generated ornament has cleaner
+surfaces and fewer bright speckles, but distant moire remains. The native-size and 4x generated controls look similar
+at the captured distance. Higher resolution and generated artwork alone do not establish a minification-aliasing fix.
+This is a still-frame finding, not a moving-camera shimmer or performance benchmark.
+
+Private generation prompts, original and normalized candidates, format validation and usage readings are under
+`~/Desktop/Projects/mm6-ceiling-pilot/`. Its capture link resolves to the development SSD's
+`$ENROTH_ARTIFACT_ROOT/mm6/ceiling-generative-2026-12-08/`. The comparison changes only pixels in the projected
+ceiling area. The inspected wall, floor, HUD and portrait controls remain unchanged.
+Keep these private derivatives and their inventories outside Git. The engine branch remains unmerged.
+
 ## Paused generated-art pilot
 
 The selected dungeon is **Silver Helm Outpost on the Misty Islands**, including every world texture and sprite
 used inside it, walls, floors, ceilings, doors, decorations and the native actor animation families.
 Portraits and UI are excluded. The planned output is generated 4x artwork with clear edges and readable contrast,
-with all needed directions and animation states preserved. No generation batch is currently authorized to run.
+with all needed directions and animation states preserved. The single ceiling test above is the only generation exception.
 The owner paused the pilot until other AI work stops so that its incremental usage can be measured.
 
 Discard the earlier account-usage reading as a pilot baseline. At actual pilot start, record a fresh weekly meter,

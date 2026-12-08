@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include <glad/gl.h> // NOLINT: not a C system header.
+
 #include "Testing/Game/GameTest.h"
 
 #include "Application/GameConfig.h"
@@ -701,6 +703,77 @@ GAME_TEST(MM6MapSweep, DISABLED_MonstersAttackParty) {
     writeCombatSweepRecord(resultPath, record);
 }
 
+// Capture-only sampler experiment. The isolated 512px, one-layer array contains the generated ceiling.
+// Run on the game thread after the first world draw has created and bound the dungeon arrays.
+static void applyCeilingCaptureFilter(std::string_view profile) {
+    const std::map<std::string_view, std::array<float, 3>> profiles = {
+        {"off", {0, 1000, 1}}, {"full", {0, 1000, 1}},
+        {"cap2", {0, 2, 1}}, {"cap4", {0, 4, 1}}, {"bias05", {-0.5f, 1000, 1}},
+        {"aniso4", {0, 1000, 4}}, {"aniso8", {0, 1000, 8}}, {"aniso16", {0, 1000, 16}},
+        {"aniso16-bias025", {-0.25f, 1000, 16}}, {"aniso16-bias05", {-0.5f, 1000, 16}}
+    };
+    auto entry = profiles.find(profile);
+    ASSERT_NE(entry, profiles.end()) << profile;
+    float bias = entry->second[0];
+    float maxLod = entry->second[1];
+    float anisotropy = entry->second[2];
+
+    // EXT_texture_filter_anisotropic tokens are not in the generated core-only GLAD headers.
+    constexpr GLenum maxAnisotropyToken = 0x84FF;
+    constexpr GLenum textureAnisotropyToken = 0x84FE;
+    bool supported = false;
+    GLint extensionCount = 0;
+    glGetIntegerv(GL_NUM_EXTENSIONS, &extensionCount);
+    for (int i = 0; i < extensionCount; i++) {
+        const char *extension = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
+        if (extension && std::string_view(extension) == "GL_EXT_texture_filter_anisotropic")
+            supported = true;
+    }
+    float limit = 1.0f;
+    if (supported)
+        glGetFloatv(maxAnisotropyToken, &limit);
+    ASSERT_TRUE(anisotropy == 1.0f || supported);
+    anisotropy = std::min(anisotropy, limit);
+
+    GLint active = 0;
+    GLint units = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
+    std::set<GLint> visited;
+    int affected = 0;
+    for (int unit = 0; unit < std::min(16, units); unit++) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        GLint texture = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &texture);
+        if (!texture || !visited.insert(texture).second)
+            continue;
+        GLint width = 0, height = 0, layers = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_WIDTH, &width);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_HEIGHT, &height);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_DEPTH, &layers);
+        if (width != 512 || height != 512 || layers != 1)
+            continue;
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, profile == "off" ? GL_LINEAR : GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_LOD_BIAS, bias);
+        glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LOD, maxLod);
+        if (supported)
+            glTexParameterf(GL_TEXTURE_2D_ARRAY, textureAnisotropyToken, anisotropy);
+        float actualBias = 0, actualMax = 0, actualAnisotropy = 1;
+        glGetTexParameterfv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_LOD_BIAS, &actualBias);
+        glGetTexParameterfv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LOD, &actualMax);
+        if (supported)
+            glGetTexParameterfv(GL_TEXTURE_2D_ARRAY, textureAnisotropyToken, &actualAnisotropy);
+        EXPECT_FLOAT_EQ(actualBias, bias);
+        EXPECT_FLOAT_EQ(actualMax, maxLod);
+        EXPECT_FLOAT_EQ(actualAnisotropy, anisotropy);
+        fmt::print("ceiling sampler {}: bias={}, max_lod={}, anisotropy={} (device max {})\n",
+                   profile, actualBias, actualMax, actualAnisotropy, limit);
+        affected++;
+    }
+    glActiveTexture(active);
+    ASSERT_EQ(affected, 1);
+}
+
 GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     // Progress capture of any MM6 map from its first shipped entrance, for enroth-capture. MM6_OFFSCREEN_CAPTURE_MAP is
     // a map file name or an index into the map table that wraps around, MM6_OFFSCREEN_CAPTURE_PATH the PNG to write.
@@ -740,7 +813,13 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
         return;
     ASSERT_FALSE(window->isVisible());
 
-    const RgbaImage frame = drawOffscreenGameFrame(game);
+    RgbaImage frame = drawOffscreenGameFrame(game);
+    if (const char *profile = std::getenv("MM6_CEILING_FILTER_CAPTURE")) {
+        game.runGameRoutine([&] { applyCeilingCaptureFilter(profile); });
+        if (::testing::Test::HasFatalFailure())
+            return;
+        frame = drawOffscreenGameFrame(game);
+    }
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(frame.size(), Sizei(640, 480));
     writeOffscreenCapture(capturePath, frame);

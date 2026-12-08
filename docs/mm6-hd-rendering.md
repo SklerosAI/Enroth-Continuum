@@ -117,6 +117,97 @@ No further art generation, MM7/MM8 checks, app installation or engine merge acco
 References: [OpenGL LOD controls](https://docs.gl/gl4/glTexParameter) and
 [Khronos anisotropic filtering specification](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_filter_anisotropic.txt).
 
+## Paused moving-camera shimmer comparison
+
+**Paused by the owner on 2026-12-08.** No moving-camera capture loop, video batch or new rendering heuristic has
+been implemented or run. The last implementation checkpoint is `bf1e01ef3` on `codex/mm6-hd-rendering`.
+Only this pause/resume documentation follows that checkpoint. The -0.25 bias preference above is still-frame only.
+Do not resume capture, generation, builds or rendering implementation until the owner requests it.
+No installation, merge or MM7/MM8 work is authorized by this plan.
+
+### Next implementation step
+
+Extend the existing exact-filter MM6 hidden capture harness with an explicitly requested motion mode.
+Reuse the generated 4x ceiling data at `~/Desktop/Projects/mm6-ceiling-pilot/build/generated-512` and the existing
+ceiling sampler profiles. Keep all code on `codex/mm6-hd-rendering` in its registered checkout.
+Do not change the installed game or owner's profiles. Do not generate more artwork for this comparison.
+
+Run every GL operation and camera-fixture update through `game.runGameRoutine`, on the graphics thread.
+The normal world draw already derives the camera from the party pose, so no gameplay simulation is needed just to
+move this test camera. Save the initial pose and timer state and restore them on exit. Keep actors, animation time,
+lighting, gamma, compression, render resolution and the material fixed between profiles.
+First render a short stationary repeat to check that time-dependent effects do not create false shimmer.
+
+### Matched capture matrix
+
+Use these primary profiles: full isotropic mipmaps, `aniso16` at zero bias, and `aniso16-bias025`.
+Include `off` as an intentionally aliased reference. Do not repeat the whole static cap/bias matrix without a new
+finding that justifies it. Read actual sampler parameters back from the GPU as in the existing static helper.
+
+For each profile, capture the exact same two deterministic paths, initially 96 frames at a nominal 24 fps each:
+
+- A slow lateral loop, approximately +/-24 world units along camera right, returning to the starting pose.
+- A slow forward/back loop, approximately 0 to 96 world units along camera forward, returning to the starting pose.
+
+Use smooth motion, fixed yaw/pitch and the same camera height initially. Confirm these small offsets stay within the
+entrance corridor. If a path intersects geometry, reduce the amplitude consistently for every profile and record it.
+A separate slow pan can follow only if translation leaves uncertainty. Native yaw quantization must be recorded so
+its discrete steps are not misidentified as texture shimmer.
+
+Export every frame's index, path, pose and projection information. Render one frame at a time to PNG, with the
+window hidden and mouse ungrabbed. Do not accumulate the whole image sequence in RAM. Four profiles and two paths
+are 768 frames before stationary controls and preview artifacts. Reserve their full SSD allocation before starting.
+Use `tools/dev-on-ssd.py`, existing producer locks and resource guards. Run serially, wait for memory recovery when
+needed, and do not lower the guards or terminate unrelated work to obtain resources.
+
+Keep new PNG sequences, private metadata and videos beneath
+`$ENROTH_ARTIFACT_ROOT/mm6/ceiling-motion-<run-date>/`. Preserve lossless originals and make synchronized preview
+videos or a local player with frame stepping. Preview compression must not be treated as renderer shimmer.
+If an encoder is unavailable, retain the sequences and provide a local frame player before adding dependencies.
+
+### Shimmer assessment and pass criteria
+
+Compare matched camera frames and inspect the ceiling's near, middle and distant regions at original resolution.
+Check that HUD/portraits and other materials match across profiles at each identical pose. Changes across time in
+the minimap or projected geometry are expected from camera motion and are not evidence of sampler differences.
+Confirm the stationary control is stable and the requested movement actually changes the camera image.
+
+Do not use raw frame-to-frame differences as a shimmer verdict. Genuine scene motion and sharper detail both raise
+that number. If quantitative scoring is needed, export fixed world-space ceiling sample points and project them in
+each frame, reject occlusions and borders, and assess high-frequency temporal residuals after motion compensation.
+Pair any temporal score with retained spatial detail and visual review. A blurred image can score artificially well.
+Label the score as a diagnostic proxy rather than a universal perceptual quality metric.
+
+Prefer the -0.25 profile only if it preserves useful detail without materially worse sparkle or crawling than zero
+bias on both paths. If zero bias is more stable with little detail loss, prefer zero bias. Record any uncertainty
+instead of declaring the setting shimmer-free. Keep performance measurement separate from PNG encoding/readback
+cost. Existing indoor texture-array capacity warnings still prevent whole-dungeon acceptance.
+
+Stop and preserve evidence on an unexpected GL error, hidden-window failure, mismatched paths, new missing material,
+resource refusal that does not recover, or changes to protected installed data. Do not widen this into other maps or
+titles to work around a failure. Normal shared-code regression acceptance remains deferred under the MM7 pause.
+Specialized capture checks do not replace it. Follow `tools/test_policy.py` when regular regression work is released.
+
+### Filtering heuristic to evaluate
+
+The conservative candidate is a full mip chain with trilinear filtering and hardware anisotropy, capped at the
+supported device limit, starting at zero LOD bias. Hardware texture derivatives already estimate projected texel
+footprints and viewing angle. A camera-distance-only rule misses UV density, surface orientation and resolution.
+Avoid shallow universal mip caps, which restore aliasing when the surface becomes small on screen.
+
+Allow a small negative bias only for materials that pass the motion/detail comparison. For very dense, high-contrast
+ornaments, retain zero or a small positive bias if that is needed for temporal stability. Offline texture-frequency
+and contrast measurements can help classify materials, but thresholds need validation on representative content.
+If a later dynamic rule changes bias or detail levels, make transitions continuous and use hysteresis to avoid
+threshold flicker. No adaptive shader, universal best setting or cross-game quality guarantee is established yet.
+
+After the owner resumes: implement the bounded capture mode, build/lint the changed harness, run the matched matrix,
+inspect the synchronized motion, record the result and show it in chat. Update this pause status and the earlier
+still-frame preference only from actual evidence. Keep the branch unmerged and uninstalled afterward.
+
+References: [Khronos anisotropic sampling](https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_filter_anisotropic.txt)
+and [GPU Gems filtering guidance](https://developer.nvidia.com/gpugems/gpugems/part-v-performance-and-practicalities/chapter-28-graphics-pipeline-performance).
+
 ## Paused generated-art pilot
 
 The selected dungeon is **Silver Helm Outpost on the Misty Islands**, including every world texture and sprite

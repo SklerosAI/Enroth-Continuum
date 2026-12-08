@@ -34,6 +34,18 @@ class OpenGLRenderer : public BaseRenderer {
 
     virtual void Initialize() override;
 
+    /** Existing world arrays for explicit hidden sampler experiments. Does not create or mutate textures. */
+    std::vector<GLuint> worldTextureArraysForTest() const {
+        std::vector<GLuint> result;
+        for (GLuint texture : terraintextures)
+            if (texture) result.push_back(texture);
+        for (GLuint texture : outbuildtextures)
+            if (texture) result.push_back(texture);
+        for (GLuint texture : bsptextures)
+            if (texture) result.push_back(texture);
+        return result;
+    }
+
     virtual RgbaImage ReadScreenPixels() override;
     virtual void ClearTarget(Color uColor) override;
     virtual void Present() override;

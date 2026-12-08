@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
@@ -12,6 +13,7 @@
 #include <numbers>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -35,6 +37,7 @@
 #include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Renderer/OpenGLRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
@@ -49,6 +52,7 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/TileTable.h"
 #include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
@@ -708,7 +712,7 @@ GAME_TEST(MM6MapSweep, DISABLED_MonstersAttackParty) {
 
 // Capture-only sampler experiment. The isolated 512px, one-layer array contains the generated ceiling.
 // Run on the game thread after the first world draw has created and bound the dungeon arrays.
-static void applyCeilingCaptureFilter(std::string_view profile) {
+static void applyCeilingCaptureFilter(std::string_view profile, bool generatedWorld = false) {
     const std::map<std::string_view, std::array<float, 3>> profiles = {
         {"off", {0, 1000, 1}}, {"full", {0, 1000, 1}},
         {"cap2", {0, 2, 1}}, {"cap4", {0, 4, 1}}, {"bias05", {-0.5f, 1000, 1}},
@@ -743,18 +747,32 @@ static void applyCeilingCaptureFilter(std::string_view profile) {
     glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
     glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
     std::set<GLint> visited;
+    std::vector<GLuint> textures;
+    if (generatedWorld) {
+        auto *gl = dynamic_cast<OpenGLRenderer *>(render);
+        ASSERT_NE(gl, nullptr);
+        textures = gl->worldTextureArraysForTest();
+    } else {
+        for (int unit = 0; unit < std::min(16, units); unit++) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            GLint texture = 0;
+            glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &texture);
+            if (texture) textures.push_back(texture);
+        }
+    }
+    glActiveTexture(GL_TEXTURE0);
+    GLint originalBinding = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &originalBinding);
     int affected = 0;
-    for (int unit = 0; unit < std::min(16, units); unit++) {
-        glActiveTexture(GL_TEXTURE0 + unit);
-        GLint texture = 0;
-        glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &texture);
+    for (GLuint texture : textures) {
         if (!texture || !visited.insert(texture).second)
             continue;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
         GLint width = 0, height = 0, layers = 0;
         glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_WIDTH, &width);
         glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_HEIGHT, &height);
         glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_DEPTH, &layers);
-        if (width != 512 || height != 512 || layers != 1)
+        if (generatedWorld ? (width <= 0 || height <= 0 || layers <= 0) : (width != 512 || height != 512 || layers != 1))
             continue;
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, profile == "off" ? GL_LINEAR : GL_LINEAR_MIPMAP_LINEAR);
         glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_LOD_BIAS, bias);
@@ -769,12 +787,18 @@ static void applyCeilingCaptureFilter(std::string_view profile) {
         EXPECT_FLOAT_EQ(actualBias, bias);
         EXPECT_FLOAT_EQ(actualMax, maxLod);
         EXPECT_FLOAT_EQ(actualAnisotropy, anisotropy);
-        fmt::print("ceiling sampler {}: bias={}, max_lod={}, anisotropy={} (device max {})\n",
-                   profile, actualBias, actualMax, actualAnisotropy, limit);
+        fmt::print("{} sampler {}: bias={}, max_lod={}, anisotropy={} (device max {}), array={}x{}x{}\n",
+                   generatedWorld ? "world" : "ceiling", profile, actualBias, actualMax, actualAnisotropy, limit,
+                   width, height, layers);
         affected++;
     }
+    glBindTexture(GL_TEXTURE_2D_ARRAY, originalBinding);
     glActiveTexture(active);
-    ASSERT_EQ(affected, 1);
+    if (generatedWorld) {
+        ASSERT_GT(affected, 0);
+    } else {
+        ASSERT_EQ(affected, 1);
+    }
 }
 
 // Explicit private motion mode on the existing exact-filter hidden capture admission. No simulation ticks.
@@ -790,7 +814,8 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
         pitch = pParty->_viewPitch;
         initialGameTimer = *gameTimer;
         initialAnimTimer = *animTimer;
-        sector = pIndoor->GetSector(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z);
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+            sector = pIndoor->GetSector(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z);
         window->setGrabsMouse(false);
         window->setMouseRelative(false);
     });
@@ -801,14 +826,46 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
         *gameTimer = initialGameTimer;
         *animTimer = initialAnimTimer;
     }));
-    ASSERT_GT(sector, 0);
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        ASSERT_GT(sector, 0);
     const float angle = yaw * (2.0f * std::numbers::pi_v<float> / 2048.0f);
     const Vec3f forward(std::cos(angle), std::sin(angle), 0);
     const Vec3f right(std::sin(angle), -std::cos(angle), 0);
+    const bool walk = std::getenv("MM6_CAPTURE_WALKING_KNIGHT") != nullptr;
+    std::deque<Actor> originalActors;
+    int walkActorId = -1;
+    if (walk) {
+        ASSERT_EQ(std::string_view(std::getenv("MM6_CAPTURE_WALKING_KNIGHT")), "1");
+        ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+        game.runGameRoutine([&] {
+            originalActors = pActors;
+            pActors.clear();
+            // Controller spawn helpers tick the simulation. This graphics-only fixture constructs its actor directly.
+            pActors.emplace_back();
+            Actor *actor = &pActors.back();
+            actor->id = 0;
+            actor->hp = 100;
+            actor->monsterId = static_cast<MonsterId>(93);
+            actor->monsterInfo.id = actor->monsterId;
+            actor->pos = initialPos + forward * 512.0f;
+            actor->sectorId = pIndoor->GetSector(actor->pos);
+            actor->PrepareSprites(0);
+            walkActorId = actor->id;
+            // Use the actor-local action clock for these walk frames. The normal walking channel uses world time.
+            actor->spriteIds[ANIM_Bored] = actor->spriteIds[ANIM_Walking];
+            actor->currentActionAnimation = ANIM_Bored;
+        });
+    }
+    MM_AT_SCOPE_EXIT(if (walk) game.runGameRoutine([&] { pActors = std::move(originalActors); }));
     std::ofstream metadata(root / "frames.csv");
     ASSERT_TRUE(metadata.good());
     metadata << "path,index,seconds,x,y,z,yaw,pitch,camera_x,camera_y,camera_z,focal_pixels,center_x,center_y,fov_y,aspect,near,far,sector\n";
     std::vector<Color> stationaryPixels;
+    std::ofstream actorMetadata;
+    if (walk) {
+        actorMetadata.open(root / "actor-frames.csv");
+        actorMetadata << "path,index,x,y,z,yaw,animation_ticks,octant\n";
+    }
     for (std::string_view path : {"stationary", "lateral", "forward"}) {
         const int count = path == "stationary" ? 8 : 96;
         for (int i = 0; i < count; i++) {
@@ -827,14 +884,40 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
                 // HUD draw routines consume dt too. Copying a fixed nonzero dt would still advance reactions.
                 gameTimer->restorePausedSimulationTime(initialGameTimer.time());
                 animTimer->restorePausedSimulationTime(initialAnimTimer.time());
+                if (walk) {
+                    Actor &actor = pActors[walkActorId];
+                    const float actorPhase = path == "stationary" ? 0 : phase;
+                    actor.pos = initialPos + forward * 512.0f + right * (96.0f * std::sin(actorPhase));
+                    if (i == count - 1 || path == "stationary")
+                        actor.pos = initialPos + forward * 512.0f;
+                    actor.sectorId = pIndoor->GetSector(actor.pos);
+                    ASSERT_GT(actor.sectorId, 0);
+                    actor.pos.z = BLV_GetFloorLevel(actor.pos + Vec3f(0, 0, 256), actor.sectorId) + 1;
+                    actor.yawAngle = (yaw + (std::cos(actorPhase) >= 0 ? -512 : 512)) & 2047;
+                    actor.currentActionAnimation = ANIM_Bored;
+                    actor.currentActionTime = Duration::fromTicks(path == "stationary" ? 0 : ((i * 480 / 95) % 96));
+                }
             });
+            // Outdoor lights are stacked after the world draw. Settle their previous-frame position at night.
+            if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && (pParty->uCurrentHour < 5 || pParty->uCurrentHour >= 21))
+                drawOffscreenGameFrame(game);
             RgbaImage frame = drawOffscreenGameFrame(game);
             game.runGameRoutine([&] {
                 ASSERT_FALSE(window->isVisible());
                 ASSERT_FALSE(window->grabsMouse());
                 ASSERT_FALSE(window->isMouseRelative());
                 ASSERT_EQ(glGetError(), GL_NO_ERROR);
-                ASSERT_EQ(pIndoor->GetSector(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z), sector) << path << ":" << i;
+                if (walk) {
+                    const Actor &actor = pActors[walkActorId];
+                    const int angleToCamera = TrigLUT.atan2(actor.pos.x - pCamera3D->vCameraPos.x,
+                        actor.pos.y - pCamera3D->vCameraPos.y);
+                    const int octant = ((1024 + 128 + actor.yawAngle - angleToCamera) >> 8) & 7;
+                    ASSERT_TRUE(octant == 2 || octant == 6) << "Only the generated side walk views are admitted";
+                    actorMetadata << fmt::format("{},{},{},{},{},{},{},{}\n", path, i, actor.pos.x, actor.pos.y,
+                        actor.pos.z, actor.yawAngle, actor.currentActionTime.ticks(), octant);
+                }
+                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+                    ASSERT_EQ(pIndoor->GetSector(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z), sector) << path << ":" << i;
                 metadata << fmt::format("{},{},{:.9g},{:.9g},{:.9g},{:.9g},{},{},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{}\n",
                     path, i, i / 24.0, pParty->pos.x, pParty->pos.y, pParty->pos.z, yaw, pitch,
                     pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z,
@@ -859,6 +942,88 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
     }
     metadata.close();
     ASSERT_TRUE(metadata.good());
+}
+
+// Draw cost only: no screenshot, PNG encoder, buffer swap, frame limiter or gameplay tick in the timed region.
+static void benchmarkCeilingFiltering(EngineController &game, const char *capturePath, bool generatedWorld) {
+    const auto root = std::filesystem::path(capturePath).parent_path();
+    std::ofstream output(root / "performance.csv");
+    ASSERT_TRUE(output.good());
+    output << "round,order,profile,path,index,submit_ms,synchronized_frame_ms,gpu_ms\n";
+    Vec3f originalPos;
+    Timer originalGameTimer, originalAnimTimer;
+    GLuint query = 0;
+    GLint queryBits = 0;
+    game.runGameRoutine([&] {
+        originalPos = pParty->pos;
+        originalGameTimer = *gameTimer;
+        originalAnimTimer = *animTimer;
+        glGetQueryiv(GL_TIME_ELAPSED, GL_QUERY_COUNTER_BITS, &queryBits);
+        if (queryBits > 0)
+            glGenQueries(1, &query);
+        std::ofstream device(root / "performance-device.txt");
+        device << "renderer=" << glGetString(GL_RENDERER) << "\nversion=" << glGetString(GL_VERSION)
+               << "\ntimer_query_bits=" << queryBits << "\nresolution=640x480\n";
+    });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([&] {
+        pParty->pos = originalPos;
+        *gameTimer = originalGameTimer;
+        *animTimer = originalAnimTimer;
+        if (query) glDeleteQueries(1, &query);
+    }));
+    const float angle = pParty->_viewYaw * (2.0f * std::numbers::pi_v<float> / 2048.0f);
+    const Vec3f forward(std::cos(angle), std::sin(angle), 0);
+    const Vec3f right(std::sin(angle), -std::cos(angle), 0);
+    for (int round = 0; round < 10; round++) {
+        for (int order = 0; order < 2; order++) {
+            const std::string_view profile = ((round + order) % 2) ? "aniso16" : "full";
+            game.runGameRoutine([&] { applyCeilingCaptureFilter(profile, generatedWorld); });
+            if (::testing::Test::HasFatalFailure())
+                return;
+            for (std::string_view path : {"lateral", "forward"}) {
+                // Warm the selected sampler and path before each measured block.
+                for (int i = -24; i < 96; i++) {
+                    double submitMs = 0, synchronizedMs = 0, gpuMs = -1;
+                    const float phase = 2.0f * std::numbers::pi_v<float> * std::max(i, 0) / 95.0f;
+                    const Vec3f offset = path == "lateral" ? right * (24.0f * std::sin(phase)) :
+                        forward * (48.0f * (1.0f - std::cos(phase)));
+                    game.runGameRoutine([&] {
+                        pParty->pos = originalPos + offset;
+                        gameTimer->restorePausedSimulationTime(originalGameTimer.time());
+                        animTimer->restorePausedSimulationTime(originalAnimTimer.time());
+                        glFinish();
+                        const auto begin = std::chrono::steady_clock::now();
+                        if (query) glBeginQuery(GL_TIME_ELAPSED, query);
+                        render->ClearTarget(Color(0, 0, 0));
+                        engine->drawWorld();
+                        engine->drawHUD();
+                        render->flushAndScale();
+                        engine->drawOverlay();
+                        if (query) glEndQuery(GL_TIME_ELAPSED);
+                        const auto submitted = std::chrono::steady_clock::now();
+                        glFinish();
+                        const auto finished = std::chrono::steady_clock::now();
+                        submitMs = std::chrono::duration<double, std::milli>(submitted - begin).count();
+                        synchronizedMs = std::chrono::duration<double, std::milli>(finished - begin).count();
+                        if (query) {
+                            GLuint64 elapsed = 0;
+                            glGetQueryObjectui64v(query, GL_QUERY_RESULT, &elapsed);
+                            gpuMs = elapsed / 1e6;
+                        }
+                        ASSERT_EQ(glGetError(), GL_NO_ERROR);
+                        ASSERT_FALSE(window->isVisible());
+                    });
+                    if (::testing::Test::HasFatalFailure())
+                        return;
+                    if (i >= 0)
+                        output << fmt::format("{},{},{},{},{},{:.9g},{:.9g},{:.9g}\n",
+                            round, order, profile, path, i, submitMs, synchronizedMs, gpuMs);
+                }
+            }
+        }
+    }
+    output.close();
+    ASSERT_TRUE(output.good());
 }
 
 GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
@@ -900,9 +1065,103 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
         return;
     ASSERT_FALSE(window->isVisible());
 
+    if (const char *pose = std::getenv("MM6_CAPTURE_POSE")) {
+        Vec3f pos;
+        int yaw = 0, pitch = 0;
+        std::istringstream input(pose);
+        ASSERT_TRUE(static_cast<bool>(input >> pos.x >> pos.y >> pos.z >> yaw >> pitch));
+        game.runGameRoutine([&] {
+            pParty->pos = pos;
+            pParty->_viewYaw = yaw;
+            pParty->_viewPitch = pitch;
+        });
+    }
+    if (const char *material = std::getenv("MM6_CAPTURE_UV_MATERIAL")) {
+        game.runGameRoutine([&] {
+            auto &faces = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces;
+            int changed = 0;
+            for (BLVFace &face : faces) {
+                if (face.isPortal() || !face.GetTexture() || face.GetTexture()->name() != material)
+                    continue;
+                const Sizei size = face.GetTexture()->size();
+                ASSERT_TRUE(size == Sizei(512, 512) || size == Sizei(512, 256));
+                auto scale = [&](std::vector<int16_t> &uv, int delta, int period) {
+                    if (uv.empty()) return;
+                    const auto [min, max] = std::minmax_element(uv.begin(), uv.end());
+                    const int shift = static_cast<int>(std::round((4.0 * (*min + *max) / 2 + 3 * delta) / period)) * period;
+                    for (int16_t &value : uv) {
+                        const int scaled = 4 * value + 3 * delta - shift;
+                        ASSERT_GE(scaled, -32768);
+                        ASSERT_LE(scaled, 32767);
+                        value = scaled;
+                    }
+                };
+                scale(face.textureUs, face.textureDeltaU, size.w);
+                scale(face.textureVs, face.textureDeltaV, size.h);
+                changed++;
+            }
+            ASSERT_GT(changed, 0);
+            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+                render->ReleaseBSP();
+            } else {
+                render->ReleaseTerrain();
+            }
+            fmt::print("capture-only 4x UV material: {} faces\n", changed);
+        });
+        if (::testing::Test::HasFatalFailure())
+            return;
+    }
+    if (const char *hour = std::getenv("MM6_CAPTURE_HOUR")) {
+        const int value = std::stoi(hour);
+        ASSERT_GE(value, 0);
+        ASSERT_LT(value, 24);
+        game.runGameRoutine([&] {
+            pParty->playing_time = Time::fromDays(pParty->playing_time.toDays()) + Duration::fromHours(value);
+            pParty->uCurrentHour = value;
+            pParty->uCurrentMinute = 0;
+            if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
+                pOutdoor->UpdateSunlightVectors();
+        });
+    }
     RgbaImage frame = drawOffscreenGameFrame(game);
+    if (const char *manifest = std::getenv("MM6_CAPTURE_MATERIALS")) {
+        ASSERT_EQ(std::string_view(manifest), "1");
+        game.runGameRoutine([&] {
+            const auto root = std::filesystem::path(capturePath).parent_path();
+            std::ofstream materials(root / "materials.csv");
+            materials << "face,texture,width,height,nx,ny,nz,x1,x2,y1,y2,z1,z2\n";
+            const auto &faces = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces;
+            for (const BLVFace &face : faces) {
+                if (face.isPortal() || !face.GetTexture())
+                    continue;
+                const auto &b = face.boundingBox;
+                const auto &n = face.facePlane.normal;
+                materials << fmt::format("{},{},{},{},{},{},{},{},{},{},{},{},{}\n", face.faceId,
+                    face.GetTexture()->name(), face.GetTexture()->width(), face.GetTexture()->height(),
+                    n.x, n.y, n.z, b.x1, b.x2, b.y1, b.y2, b.z1, b.z2);
+            }
+            std::ofstream pose(root / "pose.txt");
+            pose << fmt::format("{} {} {} {} {}\n", pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, pParty->_viewPitch);
+            if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+                std::map<std::string, int> counts;
+                for (int y = 0; y < 127; y++)
+                    for (int x = 0; x < 127; x++)
+                        counts[pOutdoor->pTerrain.tileDataByGrid({x, y}).textureName]++;
+                std::ofstream terrain(root / "terrain.csv");
+                terrain << "texture,tiles\n";
+                for (const auto &[name, count] : counts)
+                    terrain << name << "," << count << "\n";
+            }
+        });
+    }
     if (const char *profile = std::getenv("MM6_CEILING_FILTER_CAPTURE")) {
         game.runGameRoutine([&] { applyCeilingCaptureFilter(profile); });
+        if (::testing::Test::HasFatalFailure())
+            return;
+        frame = drawOffscreenGameFrame(game);
+    }
+    if (const char *profile = std::getenv("MM6_WORLD_FILTER_CAPTURE")) {
+        game.runGameRoutine([&] { applyCeilingCaptureFilter(profile, true); });
         if (::testing::Test::HasFatalFailure())
             return;
         frame = drawOffscreenGameFrame(game);
@@ -915,6 +1174,15 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
         ASSERT_NE(std::getenv("MM6_CEILING_FILTER_CAPTURE"), nullptr);
         ASSERT_EQ(fileName, "d07.blv");
         captureCeilingMotion(game, capturePath);
+    }
+    if (const char *motion = std::getenv("MM6_WORLD_MOTION_CAPTURE")) {
+        ASSERT_EQ(std::string_view(motion), "1");
+        ASSERT_NE(std::getenv("MM6_WORLD_FILTER_CAPTURE"), nullptr);
+        captureCeilingMotion(game, capturePath);
+    }
+    if (const char *benchmark = std::getenv("MM6_FILTER_BENCHMARK")) {
+        ASSERT_EQ(std::string_view(benchmark), "1");
+        benchmarkCeilingFiltering(game, capturePath, std::getenv("MM6_WORLD_FILTER_CAPTURE") != nullptr);
     }
 }
 

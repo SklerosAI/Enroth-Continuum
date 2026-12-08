@@ -39,6 +39,12 @@ std::unique_ptr<GraphicsImage> GraphicsImage::Create(std::unique_ptr<ImageLoader
     return result;
 }
 
+std::unique_ptr<GraphicsImage> GraphicsImage::CreateIndexed(std::unique_ptr<ImageLoader> loader) {
+    auto result = Create(std::move(loader));
+    result->_indexed = true;
+    return result;
+}
+
 int GraphicsImage::width() {
     return size().w;
 }
@@ -55,11 +61,41 @@ Sizei GraphicsImage::size() {
 
 RgbaImage &GraphicsImage::rgba() {
     if (!_rgba) {
-        _rgba = _loader->loadRgba();
+        if (_indexed) {
+            GrayscaleImageView source = indices();
+            _rgba = source ? RgbaImage::uninitialized(source.size()) : RgbaImage();
+            for (size_t i = 0; i < source.pixels().size(); i++) {
+                uint8_t index = source.pixels()[i];
+                _rgba->pixels()[i] = Color(index, 0, 0, index ? 255 : 0);
+            }
+        } else {
+            _rgba = _loader->loadRgba();
+        }
         assert(!_size || _rgba->size() == *_size);
         _size = _rgba->size();
     }
     return *_rgba;
+}
+
+GrayscaleImageView GraphicsImage::indices() {
+    assert(_indexed);
+    if (!_indices) {
+        _indices = _loader->loadIndices();
+        assert(!_size || _indices->size() == *_size);
+        _size = _indices->size();
+    }
+    return *_indices;
+}
+
+bool GraphicsImage::isPixelNonzero(Pointi point) {
+    if (_indexed && !_rgba)
+        return indices()[point] != 0;
+    return rgba()[point] != Color();
+}
+
+size_t GraphicsImage::retainedPixelBytes() const {
+    return (_rgba ? _rgba->pixels().size() * sizeof(Color) : 0) +
+           (_indices ? _indices->pixels().size() : 0);
 }
 
 const std::string &GraphicsImage::name() {
@@ -67,8 +103,13 @@ const std::string &GraphicsImage::name() {
 }
 
 [[nodiscard]] TextureRenderId GraphicsImage::renderId() {
-    if (!_renderId)
-        _renderId = render->CreateTexture(rgba());
+    if (!_renderId) {
+        // An explicitly requested mutable RGBA view takes precedence over the compact source.
+        if (_indexed && !_rgba)
+            _renderId = render->CreateIndexedTexture(indices());
+        else
+            _renderId = render->CreateTexture(rgba());
+    }
 
     return _renderId;
 }

@@ -49,6 +49,7 @@ class OpenGLRenderer : public BaseRenderer {
                                 GraphicsImage *texture) override;
 
     virtual TextureRenderId CreateTexture(RgbaImageView image) override;
+    virtual TextureRenderId CreateIndexedTexture(GrayscaleImageView image) override;
     virtual void DeleteTexture(TextureRenderId id) override;
 
     virtual void BeginScene2D() override;
@@ -108,6 +109,9 @@ class OpenGLRenderer : public BaseRenderer {
     void SetFogParametersGL();
 
     void ensurePaletteTexture();
+    void initializeWorldTextureArray(int width, int height, int layers);
+    void finishWorldTextureArray(bool repeat);
+    bool _supportsS3tc = false;
 
     void _initImGui();
     void _shutdownImGui();

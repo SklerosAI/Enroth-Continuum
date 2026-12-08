@@ -7,6 +7,8 @@
 #include <string>
 #include <utility>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/MM6/MM6SpriteArt.h"
 #include "Engine/Graphics/ImageLoader.h"
@@ -266,7 +268,9 @@ GraphicsImage *AssetsManager::getSprite(std::string_view name) {
 
     auto i = sprites.find(filename);
     if (i == sprites.end()) {
-        std::unique_ptr<GraphicsImage> image = GraphicsImage::Create(std::make_unique<Sprites_LOD_Loader>(engine->resources(), filename));
+        auto loader = std::make_unique<Sprites_LOD_Loader>(engine->resources(), filename);
+        bool compact = engine->gameTitle() == GameTitle::MM6 && engine->config->graphics.MM6CompactSprites.value();
+        auto image = compact ? GraphicsImage::CreateIndexed(std::move(loader)) : GraphicsImage::Create(std::move(loader));
         if (!image->size())
             return nullptr;
         i = sprites.emplace(filename, std::move(image)).first;

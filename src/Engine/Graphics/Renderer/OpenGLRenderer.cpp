@@ -935,6 +935,66 @@ TextureRenderId OpenGLRenderer::CreateTexture(RgbaImageView image) {
     return TextureRenderId(glId);
 }
 
+TextureRenderId OpenGLRenderer::CreateIndexedTexture(GrayscaleImageView image) {
+    assert(image);
+    // Two independently filtered channels reproduce the original index and alpha, unlike index-only R8.
+    std::vector<uint8_t> pixels(image.pixels().size() * 2);
+    for (size_t i = 0; i < image.pixels().size(); i++) {
+        pixels[2 * i] = image.pixels()[i];
+        pixels[2 * i + 1] = image.pixels()[i] ? 255 : 0;
+    }
+    GLint alignment;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    GLuint id;
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG8, image.width(), image.height(), 0, GL_RG, GL_UNSIGNED_BYTE, pixels.data());
+    const GLint swizzle[] = {GL_RED, GL_ZERO, GL_ZERO, GL_GREEN};
+    glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+    return TextureRenderId(id);
+}
+
+void OpenGLRenderer::initializeWorldTextureArray(int width, int height, int layers) {
+    // EXT_texture_compression_s3tc's DXT5 token is not in the generated core-only GLAD headers.
+    constexpr GLint dxt5Rgba = 0x83F3;
+    bool compress = engine->gameTitle() == GameTitle::MM6 && config->graphics.MM6CompressWorldTextures.value() &&
+                    _supportsS3tc && width % 4 == 0 && height % 4 == 0;
+    if (!compress) {
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, width, height, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        return;
+    }
+    // Call the raw entry point so the debug callback does not consume an allocation error before fallback.
+    glad_glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, dxt5Rgba, width, height, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    GLenum error = glad_glGetError();
+    GLint compressed = GL_FALSE;
+    if (error == GL_NO_ERROR)
+        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_COMPRESSED, &compressed);
+    if (error != GL_NO_ERROR || compressed != GL_TRUE) {
+        MM_WARNING("MM6 compressed world-texture allocation unavailable ({}), using RGBA8", error);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, width, height, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    } else {
+        GLint bytes = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_COMPRESSED_IMAGE_SIZE, &bytes);
+        MM_INFO("MM6 world array {}x{}x{}: DXT5, {} base-level bytes", width, height, layers, bytes);
+    }
+}
+
+void OpenGLRenderer::finishWorldTextureArray(bool repeat) {
+    bool mipmaps = engine->gameTitle() == GameTitle::MM6 && config->graphics.MM6WorldMipmaps.value();
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+}
+
 void OpenGLRenderer::DeleteTexture(TextureRenderId id) {
     if (!id)
         return;
@@ -1168,7 +1228,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
             glBindTexture(GL_TEXTURE_2D_ARRAY, terraintextures[unit]);
 
             // create blank memory for later texture submission
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, terraintexturesizes[unit], terraintexturesizes[unit], numterraintexloaded[unit], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            initializeWorldTextureArray(terraintexturesizes[unit], terraintexturesizes[unit], numterraintexloaded[unit]);
 
             // loop through texture map
             std::map<std::string, int>::iterator it = terraintexmap.begin();
@@ -1195,11 +1255,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
             }
 
             // last texture setups
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            finishWorldTextureArray(false);
         }
     }
 
@@ -2457,7 +2513,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
 
             // create blank memory for later texture submission
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            initializeWorldTextureArray(outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit]);
             std::map<std::string, int>::iterator it = outbuildtexmap.begin();
             while (it != outbuildtexmap.end()) {
                 // skip if wtrtyl
@@ -2495,12 +2551,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             //bool border = tile->IsWaterBorderTile();
 
 
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
-            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-            glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            finishWorldTextureArray(true);
         }
     }
 
@@ -2945,7 +2996,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                 glGenTextures(1, &bsptextures[unit]);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D_ARRAY, bsptextures[unit]);
-                glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, bsptexturewidths[unit], bsptextureheights[unit], bsptexloaded[unit], 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+                initializeWorldTextureArray(bsptexturewidths[unit], bsptextureheights[unit], bsptexloaded[unit]);
 
                 std::map<std::string, int>::iterator it = bsptexmap.begin();
                 while (it != bsptexmap.end()) {
@@ -2974,12 +3025,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
 
 
 
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
-                glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
-
-                glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+                finishWorldTextureArray(true);
             }
         }
 
@@ -3416,6 +3462,17 @@ void OpenGLRenderer::Initialize() {
         MM_INFO("GLSL version: {}", glGetStringSafe(GL_SHADING_LANGUAGE_VERSION));
         // TODO(captainurist): this is probably the place to check OpenGL version & exit.
         //                     openenroth requires opengl core 4.1 or opengles 3.2 capable gpu to run.
+    }
+
+    _supportsS3tc = false;
+    if (!OpenGLES) {
+        GLint count = 0;
+        glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+        for (int i = 0; i < count; i++) {
+            const char *extension = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
+            if (extension && std::string_view(extension) == "GL_EXT_texture_compression_s3tc")
+                _supportsS3tc = true;
+        }
     }
 
     gladSetGLPostCallback(GL_Check_Errors);

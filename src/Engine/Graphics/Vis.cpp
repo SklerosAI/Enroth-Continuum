@@ -301,15 +301,14 @@ bool Vis::IsPointInsideD3DBillboard(RenderBillboardD3D *billboard, float x, floa
         return true;
     }
 
-    RgbaImageView rgba = billboard->texture->rgba();
+    Sizei size = billboard->texture->size();
+    int sx = size.w * (x - drX) / drW;
+    int sy = size.h * (y - drY) / drH;
 
-    int sx = rgba.width() * (x - drX) / drW;
-    int sy = rgba.height() * (y - drY) / drH;
+    if (sx < 0 || sx >= size.w) return false;
+    if (sy < 0 || sy >= size.h) return false;
 
-    if (sx < 0 || sx >= rgba.width()) return false;
-    if (sy < 0 || sy >= rgba.height()) return false;
-
-    return rgba[sy][sx] != Color();
+    return billboard->texture->isPixelNonzero(Pointi(sx, sy));
 }
 
 //----- (004C16B4) --------------------------------------------------------

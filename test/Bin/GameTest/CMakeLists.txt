@@ -407,6 +407,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7PaperdollReplacement.cpp
         GameTests_MM7InterfaceCapture.cpp
         GameTests_MM7MinotaurEquipmentAudit.cpp
+        GameTests_MM6HdRendering.cpp
         GameTests_MM6.cpp
         GameTests_MM6LoadingAnimation.cpp
         GameTests_MM6CampaignChainC0.cpp

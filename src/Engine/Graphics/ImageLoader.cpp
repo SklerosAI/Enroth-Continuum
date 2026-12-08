@@ -104,6 +104,10 @@ Sizei Bitmaps_GEN_Loader::loadSize() {
     return resources()->generatedSize();
 }
 
+GrayscaleImage Sprites_LOD_Loader::loadIndices() {
+    return resources()->spriteIndices(name());
+}
+
 RgbaImage Sprites_LOD_Loader::loadRgba() {
     return resources()->sprite(name());
 }

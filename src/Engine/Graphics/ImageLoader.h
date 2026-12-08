@@ -26,6 +26,9 @@ class ImageLoader {
      */
     virtual Sizei loadSize() = 0;
 
+    /** Only indexed sprite loaders implement this representation. */
+    virtual GrayscaleImage loadIndices() { return {}; }
+
  protected:
     ResourceManager *resources() const { return _resources; }
 
@@ -78,6 +81,7 @@ class Sprites_LOD_Loader : public ImageLoader {
  public:
     using ImageLoader::ImageLoader;
 
+    virtual GrayscaleImage loadIndices() override;
     virtual RgbaImage loadRgba() override;
     virtual Sizei loadSize() override;
 };

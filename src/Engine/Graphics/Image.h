@@ -19,6 +19,9 @@ class GraphicsImage {
     static std::unique_ptr<GraphicsImage> Create(Sizei size);
     static std::unique_ptr<GraphicsImage> Create(std::unique_ptr<ImageLoader> loader);
 
+    /** Retains native one-byte indices. Palette lookup remains the billboard shader's responsibility. */
+    static std::unique_ptr<GraphicsImage> CreateIndexed(std::unique_ptr<ImageLoader> loader);
+
     ~GraphicsImage();
 
     int width();
@@ -26,6 +29,9 @@ class GraphicsImage {
     Sizei size();
 
     RgbaImage &rgba();
+    bool isPixelNonzero(Pointi point);
+    GrayscaleImageView indices();
+    size_t retainedPixelBytes() const;
 
     const std::string &name();
 
@@ -40,5 +46,7 @@ class GraphicsImage {
     std::unique_ptr<ImageLoader> _loader;
     std::optional<Sizei> _size; // From the loader's loadSize() or from the loaded image, whichever comes first.
     std::optional<RgbaImage> _rgba; // Empty image if the loader failed.
+    bool _indexed = false;
+    std::optional<GrayscaleImage> _indices;
     TextureRenderId _renderId;
 };

@@ -859,6 +859,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6CreationStatBonuses.DISABLED_OffscreenCapture" ||
                filter == "MM6KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
+               filter == "MM6HdRendering.DISABLED_RealGpuOddWidthStorageAndReload" ||
                filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PartyCreationCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_CharacterScreenCapture" ||

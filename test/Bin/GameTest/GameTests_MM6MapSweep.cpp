@@ -709,6 +709,13 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
 
+    // Private comparison runs opt in before loading any map textures. Ordinary tests retain defaults.
+    const char *hdMode = std::getenv("MM6_HD_RENDERING_CAPTURE");
+    bool hd = hdMode != nullptr;
+    engine->config->graphics.MM6CompactSprites.setValue(hd);
+    engine->config->graphics.MM6CompressWorldTextures.setValue(hd);
+    engine->config->graphics.MM6WorldMipmaps.setValue(hd && std::string_view(hdMode) != "sharp");
+
     const char *capturePath = std::getenv("MM6_OFFSCREEN_CAPTURE_PATH");
     const char *mapValue = std::getenv("MM6_OFFSCREEN_CAPTURE_MAP");
     ASSERT_NE(capturePath, nullptr);

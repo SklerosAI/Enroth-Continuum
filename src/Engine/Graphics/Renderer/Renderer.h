@@ -80,6 +80,7 @@ class Renderer {
                                 GraphicsImage *texture) = 0;
 
     virtual TextureRenderId CreateTexture(RgbaImageView image) = 0;
+    virtual TextureRenderId CreateIndexedTexture(GrayscaleImageView image);
     virtual void DeleteTexture(TextureRenderId id) = 0;
 
     virtual void BeginScene2D() = 0;

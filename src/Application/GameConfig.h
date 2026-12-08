@@ -1179,6 +1179,12 @@ class GameConfig : public Config {
 
         Int SpriteScale = {this, "sprite_scale", 1, &world_texture::validateScale,
             "Resolution multiple 1, 2, 4 or 8 of replacement sprites. Independent of world bitmap resolution."};
+        Bool MM6CompactSprites = {this, "mm6_compact_sprites", false,
+            "Experimental MM6 indexed CPU sprite cache and two-channel GPU storage. Restart to apply."};
+        Bool MM6CompressWorldTextures = {this, "mm6_compress_world_textures", false,
+            "Experimental lossy MM6 world-texture compression when supported. Restart to apply."};
+        Bool MM6WorldMipmaps = {this, "mm6_world_mipmaps", false,
+            "Use mipmap filtering for MM6 terrain, buildings and dungeon surfaces. Restart to apply."};
 
         Float Saturation = {this, "saturation", 0.65f, "Colour saturation multiplier for textures and palettes"};
         Float Lightness = {this, "lightness", 1.1f, "Colour lightness multiplier for textures and palettes"};

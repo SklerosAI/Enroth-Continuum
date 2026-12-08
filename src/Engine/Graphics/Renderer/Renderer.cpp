@@ -31,6 +31,16 @@ Renderer::~Renderer() {
     assert(!_solidFillTexture);
 }
 
+TextureRenderId Renderer::CreateIndexedTexture(GrayscaleImageView image) {
+    // Safe fallback for renderers without a compact texture implementation.
+    RgbaImage expanded = RgbaImage::uninitialized(image.size());
+    for (size_t i = 0; i < image.pixels().size(); i++) {
+        uint8_t index = image.pixels()[i];
+        expanded.pixels()[i] = Color(index, 0, 0, index ? 255 : 0);
+    }
+    return CreateTexture(expanded);
+}
+
 void Renderer::DrawQuad2D(GraphicsImage *texture, const Recti &srcRect, Pointi dstPoint, Color color) {
     Recti dstRect(dstPoint.x, dstPoint.y, srcRect.w, srcRect.h);
     DrawQuad2D(texture, srcRect, dstRect, color);

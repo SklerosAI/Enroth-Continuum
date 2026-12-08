@@ -192,6 +192,9 @@ class ResourceManager {
      */
     RgbaImage sprite(std::string_view filename);
 
+    /** Native palette indices, with zero denoting transparency. No RGBA expansion. */
+    GrayscaleImage spriteIndices(std::string_view filename);
+
     /**
      * @param filename                  Name of a sprite in `sprites.lod`, case-insensitive.
      * @return                          The sprite's size, read without decoding it, or an empty size if there is no

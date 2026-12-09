@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cmath>
 #include <algorithm>
+#include <deque>
 #include <iterator>
 #include <memory>
 #include <utility>
@@ -60,6 +61,7 @@
 #include "Utility/String/Format.h"
 
 #include "OpenGLShader.h"
+#include "WorldTextureSettings.h"
 
 #ifndef LOWORD
     #define LOWORD(l) ((unsigned short)(((std::uintptr_t)(l)) & 0xFFFF))
@@ -69,6 +71,12 @@ static constexpr GLint PALETTE_TEXTURE_UNIT = 1;
 static constexpr int PALETTE_COUNT = 1000; // pal000 to pal999 in bitmaps.lod.
 
 static constexpr int DEFAULT_AMBIENT_LIGHT_LEVEL = 0;
+
+// Extension tokens that the generated core-only GLAD headers omit. EXT and ARB anisotropic filtering (and GL 4.6 core)
+// share the anisotropy values.
+static constexpr GLint DXT5_RGBA_TOKEN = 0x83F3; // GL_COMPRESSED_RGBA_S3TC_DXT5_EXT
+static constexpr GLenum TEXTURE_MAX_ANISOTROPY_TOKEN = 0x84FE;
+static constexpr GLenum MAX_TEXTURE_MAX_ANISOTROPY_TOKEN = 0x84FF;
 
 static constexpr int BSP_ATTRIB_DIM_LEVEL = 0x20000; // glbspshader.frag reads the face's own dim level from the bits above.
 static constexpr int BSP_ATTRIB_DIM_LEVEL_SHIFT = 18;
@@ -717,10 +725,11 @@ void OpenGLRenderer::DrawIndoorSky(int /*uNumVertices*/, int uFaceID) {
         float worldviewdepth = -512.0f / newX;
 
         // offset tex coords
+        const int scale = config->graphics.WorldTextureScale.value();
         float texoffset_U = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalleft * worldviewdepth) / 16.0f);
-        VertexRenderList[_507D30_idx].u = texoffset_U / world_texture::logicalExtent(pFace->GetTexture()->width(), config->graphics.WorldTextureScale.value());
+        VertexRenderList[_507D30_idx].u = texoffset_U / world_texture::logicalExtent(pFace->GetTexture()->width(), scale);
         float texoffset_V = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalfront * worldviewdepth) / 16.0f);
-        VertexRenderList[_507D30_idx].v = texoffset_V / world_texture::logicalExtent(pFace->GetTexture()->height(), config->graphics.WorldTextureScale.value());
+        VertexRenderList[_507D30_idx].v = texoffset_V / world_texture::logicalExtent(pFace->GetTexture()->height(), scale);
 
         // this basically acts as texture perspective correction
         VertexRenderList[_507D30_idx]._rhw = worldviewdepth;
@@ -950,8 +959,11 @@ TextureRenderId OpenGLRenderer::CreateIndexedTexture(GrayscaleImageView image) {
     glGenTextures(1, &id);
     glBindTexture(GL_TEXTURE_2D, id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RG8, image.width(), image.height(), 0, GL_RG, GL_UNSIGNED_BYTE, pixels.data());
-    const GLint swizzle[] = {GL_RED, GL_ZERO, GL_ZERO, GL_GREEN};
-    glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzle);
+    // Per-component swizzles are core in desktop GL 3.3 and GLES 3.0. GL_TEXTURE_SWIZZLE_RGBA is desktop only.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_RED);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_ZERO);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_ZERO);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_GREEN);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -961,38 +973,126 @@ TextureRenderId OpenGLRenderer::CreateIndexedTexture(GrayscaleImageView image) {
     return TextureRenderId(id);
 }
 
-void OpenGLRenderer::initializeWorldTextureArray(int width, int height, int layers) {
-    // EXT_texture_compression_s3tc's DXT5 token is not in the generated core-only GLAD headers.
-    constexpr GLint dxt5Rgba = 0x83F3;
-    bool compress = engine->gameTitle() == GameTitle::MM6 && config->graphics.MM6CompressWorldTextures.value() &&
-                    _supportsS3tc && width % 4 == 0 && height % 4 == 0;
-    if (!compress) {
-        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, width, height, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        return;
+/**
+ * Collects pending errors from raw GL calls, which bypass the GLAD debug post-callback.
+ *
+ * @param context                       What the raw calls were doing, for the log.
+ * @return                              The first pending error, `GL_NO_ERROR` if there was none.
+ */
+static GLenum takeRawGlErrors(std::string_view context) {
+    GLenum first = GL_NO_ERROR;
+    for (GLenum error = glad_glGetError(); error != GL_NO_ERROR; error = glad_glGetError()) {
+        if (first == GL_NO_ERROR)
+            first = error;
+        std::string name;
+        if (!detail_gl_error::trySerialize(error, &name))
+            name = "Unknown Error";
+        MM_WARNING("OpenGL error ({}): {} during {}", error, name, context);
     }
-    // Call the raw entry point so the debug callback does not consume an allocation error before fallback.
-    glad_glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, dxt5Rgba, width, height, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    GLenum error = glad_glGetError();
-    GLint compressed = GL_FALSE;
-    if (error == GL_NO_ERROR)
-        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_COMPRESSED, &compressed);
-    if (error != GL_NO_ERROR || compressed != GL_TRUE) {
-        MM_WARNING("MM6 compressed world-texture allocation unavailable ({}), using RGBA8", error);
-        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, width, height, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    } else {
-        GLint bytes = 0;
-        glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_COMPRESSED_IMAGE_SIZE, &bytes);
-        MM_INFO("MM6 world array {}x{}x{}: DXT5, {} base-level bytes", width, height, layers, bytes);
-    }
+    return first;
 }
 
-void OpenGLRenderer::finishWorldTextureArray(bool repeat) {
-    bool mipmaps = engine->gameTitle() == GameTitle::MM6 && config->graphics.MM6WorldMipmaps.value();
-    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+/**
+ * `world_texture_scale` describes a complete pack. A material whose size does not divide by it is still native or
+ * partially scaled, and the shader's logical size would make it repeat at the wrong world scale.
+ */
+static void warnPartialWorldTextureScale(int width, int height, int scale) {
+    if (world_texture::validateScale(scale) == 1)
+        return;
+    if (!world_texture::isWholeLogicalExtent(width, scale) || !world_texture::isWholeLogicalExtent(height, scale))
+        MM_WARNING("World texture array {}x{} is not a multiple of world_texture_scale {}, its materials will repeat at the wrong world scale",
+                   width, height, world_texture::validateScale(scale));
+}
+
+bool OpenGLRenderer::allocateAndUploadWorldTextureArray(int width, int height, int layerCount, bool compress,
+                                                        std::span<const WorldTextureLayer> layers) {
+    // Raw entry points throughout, so the debug post-callback cannot consume the errors this fallback depends on.
+    takeRawGlErrors("world texture array setup"); // Nothing should be pending. Never attribute it to this array.
+    const GLint internalFormat = compress ? DXT5_RGBA_TOKEN : GL_RGBA8;
+    glad_glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, internalFormat, width, height, layerCount, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    if (takeRawGlErrors("world texture array allocation") != GL_NO_ERROR)
+        return false;
+    if (compress) {
+        GLint compressed = GL_FALSE;
+        glad_glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_COMPRESSED, &compressed);
+        if (takeRawGlErrors("world texture array format query") != GL_NO_ERROR || compressed != GL_TRUE)
+            return false;
+    }
+
+    GLint alignment = 4;
+    glad_glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+    glad_glPixelStorei(GL_UNPACK_ALIGNMENT, 4); // RGBA8 rows are always 4-byte aligned. Restore the caller's value.
+    for (const WorldTextureLayer &layer : layers)
+        glad_glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer.layer, width, height, 1, GL_RGBA, GL_UNSIGNED_BYTE, layer.pixels);
+    glad_glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+    if (takeRawGlErrors("world texture array upload") != GL_NO_ERROR)
+        return false;
+
+    if (compress) {
+        GLint bytes = 0;
+        glad_glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_COMPRESSED_IMAGE_SIZE, &bytes);
+        takeRawGlErrors("world texture array size query");
+        MM_INFO("World texture array {}x{}x{}: DXT5, {} base-level bytes", width, height, layerCount, bytes);
+    }
+    return true;
+}
+
+void OpenGLRenderer::buildWorldTextureArray(int width, int height, int layerCount, bool repeat,
+                                            std::span<const WorldTextureLayer> layers) {
+    const bool wantMipmaps = config->graphics.WorldMipmaps.value();
+    bool compressed = world_texture::shouldCompress(config->graphics.CompressWorldTextures.value(), _supportsS3tc, width, height);
+
+    bool uploaded = allocateAndUploadWorldTextureArray(width, height, layerCount, compressed, layers);
+    if (!uploaded && compressed) {
+        MM_WARNING("Compressed {}x{}x{} world texture array unavailable, retrying as RGBA8", width, height, layerCount);
+        compressed = false;
+        uploaded = allocateAndUploadWorldTextureArray(width, height, layerCount, false, layers);
+    }
+    if (!uploaded)
+        throw Exception("Could not allocate or upload the {}x{}x{} world texture array", width, height, layerCount);
+
+    // Base-level sampling until a complete chain exists. The mipmap filter is set only after generation succeeds.
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    // A rebuilt texture may previously have fallen back to base-level-only sampling.
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 1000);
+
+    bool mipmapped = false;
+    if (uploaded && wantMipmaps) {
+        auto generate = [] {
+            glad_glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            return takeRawGlErrors("world texture mipmap generation") == GL_NO_ERROR;
+        };
+        mipmapped = generate();
+        if (!mipmapped && compressed) {
+            // Desktop GL may generate compressed levels, but a driver can refuse. The source layers are still at
+            // hand, so redefine the array as RGBA8 without losing pixels and regenerate every level.
+            MM_WARNING("Mipmap generation failed for the compressed {}x{}x{} world texture array, retrying as RGBA8",
+                       width, height, layerCount);
+            if (!allocateAndUploadWorldTextureArray(width, height, layerCount, false, layers))
+                throw Exception("Could not restore the {}x{}x{} world texture array after mipmap fallback", width, height, layerCount);
+            compressed = false;
+            mipmapped = generate();
+        }
+        if (!mipmapped) {
+            // Partially generated levels must never be sampled. Limit sampling to the valid base level.
+            glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, 0);
+            _worldTextureFallbacks++;
+            MM_WARNING("Mipmap generation failed for the {}x{}x{} world texture array, using linear base-level filtering",
+                       width, height, layerCount);
+        }
+    }
+
+    if (mipmapped)
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    // LOD bias stays at its default of zero. GLES has no GL_TEXTURE_LOD_BIAS texture parameter.
+    if (_supportsAnisotropy)
+        glTexParameterf(GL_TEXTURE_2D_ARRAY, TEXTURE_MAX_ANISOTROPY_TOKEN,
+                        world_texture::effectiveAnisotropy(config->graphics.WorldTextureAnisotropy.value(), mipmapped,
+                                                           _supportsAnisotropy, _maxAnisotropy));
 }
 
 void OpenGLRenderer::DeleteTexture(TextureRenderId id) {
@@ -1252,6 +1352,9 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
         }
 
         // texture set up - load in all previously found
+        // Mipmapped land layers are premultiplied so filtered shore coverage composites over the liquid exactly.
+        // The legacy profile keeps straight alpha and the original hard a == 0 replacement.
+        _terrainPremultipliedLand = config->graphics.WorldMipmaps.value();
         for (int unit = 0; unit < 8; unit++) {
             assert(numterraintexloaded[unit] <= 256);
             // skip if textures are empty
@@ -1261,35 +1364,28 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D_ARRAY, terraintextures[unit]);
 
-            // create blank memory for later texture submission
-            initializeWorldTextureArray(terraintexturesizes[unit], terraintexturesizes[unit], numterraintexloaded[unit]);
-
-            // loop through texture map
-            std::map<std::string, int>::iterator it = terraintexmap.begin();
-            while (it != terraintexmap.end()) {
-                int comb = it->second;
+            std::vector<WorldTextureLayer> layers;
+            std::deque<RgbaImage> premultipliedLayers; // Element addresses and pixel buffers stay put on push_back.
+            for (const auto &[name, comb] : terraintexmap) {
                 int tlayer = comb & 0xFF;
                 int tunit = (comb & 0xFF00) >> 8;
+                if (tunit != unit)
+                    continue;
 
-                if (tunit == unit) {
-                    // get texture
-                    auto texture = assets->getBitmap(waterLayerBitmapName(it->first),
-                                                     it->first.starts_with("generated"));
-                    // send texture data to gpu
-                    glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
-                        0,
-                        0, 0, tlayer,
-                        terraintexturesizes[unit], terraintexturesizes[unit], 1,
-                        GL_RGBA,
-                        GL_UNSIGNED_BYTE,
-                        texture->rgba().pixels().data());
+                auto texture = assets->getBitmap(waterLayerBitmapName(name), name.starts_with("generated"));
+                const RgbaImage &pixels = texture->rgba();
+                const void *data = pixels.pixels().data();
+                // Unit 0 holds the liquid frames, whose alpha the shader never reads.
+                if (_terrainPremultipliedLand && unit > 0 &&
+                    std::ranges::any_of(pixels.pixels(), [](const Color &color) { return color.a != 255; })) {
+                    RgbaImage &copy = premultipliedLayers.emplace_back(RgbaImage::copy(pixels));
+                    world_texture::premultiplyLandLayer(copy.pixels());
+                    data = copy.pixels().data();
                 }
-
-                it++;
+                layers.push_back({tlayer, data});
             }
 
-            // last texture setups
-            finishWorldTextureArray(false);
+            buildWorldTextureArray(terraintexturesizes[unit], terraintexturesizes[unit], numterraintexloaded[unit], false, layers);
         }
     }
 
@@ -1327,6 +1423,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
     uniforms.fog = fog;
     uniforms.gamma = gamma;
     uniforms.waterframe = waterAnimationFrame();
+    uniforms.premultipliedLand = _terrainPremultipliedLand ? 1 : 0;
 
     // sun lighting stuff
     float ambient = pParty->uCurrentMinute + pParty->uCurrentHour * 60.0;  // 0 - > 1439
@@ -1602,10 +1699,11 @@ void OpenGLRenderer::DrawOutdoorSky() {
             if (worldviewdepth < 0) worldviewdepth = pCamera3D->GetFarClip();
 
             // offset tex coords
+            const int scale = config->graphics.WorldTextureScale.value();
             float texoffset_U = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalleft * worldviewdepth));
-            VertexRenderList[i].u = texoffset_U / world_texture::logicalExtent(pOutdoor->sky_texture->width(), config->graphics.WorldTextureScale.value());
+            VertexRenderList[i].u = texoffset_U / world_texture::logicalExtent(pOutdoor->sky_texture->width(), scale);
             float texoffset_V = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalfront * worldviewdepth));
-            VertexRenderList[i].v = texoffset_V / world_texture::logicalExtent(pOutdoor->sky_texture->height(), config->graphics.WorldTextureScale.value());
+            VertexRenderList[i].v = texoffset_V / world_texture::logicalExtent(pOutdoor->sky_texture->height(), scale);
 
             VertexRenderList[i].vWorldViewPosition.x = pCamera3D->GetFarClip();
 
@@ -2556,46 +2654,15 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
 
-            // create blank memory for later texture submission
-            initializeWorldTextureArray(outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit]);
-            std::map<std::string, int>::iterator it = outbuildtexmap.begin();
-            while (it != outbuildtexmap.end()) {
-                // skip if wtrtyl
-                //if ((it->first).substr(0, 6) == "wtrtyl") {
-                //    std::cout << "skipped  " << it->first << std::endl;
-                 //   it++;
-                 //   continue;
-                //}
-
-                int comb = it->second;
+            std::vector<WorldTextureLayer> layers;
+            for (const auto &[name, comb] : outbuildtexmap) {
                 int tlayer = comb & 0xFF;
                 int tunit = (comb & 0xFF00) >> 8;
-
-                if (tunit == unit) {
-                    // get texture
-                    auto texture = assets->getBitmap(waterLayerBitmapName(it->first));
-
-                    glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
-                        0,
-                        0, 0, tlayer,
-                        outbuildtexturewidths[unit], outbuildtextureheights[unit], 1,
-                        GL_RGBA,
-                        GL_UNSIGNED_BYTE,
-                        texture->rgba().pixels().data());
-                }
-
-                it++;
+                if (tunit == unit)
+                    layers.push_back({tlayer, assets->getBitmap(waterLayerBitmapName(name))->rgba().pixels().data()});
             }
-
-            //iterate through terrain tex map
-            //ignore wtrtyl
-            //laod in
-
-            //auto tile = pOutdoor->getTileDescByGrid(0, 0);
-            //bool border = tile->IsWaterBorderTile();
-
-
-            finishWorldTextureArray(true);
+            warnPartialWorldTextureScale(outbuildtexturewidths[unit], outbuildtextureheights[unit], config->graphics.WorldTextureScale.value());
+            buildWorldTextureArray(outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit], true, layers);
         }
     }
 
@@ -2715,7 +2782,6 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
     // set base uniforms
     OutBuildUniforms uniforms;
-    uniforms.textureScale = static_cast<float>(config->graphics.WorldTextureScale.value());
     uniforms.projection = projmat;
     uniforms.view = viewmat;
     uniforms.cameraPos.x = pParty->pos.x - pParty->_yawGranularity * cosf(2 * M_PI * pParty->_viewYaw / 2048.0f);
@@ -2726,6 +2792,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
     uniforms.waterframe = waterAnimationFrame();
     uniforms.flowtimer = animTimer->time().realtimeMilliseconds() >> 4;
     uniforms.flowtimerms = animTimer->time().realtimeMilliseconds();
+    uniforms.textureScale = static_cast<float>(world_texture::validateScale(config->graphics.WorldTextureScale.value()));
 
     // sun lighting stuff
     float ambient = pParty->uCurrentMinute + pParty->uCurrentHour * 60.0f;  // 0 - > 1439
@@ -3044,36 +3111,15 @@ void OpenGLRenderer::DrawIndoorFaces() {
                 glGenTextures(1, &bsptextures[unit]);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D_ARRAY, bsptextures[unit]);
-                initializeWorldTextureArray(bsptexturewidths[unit], bsptextureheights[unit], bsptexloaded[unit]);
-
-                std::map<std::string, int>::iterator it = bsptexmap.begin();
-                while (it != bsptexmap.end()) {
-                    int comb = it->second;
+                std::vector<WorldTextureLayer> layers;
+                for (const auto &[name, comb] : bsptexmap) {
                     int tlayer = comb & 0xFF;
                     int tunit = (comb & 0xFF00) >> 8;
-
-                    if (tunit == unit) {
-                        // get texture
-                        auto texture = assets->getBitmap(waterLayerBitmapName(it->first));
-
-                        glTexSubImage3D(GL_TEXTURE_2D_ARRAY,
-                            0,
-                            0, 0, tlayer,
-                            bsptexturewidths[unit], bsptextureheights[unit], 1,
-                            GL_RGBA,
-                            GL_UNSIGNED_BYTE,
-                            texture->rgba().pixels().data());
-
-                        //numterraintexloaded[0]++;
-                    }
-
-                    it++;
+                    if (tunit == unit)
+                        layers.push_back({tlayer, assets->getBitmap(waterLayerBitmapName(name))->rgba().pixels().data()});
                 }
-
-
-
-
-                finishWorldTextureArray(true);
+                warnPartialWorldTextureScale(bsptexturewidths[unit], bsptextureheights[unit], config->graphics.WorldTextureScale.value());
+                buildWorldTextureArray(bsptexturewidths[unit], bsptextureheights[unit], bsptexloaded[unit], true, layers);
             }
         }
 
@@ -3226,7 +3272,6 @@ void OpenGLRenderer::DrawIndoorFaces() {
 
         // set base uniforms
         BSPUniforms uniforms;
-        uniforms.textureScale = static_cast<float>(config->graphics.WorldTextureScale.value());
         uniforms.projection = projmat;
         uniforms.view = viewmat;
         uniforms.cameraPos.x = pParty->pos.x - pParty->_yawGranularity * cosf(2 * M_PI * pParty->_viewYaw / 2048.0f);
@@ -3236,6 +3281,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
         uniforms.waterframe = waterAnimationFrame();
         uniforms.flowtimer = animTimer->time().realtimeMilliseconds() >> 4;
         uniforms.flowtimerms = animTimer->time().realtimeMilliseconds();
+        uniforms.textureScale = static_cast<float>(world_texture::validateScale(config->graphics.WorldTextureScale.value()));
 
         // lighting stuff
         int16_t mintest = 0;
@@ -3512,16 +3558,29 @@ void OpenGLRenderer::Initialize() {
         //                     openenroth requires opengl core 4.1 or opengles 3.2 capable gpu to run.
     }
 
+    // Probe once. glGetStringi and GL_NUM_EXTENSIONS exist in desktop GL 3.0+ and GLES 3.0+. S3TC stays desktop only:
+    // GLES restricts generating mipmaps of compressed textures.
     _supportsS3tc = false;
-    if (!OpenGLES) {
-        GLint count = 0;
-        glGetIntegerv(GL_NUM_EXTENSIONS, &count);
-        for (int i = 0; i < count; i++) {
-            const char *extension = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
-            if (extension && std::string_view(extension) == "GL_EXT_texture_compression_s3tc")
-                _supportsS3tc = true;
-        }
+    _supportsAnisotropy = false;
+    _maxAnisotropy = 1.0f;
+    GLint extensionCount = 0;
+    glGetIntegerv(GL_NUM_EXTENSIONS, &extensionCount);
+    for (int i = 0; i < extensionCount; i++) {
+        const char *extension = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, i));
+        if (!extension)
+            continue;
+        const std::string_view name(extension);
+        if (!OpenGLES && name == "GL_EXT_texture_compression_s3tc")
+            _supportsS3tc = true;
+        if (name == "GL_EXT_texture_filter_anisotropic" || name == "GL_ARB_texture_filter_anisotropic")
+            _supportsAnisotropy = true;
     }
+    if (_supportsAnisotropy) {
+        glGetFloatv(MAX_TEXTURE_MAX_ANISOTROPY_TOKEN, &_maxAnisotropy);
+        _maxAnisotropy = std::max(_maxAnisotropy, 1.0f);
+    }
+    MM_INFO("World textures: S3TC {}, anisotropic filtering {} (device max {})",
+            _supportsS3tc ? "available" : "unavailable", _supportsAnisotropy ? "available" : "unavailable", _maxAnisotropy);
 
     gladSetGLPostCallback(GL_Check_Errors);
 

@@ -43,6 +43,14 @@ the guard. Existing specialized capture/profile/campaign runners retain their sa
 A short task, failure or ABI/save issue needs a recorded reason for an earlier check. Report deferred checks and
 their next trigger. Documentation, storage inspection and tooling changes do not trigger gameplay suites.
 
+## Testing policy
+
+Agents MUST follow `docs/testing.md#required-regression-cadence` and use `tools/test_policy.py` for local regular C++ unit/game
+regression rounds. Batch 3–4 coherent steps before focused checks. Shared changes require the three MM7 baseline
+controls and relevant affected-title checks. Full suites belong to shared integration and final-candidate boundaries.
+Do not invoke broad `Run_*` targets or regular binaries directly to bypass the guard. Specialized capture runners
+retain their own admission and resource checks. Documentation, storage inspection and tooling need no game suite.
+
 ## App replacement policy
 
 Unless the owner explicitly says otherwise, every installed-app rebuild replaces

@@ -15,6 +15,21 @@ How to write a test is not repeated here:
 
 ### Required regression cadence
 
+Use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit and game regression rounds.
+Keep a private plan with the Git base before the whole unaccepted batch. The guard validates affected-title
+coverage, shared controls and source, binary, data and setting identity before running or reusing checks.
+Never invoke broad `Run_*` targets or regular binaries directly to bypass it. The targets below describe framework
+capabilities. Existing specialized hidden-capture runners retain their own admission and resource checks.
+
+Shared renderer changes require `Prs.Pr2354`, `Prs.Pr2956` and `Issues.Issue840`, relevant MM7 behavior and affected
+MM6/MM8 checks. Full unit and affected-title suites belong to shared integration and final-candidate boundaries.
+Documentation, storage and tooling checks do not trigger gameplay suites. The guard's self-tests are
+[test_test_policy.py](../tools/tests/test_test_policy.py).
+
+Batch **3–4 coherent implementation steps before each routine test round**. Keep the steps in small, reversible
+commits and review/build the affected code as the batch takes shape. Do not turn each new helper, commit or document
+edit into another test-suite cycle.
+
 This policy applies to Codex, Claude, subagents and local regression runners. Choose tests from the changed runtime
 paths, including indirect shared callers, rather than from the branch name or the title of the feature.
 The [remaining-work plan](remaining-work-plan.md) applies this cadence to future slices and early playtests.
@@ -1114,11 +1129,12 @@ A tape records one value every frame while taping is on. `GAME_TEST` hands the b
 recorded until `test.startTaping()`. Compare whole tapes with `EXPECT_EQ`, `EXPECT_CONTAINS` or `delta()` as
 [.claude/CLAUDE.md](../.claude/CLAUDE.md) describes.
 
-`test.prepareForNextTest()` resets every config entry to its default, clears the RAM profile, goes back to the main
+`test.prepareForNextTest()` resets trace-relevant config entries, clears the RAM profile, goes back to the main
 menu, zeroes the game clock, clears the spellbook's selected spell and restarts the random number generators. A test
 that sets a config value, such as a `gameplay.fix_*` flag, does so after the reset. A new game keeps the game clock, and AI and walking animations run off
 it, so without the reset a test would depend on the tests that ran before it in the same process. The UI animation
-clock isn't reset.
+clock isn't reset. Graphics settings are excluded by `EngineTraceStateAccessor` and survive between tests.
+Renderer checks use a fresh config for defaults and restore each live setting they change, together with its cache.
 
 `TestTape` inherits `Accessible`, whose `map`, `filter` and `flatten` operations eagerly materialize the values
 already recorded. Derive those views after the taped actions, or observe a live source with `tapes.custom`.
@@ -1294,6 +1310,22 @@ ignored while the question waits. F9 loads the quick save without running either
 change. The question asked again after the load is solved, and the writer saves `save000.mm8`. The second process
 loads the quick save and finds the question unsolved, then loads `save000.mm8` and gets only the solved hint when it
 asks again.
+| MM6 | `MM6HdRendering.DISABLED_RealGpuOddWidthStorageAndReload`, `MM6HdRendering.DISABLED_RealGpuWorldTextureState` |
+| MM7 | `MM7Rendering.DISABLED_RealGpuIndexedAndWorldTextureState` |
+| MM8 | `MM8Rendering.DISABLED_RealGpuIndexedAndWorldTextureState` |
+
+The renderer-state tests check indexed sprite storage and the exact sampler and storage state
+of every world array under the default, a lower anisotropy request and the legacy opt-out, each rebuilt through a
+real draw. Optional `ENROTH_RENDERER_STATE_CAPTURE` names a normalized PNG path under the allowed capture roots.
+The tests append the map type and profile to that name and save each real frame for visual inspection.
+The runner creates a fresh private output directory. See [Renderer settings](renderer-settings.md).
+
+These world-state tests also read back synthetic opaque-black, opaque-white, dark-color and transparent texels
+through the real world-array upload and mipmap paths. Set `ENROTH_RENDERER_BENCHMARK=1` with the capture output path
+to collect optional native-art legacy/default comparisons for both map types. The helper alternates profiles across
+eight rounds, uses desktop OpenGL timer queries, and records CPU submission and synchronized wall time separately.
+The fixed 640 by 480 scene is paused and every frame is serialized with `glFinish`, so the results describe GPU
+workload rather than interactive FPS. See [GPU verification and timing](renderer-settings.md#gpu-verification-and-timing).
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,

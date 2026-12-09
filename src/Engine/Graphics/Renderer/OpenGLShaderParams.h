@@ -153,6 +153,7 @@ struct TerrainUniforms {
     int waterframe = 0;
     int textureArray0 = 0;
     int textureArray1 = 1;
+    int premultipliedLand = 0; // Land layers hold premultiplied alpha, see `world_texture::premultiplyLandLayer`.
 
     SunLightUniform sun;
     std::array<PointLightUniform, 20> pointLights;
@@ -171,8 +172,7 @@ struct OutBuildUniforms {
     int flowtimerms = 0;
     int textureArray0 = 0;
     int watertiles = 1;
-
-    float textureScale = 1.0f; // Logical bitmap size is stored pixel size divided by this session scale.
+    float textureScale = 1.0f; // Validated `world_texture_scale`. Texture size over this is the logical UV size.
 
     SunLightUniform sun;
     std::array<PointLightUniform, 20> pointLights;
@@ -189,8 +189,7 @@ struct BSPUniforms {
     int flowtimer = 0;
     int flowtimerms = 0;
     int textureArray0 = 0;
-
-    float textureScale = 1.0f; // Logical bitmap size is stored pixel size divided by this session scale.
+    float textureScale = 1.0f; // Validated `world_texture_scale`. Texture size over this is the logical UV size.
 
     SunLightUniform sun;
     std::array<PointLightUniform, 40> pointLights;

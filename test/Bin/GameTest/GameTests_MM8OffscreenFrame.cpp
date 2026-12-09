@@ -35,6 +35,7 @@
 #include "Utility/Math/TrigLut.h"
 
 #include "OffscreenCaptureForTest.h"
+#include "WorldTextureStateForTest.h"
 
 static void createProtagonistThroughCreationScreen(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -333,4 +334,50 @@ GAME_TEST(MM8OffscreenFrame, DISABLED_MapCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(frame.size(), Sizei(640, 480));
     writeOffscreenCapture(capturePath, frame);
+}
+
+GAME_TEST(MM8Rendering, SharedRendererSettingsDefaultsAndValidation) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    checkRendererSettingsDefaultsForTest();
+}
+
+GAME_TEST(MM8Rendering, CompactSpriteStorageIsDefaultAndOptOut) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    checkCompactSpriteStorageForTest();
+}
+
+GAME_TEST(MM8Rendering, DISABLED_RealGpuIndexedAndWorldTextureState) {
+    // Indexed sprite storage, then exact world array state on the first outdoor map (liquid frames and uniform land)
+    // and on the first indoor map of the table, under the default, a lower anisotropy request and the legacy opt-out.
+    // Hidden OpenGL window, see docs/renderer-settings.md.
+    assertHiddenOffscreenWindow();
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+
+    game.runGameRoutine([] { checkIndexedSpriteGpuStorageForTest(); });
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+
+    createProtagonistThroughCreationScreen(game);
+    dismissIntroductoryConversation(game);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    checkWorldTextureProfilesForTest(game, true);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+
+    MapId dungeon = MAP_INVALID;
+    for (MapId id : pMapTable->pInfos.indices()) {
+        if (ascii::toLower(pMapTable->pInfos[id].fileName).ends_with(".blv")) {
+            dungeon = id;
+            break;
+        }
+    }
+    ASSERT_NE(dungeon, MAP_INVALID);
+    loadCaptureMap(game, dungeon);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    const std::optional<CaptureStart> start = firstAvailableCaptureStart(dungeon);
+    ASSERT_TRUE(start);
+    placeParty(start->placement);
+    fmt::print("world texture state dungeon: {} from {}\n", pMapTable->pInfos[dungeon].fileName, start->source);
+    checkWorldTextureProfilesForTest(game, false);
+    ASSERT_FALSE(window->isVisible());
 }

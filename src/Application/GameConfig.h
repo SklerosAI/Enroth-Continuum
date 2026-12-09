@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "Engine/Graphics/Renderer/RendererEnums.h"
-#include "Engine/Graphics/Renderer/WorldTextureScale.h"
+#include "Engine/Graphics/Renderer/WorldTextureSettings.h"
 
 #include "Core/Serialization/PlatformKeySerialization.h"
 #include "Core/Serialization/PlatformWindowModeSerialization.h"
@@ -1174,17 +1174,23 @@ class GameConfig : public Config {
                             "Filtering method when scaling rendered framebuffer to window dimensions if they differ."
                             " 0 - disabled (render dimensions will always match window dimensions), 1 - linear filter, 2 - nearest filter"};
 
+        Bool CompactSprites = {this, "compact_sprites", true,
+            "Keep sprites as one byte per pixel on the CPU and two channels on the GPU instead of RGBA. Restart to apply."};
+        Bool CompressWorldTextures = {this, "compress_world_textures", true,
+            "Store terrain, building and dungeon textures of 256px and larger with lossy DXT5 compression on desktop "
+            "OpenGL when the driver supports it. Restart to apply."};
+        Bool WorldMipmaps = {this, "world_texture_mipmaps", true,
+            "Use mipmap filtering for terrain, building and dungeon textures. Restart to apply."};
+        Int WorldTextureAnisotropy = {this, "world_texture_anisotropy", world_texture::MAX_ANISOTROPY,
+            &world_texture::validateAnisotropy,
+            "Anisotropic filtering level 1-16 for mipmapped world textures, limited to what the device supports. "
+            "Restart to apply."};
         Int WorldTextureScale = {this, "world_texture_scale", 1, &world_texture::validateScale,
-            "Resolution multiple 1, 2, 4 or 8 of a complete replacement world artwork pack. 1 for original artwork."};
+            "Resolution multiple 1, 2, 4 or 8 of a complete replacement world bitmap pack drawn over original map UVs. "
+            "1 for original bitmaps. Restart to apply."};
 
         Int SpriteScale = {this, "sprite_scale", 1, &world_texture::validateScale,
             "Resolution multiple 1, 2, 4 or 8 of replacement sprites. Independent of world bitmap resolution."};
-        Bool MM6CompactSprites = {this, "mm6_compact_sprites", false,
-            "Experimental MM6 indexed CPU sprite cache and two-channel GPU storage. Restart to apply."};
-        Bool MM6CompressWorldTextures = {this, "mm6_compress_world_textures", false,
-            "Experimental lossy MM6 world-texture compression when supported. Restart to apply."};
-        Bool MM6WorldMipmaps = {this, "mm6_world_mipmaps", false,
-            "Use mipmap filtering for MM6 terrain, buildings and dungeon surfaces. Restart to apply."};
 
         Float Saturation = {this, "saturation", 0.65f, "Colour saturation multiplier for textures and palettes"};
         Float Lightness = {this, "lightness", 1.1f, "Colour lightness multiplier for textures and palettes"};

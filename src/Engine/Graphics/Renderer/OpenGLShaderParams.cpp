@@ -91,6 +91,7 @@ void TerrainUniforms::submit(const OpenGLShader &shader) const {
     glUniform1i(shader.uniformLocation("waterframe"), waterframe);
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);
     glUniform1i(shader.uniformLocation("textureArray1"), textureArray1);
+    glUniform1i(shader.uniformLocation("premultipliedland"), premultipliedLand);
     fog.submit(shader);
     submitSunLight(shader, sun);
     submitPointLights(shader, pointLights);
@@ -106,8 +107,8 @@ void OutBuildUniforms::submit(const OpenGLShader &shader) const {
     glUniform1i(shader.uniformLocation("flowtimerms"), flowtimerms);
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);
     glUniform1i(shader.uniformLocation("watertiles"), watertiles);
-    fog.submit(shader);
     glUniform1f(shader.uniformLocation("worldtexturescale"), textureScale);
+    fog.submit(shader);
     submitSunLight(shader, sun);
     submitPointLights(shader, pointLights);
 }

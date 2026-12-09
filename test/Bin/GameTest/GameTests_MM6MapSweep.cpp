@@ -64,6 +64,7 @@
 
 #include "MM6MapEntranceForTest.h"
 #include "OffscreenCaptureForTest.h"
+#include "WorldTextureStateForTest.h"
 
 struct SweepTimer {
     int eventId = 0;
@@ -775,6 +776,17 @@ static void applyCeilingCaptureFilter(std::string_view profile, bool generatedWo
         glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_DEPTH, &layers);
         if (generatedWorld ? (width <= 0 || height <= 0 || layers <= 0) : (width != 512 || height != 512 || layers != 1))
             continue;
+        if (profile != "off") {
+            // The renderer no longer builds a mip chain with world_texture_mipmaps off, as in the legacy capture
+            // baseline. Build it here so a mipmap filter never samples an incomplete texture.
+            GLint level1Width = 0, maxLevel = 0;
+            glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 1, GL_TEXTURE_WIDTH, &level1Width);
+            glGetTexParameteriv(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, &maxLevel);
+            ASSERT_NE(maxLevel, 0) << "Renderer fell back from mipmaps for this array";
+            if (level1Width == 0 && width > 1)
+                glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            ASSERT_EQ(glGetError(), GL_NO_ERROR);
+        }
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, profile == "off" ? GL_LINEAR : GL_LINEAR_MIPMAP_LINEAR);
         glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_LOD_BIAS, bias);
         glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LOD, maxLod);
@@ -1006,9 +1018,11 @@ static void benchmarkCeilingFiltering(EngineController &game, const char *captur
         std::ofstream device(root / "performance-device.txt");
         device << "renderer=" << glGetString(GL_RENDERER) << "\nversion=" << glGetString(GL_VERSION)
                << "\ntimer_query_bits=" << queryBits << "\nresolution=640x480\n"
-               << "compact_sprites=" << engine->config->graphics.MM6CompactSprites.value()
-               << "\ncompress_world_textures=" << engine->config->graphics.MM6CompressWorldTextures.value()
-               << "\nworld_mipmaps=" << engine->config->graphics.MM6WorldMipmaps.value() << "\n";
+               << "compact_sprites=" << engine->config->graphics.CompactSprites.value()
+               << "\ncompress_world_textures=" << engine->config->graphics.CompressWorldTextures.value()
+               << "\nworld_texture_mipmaps=" << engine->config->graphics.WorldMipmaps.value()
+               << "\nworld_texture_anisotropy=" << engine->config->graphics.WorldTextureAnisotropy.value()
+               << "\nworld_texture_scale=" << engine->config->graphics.WorldTextureScale.value() << "\n";
     });
     MM_AT_SCOPE_EXIT(game.runGameRoutine([&] {
         pParty->pos = originalPos;
@@ -1108,16 +1122,22 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
 
-    // Private comparison runs opt in before loading any map textures. Ordinary tests retain defaults.
+    // Choose the renderer profile before loading any map textures. Without MM6_HD_RENDERING_CAPTURE the capture keeps
+    // its legacy baseline, the documented opt-out profile. With it the shipped defaults apply, anisotropy included,
+    // and "sharp" turns mipmaps (and so anisotropy) off. MM6_WORLD_FILTER_CAPTURE profiles still override the sampler
+    // after the first draw.
     const char *hdMode = std::getenv("MM6_HD_RENDERING_CAPTURE");
     bool hd = hdMode != nullptr;
-    engine->config->graphics.MM6CompactSprites.setValue(hd);
+    if (!hd)
+        applyLegacyRendererSettings(*engine->config);
+    else
+        engine->config->graphics.WorldMipmaps.setValue(std::string_view(hdMode) != "sharp");
     if (const char *compact = std::getenv("MM6_CAPTURE_COMPACT_SPRITES")) {
         ASSERT_TRUE(std::string_view(compact) == "0" || std::string_view(compact) == "1");
-        engine->config->graphics.MM6CompactSprites.setValue(std::string_view(compact) == "1");
+        engine->config->graphics.CompactSprites.setValue(std::string_view(compact) == "1");
     }
-    engine->config->graphics.MM6CompressWorldTextures.setValue(hd);
-    engine->config->graphics.MM6WorldMipmaps.setValue(hd && std::string_view(hdMode) != "sharp");
+    // Sprites cached by earlier routines in this process used the previous storage mode.
+    game.runGameRoutine([] { releaseCachedSpritesForTest(); });
 
     const char *capturePath = std::getenv("MM6_OFFSCREEN_CAPTURE_PATH");
     const char *mapValue = std::getenv("MM6_OFFSCREEN_CAPTURE_MAP");
@@ -1351,6 +1371,35 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
         ASSERT_EQ(std::string_view(benchmark), "1");
         benchmarkCeilingFiltering(game, capturePath, std::getenv("MM6_WORLD_FILTER_CAPTURE") != nullptr);
     }
+}
+
+GAME_TEST(MM6HdRendering, DISABLED_RealGpuWorldTextureState) {
+    // Exact sampler and storage state of every world array on the first outdoor map (mixed-size terrain batches and
+    // buildings) and on an expanded-batch dungeon, under the default, a lower anisotropy request and the legacy
+    // opt-out, each rebuilt through a real draw. Hidden OpenGL window, see docs/renderer-settings.md.
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+
+    game.runGameRoutine([] { checkIndexedSpriteGpuStorageForTest(); });
+    if (::testing::Test::HasFatalFailure())
+        return;
+
+    enterFirstMapFromNewGame(game);
+    if (::testing::Test::HasFatalFailure())
+        return;
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    checkWorldTextureProfilesForTest(game, true);
+    if (::testing::Test::HasFatalFailure())
+        return;
+
+    enterMapAtFirstShippedEntrance(game, pMapTable->GetMapInfo("d07.blv"));
+    if (::testing::Test::HasFatalFailure())
+        return;
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    checkWorldTextureProfilesForTest(game, false);
+    ASSERT_FALSE(window->isVisible());
 }
 
 GAME_TEST(MM6OutdoorSky, FirstVisitSky) {

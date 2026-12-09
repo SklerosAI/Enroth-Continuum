@@ -817,3 +817,9 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
 
 - 2026-12-08: Documented the isolated MM6 HD rendering experiment and paused Silver Helm Outpost art pilot. Engine changes remain unmerged and uninstalled.
+- 2026-12-09: `codex/trilogy-renderer` makes compact sprites, world texture compression, mipmaps and 16x anisotropy
+  shared MM6/MM7/MM8 defaults with safe fallbacks, premultiplied shorelines and an optional replacement-pack scale.
+  Source only. Build, unit, headless and hidden-GL verification on each title's branch is pending.
+- 2026-12-09: The shared renderer candidate passes focused guarded regression and native-data hidden-GPU storage,
+  bitmap black/alpha readback and matched-profile timing checks for all three titles. Current title integration is
+  pending. Generated artwork remains a separate optional Atlas mod, starting with MM6, with native archives preserved.

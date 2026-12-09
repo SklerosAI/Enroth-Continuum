@@ -42,6 +42,7 @@
 #include "MM7CombatHarness.h"
 #include "MM7GameplayHarness.h"
 #include "OffscreenCaptureForTest.h"
+#include "WorldTextureStateForTest.h"
 
 namespace {
 
@@ -565,4 +566,42 @@ GAME_TEST(MM7OffscreenFrame, IndoorCapturesUseShippedEntrances) {
         EXPECT_NE(start.source, "named map start");
         EXPECT_NE(pIndoor->GetSector(pParty->pos), 0);
     }
+}
+
+GAME_TEST(MM7Rendering, SharedRendererSettingsDefaultsAndValidation) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    checkRendererSettingsDefaultsForTest();
+}
+
+GAME_TEST(MM7Rendering, CompactSpriteStorageIsDefaultAndOptOut) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    checkCompactSpriteStorageForTest();
+}
+
+GAME_TEST(MM7Rendering, DISABLED_RealGpuIndexedAndWorldTextureState) {
+    // Indexed sprite storage, then exact world array state on Emerald Island and in a dungeon under the default, a
+    // lower anisotropy request and the legacy opt-out. Hidden OpenGL window, see docs/renderer-settings.md.
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+
+    game.runGameRoutine([] { checkIndexedSpriteGpuStorageForTest(); });
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+
+    game.startNewGame();
+    ASSERT_EQ(engine->_currentLoadedMapId, MAP_EMERALD_ISLAND);
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    checkWorldTextureProfilesForTest(game, true);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+
+    const MapId dungeon = pMapTable->GetMapInfo("d01.blv");
+    ASSERT_NE(dungeon, MAP_INVALID);
+    loadCaptureMap(game, dungeon);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    placeAtCaptureStart(dungeon);
+    ASSERT_FALSE(::testing::Test::HasFailure());
+    checkWorldTextureProfilesForTest(game, false);
+    ASSERT_FALSE(window->isVisible());
 }

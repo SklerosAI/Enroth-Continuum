@@ -22,6 +22,7 @@ uniform PointLight fspointlights[num_point_lights];
 
 uniform sampler2DArray textureArray0;
 uniform sampler2DArray textureArray1;
+uniform int premultipliedland;
 uniform FogParam fog;
 
 void main() {
@@ -39,6 +40,10 @@ void main() {
     // replace texture with water if alpha or a water tile (bit 0x1 in attribs)
     if (fragcol.a == 0.0 || (vsAttrib & 0x1) > 0){
         fragcol = watercol;
+    } else if (premultipliedland == 1) {
+        // Mipmapped land layers are premultiplied, so a filtered shore texel is land * coverage. Composite it over the
+        // tile's liquid, which the attribs above choose: water, or MM8 lava or tar.
+        fragcol.rgb += (1.0 - fragcol.a) * watercol.rgb;
     }
 
     // apply sun

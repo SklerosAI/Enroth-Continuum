@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <map>
+#include <span>
 #include <vector>
 
 #include <glad/gl.h> // NOLINT: this is not a C system include.
@@ -57,6 +58,19 @@ class OpenGLRenderer : public BaseRenderer {
             result[i] = {static_cast<int>(terraintexturesizes[i]), _terrainBatchOffsets[i], _terrainBatchCounts[i], static_cast<int>(terraintextures[i])};
         return result;
     }
+
+    /** Anisotropic filtering support and device limit probed once at initialization. */
+    bool supportsAnisotropyForTest() const { return _supportsAnisotropy; }
+    float maxAnisotropyForTest() const { return _maxAnisotropy; }
+
+    /** World arrays that fell back from mipmapped to linear sampling since startup. */
+    int worldTextureFallbacksForTest() const { return _worldTextureFallbacks; }
+
+    /** Whether the current terrain arrays hold premultiplied land layers. */
+    bool terrainPremultipliedLandForTest() const { return _terrainPremultipliedLand; }
+
+    /** Hidden real-GPU game tests only, see test/Bin/GameTest/RendererBitmapIntegrityForTest.h. */
+    friend struct OpenGLRendererTestAccess;
 
     virtual RgbaImage ReadScreenPixels() override;
     virtual void ClearTarget(Color uColor) override;
@@ -133,9 +147,34 @@ class OpenGLRenderer : public BaseRenderer {
     void SetFogParametersGL();
 
     void ensurePaletteTexture();
-    void initializeWorldTextureArray(int width, int height, int layers);
-    void finishWorldTextureArray(bool repeat);
+
+    /** One layer of a world texture array. `pixels` is RGBA8 of the array's size and must outlive the build. */
+    struct WorldTextureLayer {
+        int layer = 0;
+        const void *pixels = nullptr;
+    };
+
+    /**
+     * Defines level 0 of the bound world texture array and uploads `layers`, through raw GL entry points.
+     *
+     * @return                          Whether allocation and upload succeeded, and compressed storage is really
+     *                                  compressed when `compress` is set.
+     */
+    bool allocateAndUploadWorldTextureArray(int width, int height, int layerCount, bool compress,
+                                            std::span<const WorldTextureLayer> layers);
+
+    /**
+     * Allocates, uploads and samples the world texture array bound to `GL_TEXTURE_2D_ARRAY` on the active unit,
+     * following `compress_world_textures`, `world_texture_mipmaps` and `world_texture_anisotropy`. A failed compressed
+     * upload or mip generation retries uncompressed from `layers`. If mip generation still fails, the array keeps its
+     * valid base level with linear filtering and the fallback is counted and logged.
+     */
+    void buildWorldTextureArray(int width, int height, int layerCount, bool repeat, std::span<const WorldTextureLayer> layers);
     bool _supportsS3tc = false;
+    bool _supportsAnisotropy = false;
+    float _maxAnisotropy = 1.0f;
+    int _worldTextureFallbacks = 0;
+    bool _terrainPremultipliedLand = false;
 
     void _initImGui();
     void _shutdownImGui();

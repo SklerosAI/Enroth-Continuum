@@ -22,7 +22,7 @@ uniform float gamma;
 uniform PointLight fspointlights[num_point_lights];
 
 uniform sampler2DArray textureArray0;
-uniform float worldtexturescale; // Original map UVs use logical rather than replacement texel dimensions.
+uniform float worldtexturescale; // A complete pack at N times the native resolution keeps the original UV repeat.
 
 void main() {
     vec3 fragnorm = normalize(vsNorm);
@@ -32,6 +32,7 @@ void main() {
     vec2 texcoords = vec2(0.0);
     vec2 texuvmod = vec2(0.0);
     vec2 deltas = vec2(0.0);
+    // Logical size in the texel units of the original map UVs.
     vec2 texsize = vec2(textureSize(textureArray0,0).xy) / max(worldtexturescale, 1.0);
 
     // texture flow mods

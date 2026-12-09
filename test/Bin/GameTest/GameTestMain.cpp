@@ -860,6 +860,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
                filter == "MM6HdRendering.DISABLED_RealGpuOddWidthStorageAndReload" ||
+               filter == "MM6HdRendering.DISABLED_RealGpuWorldTextureState" ||
                filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PartyCreationCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_CharacterScreenCapture" ||
@@ -1012,12 +1013,14 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_InnCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_InnRosterRowsCapture" || filter == "MM8OffscreenFrame.DISABLED_QuickReferenceCapture" ||
+               filter == "MM8Rendering.DISABLED_RealGpuIndexedAndWorldTextureState" ||
                filter == "MM8Arcomage.ProgressUsesNativeElevenVenuesAndBarkeepAndJournalInputs";
     return filter == "MM7OffscreenFrame.DISABLED_HorseshoeSkillPointCapture" ||
            filter == "MM7CreationStatBonuses.DISABLED_OffscreenCapture" ||
            filter == "MM7KeyBindings.DISABLED_OffscreenCapture" ||
            filter == "MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
            filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
+           filter == "MM7Rendering.DISABLED_RealGpuIndexedAndWorldTextureState" ||
            filter == "MM7InterfaceCapture.DISABLED_CharacterScreens" ||
            filter == "MM7InterfaceCapture.DISABLED_BooksAndSpellbook" ||
            filter == "MM7TempleOfMoon.WalkingAcrossTimedTrapRemainsMobile" ||

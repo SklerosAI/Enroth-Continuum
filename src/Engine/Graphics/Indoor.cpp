@@ -42,6 +42,7 @@
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Renderer/WorldTextureSettings.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
@@ -912,16 +913,18 @@ void BLV_UpdateDoorGeometry(BLVDoor* door, int distance) {
             face->textureVs[k] = pointV;
         }
 
+        // Map UVs are in original texels. A scaled replacement pack aligns by its logical size.
+        const int textureScale = engine->config->graphics.WorldTextureScale.value();
         if (face->attributes & FACE_TexAlignLeft) {
             face->textureDeltaU -= minU;
         } else if (face->attributes & FACE_TexAlignRight) {
-            face->textureDeltaU -= maxU + world_texture::logicalExtent(face->GetTexture()->width(), engine->config->graphics.WorldTextureScale.value());
+            face->textureDeltaU -= maxU + world_texture::logicalExtent(face->GetTexture()->width(), textureScale);
         }
 
         if (face->attributes & FACE_TexAlignDown) {
             face->textureDeltaV -= minV;
         } else if (face->attributes & FACE_TexAlignBottom) {
-            face->textureDeltaV -= maxV + world_texture::logicalExtent(face->GetTexture()->height(), engine->config->graphics.WorldTextureScale.value());
+            face->textureDeltaV -= maxV + world_texture::logicalExtent(face->GetTexture()->height(), textureScale);
         }
 
         if (face->attributes & FACE_TexMoveByDoor) {

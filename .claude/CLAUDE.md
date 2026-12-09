@@ -52,6 +52,10 @@ Production code never narrates past bugs. A test does the opposite, its first li
 
 # Game tests
 
+Agents MUST follow `docs/testing.md#required-regression-cadence` and use `tools/test_policy.py` for local regular
+C++ unit/game regression rounds. Batch 3–4 coherent steps, then focused checks; full suites belong to integration
+and final-candidate checkpoints. Specialized capture/profile/campaign runners retain their admission and resource checks.
+
 You write game tests in code. The trace recording workflow in `HACKING.md` is for humans. A test starts with `game.startNewGame()` and builds everything it needs from there. *NEVER* add a trace or a savegame to `test/Data`. An existing trace test that desyncs after your change gets retraced, as `HACKING.md` describes. If a retrace can't fix it, or the test no longer guards its bug, rewrite it in code and delete its trace and save.
 
 A test reproduces what a player would do and checks what a player would see:

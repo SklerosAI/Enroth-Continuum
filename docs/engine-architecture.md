@@ -201,7 +201,9 @@ messages and supported house screens. Text questions retain their keyboard contr
 
 [RendererFactory](../src/Engine/Graphics/Renderer/RendererFactory.cpp) makes an `OpenGLRenderer` (OpenGL or OpenGL ES,
 per `graphics.renderer`) or a `NullRenderer` for headless runs. `Engine::Draw` draws the world (`drawWorld`, the BSP and
-outdoor terrain renderers in `Engine/Graphics`), then the HUD (`drawHUD`, `DrawGUI`), then overlays.
+outdoor terrain renderers in `Engine/Graphics`), then the HUD (`drawHUD`, `DrawGUI`), then overlays. Sprite storage,
+world texture compression, mipmaps, anisotropy and the replacement-pack scale are shared across the three titles, see
+[Renderer settings](renderer-settings.md).
 
 An offscreen capture run is a game-test mode, not a renderer. It keeps the OpenGL renderer but hides the SDL window,
 forces 640x480 windowed mode, and installs `OffscreenCaptureGuard`, which refuses window reveal, cursor changes, mouse

@@ -34,6 +34,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 - [Engine architecture and runtime map](engine-architecture.md): binaries, startup, game loop, title selection,
   asset loading, rendering, saves and events, and where each lives in `src/`.
+- [Renderer settings](renderer-settings.md): shared MM6/MM7/MM8 compact sprites, world texture compression, mipmaps
+  and anisotropy, their fallbacks, the legacy opt-out profile and scaled replacement packs.
 
 ## MM6 port
 

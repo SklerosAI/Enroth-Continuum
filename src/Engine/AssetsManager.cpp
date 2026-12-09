@@ -269,7 +269,8 @@ GraphicsImage *AssetsManager::getSprite(std::string_view name) {
     auto i = sprites.find(filename);
     if (i == sprites.end()) {
         auto loader = std::make_unique<Sprites_LOD_Loader>(engine->resources(), filename);
-        bool compact = engine->gameTitle() == GameTitle::MM6 && engine->config->graphics.MM6CompactSprites.value();
+        // Sprite decoding is title-neutral: index 0 is transparent and the palette is applied in the billboard shader.
+        bool compact = engine->config->graphics.CompactSprites.value();
         auto image = compact ? GraphicsImage::CreateIndexed(std::move(loader)) : GraphicsImage::Create(std::move(loader));
         if (!image->size())
             return nullptr;

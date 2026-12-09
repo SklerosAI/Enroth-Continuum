@@ -459,6 +459,9 @@ set(GAME_TEST_MAIN_HEADERS
         MM7CampaignChain.h
         MM7CombatHarness.h
         SummonTestHelpers.h)
+        RendererBenchmarkForTest.h
+        RendererBitmapIntegrityForTest.h
+        WorldTextureStateForTest.h)
 
 add_executable(OpenEnroth_GameTest ${GAME_TEST_MAIN_SOURCES} ${GAME_TEST_MAIN_HEADERS})
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Chest.cpp)

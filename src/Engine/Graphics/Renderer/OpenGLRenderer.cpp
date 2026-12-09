@@ -1052,7 +1052,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
     _initWaterTiles();
     // shader version
     // draws entire terrain in one go at the moment
-    // textures must all be square and same size
+    // Textures are square. Mixed-size MM6 land arrays use separate batches and retain native UV repetition.
     // terrain is static and verts only submitted once on VAO creation
 
     // face culling
@@ -1068,6 +1068,10 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
     // generate array and populate data
     if (!_terrainBuffer) {
         std::vector<RenderVertexSoft> pTerrainVertices(128 * 128);
+        std::array<int, 127 * 127> tileUnits{};
+        _terrainUsesSizeBatches = false;
+        _terrainBatchOffsets.fill(0);
+        _terrainBatchCounts.fill(0);
 
         // generate vertex locations
         for (int y = 0; y < 128; ++y)
@@ -1125,9 +1129,18 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                     int width = thistexture->width();
                     // check size to see what unit it needs
                     int i;
-                    if (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) {
-                        // MM6 and MM8 land and water are both 128px. Unit 0 owns seven
-                        // water frames. glterrain reads land only from unit 1.
+                    if (engine->gameTitle() == GameTitle::MM6) {
+                        // Keep animated water in array 0. The existing shader reads land through sampler 1,
+                        // so mixed-size land arrays are rebound there in separate geometry batches below.
+                        if (width <= 0 || width != thistexture->height() || width > GPU_MAX_TEX_SIZE)
+                            throw Exception("Unsupported MM6 outdoor land texture dimensions");
+                        for (i = 1; i < 8; i++)
+                            if ((terraintexturesizes[i] == width && numterraintexloaded[i] < 256) || terraintexturesizes[i] == 0)
+                                break;
+                        if (i == 8)
+                            throw Exception("MM6 outdoor land texture arrays exhausted");
+                    } else if (engine->gameTitle() == GameTitle::MM8) {
+                        // Preserve the existing MM8 uniform land layout.
                         if (width != terraintexturesizes[0] || numterraintexloaded[1] >= 256)
                             throw Exception("Unsupported outdoor land texture layout");
                         i = 1;
@@ -1162,6 +1175,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                 }
 
                 // next calculate all vertices vertices
+                tileUnits[x + 127 * y] = tileunit;
                 const auto &[norm, norm2] = pOutdoor->pTerrain.normalsByGridUnsafe({x, y});
 
                 GLfloat waterAttrib = (isWater ? 0x1 : 0) | (liquid << 1);
@@ -1215,7 +1229,27 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
         _terrainBuffer.reset(GL_STATIC_DRAW,
             &ShaderVertex::pos, &ShaderVertex::texuv, &ShaderVertex::texturelayer,
             &ShaderVertex::normal, &ShaderVertex::attribs);
-        _terrainBuffer.update(_terrainVertices);
+        _terrainUsesSizeBatches = engine->gameTitle() == GameTitle::MM6 &&
+            std::any_of(std::begin(numterraintexloaded) + 2, std::end(numterraintexloaded), [](unsigned int count) { return count > 0; });
+        if (_terrainUsesSizeBatches) {
+            // Keep the CPU grid order intact: terrain decal placement indexes it by tile coordinates.
+            std::vector<ShaderVertex> ordered;
+            ordered.reserve(_terrainVertices.size());
+            for (int unit = 1; unit < 8; unit++) {
+                _terrainBatchOffsets[unit] = static_cast<int>(ordered.size());
+                for (size_t tile = 0; tile < tileUnits.size(); tile++) {
+                    // Water vertices may sample any valid land layer before the water flag replaces the result.
+                    const int owner = tileUnits[tile] == 0 ? 1 : tileUnits[tile];
+                    if (owner == unit)
+                        ordered.insert(ordered.end(), _terrainVertices.begin() + tile * 6, _terrainVertices.begin() + tile * 6 + 6);
+                }
+                _terrainBatchCounts[unit] = static_cast<int>(ordered.size()) - _terrainBatchOffsets[unit];
+            }
+            assert(ordered.size() == _terrainVertices.size());
+            _terrainBuffer.update(ordered);
+        } else {
+            _terrainBuffer.update(_terrainVertices);
+        }
 
         // texture set up - load in all previously found
         for (int unit = 0; unit < 8; unit++) {
@@ -1374,9 +1408,19 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
     // remaining lights are default-initialized (type = 0)
     uniforms.submit(terrainshader);
 
-    // actually draw the whole terrain
-    glDrawArrays(GL_TRIANGLES, 0, (127 * 127 * 6));
-    drawcalls++;
+    if (_terrainUsesSizeBatches) {
+        for (int unit = 1; unit < 8; unit++) {
+            if (!_terrainBatchCounts[unit])
+                continue;
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, terraintextures[unit]);
+            glDrawArrays(GL_TRIANGLES, _terrainBatchOffsets[unit], _terrainBatchCounts[unit]);
+            drawcalls++;
+        }
+    } else {
+        glDrawArrays(GL_TRIANGLES, 0, (127 * 127 * 6));
+        drawcalls++;
+    }
 
     // unload
     terrainshader.unuse();
@@ -3715,6 +3759,9 @@ void OpenGLRenderer::ReleaseTerrain() {
     std::map<std::string, int> terraintexmap;*/
 
     terraintexmap.clear();
+    _terrainUsesSizeBatches = false;
+    _terrainBatchOffsets.fill(0);
+    _terrainBatchCounts.fill(0);
 
     for (int i = 0; i < 8; i++) {
         glDeleteTextures(1, &terraintextures[i]);

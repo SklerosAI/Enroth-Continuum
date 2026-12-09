@@ -1038,6 +1038,10 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     const char *hdMode = std::getenv("MM6_HD_RENDERING_CAPTURE");
     bool hd = hdMode != nullptr;
     engine->config->graphics.MM6CompactSprites.setValue(hd);
+    if (const char *compact = std::getenv("MM6_CAPTURE_COMPACT_SPRITES")) {
+        ASSERT_TRUE(std::string_view(compact) == "0" || std::string_view(compact) == "1");
+        engine->config->graphics.MM6CompactSprites.setValue(std::string_view(compact) == "1");
+    }
     engine->config->graphics.MM6CompressWorldTextures.setValue(hd);
     engine->config->graphics.MM6WorldMipmaps.setValue(hd && std::string_view(hdMode) != "sharp");
 
@@ -1168,6 +1172,51 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     }
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(frame.size(), Sizei(640, 480));
+    if (const char *expected = std::getenv("MM6_CAPTURE_TERRAIN_WIDTH")) {
+        const int expectedWidth = std::stoi(expected);
+        ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+        game.runGameRoutine([&] {
+            auto *gl = dynamic_cast<OpenGLRenderer *>(render);
+            ASSERT_NE(gl, nullptr);
+            GLint active = 0, original = 0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+            glActiveTexture(GL_TEXTURE0);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &original);
+            MM_AT_SCOPE_EXIT(glBindTexture(GL_TEXTURE_2D_ARRAY, original); glActiveTexture(active));
+            std::ofstream layout(std::filesystem::path(capturePath).parent_path() / "terrain-layout.csv");
+            layout << "unit,width,layers,first,count\n";
+            int vertices = 0;
+            bool found = false;
+            int unit = 0;
+            for (const auto &batch : gl->terrainBatchesForTest()) {
+                const auto [width, first, count, texture] = batch;
+                if (texture) {
+                    glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+                    GLint actualWidth = 0, height = 0, layers = 0;
+                    glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_WIDTH, &actualWidth);
+                    glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_HEIGHT, &height);
+                    glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_DEPTH, &layers);
+                    ASSERT_EQ(actualWidth, width);
+                    ASSERT_EQ(height, width);
+                    ASSERT_GT(layers, 0);
+                    if (unit > 0 && width == expectedWidth)
+                        found = true;
+                    layout << fmt::format("{},{},{},{},{}\n", unit, width, layers, first, count);
+                    if (count) {
+                        ASSERT_EQ(first, vertices);
+                        vertices += count;
+                    }
+                }
+                unit++;
+            }
+            ASSERT_TRUE(found) << "Requested land resolution absent from GPU arrays";
+            if (vertices)
+                ASSERT_EQ(vertices, 127 * 127 * 6);
+            ASSERT_EQ(glGetError(), GL_NO_ERROR);
+        });
+        if (::testing::Test::HasFatalFailure())
+            return;
+    }
     writeOffscreenCapture(capturePath, frame);
     if (const char *motion = std::getenv("MM6_CEILING_MOTION_CAPTURE")) {
         ASSERT_EQ(std::string_view(motion), "1");

@@ -46,6 +46,14 @@ class OpenGLRenderer : public BaseRenderer {
         return result;
     }
 
+    /** Width, first GPU vertex, vertex count and texture id of each mixed-size MM6 terrain batch. */
+    std::array<std::array<int, 4>, 8> terrainBatchesForTest() const {
+        std::array<std::array<int, 4>, 8> result{};
+        for (int i = 0; i < 8; i++)
+            result[i] = {static_cast<int>(terraintexturesizes[i]), _terrainBatchOffsets[i], _terrainBatchCounts[i], static_cast<int>(terraintextures[i])};
+        return result;
+    }
+
     virtual RgbaImage ReadScreenPixels() override;
     virtual void ClearTarget(Color uColor) override;
     virtual void Present() override;
@@ -162,6 +170,9 @@ class OpenGLRenderer : public BaseRenderer {
     // terrain shader
     OpenGLVertexBuffer<ShaderVertex> _terrainBuffer;
     std::array<ShaderVertex, 127 * 127 * 6> _terrainVertices;
+    std::array<int, 8> _terrainBatchOffsets{};
+    std::array<int, 8> _terrainBatchCounts{};
+    bool _terrainUsesSizeBatches = false;
     // all terrain textures are square
     GLuint terraintextures[8]{};
     unsigned int numterraintexloaded[8]{};

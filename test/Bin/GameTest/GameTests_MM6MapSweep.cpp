@@ -31,6 +31,7 @@
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/BspRenderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
@@ -861,6 +862,14 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
     ASSERT_TRUE(metadata.good());
     metadata << "path,index,seconds,x,y,z,yaw,pitch,camera_x,camera_y,camera_z,focal_pixels,center_x,center_y,fov_y,aspect,near,far,sector\n";
     std::vector<Color> stationaryPixels;
+    std::ofstream visibleAssets;
+    if (const char *inventory = std::getenv("MM6_CAPTURE_VISIBLE_ASSETS")) {
+        ASSERT_EQ(std::string_view(inventory), "1");
+        ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+        visibleAssets.open(root / "visible-assets.csv");
+        ASSERT_TRUE(visibleAssets.good());
+        visibleAssets << "path,index,kind,resource,face,width,height\n";
+    }
     std::ofstream actorMetadata;
     if (walk) {
         actorMetadata.open(root / "actor-frames.csv");
@@ -907,6 +916,20 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
                 ASSERT_FALSE(window->grabsMouse());
                 ASSERT_FALSE(window->isMouseRelative());
                 ASSERT_EQ(glGetError(), GL_NO_ERROR);
+                if (visibleAssets.is_open()) {
+                    for (unsigned j = 0; j < pBspRenderer->num_faces; j++) {
+                        const BLVFace &face = pIndoor->faces[pBspRenderer->faces[j].uFaceID];
+                        if (face.isPortal() || face.Invisible() || !face.GetTexture())
+                            continue;
+                        visibleAssets << fmt::format("{},{},face,{},{},{},{}\n", path, i, face.GetTexture()->name(),
+                            pBspRenderer->faces[j].uFaceID, face.GetTexture()->width(), face.GetTexture()->height());
+                    }
+                    for (unsigned j = 0; j < render->uNumBillboardsToDraw; j++) {
+                        GraphicsImage *texture = render->pSortedBillboardRenderListD3D[j]->texture;
+                        visibleAssets << fmt::format("{},{},billboard,{},-1,{},{}\n", path, i,
+                            texture ? texture->name() : "effpar03", texture ? texture->width() : 0, texture ? texture->height() : 0);
+                    }
+                }
                 if (walk) {
                     const Actor &actor = pActors[walkActorId];
                     const int angleToCamera = TrigLUT.atan2(actor.pos.x - pCamera3D->vCameraPos.x,
@@ -942,6 +965,10 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
     }
     metadata.close();
     ASSERT_TRUE(metadata.good());
+    if (visibleAssets.is_open()) {
+        visibleAssets.close();
+        ASSERT_TRUE(visibleAssets.good());
+    }
 }
 
 // Draw cost only: no screenshot, PNG encoder, buffer swap, frame limiter or gameplay tick in the timed region.
@@ -1193,6 +1220,11 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
             }
             std::ofstream pose(root / "pose.txt");
             pose << fmt::format("{} {} {} {} {}\n", pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, pParty->_viewPitch);
+            std::ofstream actors(root / "scene-actors.csv");
+            actors << "slot,monster_id,info_id,animation\n";
+            for (size_t i = 0; i < pActors.size(); i++)
+                actors << fmt::format("{},{},{},{}\n", i, std::to_underlying(pActors[i].monsterId),
+                    std::to_underlying(pActors[i].monsterInfo.id), std::to_underlying(pActors[i].currentActionAnimation));
             if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
                 std::map<std::string, int> counts;
                 for (int y = 0; y < 127; y++)
@@ -1219,6 +1251,45 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {
     }
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(frame.size(), Sizei(640, 480));
+    if (const char *validate = std::getenv("MM6_CAPTURE_VALIDATE_BSP")) {
+        ASSERT_EQ(std::string_view(validate), "1");
+        ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+        game.runGameRoutine([&] {
+            auto *gl = dynamic_cast<OpenGLRenderer *>(render);
+            ASSERT_NE(gl, nullptr);
+            const auto textures = gl->indoorTextureArraysForTest();
+            GLint active = 0, original = 0;
+            glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+            glActiveTexture(GL_TEXTURE0);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &original);
+            MM_AT_SCOPE_EXIT(glBindTexture(GL_TEXTURE_2D_ARRAY, original); glActiveTexture(active));
+            std::ofstream assignments(std::filesystem::path(capturePath).parent_path() / "indoor-layout.csv");
+            assignments << "face,texture,unit,layer,width,height,layers\n";
+            int checked = 0;
+            for (const BLVFace &face : pIndoor->faces) {
+                if (face.isPortal() || face.Invisible() || !face.GetTexture())
+                    continue;
+                ASSERT_LT(face.texunit, textures.size());
+                ASSERT_NE(textures[face.texunit], 0);
+                glBindTexture(GL_TEXTURE_2D_ARRAY, textures[face.texunit]);
+                GLint width = 0, height = 0, layers = 0;
+                glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_WIDTH, &width);
+                glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_HEIGHT, &height);
+                glGetTexLevelParameteriv(GL_TEXTURE_2D_ARRAY, 0, GL_TEXTURE_DEPTH, &layers);
+                ASSERT_EQ(width, face.GetTexture()->width());
+                ASSERT_EQ(height, face.GetTexture()->height());
+                ASSERT_LT(face.texlayer, layers);
+                assignments << fmt::format("{},{},{},{},{},{},{}\n", &face - pIndoor->faces.data(), face.GetTexture()->name(),
+                    face.texunit, face.texlayer, width, height, layers);
+                checked++;
+            }
+            ASSERT_GT(checked, 0);
+            ASSERT_TRUE(assignments.good());
+            ASSERT_EQ(glGetError(), GL_NO_ERROR);
+        });
+        if (::testing::Test::HasFatalFailure())
+            return;
+    }
     if (const char *expected = std::getenv("MM6_CAPTURE_TERRAIN_WIDTH")) {
         const int expectedWidth = std::stoi(expected);
         ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);

@@ -2884,6 +2884,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
 void OpenGLRenderer::DrawIndoorFaces() {
     _initWaterTiles();
+    const int textureArrays = engine->gameTitle() == GameTitle::MM6 ? bspTextureArrayCapacity : 16;
     // void RenderOpenGL::DrawIndoorBSP() {
 
         glEnable(GL_CULL_FACE);
@@ -2914,7 +2915,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                 MM_WARNING("{} lights - sector not found", cntnosect);
 
             // initialize vertex vectors
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < textureArrays; i++) {
                 _bspVertices[i].clear();
             }
 
@@ -2978,11 +2979,14 @@ void OpenGLRenderer::DrawIndoorFaces() {
                         int height = thistexture->height();
                         // check size to see what unit it needs
                         int i;
-                        for (i = 0; i < 16; i++) {
-                            if ((bsptexturewidths[i] == width && bsptextureheights[i] == height) || bsptexturewidths[i] == 0) break;
+                        for (i = 0; i < textureArrays; i++) {
+                            if ((bsptexturewidths[i] == width && bsptextureheights[i] == height &&
+                                 (engine->gameTitle() != GameTitle::MM6 || bsptexloaded[i] < 256)) || bsptexturewidths[i] == 0) break;
                         }
 
-                        if (i == 16) {
+                        if (i == textureArrays) {
+                            if (engine->gameTitle() == GameTitle::MM6)
+                                throw Exception("MM6 indoor texture array capacity exhausted");
                             MM_WARNING("Texture unit full - draw Indoor faces!");
                             texunit = 0;
                             texlayer = 0;
@@ -3023,7 +3027,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                 face->texlayer = texlayer;
             }
 
-            for (int l = 0; l < 16; l++) {
+            for (int l = 0; l < textureArrays; l++) {
                 _bspBuffers[l].reset(GL_DYNAMIC_DRAW,
                     &ShaderVertex::pos, &ShaderVertex::texuv, &ShaderVertex::texturelayer,
                     &ShaderVertex::normal, &ShaderVertex::attribs);
@@ -3032,7 +3036,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
             // texture set up
 
             // loop over all units
-            for (int unit = 0; unit < 16; unit++) {
+            for (int unit = 0; unit < textureArrays; unit++) {
                 assert(bsptexloaded[unit] <= 256);
                 // skip if textures are empty
                 if (bsptexloaded[unit] == 0) continue;
@@ -3075,7 +3079,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
 
 
             // update verts - blank store
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < textureArrays; i++) {
                 _bspVertices[i].clear();
             }
 
@@ -3188,7 +3192,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
                 }
             }
 
-            for (int l = 0; l < 16; l++) {
+            for (int l = 0; l < textureArrays; l++) {
                 if (!_bspVertices[l].empty()) {
                     _bspBuffers[l].update(_bspVertices[l]);
                 }
@@ -3359,7 +3363,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
 
         glActiveTexture(GL_TEXTURE0);
 
-        for (int unit = 0; unit < 16; unit++) {
+        for (int unit = 0; unit < textureArrays; unit++) {
             // skip if textures are empty
             //if (numoutbuildtexloaded[unit] > 0) {
             if (unit == 1) {
@@ -3802,7 +3806,7 @@ void OpenGLRenderer::ReleaseBSP() {
 
     bsptexmap.clear();
 
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < bspTextureArrayCapacity; i++) {
         glDeleteTextures(1, &bsptextures[i]);
         bsptextures[i] = 0;
         bsptexloaded[i] = 0;

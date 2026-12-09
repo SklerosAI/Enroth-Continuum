@@ -46,6 +46,10 @@ class OpenGLRenderer : public BaseRenderer {
         return result;
     }
 
+    std::vector<GLuint> indoorTextureArraysForTest() const {
+        return {std::begin(bsptextures), std::end(bsptextures)};
+    }
+
     /** Width, first GPU vertex, vertex count and texture id of each mixed-size MM6 terrain batch. */
     std::array<std::array<int, 4>, 8> terrainBatchesForTest() const {
         std::array<std::array<int, 4>, 8> result{};
@@ -190,12 +194,14 @@ class OpenGLRenderer : public BaseRenderer {
     std::map<std::string, int> outbuildtexmap;
 
     // indoors bsp shader
-    std::array<OpenGLVertexBuffer<ShaderVertex>, 16> _bspBuffers;
-    std::array<std::vector<ShaderVertex>, 16> _bspVertices;
-    GLuint bsptextures[16]{};
-    unsigned int bsptexloaded[16]{};
-    unsigned int bsptexturewidths[16]{};
-    unsigned int bsptextureheights[16]{};
+    // These are sequential draw batches, not simultaneously active shader samplers.
+    static constexpr int bspTextureArrayCapacity = 32;
+    std::array<OpenGLVertexBuffer<ShaderVertex>, bspTextureArrayCapacity> _bspBuffers;
+    std::array<std::vector<ShaderVertex>, bspTextureArrayCapacity> _bspVertices;
+    GLuint bsptextures[bspTextureArrayCapacity]{};
+    unsigned int bsptexloaded[bspTextureArrayCapacity]{};
+    unsigned int bsptexturewidths[bspTextureArrayCapacity]{};
+    unsigned int bsptextureheights[bspTextureArrayCapacity]{};
     std::map<std::string, int> bsptexmap;
 
     // TODO(captainurist): reserve the buffers here, then adjust the flush checks to use reserved size?

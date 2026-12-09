@@ -21,6 +21,13 @@ The owner also permits distinct enemy rank recolors when multiple class levels s
 shared animation geometry and keep each rank's palette consistent across all directions and actions. Preserve native
 rank differences and validate additional variants in the optional pack. This does not relax environmental color fidelity.
 
+All remaining generation prompts, creative decisions and revisions belong to actual Claude Opus 5.5. Codex assigns
+jobs, dispatches verified Claude prompts unchanged to the built-in image service, harvests SSD results and validates
+them. Completed pilots retain their existing authorship. Shared priest, goblin and mage ranks are priority reuse
+candidates when poses, directions and equipment match. Preserve per-rank gameplay, timing and scale metadata.
+Check stored pixel dimensions, native frame scale, in-world height and foot anchors too. Verified size-only variants
+can reuse generated artwork at their intended sizes. Similarity alone does not authorize automatic reuse.
+
 The sections below retain the earlier experiment's authorization and findings in their historical context.
 
 ## Authorization and location

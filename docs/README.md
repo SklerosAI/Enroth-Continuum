@@ -59,7 +59,7 @@ first rule is that current source and tests outrank anything written here.
   [combat and monsters](mm6-combat-and-monsters.md), [houses and services](mm6-houses-and-services.md),
   [travel and maps](mm6-travel-and-maps.md), [media and UI](mm6-media-and-ui.md), [save format](mm6-save-format.md),
   [GrayFace patch reference](mm6-grayface-patch-reference.md)
-- **Graphics experiment:** [MM6 HD rendering](mm6-hd-rendering.md), isolated and unmerged pending the art pilot.
+- **Graphics:** [MM6 HD rendering](mm6-hd-rendering.md), shared renderer integration and the separate optional artwork pack.
 - **Tooling:** [gameplay diagnostics](gameplay-diagnostics.md), [testing](testing.md), [build and dev setup](build-and-dev-setup.md),
   [planned trilogy agent interface](trilogy-agent-interface.md),
   [mods and the Atlas launcher](mods-and-atlas.md), [cross-game character plan](cross-game-characters.md),

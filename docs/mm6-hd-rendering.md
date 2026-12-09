@@ -15,6 +15,12 @@ the same MM6 save profile. Original UI, portraits and source archives remain unc
 artwork with the improved renderer. No full MM7 or MM8 generated-art pack or app installation is part of this stage.
 See [mods and Atlas](mods-and-atlas.md) for pack validation and launch behavior.
 
+The production sprite style remains the first faithful detail reconstruction rather than the ornate redesign.
+Environmental artwork retains original colors, brightness, saturation, accent placement and motif layout.
+The owner also permits distinct enemy rank recolors when multiple class levels share one sprite family. Reuse the
+shared animation geometry and keep each rank's palette consistent across all directions and actions. Preserve native
+rank differences and validate additional variants in the optional pack. This does not relax environmental color fidelity.
+
 The sections below retain the earlier experiment's authorization and findings in their historical context.
 
 ## Authorization and location

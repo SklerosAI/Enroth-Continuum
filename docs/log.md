@@ -826,3 +826,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-09: Atlas gains an independent, default-off MM6 generated-artwork selector using a separate verified pack
   and the existing save profile. Core renderer upgrades remain active with original artwork. Source verification and
   private pack acceptance remain pending, and no app or original asset archive is replaced.
+- 2026-12-09: The MM7 graphics source integration passes the default guarded full regression checkpoint with declared
+  optional-feature skips. Renderer history is retained, artwork remains independently optional, and installed apps stay unchanged.

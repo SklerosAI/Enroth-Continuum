@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-12-06: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-09: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -47,6 +47,21 @@ remain. The consolidation also includes the shared rest-overlay lifetime repair 
 Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` replaced
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
+
+## December 9 graphics source integration
+
+The MM7 source branch includes the shared renderer upgrades with their original implementation commits retained.
+Compact palette sprites, eligible world-texture compression, mipmaps and anisotropic filtering are core defaults.
+The independent MM6 artwork control in Atlas defaults to off and selects a separate validated data root when enabled.
+Original artwork uses the improved renderer too. Generated UI replacements are outside the selected pack.
+See [graphics](mm6-hd-rendering.md) and [artwork selection](mods-and-atlas.md).
+
+The default-configuration guarded full unit and affected-title regular suites pass with declared conditional skips.
+Those optional feature checks remain deferred to their configured-feature acceptance gates. Native hidden GPU storage,
+filtering and bitmap-integrity checks pass on the renderer topic. A private partial MM6 4x verification fixture also
+passes matched indoor/outdoor captures with unchanged HUD and control pixels. It is not an accepted full artwork pack.
+Installed helpers, profiles and saves are unchanged. MM6 and the continuing MM8 branch retain their own integration
+and acceptance boundaries. This source integration is not a new installed release or campaign certification.
 
 ## Bookshelf Fortune source follow-up
 

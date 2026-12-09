@@ -946,10 +946,25 @@ static void captureCeilingMotion(EngineController &game, const char *capturePath
 
 // Draw cost only: no screenshot, PNG encoder, buffer swap, frame limiter or gameplay tick in the timed region.
 static void benchmarkCeilingFiltering(EngineController &game, const char *capturePath, bool generatedWorld) {
+    // Asset/storage bundle comparisons run in separate, externally counterbalanced processes.
+    // Preserve the original within-process filtering comparison when no fixed profile is requested.
+    const char *fixedProfile = std::getenv("MM6_RENDER_BENCHMARK_PROFILE");
+    if (fixedProfile) {
+        ASSERT_TRUE(generatedWorld);
+        ASSERT_TRUE(std::string_view(fixedProfile) == "off" || std::string_view(fixedProfile) == "aniso16");
+        ASSERT_NE(std::getenv("MM6_WORLD_FILTER_CAPTURE"), nullptr);
+        ASSERT_EQ(std::string_view(fixedProfile), std::string_view(std::getenv("MM6_WORLD_FILTER_CAPTURE")));
+    }
     const auto root = std::filesystem::path(capturePath).parent_path();
     std::ofstream output(root / "performance.csv");
     ASSERT_TRUE(output.good());
     output << "round,order,profile,path,index,submit_ms,synchronized_frame_ms,gpu_ms\n";
+    std::ofstream poses;
+    if (fixedProfile) {
+        poses.open(root / "performance-poses.csv");
+        ASSERT_TRUE(poses.good());
+        poses << "path,index,party_x,party_y,party_z,yaw,pitch,camera_x,camera_y,camera_z,fov,aspect,near,far\n";
+    }
     Vec3f originalPos;
     Timer originalGameTimer, originalAnimTimer;
     GLuint query = 0;
@@ -963,7 +978,10 @@ static void benchmarkCeilingFiltering(EngineController &game, const char *captur
             glGenQueries(1, &query);
         std::ofstream device(root / "performance-device.txt");
         device << "renderer=" << glGetString(GL_RENDERER) << "\nversion=" << glGetString(GL_VERSION)
-               << "\ntimer_query_bits=" << queryBits << "\nresolution=640x480\n";
+               << "\ntimer_query_bits=" << queryBits << "\nresolution=640x480\n"
+               << "compact_sprites=" << engine->config->graphics.MM6CompactSprites.value()
+               << "\ncompress_world_textures=" << engine->config->graphics.MM6CompressWorldTextures.value()
+               << "\nworld_mipmaps=" << engine->config->graphics.MM6WorldMipmaps.value() << "\n";
     });
     MM_AT_SCOPE_EXIT(game.runGameRoutine([&] {
         pParty->pos = originalPos;
@@ -974,15 +992,35 @@ static void benchmarkCeilingFiltering(EngineController &game, const char *captur
     const float angle = pParty->_viewYaw * (2.0f * std::numbers::pi_v<float> / 2048.0f);
     const Vec3f forward(std::cos(angle), std::sin(angle), 0);
     const Vec3f right(std::sin(angle), -std::cos(angle), 0);
-    for (int round = 0; round < 10; round++) {
-        for (int order = 0; order < 2; order++) {
-            const std::string_view profile = ((round + order) % 2) ? "aniso16" : "full";
+    for (int round = 0; round < (fixedProfile ? 1 : 10); round++) {
+        for (int order = 0; order < (fixedProfile ? 1 : 2); order++) {
+            const std::string_view profile = fixedProfile ? fixedProfile : (((round + order) % 2) ? "aniso16" : "full");
             game.runGameRoutine([&] { applyCeilingCaptureFilter(profile, generatedWorld); });
             if (::testing::Test::HasFatalFailure())
                 return;
             for (std::string_view path : {"lateral", "forward"}) {
+                if (fixedProfile) {
+                    const auto warmUntil = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+                    do {
+                        game.runGameRoutine([&] {
+                            pParty->pos = originalPos;
+                            gameTimer->restorePausedSimulationTime(originalGameTimer.time());
+                            animTimer->restorePausedSimulationTime(originalAnimTimer.time());
+                            render->ClearTarget(Color(0, 0, 0));
+                            engine->drawWorld();
+                            engine->drawHUD();
+                            render->flushAndScale();
+                            engine->drawOverlay();
+                            glFinish();
+                            ASSERT_EQ(glGetError(), GL_NO_ERROR);
+                            ASSERT_FALSE(window->isVisible());
+                        });
+                        if (::testing::Test::HasFatalFailure())
+                            return;
+                    } while (std::chrono::steady_clock::now() < warmUntil);
+                }
                 // Warm the selected sampler and path before each measured block.
-                for (int i = -24; i < 96; i++) {
+                for (int i = fixedProfile ? -96 : -24; i < 96; i++) {
                     double submitMs = 0, synchronizedMs = 0, gpuMs = -1;
                     const float phase = 2.0f * std::numbers::pi_v<float> * std::max(i, 0) / 95.0f;
                     const Vec3f offset = path == "lateral" ? right * (24.0f * std::sin(phase)) :
@@ -1012,6 +1050,11 @@ static void benchmarkCeilingFiltering(EngineController &game, const char *captur
                         }
                         ASSERT_EQ(glGetError(), GL_NO_ERROR);
                         ASSERT_FALSE(window->isVisible());
+                        if (fixedProfile && i >= 0)
+                            poses << fmt::format("{},{},{:.9g},{:.9g},{:.9g},{},{},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g},{:.9g}\n",
+                                path, i, pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, pParty->_viewPitch,
+                                pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z,
+                                pCamera3D->fov_y_deg, pCamera3D->aspect, pCamera3D->GetNearClip(), pCamera3D->GetFarClip());
                     });
                     if (::testing::Test::HasFatalFailure())
                         return;
@@ -1024,6 +1067,10 @@ static void benchmarkCeilingFiltering(EngineController &game, const char *captur
     }
     output.close();
     ASSERT_TRUE(output.good());
+    if (fixedProfile) {
+        poses.close();
+        ASSERT_TRUE(poses.good());
+    }
 }
 
 GAME_TEST(MM6OffscreenFrame, DISABLED_MapCapture) {

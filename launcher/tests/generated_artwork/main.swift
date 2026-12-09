@@ -1,0 +1,72 @@
+import Foundation
+import CryptoKit
+
+let fm = FileManager.default
+let temp = fm.temporaryDirectory.appendingPathComponent("atlas-artwork-\(UUID().uuidString)")
+defer { try? fm.removeItem(at: temp) }
+let native = temp.appendingPathComponent("original")
+let generated = temp.appendingPathComponent("generated")
+let profile = temp.appendingPathComponent("Profiles/MM6-Atlas")
+try fm.createDirectory(at: native.appendingPathComponent("Data"), withIntermediateDirectories: true)
+try fm.createDirectory(at: generated.appendingPathComponent("data"), withIntermediateDirectories: true)
+func digest(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
+var originals: [String: Data] = [:]
+var archives: [GeneratedArtworkPack.Archive] = []
+for name in ["bitmaps.lod", "sprites.lod", "icons.lod"] {
+    let source = Data("original \(name)".utf8), replacement = Data("generated \(name)".utf8)
+    originals[name] = source
+    try source.write(to: native.appendingPathComponent("Data/\(name.uppercased())"))
+    try replacement.write(to: generated.appendingPathComponent("data/\(name)"))
+    archives.append(.init(path: "data/\(name)", byteCount: replacement.count,
+                          sha256: digest(replacement), sourceSHA256: digest(source)))
+}
+func writeManifest(game: String = "mm6", status: String = "verified-preview", ui: Bool = true,
+                   scale: Int = 4, records: [GeneratedArtworkPack.Archive]? = nil) throws {
+    let value = GeneratedArtworkPack.Manifest(formatVersion: 1, game: game, status: status,
+        worldTextureScale: scale, generatedAssetCount: 8, nativeUIUnchanged: ui, archives: records ?? archives)
+    try JSONEncoder().encode(value).write(to: generated.appendingPathComponent("generated-art.json"))
+}
+func rejected(_ body: () throws -> Void) {
+    do { try body(); preconditionFailure("Invalid pack was accepted") } catch {}
+}
+try writeManifest()
+let pack = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true)
+precondition(pack.manifest.worldTextureScale == 4 && pack.summary.hasPrefix("Preview"))
+let off = GameBuild.mm6.arguments(dataPath: native, profilePath: profile)
+let on = GameBuild.mm6.arguments(dataPath: pack.root, profilePath: profile, worldTextureScale: 4)
+precondition(!off.contains("--world-texture-scale"))
+precondition(Array(on.suffix(2)) == ["--world-texture-scale", "4"])
+precondition(on[on.firstIndex(of: "--user-path")! + 1] == off[off.firstIndex(of: "--user-path")! + 1])
+precondition(on[on.firstIndex(of: "--data-path")! + 1] != off[off.firstIndex(of: "--data-path")! + 1])
+precondition(!GameBuild.upstream.arguments(dataPath: native, profilePath: profile, worldTextureScale: 4).contains("--world-texture-scale"))
+rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm7", nativeRoot: native) }
+rejected { _ = try GeneratedArtworkPack.load(at: native, game: "mm6", nativeRoot: native) }
+for (status, ui, scale) in [("building", true, 4), ("verified-preview", false, 4), ("verified-preview", true, 3)] {
+    try writeManifest(status: status, ui: ui, scale: scale)
+    rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native) }
+}
+try writeManifest(records: [archives[0], archives[0], archives[2]])
+rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native) }
+try writeManifest()
+let replacement = generated.appendingPathComponent("data/bitmaps.lod")
+let saved = try Data(contentsOf: replacement)
+var changed = saved
+changed[0] ^= 1
+try changed.write(to: replacement)
+rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true) }
+try saved.write(to: replacement)
+let source = native.appendingPathComponent("Data/BITMAPS.LOD")
+var changedSource = originals["bitmaps.lod"]!
+changedSource[0] ^= 1
+try changedSource.write(to: source)
+rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true) }
+try originals["bitmaps.lod"]!.write(to: source)
+try fm.removeItem(at: replacement)
+rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native) }
+try fm.createSymbolicLink(at: replacement, withDestinationURL: source)
+rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native) }
+for (name, bytes) in originals {
+    let actual = try Data(contentsOf: native.appendingPathComponent("Data/\(name.uppercased())"))
+    precondition(actual == bytes)
+}
+print("Artwork pack checks passed: title separation, original/pack launch paths, unchanged save profile, missing/changed archives, source hashes, UI protection and no original overwrites.")

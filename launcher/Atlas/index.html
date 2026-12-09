@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>The Atlas · Enroth Continuum</title>
   <style>
+    .artwork-actions { display:flex;flex-direction:column;gap:8px;min-width:185px }.artwork-actions button:disabled { opacity:.45;cursor:default }
     :root { color-scheme:dark; --ink:#E6E9ED; --muted:#A8DFFF; --blue:#1EA7FF; --line:#3A4450; --deep:#10131B; --panel:#2B2F33; --good:#5FF2D2; --violet:#6A37C8; --brass:#D4B56E }
     * { box-sizing:border-box } body { margin:0; min-width:760px; background:var(--deep); color:var(--ink); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
     button { font:inherit; cursor:pointer } button:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
@@ -106,6 +107,16 @@
           <input id="mm8-creation-budget" type="range" disabled>
           <output id="mm8-creation-budget-value" for="mm8-creation-budget"></output>
         </div><button class="secondary" id="mm8-creation-budget-toggle" aria-label="Custom creation budget for MM8" aria-pressed="false" disabled>Turn on</button></div>
+      </div>
+      <div class="panel"><h3>Generated artwork · MM6</h3>
+        <p>Choose new world textures and sprites or the original artwork. The improved renderer stays active with either choice. UI art stays original.</p>
+        <div class="row"><div><strong>Artwork for the next MM6 launch</strong>
+          <span class="pill" id="mm6-generated-art-status">Original artwork</span>
+          <p id="mm6-generated-art-summary">Choose a verified artwork pack when it is ready.</p>
+        </div><div class="artwork-actions">
+          <button class="secondary" id="mm6-generated-art-choose">Choose pack…</button>
+          <button class="secondary" id="mm6-generated-art-toggle" disabled>Use generated artwork</button>
+        </div></div>
       </div>
       <div class="panel"><span class="pill good" id="mod-mode">Current play mode · Vanilla</span><h3>MM7 mod profile</h3><p>Portraits, armor AC and gameplay preferences are read from this Mac when MM7 starts. Your GOG archives and existing saves are left intact.</p>
         <div class="row"><div><strong>Active profile</strong><p>Switch between your local changes and the original game values for the next launch.</p></div><button class="secondary" id="mod-toggle">Use private mods</button></div>
@@ -290,6 +301,12 @@
     for(const save of state.saves){const li=document.createElement('li'),name=document.createElement('span'),date=document.createElement('time');name.textContent=save.name;date.textContent=save.date;li.append(name,date);saves.append(li)}
     safeText('mod-mode',state.modsEnabled?'Current play mode · Private mods':'Current play mode · Vanilla');
     safeText('mod-toggle',state.modsEnabled?'Play Vanilla':'Use private mods');
+    const artEnabled=!!state.mm6GeneratedArtEnabled, artReady=!!state.mm6GeneratedArtReady;
+    safeText('mm6-generated-art-status',artEnabled?(artReady?'Generated artwork':'Pack unavailable'):'Original artwork');
+    safeText('mm6-generated-art-summary',artEnabled&&!artReady?'Choose an available pack or switch back to original artwork.':state.mm6GeneratedArtSummary||'Choose a verified artwork pack when it is ready.');
+    safeText('mm6-generated-art-toggle',artEnabled?'Use original artwork':'Use generated artwork');
+    document.getElementById('mm6-generated-art-toggle').disabled=busy||(!artReady&&!artEnabled);
+    document.getElementById('mm6-generated-art-choose').disabled=busy;
     const mm7Vendor=state.vendorRefreshOnEntry,mm6Vendor=state.mm6VendorRefreshOnEntry;
     safeText('vendor-refresh-toggle',mm7Vendor||mm6Vendor?'Turn off':'Turn on');
     safeText('vendor-refresh-status',mm6Vendor?(mm7Vendor?(state.modsEnabled?'On for next MM6 and MM7 launch':'On for next MM6 launch · enable Private mods for MM7'):'On for next MM6 launch'):mm7Vendor?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · normal refresh schedule');
@@ -400,6 +417,8 @@
   document.getElementById('record-folder').addEventListener('click',()=>send('choose-record-folder'));
   document.getElementById('open-record-folder').addEventListener('click',()=>send('open-record-folder'));
   document.getElementById('mod-toggle').addEventListener('click',()=>send(document.getElementById('mod-toggle').textContent==='Play Vanilla'?'mods-off':'mods-on'));
+  document.getElementById('mm6-generated-art-choose').addEventListener('click',()=>send('choose-mm6-generated-art'));
+  document.getElementById('mm6-generated-art-toggle').addEventListener('click',()=>send(document.getElementById('mm6-generated-art-toggle').textContent==='Use original artwork'?'mm6-generated-art-off':'mm6-generated-art-on'));
   document.getElementById('open-mm7-mods').addEventListener('click',()=>send('open-mm7-mods'));
   document.getElementById('vendor-refresh-toggle').addEventListener('click',()=>send(document.getElementById('vendor-refresh-toggle').textContent==='Turn off'?'vendor-refresh-off':'vendor-refresh-on'));
   for (const title of ['mm6','mm7']) {

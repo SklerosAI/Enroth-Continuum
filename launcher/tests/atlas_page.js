@@ -51,6 +51,28 @@ function state(overrides) {
 }
 const mm6 = document.getElementById('play-mm6');
 
+// Artwork selection is independent of MM7 private mods and can be turned off when a pack goes missing.
+const artwork = document.getElementById('mm6-generated-art-toggle');
+window.Atlas.receive(state({}));
+assert.strictEqual(artwork.disabled, true);
+assert.strictEqual(artwork.textContent, 'Use generated artwork');
+document.getElementById('mm6-generated-art-choose').click();
+assert.strictEqual(sent.at(-1), 'choose-mm6-generated-art');
+window.Atlas.receive(state({mm6GeneratedArtReady: true, mm6GeneratedArtSummary: 'Preview · 8 generated assets'}));
+assert.strictEqual(artwork.disabled, false);
+artwork.click();
+assert.strictEqual(sent.at(-1), 'mm6-generated-art-on');
+window.Atlas.receive(state({mm6GeneratedArtReady: true, mm6GeneratedArtEnabled: true}));
+assert.strictEqual(artwork.textContent, 'Use original artwork');
+artwork.click();
+assert.strictEqual(sent.at(-1), 'mm6-generated-art-off');
+window.Atlas.receive(state({mm6GeneratedArtReady: false, mm6GeneratedArtEnabled: true}));
+assert.strictEqual(artwork.disabled, false);
+assert.strictEqual(document.getElementById('mm6-generated-art-status').textContent, 'Pack unavailable');
+window.Atlas.receive(state({running: true, mm6GeneratedArtReady: true}));
+assert.strictEqual(artwork.disabled, true);
+assert.strictEqual(document.getElementById('mm6-generated-art-choose').disabled, true);
+
 // Official campaign cards expose only the three title-owned launch actions.
 assert.strictEqual(document.getElementById('play-openenroth'), null);
 assert.strictEqual(document.getElementById('openenroth-note'), null);

@@ -823,3 +823,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-09: The shared renderer candidate passes focused guarded regression and native-data hidden-GPU storage,
   bitmap black/alpha readback and matched-profile timing checks for all three titles. Current title integration is
   pending. Generated artwork remains a separate optional Atlas mod, starting with MM6, with native archives preserved.
+- 2026-12-09: Atlas gains an independent, default-off MM6 generated-artwork selector using a separate verified pack
+  and the existing save profile. Core renderer upgrades remain active with original artwork. Source verification and
+  private pack acceptance remain pending, and no app or original asset archive is replaced.

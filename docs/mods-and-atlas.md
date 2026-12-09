@@ -3,6 +3,28 @@
 This page covers The Atlas, the macOS launcher app that runs the fork's title-locked engines, and the private mods it
 can switch on.
 
+## Renderer and generated artwork
+
+The improved renderer is part of the engine for MM6, MM7 and MM8. Artwork is independent: the **Generated artwork · MM6**
+switch selects a separate private pack for the next MM6 launch. Original artwork uses the same improved renderer.
+MM7 and MM8 artwork switches wait for their own packs. This choice does not depend on MM7's Private mods switch.
+
+Atlas keeps the original game-data selection and the existing MM6 save profile. A generated-art launch passes the
+pack's separate data root and a session-only texture scale. The engine restores the saved scale before writing its
+configuration, so switching the artwork off returns to the original data on the next launch. Atlas never writes game
+archives. A missing or changed enabled pack refuses launch with an explanation and can be switched off.
+
+A private pack contains `generated-art.json` and a runnable data tree. It retains the native UI and original map
+files. Replacement bitmap, sprite and icon archives are separate files. Untouched files may reference the original
+data. The manifest identifies its title, format version, verification status, resolution multiple and generated-asset
+count. It records each replacement archive's size and SHA-256 and the matching original archive's SHA-256. Atlas
+checks the manifest and file sizes for display, then verifies hashes before launching. A verified preview is labeled
+as a preview and does not claim a complete generated pack.
+
+The MM6 artwork preference is off by default and takes effect only after choosing a verified pack. The source-only
+implementation does not install a pack or enable it in the owner's live preferences. See
+[Renderer settings](renderer-settings.md) for core renderer behavior and scaled-pack requirements.
+
 ## The Atlas at a glance
 
 Atlas also records a [planned trilogy agent interface](trilogy-agent-interface.md) after MM8 delivery. This covers

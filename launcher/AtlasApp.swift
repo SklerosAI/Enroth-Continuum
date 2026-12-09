@@ -403,6 +403,17 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "backup-saves" { backupSaves() }
         else if action == "mods-on" { preferences.set(true, forKey: "mods.mm7.enabled"); sendState(message: "MM7 private mods will apply at the next launch.") }
         else if action == "mods-off" { preferences.set(false, forKey: "mods.mm7.enabled"); sendState(message: "Vanilla MM7 will run at the next launch.") }
+        else if action == "choose-mm6-generated-art" { chooseMM6GeneratedArtwork() }
+        else if action == "mm6-generated-art-on" || action == "mm6-generated-art-off" {
+            guard game == nil, !recordingFinalizing else { return }
+            let enabled = action.hasSuffix("-on")
+            if enabled, (try? mm6GeneratedArtworkPack()) == nil {
+                sendState(message: "Choose a verified MM6 artwork pack first.")
+                return
+            }
+            preferences.set(enabled, forKey: "mods.mm6.generatedArtwork.enabled")
+            sendState(message: "\(enabled ? "Generated" : "Original") artwork will apply on the next MM6 launch. The improved renderer stays active.")
+        }
         else if action == "mm6-horseshoe-on" || action == "mm6-horseshoe-off" ||
                     action == "mm7-horseshoe-on" || action == "mm7-horseshoe-off" {
             let title = action.hasPrefix("mm6-") ? "mm6" : "mm7"
@@ -520,6 +531,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
     private func sendState(message: String? = nil) {
         guard webView != nil else { return }
+        let generatedArtwork = try? mm6GeneratedArtworkPack()
         var state: [String: Any] = [
             "data": Dictionary(uniqueKeysWithValues: gameTitles.map { ($0, dataReady($0)) }),
             "paths": Dictionary(uniqueKeysWithValues: gameTitles.map { ($0, dataPath(for: $0)?.path ?? "") }),
@@ -539,6 +551,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "modSupport": true,
             "modsEnabled": preferences.bool(forKey: "mods.mm7.enabled"),
             "creationBudgets": creationBudgetState(),
+            "mm6GeneratedArtEnabled": preferences.bool(forKey: "mods.mm6.generatedArtwork.enabled"),
+            "mm6GeneratedArtReady": generatedArtwork != nil,
+            "mm6GeneratedArtSummary": generatedArtwork?.summary ?? "Choose a verified artwork pack when it is ready.",
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
             "mm6VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm6.vendorRefreshOnEntry"),
             "allArtifactsStorage": preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
@@ -897,12 +912,22 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         do {
+            var launchDataPath = dataPath
+            var artworkScale: Int? = nil
+            if build == .mm6, preferences.bool(forKey: "mods.mm6.generatedArtwork.enabled") {
+                guard let pack = try mm6GeneratedArtworkPack(verifyHashes: true), dataReady("mm6", at: pack.root) else {
+                    throw GeneratedArtworkPack.InvalidPack("The selected artwork pack is unavailable. Choose another pack or use original artwork.")
+                }
+                launchDataPath = pack.root
+                artworkScale = pack.manifest.worldTextureScale
+            }
             try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true)
             if build == .mm6 { try seedMM6Profile(profilePath) }
             if build == .mm8 { try writeMM8GameplayConfig(profilePath) }
             let process = Process()
             process.executableURL = engine
-            process.arguments = build.arguments(dataPath: dataPath, profilePath: profilePath)
+            let gameArguments = build.arguments(dataPath: launchDataPath, profilePath: profilePath, worldTextureScale: artworkScale)
+            process.arguments = gameArguments
             let modsEnabled = build == .fork && preferences.bool(forKey: "mods.mm7.enabled")
             if modsEnabled {
                 try FileManager.default.createDirectory(at: modRoot, withIntermediateDirectories: true)
@@ -961,7 +986,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                 process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
                 process.arguments = DiagnosticRecording.arguments(script: script, session: session, build: build,
                     profile: profilePath, app: Bundle.main.bundleURL, helper: engine, volumeID: expectedVolumeID,
-                    gameArguments: build.arguments(dataPath: dataPath, profilePath: profilePath))
+                    gameArguments: gameArguments)
                 process.environment?["ENROTH_RECORDING_PATH"] = session.path
             } else {
                 recordingSession = nil
@@ -1018,6 +1043,39 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         NSWorkspace.shared.open(profilePath.appendingPathComponent("saves", isDirectory: true))
+    }
+
+    private func mm6GeneratedArtworkPack(verifyHashes: Bool = false) throws -> GeneratedArtworkPack? {
+        guard let path = preferences.string(forKey: "mods.mm6.generatedArtwork.path") else { return nil }
+        guard let nativeRoot = dataPath(for: "mm6") else {
+            throw GeneratedArtworkPack.InvalidPack("Choose the original MM6 game folder first.")
+        }
+        return try GeneratedArtworkPack.load(at: URL(fileURLWithPath: path, isDirectory: true), game: "mm6",
+                                             nativeRoot: nativeRoot, verifyHashes: verifyHashes)
+    }
+
+    private func chooseMM6GeneratedArtwork() {
+        guard game == nil, !recordingFinalizing else { return }
+        guard dataReady("mm6"), let nativeRoot = dataPath(for: "mm6") else {
+            sendState(message: "Choose the original MM6 game folder first.")
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a verified MM6 generated artwork pack. Original game files stay unchanged."
+        guard panel.runModal() == .OK, let root = panel.url else { return }
+        do {
+            let pack = try GeneratedArtworkPack.load(at: root, game: "mm6", nativeRoot: nativeRoot, verifyHashes: true)
+            guard dataReady("mm6", at: pack.root) else {
+                throw GeneratedArtworkPack.InvalidPack("This artwork pack is missing required MM6 files.")
+            }
+            preferences.set(root.path, forKey: "mods.mm6.generatedArtwork.path")
+            sendState(message: "\(pack.summary) selected. Use the artwork switch to choose it for the next MM6 launch.")
+        } catch {
+            sendState(message: "Could not select the artwork pack: \(error.localizedDescription)")
+        }
     }
 
     private func chooseData(for title: String) {

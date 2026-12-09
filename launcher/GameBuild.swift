@@ -152,13 +152,16 @@ enum GameBuild: String {
     }
 
     /** Upstream OpenEnroth plays MM7 only and has no `--game` option. */
-    func arguments(dataPath: URL, profilePath: URL) -> [String] {
+    func arguments(dataPath: URL, profilePath: URL, worldTextureScale: Int? = nil) -> [String] {
+        var arguments: [String]
         switch self {
-        case .mm6: return ["--game", "mm6", "--data-path", dataPath.path, "--user-path", profilePath.path]
-        case .mm8: return ["--game", "mm8", "--data-path", dataPath.path, "--user-path", profilePath.path]
-        case .fork: return ["--game", "mm7", "--data-path", dataPath.path, "--user-path", profilePath.path]
-        case .upstream: return ["--data-path", dataPath.path, "--user-path", profilePath.path]
+        case .mm6: arguments = ["--game", "mm6", "--data-path", dataPath.path, "--user-path", profilePath.path]
+        case .mm8: arguments = ["--game", "mm8", "--data-path", dataPath.path, "--user-path", profilePath.path]
+        case .fork: arguments = ["--game", "mm7", "--data-path", dataPath.path, "--user-path", profilePath.path]
+        case .upstream: arguments = ["--data-path", dataPath.path, "--user-path", profilePath.path]
         }
+        if self != .upstream, let worldTextureScale { arguments += ["--world-texture-scale", String(worldTextureScale)] }
+        return arguments
     }
 
     /**

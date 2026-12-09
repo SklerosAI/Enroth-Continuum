@@ -1,6 +1,21 @@
 # MM6 HD rendering experiment
 
-The isolated MM6 sprite and world-texture rendering experiment, its current boundaries and the later art pilot.
+The MM6 sprite and world-texture experiment, the shared renderer integration and the optional artwork pack.
+
+## Current engine and artwork decision
+
+The owner's 2026-12-09 authorization supersedes the earlier MM6-only pause below. Verified renderer upgrades become
+permanent core behavior for MM6, MM7 and MM8, with the original commits retained for reversibility. The isolated
+renderer topic enables compact sprites, eligible world-texture compression, mipmaps and anisotropic filtering by
+default. Its [graphics settings](../src/Application/GameConfig.h) remain independently configurable.
+
+Generated artwork is a separate optional Atlas mod for each title, starting with MM6. The MM6 artwork switch defaults
+to off. Enabling it selects a separate verified private data root and a session-only world-texture scale, retaining
+the same MM6 save profile. Original UI, portraits and source archives remain unchanged. Disabling it selects original
+artwork with the improved renderer. No full MM7 or MM8 generated-art pack or app installation is part of this stage.
+See [mods and Atlas](mods-and-atlas.md) for pack validation and launch behavior.
+
+The sections below retain the earlier experiment's authorization and findings in their historical context.
 
 ## Authorization and location
 

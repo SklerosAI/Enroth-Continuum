@@ -216,7 +216,7 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
         run(swiftc, "-O", "-sdk", sdk, "-module-cache-path", cache,
             "-framework", "AppKit", "-framework", "WebKit",
             ROOT / "launcher/AtlasApp.swift", ROOT / "launcher/MM7ProfilePath.swift", ROOT / "launcher/DiagnosticRecording.swift",
-            ROOT / "launcher/GameBuild.swift", ROOT / "launcher/AtlasLifecyclePolicy.swift", ROOT / "launcher/SaveQuarantine.swift", ROOT / "launcher/SaveRepair.swift",
+            ROOT / "launcher/GameBuild.swift", ROOT / "launcher/GeneratedArtworkPack.swift", ROOT / "launcher/AtlasLifecyclePolicy.swift", ROOT / "launcher/SaveQuarantine.swift", ROOT / "launcher/SaveRepair.swift",
             "-o", contents / "MacOS/EnrothContinuum")
         shutil.copy2(ROOT / "launcher/Info.plist", contents / "Info.plist")
         shutil.copy2(ROOT / "launcher/Atlas/index.html", contents / "Resources/Atlas/index.html")

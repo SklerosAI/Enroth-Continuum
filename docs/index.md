@@ -7,7 +7,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [README](README.md): home, reading order, and where the old note trees went.
 - [Schema](SCHEMA.md): how pages are written and kept current. Source and tests outrank these pages.
 - [Log](log.md): dated milestones, one line each.
-- [Project overview](project-overview.md): what Enroth Continuum is, title boundaries for MM6, MM7 and MM8,
+- [Project overview](project-overview.md): what Enroth Continuum is, its four-phase roadmap, title boundaries for MM6, MM7 and MM8,
   priorities and ownership.
 - [Remaining trilogy work](remaining-work-plan.md): research-informed title slices, early playtests, acceptance
   criteria and current execution boundaries.
@@ -83,6 +83,9 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   and status against our engine, 1.0 hook addresses and the patched scripts, tables and maps against GOG.
 
 ## Tooling
+
+- [Enroth Architect](enroth-architect.md): Phase IV content creation vision, four shared creation modes, compiler,
+  validation, architectural constraints and Theseus integration. Planned and deferred until trilogy functional completion.
 
 - [Gameplay diagnostics](gameplay-diagnostics.md): passive rolling engine journals for the three bundled games.
 

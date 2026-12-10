@@ -246,6 +246,13 @@ round the floor height to an integer, so its effective cutoff depends on where t
 ramp plane's height for that comparison. `gameplay.fix_indoor_ramp_plates` also tracks contact on steeper ramps so
 stepping onto a new plate can fire its event. Both switches default to on. Gravity and the collision response still
 carry a stationary party down an incline. [Indoor party update](../src/Engine/Graphics/Indoor.cpp)
+## Deferred content creation
+
+[Enroth Architect](enroth-architect.md) is the planned Phase IV creation toolkit after trilogy functional completion.
+Its [constraint review](enroth-architect.md#existing-constraints-and-future-decisions) records current bounded IDs and
+tables, archive loading, compiled geometry, event dialects, save ownership and determinism as future design concerns.
+Its [current-development principles](enroth-architect.md#principles-during-current-development) guide ordinary choices
+only when convenient within authorized work. They do not authorize an engine refactor or change native contracts.
 
 ## Source
 

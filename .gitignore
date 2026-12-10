@@ -79,6 +79,7 @@ local.properties
 /docs/*
 !/docs/mm6-hd-rendering.md
 !/docs/remaining-work-plan.md
+!/docs/enroth-architect.md
 !/docs/renderer-settings.md
 !/docs/minotaur-cleric.md
 !/docs/arcomage-three-rings.md

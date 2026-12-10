@@ -52,6 +52,15 @@ transport and agent implementation during that work.
 The cross-game character interpreter is a separate planned capability. It can share identities and session metadata
 with agent play, while party transfer remains an explicit operation.
 
+## Deferred environment generation
+
+[Enroth Architect](enroth-architect.md) is the separate Phase IV plan for content creation after all three games reach
+functional completion. It could supply reproducible, headless environments for Theseus, the separate game-playing AI
+project in the Skleros AI ecosystem. This page continues to own gameplay observation, action, event and outcome
+contracts. Architect owns proposed generation and content validation. Neither project requires the other for its
+core use, and Theseus playtesting is a future extension rather than a prerequisite for human content creation.
+This connection changes neither plan's authorization nor the unresolved order of deferred work after MM8 delivery.
+
 ## Source
 
 - Owner request, 2026-11-27, for machine-readable interfaces across all three games and eventual agent play.

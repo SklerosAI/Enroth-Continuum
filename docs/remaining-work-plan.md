@@ -24,6 +24,15 @@ MM8 supports an opening-area playtest and durable port-produced saves, with comp
 required-mod delivery still open. On `codex/mm8`, `mm8-validation-plan.md` owns the detailed SYS/requirement order.
 Older foundation milestones are historical prerequisites, not a queue to repeat.
 
+## Phase IV after trilogy completion
+
+The [master project roadmap](project-overview.md#four-phase-roadmap) defines MM6, MM7 and MM8 as Phases I–III,
+followed by [Enroth Architect](enroth-architect.md), the unified content creation and world expansion toolkit.
+**Planned / Deferred — Not Under Active Development.** Phase IV starts only after all three games reach functional
+completion under their existing acceptance gates and the owner authorizes it. Its internal IV-A–IV-H sequence,
+creation modes and architectural questions live on the owning plan page rather than in this execution queue.
+This documentation addition leaves trilogy priorities and the development pause unchanged.
+
 ## Research applied to this project
 
 Sources were consulted on 2026-12-07. These are process references, not evidence of original Might and Magic rules.

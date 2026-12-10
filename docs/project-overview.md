@@ -1,6 +1,6 @@
 # Project overview
 
-What Enroth Continuum is, what it aims for, where each Might and Magic title stands, who owns what and how the
+What Enroth Continuum is, its four-phase roadmap, where each Might and Magic title stands, who owns what and how the
 repository is laid out.
 
 ## What it is
@@ -61,6 +61,29 @@ Rules for claims about a title:
   durable save and reload in the real app.
 - A "working" gate (play through an ending) and a "full audit" (breadth, optional content, interface and media) are
   separate milestones.
+
+## Four-phase roadmap
+
+The owner defines four major phases on 2026-12-10. Phase numbering describes the long-term scope. The
+[priority order](#priority-order) and [remaining-work plan](remaining-work-plan.md) retain the actual development
+sequence, including the existing MM7-first work and current pause.
+
+| Phase | Scope | Acceptance boundary |
+|---|---|---|
+| I | Might and Magic VI — Enroth | Functionally complete MM6 campaign with durable saves and ordinary installed-play acceptance. |
+| II | Might and Magic VII — Antagarich | Functionally complete MM7 campaign, preserving accepted behavior and closing remaining acceptance. |
+| III | Might and Magic VIII — Jadame | Functionally complete MM8 campaign with durable saves and title-specific acceptance. |
+| IV | Enroth Architect — Unified content creation and world expansion toolkit | **Planned / Deferred — Not Under Active Development.** Entry conditions below. |
+
+The [Enroth Architect plan](enroth-architect.md) owns Phase IV's manual, procedural, optional LLM-assisted and hybrid
+creation modes, shared content representation, compiler/validation vision and provisional IV-A–IV-H roadmap.
+Its initial focus is indoor dungeons. Wider world and campaign creation and Theseus environment generation remain
+long-term ambitions. Theseus is the separate game-playing AI project in the Skleros AI ecosystem.
+
+Enroth-Continuum preserves the worlds. Enroth Architect expands them. Theseus learns to inhabit them.
+This phase definition authorizes documentation only and adds no engine work or new completion requirement to the
+current trilogy roadmap. Phase IV begins only after all three games reach functional completion and the owner
+authorizes it.
 
 ## Priority order
 

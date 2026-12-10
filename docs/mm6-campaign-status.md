@@ -1,7 +1,6 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-12-06: installed interaction repairs and flight controls,
-the campaign chain, GrayFace fix progress and remaining owner acceptance.
+Installed campaign evidence through 2026-12-06, with a separate graphics and artwork checkpoint dated 2026-12-10.
 
 ## Summary
 
@@ -26,11 +25,94 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
-## Isolated graphics experiment
+## Graphics and artwork
 
-The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08.
-It remains on `codex/mm6-hd-rendering`, unmerged and uninstalled. The generated-art dungeon pilot and MM7 work are
-paused. This experiment does not change the installed campaign or the acceptance boundary above.
+The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08 and later released the
+shared renderer integration. The continuing `codex/mm7` source contains the renderer and default-off MM6 artwork
+selector through history-preserving merge `3d73e9d5e`. The original experiment checkouts remain retained.
+Generated artwork is a separate private pack. This artwork round makes no installed-app, native-archive, profile or
+save changes and does not alter the campaign acceptance boundary above.
+
+### Artwork production checkpoint
+
+**Paused by the owner on 2026-12-10 after Claude reached its token limit.** A new session may inspect this checkpoint
+but must wait for an explicit resume before generation or Claude authoring/review. No model jobs from this round
+remain active at the pause. All rendered outputs are saved directly on the development SSD.
+
+The latest requested round covers 16 held sprite fixes and 68 previously ungenerated texture sheets:
+
+| Requested work | Saved or provisionally closed | Remaining |
+| --- | --- | --- |
+| Texture sheets | 11 saved | 57 unrendered |
+| Held sprite frames | 2 fixes passed review and were harvested | 14 fixes still held |
+
+Saved texture sheets are raw candidates, not accepted artwork. Remaining review includes original color coverage,
+motif and layout fidelity, transparency, pose, silhouette and common animation scale. Passing frames are retained
+byte-for-byte when selected corrections are harvested. Owner approval of the main image and complete animation set
+still precedes game use. The full pack remains incomplete and uninstalled.
+
+Across the broader active world-art queue, 536 of 772 sheets have raw generation, covering 4,069 of 5,871 canonical
+world images. The unrendered queue contains 179 sprite sheets and 57 texture sheets. Those 179 sprite sheets are a
+separate backlog from the paused request to finish the held fixes and remaining textures.
+
+The canonical private production project is on the SSD:
+
+```text
+/Volumes/EnrothDev/Enroth-Continuum/artifacts/mm6/full-graphics-8up-2026-12-09/project
+```
+
+Relative to that root, read these files in order. Detailed asset identifiers, prompts, inventories and findings stay
+there, outside public Git:
+
+1. `PAUSED.md`, then `reports/owner-pause-fixes-and-textures-20261210.json`, for the exact pause and ready next jobs.
+2. `reports/fixes-and-68-textures-20261210.json`, for the bounded requested scope.
+3. `reports/progress.json`, `reports/generation-ledger.jsonl` and the matching claims/model receipts, for live state.
+4. The relevant `reports/correction-atlases/` and `reports/claude-parallel/` receipts, for unresolved QA.
+
+### Resume in a new session
+
+At the pause, the main checkout is `/Users/tburton2/Desktop/Repos/Enroth-Continuum` on `codex/mm7`. Recheck the branch
+and working tree before work. Use the current [agent workflow](agent-workflow.md) and leave active Claude MM6 worktrees alone.
+Read the checkpoint above, [open questions](open-questions.md#mm6-media-and-ui) and the
+[artwork ownership and approval rules](mm6-hd-rendering.md#current-engine-and-artwork-decision).
+
+The initial repository/storage checks start no model or game jobs:
+
+```bash
+git status --short
+git worktree list
+python3 tools/dev-on-ssd.py --status
+```
+
+If the SSD or expected project is unavailable, stop without creating an internal fallback. The durable private
+runners are in the project's `scripts/` folder. Several import `/private/tmp/mm6-pack-production.py`, and the
+correction/QA runners also use `/private/tmp/mm6-correction-atlas.py` or `/private/tmp/mm6-color-metrics.py`.
+Matching durable copies exist under `scripts/` at this checkpoint. Do not rely on scratch surviving a restart.
+Before restoring missing scratch aliases, compare and preserve any differing copies.
+
+Only after the owner resumes:
+
+1. Run private runners through `tools/dev-on-ssd.py` and keep the resource and shared-budget guards intact.
+   Wait for preparation commands to finish successfully before starting dependent authoring or generation.
+   A yielded command session can still be waiting for memory admission.
+2. Compare claims, raw images, the latest ledger entries and exact Claude model receipts before dispatch. A claim
+   alone is not evidence of a completed render. A tool timeout is not evidence that a render failed.
+3. Review the final saved texture group named by the checkpoint before repeating any request. The next ready
+   texture group and two ready correction prompts are recorded there. Two further correction specifications still
+   need Claude authorship. Do not confuse prepared specifications with verified prompts or rendered sheets.
+4. Continue the 14 held fixes and 57 unrendered textures in groups of two or three sheets. Retain actual Claude
+   authorship and dispatch its verified prompts unchanged. Keep generated images, receipts and extraction on SSD.
+   Unprepared textures require local native-contact inspection and text-only descriptions first. Preserve original
+   color statistics and motif positions. A `needs_semantic_review` job is not ready to render.
+5. Validate active cells and harvest only passing corrections. Inspect exact runtime alpha-cutoff previews and
+   original color/geometry facts. Preserve completed cells and immutable predecessors. Do not hide matte, pose or
+   color failures behind raw coverage totals or apply automatic new family aliases.
+6. Refresh the local gallery with `gallery/build_catalog.py` when needed. Its catalog is a derived snapshot and can
+   lag the ledger. This local refresh is not generation or owner approval.
+
+Documentation and artwork bookkeeping do not trigger gameplay suites. A later runtime or pack-integration change
+must follow [the regression policy](testing.md#required-regression-cadence) and its applicable capture/save gates.
+No installation, app replacement or save migration is part of this paused artwork request.
 
 ## December 6 owner repair installation
 

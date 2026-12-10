@@ -58,6 +58,11 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
 
 ## MM6: media and UI
 
+- **Generated artwork, paused.** Held frame corrections, remaining texture generation and final color, pose,
+  transparency and pack acceptance remain open. The owner paused generation and Claude authoring/review on
+  2026-12-10. Resume from the [artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint), which owns
+  current counts and the private evidence pointers. Raw generation does not imply owner-approved game use.
+
 - **Interaction latency.** The owner notes a pause when opening chests, doors and dungeons during concurrent
   development work. No independent performance defect is isolated. Recheck normal play without active builds before
   changing interaction or save policy. See [chest interaction](../src/Engine/Objects/Chest.cpp) and

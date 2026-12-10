@@ -828,5 +828,10 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   private pack acceptance remain pending, and no app or original asset archive is replaced.
 - 2026-12-09: The MM7 graphics source integration passes the default guarded full regression checkpoint with declared
   optional-feature skips. Renderer history is retained, artwork remains independently optional, and installed apps stay unchanged.
+- 2026-12-10: Resumed Claude-owned sprite generation in groups of two or three sheets, writing outputs and review
+  artifacts directly to the development SSD. Owner approval remains required before game use.
+- 2026-12-10: Paused sprite and texture production at the owner's request after Claude reached its token limit.
+  Rendered results and the remaining queue are preserved in the private SSD checkpoint. MM6 status records aggregate
+  progress, the bounded remaining request and the source-linked new-session starting steps.
 - 2026-12-10: Added the deferred Phase IV Enroth Architect vision, four-phase roadmap and source-linked architectural
   constraints. Documentation only, with no implementation or change to current trilogy priorities.

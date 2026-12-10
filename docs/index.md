@@ -17,7 +17,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 ## Status
 
 - [MM6 campaign status](mm6-campaign-status.md): what an MM6 player can do today, how it is verified, chain and
-  GrayFace progress, and the latest lane results.
+  GrayFace progress, latest lane results and the paused artwork production checkpoint with new-session steps.
 - [MM7 status](mm7-status.md): MM7 working gate, endings, durability and the current verified app replacement.
 - [MM7 playthrough go/no-go](mm7-playthrough-go-no-go.md): recorded automated GO and remaining ordinary acceptance.
 - [MM7 audit](mm7-audit.md): reviewed behavior, native dispositions, hidden references and the finite headless boundary.

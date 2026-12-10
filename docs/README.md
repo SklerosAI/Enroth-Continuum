@@ -61,6 +61,7 @@ first rule is that current source and tests outrank anything written here.
   [travel and maps](mm6-travel-and-maps.md), [media and UI](mm6-media-and-ui.md), [save format](mm6-save-format.md),
   [GrayFace patch reference](mm6-grayface-patch-reference.md)
 - **Graphics:** [MM6 HD rendering](mm6-hd-rendering.md), shared renderer integration and the separate optional artwork pack.
+  The [paused artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint) holds progress and new-session steps.
 - **Tooling:** [gameplay diagnostics](gameplay-diagnostics.md), [testing](testing.md), [build and dev setup](build-and-dev-setup.md),
   [planned trilogy agent interface](trilogy-agent-interface.md),
   [mods and the Atlas launcher](mods-and-atlas.md), [cross-game character plan](cross-game-characters.md),

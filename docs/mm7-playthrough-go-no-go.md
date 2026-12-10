@@ -4,11 +4,13 @@ Whether MM7 is ready for an end-to-end playthrough and what the recorded automat
 
 ## Verdict
 
-The current installed `ca9c4464a` passes guarded affected-title checks and bounded native launch, horseshoe use and
-copied-profile quicksave/normal quit/fresh-process reload with the SSD unmounted. Full ordinary campaign and audit
-acceptance remain separate. The ending-chain results below retain their historical artifact identities.
+The installed `96cf08e84` passes the December 10 full guarded matrix, hidden GPU/map-entry/repeated-process
+checks and headless copied-owner save checks with the new renderer and generated artwork off. Signed installed
+code identity passes, original owner saves remain unchanged and superseded bundles are removed. The owner explicitly
+deferred visual testing. Full ordinary campaign, native save/quit/relaunch, input and audible acceptance remain open.
+Earlier SSD-unmounted and ending-chain results retain their historical identities. See
+[MM7 status](mm7-status.md#december-10-headless-renderer-installation).
 Use [MM7-R1 through R5](remaining-work-plan.md#mm7-remaining-order) for remaining work after authorization.
-The 2026-12-07 plan revision leaves development paused and requires no new execution.
 
 ### Historical automated verdict
 

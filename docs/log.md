@@ -835,3 +835,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   progress, the bounded remaining request and the source-linked new-session starting steps.
 - 2026-12-10: Added the deferred Phase IV Enroth Architect vision, four-phase roadmap and source-linked architectural
   constraints. Documentation only, with no implementation or change to current trilogy priorities.
+
+- 2026-12-10: Installed source-owned `96cf08e84` MM6/MM7 renderer repairs after full guarded default/enabled, hidden GPU,
+  map-entry, repeated-process, installed-code identity and headless copied-save checks. Generated artwork stays off;
+  original owner data and the MM8 helper are preserved. Old and duplicate staged app bundles are removed. The owner
+  explicitly deferred visual testing.

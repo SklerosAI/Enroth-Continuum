@@ -1,14 +1,15 @@
 # MM6 campaign status
 
-Installed campaign evidence through 2026-12-06, with a separate graphics and artwork checkpoint dated 2026-12-10.
+Installed campaign and renderer evidence through 2026-12-10, with a separate paused artwork checkpoint.
 
 ## Summary
 
 The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) owns the proposed next slices.
-The 2026-12-07 update is planning only. Development remains paused while the owner plays.
+The December 7 roadmap update was planning only. The owner separately resumed renderer review, repairs and
+replacement on December 10.
 
-MM6 is installed from post-tag owner-repair source `ca9c4464a`. The published `ECv0.2.0` alpha tag remains at
-`7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
+MM6 is installed from renderer-repair source `96cf08e84`, including the prior owner repairs. The published
+`ECv0.2.0` alpha tag remains at `7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
 with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
 
 The initial exact-tag installation passed its bounded release acceptance on 2026-12-06. The owner then resumed the
@@ -25,13 +26,31 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## December 10 headless renderer installation
+
+The installed MM6 and MM7 helpers are source `96cf08e84`. They include this week's shared core renderer with
+compact palette sprites, eligible world-texture compression, mipmaps and anisotropic filtering. Original artwork
+is selected and generated artwork is off. The repair closes terrain-edge decal bounds, outdoor texture batch
+exhaustion and outdoor retexture cache ownership. Claude Opus 5.5 contributed GPU regressions and a final review
+with no blocking findings.
+
+The full guarded default/enabled matrix, explicit hidden GPU checks, all map-entry frames, repeated GPU profile
+rebuilds and headless copied-owner save checks pass. The signed installed executables match the tested build's
+code images, allowing only signing metadata and payload differences. Original profiles and saves remain unchanged;
+MM8's helper is preserved byte-for-byte. Superseded and duplicate staged app bundles are removed.
+
+The owner requested **headless checks only** and will do visual testing later. No new visible gameplay,
+physical-input, native save/quit/relaunch, heard-media or long-campaign acceptance is claimed. Details are in
+[releases](releases.md#december-10-renderer-playtest-replacement).
+
 ## Graphics and artwork
 
 The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08 and later released the
 shared renderer integration. The continuing `codex/mm7` source contains the renderer and default-off MM6 artwork
 selector through history-preserving merge `3d73e9d5e`. The original experiment checkouts remain retained.
-Generated artwork is a separate private pack. This artwork round makes no installed-app, native-archive, profile or
-save changes and does not alter the campaign acceptance boundary above.
+Generated artwork is a separate private pack. The paused artwork-production round makes no native-archive, profile or
+save changes. The separate December 10 renderer installation is recorded above and preserves the campaign
+acceptance boundary.
 
 ### Artwork production checkpoint
 

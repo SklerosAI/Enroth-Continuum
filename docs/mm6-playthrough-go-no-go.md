@@ -6,11 +6,14 @@ still blocks it.
 ## Verdict
 
 **Full ordinary campaign acceptance remains NO-GO. Bounded owner playtests are ready.**
-The installed owner-repair alpha is `ca9c4464a`. The published `ECv0.2.0` tag remains at `7859346b0`.
-Guarded source checks, the actual Atlas button, copied-profile quicksave, normal quit and fresh-process reload pass
-with the SSD unmounted. Horseshoe body use and retained reward are checked natively. The installed-app gate is closed.
-The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) separates short exploratory play from complete
-campaign acceptance. Its 2026-12-07 revision is planning only and leaves development paused.
+The installed renderer-repair alpha is `96cf08e84`. The published `ECv0.2.0` tag remains at `7859346b0`.
+The December 10 full guarded matrix, hidden GPU/map-entry/repeated-process checks and headless copied-owner save
+checks pass. Signed installed code identity passes; generated artwork is off, original saves remain unchanged and
+superseded app bundles are removed. The owner explicitly deferred visual testing. Earlier native save/relaunch,
+SSD-unmounted and horseshoe-use results retain their historical December 6 artifact identity. See
+[campaign status](mm6-campaign-status.md#december-10-headless-renderer-installation).
+The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) separates bounded exploratory play from complete
+campaign acceptance. The owner separately authorized this renderer repair and replacement after the planning-only roadmap.
 
 The owner has played an earlier build in New Sorpigal and identified defects. The installed replacement includes
 the chest, preview, loading and icon repairs, plus a native enemy-AI audit covering all 173 variants. Owner

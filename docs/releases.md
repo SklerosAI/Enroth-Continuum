@@ -100,9 +100,33 @@ image. Repairing this link preserves the existing archive and gives active diagn
 The candidate has three artwork cards: **Play MM6**, **Play MM7** and **Playtest MM8**. Original artwork is supplied
 from the owner's local game data during packaging and is never committed or distributed with source.
 
+## December 10 renderer playtest replacement
+
+The owner-local signed Atlas and MM6/MM7 helpers are rebuilt from frozen source `96cf08e84`, including this week's
+core renderer and three audit repairs. Generated artwork remains off; original local game data is selected. The
+published tags are unchanged. Claude Opus 5.5 authored the GPU regressions and found no blocking issues in a final
+read-only review.
+
+The guarded final matrix passes 1,321 unit, 828 MM7, 683 MM6 and 102 shared MM8 regular cases. Its 50 declared
+conditional skips all pass in separately enabled selections, leaving no deferred cases. Six explicit offscreen
+GPU tests pass. All 67 MM6 and 76 MM7 map entries pass hidden OpenGL load/frame checks without GL or texture
+capacity/fallback warnings. Both titles pass 50 same-process GPU profile rebuild/readback iterations. MM6's copied
+owner slot save/menu reload and MM7's fresh-process copied primary/backup loads pass headlessly. Style and changed-line
+static analysis pass; the whole-file static scan retains four pre-existing diagnostics outside the patch.
+
+Deep strict signatures, arm64/system-only linkage and installed executable code-image identity pass. The latter
+normalizes only signature payload/command fields and the signing-dependent `__LINKEDIT` sizes. Original profiles,
+saves, backups and selected recording roots match a fresh verified external snapshot. Atlas preferences remain
+unchanged. MM8's helper remains byte-identical. The old installed app and duplicate stage are deleted, including
+the transient superseded copy on SSD.
+
+The owner explicitly selected headless checks only and deferred visual testing. Earlier SSD-unmounted, native
+save/relaunch and horseshoe-use results remain historical December 6 evidence; this replacement does not repeat
+or relabel them. Ordinary long campaign, physical-input and heard-media acceptance remain open.
+
 ## December 6 post-tag owner repairs
 
-The current local Atlas and MM6/MM7 helpers come from `ca9c4464a`, replacing the initial `7859346b0` installation.
+The December 6 local Atlas and MM6/MM7 helpers came from `ca9c4464a`, replacing the initial `7859346b0` installation.
 The published `ECv0.2.0` tag is unchanged. MM8 retains its separate `821b393ee` helper and opening-area playtest status.
 Its horseshoe extension is planned only.
 

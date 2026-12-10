@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-12-09: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-10: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -21,11 +21,13 @@ backups and profile markers are unchanged; ordinary config/log and recording-poi
 See [releases](releases.md). Feature development remains paused after delivery.
 The installed MM7 runtime is post-tag owner-repair source `ca9c4464a`. The published `ECv0.2.0` MM6 alpha tag remains
 at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
+The installed MM7 runtime is renderer-repair source `96cf08e84`, including the prior owner repairs. The published
+`ECv0.2.0` MM6 alpha tag remains at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
 use. Turning it off retains the immediate 2-point reward. Cancel preserves the shoe and a confirmed choice consumes
-it once. The other repairs in this source are MM6-specific. Full guarded unit/MM6/MM7 and optional controls pass.
+it once. The shared renderer repairs and current headless acceptance are recorded below. Full guarded unit/MM6/MM7 and optional controls pass.
 See [horseshoe controls](mods-and-atlas.md#horseshoe-skill-point-choice-mm6-and-mm7).
 
-The installed app passes mechanical replacement and duplicate-app cleanup. Original saves, backups and profile
+The December 6 app passed mechanical replacement and duplicate-app cleanup. Original saves, backups and profile
 markers remain unchanged against a fresh verified external snapshot. The separately pinned MM8 helper is preserved.
 All three actual Atlas buttons reach their native menus with the SSD unmounted. MM7 native horseshoe body use,
 Cancel/reopen, selected reward, once-only consumption and copied-profile quicksave, normal quit and fresh-process
@@ -48,6 +50,23 @@ Those changes pass the November 26 MM7 matrix and durability gates. The common c
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
 
+## December 10 headless renderer installation
+
+The installed MM6 and MM7 helpers are source `96cf08e84`. They include this week's shared core renderer with
+compact palette sprites, eligible world-texture compression, mipmaps and anisotropic filtering. Original artwork
+is selected and generated artwork is off. The repair closes terrain-edge decal bounds, outdoor texture batch
+exhaustion and outdoor retexture cache ownership. Claude Opus 5.5 contributed GPU regressions and a final review
+with no blocking findings.
+
+The full guarded default/enabled matrix, explicit hidden GPU checks, all map-entry frames, repeated GPU profile
+rebuilds and headless copied-owner save checks pass. The signed installed executables match the tested build's
+code images, allowing only signing metadata and payload differences. Original profiles and saves remain unchanged;
+MM8's helper is preserved byte-for-byte. Superseded and duplicate staged app bundles are removed.
+
+The owner requested **headless checks only** and will do visual testing later. No new visible gameplay,
+physical-input, native save/quit/relaunch, heard-media or long-campaign acceptance is claimed. Details are in
+[releases](releases.md#december-10-renderer-playtest-replacement).
+
 ## December 9 graphics source integration
 
 The MM7 source branch includes the shared renderer upgrades with their original implementation commits retained.
@@ -60,8 +79,8 @@ The default-configuration guarded full unit and affected-title regular suites pa
 Those optional feature checks remain deferred to their configured-feature acceptance gates. Native hidden GPU storage,
 filtering and bitmap-integrity checks pass on the renderer topic. A private partial MM6 4x verification fixture also
 passes matched indoor/outdoor captures with unchanged HUD and control pixels. It is not an accepted full artwork pack.
-Installed helpers, profiles and saves are unchanged. MM6 and the continuing MM8 branch retain their own integration
-and acceptance boundaries. This source integration is not a new installed release or campaign certification.
+At that source-only checkpoint, installed helpers, profiles and saves were unchanged. MM6 and the continuing MM8
+branch retained their own integration and acceptance boundaries. This source integration is not a new installed release or campaign certification.
 
 ## Bookshelf Fortune source follow-up
 

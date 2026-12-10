@@ -34,6 +34,7 @@
 #include "Engine/Graphics/BspRenderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Camera.h"
+#include "Engine/Graphics/DecalBuilder.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -59,6 +60,9 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 
+#include "Library/Color/ColorTable.h"
+
+#include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 #include "Utility/ScopeGuard.h"
 
@@ -244,6 +248,15 @@ static void enterMapAtFirstShippedEntrance(EngineController &game, MapId map) {
         game.tick();
     ASSERT_TRUE(loaded);
     ASSERT_EQ(engine->_currentLoadedMapId, map);
+}
+
+static void restoreDefaultRendererProfile(EngineController &game) {
+    // The next draw rebuilds the world arrays, and sprites a legacy draw cached as RGBA are dropped.
+    applyDefaultRendererSettings(*engine->config);
+    game.runGameRoutine([] {
+        releaseCachedSpritesForTest();
+        render->ReleaseTerrain();
+    });
 }
 
 static std::vector<SweepTimer> loadedMapTimers() {
@@ -1399,6 +1412,186 @@ GAME_TEST(MM6HdRendering, DISABLED_RealGpuWorldTextureState) {
         return;
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
     checkWorldTextureProfilesForTest(game, false);
+    ASSERT_FALSE(window->isVisible());
+}
+
+GAME_TEST(MM6HdRendering, DISABLED_RealGpuTerrainEdgeBloodsplat) {
+    // Blood on the south-east corner tile of an outdoor map read terrain tiles past the 127x127 grid.
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+
+    enterFirstMapFromNewGame(game);
+    if (::testing::Test::HasFatalFailure())
+        return;
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+
+    const Pointi corner(126, 126);
+    const Vec2i cornerMin = gridToWorld({corner.x, corner.y + 1});
+    const Vec2i cornerMax = gridToWorld({corner.x + 1, corner.y});
+    const Vec2i mapMin = gridToWorld({0, 127});
+    const Vec2i mapMax = gridToWorld({127, 0});
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] { engine->decal_builder->Reset(false); }));
+    game.runGameRoutine([&] {
+        ASSERT_TRUE(pOutdoor->pTerrain.containsGrid(corner));
+        ASSERT_FALSE(pOutdoor->pTerrain.containsGrid({corner.x + 1, corner.y}));
+        ASSERT_FALSE(pOutdoor->pTerrain.containsGrid({corner.x, corner.y + 1}));
+        Vec3f pos((cornerMin.x + cornerMax.x) / 2, (cornerMin.y + cornerMax.y) / 2, 0);
+        ASSERT_EQ(worldToGrid(pos), corner);
+        pos.z = pOutdoor->pTerrain.heightByPos(pos) + 30; // Where a monster dying there leaves its blood.
+        engine->decal_builder->Reset(false);
+        engine->decal_builder->AddBloodsplat(pos, colorTable.Red, 300); // Covers row and column 127, which have no tiles.
+    });
+    if (::testing::Test::HasFatalFailure())
+        return;
+
+    drawOffscreenGameFrame(game);
+    game.runGameRoutine([&] {
+        const DecalBuilder &decals = *engine->decal_builder;
+        ASSERT_GT(decals.DecalsCount, 0u);
+        int onCorner = 0;
+        for (unsigned i = 0; i < decals.DecalsCount; i++) {
+            const Decal &decal = decals.Decals[i];
+            bool inCorner = decal.uNumVertices >= 3;
+            for (int v = 0; v < decal.uNumVertices; v++) {
+                const Vec3f &p = decal.pVertices[v].vWorldPosition;
+                EXPECT_GE(p.x, mapMin.x - 1.0f) << i;
+                EXPECT_LE(p.x, mapMax.x + 1.0f) << i;
+                EXPECT_GE(p.y, mapMin.y - 1.0f) << i;
+                EXPECT_LE(p.y, mapMax.y + 1.0f) << i;
+                inCorner = inCorner && p.x >= cornerMin.x - 1.0f && p.x <= cornerMax.x + 1.0f &&
+                           p.y >= cornerMin.y - 1.0f && p.y <= cornerMax.y + 1.0f;
+            }
+            onCorner += inCorner;
+        }
+        EXPECT_GT(onCorner, 0);
+    });
+    ASSERT_FALSE(window->isVisible());
+}
+
+GAME_TEST(MM6HdRendering, DISABLED_RealGpuEveryOutdoorMapModelFacesSampleTheirBitmaps) {
+    // Outdoor model faces drew the water texture once a map's model bitmap sizes outnumbered the renderer's arrays.
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    auto *gl = dynamic_cast<OpenGLRenderer *>(render);
+    ASSERT_NE(gl, nullptr);
+
+    enterFirstMapFromNewGame(game);
+    if (::testing::Test::HasFatalFailure())
+        return;
+    applyLegacyRendererSettings(*engine->config); // Uncompressed arrays, read back exactly.
+    MM_AT_SCOPE_EXIT(restoreDefaultRendererProfile(game));
+
+    int outdoorMaps = 0;
+    int faces = 0;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        if (!isMapOutdoor(GameTitle::MM6, map))
+            continue;
+        const std::string &fileName = pMapTable->pInfos[map].fileName;
+        if (map != engine->_currentLoadedMapId)
+            enterMapAtFirstShippedEntrance(game, map);
+        if (::testing::Test::HasFatalFailure())
+            return;
+        game.runGameRoutine([] { render->ReleaseTerrain(); });
+        drawOffscreenGameFrame(game);
+        game.runGameRoutine([&] {
+            const OutdoorModelFaceLayersForTest layers = checkOutdoorModelFaceLayersForTest(*gl, fileName);
+            EXPECT_EQ(layers.checked, layers.eligible) << fileName; // A rebuild assigns every textured face a layer.
+            faces += layers.checked;
+        });
+        ++outdoorMaps;
+    }
+    EXPECT_EQ(outdoorMaps, 15);
+    EXPECT_GT(faces, 0);
+    ASSERT_FALSE(window->isVisible());
+}
+
+GAME_TEST(MM6HdRendering, DISABLED_RealGpuRetexturedOutdoorFacesSampleTheirBitmaps) {
+    // Outdoor model faces retextured after the first draw looked their bitmap up among the dungeon arrays and drew water.
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    auto *gl = dynamic_cast<OpenGLRenderer *>(render);
+    ASSERT_NE(gl, nullptr);
+
+    enterFirstMapFromNewGame(game);
+    if (::testing::Test::HasFatalFailure())
+        return;
+    applyLegacyRendererSettings(*engine->config); // Uncompressed arrays, read back exactly.
+    MM_AT_SCOPE_EXIT(restoreDefaultRendererProfile(game));
+    game.runGameRoutine([] { render->ReleaseTerrain(); });
+    drawOffscreenGameFrame(game);
+
+    // The next draw resolves the layer SetTexture clears only on the faces it draws.
+    std::vector<int> retextured;
+    game.runGameRoutine([&] {
+        for (const BSPModel &model : pOutdoor->pBModels) {
+            for (int faceId : model.faces) {
+                BLVFace &face = pOutdoor->faces[faceId];
+                if (face.Invisible() || !face.GetTexture() || face.IsAnimated())
+                    continue;
+                const std::string name = face.GetTexture()->name();
+                face.SetTexture(name);
+                EXPECT_EQ(face.texlayer, -1) << faceId;
+                retextured.push_back(faceId);
+            }
+        }
+    });
+    ASSERT_FALSE(retextured.empty());
+    drawOffscreenGameFrame(game);
+
+    int drawnFaceId = -1;
+    game.runGameRoutine([&] {
+        int drawn = 0;
+        for (int faceId : retextured) {
+            const BLVFace &face = pOutdoor->faces[faceId];
+            if (face.texlayer == -1)
+                continue;
+            drawn++;
+            if (drawnFaceId < 0 && !ascii::noCaseEquals(face.GetTexture()->name(), "wtrtyl"))
+                drawnFaceId = faceId;
+        }
+        EXPECT_GT(drawn, 0);
+        checkOutdoorModelFaceLayersForTest(*gl, "retextured with their own bitmaps");
+    });
+    ASSERT_GE(drawnFaceId, 0);
+
+    // A bitmap that no outdoor model face of the map uses has no array layer yet.
+    std::string replacement;
+    game.runGameRoutine([&] {
+        std::set<std::string> used;
+        for (const BLVFace &face : pOutdoor->faces)
+            if (face.GetTexture())
+                for (GraphicsImage *frame : outdoorFaceBitmapsForTest(face))
+                    used.insert(ascii::toLower(frame->name()));
+        std::vector<std::string> candidates;
+        if (pOutdoor->sky_texture)
+            candidates.push_back(pOutdoor->sky_texture->name());
+        for (int y = 0; y < 127; y++)
+            for (int x = 0; x < 127; x++)
+                candidates.push_back(pOutdoor->pTerrain.tileDataByGrid({x, y}).textureName);
+        for (const std::string &name : candidates) {
+            if (!name.empty() && !ascii::noCaseEquals(name, "wtrtyl") && !used.contains(ascii::toLower(name)) &&
+                engine->resources()->bitmapSize(name) != Sizei()) {
+                replacement = name;
+                break;
+            }
+        }
+    });
+    ASSERT_FALSE(replacement.empty());
+
+    game.runGameRoutine([&] { pOutdoor->faces[drawnFaceId].SetTexture(replacement); });
+    drawOffscreenGameFrame(game);
+    game.runGameRoutine([&] {
+        const BLVFace &face = pOutdoor->faces[drawnFaceId];
+        ASSERT_NE(face.texlayer, -1); // Same view, so the face is drawn again.
+        EXPECT_TRUE(ascii::noCaseEquals(face.GetTexture()->name(), replacement)) << face.GetTexture()->name();
+        checkOutdoorModelFaceLayersForTest(*gl, fmt::format("face {} retextured with {}", drawnFaceId, replacement));
+    });
     ASSERT_FALSE(window->isVisible());
 }
 

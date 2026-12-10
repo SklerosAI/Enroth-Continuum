@@ -51,6 +51,11 @@ class OpenGLRenderer : public BaseRenderer {
         return {std::begin(bsptextures), std::end(bsptextures)};
     }
 
+    /** Outdoor model arrays indexed by each face's texture unit, zero for unused arrays. */
+    std::vector<GLuint> outdoorModelTextureArraysForTest() const {
+        return {std::begin(outbuildtextures), std::end(outbuildtextures)};
+    }
+
     /** Width, first GPU vertex, vertex count and texture id of each mixed-size MM6 terrain batch. */
     std::array<std::array<int, 4>, 8> terrainBatchesForTest() const {
         std::array<std::array<int, 4>, 8> result{};
@@ -170,6 +175,14 @@ class OpenGLRenderer : public BaseRenderer {
      * valid base level with linear filtering and the fallback is counted and logged.
      */
     void buildWorldTextureArray(int width, int height, int layerCount, bool repeat, std::span<const WorldTextureLayer> layers);
+    /**
+     * @param name                      Bitmap of an outdoor model face.
+     * @return                          Its array and layer as `unit << 8 | layer`. A new bitmap gets the next available
+     *                                  layer. `wtrtyl` retains the animated water at array zero, layer zero.
+     */
+    int outdoorModelTextureSlot(const std::string &name);
+    void updateOutdoorModelTextureArrays();
+
     bool _supportsS3tc = false;
     bool _supportsAnisotropy = false;
     float _maxAnisotropy = 1.0f;
@@ -222,7 +235,7 @@ class OpenGLRenderer : public BaseRenderer {
     unsigned int terraintexturesizes[8]{};
     std::map<std::string, int> terraintexmap;
 
-    // outside building shader, one texture array per texture size
+    // Outdoor arrays are sequential draw batches, each holding one bitmap size.
     static constexpr int outbuildTextureArrayCapacity = 64;
     std::array<OpenGLVertexBuffer<ShaderVertex>, outbuildTextureArrayCapacity> _outbuildBuffers;
     std::array<std::vector<ShaderVertex>, outbuildTextureArrayCapacity> _outbuildVertices;
@@ -230,6 +243,7 @@ class OpenGLRenderer : public BaseRenderer {
     unsigned int numoutbuildtexloaded[outbuildTextureArrayCapacity]{};
     unsigned int outbuildtexturewidths[outbuildTextureArrayCapacity]{};
     unsigned int outbuildtextureheights[outbuildTextureArrayCapacity]{};
+    std::array<unsigned int, outbuildTextureArrayCapacity> _outbuildBuiltLayers{};
     std::map<std::string, int> outbuildtexmap;
 
     // indoors bsp shader

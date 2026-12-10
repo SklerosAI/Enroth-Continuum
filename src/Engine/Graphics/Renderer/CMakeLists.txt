@@ -21,6 +21,7 @@ set(ENGINE_GRAPHICS_RENDERER_HEADERS
         RendererEnums.h
         RendererFactory.h
         TextureRenderId.h
+        WorldTextureArray.h
         WorldTextureSettings.h)
 
 add_library(engine_graphics_renderer STATIC ${ENGINE_GRAPHICS_RENDERER_SOURCES} ${ENGINE_GRAPHICS_RENDERER_HEADERS})
@@ -44,7 +45,7 @@ target_link_libraries(engine_graphics_renderer
 
 if(OE_BUILD_TESTS)
     # WorldTextureSettings.h is header-only and GL-free, so the test needs only the color type.
-    add_library(test_engine_graphics_renderer OBJECT Tests/WorldTextureSettings_ut.cpp)
+    add_library(test_engine_graphics_renderer OBJECT Tests/WorldTextureSettings_ut.cpp Tests/WorldTextureArray_ut.cpp)
     target_link_libraries(test_engine_graphics_renderer PUBLIC testing_unit library_color)
     target_check_style(test_engine_graphics_renderer)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_graphics_renderer)

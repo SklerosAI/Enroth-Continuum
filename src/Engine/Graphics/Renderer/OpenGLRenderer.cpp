@@ -61,6 +61,7 @@
 #include "Utility/String/Format.h"
 
 #include "OpenGLShader.h"
+#include "WorldTextureArray.h"
 #include "WorldTextureSettings.h"
 
 #ifndef LOWORD
@@ -1095,6 +1096,50 @@ void OpenGLRenderer::buildWorldTextureArray(int width, int height, int layerCoun
                                                            _supportsAnisotropy, _maxAnisotropy));
 }
 
+int OpenGLRenderer::outdoorModelTextureSlot(const std::string &name) {
+    if (auto known = outbuildtexmap.find(name); known != outbuildtexmap.end())
+        return known->second;
+    if (name == "wtrtyl")
+        return 0;
+
+    GraphicsImage *bitmap = assets->getBitmap(name);
+    const int width = bitmap->width();
+    const int height = bitmap->height();
+    if (width <= 0 || height <= 0 || width > GPU_MAX_TEX_SIZE || height > GPU_MAX_TEX_SIZE)
+        throw Exception("Unsupported outdoor model bitmap dimensions {}x{} for {}", width, height, name);
+    const int unit = world_texture::findArrayForLayer(outbuildtexturewidths, outbuildtextureheights, numoutbuildtexloaded, width, height);
+    if (unit < 0)
+        throw Exception("Outdoor model texture array capacity exhausted for {} ({}x{})", name, width, height);
+    if (outbuildtexturewidths[unit] == 0) {
+        outbuildtexturewidths[unit] = width;
+        outbuildtextureheights[unit] = height;
+    }
+    const int unitlayer = (unit << 8) | static_cast<int>(numoutbuildtexloaded[unit]);
+    numoutbuildtexloaded[unit]++;
+    outbuildtexmap.emplace(name, unitlayer);
+    return unitlayer;
+}
+
+void OpenGLRenderer::updateOutdoorModelTextureArrays() {
+    for (int unit = 0; unit < outbuildTextureArrayCapacity; unit++) {
+        assert(numoutbuildtexloaded[unit] <= static_cast<unsigned int>(world_texture::ARRAY_LAYER_CAPACITY));
+        if (numoutbuildtexloaded[unit] == _outbuildBuiltLayers[unit])
+            continue;
+        if (outbuildtextures[unit])
+            glDeleteTextures(1, &outbuildtextures[unit]);
+        glGenTextures(1, &outbuildtextures[unit]);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
+        std::vector<WorldTextureLayer> layers;
+        for (const auto &[name, slot] : outbuildtexmap)
+            if (((slot & 0xFF00) >> 8) == unit)
+                layers.push_back({slot & 0xFF, assets->getBitmap(waterLayerBitmapName(name))->rgba().pixels().data()});
+        warnPartialWorldTextureScale(outbuildtexturewidths[unit], outbuildtextureheights[unit], config->graphics.WorldTextureScale.value());
+        buildWorldTextureArray(outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit], true, layers);
+        _outbuildBuiltLayers[unit] = numoutbuildtexloaded[unit];
+    }
+}
+
 void OpenGLRenderer::DeleteTexture(TextureRenderId id) {
     if (!id)
         return;
@@ -1545,10 +1590,8 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
 
         for (int loopy = (gridPos.y - scope); loopy <= (gridPos.y + scope); ++loopy) {
             for (int loopx = (gridPos.x - scope); loopx <= (gridPos.x + scope); ++loopx) {
-                if (loopy < 0) continue;
-                if (loopy > 127) continue;
-                if (loopx < 0) continue;
-                if (loopx > 127) continue;
+                if (!pOutdoor->pTerrain.containsGrid({loopx, loopy}))
+                    continue;
 
 
                 // top tri
@@ -2482,7 +2525,6 @@ void OpenGLRenderer::Present() {
 
 void OpenGLRenderer::DrawOutdoorBuildings() {
     _initWaterTiles();
-    const int outbuildTextureArrays = engine->gameTitle() == GameTitle::MM8 ? outbuildTextureArrayCapacity : 16;
     // shader
     // verts are streamed to gpu as required
     // textures can be different sizes
@@ -2496,7 +2538,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
     if (!_outbuildBuffers[0]) {
         // initialize vertex vectors
-        for (int i = 0; i < outbuildTextureArrays; i++) {
+        for (int i = 0; i < outbuildTextureArrayCapacity; i++) {
             _outbuildVertices[i].clear();
         }
 
@@ -2569,55 +2611,9 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
                         // loop while running down animlength with frame animtimes
                         do {
-                            // check if tile->name is already in list
-                            auto mapiter = outbuildtexmap.find(texname);
-                            if (mapiter != outbuildtexmap.end()) {
-                                // if so, extract unit and layer
-                                int unitlayer = mapiter->second;
-                                texlayer = unitlayer & 0xFF;
-                                texunit = (unitlayer & 0xFF00) >> 8;
-                            } else if (texname == "wtrtyl") {
-                                // water tile
-                                texunit = 0;
-                                texlayer = 0;
-                            } else {
-                                // else need to add it
-                                auto thistexture = assets->getBitmap(texname);
-                                int width = thistexture->width();
-                                int height = thistexture->height();
-                                // check size to see what unit it needs
-                                int i;
-                                for (i = 0; i < outbuildTextureArrays; i++) {
-                                    if ((outbuildtexturewidths[i] == width && outbuildtextureheights[i] == height) || outbuildtexturewidths[i] == 0) break;
-                                }
-
-                                if (i == outbuildTextureArrays) {
-                                    MM_WARNING("Texture unit full - draw building!");
-                                    texunit = 0;
-                                    texlayer = 0;
-                                } else {
-                                    if (outbuildtexturewidths[i] == 0) {
-                                        outbuildtexturewidths[i] = width;
-                                        outbuildtextureheights[i] = height;
-                                    }
-
-                                    texunit = i;
-                                    texlayer = numoutbuildtexloaded[i];
-
-                                    // encode unit and layer together
-                                    int encode = (texunit << 8) | texlayer;
-
-                                    if (numoutbuildtexloaded[i] < 256) {
-                                        // intsert into tex map
-                                        outbuildtexmap.insert(std::make_pair(texname, encode));
-                                        numoutbuildtexloaded[i]++;
-                                    } else {
-                                        MM_WARNING("Texture layer full - draw building!");
-                                        texunit = 0;
-                                        texlayer = 0;
-                                    }
-                                }
-                            }
+                            const int unitlayer = outdoorModelTextureSlot(texname);
+                            texlayer = unitlayer & 0xFF;
+                            texunit = (unitlayer & 0xFF00) >> 8;
 
                             if (face.IsAnimated()) {
                                 // TODO(pskelton): any instances where animTime is not consistent would need checking
@@ -2636,38 +2632,15 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             //}
         }
 
-        for (int l = 0; l < outbuildTextureArrays; l++) {
+        for (int l = 0; l < outbuildTextureArrayCapacity; l++) {
             _outbuildBuffers[l].reset(GL_DYNAMIC_DRAW,
                 &ShaderVertex::pos, &ShaderVertex::texuv, &ShaderVertex::texturelayer,
                 &ShaderVertex::normal, &ShaderVertex::attribs);
         }
-
-        // texture set up
-
-        // loop over all units
-        for (int unit = 0; unit < outbuildTextureArrays; unit++) {
-            assert(numoutbuildtexloaded[unit] <= 256);
-            // skip if textures are empty
-            if (numoutbuildtexloaded[unit] == 0) continue;
-
-            glGenTextures(1, &outbuildtextures[unit]);
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
-
-            std::vector<WorldTextureLayer> layers;
-            for (const auto &[name, comb] : outbuildtexmap) {
-                int tlayer = comb & 0xFF;
-                int tunit = (comb & 0xFF00) >> 8;
-                if (tunit == unit)
-                    layers.push_back({tlayer, assets->getBitmap(waterLayerBitmapName(name))->rgba().pixels().data()});
-            }
-            warnPartialWorldTextureScale(outbuildtexturewidths[unit], outbuildtextureheights[unit], config->graphics.WorldTextureScale.value());
-            buildWorldTextureArray(outbuildtexturewidths[unit], outbuildtextureheights[unit], numoutbuildtexloaded[unit], true, layers);
-        }
     }
 
         // else update verts - blank store
-        for (int i = 0; i < outbuildTextureArrays; i++) {
+        for (int i = 0; i < outbuildTextureArrayCapacity; i++) {
             _outbuildVertices[i].clear();
         }
 
@@ -2693,21 +2666,10 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
                                     texunit = face.texunit;
                                 }
 
-                                if (texlayer == -1) { // texture has been reset - see if its in the map
-                                    GraphicsImage *tex = face.GetTexture();
-                                    std::string texname = tex->name();
-                                    auto mapiter = bsptexmap.find(texname);
-                                    if (mapiter != bsptexmap.end()) {
-                                        // if so, extract unit and layer
-                                        int unitlayer = mapiter->second;
-                                        face.texlayer = texlayer = unitlayer & 0xFF;
-                                        face.texunit = texunit = (unitlayer & 0xFF00) >> 8;
-                                    } else {
-                                        MM_WARNING("Texture not found in map!");
-                                        // TODO(pskelton): set to water for now - fountains in walls of mist
-                                        texunit = face.texlayer = 0;
-                                        texlayer = face.texunit = 0;
-                                    }
+                                if (texlayer == -1) {
+                                    const int unitlayer = outdoorModelTextureSlot(face.GetTexture()->name());
+                                    face.texlayer = texlayer = unitlayer & 0xFF;
+                                    face.texunit = texunit = (unitlayer & 0xFF00) >> 8;
                                 }
 
                                 int attribflags = 0;
@@ -2766,7 +2728,9 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             }
         }
 
-        for (int l = 0; l < outbuildTextureArrays; l++) {
+        updateOutdoorModelTextureArrays();
+
+        for (int l = 0; l < outbuildTextureArrayCapacity; l++) {
             if (!_outbuildVertices[l].empty()) {
                 _outbuildBuffers[l].update(_outbuildVertices[l]);
             }
@@ -2868,19 +2832,15 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
     glActiveTexture(GL_TEXTURE0);
 
-    for (int unit = 0; unit < outbuildTextureArrays; unit++) {
-        // skip if textures are empty
-        //if (numoutbuildtexloaded[unit] > 0) {
-            if (unit == 1) {
-                glUniform1i(outbuildshader.uniformLocation("watertiles"), GLint(0));
-            }
-
-            // draw each set of triangles
-            glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
-            _outbuildBuffers[unit].bind();
-            glDrawArrays(GL_TRIANGLES, 0, _outbuildVertices[unit].size());
-            drawcalls++;
-        //}
+    for (int unit = 0; unit < outbuildTextureArrayCapacity; unit++) {
+        if (unit == 1)
+            glUniform1i(outbuildshader.uniformLocation("watertiles"), GLint(0));
+        if (_outbuildVertices[unit].empty())
+            continue;
+        glBindTexture(GL_TEXTURE_2D_ARRAY, outbuildtextures[unit]);
+        _outbuildBuffers[unit].bind();
+        glDrawArrays(GL_TRIANGLES, 0, _outbuildVertices[unit].size());
+        drawcalls++;
     }
 
     // unload
@@ -3853,6 +3813,7 @@ void OpenGLRenderer::ReleaseTerrain() {
         _outbuildBuffers[i].reset();
         _outbuildVertices[i].clear();
     }
+    _outbuildBuiltLayers.fill(0);
 }
 
 void OpenGLRenderer::ReleaseBSP() {

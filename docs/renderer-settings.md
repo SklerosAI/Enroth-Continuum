@@ -87,6 +87,12 @@ Startup probes the extension list once on desktop OpenGL and GLES. `GL_EXT_textu
 generated GLAD headers are core only, so the S3TC and anisotropy tokens are numeric constants in
 [OpenGLRenderer.cpp](../src/Engine/Graphics/Renderer/OpenGLRenderer.cpp).
 
+Outdoor model arrays group bitmaps by width and height. Every title has up to 64 sequential draw batches. A size
+with 256 assigned layers continues in another array. These batches share one sampler, so their count is independent
+of simultaneous texture units. Runtime texture changes resolve through the outdoor map and rebuild an affected
+array before drawing a newly assigned bitmap. Animated water retains array zero, layer zero. Exhausting every batch
+reports an error instead of substituting water for the material.
+
 ## Terrain shorelines
 
 Terrain land layers carry a binary alpha. A transparent texel shows the tile's liquid, water or, in MM8, lava or tar.
@@ -137,6 +143,7 @@ benchmarks of the original Windows executables. Asset files and timing artifacts
 
 ## Source
 
+- [WorldTextureArray.h](../src/Engine/Graphics/Renderer/WorldTextureArray.h): outdoor array selection and layer capacity.
 - [WorldTextureSettings.h](../src/Engine/Graphics/Renderer/WorldTextureSettings.h): validation, compression,
   anisotropy, logical-size and premultiply rules, unit tested in
   [WorldTextureSettings_ut.cpp](../src/Engine/Graphics/Renderer/Tests/WorldTextureSettings_ut.cpp).

@@ -151,6 +151,8 @@ benchmarks of the original Windows executables. Asset files and timing artifacts
   `buildWorldTextureArray` and the extension probe in `Initialize`.
 - [glterrain.frag](../resources/shaders/glterrain.frag), [gloutbuild.frag](../resources/shaders/gloutbuild.frag) and
   [glbspshader.frag](../resources/shaders/glbspshader.frag).
+- [GameTests_MM6MapSweep.cpp](../test/Bin/GameTest/GameTests_MM6MapSweep.cpp): isolated terrain-edge, all-outdoor-material
+  and runtime-retexture GPU regressions.
 - [GameConfig.h](../src/Application/GameConfig.h): the `graphics` entries.
 - [WorldTextureStateForTest.h](../test/Bin/GameTest/WorldTextureStateForTest.h): the CPU checks the `MM6HdRendering`,
   `MM7Rendering` and `MM8Rendering` suites run headless, and the hidden-GL checks of exact sampler and storage state

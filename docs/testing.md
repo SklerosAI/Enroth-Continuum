@@ -1311,6 +1311,7 @@ change. The question asked again after the load is solved, and the writer saves 
 loads the quick save and finds the question unsolved, then loads `save000.mm8` and gets only the solved hint when it
 asks again.
 | MM6 | `MM6HdRendering.DISABLED_RealGpuOddWidthStorageAndReload`, `MM6HdRendering.DISABLED_RealGpuWorldTextureState` |
+| MM6 | `MM6HdRendering.DISABLED_` + `RealGpuTerrainEdgeBloodsplat`, `RealGpuEveryOutdoorMapModelFacesSampleTheirBitmaps`, `RealGpuRetexturedOutdoorFacesSampleTheirBitmaps` |
 | MM7 | `MM7Rendering.DISABLED_RealGpuIndexedAndWorldTextureState` |
 | MM8 | `MM8Rendering.DISABLED_RealGpuIndexedAndWorldTextureState` |
 
@@ -1319,6 +1320,10 @@ of every world array under the default, a lower anisotropy request and the legac
 real draw. Optional `ENROTH_RENDERER_STATE_CAPTURE` names a normalized PNG path under the allowed capture roots.
 The tests append the map type and profile to that name and save each real frame for visual inspection.
 The runner creates a fresh private output directory. See [Renderer settings](renderer-settings.md).
+
+The outdoor model checks compare assigned array layers with native bitmap decoding. The dedicated MM6 tests cover
+the final terrain tile, every outdoor map and texture changes after the first draw. They use the same isolated
+OpenGL admission and disposable state as the renderer-state checks.
 
 These world-state tests also read back synthetic opaque-black, opaque-white, dark-color and transparent texels
 through the real world-array upload and mipmap paths. Set `ENROTH_RENDERER_BENCHMARK=1` with the capture output path

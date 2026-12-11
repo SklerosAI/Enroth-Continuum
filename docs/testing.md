@@ -1108,11 +1108,13 @@ mana and recovery. The test checks the HUD draw calls, effect durations and cons
 Its fixture grants the seven learned spells, Expert school skills and one initial mana pool. It never resets effects
 or recovery or refills mana between casts. The focused spell regressions and the all-99 learning sweep remain.
 
-The grouped MM6 save scenarios retain distinct v5 first-map and v7 multi-map boundaries. First-map monster loot
+The grouped MM6 save scenarios retain distinct first-map and multi-map boundaries. First-map monster loot
 and an herb share one initialized party, save and clean-reset reload. The multi-map scenario acquires random
 floor treasure, an NPC reward, a monster drop, corpse-carried loot, an event-generated weapon and a fixed floor
 item before one save/reset/reload. It checks the full carried-record list and complete 28-byte native records for
-every acquisition. Hive artifacts, a relic and a special bonus share one save-only scenario. Equipped poison
+every acquisition. Their expected native view includes current item flags and preserves every opaque record byte.
+Legacy v5 admission remains covered by the separate Beacon and slot tests. Hive artifacts, a relic and a special
+bonus share one save-only scenario. Equipped poison
 resistance, post-load pickup, parked-map records, generated-NPC/RNG owners and fresh-process durability stay separate.
 See [MM6 save tests](../test/Bin/GameTest/GameTests_MM6Autosave.cpp).
 

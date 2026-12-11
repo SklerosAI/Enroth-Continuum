@@ -398,6 +398,9 @@ current runtime source identity and data metadata, and its XML and log still hav
 pass under the current rules. The runtime source identity covers tracked and untracked files as Git would commit
 them, except `docs/`, Markdown files and the guard itself, so committing tested content or editing documentation
 keeps evidence. Anything else runs fresh and the reason is printed. Receipts written before this format are refused.
+Serial runs atomically checkpoint completed selections. SIGINT/SIGTERM preserves a terminal failed receipt whose
+completed selections can be reused under the same identity/hash/data checks. Running checkpoints and incomplete
+selections remain ineligible. An interrupted partial shard set still reruns as a full selection.
 For a sharded result, reuse also revalidates the complete ordered discovery inventory and every shard's phase
 metadata, XML and log against their recorded hashes and coverage. Top-level aggregate
 counts alone cannot be reused as proof.
@@ -1082,6 +1085,16 @@ moving on. Do not replace normal item use or casting with direct writes to the l
 Keep focused regression tests where they isolate a failure, need a different map, exercise rejection, or verify fresh
 process save durability. Consolidated sweeps complement those tests. A fresh process for every catalogue entry is not
 required.
+
+Target the smallest practical set of distinct behavioral contracts. Success and rejection variants that share a
+fixture can be table rows in one scenario; an edit does not require a new positive/negative pair for every line.
+Retire an older case when a retained scenario demonstrably contains its assertions and relevant input/restore path.
+Record that coverage mapping and preserve the bug description. Group compatible interactions under one party/map
+initialization and remove redundant save/load cycles, while keeping a clean reset before persistence assertions.
+Do not merge corruption/atomicity faults or fresh-process admission into an ordinary happy-path scenario.
+Mechanical and lint-only changes use existing relevant tests and static/build checks; test-only consolidation uses
+retained-contract checks. Neither needs a new synthetic regression for unchanged behavior.
+
 
 `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` begins with all 99 books across the party's inventories and learns all
 99 on one character through ordinary item use in one headless session. It verifies the matching learned bit, total

@@ -99,6 +99,11 @@ takes 20 to 30 minutes. A reused build recompiles only what changed.
 - A lane reports exactly what has been built or tested. Coordinate 3–4 implementation steps per routine test batch.
   The integrator may build/test several reviewed steps together while preserving source ownership, exact source
   receipts and required fix-reverted reproducers. Pending central validation must stay explicit.
+- Every lane verifies its changed behavioral contracts before it reports. Behavior changes need a reproducer
+  when existing evidence does not already establish the failure. Mechanical/lint-only edits use existing relevant
+  tests and static checks; consolidation records the old-to-retained assertion mapping. Do not add a positive and
+  regression case per line or repeat equivalent counterfactual runs. Coordinated title lanes may share one final
+  integration build and acceptance round after their changes are reviewed together.
 - After about six lanes, or after `claude/mm6` is rebased onto `master`, the slot gets one clean build. Delete its
   `build/`, configure, and build again. A long incremental chain can carry stale objects and old CMake settings.
 - A slot with nothing queued is removed rather than left holding its build. At the end of a round only the

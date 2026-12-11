@@ -481,7 +481,7 @@ void openJudgeGrey(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_BARROW_DOWNS_HARMONDALE_ARBITER);
     auto judge = std::ranges::find_if(houseNpcs, [](const HouseNpcDesc &entry) {
-        return entry.npc == &pNPCStats->pNPCData[74];
+        return entry.npc == &pNPCStats->pNPCData[judgeGreyId];
     });
     ASSERT_NE(judge, houseNpcs.end());
     if (houseNpcs.size() > 1) {
@@ -495,11 +495,11 @@ void installDarkArbiterAfterBalancedWar(EngineController &game) {
     ASSERT_TRUE(pParty->_questBits[QBIT_LOREN_STEEL_RESCUED]);
     acquireGryphonheartTrumpet(game);
     openJudgeGrey(game);
-    const unsigned int handIn = findNpcEvent(74, [](const EvtInstruction &instruction) {
+    const unsigned int handIn = findNpcEvent(judgeGreyId, [](const EvtInstruction &instruction) {
         return eventChangesQuestBit(instruction, QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_ARBITER) &&
                instruction.opcode != EVENT_Subtract;
     });
-    ASSERT_TRUE(selectNpcEvent(game, 74, handIn));
+    ASSERT_TRUE(selectNpcEvent(game, judgeGreyId, handIn));
     ASSERT_TRUE(pParty->_questBits[QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_ARBITER]);
     leaveHouse(game);
 
@@ -519,15 +519,15 @@ void installDarkArbiterAfterBalancedWar(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_TAVERN_DEYJA);
     auto judge = std::ranges::find_if(houseNpcs, [](const HouseNpcDesc &entry) {
-        return entry.npc == &pNPCStats->pNPCData[78];
+        return entry.npc == &pNPCStats->pNPCData[evilJudgeId];
     });
     ASSERT_NE(judge, houseNpcs.end());
     if (houseNpcs.size() > 1) {
         game.pressGuiButton(fmt::format("House_Npc{}", judge - houseNpcs.begin()));
         game.tick();
     }
-    ASSERT_TRUE(selectNpcEvent(game, 78, pNPCStats->pNPCData[78].dialogue_1_evt_id));
-    ASSERT_TRUE(pNPCStats->pNPCData[78].Hired());
+    ASSERT_TRUE(selectNpcEvent(game, evilJudgeId, pNPCStats->pNPCData[evilJudgeId].dialogue_1_evt_id));
+    ASSERT_TRUE(pNPCStats->pNPCData[evilJudgeId].Hired());
     leaveHouse(game);
 
     game.teleportTo(MAP_HARMONDALE, Vec3f(20992, -6450, 672), 90);
@@ -538,8 +538,8 @@ void installDarkArbiterAfterBalancedWar(EngineController &game) {
     ASSERT_TRUE(pParty->_questBits[QBIT_DARK_PATH]);
     ASSERT_TRUE(pParty->_questBits[QBIT_ARCHIBALD_VISIT_ACTIVE]);
     ASSERT_FALSE(pParty->_questBits[QBIT_ARBITER_CHOICE_ACTIVE]);
-    ASSERT_FALSE(pNPCStats->pNPCData[78].Hired());
-    ASSERT_EQ(pNPCStats->pNPCData[78].house, HOUSE_HARMONDALE_ARBITER_2);
+    ASSERT_FALSE(pNPCStats->pNPCData[evilJudgeId].Hired());
+    ASSERT_EQ(pNPCStats->pNPCData[evilJudgeId].house, HOUSE_HARMONDALE_ARBITER_2);
     leaveHouse(game);
 }
 
@@ -825,51 +825,8 @@ GAME_TEST(MM7WarRevealMatrix, ExposedDecoysArePhysicalDeathAndFailureRoutes) {
     }
 }
 
-GAME_TEST(MM7WarAlternatives, TrumpetSupportsErathiaAvleeAndArbiterRecipients) {
-    for (TrumpetRecipient recipient : {TrumpetRecipient::CATHERINE, TrumpetRecipient::PARSON,
-                                       TrumpetRecipient::ARBITER}) {
-        SCOPED_TRACE(fmt::format("recipient={}", std::to_underlying(recipient)));
-        test.prepareForNextTest();
-        game.startNewGame();
-        prepareWarJobs();
-        const int initialExperience = totalExperience();
-        acquireGryphonheartTrumpet(game);
-
-        int npcId;
-        QuestBit outcomeBit;
-        if (recipient == TrumpetRecipient::CATHERINE) {
-            openCatherine(game);
-            npcId = catherineId;
-            outcomeBit = QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_ERATHIA;
-        } else if (recipient == TrumpetRecipient::PARSON) {
-            openParson(game);
-            npcId = parsonId;
-            outcomeBit = QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_AVLEE;
-        } else {
-            openJudgeGrey(game);
-            npcId = 74;
-            outcomeBit = QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_ARBITER;
-        }
-        const unsigned int handIn = findNpcEvent(npcId, [outcomeBit](const EvtInstruction &instruction) {
-            return eventChangesQuestBit(instruction, outcomeBit) && instruction.opcode != EVENT_Subtract;
-        });
-        ASSERT_TRUE(selectNpcEvent(game, npcId, handIn));
-
-        EXPECT_FALSE(pParty->_questBits[QBIT_GRYPHONHEART_TRUMPET_ACTIVE]);
-        EXPECT_FALSE(pParty->hasItem(ITEM_QUEST_GRYPHONHEARTS_TRUMPET));
-        EXPECT_EQ(pParty->_questBits[QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_ERATHIA],
-                  recipient == TrumpetRecipient::CATHERINE);
-        EXPECT_EQ(pParty->_questBits[QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_AVLEE],
-                  recipient == TrumpetRecipient::PARSON);
-        EXPECT_EQ(pParty->_questBits[QBIT_GRYPHONHEART_TRUMPET_GIVEN_TO_ARBITER],
-                  recipient == TrumpetRecipient::ARBITER);
-        EXPECT_EQ(pParty->uNumGoldInBank, recipient == TrumpetRecipient::ARBITER ? 1000 : 6000);
-        EXPECT_EQ(pParty->GetGold(), 1000);
-        EXPECT_EQ(totalExperience(), initialExperience + (recipient == TrumpetRecipient::ARBITER ? 50000 : 40000));
-    }
-}
-
 GAME_TEST(MM7WarRevealMatrix, AllFivePhysicalTrumpetRecipientsHaveExactRewards) {
+    // Every trumpet recipient pays its authored reward exactly once, and finding the trumpet pays nothing.
     struct RecipientCase {
         int npcId;
         int eventId;
@@ -899,7 +856,20 @@ GAME_TEST(MM7WarRevealMatrix, AllFivePhysicalTrumpetRecipientsHaveExactRewards) 
         if (testCase.npcId == humanAmbassadorId || testCase.npcId == elvenAmbassadorId)
             placeAmbassadorsThroughCastleRebuild(game);
         prepareWarJobs();
+        const int goldBeforeTrumpet = pParty->GetGold();
+        const int bankBeforeTrumpet = pParty->uNumGoldInBank;
+        const int experienceBeforeTrumpet = totalExperience();
         acquireGryphonheartTrumpet(game);
+        EXPECT_EQ(pParty->GetGold(), goldBeforeTrumpet);
+        EXPECT_EQ(pParty->uNumGoldInBank, bankBeforeTrumpet);
+        EXPECT_EQ(totalExperience(), experienceBeforeTrumpet);
+
+        ASSERT_TRUE(engine->_globalEventMap.hasEvent(testCase.eventId));
+        EXPECT_TRUE(std::ranges::any_of(engine->_globalEventMap.function(testCase.eventId),
+                                        [&testCase](const EvtInstruction &instruction) {
+            return eventChangesQuestBit(instruction, testCase.recipientBit) &&
+                   instruction.opcode != EVENT_Subtract;
+        }));
 
         if (testCase.npcId == humanAmbassadorId || testCase.npcId == elvenAmbassadorId) {
             ASSERT_EQ(pNPCStats->pNPCData[humanAmbassadorId].house,
@@ -1167,7 +1137,7 @@ GAME_TEST(MM7WarCheckpoint, DISABLED_ReloadNeutralDarkArbiter) {
         EXPECT_EQ(pParty->pCharacters[i].experience, checkpointExperience[i]);
     EXPECT_TRUE(pParty->PartyTimes.CounterEventValues[2].isValid());
     EXPECT_GE(pParty->GetPlayingTime(), pParty->PartyTimes.CounterEventValues[2] + Duration::fromDays(112));
-    EXPECT_FALSE(pNPCStats->pNPCData[78].Hired());
-    EXPECT_EQ(pNPCStats->pNPCData[78].house, HOUSE_HARMONDALE_ARBITER_2);
+    EXPECT_FALSE(pNPCStats->pNPCData[evilJudgeId].Hired());
+    EXPECT_EQ(pNPCStats->pNPCData[evilJudgeId].house, HOUSE_HARMONDALE_ARBITER_2);
     EXPECT_TRUE(ufs->read(checkpointSlot).str() == saved.str());
 }

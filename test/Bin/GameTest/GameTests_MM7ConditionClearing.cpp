@@ -63,10 +63,9 @@ sol::protected_function clearConditionBinding() {
 }  // namespace
 
 GAME_TEST(MM7ConditionClearing, DivineRestorationRestoresZombieAppearance) {
+    game.startNewGame();
     for (int index = 0; index < 4; ++index) {
         SCOPED_TRACE(index);
-        test.prepareForNextTest();
-        game.startNewGame();
         Appearance original = zombify(index);
         Character &target = pParty->pCharacters[index];
         target.conditions.set(CONDITION_CURSED, pParty->GetPlayingTime());
@@ -95,40 +94,41 @@ GAME_TEST(MM7ConditionClearing, DivineRestorationPreservesTerminalConditions) {
     expectRestored(0, original);
 }
 
-GAME_TEST(MM7ConditionClearing, EventSetRestoresZombieAppearance) {
+GAME_TEST(MM7ConditionClearing, EventAndLuaClearsRestoreZombieAppearance) {
+    // Every event and Lua route that clears zombification restores the face, voice and portrait it replaced.
     game.startNewGame();
-    Appearance original = zombify(0);
-    setEvtVariable(pParty->pCharacters[0], VAR_MajorCondition, 0);
-    expectRestored(0, original);
-}
-
-GAME_TEST(MM7ConditionClearing, EventAddRestoresZombieAppearance) {
-    game.startNewGame();
-    Appearance original = zombify(1);
-    addEvtVariable(pParty->pCharacters[1], VAR_MajorCondition, 0);
-    expectRestored(1, original);
-}
-
-GAME_TEST(MM7ConditionClearing, LuaSingleClearRestoresZombieAppearance) {
-    game.startNewGame();
-    Appearance original = zombify(0);
-    Character &target = pParty->pCharacters[0];
-    target.conditions.set(CONDITION_CURSED, pParty->GetPlayingTime());
-    sol::protected_function_result result = clearConditionBinding()(1, CONDITION_ZOMBIE);
-    ASSERT_TRUE(result.valid());
-    EXPECT_TRUE(target.conditions.has(CONDITION_CURSED));
-    expectRestored(0, original);
-}
-
-GAME_TEST(MM7ConditionClearing, LuaClearAllRestoresZombieAppearance) {
-    game.startNewGame();
-    Appearance original = zombify(1);
-    Character &target = pParty->pCharacters[1];
-    target.conditions.set(CONDITION_CURSED, pParty->GetPlayingTime());
-    sol::protected_function_result result = clearConditionBinding()(2);
-    ASSERT_TRUE(result.valid());
-    EXPECT_FALSE(target.conditions.has(CONDITION_CURSED));
-    expectRestored(1, original);
+    {
+        SCOPED_TRACE("event set");
+        Appearance original = zombify(0);
+        setEvtVariable(pParty->pCharacters[0], VAR_MajorCondition, 0);
+        expectRestored(0, original);
+    }
+    {
+        SCOPED_TRACE("event add");
+        Appearance original = zombify(1);
+        addEvtVariable(pParty->pCharacters[1], VAR_MajorCondition, 0);
+        expectRestored(1, original);
+    }
+    {
+        SCOPED_TRACE("lua single clear");
+        Appearance original = zombify(2);
+        Character &target = pParty->pCharacters[2];
+        target.conditions.set(CONDITION_CURSED, pParty->GetPlayingTime());
+        sol::protected_function_result result = clearConditionBinding()(3, CONDITION_ZOMBIE); // Lua indices are 1-based.
+        ASSERT_TRUE(result.valid());
+        EXPECT_TRUE(target.conditions.has(CONDITION_CURSED));
+        expectRestored(2, original);
+    }
+    {
+        SCOPED_TRACE("lua clear all");
+        Appearance original = zombify(3);
+        Character &target = pParty->pCharacters[3];
+        target.conditions.set(CONDITION_CURSED, pParty->GetPlayingTime());
+        sol::protected_function_result result = clearConditionBinding()(4);
+        ASSERT_TRUE(result.valid());
+        EXPECT_FALSE(target.conditions.has(CONDITION_CURSED));
+        expectRestored(3, original);
+    }
 }
 
 GAME_TEST(MM7ConditionClearing, DefeatRestoresZombieAppearance) {

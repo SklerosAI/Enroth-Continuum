@@ -57,8 +57,8 @@ static std::string iconName(const DrawnQuad &quad) {
 }
 
 GAME_TEST(MM6ConsolidatedSpells, SevenPartyBuffsShareOneSession) {
-    // One input-created party casts seven compatible buffs without a reload. Fixture: its sorcerer knows these spells
-    // at Expert 4 and starts with 100 spell points. No spell points, recovery or effects are reset between casts.
+    // MM6 Torch Light, Wizard Eye and the protection spells were turned down as not available, and MM6 Protection from
+    // Magic has the ID of MM7 Protection from Earth. No spell points, recovery or effects are reset between casts.
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
     startMM6SideQuestGame(game);
     Character &caster = pParty->pCharacters[kCaster];

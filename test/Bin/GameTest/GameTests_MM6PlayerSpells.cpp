@@ -559,45 +559,6 @@ GAME_TEST(MM6PlayerSpells, ItemScreenHasMM6Art) {
     EXPECT_MISSES(textures, std::string("x_x_u"));
 }
 
-GAME_TEST(MM6PlayerSpells, PartyBuffs) {
-    // MM6 Torch Light, Wizard Eye and the protection spells were turned down as not available, and MM6 Protection from
-    // Magic has the ID of MM7 Protection from Earth.
-    struct BuffSpell {
-        SpellId spell;
-        PartyBuff buff;
-        int power;
-        std::string sprite; // MM6 draws no torch light sprite.
-    };
-    const std::vector<BuffSpell> spells = {
-        {static_cast<SpellId>(1), PARTY_BUFF_TORCHLIGHT, 3, ""},
-        {static_cast<SpellId>(12), PARTY_BUFF_WIZARD_EYE, 0, "wizeye"},
-        {static_cast<SpellId>(3), PARTY_BUFF_RESIST_FIRE, 8, "i2_fire"},
-        {static_cast<SpellId>(14), PARTY_BUFF_RESIST_AIR, 8, "i3_ltng"},
-        {static_cast<SpellId>(25), PARTY_BUFF_RESIST_WATER, 8, "i4_cold"},
-        {mm6::SPELL_PROTECTION_FROM_MAGIC, PARTY_BUFF_PROTECTION_FROM_MAGIC, 8, "i6_magc"},
-        {static_cast<SpellId>(69), PARTY_BUFF_RESIST_BODY, 8, "i5_pois"},
-    };
-    for (const BuffSpell &buffSpell : spells) {
-        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(buffSpell.spell)));
-        test.prepareForNextTest();
-        enterFirstMapFromNewGame(game);
-        teachSorcerer(buffSpell.spell, CombinedSkillValue(4, MASTERY_EXPERT));
-        auto timeLeftTape = partyBuffDurationTape(tapes, buffSpell.buff);
-        auto powerTape = tapes.custom([&] { return pParty->pPartyBuffs[buffSpell.buff].power; });
-        auto mpTape = charTapes.mp(SORCERER);
-        auto quadsTape = tapes.hudQuads();
-        test.startTaping();
-
-        castFromSpellbook(game, buffSpell.spell);
-
-        EXPECT_EQ(timeLeftTape.max(), Duration::fromHours(4));
-        EXPECT_EQ(powerTape.back(), buffSpell.power);
-        EXPECT_LT(mpTape.back(), mpTape.front());
-        if (!buffSpell.sprite.empty())
-            EXPECT_CONTAINS(quadsTape.flatten().map(withoutAnimationFrame), buffSpell.sprite);
-    }
-}
-
 GAME_TEST(MM6PlayerSpells, ProtectionsRaiseResistances) {
     // The MM6 protection spells raise the resistance the character damage roll uses, MM6 Protection from Magic used to
     // raise Earth resistance instead.
@@ -612,17 +573,28 @@ GAME_TEST(MM6PlayerSpells, ProtectionsRaiseResistances) {
         {mm6::SPELL_PROTECTION_FROM_MAGIC, DAMAGE_MAGIC},
         {static_cast<SpellId>(69), DAMAGE_EARTH},
     };
-    for (const Protection &protection : spells) {
-        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(protection.spell)));
-        test.prepareForNextTest();
-        enterFirstMapFromNewGame(game);
+    enterFirstMapFromNewGame(game);
+    for (const Protection &protection : spells)
         teachSorcerer(protection.spell, CombinedSkillValue(4, MASTERY_MASTER));
-        auto resistanceTape = tapes.custom([&] { return mm6::characterResistance(pParty->pCharacters[0], protection.damage, *pParty, 0); });
-        test.startTaping();
+    auto resistanceTape = tapes.custom([&] {
+        std::vector<int> resistances;
+        for (const Protection &protection : spells)
+            resistances.push_back(mm6::characterResistance(pParty->pCharacters[0], protection.damage, *pParty, 0));
+        return resistances;
+    });
+    test.startTaping();
 
-        castFromSpellbook(game, protection.spell);
+    for (const Protection &protection : spells) {
+        SCOPED_TRACE(fmt::format("cast spell={}", std::to_underlying(protection.spell)));
+        castAndRecover(game, protection.spell);
+    }
 
-        EXPECT_EQ(resistanceTape.delta(), 12);
+    ASSERT_EQ(resistanceTape.size(), spells.size() + 1);
+    for (std::size_t i = 0; i < spells.size(); ++i) {
+        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(spells[i].spell)));
+        std::vector<int> expected = resistanceTape[i];
+        expected[i] += 12; // Each protection raises its own resistance and leaves the other four alone.
+        EXPECT_EQ(resistanceTape[i + 1], expected);
     }
 }
 

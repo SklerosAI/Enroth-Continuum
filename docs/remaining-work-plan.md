@@ -251,6 +251,15 @@ Measure comparable before/after elapsed and CPU time, initialization counts and 
 runtime variation from savings attributable to consolidation. Stop where further sharing would weaken coverage,
 create order dependence or hide failures.
 
+## Deferred MM8 Minotaur enhancement
+
+**Backlog only, confirmed 2026-12-11.** Implement the optional enhanced Minotaur family after explicit resumption.
+Follow the [MM8 Minotaur specification](mm8-mods-and-custom-characters.md#minotaur-and-minotaur-lord): Body, Mind
+and Spirit plus a chosen Light or Dark path, Master ceilings before promotion and Grandmaster ceilings at Lord,
+with ordinary learning and training requirements. Include the Light/Dark creation choice, Cleric-based spell
+points, the agreed equipment rules and safe continuation for existing and recruited Minotaurs.
+The enhancement remains unimplemented. Development stays paused while the owner playtests MM6 and MM7.
+
 ## Deferred MM8 minimal test design
 
 **Backlog only, requested 2026-12-11.** Design future MM8 tests to minimize redundant execution from the outset.

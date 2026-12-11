@@ -6,14 +6,14 @@ still blocks it.
 ## Verdict
 
 **Full ordinary campaign acceptance remains NO-GO. Bounded owner playtests are ready.**
-The installed renderer-repair alpha is `96cf08e84`. The published `ECv0.2.0` tag remains at `7859346b0`.
-The December 10 full guarded matrix, hidden GPU/map-entry/repeated-process checks and headless copied-owner save
-checks pass. Signed installed code identity passes; generated artwork is off, original saves remain unchanged and
-superseded app bundles are removed. The owner explicitly deferred visual testing. Earlier native save/relaunch,
-SSD-unmounted and horseshoe-use results retain their historical December 6 artifact identity. See
-[campaign status](mm6-campaign-status.md#december-10-headless-renderer-installation).
-The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) separates bounded exploratory play from complete
-campaign acceptance. The owner separately authorized this renderer repair and replacement after the planning-only roadmap.
+The installed `7863bd8f1` passes the grouped-candidate full unit/MM6/MM7 and enabled-feature matrix, fresh hidden
+GPU storage checks and headless copied-owner save checks. It retains the improved renderer with generated artwork
+off. Original saves and settings are unchanged, and superseded bundles are removed. Earlier map sweeps, repeated
+GPU runs, native save/relaunch and SSD-unmounted results retain their original artifact identities.
+The owner explicitly deferred visual testing. Ordinary full-campaign, physical-input, native save/relaunch and
+heard-media acceptance remain open. See [releases](releases.md#december-10-grouped-test-replacement).
+The published `ECv0.2.0` tag remains at `7859346b0`. The
+[remaining-work plan](remaining-work-plan.md#mm6-remaining-order) separates bounded exploratory play from full acceptance.
 
 The owner has played an earlier build in New Sorpigal and identified defects. The installed replacement includes
 the chest, preview, loading and icon repairs, plus a native enemy-AI audit covering all 173 variants. Owner

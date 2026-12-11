@@ -840,3 +840,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   map-entry, repeated-process, installed-code identity and headless copied-save checks. Generated artwork stays off;
   original owner data and the MM8 helper are preserved. Old and duplicate staged app bundles are removed. The owner
   explicitly deferred visual testing.
+- 2026-12-10: Installed `7863bd8f1` after Opus-assisted MM6/MM7 test grouping and four static-analysis fixes. The
+  retained contracts remove 32 New Game setups, eight save writes and four reloads per round; final default/enabled,
+  whole-file static, hidden GPU and copied-save gates pass. Owner data, Atlas code and MM8 are preserved, generated
+  artwork stays off, and superseded bundles are removed. Visual acceptance remains owner-deferred.

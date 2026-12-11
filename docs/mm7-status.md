@@ -22,6 +22,7 @@ See [releases](releases.md). Feature development remains paused after delivery.
 The installed MM7 runtime is post-tag owner-repair source `ca9c4464a`. The published `ECv0.2.0` MM6 alpha tag remains
 at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
 The installed MM7 runtime is renderer-repair source `96cf08e84`, including the prior owner repairs. The published
+The installed MM7 runtime is test-consolidation source `7863bd8f1`, including the prior owner repairs. The published
 `ECv0.2.0` MM6 alpha tag remains at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
 use. Turning it off retains the immediate 2-point reward. Cancel preserves the shoe and a confirmed choice consumes
 it once. The shared renderer repairs and current headless acceptance are recorded below. Full guarded unit/MM6/MM7 and optional controls pass.
@@ -50,9 +51,19 @@ Those changes pass the November 26 MM7 matrix and durability gates. The common c
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
 
+## December 10 grouped test replacement
+
+The installed `MM7` helper is source `7863bd8f1`, retaining the improved core renderer with generated artwork off.
+Opus 5.5 consolidates tests while preserving the distinct contracts. MM7 removes 9 repeated New Game setups.
+The final matrix passes 1,321 unit, 675 MM6 and 824 MM7 cases, plus every enabled conditional check.
+Whole-file static analysis, fresh hidden GPU checks and copied-save checks pass. All four static findings are fixed.
+Original saves and settings are unchanged, and superseded bundles are removed. Visual testing remains owner-deferred.
+[Testing](testing.md#consolidated-coverage) owns the retained-contract map.
+[Releases](releases.md#december-10-grouped-test-replacement) records installed identity and preservation checks.
+
 ## December 10 headless renderer installation
 
-The installed MM6 and MM7 helpers are source `96cf08e84`. They include this week's shared core renderer with
+The earlier December 10 renderer replacement used source `96cf08e84`. It included this week's shared core renderer with
 compact palette sprites, eligible world-texture compression, mipmaps and anisotropic filtering. Original artwork
 is selected and generated artwork is off. The repair closes terrain-edge decal bounds, outdoor texture batch
 exhaustion and outdoor retexture cache ownership. Claude Opus 5.5 contributed GPU regressions and a final review

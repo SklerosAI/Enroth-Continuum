@@ -14,7 +14,7 @@ confirmed defect. The 2026-12-07 revision is planning only and leaves developmen
 ## MM6: high priority
 
 The source repairs for the 2026-12-06 Arena, horseshoe and two-handed hand-layering reports are included in the
-installed `96cf08e84` renderer replacement. December 10 headless copied-owner save checks pass, with generated
+installed `7863bd8f1` helper replacement. December 10 headless copied-owner save checks pass, with generated
 artwork off. Native save/relaunch evidence remains historical December 6 evidence; the owner will do visual testing later.
 See [MM6 campaign status](mm6-campaign-status.md#december-6-owner-repair-installation). MM6 and MM7 horseshoe choices
 are enabled by default, with the original immediate 2-point behavior when disabled.

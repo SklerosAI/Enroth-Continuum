@@ -4,12 +4,13 @@ Whether MM7 is ready for an end-to-end playthrough and what the recorded automat
 
 ## Verdict
 
-The installed `96cf08e84` passes the December 10 full guarded matrix, hidden GPU/map-entry/repeated-process
-checks and headless copied-owner save checks with the new renderer and generated artwork off. Signed installed
-code identity passes, original owner saves remain unchanged and superseded bundles are removed. The owner explicitly
-deferred visual testing. Full ordinary campaign, native save/quit/relaunch, input and audible acceptance remain open.
-Earlier SSD-unmounted and ending-chain results retain their historical identities. See
-[MM7 status](mm7-status.md#december-10-headless-renderer-installation).
+The installed `7863bd8f1` passes the grouped-candidate full unit/MM6/MM7 and enabled-feature matrix, fresh hidden
+GPU storage checks and headless copied-owner save checks. It retains the improved renderer with generated artwork
+off. Original saves and settings are unchanged, and superseded bundles are removed. Earlier map sweeps, repeated
+GPU runs, native save/relaunch and SSD-unmounted results retain their original artifact identities.
+The owner explicitly deferred visual testing. Ordinary full-campaign, physical-input, native save/relaunch and
+heard-media acceptance remain open. See [releases](releases.md#december-10-grouped-test-replacement).
+
 Use [MM7-R1 through R5](remaining-work-plan.md#mm7-remaining-order) for remaining work after authorization.
 
 ### Historical automated verdict

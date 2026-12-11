@@ -8,7 +8,7 @@ The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) owns the p
 The December 7 roadmap update was planning only. The owner separately resumed renderer review, repairs and
 replacement on December 10.
 
-MM6 is installed from renderer-repair source `96cf08e84`, including the prior owner repairs. The published
+MM6 is installed from test-consolidation source `7863bd8f1`, including the prior owner repairs. The published
 `ECv0.2.0` alpha tag remains at `7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
 with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
 
@@ -26,9 +26,19 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## December 10 grouped test replacement
+
+The installed `MM6` helper is source `7863bd8f1`, retaining the improved core renderer with generated artwork off.
+Opus 5.5 consolidates tests while preserving the distinct contracts. MM6 removes 23 repeated New Game setups.
+The final matrix passes 1,321 unit, 675 MM6 and 824 MM7 cases, plus every enabled conditional check.
+Whole-file static analysis, fresh hidden GPU checks and copied-save checks pass. All four static findings are fixed.
+Original saves and settings are unchanged, and superseded bundles are removed. Visual testing remains owner-deferred.
+[Testing](testing.md#consolidated-coverage) owns the retained-contract map.
+[Releases](releases.md#december-10-grouped-test-replacement) records installed identity and preservation checks.
+
 ## December 10 headless renderer installation
 
-The installed MM6 and MM7 helpers are source `96cf08e84`. They include this week's shared core renderer with
+The earlier December 10 renderer replacement used source `96cf08e84`. It included this week's shared core renderer with
 compact palette sprites, eligible world-texture compression, mipmaps and anisotropic filtering. Original artwork
 is selected and generated artwork is off. The repair closes terrain-edge decal bounds, outdoor texture batch
 exhaustion and outdoor retexture cache ownership. Claude Opus 5.5 contributed GPU regressions and a final review

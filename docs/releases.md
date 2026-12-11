@@ -100,9 +100,30 @@ image. Repairing this link preserves the existing archive and gives active diagn
 The candidate has three artwork cards: **Play MM6**, **Play MM7** and **Playtest MM8**. Original artwork is supplied
 from the owner's local game data during packaging and is never committed or distributed with source.
 
+## December 10 grouped test replacement
+
+The installed MM6/MM7 helpers are source `7863bd8f1`, with the same improved core renderer and original artwork.
+Generated artwork remains off. Four earlier static-analysis findings are fixed; style and whole-file clang-tidy
+for every changed C++ translation unit pass. Opus 5.5 authored the contract-preserving test consolidation.
+
+MM6 save cases fall from 20 to 12; MM6 spell/save grouping removes 23 New Game setups and MM7 grouping removes 9.
+The save scenarios remove eight save writes and four reloads per round. Native-record comparisons still follow a
+clean reset and reload, and independent v5/v7 admission, fresh-process, corruption, atomicity, RNG and condition
+boundaries remain covered. [Testing](testing.md#consolidated-coverage) owns the retained-contract map and minimum
+routine/final cadence. Serial runner checkpoints preserve completed identical selections across interruption.
+
+The frozen final matrix passes 1,321 unit, 675 MM6 and 824 MM7 cases, with all conditional
+skips verified in enabled selections. Two fresh hidden GPU storage checks and copied-owner save gates pass.
+The earlier 143-map and repeated-GPU renderer evidence remains historical at `96cf08e84`; graphics runtime code is
+unchanged by this round. Signed installed code images match the tested builds. Atlas code, MM8's helper, original
+profiles, saves and settings are preserved. Old and duplicate staged app bundles are deleted. The owner requested
+headless checks only and will do visual testing later.
+
+The published tags are unchanged. This is an owner-local helper replacement; Atlas is retained.
+
 ## December 10 renderer playtest replacement
 
-The owner-local signed Atlas and MM6/MM7 helpers are rebuilt from frozen source `96cf08e84`, including this week's
+The earlier December 10 signed Atlas and MM6/MM7 helpers were built from source `96cf08e84`, including this week's
 core renderer and three audit repairs. Generated artwork remains off; original local game data is selected. The
 published tags are unchanged. Claude Opus 5.5 authored the GPU regressions and found no blocking issues in a final
 read-only review.
@@ -112,7 +133,8 @@ conditional skips all pass in separately enabled selections, leaving no deferred
 GPU tests pass. All 67 MM6 and 76 MM7 map entries pass hidden OpenGL load/frame checks without GL or texture
 capacity/fallback warnings. Both titles pass 50 same-process GPU profile rebuild/readback iterations. MM6's copied
 owner slot save/menu reload and MM7's fresh-process copied primary/backup loads pass headlessly. Style and changed-line
-static analysis pass; the whole-file static scan retains four pre-existing diagnostics outside the patch.
+static analysis passed at that checkpoint; four pre-existing whole-file diagnostics were subsequently fixed
+in the grouped test replacement above.
 
 Deep strict signatures, arm64/system-only linkage and installed executable code-image identity pass. The latter
 normalizes only signature payload/command fields and the signing-dependent `__LINKEDIT` sizes. Original profiles,

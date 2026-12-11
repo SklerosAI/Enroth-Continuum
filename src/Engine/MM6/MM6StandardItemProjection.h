@@ -54,7 +54,7 @@ inline std::optional<StandardItemProjection> stageStandardItem(
     result.sourceType = data.type;
     result.item.itemId = static_cast<ItemId>(id);
     result.item.mm6RawRecord = raw;
-    result.item.standardEnchantment = *attribute;
+    result.item.standardEnchantment = attribute;
     result.item.standardEnchantmentStrength = strength;
     result.item.numCharges = std::bit_cast<std::int32_t>(raw.chargesRaw());
     result.item.flags = ItemFlags(raw.conditionRaw());

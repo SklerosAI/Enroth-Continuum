@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <chrono>
 #include <cstdint>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <deque>
 #include <fstream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <numbers>
@@ -17,6 +19,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -333,14 +336,47 @@ static std::set<int> attackingMonsters() {
     return result;
 }
 
-static std::vector<int> parseEventList(const char *value) {
-    std::vector<int> result;
-    for (std::string_view rest = value ? value : ""; !rest.empty();) {
-        const size_t comma = rest.find(',');
-        result.push_back(std::atoi(std::string(rest.substr(0, comma)).c_str()));
-        rest = comma == std::string_view::npos ? std::string_view() : rest.substr(comma + 1);
-    }
+static std::optional<int> parseSweepNumber(std::string_view text) {
+    if (text.empty())
+        return std::nullopt;
+    int result = 0;
+    const char *end = text.data() + text.size();
+    const auto [last, error] = std::from_chars(text.data(), end, result);
+    if (error != std::errc() || last != end || result < 0)
+        return std::nullopt;
     return result;
+}
+
+static std::optional<std::vector<int>> parseSweepIdList(std::string_view text) {
+    std::vector<int> result;
+    if (text.empty())
+        return result;
+    while (true) {
+        const size_t comma = text.find(',');
+        const std::optional<int> id = parseSweepNumber(text.substr(0, comma));
+        if (!id)
+            return std::nullopt;
+        result.push_back(*id);
+        if (comma == std::string_view::npos)
+            return result;
+        text.remove_prefix(comma + 1);
+    }
+}
+
+TEST(MM6MapSweepSettings, ParsesNonNegativeIntegersAndRejectsMalformedValues) {
+    // Sweep frame budgets and skip lists read malformed and overflowing values as other numbers.
+    EXPECT_EQ(parseSweepNumber("0"), 0);
+    EXPECT_EQ(parseSweepNumber("3000"), 3000);
+    EXPECT_EQ(parseSweepNumber("2147483647"), std::numeric_limits<int>::max());
+    EXPECT_FALSE(parseSweepNumber(std::string_view{}));
+    for (std::string_view text : {"", "-1", "+5", " 5", "5 ", "150x", "x", "1.5", "0x10", "2147483648", "99999999999999999999"})
+        EXPECT_FALSE(parseSweepNumber(text)) << '"' << text << '"';
+
+    EXPECT_EQ(parseSweepIdList(""), std::vector<int>());
+    EXPECT_EQ(parseSweepIdList("42"), std::vector<int>({42}));
+    EXPECT_EQ(parseSweepIdList("7,0,2147483647"), std::vector<int>({7, 0, std::numeric_limits<int>::max()}));
+    for (std::string_view text : {",", "1,", ",1", "1,,2", "1, 2", "1;2", "1,x", "1,-2", "1,2147483648"})
+        EXPECT_FALSE(parseSweepIdList(text)) << '"' << text << '"';
 }
 
 GAME_TEST(MM6MapSweep, DISABLED_EnterTickAndFireEvents) {
@@ -360,10 +396,14 @@ GAME_TEST(MM6MapSweep, DISABLED_EnterTickAndFireEvents) {
         GTEST_SKIP() << "Set ENROTH_MM6_MAP_SWEEP_MAP and ENROTH_MM6_MAP_SWEEP_RESULT";
     const char *noActorsValue = std::getenv("ENROTH_MM6_MAP_SWEEP_NO_ACTORS");
     const char *maxFramesValue = std::getenv("ENROTH_MM6_MAP_SWEEP_MAX_FRAMES");
-    const int maxFrames = maxFramesValue ? std::atoi(maxFramesValue) : 3000;
+    const std::optional<int> maxFrames = maxFramesValue ? parseSweepNumber(maxFramesValue) : std::optional<int>(3000);
+    ASSERT_TRUE(maxFrames) << "ENROTH_MM6_MAP_SWEEP_MAX_FRAMES must be a non-negative integer, got \"" << maxFramesValue << '"';
     const char *skipTimersValue = std::getenv("ENROTH_MM6_MAP_SWEEP_SKIP_TIMERS");
     const bool skipTimers = skipTimersValue && std::string_view(skipTimersValue) == "1";
-    const std::vector<int> skipEvents = parseEventList(std::getenv("ENROTH_MM6_MAP_SWEEP_SKIP_EVENTS"));
+    const char *skipEventsValue = std::getenv("ENROTH_MM6_MAP_SWEEP_SKIP_EVENTS");
+    const std::optional<std::vector<int>> skipEvents = parseSweepIdList(skipEventsValue ? skipEventsValue : "");
+    ASSERT_TRUE(skipEvents) << "ENROTH_MM6_MAP_SWEEP_SKIP_EVENTS must be comma-separated non-negative integers, got \""
+                            << skipEventsValue << '"';
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
     ASSERT_TRUE(window->nativeHandle() == nullptr || !window->isVisible());
     if (std::string_view(mapValue) == "list") {
@@ -468,7 +508,7 @@ GAME_TEST(MM6MapSweep, DISABLED_EnterTickAndFireEvents) {
             record.tickStop = "no timers";
         } else if (std::ranges::all_of(record.timers, &SweepTimer::fired)) {
             record.tickStop = "all timers fired";
-        } else if (record.frames >= maxFrames) {
+        } else if (record.frames >= *maxFrames) {
             record.tickStop = "frame cap";
         } else if (stalledFrames >= 50) {
             record.tickStop = "game time stopped";
@@ -498,7 +538,7 @@ GAME_TEST(MM6MapSweep, DISABLED_EnterTickAndFireEvents) {
     game.runGameRoutine([&] { events = loadedMapTriggerEvents(&record); });
     writeSweepRecord(resultPath, record);
     for (const SweepEvent &event : events) {
-        if (std::ranges::contains(skipEvents, event.eventId))
+        if (std::ranges::contains(*skipEvents, event.eventId))
             continue;
         record.currentEvent = event.eventId;
         writeSweepRecord(resultPath, record);
@@ -613,8 +653,12 @@ GAME_TEST(MM6MapSweep, DISABLED_MonstersAttackParty) {
     if (!mapValue || !resultValue)
         GTEST_SKIP() << "Set ENROTH_MM6_COMBAT_SWEEP_MAP and ENROTH_MM6_COMBAT_SWEEP_RESULT";
     const char *framesValue = std::getenv("ENROTH_MM6_COMBAT_SWEEP_FRAMES");
-    const int frames = framesValue ? std::atoi(framesValue) : 150;
-    const std::vector<int> skipMonsters = parseEventList(std::getenv("ENROTH_MM6_COMBAT_SWEEP_SKIP_MONSTERS"));
+    const std::optional<int> frames = framesValue ? parseSweepNumber(framesValue) : std::optional<int>(150);
+    ASSERT_TRUE(frames) << "ENROTH_MM6_COMBAT_SWEEP_FRAMES must be a non-negative integer, got \"" << framesValue << '"';
+    const char *skipMonstersValue = std::getenv("ENROTH_MM6_COMBAT_SWEEP_SKIP_MONSTERS");
+    const std::optional<std::vector<int>> skipMonsters = parseSweepIdList(skipMonstersValue ? skipMonstersValue : "");
+    ASSERT_TRUE(skipMonsters) << "ENROTH_MM6_COMBAT_SWEEP_SKIP_MONSTERS must be comma-separated non-negative integers, got \""
+                              << skipMonstersValue << '"';
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
 
     const MapId map = mm6MapByNameOrId(mapValue);
@@ -675,7 +719,7 @@ GAME_TEST(MM6MapSweep, DISABLED_MonstersAttackParty) {
 
     record.phase = "combat";
     for (CombatSweepMonster &monster : record.monsters) {
-        if (std::ranges::contains(skipMonsters, monster.id))
+        if (std::ranges::contains(*skipMonsters, monster.id))
             continue;
         record.currentMonster = monster.id;
         record.attackingMonsters.clear();
@@ -706,7 +750,7 @@ GAME_TEST(MM6MapSweep, DISABLED_MonstersAttackParty) {
         });
         if (!monster.placed)
             continue;
-        for (int frame = 0; frame < frames && engine->_currentLoadedMapId == map; ++frame) {
+        for (int frame = 0; frame < *frames && engine->_currentLoadedMapId == map; ++frame) {
             record.attackingMonsters = attackingMonsters();
             monster.attacked |= !record.attackingMonsters.empty();
             if (frame % 10 == 0)

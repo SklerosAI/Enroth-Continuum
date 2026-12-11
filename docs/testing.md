@@ -1445,6 +1445,10 @@ MM6_DATA_PATH=... python3 tools/run_mm6_map_sweep.py --jobs 2 [--maps oute3 15] 
 It drives the test through `ENROTH_MM6_MAP_SWEEP_MAP` (`list` writes the map list), `_RESULT`, `_MAX_FRAMES`,
 `_NO_ACTORS`, `_SKIP_TIMERS` and `_SKIP_EVENTS`.
 
+Map/combat sweep frame budgets and comma-separated skip IDs accept whole non-negative decimal integers through
+`INT_MAX`. Malformed text, overflow and empty list entries fail explicitly; unset/empty skip lists remain empty.
+Zero frame budgets remain supported, and the default budgets remain 3000 map frames and 150 combat frames.
+
 ### `run_mm6_combat_sweep.py`
 
 Runs `MM6MapSweep.DISABLED_MonstersAttackParty` per map. Each kind of monster on the map gets the party to itself for

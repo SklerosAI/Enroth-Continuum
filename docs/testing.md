@@ -1108,6 +1108,22 @@ mana and recovery. The test checks the HUD draw calls, effect durations and cons
 Its fixture grants the seven learned spells, Expert school skills and one initial mana pool. It never resets effects
 or recovery or refills mana between casts. The focused spell regressions and the all-99 learning sweep remain.
 
+The grouped MM6 save scenarios retain distinct v5 first-map and v7 multi-map boundaries. First-map monster loot
+and an herb share one initialized party, save and clean-reset reload. The multi-map scenario acquires random
+floor treasure, an NPC reward, a monster drop, corpse-carried loot, an event-generated weapon and a fixed floor
+item before one save/reset/reload. It checks the full carried-record list and complete 28-byte native records for
+every acquisition. Hive artifacts, a relic and a special bonus share one save-only scenario. Equipped poison
+resistance, post-load pickup, parked-map records, generated-NPC/RNG owners and fresh-process durability stay separate.
+See [MM6 save tests](../test/Bin/GameTest/GameTests_MM6Autosave.cpp).
+
+MM6 Master protection casts share one party while checking each resistance delta and the other resistances after
+every cast. The seven-buff scenario subsumes the old repeated Expert party-buff case. MM7 event and Lua zombie
+clearing routes share one party with a separate character per route; the potion appearance sweep also shares one
+party. The five-recipient trumpet matrix retains event discovery, acquisition and exact once-only reward checks,
+replacing the overlapping three-recipient case. See [MM6 spells](../test/Bin/GameTest/GameTests_MM6PlayerSpells.cpp),
+[MM7 conditions](../test/Bin/GameTest/GameTests_MM7ConditionClearing.cpp) and
+[MM7 war results](../test/Bin/GameTest/GameTests_MM7WarAlternatives.cpp).
+
 `MM6MonsterAiAudit.*` exercises all 173 native monster variants through real-time AI and the public turn-movement
 seam in an input-created session. It preserves each row's AI, maximum health and speed while supplying explicit
 provocation, wounds and previous-flee fixtures. NoDamage protects the observer party during the catalogue sweep.

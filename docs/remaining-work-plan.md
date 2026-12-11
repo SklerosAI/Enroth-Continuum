@@ -13,11 +13,12 @@ Their current status and installed acceptance live on their continuing title bra
 tag is unchanged. Planning creates no new execution evidence and closes no checklist rows.
 **DEVELOPMENT_PAUSE = ARMED.** The owner authorizes online research and planning only on 2026-12-07.
 This revision authorizes no implementation, test execution, builds, installations or game launches.
+**DEVELOPMENT_PAUSE = ARMED.** On 2026-12-11 the owner pauses development for longer playtesting.
+This backlog update authorizes no implementation, test execution, builds, installations or agent jobs.
 All execution below is conditional on a later owner instruction to resume the relevant work.
 
-The installed Atlas and MM6/MM7 helpers retain `ca9c4464a`. The MM8 helper retains `821b393ee`.
-The December 6 owner-repair installation passes bounded native acceptance. The published `ECv0.2.0` tag is unchanged.
-The title status pages own those results. Planning neither creates new execution evidence nor closes checklist rows.
+The title status pages and [releases](releases.md) own installed identities and acceptance results.
+The published `ECv0.2.0` tag is unchanged. Planning creates no execution evidence and closes no checklist rows.
 
 MM7 remains the stable playable title. MM6 is an alpha with broader ordinary campaign acceptance open.
 MM8 supports an opening-area playtest and durable port-produced saves, with complete campaign, compatibility and
@@ -237,6 +238,25 @@ Choose the cheapest decisive test for each distinct behavior and reuse existing 
 overlapping cases for every line or helper. Preserve independent isolation, persistence and failure boundaries.
 Measure elapsed time, CPU time and setup counts during resumed work. Apply this requirement without weakening
 independent failure boundaries.
+## Deferred MM6/MM7 test initialization consolidation
+
+**Backlog only, requested 2026-12-11. Owner: Claude Opus 5.5.** Wait for explicit resumption before execution.
+Continue combining compatible MM6 and MM7 test scenarios into shared engine initializations, New Game states,
+map loads and save/load sessions to reduce runtime and compute as far as safely possible.
+
+Preserve each distinct behavioral assertion and the reset, corruption, atomicity, fresh-process and state-isolation
+boundaries that need independent setup. Use the [retained-contract map](testing.md#consolidated-coverage) to identify
+further redundant setup. Keep grouping changes bounded and follow the existing guard and regression cadence.
+Measure comparable before/after elapsed and CPU time, initialization counts and save/load work. Separate observed
+runtime variation from savings attributable to consolidation. Stop where further sharing would weaken coverage,
+create order dependence or hide failures.
+
+## Deferred MM8 minimal test design
+
+**Backlog only, requested 2026-12-11.** Design future MM8 tests to minimize redundant execution from the outset.
+Group compatible scenarios into shared initializations, New Game states, map loads and save/load sessions.
+Measure elapsed time, CPU time and setup counts when this work resumes. This item starts no design or test work
+during the owner's longer-playtesting pause.
 
 ## Cost, delivery and stopping rules
 

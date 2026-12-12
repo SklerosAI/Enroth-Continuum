@@ -269,7 +269,7 @@ class GameConfig : public Config {
 
         Bool FixStrongerShorterBuff = {this, "fix_stronger_shorter_buff", true,
             "Let a stronger buff replace a weaker one of the same kind even when it ends sooner, as the GrayFace patch does. "
-            "In vanilla MM6 a buff that would end sooner was refused whatever its power. MM6 only."};
+            "In vanilla MM6 and MM8 a buff that would end sooner was refused whatever its power. MM6 and MM8 only."};
 
         Bool FixInventoryCharacterCycle = {this, "fix_inventory_character_cycle", true,
             "MM6 only. Let Tab select recovering members on the character screen, as the GrayFace patch does. "
@@ -327,8 +327,13 @@ class GameConfig : public Config {
             "MM6 only. An item info box doesn't let an active character who can't act identify or repair the item with his "
             "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
 
+        Bool FixMM8EventSkills = {this, "fix_mm8_event_skills", true,
+            "MM8 only. Enable Compare, Set, Add and Subtract for Perception, Regeneration, Disarm Traps, Dodge, "
+            "Unarmed and Identify Monster event selectors, as the GrayFace patch does. Disable to retain the "
+            "original unhandled-selector no-op and false comparison."};
+
         Bool FixDoorStateSwitch = {this, "fix_door_state_switch", true,
-            "MM6 only. Event scripts can pass door action 3 to switch a door even while it's moving, as the GrayFace patch does. "
+            "MM6 and MM8 only. Event scripts can pass door action 3 to switch a door even while it's moving, as the GrayFace patch does. "
             "In vanilla action 3 did nothing. No shipped script uses it, it is there for modded scripts."};
 
         Bool FixConditionSpells = {this, "fix_condition_spells", true,
@@ -384,6 +389,10 @@ class GameConfig : public Config {
             "MM6 only. Show the two largest units of a buff's remaining time, as the GrayFace patch does. "
             "In vanilla, a buff with a day and some minutes left showed only the day."};
 
+        Bool FixMM8CompositeEnchantmentDamage = {this, "fix_mm8_composite_enchantment_damage", true,
+            "MM8 only. Give Assassins' the Poison bonus and Barbarians' the Frost bonus damage, as the GrayFace patch does. "
+            "Disable to restore native zero added damage; their Disarm and AC bonuses are unchanged."};
+
         Bool FixStatsScreenCondition = {this, "fix_stats_screen_condition", true,
             "MM6 only. Show the condition that sets the stats on the stats screen, as the GrayFace patch does. Without it the "
             "stats screen shows the most severe condition of alternative_condition_priorities, as the portraits do."};
@@ -396,6 +405,11 @@ class GameConfig : public Config {
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
             "autosave was written after, so loading it lost the fare and the days without the trip."};
+
+        Bool FixMM8TownPortalRecovery = {this, "fix_mm8_town_portal_recovery", true,
+            "MM8 only. Set Town Portal recovery only after a destination is chosen, as the GrayFace patch does. "
+            "Closing its book costs no turn. Disable to charge recovery when a successful cast opens the book, "
+            "as in the original, without charging another recovery at the destination."};
 
         Bool FixTravelSpells = {this, "fix_travel_spells", true,
             "MM6 only. Master Town Portal autosaves only when it changes the map and sets the caster's recovery once a town "

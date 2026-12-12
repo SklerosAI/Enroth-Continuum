@@ -134,12 +134,16 @@ declare their skill, scroll and placement fixtures. Focused actual-input and fre
 MM8 Town Portal moves within the current map without a departure autosave (`0x431C0E..0x431C59`). Cross-map
 Town Portal retains the native save call before leaving the map (`0x45E3D2`). A held Town Portal scroll is
 consumed when accepted into the cast queue. Its rank 5/Master cast can fail; failed rolls and alert refusal
-spend no SP and set no recovery. Successful opening sets source-mastery recovery, including when the player
+spend no SP and set no recovery. Native successful opening sets source-mastery recovery, including when the player
 then closes the book. Closing does not refund the scroll or attempt the destination charge. Picking an unlocked
 town attempts 20 SP after the departure save and after publishing the hop, including for scrolls (`0x431CE7`).
 If fewer than 20 SP remain, the native payment helper leaves SP unchanged and the hop still commits (`0x42637D`).
 The passing actual-input and ordinary-file controls declare scroll, RNG and fountain-permission fixtures.
-Refused-caster controls retain a supplied conscious companion to isolate refusal from actual party defeat. This held-source correction leaves learned-cast and MM7 payment paths unchanged.
+Refused-caster controls retain a supplied conscious companion to isolate refusal from actual party defeat.
+The default-on `fix_mm8_town_portal_recovery` defers recovery until a destination commits, so cancellation costs no
+action. Disabling it retains native opening recovery and skips a second destination recovery. Scroll consumption
+and the native destination payment order remain unchanged. Focused native/GF action and fresh-file validation for
+this independent recovery policy is pending.
 
 The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.
@@ -324,7 +328,13 @@ placement and target-resistance fixtures. They do not establish full Water-schoo
 802 rows with four tab-filled lines before the enchantment chances, which the parser at `0x456699` skips. `ItemTable`
 stores rows up to `ITEM_LAST_TABLE_ROW` (802) for every title, and MM8 item ids are MM8's own numbers, as MM6's are.
 `ITEM_LAST_VALID` stays 799, so the engine still refuses items 800 to 802 wherever it checks ids. MM7's wetsuit patch
-and artifact bonuses aren't applied to MM8.
+and the general MM7 artifact bonus table are not applied to MM8.
+
+MM8's native Bow-skill equipment bonuses have a separate lookup: functional equipped artifact IDs 512, 517 and
+531 add 4, 8 and 5 ranks respectively, and an unlearned Bow skill gains none. The original `MM8-Rel.exe` artifact
+switch at `0x490954` selects the Bow attribute checks at `0x490343`, `0x4903C0` and `0x4904E9`. Backpack and broken
+items supply no bonus. These source rules feed the existing effective-rank Bow damage calculation; they do not
+establish other artifact effects or an original-bug comparison mode.
 
 MM8 enchanting potions clean an expired temporary payload before checking target eligibility. Native item IDs 64
 and 65 are ordinary crossbows and are eligible. Unbroken weapon equip types 0 to 2 below item 500 accept a potion only
@@ -445,6 +455,19 @@ remain separate. See [status](mm8-status.md) for executed results.
 Parsing alone never certifies the MM8 handlers. The [status page](mm8-status.md) owns executed coverage. General MM8
 admission remains closed. The title-locked source helper supports an explicitly selected isolated native profile,
 while the installed preview remains RAM-only.
+
+GrayFace S30 enables native event skill selectors `0x61..0x66`: Perception, Regeneration, Disarm Traps, Dodge,
+Unarmed and Identify Monster. Default-on `gameplay.fix_mm8_event_skills` admits their Compare, Set, Add and Subtract
+operations. Turning it off retains the native unhandled-selector no-op and default comparison. Regeneration uses
+its MM8 stored-skill owner, never MM7's skill array. Valid stored skill values continue to load with the option off.
+The bounded input controls use operands where native and shared typed arithmetic agree. Raw byte/bit arithmetic,
+mastery-only and endpoint differences remain separate from this selector/ownership contract.
+
+Default-on `gameplay.fix_door_state_switch` also applies to MM8. Door action 3 maps a closed/closing door to ordinary
+Open, and an open/opening door to ordinary Close, as GrayFace P15 does. Reversal preserves progress through the
+existing speed/time conversion. Turning the option off leaves action 3 without a direction effect. MM6 keeps its
+existing adapter and MM7 is unchanged. The MM8 controls use a declared replacement mod-script payload on real native
+face geometry. No shipped action 3 route or natural dungeon progression is claimed.
 
 MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
 Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75

@@ -14,6 +14,7 @@
 #include "Engine/MM8/MM8NativeClassEvent.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8StatCondition.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -49,6 +50,18 @@ static const ClassFormCatalog &liveClassForms() {
 
 const ResolvedClassForm &characterClassForm(const Character &character) {
     return characterClassForm(character, liveClassForms());
+}
+
+Condition characterStatCondition(const Character &character) {
+    const auto &catalog = liveClassForms();
+    (void)characterClassForm(character, catalog);
+    return actualStatCondition(catalog.combatRules(), [&](Condition condition) { return character.conditions.has(condition); });
+}
+
+int characterConditionStatPercent(const Character &character, Attribute stat) {
+    const auto &catalog = liveClassForms();
+    (void)characterClassForm(character, catalog);
+    return actualStatConditionPercent(catalog.combatRules(), stat, [&](Condition condition) { return character.conditions.has(condition); });
 }
 
 int characterSkillRankCap(const Character &character, int nativeSkill, const ClassFormCatalog &catalog) {

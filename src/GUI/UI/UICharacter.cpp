@@ -14,6 +14,7 @@
 
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -2382,11 +2383,12 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     GUIWindow::DrawText(assets->pFontArrus.get(), {leftX, pY}, colorTable.White,
                                      formatLeftCol(LSTR_ARMOR_CLASS, player->GetActualAC(), player->GetBaseAC()), pGUIWindow_CurrentMenu->frameRect);
     pY += 2 * assets->pFontArrus->GetHeight() - 2;
+    const Condition statCondition = isMM8 ? mm8::characterStatCondition(*player) : player->GetMajorConditionIdx();
     auto str12 =
         fmt::format("{}: {::}{}\n",
                      localization->str(LSTR_CONDITION),
-                     GetConditionDrawColor(player->GetMajorConditionIdx()).tag(),
-                     localization->characterConditionName(player->GetMajorConditionIdx()));
+                     GetConditionDrawColor(statCondition).tag(),
+                     localization->characterConditionName(statCondition));
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {leftX, pY}, colorTable.White, str12, 226, 0);
 
     pY += assets->pFontArrus->GetHeight() + -1;

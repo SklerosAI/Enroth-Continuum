@@ -21,6 +21,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8HourOfPowerProfile.cpp
         GameTests_MM8PrivateCosmetics.cpp
         GameTests_MM8PrivateCosmeticsProfile.cpp
+        GameTests_MM8GrayFaceCombat.cpp
+        GameTests_MM8StrongerBuffs.cpp
+        GameTests_MM8GFPresentation.cpp
         GameTests_MM8FortunesTurn.cpp
         GameTests_MM8Arcomage.cpp
         GameTests_MM8FortuneChests.cpp
@@ -44,6 +47,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SpellsC1.cpp
         GameTests_MM8Events.cpp
         GameTests_MM8EnvironmentEvents.cpp
+        GameTests_MM8EventSkillDoors.cpp
         GameTests_MM8EnvironmentEventsProfile.cpp
         GameTests_MM8SpellsC2.cpp
         GameTests_MM8SpellsB.cpp

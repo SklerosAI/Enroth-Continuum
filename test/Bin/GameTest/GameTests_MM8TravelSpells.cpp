@@ -34,6 +34,7 @@
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
@@ -811,6 +812,7 @@ GAME_TEST(MM8TravelSpells, HeldLloydSlotsReadLearnedWaterWhileSourceDurationAndC
 }
 
 GAME_TEST(MM8TravelSpellProfile, DISABLED_WriteProfile) {
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(true); // Deferred recovery departure-file control.
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
     engine->config->debug.NoDamage.setValue(true);
@@ -839,6 +841,7 @@ GAME_TEST(MM8TravelSpellProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(autosave->header().mapName(), "out01.odm");
     EXPECT_EQ(autosave->party().pos.xy(), departure.xy());
     EXPECT_EQ(autosave->party().pCharacters[0].mana, 100); // Preserve the existing pre-payment departure boundary.
+    EXPECT_EQ(autosave->party().pCharacters[0].timeToRecovery, 0_ticks); // S29 defers the learned source's recovery past this save.
     EXPECT_EQ(hero.mana, 80);
     ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
     hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_EXPERT));
@@ -850,6 +853,7 @@ GAME_TEST(MM8TravelSpellProfile, DISABLED_WriteProfile) {
 }
 
 GAME_TEST(MM8TravelSpellProfile, DISABLED_ContinueProfile) {
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(true);
     const auto primaryFiles = native_travel_test::files(true);
     const auto primaryBytes = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto incomingAutosave = Blob::copy(ufs->read("saves/autosave.mm8"));
@@ -900,6 +904,7 @@ GAME_TEST(MM8TravelSpellProfile, DISABLED_ContinueProfile) {
 }
 
 GAME_TEST(MM8TravelSpellProfile, DISABLED_VerifyRetainedProfile) {
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(true);
     const auto files = native_travel_test::files();
     const auto primary = fortune_test::saved("save000.mm8");
     const auto departure = fortune_test::saved("autosave.mm8");
@@ -933,7 +938,9 @@ static void safeSite(EngineController &game) {
 
 static void prepare(EngineController &game, int mana) {
     ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_TOWN_PORTAL));
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(false); // Existing held-payment suite quotes native opening cost.
     engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.TownPortal.setValue(false);
     engine->config->debug.NoDamage.setValue(true);
     ASSERT_NO_FATAL_FAILURE(safeSite(game));
     auto &hero = pParty->pCharacters[0];
@@ -969,7 +976,7 @@ static void attempt(EngineController &game, bool success) {
     if (success) {
         ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
         ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
-        EXPECT_GT(pParty->pCharacters[0].timeToRecovery, 0_ticks); // Native successful-open exit, before a town is picked.
+        EXPECT_EQ(pParty->pCharacters[0].timeToRecovery > 0_ticks, !engine->config->gameplay.FixMM8TownPortalRecovery.value());
     } else {
         EXPECT_EQ(current_screen_type, SCREEN_GAME);
         EXPECT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
@@ -1072,6 +1079,7 @@ GAME_TEST(MM8HeldTownPortalProfile, DISABLED_WriteProfile) {
 }
 
 GAME_TEST(MM8HeldTownPortalProfile, DISABLED_ContinueProfile) {
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(false); // Native opening recovery belongs in departure.
     const auto primaryFiles = native_travel_test::files(true);
     const auto incoming = native_travel_test::files();
     const auto primary = fortune_test::saved("save000.mm8");
@@ -1113,6 +1121,7 @@ GAME_TEST(MM8HeldTownPortalProfile, DISABLED_ContinueProfile) {
 }
 
 GAME_TEST(MM8HeldTownPortalProfile, DISABLED_VerifyRetainedProfile) {
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(false);
     const auto files = native_travel_test::files();
     const auto primary = fortune_test::saved("save000.mm8");
     const auto departure = fortune_test::saved("autosave.mm8");
@@ -1144,6 +1153,129 @@ GAME_TEST(MM8HeldTownPortalProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(ore_test::ownedItems(*pParty), items);
     ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
     EXPECT_EQ(pParty->pCharacters[0].mana, 7);
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(true); // Fresh loaded held source also supports default-on cancel.
+    (void)held_portal_test::hold(game);
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::close(game));
+    EXPECT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    EXPECT_EQ(pParty->pCharacters[0].mana, 7);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+GAME_TEST(MM8TravelSpells, TownPortalCancelDefersTurnOnlyWithGrayFaceFixAndCommitChargesRecoveryOnce) {
+    for (bool fixed : {true, false})
+        for (bool held : {true, false}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(held);
+            test.prepareForNextTest();
+            ASSERT_NO_FATAL_FAILURE(held_portal_test::prepare(game, 100));
+            engine->config->gameplay.FixMM8TownPortalRecovery.setValue(fixed);
+            auto &hero = pParty->pCharacters[0];
+            if (!held) {
+                hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+                hero.setSpellKnown(SPELL_WATER_TOWN_PORTAL);
+            }
+            pParty->_questBits.reset(static_cast<QuestBit>(185)); // Explicit locked-fountain fixture for refusal input.
+            const auto files = native_travel_test::files();
+            const auto inventory = ore_test::ownedItems(*pParty);
+            const auto position = pParty->pos;
+            if (held) {
+                (void)held_portal_test::hold(game);
+                ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+                ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+            }
+            EXPECT_EQ(hero.mana, 100);
+            EXPECT_EQ(hero.timeToRecovery > 0_ticks, !fixed);
+            const auto quoted = hero.timeToRecovery;
+            ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeDaggerWound)); // A locked choice is not a commit.
+            ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+            EXPECT_EQ(hero.timeToRecovery, quoted);
+            ASSERT_NO_FATAL_FAILURE(held_portal_test::close(game));
+            EXPECT_EQ(hero.mana, 100);
+            EXPECT_EQ(hero.timeToRecovery > 0_ticks, !fixed);
+            EXPECT_EQ(pParty->pos.xy(), position.xy());
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), inventory); // Accepted held source stays consumed without an extra refund.
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+
+            pParty->_questBits.set(static_cast<QuestBit>(185)); // Declared native fountain permission.
+            if (held) {
+                (void)held_portal_test::hold(game); // Independent acquired source for the positive commit.
+                ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+            }
+            const auto openingCost = hero.timeToRecovery;
+            EXPECT_EQ(openingCost > 0_ticks, !fixed);
+            ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeDaggerWound));
+            ASSERT_EQ(current_screen_type, SCREEN_GAME);
+            EXPECT_EQ(hero.mana, 80);
+            EXPECT_GT(hero.timeToRecovery, 0_ticks);
+            if (!fixed)
+                EXPECT_LE(hero.timeToRecovery, openingCost); // Native destination click cannot reset or add another recovery.
+            EXPECT_EQ(pParty->pos.xy(), nativeDaggerWound.pos.toFloat().xy());
+            EXPECT_EQ(ore_test::ownedItems(*pParty), inventory);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+        }
+}
+
+GAME_TEST(MM8TravelSpells, TownPortalCancelKeepsTheReadyTurnBasedActionOnlyWithGrayFaceFix) {
+    for (bool fixed : {true, false})
+        for (bool held : {true, false}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(held);
+            test.prepareForNextTest();
+            ASSERT_NO_FATAL_FAILURE(held_portal_test::prepare(game, 100));
+            engine->config->gameplay.FixMM8TownPortalRecovery.setValue(fixed);
+            auto &hero = pParty->pCharacters[0];
+            if (!held) {
+                hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+                hero.setSpellKnown(SPELL_WATER_TOWN_PORTAL);
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN); // Real turn-based entry and readiness.
+            game.tick();
+            ASSERT_TRUE(pParty->bTurnBasedModeOn);
+            for (int frame = 0; frame < 200 && (pTurnEngine->turn_stage != TE_ATTACK || hero.timeToRecovery > 0_ticks); ++frame)
+                game.tick();
+            ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+            ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+            const int turns = pTurnEngine->turns_count;
+            const int turnBudget = pTurnEngine->turn_initiative;
+            ASSERT_GT(turnBudget, 0);
+            const auto recovery = pParty->pTurnBasedCharacterRecoveryTimes[0];
+            if (held) {
+                (void)held_portal_test::hold(game);
+                ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+                ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+            }
+            EXPECT_EQ(hero.timeToRecovery > 0_ticks, !fixed);
+            if (fixed) {
+                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[0], recovery);
+                EXPECT_EQ(pTurnEngine->turn_initiative, turnBudget);
+            } else {
+                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[0], 0_ticks); // ApplyPlayerAction consumes the queued delay.
+                EXPECT_TRUE(pTurnEngine->turn_initiative < turnBudget || pTurnEngine->turns_count > turns);
+            }
+            ASSERT_NO_FATAL_FAILURE(held_portal_test::close(game));
+            EXPECT_EQ(hero.mana, 100);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            if (fixed) {
+                EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[0], recovery);
+                EXPECT_EQ(pTurnEngine->turns_count, turns);
+                EXPECT_EQ(pTurnEngine->turn_initiative, turnBudget);
+                EXPECT_EQ(pTurnEngine->turn_stage, TE_ATTACK); // Closing didn't consume the ready action.
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+            game.tick();
+            EXPECT_FALSE(pParty->bTurnBasedModeOn);
+        }
 }

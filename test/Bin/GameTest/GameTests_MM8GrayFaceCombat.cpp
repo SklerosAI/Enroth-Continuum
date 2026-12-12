@@ -1,0 +1,375 @@
+#include <array>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Localization.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/mm7_data.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIInventory.h"
+#include "GUI/UI/ItemGrid.h"
+#include "Utility/Math/TrigLut.h"
+
+namespace gf_combat {
+
+void create(EngineController &game, Class clazz) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != clazz; ++face) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    // Declared neutral combat placement, reused from the passing MM8ActorAI native exit fixture.
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+}
+
+Vec3f ahead(float forward, float side = 0) {
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const Vec3f lateral(-facing.y, facing.x, 0);
+    return pParty->pos + facing * forward + lateral * side;
+}
+
+void promoteFixture(int nativeTarget) {
+    const size_t roster = pParty->pCharacters.rosterIdAt(0);
+    const auto source = mm8::characterClassIdentity(pParty->pCharacters[0]);
+    const std::array request = {mm8::CharacterClassTransitionRequest{
+        pParty->pCharacters.mm8BindingForRoster(roster).instanceId, source, {nativeTarget, std::nullopt}}};
+    auto change = mm8::prepareCharacterClassPromotions(request);
+    ASSERT_TRUE(change.commit()); // Declared native promotion prerequisite, not quest/reward evidence.
+}
+
+void equipFromBag(EngineController &game, ItemId id) {
+    auto &hero = pParty->pCharacters[0];
+    const auto entry = hero.inventory.find(id);
+    ASSERT_TRUE(entry);
+    ASSERT_EQ(entry.zone(), INVENTORY_ZONE_GRID);
+    game.goToInventory(0);
+    const Pointi cell = characterInventoryGridOrigin(GameTitle::MM8) + entry.geometry().topLeft() * 32 + Pointi(16, 16);
+    game.pressAndReleaseButton(BUTTON_LEFT, cell);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, id);
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(hero.inventory.find(id).zone(), INVENTORY_ZONE_EQUIPMENT);
+    game.goToGame();
+}
+
+void waitForRecovery(EngineController &game) {
+    for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+}
+
+void castAt(EngineController &game, SpellId spell, int actor) {
+    waitForRecovery(game);
+    game.castSpell(0, spell); // Real learned book, school, icon and confirmation, then actor target input.
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+}
+
+void shoot(EngineController &game, int target) {
+    waitForRecovery(game);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    ASSERT_GT(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    game.tick(100); // Let both native Master/GM arrows reach the stationary target before another action.
+}
+
+} // namespace gf_combat
+
+GAME_TEST(MM8GrayFaceCombat, NativeBowBonusSourcesExcludeBackpackBrokenAndForeignArtifactIdentity) {
+    gf_combat::create(game, CLASS_MM8_DARK_ELF);
+    gf_combat::promoteFixture(13);
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_EQ(hero.classType, CLASS_MM8_PATRIARCH);
+    hero.setSkillValue(SKILL_BOW, CombinedSkillValue(50, MASTERY_GRANDMASTER));
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_BOW), MASTERY_GRANDMASTER);
+    for (const auto &[id, bonus] : {std::pair{512, 4}, {517, 8}, {531, 5}, {526, 0}}) {
+        SCOPED_TRACE(id);
+        hero.inventory.clear(); // Explicit independent native artifact-source fixture, not acquired treasure.
+        Item item;
+        mm8::setItemIdIntoNull(&item, static_cast<ItemId>(id), std::to_underlying(ITEM_IDENTIFIED));
+        const auto position = hero.inventory.findSpace(item);
+        ASSERT_TRUE(position);
+        hero.inventory.add(*position, item);
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_BOW), 0);
+        const ItemSlot slot = *itemSlotsForItemType(item.type()).begin();
+        hero.inventory.clear();
+        const auto context = mm8::liveInventoryContext();
+        auto equipped = hero.inventory.tryEquip(slot, item, {item.itemId, context.definition(item.itemId).footprint});
+        ASSERT_TRUE(equipped);
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_BOW), bonus);
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_BOW), CombinedSkillValue(50 + bonus, MASTERY_GRANDMASTER));
+        equipped->flags |= ITEM_BROKEN;
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_BOW), 0);
+        equipped->flags &= ~ITEM_BROKEN;
+        hero.setSkillValue(SKILL_BOW, CombinedSkillValue::none());
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_BOW), 0); // Equipment cannot manufacture an unlearned Bow skill.
+        hero.setSkillValue(SKILL_BOW, CombinedSkillValue(50, MASTERY_GRANDMASTER));
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, GrandmasterBowItemBonusReachesDisplayedDamageAndRealArrowImpact) {
+    gf_combat::create(game, CLASS_MM8_DARK_ELF);
+    gf_combat::promoteFixture(13);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.setSkillValue(SKILL_BOW, CombinedSkillValue(50, MASTERY_GRANDMASTER));
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_BOW), MASTERY_GRANDMASTER);
+    ItemId bow = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        if (pItemTable->items[id].type == ITEM_TYPE_BOW && pItemTable->items[id].rarity == RARITY_COMMON) {
+            bow = id;
+            break;
+        }
+    }
+    ASSERT_NE(bow, ITEM_NULL);
+    ASSERT_TRUE(mm8::addItemById(&hero.inventory, bow, std::to_underlying(ITEM_IDENTIFIED)));
+    gf_combat::equipFromBag(game, bow);
+    const auto weapon = hero.inventory.entry(ITEM_SLOT_BOW);
+    ASSERT_TRUE(weapon);
+    const int nativeMinimum = weapon->GetDamageDice() + weapon->GetDamageMod();
+    const int nativeMaximum = weapon->GetDamageDice() * weapon->GetDamageRoll() + weapon->GetDamageMod();
+    ASSERT_LT(nativeMaximum - nativeMinimum, 8); // These disjoint hit intervals discriminate the missing native+8.
+    const int target = game.spawnMonster(gf_combat::ahead(600), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    pActors[target].hp = 10000; // Declared durable target; no death reward or artificial damage publication.
+    pActors[target].monsterInfo.hp = 10000;
+    pActors[target].monsterInfo.aiType = MONSTER_AI_WIMP;
+    auto hp = actorTapes.hp(target);
+    auto text = tapes.allGUIWindowsText();
+    auto arrows = tapes.custom([] {
+        std::vector<Pid> result;
+        for (const auto &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID && sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_BOW_ARROW)
+                result.push_back(sprite.spell_caster_pid);
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+    for (int bonus : {0, 8}) {
+        SCOPED_TRACE(bonus);
+        if (bonus) {
+            ASSERT_EQ(pItemTable->items[static_cast<ItemId>(517)].type, ITEM_TYPE_GAUNTLETS);
+            ASSERT_TRUE(mm8::addItemById(&hero.inventory, static_cast<ItemId>(517), std::to_underlying(ITEM_IDENTIFIED)));
+            gf_combat::equipFromBag(game, static_cast<ItemId>(517));
+        }
+        const int minimum = nativeMinimum + 50 + bonus;
+        const int maximum = nativeMaximum + 50 + bonus;
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_BOW), bonus);
+        EXPECT_EQ(hero.GetRangedDamageMin(), minimum);
+        EXPECT_EQ(hero.GetRangedDamageMax(), maximum);
+        const auto expectedText = minimum == maximum ? fmt::format("{}", minimum) : fmt::format("{} - {}", minimum, maximum);
+        EXPECT_EQ(hero.GetRangedDamageString(), expectedText);
+        game.goToInventory(0);
+        game.pressGuiButton("CharacterWindow_Stats");
+        game.tick(2);
+        ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_STATS);
+        EXPECT_CONTAINS(text.back(), fmt::format("{}\t100 {}\n\n", localization->str(LSTR_DAMAGE), expectedText));
+        game.goToGame();
+        const size_t first = hp.size();
+        for (int shot = 0; shot < 8 && hp.size() == first; ++shot)
+            gf_combat::shoot(game, target); // Native hit checks remain active; a miss is not damage evidence.
+        ASSERT_GT(hp.size(), first);
+        for (size_t index = first; index < hp.size(); ++index) {
+            const int damage = hp[index - 1] - hp[index];
+            // Two GM arrows can land in the same sampled frame. Neither one-hit nor two-hit interval may lose+8.
+            EXPECT_TRUE((damage >= minimum && damage <= maximum) || (damage >= 2 * minimum && damage <= 2 * maximum))
+                << "actual arrow damage " << damage;
+        }
+    }
+    EXPECT_CONTAINS(arrows.flatten(), mm8::worldCharacterSource(pParty->pCharacters, 0));
+    EXPECT_EQ(hero.getSkillValue(SKILL_BOW), CombinedSkillValue(50, MASTERY_GRANDMASTER));
+}
+
+GAME_TEST(MM8GrayFaceCombat, MonsterSpellSlotsUseAttackerSchoolsAtOtherMonsterImpacts) {
+    // Explicit native spell-choice/resistance fixtures isolate GF-M19. The real AI chooses, casts and launches;
+    // no damage handler, sprite publication or hit resolver is called directly. These are not authored NPC spells.
+    for (ActorAbility ability : {ABILITY_SPELL1, ABILITY_SPELL2}) {
+        for (bool immuneToAttacker : {false, true}) {
+            SCOPED_TRACE(std::to_underlying(ability));
+            SCOPED_TRACE(immuneToAttacker);
+            test.prepareForNextTest();
+            gf_combat::create(game, CLASS_MM8_CLERIC);
+            const int caster = game.spawnMonster(gf_combat::ahead(1400), static_cast<MonsterId>(91), SPAWN_DUMMY)->id;
+            const int target = game.spawnMonster(gf_combat::ahead(1400, 300), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+            auto &source = pActors[caster];
+            auto &victim = pActors[target];
+            source.monsterInfo.level = 100; // Native hit/resistance rolls remain active against a level1 target.
+            source.monsterInfo.spell1Id = SPELL_FIRE_FIRE_BOLT;
+            source.monsterInfo.spell1SkillMastery = CombinedSkillValue(7, MASTERY_NOVICE);
+            source.monsterInfo.spell1UseChance = ability == ABILITY_SPELL1 ? 100 : 0;
+            source.monsterInfo.spell2Id = SPELL_AIR_LIGHTNING_BOLT;
+            source.monsterInfo.spell2SkillMastery = CombinedSkillValue(11, MASTERY_EXPERT);
+            source.monsterInfo.spell2UseChance = ability == ABILITY_SPELL2 ? 100 : 0;
+            source.monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+            source.monsterInfo.attack2MissileType = MONSTER_PROJECTILE_NONE;
+            source.buffs[ACTOR_BUFF_BERSERK].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, 0);
+            victim.hp = 10000;
+            victim.monsterInfo.hp = 10000;
+            victim.monsterInfo.aiType = MONSTER_AI_WIMP;
+            // The native bug chose the DEFENDER's corresponding spell for its resistance school, while the
+            // attacker still supplied the roll. Make both wrong schools the exact inverse of both correct ones.
+            victim.monsterInfo.spell1Id = SPELL_WATER_ICE_BOLT;
+            victim.monsterInfo.spell2Id = SPELL_EARTH_BLADES;
+            victim.monsterInfo.spell1UseChance = 0;
+            victim.monsterInfo.spell2UseChance = 0;
+            victim.monsterInfo.resFire = immuneToAttacker ? 200 : 0;
+            victim.monsterInfo.resAir = immuneToAttacker ? 200 : 0;
+            victim.monsterInfo.resWater = immuneToAttacker ? 0 : 200;
+            victim.monsterInfo.resEarth = immuneToAttacker ? 0 : 200;
+            const SpellId expectedSpell = ability == ABILITY_SPELL1 ? SPELL_FIRE_FIRE_BOLT : SPELL_AIR_LIGHTNING_BOLT;
+            auto hp = actorTapes.hp(target);
+            auto pain = actorTapes.aiState(target);
+            auto targets = tapes.custom([caster] { return ai_near_actors_targets_pid[caster]; });
+            auto flights = tapes.custom([caster] {
+                std::vector<std::pair<SpellId, ActorAbility>> result;
+                for (const auto &sprite : pSpriteObjects)
+                    if (sprite.uObjectDescID && sprite.spriteId != SPRITE_NULL && sprite.spell_caster_pid == Pid::actor(caster))
+                        result.emplace_back(sprite.uSpellID, sprite.spellCasterAbility);
+                return result;
+            });
+            test.startTaping();
+            game.tick();
+            for (int frame = 0; frame < 800 && !(immuneToAttacker ? pain.contains(InPain) : hp.delta() < 0); ++frame)
+                game.tick();
+            EXPECT_CONTAINS(targets, Pid::actor(target));
+            EXPECT_EQ(targets.back(), Pid::actor(target));
+            EXPECT_CONTAINS(flights.flatten(), std::pair(expectedSpell, ability));
+            EXPECT_EQ(victim.lastCharacterIdToHit, Pid::actor(caster));
+            if (immuneToAttacker) {
+                EXPECT_CONTAINS(pain, InPain); // A real successful hit resolved to zero, rather than missing its target.
+                EXPECT_EQ(hp, tape(10000));
+            } else {
+                EXPECT_LT(hp.delta(), 0); // Defender's wrong school is immune, so only attacker-school selection can hit.
+                EXPECT_GT(victim.hp, 0);
+            }
+        }
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, DeadBerserkMeleeTargetCannotRedirectDamageToRemoteParty) {
+    for (bool closeParty : {false, true}) {
+        SCOPED_TRACE(closeParty);
+        test.prepareForNextTest();
+        gf_combat::create(game, CLASS_MM8_CLERIC);
+        gf_combat::promoteFixture(3);
+        auto &hero = pParty->pCharacters[0];
+        hero.inventory.clear();
+        hero.setSkillValue(SKILL_MIND, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+        hero.setSpellKnown(SPELL_MIND_BERSERK);
+        hero.health = 1000; // Explicit durable health/SP prerequisite; no natural progression/acquisition claim.
+        hero.mana = 200;
+        engine->config->debug.NoDamage.setValue(false);
+        const int attacker = game.spawnMonster(gf_combat::ahead(1000), static_cast<MonsterId>(91), SPAWN_DUMMY)->id;
+        const int target = game.spawnMonster(gf_combat::ahead(1000, 120), static_cast<MonsterId>(91), SPAWN_DUMMY)->id;
+        pActors[target].monsterInfo.aiType = MONSTER_AI_WIMP;
+        pActors[target].hp = 10000;
+        pActors[target].monsterInfo.hp = 10000;
+        auto hp = charTapes.hp(0);
+        auto states = actorTapes.aiState(attacker);
+        auto targets = tapes.custom([attacker] { return ai_near_actors_targets_pid[attacker]; });
+        auto distances = tapes.custom([attacker] { return (pParty->pos - pActors[attacker].pos).length(); });
+        test.startTaping();
+        game.tick();
+        const int manaBefore = hero.mana;
+        gf_combat::castAt(game, SPELL_MIND_BERSERK, attacker);
+        ASSERT_TRUE(pActors[attacker].buffs[ACTOR_BUFF_BERSERK].Active());
+        ASSERT_LT(hero.mana, manaBefore);
+        bool windingUpAgainstActor = false;
+        for (int frame = 0; frame < 600; ++frame) {
+            if (pActors[attacker].aiState == AttackingMelee && ai_near_actors_targets_pid[attacker] == Pid::actor(target)) {
+                windingUpAgainstActor = true;
+                break;
+            }
+            game.tick();
+        }
+        ASSERT_TRUE(windingUpAgainstActor);
+        const Duration actionTime = pActors[attacker].currentActionTime;
+        ASSERT_LT(actionTime, pActors[attacker].currentActionLength);
+        // Explicit target-death prerequisite at the observed original melee windup. This does not claim an earned
+        // player kill: native Die handles the fixture death, then ordinary AI must finish/retarget/resolve its attack.
+        const auto xp = hero.experience;
+        pActors[target].hp = 0;
+        Actor::Die(target);
+        ASSERT_TRUE(pActors[target].IsNotAlive());
+        if (closeParty) {
+            const Vec3f point = pActors[attacker].pos + Vec3f(100, 0, 0);
+            game.teleportTo(engine->_currentLoadedMapId, point, pParty->_viewYaw);
+        }
+        ASSERT_TRUE(Check_LineOfSight(pParty->pos + Vec3f(0, 0, pParty->eyeLevel),
+            pActors[attacker].pos + Vec3f(0, 0, pActors[attacker].height / 2)));
+        const auto manaAfterCast = hero.mana;
+        const int hpBefore = hero.health;
+        const auto source = mm8::worldCharacterSource(pParty->pCharacters, 0);
+        game.tick();
+        bool completedWindup = false;
+        Duration prior = actionTime;
+        for (int frame = 0; frame < 800; ++frame) {
+            const auto &actor = pActors[attacker];
+            completedWindup |= actor.currentActionTime < prior || actor.aiState != AttackingMelee;
+            prior = actor.currentActionTime;
+            if (closeParty && hp.delta() < 0 && completedWindup)
+                break;
+            game.tick();
+        }
+        EXPECT_TRUE(completedWindup);
+        EXPECT_CONTAINS(states, AttackingMelee);
+        EXPECT_EQ(targets.back(), Pid::character(0)); // Observe the post-death fallback, not its pre-Berserk target.
+        if (closeParty) {
+            EXPECT_LT(hp.delta(), 0); // Positive LoS/range/hit control: actual melee can damage this same acting hero.
+        } else {
+            EXPECT_GT(distances.min(), engine->config->gameplay.RangedAttackDepth.value() + 32);
+            EXPECT_EQ(hp, tape(hpBefore));
+        }
+        EXPECT_EQ(hero.mana, manaAfterCast);
+        EXPECT_EQ(hero.experience, xp);
+        EXPECT_EQ(mm8::worldCharacterSource(pParty->pCharacters, 0), source);
+        EXPECT_TRUE(hero.knowsSpell(SPELL_MIND_BERSERK));
+        EXPECT_EQ(hero.getSkillValue(SKILL_MIND), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    }
+}

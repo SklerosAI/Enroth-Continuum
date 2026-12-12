@@ -83,10 +83,10 @@ inline void pointAtCorpse(EngineController &game, int actor) {
     ASSERT_LT(picked.depth, engine->config->gameplay.MouseInteractionDepth.value());
 }
 
-inline Source preview(EngineController &game, int actor) {
+inline Source preview(EngineController &game, int actor, const std::array<bool, 43> &unavailable) {
     ASSERT_NO_FATAL_FAILURE(pointAtCorpse(game, actor));
     const auto ledger = pParty->mm8GeneratedArtifacts;
-    const int artifact = expectedArtifact(ledger);
+    const int artifact = expectedArtifact(unavailable);
     gameTimer->setPaused(true); // Isolate the input transaction from unrelated world draws.
     auto *random = application->component<EngineRandomComponent>();
     random->setType(RANDOM_ENGINE_SEQUENTIAL);
@@ -100,10 +100,15 @@ inline Source preview(EngineController &game, int actor) {
     EXPECT_EQ(receipt.currentOffer.rawDword(MM8ItemDword::NUMBER), artifact);
     EXPECT_EQ(random->captureGameplayState(), artifactEndpoint());
     EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
-    EXPECT_FALSE(pParty->mm8GeneratedArtifacts[artifact - 500]);
+    EXPECT_FALSE(unavailable[artifact - 500]);
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     EXPECT_EQ(pActors[actor].aiState, Dead);
     return {key, receipt};
+}
+
+inline Source preview(EngineController &game, int actor) {
+    const auto unavailable = pParty->mm8GeneratedArtifacts;
+    return preview(game, actor, unavailable);
 }
 
 inline void closePreview(EngineController &game) {

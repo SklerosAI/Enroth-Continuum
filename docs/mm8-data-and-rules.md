@@ -1203,6 +1203,20 @@ MM8's arrow and crosshair use title-owned palette-index masks rather than the MM
 are distinct from the crosshair's black foreground outline. The resource provider clears the background without
 erasing that outline. This applies to the native arrow and the rendered targeting cursor.
 
+## Guarded original quest-script repairs
+
+`MM8QuestDataFixes` recognizes exact original script hashes. Three independent default-on policies repair Heart
+of Air/Fire departure rewards, selected guard-hostility reload callbacks and the relocated Dragon Hunting topic.
+Unknown, modified, foreign and already-patched scripts remain unchanged. Shared edits to the original d16 departure
+callback compose atomically.
+
+Heart pickup retains the physical item and once-only quest/XP ownership across ordinary exits and Town Portal.
+The guard subset covers d07 reload1/leave6, d16 reload5/leave10, d17 reload5/leave8, d19 leave6 and d22 reload5.
+D19 reload1/recruit203 and d22 leave6/7/451 retain native behavior. The intertwined elapsed-month and recruit-policy
+changes remain outside this subset. Actual d07 aggression/reentry and fresh-file tests do not establish every map.
+The Dragon Hunting repair binds topic116 to the eligible relocated NPC. Its original message is informational,
+with no invented quest progress.
+
 ## Source
 
 - [Shop acceptance and feedback](../src/Engine/MM8/MM8ShopRules.h),

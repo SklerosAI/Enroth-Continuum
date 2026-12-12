@@ -20,6 +20,7 @@
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -82,7 +83,16 @@ class LocalProgram {
     bool _triggers;
 };
 
+inline void quiesceOriginalActors(EngineController &game) {
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    game.runGameRoutine([] {
+        for (Actor &actor : pActors)
+            actor.aiState = Removed; // Declared isolation after complete original map load; retain all records.
+    });
+}
+
 inline void create(EngineController &game) {
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 }
@@ -223,7 +233,11 @@ inline void recipientInput(EngineController &game) {
 inline void rest(EngineController &game) {
     game.goToGame();
     pParty->SetFood(100); // Declared supply fixture; no natural food acquisition or encounter claim.
-    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(quiesceOriginalActors(game));
+    auto &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+    const int encounterChance = map.encounterChance;
+    MM_AT_SCOPE_EXIT(map.encounterChance = encounterChance);
+    map.encounterChance = 0; // Declared encounter-free rest fixture; native world loading and save admission remain intact.
     game.pressAndReleaseKey(PlatformKey::KEY_R);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_REST);
@@ -280,6 +294,7 @@ inline MM8StagedSession staged(std::string_view name) {
 }
 
 inline void quicksave(EngineController &game) {
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     for (int i = 0; i < 32 && !ufs->exists("saves/quicksave0.mm8"); ++i)
         game.tick();

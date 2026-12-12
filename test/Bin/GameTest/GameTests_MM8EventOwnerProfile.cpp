@@ -29,19 +29,19 @@ void expectFile(std::string_view file, bool cleared) {
 
 GAME_TEST(MM8EventOwnerProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoActors.setValue(false); // All ordinary loads and durable boundaries require a complete world.
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
     ASSERT_TRUE(engine->config->gameplay.FixMM8TemporaryResistance.value());
     ASSERT_TRUE(engine->config->gameplay.FixInactivePartyEvents.value());
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
-    const bool oldActors = engine->config->debug.NoActors.value();
-    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
-    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(owner::quiesceOriginalActors(game));
     owner::clearBaseResistanceFixture(pParty->pCharacters[0]);
     ASSERT_NO_FATAL_FAILURE(owner::applyBonusInput(game));
     ASSERT_NO_FATAL_FAILURE(owner::prepareRecipientFixture(game, true));
     ASSERT_NO_FATAL_FAILURE(owner::recipientInput(game));
     owner::expectRecipient(*pParty, 4);
     owner::expectBonusWords(pParty->pCharacters[0]);
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     expectFile("save000.mm8", false);
     EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
@@ -49,17 +49,17 @@ GAME_TEST(MM8EventOwnerProfile, DISABLED_WriteProfile) {
 
 GAME_TEST(MM8EventOwnerProfile, DISABLED_ContinueProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoActors.setValue(false); // All ordinary loads and durable boundaries require a complete world.
     ASSERT_TRUE(engine->config->gameplay.FixMM8TemporaryResistance.value());
     ASSERT_TRUE(engine->config->gameplay.FixInactivePartyEvents.value());
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto oldFix = engine->config->gameplay.FixMM8TemporaryResistance.value();
-    const auto oldActors = engine->config->debug.NoActors.value();
-    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TemporaryResistance.setValue(oldFix); engine->config->debug.NoActors.setValue(oldActors));
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TemporaryResistance.setValue(oldFix));
     expectFile("save000.mm8", false);
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
     owner::expectBonusWords(pParty->pCharacters[0]);
     owner::expectRecipient(*pParty, 4);
-    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(owner::quiesceOriginalActors(game));
     // Restore the declared no-selection input predicate. Native load may select the first CanAct body; this
     // transient choice is not the persisted receipt being tested. No stats, bonuses or conditions are changed.
     game.runGameRoutine([] {
@@ -85,6 +85,7 @@ GAME_TEST(MM8EventOwnerProfile, DISABLED_ContinueProfile) {
 
 GAME_TEST(MM8EventOwnerProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoActors.setValue(false); // All ordinary loads and durable boundaries require a complete world.
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     expectFile("save000.mm8", false);

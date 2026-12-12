@@ -66,8 +66,12 @@ int target(EngineController &game, bool physicalImmune = true) {
 
 void attack(EngineController &game, int id) {
     ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
+    // Selecting an already-active portrait opens its character record and hides the world billboards.
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_TRUE(pParty->hasActiveCharacter());
     ASSERT_EQ(pParty->activeCharacterIndex(), 0);
     game.pointMouseAtActor(id);

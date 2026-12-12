@@ -124,11 +124,22 @@ inline void learnWater(EngineController &game) {
     pressGuildOption(game, DIALOGUE_LEARN_WATER);
     EXPECT_EQ(pParty->GetGold(), fee - 1);
     EXPECT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue::none());
+    // The refused skill topic queues its native Escape during drawing. Wait for the rebuilt learning menu.
+    game.tick(2);
+    ASSERT_TRUE(window_SpeakInHouse);
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_LEARN_SKILLS);
+    ASSERT_TRUE(minotaur_consumer_test::hasOption(DIALOGUE_LEARN_WATER));
+    EXPECT_EQ(pParty->GetGold(), fee - 1);
+    EXPECT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue::none());
     pParty->SetGold(fee);
     pressGuildOption(game, DIALOGUE_LEARN_WATER);
     EXPECT_EQ(pParty->GetGold(), 0);
     EXPECT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue::novice());
     EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue::none());
+    game.tick(2);
+    ASSERT_TRUE(window_SpeakInHouse);
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_LEARN_SKILLS);
+    EXPECT_FALSE(minotaur_consumer_test::hasOption(DIALOGUE_LEARN_WATER));
     game.goToGame();
 }
 
@@ -165,7 +176,7 @@ inline void buyAndLearn(EngineController &game, Skill skill, int nativeSpell) {
     EXPECT_EQ(pParty->GetGold(), 0);
     EXPECT_EQ(stock[0].itemId, ITEM_NULL);
     EXPECT_EQ(std::ranges::distance(hero.inventory.entries(bookId)), previousBooks.size() + 1);
-    const auto entries = hero.inventory.entries(bookId);
+    auto entries = hero.inventory.entries(bookId);
     const auto bought = std::ranges::find_if(entries, [&](auto entry) {
         return std::ranges::none_of(previousBooks, [&](const auto &old) { return old.first == entry.index(); });
     });

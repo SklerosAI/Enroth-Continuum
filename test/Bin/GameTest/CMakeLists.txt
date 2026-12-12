@@ -24,6 +24,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8GrayFaceCombat.cpp
         GameTests_MM8StrongerBuffs.cpp
         GameTests_MM8GFPresentation.cpp
+        GameTests_MM8Age.cpp
+        GameTests_MM8TransportLifecycle.cpp
+        GameTests_MM8BuffDuration.cpp
         GameTests_MM8FortunesTurn.cpp
         GameTests_MM8Arcomage.cpp
         GameTests_MM8FortuneChests.cpp

@@ -280,6 +280,11 @@ class GameConfig : public Config {
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
+        Bool FixMM8AcidBurst = {this, "fix_mm8_acid_burst", true,
+            "MM8 only. Load Acid Burst's original 'none' damage-school tag as Water, as the GrayFace patch does. "
+            "Disable to retain native Physical damage. Other explicit damage-school tags are unchanged. "
+            "This option takes effect when the spell table is loaded."};
+
         Bool FixMM8EmptyEventTargets = {this, "fix_mm8_empty_event_targets", true,
             "MM8 only. Fixed event targets for unoccupied party slots have no character to compare or change. "
             "Without this fix, an empty fixed slot targets native roster record 0, even when that character is inactive."};

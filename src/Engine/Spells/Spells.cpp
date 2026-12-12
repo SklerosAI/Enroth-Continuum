@@ -543,7 +543,7 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
     return true;
 }
 
-void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle) {
+void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8AcidBurst) {
     static const std::map<std::string, DamageType, ascii::NoCaseLess> spellSchoolMaps = { // TODO(captainurist): #enum, use enum serialization
         {"fire", DAMAGE_FIRE},
         {"air", DAMAGE_AIR},
@@ -591,6 +591,10 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle) {
         pInfos[uSpellID].name = unquote(tokens[2]);
         pInfos[uSpellID].mm6DamageTag.reset();
         pInfos[uSpellID].damageType = valueOr(spellSchoolMaps, tokens[3], DAMAGE_PHYSICAL);
+        // GrayFace M14 matches only native Acid Burst's literal, case-insensitive "none" tag.
+        // An explicit parser option leaves pure callers native by default and never changes MM7.
+        if (gameTitle == GameTitle::MM8 && fixMM8AcidBurst && uSpellID == SPELL_WATER_ACID_BURST && ascii::noCaseEquals(tokens[3], "none"))
+            pInfos[uSpellID].damageType = DAMAGE_WATER;
         pInfos[uSpellID].pShortName = unquote(tokens[4]);
         pInfos[uSpellID].pDescription = unquote(tokens[5]);
         pInfos[uSpellID].pBasicSkillDesc = unquote(tokens[6]);

@@ -311,6 +311,14 @@ by their first word, so "Day of the Gods" reads as Day of Protection, which is w
 `gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
 Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
 
+MM8 Acid Burst's original `spells.txt` damage-school token is `none`, which the native parser treats as Physical.
+Default-on `gameplay.fix_mm8_acid_burst` applies GrayFace M14 when the spell table loads. It maps only native spell 29's
+literal case-insensitive `none` token to Water. Explicit custom school tags and other spells retain their parsed
+damage kinds. Turning the setting off restores native Physical damage. Pure parser callers default to native
+semantics unless they opt in, and MM7 ignores the MM8 option. The projectile impact consumer reads that parsed
+damage kind for target resistance. The source controls use ordinary learned-book targeting with declared caster,
+placement and target-resistance fixtures. They do not establish full Water-school or save-lifecycle acceptance.
+
 `items.txt` has a note line above the header and numbers items 0 to 802, item 0 empty. MM8-Rel.exe's parser near
 `0x455E20` reads 803 records, and its equip-stat chain gives "ore" the gem stat (`0x4561E1`). `rnditems.txt` pads its
 802 rows with four tab-filled lines before the enchantment chances, which the parser at `0x456699` skips. `ItemTable`

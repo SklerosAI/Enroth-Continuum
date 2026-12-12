@@ -1042,7 +1042,7 @@ void Engine::SecondaryInitialization() {
     pSpellStats = new SpellStats();
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 spell table.");
-    pSpellStats->Initialize(engine->resources()->eventsData("spells.txt"), gameTitle());
+    pSpellStats->Initialize(engine->resources()->eventsData("spells.txt"), gameTitle(), config->gameplay.FixMM8AcidBurst.value());
     if (gameTitle() == GameTitle::MM6)
         mm6::loadSpellCosts(mm6::decodeSpellCosts(engine->resources()->eventsData("spells.txt")));
 

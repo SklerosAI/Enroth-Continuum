@@ -25,6 +25,7 @@ void verifyGear(const Party &party) {
 
 void load(EngineController &game) {
     ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(engine->config->debug.NoActors.value()); // The ordinary loader must retain complete original actor provenance.
     ASSERT_TRUE(ufs->exists("saves/save000.mm8"));
     const MM8StagedSession before(ufs->read("saves/save000.mm8"), engine->_mm8SessionResources->view());
     const auto items = ore_test::ownedItems(before.party());
@@ -37,7 +38,7 @@ void load(EngineController &game) {
     EXPECT_EQ(pParty->last_regenerated, last); // A partial interval is not reset or caught up twice during load.
     EXPECT_EQ(pParty->pCharacters[0].health, health);
     EXPECT_EQ(pParty->pCharacters[0].mana, mana);
-    engine->config->debug.NoActors.setValue(true);
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     engine->config->gameplay.RegenStacking.setValue(true);
 }
 } // namespace
@@ -46,6 +47,7 @@ GAME_TEST(MM8RegenerationProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(passive_test::prepareProfile(game));
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     saveClassProfile(game, true);
     const MM8StagedSession saved(ufs->read("saves/save000.mm8"), engine->_mm8SessionResources->view());
     ASSERT_NO_FATAL_FAILURE(verifyGear(saved.party()));
@@ -62,6 +64,7 @@ GAME_TEST(MM8RegenerationProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(pParty->pCharacters[0].health, 20);
     EXPECT_EQ(pParty->pCharacters[0].mana, 1);
     ASSERT_NO_FATAL_FAILURE(passive_test::nextPeriodicTick(game));
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     saveClassProfile(game, false);
     EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), primary);
     const MM8StagedSession saved(ufs->read("saves/save000.mm8"), engine->_mm8SessionResources->view());

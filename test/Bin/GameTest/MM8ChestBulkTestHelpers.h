@@ -76,9 +76,9 @@ inline std::string bytes(const MM8ItemRecord &item) {
     return std::string(reinterpret_cast<const char *>(item.bytes().data()), item.bytes().size());
 }
 
-inline std::vector<std::string> pack(const Party &party) {
+inline std::vector<std::string> pack(const Party &party, int recipient = 0) {
     std::vector<std::string> result;
-    for (auto entry : party.pCharacters[0].inventory.entries())
+    for (auto entry : party.pCharacters[recipient].inventory.entries())
         result.push_back(bytes(raw(*entry)));
     std::ranges::sort(result);
     return result;
@@ -248,10 +248,15 @@ inline void castAtTempleChest(EngineController &game) {
 inline void takeAllIntoPack(EngineController &game, int id) {
     ASSERT_EQ(chestWindow(), id);
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-    auto expectedPack = pack(*pParty);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    const int recipient = pParty->activeCharacterIndex();
+    std::vector<std::vector<std::string>> before;
+    for (int slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        before.push_back(pack(*pParty, slot));
+    auto expectedPack = before.at(recipient);
     auto expectedChest = wire(id);
     uint32_t expectedGold = static_cast<uint32_t>(pParty->GetGold());
-    auto capacity = pParty->pCharacters[0].inventory;
+    auto capacity = pParty->pCharacters[recipient].inventory;
     int count = 0;
     for (auto entry : vChests[id].inventory.entries()) {
         ++count;
@@ -268,15 +273,18 @@ inline void takeAllIntoPack(EngineController &game, int id) {
     ASSERT_GT(count, 0);
     std::ranges::sort(expectedPack);
     ASSERT_NO_FATAL_FAILURE(takeAll(game));
-    EXPECT_EQ(pack(*pParty), expectedPack);
+    EXPECT_EQ(pack(*pParty, recipient), expectedPack);
     EXPECT_EQ(static_cast<uint32_t>(pParty->GetGold()), expectedGold);
     EXPECT_EQ(bytes(wire(id)), bytes(expectedChest));
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     const auto after = bytes(wire(id));
     ASSERT_NO_FATAL_FAILURE(takeAll(game));
     EXPECT_EQ(bytes(wire(id)), after);
-    EXPECT_EQ(pack(*pParty), expectedPack);
+    EXPECT_EQ(pack(*pParty, recipient), expectedPack);
     EXPECT_EQ(static_cast<uint32_t>(pParty->GetGold()), expectedGold);
+    for (int slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        if (slot != recipient)
+            EXPECT_EQ(pack(*pParty, slot), before.at(slot));
 }
 
 inline std::unique_ptr<MM8StagedSession> saved(std::string_view name) {

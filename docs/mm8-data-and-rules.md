@@ -1020,7 +1020,8 @@ refill clock forward by a week. The original pre-week park and Arena exemption r
 callback transitions own their own continuation. Off and same-map defeat retain their native no-leave behavior.
 
 MM8 honors the existing default-on `gameplay.fix_inactive_party_events` for an uninterrupted event run. With no
-selected member, it picks one occupied body that can act, ignoring recovery, and keeps that choice for the run;
+selected member, it picks one occupied body on entry, before the first command, that can act, ignoring recovery,
+and keeps that choice for the run;
 if none can act it uses the first occupied position. Off retains a new random occupied choice per command.
 Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
 All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.

@@ -1165,6 +1165,8 @@ EvtTransition EvtInterpreter::execute(int startStep) {
     _pickActiveStandIn = (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) &&
         engine->config->gameplay.FixInactivePartyEvents.value();
     _activeStandIn.reset();
+    if (engine->gameTitle() == GameTitle::MM8 && _pickActiveStandIn && !pParty->hasActiveCharacter())
+        _activeStandIn = mm8InactivePartyEventTarget(grng); // GF entry hook chooses before the first event command.
     _who = resolveTarget(CHOOSE_ACTIVE);
     if (_who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && !_pickActiveStandIn)
         _who = CHOOSE_RANDOM;

@@ -123,14 +123,14 @@ class EvtInterpreter {
      int activeMemberIndex();
 
      /**
-      * @return                         The member an MM6 event runs for while nobody is active, picked on first use.
+      * @return                         The member an MM6/MM8 event runs for while nobody is active. MM8 picks on uninterrupted entry; MM6 on first use.
       */
      EvtTargetCharacter activeStandIn();
 
      /**
       * @param who                      Characters that a command targets.
       * @param rng                      Random engine for `CHOOSE_RANDOM`.
-      * @return                         Characters to run the command for. When an MM6 event runs with nobody active,
+      * @return                         Characters to run the command for. When an MM6/MM8 event runs with nobody active,
       *                                 the active character is one member who can act, picked on first use and kept
       *                                 for the rest of the run.
       */

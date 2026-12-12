@@ -20,7 +20,10 @@ bool winding(AIState state, bool second) { return state == (second ? AttackingRa
 void scene(EngineController &game, const Case &sample, bool fixed, const std::function<void()> &capture = {}, Duration *preparedRecovery = nullptr) {
     ASSERT_NO_FATAL_FAILURE(rt::create(game));
     engine->config->gameplay.FixMM8AdditionalMonsterProjectiles.setValue(fixed);
-    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90); // Explicit known open native casting site, not campaign access.
+    // Capture-only downward view puts the small native bouncing Fire Spike above the foreground HUD.
+    // Its actor, party position, casting direction, velocity and regular impact witness remain unchanged.
+    const int pitch = capture && sample.spell == SPELL_FIRE_FIRE_SPIKE ? -15 : 0;
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90, pitch); // Known open native site, not campaign access.
     for (Actor &actor : pActors) actor.aiState = Removed;
     auto &hero = pParty->pCharacters[0];
     hero.uLevel = 50; // Declared legal survival reserve; actual spell damage remains enabled.
@@ -56,7 +59,13 @@ void scene(EngineController &game, const Case &sample, bool fixed, const std::fu
             EXPECT_EQ(sprite.spell_level, 10);
             EXPECT_EQ(sprite.spellCasterAbility, sample.second ? ABILITY_SPELL2 : ABILITY_SPELL1);
             EXPECT_EQ(sprite.spell_skill, MASTERY_NONE); // Literal shared native/GF projectile producer metadata.
-            if (capture && !captured && sprite.uObjectDescID) {
+            // Native Fire Spike is visible, but its initial caster-half-height origin is inside the guardian's
+            // billboard. Wait for real flight/bounce to separate it, before it passes beneath first-person feet.
+            const bool separatedFireSpike = sample.spell != SPELL_FIRE_FIRE_SPIKE ||
+                (sprite.spriteId == SPRITE_SPELL_FIRE_FIRE_SPIKE && sprite.timeSinceCreated > 0_ticks &&
+                 (sprite.vPosition - sprite.initialPosition).xy().length() >= 350 &&
+                 (sprite.vPosition - pParty->pos).xy().length() >= 250);
+            if (capture && !captured && sprite.uObjectDescID && separatedFireSpike) {
                 capture();
                 captured = true;
             }
@@ -107,6 +116,7 @@ GAME_TEST(MM8MonsterProjectiles, DISABLED_ProjectileCapture) {
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8AdditionalMonsterProjectiles.setValue(old);
         engine->config->debug.NoDamage.setValue(damage));
     for (const auto &sample : cases) {
+        SCOPED_TRACE(sample.name);
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(scene(game, sample, true, [&] {
             const auto frame = drawOffscreenGameFrame(game, true);

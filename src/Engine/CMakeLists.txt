@@ -40,6 +40,7 @@ set(ENGINE_SOURCES
         Mods/MinotaurItemArt.cpp
         Mods/MinotaurCleric.cpp
         Mods/PrivateMods.cpp
+        Mods/MM8PrivateMods.cpp
         Party.cpp
         PartyCharacters.cpp
         PartyEnums.cpp
@@ -103,6 +104,7 @@ set(ENGINE_HEADERS
         Mods/MinotaurItemArt.h
         Mods/MinotaurCleric.h
         Mods/PrivateMods.h
+        Mods/MM8PrivateMods.h
         Party.h
         PartyCharacters.h
         PartyEnums.h
@@ -200,7 +202,8 @@ if(OE_BUILD_TESTS)
             Tests/Mm7TextRu_ut.cpp
             MM7/Tests/MM7AtomicSaveFile_ut.cpp
             MM7/Tests/MM7SaveValidation_ut.cpp
-            Mods/PrivateMods_ut.cpp)
+            Mods/PrivateMods_ut.cpp
+            Mods/MM8PrivateMods_ut.cpp)
 
     add_library(test_engine OBJECT ${TEST_ENGINE_SOURCES})
     target_link_libraries(test_engine PUBLIC testing_unit engine)

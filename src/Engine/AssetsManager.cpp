@@ -14,6 +14,7 @@
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Mods/MM8PrivateMods.h"
 #include "Engine/Resources/ResourceManager.h"
 
 #include "Library/Logger/Logger.h"
@@ -64,6 +65,7 @@ void AssetsManager::releaseAllTextures() {
     if (customPortraits)
         customPortraits->releaseRenderIds();
     releaseMM8AppearanceTextures();
+    releaseOptionalMM8PortraitTextures();
 
     ReloadFonts();
 }

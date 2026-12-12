@@ -6,6 +6,7 @@
 #include "Engine/Data/StandardEnchantmentData.h"
 #include "Engine/Data/ItemData.h"
 #include "Engine/GameTitle.h"
+#include "Engine/Mods/MM8PrivateMods.h"
 #include "Engine/Tables/MM6PotionCombinations.h"
 #include "Engine/Objects/Item.h"
 
@@ -60,6 +61,7 @@ struct ItemTable {
     /** Applies optional local MM7 armor template values after the original item table is loaded. */
     void ApplyPrivateArmorOverrides();
     int privateArmorOverrideCount() const { return _privateArmorOverrideCount; }
+    mm8::mods::PrivateModReport mm8PrivateArmorReport() const { return _mm8PrivateArmorReport; }
 
     /**
      * @offset 0x456620
@@ -135,6 +137,7 @@ struct ItemTable {
 
  private:
     int _privateArmorOverrideCount = 0;
+    mm8::mods::PrivateModReport _mm8PrivateArmorReport;
 };
 
 extern ItemTable *pItemTable;

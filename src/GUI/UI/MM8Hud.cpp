@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MM8PrivateMods.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -203,6 +204,9 @@ static void drawMovementIcons() {
 
 static GraphicsImage *portraitImage(int index) {
     Character &character = pParty->pCharacters[index];
+    GraphicsImage *optional = optionalMM8Portrait(character);
+    if (optional)
+        return optional;
     if (character.IsEradicated())
         return game_ui_player_face_eradicated;
     if (character.IsDead())

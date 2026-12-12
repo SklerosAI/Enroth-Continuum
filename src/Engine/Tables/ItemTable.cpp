@@ -265,6 +265,9 @@ void ItemTable::Initialize(ResourceManager *resourceManager, GameTitle title) {
         items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
     }
     ApplyPrivateArmorOverrides();
+    const char *directory = std::getenv("ENROTH_MM8_MOD_DIR");
+    _mm8PrivateArmorReport = mm8::mods::applyPrivateArmorOverrides(title, mm8::mods::armorOverridesEnabled(title),
+        Path(directory ? directory : ""), this);
     arcomage::initializeArtifacts(this);
 }
 

@@ -200,3 +200,17 @@ UNIT_TEST(MM8PrivateMods, FortuneCapabilitiesRequireExactTitleAndSeparateFlags) 
     EXPECT_FALSE(mm6::mods::chestRerollEnabled(GameTitle::MM8, "1"));
     EXPECT_FALSE(mm7::mods::chestRerollEnabled(GameTitle::MM8, "1"));
 }
+
+UNIT_TEST(MM8PrivateMods, VendorAndHorseshoeFlagsStayTitleIsolated) {
+    for (const char *flag : std::array<const char *, 7>{nullptr, "", "0", "true", "01", " 1", "1 "})
+        EXPECT_FALSE(mm8::mods::vendorRefreshEnabled(GameTitle::MM8, flag));
+    EXPECT_TRUE(mm8::mods::vendorRefreshEnabled(GameTitle::MM8, "1"));
+    for (const char *flag : std::array<const char *, 5>{nullptr, "", "1", "false", "00"})
+        EXPECT_TRUE(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8, flag));
+    EXPECT_FALSE(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8, "0"));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
+        EXPECT_FALSE(mm8::mods::vendorRefreshEnabled(title, "1"));
+        EXPECT_FALSE(mm8::mods::horseshoeSkillPointChoiceEnabled(title, nullptr));
+        EXPECT_FALSE(mm8::mods::horseshoeSkillPointChoiceEnabled(title, "1"));
+    }
+}

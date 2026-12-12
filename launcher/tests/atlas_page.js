@@ -233,3 +233,18 @@ window.Atlas.receive(state({mm8Available: true, data: {...titles, mm8: true}, re
 assert.strictEqual(mm8.disabled, false);
 assert.match(mm8Note.textContent, /Saves use a separate MM8 profile/);
 console.log('MM8 playtest availability, persistent-profile notice and busy-state checks passed');
+
+// MM8 mod choices have independent controls. Horseshoes default on when no choice was saved.
+window.Atlas.receive(state({}));
+assert.strictEqual(document.getElementById('mm8-horseshoe-choice-toggle').textContent, 'Turn off');
+assert.strictEqual(document.getElementById('mm8-vendor-refresh-toggle').textContent, 'Turn on');
+document.getElementById('mm8-horseshoe-choice-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-horseshoe-choice-off');
+window.Atlas.receive(state({mm8HorseshoeSkillPoints: false, mm8VendorRefreshOnEntry: true}));
+document.getElementById('mm8-horseshoe-choice-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-horseshoe-choice-on');
+document.getElementById('mm8-vendor-refresh-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-vendor-refresh-off');
+window.Atlas.receive(state({mm8VendorRefreshOnEntry: false, vendorRefreshOnEntry: true, mm6VendorRefreshOnEntry: true}));
+document.getElementById('mm8-vendor-refresh-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-vendor-refresh-on');

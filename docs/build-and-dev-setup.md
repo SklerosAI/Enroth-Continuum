@@ -138,9 +138,9 @@ The installed app and ordinary title profiles remain independent of development 
 
 Before a new implementation batch, reconcile relevant shared renderer, test-policy and tooling changes from the
 continuing MM7 branch. Do not merge an entire sibling title or repeat completed MM8 foundations just to align docs.
-The older MM8 and experiment copies of `tools/dev-on-ssd.py` still enforce the retired 128 GB ceiling.
-Until that tool change is deliberately integrated, invoke the current main-checkout wrapper by its absolute path
-while retaining the MM8 working directory. The wrapper preserves the caller's working directory.
+The current MM8 SSD wrapper now uses the mounted image's size instead of the retired 128 GB ceiling.
+Older experiment checkouts can retain that obsolete tool limit. Use the current MM8 or main-checkout wrapper,
+retaining the intended working directory. The wrapper preserves the caller's working directory.
 
 The December 12 instruction authorizes MM8 implementation after documentation cleanup, using ten-item rounds.
 Read the status and validation plan on `codex/mm8` for the selected contracts and affected checks. No installed

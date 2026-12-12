@@ -34,7 +34,7 @@ def main():
     if not (root / "artifacts").is_dir() or not (root / "tools/enroth-tools").is_dir():
         parser.error("The external development layout is missing; no internal fallback was created.")
     # Count the backing image allocation too: deleting APFS files need not shrink its physical SSD footprint.
-    cap = 128_000_000_000
+    cap = shutil.disk_usage(volume).total  # The mounted image size is the only allocation ceiling.
     reserve = 4_000_000_000
     used = max(image.stat().st_blocks * 512, shutil.disk_usage(volume).used)
     available = min(shutil.disk_usage(volume).free, shutil.disk_usage(image.parent).free)

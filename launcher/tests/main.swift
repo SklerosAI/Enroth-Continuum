@@ -289,3 +289,25 @@ for build in [GameBuild.mm6, .fork, .mm8] {
 }
 precondition(DiagnosticRecording.marker == Data("Enroth Continuum rolling diagnostics v1\n".utf8))
 print("Cross-title diagnostic opt-in, spaced argv and stale-session isolation checks passed")
+
+// MM8's choices cannot inherit stale environment values or affect another title.
+let mm8ChoiceBase = ["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE": "0"]
+for enabled in [false, true] {
+    let choice = GameBuild.mm8.environment(base: mm8ChoiceBase, modRoot: nil, vendorRefresh: !enabled,
+                                         allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+                                         dragoonClass: false, mm8VendorRefresh: enabled, mm8HorseshoeSkillPoints: enabled)
+    precondition(choice["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"] == (enabled ? "1" : "0"))
+    precondition(choice["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == (enabled ? "1" : "0"))
+}
+let mm8ChoiceDefaults = GameBuild.mm8.environment(base: mm8ChoiceBase, modRoot: nil, vendorRefresh: true,
+                                                allArtifactsStorage: false, chestReroll: false,
+                                                monsterLootReroll: false, dragoonClass: false)
+precondition(mm8ChoiceDefaults["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"] == "0")
+precondition(mm8ChoiceDefaults["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == "1")
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let clean = build.environment(base: mm8ChoiceBase, modRoot: nil, vendorRefresh: false,
+                                  allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+                                  dragoonClass: false, mm8VendorRefresh: true, mm8HorseshoeSkillPoints: true)
+    precondition(clean["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"] == nil)
+    precondition(clean["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == nil)
+}

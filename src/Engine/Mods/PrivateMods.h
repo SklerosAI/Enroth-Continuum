@@ -119,6 +119,12 @@ bool chestRerollEnabled(GameTitle title);
 }  // namespace mm6::mods
 
 namespace mm8::mods {
+/** MM8-only stock refresh, enabled only by the exact launch flag "1". */
+bool vendorRefreshEnabled(GameTitle title, const char *flag);
+bool vendorRefreshEnabled(GameTitle title);
+/** MM8 horseshoe choices default on. The exact launch flag "0" retains native two-point use. */
+bool horseshoeSkillPointChoiceEnabled(GameTitle title, const char *flag);
+bool horseshoeSkillPointChoiceEnabled(GameTitle title);
 /** Exact MM8-only Fortune's Turn launch capability; session checkboxes remain independent. */
 bool monsterLootRerollEnabled(GameTitle title, const char *flag);
 bool monsterLootRerollEnabled(GameTitle title);

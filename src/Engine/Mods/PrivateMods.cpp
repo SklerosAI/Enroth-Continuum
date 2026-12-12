@@ -260,6 +260,22 @@ bool chestRerollEnabled(GameTitle title) {
 }  // namespace mm6::mods
 
 namespace mm8::mods {
+bool vendorRefreshEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+
+bool vendorRefreshEnabled(GameTitle title) {
+    return vendorRefreshEnabled(title, std::getenv("ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"));
+}
+
+bool horseshoeSkillPointChoiceEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && (!flag || std::string_view(flag) != "0");
+}
+
+bool horseshoeSkillPointChoiceEnabled(GameTitle title) {
+    return horseshoeSkillPointChoiceEnabled(title, std::getenv("ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"));
+}
+
 bool monsterLootRerollEnabled(GameTitle title, const char *flag) {
     return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
 }

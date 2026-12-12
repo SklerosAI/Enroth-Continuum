@@ -100,6 +100,14 @@
         <div class="row"><div><strong>Fortune's Turn · MM7</strong><p>Reroll random chest loot with the chest’s Reroll button. Use the bottom-left X toggle for monster and click loot, bounty targets, ore smith rewards, and successful weapon enchantments. Switching X off keeps chest reroll available. Authored drops keep their normal behavior.</p><span class="pill" id="monster-loot-reroll-status">Off</span></div><button class="secondary" id="monster-loot-reroll-toggle">Turn on</button></div>
         <div class="row"><div><strong>All Artifacts · MM6</strong><p>Lift the cap of 13 random artifacts and relics. Each remains eligible until collected. Applies on the next MM6 launch; no extra storage is added.</p><span class="pill" id="mm6-all-artifacts-status">Off</span></div><button class="secondary" id="mm6-all-artifacts-toggle">Turn on</button></div>
         <div class="row"><div><strong>Fortune's Turn · MM6</strong><p>Reroll random chest loot with the chest’s Reroll button. Use the bottom-left X toggle for random monster and click loot, bounty targets, and Circus prize trades. Switching X off keeps chest reroll available. Applies on the next MM6 launch.</p><span class="pill" id="mm6-monster-loot-reroll-status">Off</span></div><button class="secondary" id="mm6-monster-loot-reroll-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Fresh vendor stock on entry · MM8</strong>
+          <p>Refresh shops and accessible guilds once per visit. Applies on the next MM8 launch.</p>
+          <span class="pill" id="mm8-vendor-refresh-status">Off</span></div>
+          <button class="secondary" id="mm8-vendor-refresh-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Horseshoe skill points · MM8</strong>
+          <p>Choose 2–10 skill points when using a horseshoe. Cancel keeps it. Turning this off restores native 2-point use.</p>
+          <span class="pill" id="mm8-horseshoe-choice-status">On</span></div>
+          <button class="secondary" id="mm8-horseshoe-choice-toggle">Turn off</button></div>
         <div class="row"><div><strong>Fortune's Turn · MM8</strong><p>Preview and reroll random chest and monster loot, eligible random rewards, bounties, ore exchanges, and successful weapon enchantments. In-game controls switch monster and other loot separately. Taking chest loot ends that chest’s rerolls. Applies on the next MM8 launch.</p><span class="pill" id="mm8-fortunes-turn-status">Off</span></div><button class="secondary" id="mm8-fortunes-turn-toggle">Turn on</button></div>
         <div class="row"><div><strong>Minotaur Cleric · MM6 + MM7</strong>
           <p>MM6: Cleric with Axe. MM7: selectable Minotaur race and a Minotaur-Cleric hybrid class,
@@ -226,6 +234,11 @@
     safeText('mm6-all-artifacts-status',state.mm6AllArtifacts?'On for next MM6 launch':'Off · normal artifact cap');
     safeText('mm6-monster-loot-reroll-toggle',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'Turn off':'Turn on');
     safeText('mm6-monster-loot-reroll-status',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'On for next MM6 launch':'Off · normal rewards');
+    safeText('mm8-vendor-refresh-toggle',state.mm8VendorRefreshOnEntry?'Turn off':'Turn on');
+    safeText('mm8-vendor-refresh-status',state.mm8VendorRefreshOnEntry?'On for next MM8 launch':'Off · normal refresh schedule');
+    const mm8Horseshoe=state.mm8HorseshoeSkillPoints!==false;
+    safeText('mm8-horseshoe-choice-toggle',mm8Horseshoe?'Turn off':'Turn on');
+    safeText('mm8-horseshoe-choice-status',mm8Horseshoe?'On · choose 2–10 points':'Off · native 2 points');
     safeText('mm8-fortunes-turn-toggle',state.mm8FortunesTurn?'Turn off':'Turn on');
     safeText('mm8-fortunes-turn-status',state.mm8FortunesTurn?'On for next MM8 launch':'Off · normal rewards');
     safeText('minotaur-cleric-toggle',state.minotaurCleric?'Turn off':'Turn on');
@@ -298,6 +311,10 @@
   document.getElementById('monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('monster-loot-reroll-toggle').textContent==='Turn off'?'monster-loot-reroll-off':'monster-loot-reroll-on'));
   document.getElementById('mm6-all-artifacts-toggle').addEventListener('click',()=>send(document.getElementById('mm6-all-artifacts-toggle').textContent==='Turn off'?'mm6-all-artifacts-off':'mm6-all-artifacts-on'));
   document.getElementById('mm6-monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('mm6-monster-loot-reroll-toggle').textContent==='Turn off'?'mm6-monster-loot-reroll-off':'mm6-monster-loot-reroll-on'));
+  document.getElementById('mm8-vendor-refresh-toggle').addEventListener('click',()=>send(
+    document.getElementById('mm8-vendor-refresh-toggle').textContent==='Turn off'?'mm8-vendor-refresh-off':'mm8-vendor-refresh-on'));
+  document.getElementById('mm8-horseshoe-choice-toggle').addEventListener('click',()=>send(
+    document.getElementById('mm8-horseshoe-choice-toggle').textContent==='Turn off'?'mm8-horseshoe-choice-off':'mm8-horseshoe-choice-on'));
   document.getElementById('mm8-fortunes-turn-toggle').addEventListener('click',()=>send(document.getElementById('mm8-fortunes-turn-toggle').textContent==='Turn off'?'mm8-fortunes-turn-off':'mm8-fortunes-turn-on'));
   document.getElementById('minotaur-cleric-toggle').addEventListener('click',()=>send(document.getElementById('minotaur-cleric-toggle').textContent==='Turn off'?'minotaur-cleric-off':'minotaur-cleric-on'));
   document.getElementById('dragoon-class-toggle').addEventListener('click',()=>send(document.getElementById('dragoon-class-toggle').textContent==='Turn off'?'dragoon-class-off':'dragoon-class-on'));

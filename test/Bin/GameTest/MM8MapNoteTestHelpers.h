@@ -46,6 +46,9 @@ inline void begin(EngineController &game, Pointi point = {283, 260}) {
     game.tick();
     ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
     ASSERT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+    const auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(map, nullptr);
+    ASSERT_TRUE(map->acceptsMM8NoteInput());
 }
 
 inline void text(EngineController &game, std::string value, bool replace = true) {

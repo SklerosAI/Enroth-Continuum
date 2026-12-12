@@ -2,7 +2,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8MapNoteTestHelpers.h"
@@ -71,11 +73,14 @@ GAME_TEST(MM8MapNotes, ActualInputAddsEditsCancelsAndDeletesWithoutPublishingDra
 GAME_TEST(MM8MapNotes, NativePickingChoosesTheLastOverlappingSlotAndStaleDraftsCannotOverwriteTheOwner) {
     createClassProfileHero(game);
     auto &owner = map_note_test::liveBytes();
-    mm8::MapNotes notes(owner);
-    ASSERT_EQ(notes.add("authored", static_cast<int>(pParty->pos.x), static_cast<int>(pParty->pos.y), 7), 0);
-    ASSERT_EQ(notes.add("top", static_cast<int>(pParty->pos.x), static_cast<int>(pParty->pos.y)), 1);
-    owner = notes.bytes(); // Declared overlapping/native-id fixture, not natural authored-note acquisition.
     map_note_test::open(game);
+    // The opened book clamps its view; the party's position is not necessarily at its screen center.
+    const int centerX = viewparams->uMapBookMapZoom == 384 ? viewparams->indoor_center_x : viewparams->sViewCenterX;
+    const int centerY = viewparams->uMapBookMapZoom == 384 ? viewparams->indoor_center_y : viewparams->sViewCenterY;
+    mm8::MapNotes notes(owner);
+    ASSERT_EQ(notes.add("authored", centerX, centerY, 7), 0);
+    ASSERT_EQ(notes.add("top", centerX, centerY), 1);
+    owner = notes.bytes(); // Declared overlapping/native-id fixture, not natural authored-note acquisition.
     map_note_test::begin(game);
     EXPECT_EQ(keyboardInputHandler->GetTextInput(), "top");
     map_note_test::text(game, "stale");
@@ -121,6 +126,56 @@ GAME_TEST(MM8MapNotes, NativeTextInputStopsAt297BytesAndEmptySavedTextIsDistinct
     EXPECT_TRUE(empty.at(0).active);
     EXPECT_TRUE(empty.at(0).text.empty());
     map_note_test::close(game);
+}
+
+GAME_TEST(MM8MapNotes, NativeEditorRoutesCommittedTextAndNavigationOnlyToItsCurrentWindow) {
+    createClassProfileHero(game);
+    const auto original = map_note_test::liveBytes();
+    ASSERT_NO_FATAL_FAILURE(map_note_test::open(game));
+    ASSERT_NO_FATAL_FAILURE(map_note_test::begin(game));
+    const auto post = [&](PlatformWindow *target, std::string value) {
+        auto event = std::make_unique<PlatformTextInputEvent>();
+        event->type = EVENT_TEXT_INPUT;
+        event->window = target;
+        event->text = std::move(value);
+        game.postEvent(std::move(event));
+        game.tick();
+    };
+    ASSERT_NO_FATAL_FAILURE(post(nullptr, "ignored"));
+    EXPECT_TRUE(keyboardInputHandler->GetTextInput().empty()); // Same platform-window admission remains required.
+    ASSERT_NO_FATAL_FAILURE(map_note_test::text(game, "ac"));
+    ASSERT_EQ(keyboardInputHandler->GetTextInput(), "ac");
+    const auto zoom = viewparams->uMapBookMapZoom;
+    const auto centerX = viewparams->sViewCenterX;
+    const auto centerY = viewparams->sViewCenterY;
+    for (auto key : {PlatformKey::KEY_HOME, PlatformKey::KEY_RIGHT}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    ASSERT_EQ(keyboardInputHandler->GetTextInputCursor(), 1u);
+    ASSERT_NO_FATAL_FAILURE(map_note_test::text(game, "b", false));
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), "abc");
+    game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
+    game.tick();
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), "ac");
+    game.pressAndReleaseKey(PlatformKey::KEY_END);
+    game.tick();
+    ASSERT_EQ(keyboardInputHandler->GetTextInputCursor(), 2u);
+    ASSERT_NO_FATAL_FAILURE(post(application->window(), "\xc3\xa9\r\nZ"));
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), "acZ"); // Keep the native printable-ASCII policy.
+    EXPECT_EQ(viewparams->uMapBookMapZoom, zoom);
+    EXPECT_EQ(viewparams->sViewCenterX, centerX);
+    EXPECT_EQ(viewparams->sViewCenterY, centerY); // Text arrows do not also scroll the map.
+    EXPECT_EQ(map_note_test::liveBytes(), original); // Input stays a draft until the native Save action.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+    EXPECT_FALSE(static_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get())->acceptsMM8NoteInput());
+    ASSERT_NO_FATAL_FAILURE(post(application->window(), "retired"));
+    EXPECT_TRUE(keyboardInputHandler->GetTextInput().empty());
+    EXPECT_EQ(map_note_test::liveBytes(), original);
+    ASSERT_NO_FATAL_FAILURE(map_note_test::close(game));
 }
 
 GAME_TEST(MM8MapNotes, DISABLED_MapNoteEditorCapture) {

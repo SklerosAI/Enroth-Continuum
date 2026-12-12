@@ -110,6 +110,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Saves.cpp
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp
+        GameTests_MM8ChestBulk.cpp
+        GameTests_MM8ChestBulkProfile.cpp
         GameTests_MM8ChestProfile.cpp
         GameTests_MM8FortuneProfile.cpp
         GameTests_MM8FortuneOffersProfile.cpp

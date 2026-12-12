@@ -241,13 +241,16 @@ void GUIWindow_TownPortalBook::clickTown(int townId) {
             character.SpendMana(pSpellDatas[SPELL_WATER_TOWN_PORTAL].mana_per_skill[mastery]);
         }
 
-        Duration sRecoveryTime = pSpellDatas[SPELL_WATER_TOWN_PORTAL].recovery_per_skill[mastery];
-        if (pParty->bTurnBasedModeOn) {
-            pParty->pTurnBasedCharacterRecoveryTimes[casterId] = sRecoveryTime;
-            character.SetRecoveryTime(sRecoveryTime);
-            pTurnEngine->ApplyPlayerAction();
-        } else {
-            character.SetRecoveryTime(debug_non_combat_recovery_mul * flt_debugrecmod3 * sRecoveryTime);
+        // Native MM8 already charged opening recovery. Its destination click does not charge a second turn.
+        if (engine->gameTitle() != GameTitle::MM8 || engine->config->gameplay.FixMM8TownPortalRecovery.value()) {
+            Duration sRecoveryTime = pSpellDatas[SPELL_WATER_TOWN_PORTAL].recovery_per_skill[mastery];
+            if (pParty->bTurnBasedModeOn) {
+                pParty->pTurnBasedCharacterRecoveryTimes[casterId] = sRecoveryTime;
+                character.SetRecoveryTime(sRecoveryTime);
+                pTurnEngine->ApplyPlayerAction();
+            } else {
+                character.SetRecoveryTime(debug_non_combat_recovery_mul * flt_debugrecmod3 * sRecoveryTime);
+            }
         }
     } else {
         // Town portal cast by hireling

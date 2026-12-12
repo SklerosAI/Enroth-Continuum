@@ -406,6 +406,11 @@ class GameConfig : public Config {
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
             "autosave was written after, so loading it lost the fare and the days without the trip."};
 
+        Bool FixMM8TownPortalRecovery = {this, "fix_mm8_town_portal_recovery", true,
+            "MM8 only. Set Town Portal recovery only after a destination is chosen, as the GrayFace patch does. "
+            "Closing its book costs no turn. Disable to charge recovery when a successful cast opens the book, "
+            "as in the original, without charging another recovery at the destination."};
+
         Bool FixTravelSpells = {this, "fix_travel_spells", true,
             "MM6 only. Master Town Portal autosaves only when it changes the map and sets the caster's recovery once a town "
             "is picked. Its town screen pauses the game, as the GrayFace patch does. In vanilla, Town Portal autosaved within "

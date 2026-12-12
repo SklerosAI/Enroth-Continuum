@@ -134,12 +134,16 @@ declare their skill, scroll and placement fixtures. Focused actual-input and fre
 MM8 Town Portal moves within the current map without a departure autosave (`0x431C0E..0x431C59`). Cross-map
 Town Portal retains the native save call before leaving the map (`0x45E3D2`). A held Town Portal scroll is
 consumed when accepted into the cast queue. Its rank 5/Master cast can fail; failed rolls and alert refusal
-spend no SP and set no recovery. Successful opening sets source-mastery recovery, including when the player
+spend no SP and set no recovery. Native successful opening sets source-mastery recovery, including when the player
 then closes the book. Closing does not refund the scroll or attempt the destination charge. Picking an unlocked
 town attempts 20 SP after the departure save and after publishing the hop, including for scrolls (`0x431CE7`).
 If fewer than 20 SP remain, the native payment helper leaves SP unchanged and the hop still commits (`0x42637D`).
 The passing actual-input and ordinary-file controls declare scroll, RNG and fountain-permission fixtures.
-Refused-caster controls retain a supplied conscious companion to isolate refusal from actual party defeat. This held-source correction leaves learned-cast and MM7 payment paths unchanged.
+Refused-caster controls retain a supplied conscious companion to isolate refusal from actual party defeat.
+The default-on `fix_mm8_town_portal_recovery` defers recovery until a destination commits, so cancellation costs no
+action. Disabling it retains native opening recovery and skips a second destination recovery. Scroll consumption
+and the native destination payment order remain unchanged. Focused native/GF action and fresh-file validation for
+this independent recovery policy is pending.
 
 The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.

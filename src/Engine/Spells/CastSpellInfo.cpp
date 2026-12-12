@@ -685,9 +685,9 @@ void CastSpellInfoHelpers::castSpell() {
                 int param2 = std::to_underlying(pCastSpell->flags & ON_CAST_CastViaScroll);
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), param2);
                 pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
-                // MM8-Rel.exe 0x42A0B1 reaches the common recovery exit after a successful scroll cast.
-                // Closing the book keeps that recovery; failed rolls above do not reach it.
-                if (engine->gameTitle() == GameTitle::MM8 && (pCastSpell->flags & ON_CAST_CastViaScroll))
+                // Native 0x42A0B1 charges opening recovery for learned and held sources. GrayFace S29
+                // defers it to destination commit, so cancel keeps the turn. Failed casts never reach it.
+                if (engine->gameTitle() == GameTitle::MM8 && !engine->config->gameplay.FixMM8TownPortalRecovery.value())
                     setSpellRecovery(pCastSpell, recoveryTime);
             }
         } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {

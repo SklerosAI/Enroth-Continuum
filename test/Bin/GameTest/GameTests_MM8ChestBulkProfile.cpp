@@ -1,11 +1,27 @@
+#include <string_view>
+
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestBulkTestHelpers.h"
+#include "Engine/Objects/Actor.h"
+
+namespace {
+void quiesceNativeEncounterFixture() {
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // Complete native map rows remain present for ordinary persistence.
+}
+void travelWithoutEncounters(EngineController &game, std::string_view destination) {
+    quiesceNativeEncounterFixture();
+    ASSERT_NO_FATAL_FAILURE(chest_bulk::travel(game, destination));
+    quiesceNativeEncounterFixture();
+}
+} // namespace
 
 GAME_TEST(MM8ChestBulkProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
-    // Declared encounter suppression isolates chest ownership and real trap damage during recovery/map trips.
-    engine->config->debug.NoActors.setValue(true);
+    // Keep complete native map material loaded. Only existing actor activity is a declared encounter fixture.
+    engine->config->debug.NoActors.setValue(false);
     chest_bulk::createCaster(game);
+    quiesceNativeEncounterFixture();
     pParty->pCharacters[0].inventory.clear(); // Declared capacity fixture before acquiring either chest's contents.
     chest_bulk::prepareTelekinesis();
     chest_bulk::openIsland(game);
@@ -23,7 +39,7 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_WriteProfile) {
     chest_bulk::takeAllIntoPack(game, 0);
     const auto emptiedIsland = chest_bulk::bytes(chest_bulk::wire(0));
     chest_bulk::close(game);
-    chest_bulk::travel(game, "d05.blv");
+    travelWithoutEncounters(game, "d05.blv");
     const int mana = pParty->pCharacters[0].mana;
     chest_bulk::castAtTempleChest(game);
     ASSERT_FALSE(vChests[kTempleChest].Trapped());
@@ -38,9 +54,9 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(pParty->pCharacters[0].mana, mana - 40);
     chest_bulk::close(game);
     // Park/return is an ordinary original map exit. No refill-time forcing or replacement map/event program.
-    chest_bulk::travel(game, "out01.odm");
+    travelWithoutEncounters(game, "out01.odm");
     EXPECT_EQ(chest_bulk::bytes(chest_bulk::wire(0)), emptiedIsland);
-    chest_bulk::travel(game, "d05.blv");
+    travelWithoutEncounters(game, "d05.blv");
     EXPECT_EQ(chest_bulk::bytes(chest_bulk::wire(kTempleChest)), sprung);
     saveClassProfile(game, true);
     const auto saved = chest_bulk::saved("save000.mm8");
@@ -51,12 +67,13 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_WriteProfile) {
 }
 
 GAME_TEST(MM8ChestBulkProfile, DISABLED_ContinueProfile) {
-    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoActors.setValue(false);
     const auto saved = chest_bulk::saved("save000.mm8");
     ASSERT_TRUE(saved->indoorDelta());
     const auto sprung = chest_bulk::bytes(saved->indoorDelta()->chests.at(kTempleChest));
     const auto files = chest_bulk::files();
     loadClassProfile(game, "save000.mm8");
+    quiesceNativeEncounterFixture();
     chest_bulk::expectLoadedParty(saved->party());
     EXPECT_EQ(chest_bulk::bytes(chest_bulk::wire(kTempleChest)), sprung);
     EXPECT_FALSE(vChests[kTempleChest].Trapped());
@@ -76,11 +93,12 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_ContinueProfile) {
 }
 
 GAME_TEST(MM8ChestBulkProfile, DISABLED_VerifyRetainedProfile) {
-    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoActors.setValue(false);
     const auto saved = chest_bulk::saved("quicksave0.mm8");
     ASSERT_TRUE(saved->indoorDelta());
     const auto files = chest_bulk::files();
     loadClassProfile(game, "quicksave0.mm8");
+    quiesceNativeEncounterFixture();
     chest_bulk::expectLoadedParty(saved->party());
     EXPECT_EQ(chest_bulk::bytes(chest_bulk::wire(kTempleChest)),
         chest_bulk::bytes(saved->indoorDelta()->chests.at(kTempleChest)));
@@ -96,7 +114,7 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(chest_bulk::bytes(chest_bulk::wire(kTempleChest)),
         chest_bulk::bytes(saved->indoorDelta()->chests.at(kTempleChest)));
     chest_bulk::close(game);
-    chest_bulk::travel(game, "out01.odm");
+    travelWithoutEncounters(game, "out01.odm");
     chest_bulk::openIsland(game);
     chest_bulk::takeAll(game);
     EXPECT_EQ(chest_bulk::pack(*pParty), owned);

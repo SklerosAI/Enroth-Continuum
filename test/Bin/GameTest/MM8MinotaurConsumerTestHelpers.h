@@ -92,10 +92,21 @@ inline void create(EngineController &game, Path path) {
 }
 inline void learnSkill(EngineController &game, Skill skill) {
     auto &hero = pParty->pCharacters[0];
-    ASSERT_EQ(hero.getSkillValue(skill), CombinedSkillValue::none());
+    const auto prior = hero.getSkillValue(skill);
     ASSERT_EQ(hero.maxSkillMastery(skill), MASTERY_MASTER);
+    const int before = pParty->GetGold();
     enterGuild(game, guildMap(skill), guildHouse(skill));
     pressGuildOption(game, DIALOGUE_LEARN_SKILLS);
+    if (prior) {
+        // Preserve a native mandatory school instead of erasing it to manufacture a purchase prerequisite.
+        ASSERT_EQ(mm8::characterClassForm(hero).rules.startingSkills[*mm8::nativeSkill(skill)], 2) << int(skill);
+        ASSERT_EQ(prior, CombinedSkillValue::novice());
+        EXPECT_FALSE(hasOption(learnOption(skill)));
+        EXPECT_EQ(hero.getSkillValue(skill), prior);
+        EXPECT_EQ(pParty->GetGold(), before);
+        game.goToGame();
+        return;
+    }
     ASSERT_TRUE(hasOption(learnOption(skill)));
     // Native house price interpretation already has an independent oracle in MM8MagicGuilds. This proves conservation
     // for the new provider, including refusal before the learned bit is published.

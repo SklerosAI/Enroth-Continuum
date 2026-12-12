@@ -68,12 +68,15 @@ inline Host findHost(EngineController &game) {
 }
 
 inline void create(EngineController &game) {
+    engine->config->debug.NoActors.setValue(false); // Complete original actor banks must load before declaring isolation.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
-    engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("d05.blv"), Vec3f(0, 0, 0), 0); // Declared indoor/component placement.
-    engine->config->debug.NoActors.setValue(false);
-    for (Actor &actor : pActors)
-        actor.aiState = Removed;
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    ASSERT_FALSE(pActors.empty());
+    game.runGameRoutine([] {
+        for (Actor &actor : pActors)
+            actor.aiState = Removed; // Declared post-load isolation retains every original native actor record.
+    });
 }
 
 inline void bindEventScript(EngineController &game, const std::string &script) {

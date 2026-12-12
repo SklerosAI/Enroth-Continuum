@@ -18,6 +18,7 @@ NAME="refedit-$GAME"
 [ "$MODE" = rerender ] && { DIR="$ROOT/bundle-$GAME-rerender"; NAME="refedit-$GAME-rr"; }
 case "$1" in
   up)
+    [ "$MODE" = rerender ] && ssh "$HOST" "rm -rf $DIR/raw $DIR/inputs"  # A new round must not inherit the last round's renders.
     ssh "$HOST" "mkdir -p $DIR/logs"
     rsync -a --stats "$B/manifest.jsonl" "$B/inputs" "$B/boards.json" "$C/render_worker.py" "$C/mm6-array.sh" \
       "$C/mm6-array-cpu.sh" "$C/mm6-timing-cpu.sh" "$HOST:$DIR/"

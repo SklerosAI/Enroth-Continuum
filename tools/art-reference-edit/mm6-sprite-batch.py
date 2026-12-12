@@ -100,6 +100,7 @@ def is_effect(asset):
     return asset['kind'] == 'sprite' and asset['family'].startswith(EFFECT_PREFIXES)
 
 
+CORRECTION = 'An earlier attempt went wrong, so take particular care:'
 VIEW_PROMPTS = {  # Without these the model turns rear and side views of creatures to face the camera.
     1: 'Camera angle: front three-quarter view, turned about 45 degrees away from the camera. Keep this exact turn.',
     2: 'Camera angle: side profile, facing sideways across the image and not toward the camera. Keep this exact '
@@ -126,7 +127,7 @@ def prompt_for(asset, correction=None):
     description = None if view in (3, 4) else asset.get('semantic_description')  # Descriptions list front details.
     parts = [head, VIEW_PROMPTS.get(view), sentences(description, DESCRIPTION_LIMIT),
              sentences(asset.get('pose_description'), 400),
-             f'An earlier attempt went wrong, so take particular care: {correction}' if correction else None, tail]
+             f'{CORRECTION} {correction}' if correction else None, tail]
     return ' '.join(p for p in parts if p)
 
 
@@ -469,8 +470,16 @@ def receipt_prompt(sid):
 
 def rerender(args):
     """Archives every frame that needs another render, with its reasons and its own corrected prompt, as a CRC bundle
-    of one task per frame. Sources are frames with no finished render and FAIL verdicts in the review findings."""
+    of one task per frame. Sources are frames with no finished render, FAIL verdicts in the review findings that no
+    corrected render has answered yet, and the owner's queued redo requests on the frames' current images."""
     require_ssd()
+    if (BUNDLE / 'manifest.jsonl').exists():
+        previous = [json.loads(line) for line in (BUNDLE / 'manifest.jsonl').read_text().splitlines()]
+        waiting = [m['id'] for m in previous if receipt_prompt(m['id']) != m['prompt']]
+        if waiting:
+            raise SystemExit(f'{len(waiting)} renders of the previous round are not imported yet, for example {waiting[0]}. '
+                             'Run import --rerender first.')
+        shutil.rmtree(BUNDLE)
     assets = {a['id']: a for a in load_queue('all')}
     reasons = collections.defaultdict(list)
     for sid, asset in assets.items():
@@ -479,9 +488,16 @@ def rerender(args):
     for findings in sorted(OUT.glob('*review*/findings*.jsonl')):
         for line in findings.read_text().splitlines():
             f = json.loads(line)
-            if f.get('verdict') == 'FAIL' and f['id'] in assets:
+            if f.get('verdict') == 'FAIL' and f['id'] in assets and CORRECTION not in (receipt_prompt(f['id']) or ''):
                 reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
                                          'source': findings.parent.name})
+    state = REVIEW / 'reviews/review-state.json'
+    for request in (json.loads(state.read_text())['rerenders'].values() if state.exists() else []):
+        for sid in request['asset_ids'] if request['status'] == 'queued' else []:
+            final = paths(sid)['final']
+            if sid in assets and final.exists() and hashlib.sha256(final.read_bytes()).hexdigest() == request['source_hashes'].get(sid):
+                reasons[sid].append({'reason': 'owner redo', 'note': request['note'],
+                                     'fix': f"The reviewer asked for this change: {request['note']}"})
     archive = OUT / 'rerender'
     archive.mkdir(exist_ok=True)
     (BUNDLE / 'inputs').mkdir(parents=True, exist_ok=True)
@@ -496,6 +512,7 @@ def rerender(args):
                         'reasons': reasons[sid], 'prompt': prompt})
         lines.append({'id': sid, 'shard': 0, 'width': g['canvas'][0], 'height': g['canvas'][1], 'prompt': prompt})
     (archive / 'queue.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in entries))
+    shutil.copy2(archive / 'queue.jsonl', archive / f'round-{datetime.datetime.now():%Y%m%d-%H%M%S}.jsonl')
     lines.sort(key=lambda m: -m['width'] * m['height'])
     (BUNDLE / 'manifest.jsonl').write_text(''.join(json.dumps(m) + '\n' for m in lines))
     (BUNDLE / 'boards.json').write_text(json.dumps([{'board': f"frame:{m['id']}", 'ids': [m['id']]} for m in lines]))
@@ -504,6 +521,13 @@ def rerender(args):
 
 
 REVIEW = OUT / 'review-project'
+BOARD_EXTRAS = ('quick-review.js', 'quick-review.css')  # Quick review and animation theatre modes, kept outside the board code.
+
+
+def patch(path, old, new):
+    text = path.read_text()
+    assert text.count(old) == 1, f'{path.name} no longer has the line the board extras hook into'
+    path.write_text(text.replace(old, new))
 BOARD_FILES = ('build_catalog.py', 'review_server.py', 'review_store.py', 'review_units.py', 'approval_gate.py',
                'verify_catalog.py', 'index.html', 'gallery.css', 'gallery.js', 'review.css', 'review.js',
                'review-config.js', 'tags.json', 'README.md', 'REVIEWING.md', 'Open Review Board.command')
@@ -526,6 +550,12 @@ def review(args):
             text = (board / name).read_text()
             (board / name).write_text(text.replace("'game':'MM6'", f"'game':'{GAME.upper()}'").replace('MM6', GAME.upper())
                                       if name == 'index.html' else text.replace("'game':'MM6'", f"'game':'{GAME.upper()}'"))
+    for name in BOARD_EXTRAS:
+        shutil.copy2(T / 'board' / name, board / name)
+    patch(board / 'index.html', '<script src="review.js" defer></script>',
+          '<script src="review.js" defer></script>\n  <link rel="stylesheet" href="quick-review.css">'
+          '\n  <script src="quick-review.js" defer></script>')
+    patch(board / 'review_server.py', "'review-config.js']}", "'review-config.js'," + ','.join(f"'{n}'" for n in BOARD_EXTRAS) + ']}')
     for name in ('inventory.json', 'native-ui-protection.json'):
         shutil.copy2(PROJECT / 'reports' / name, reports / name)
     queue = load_queue('all')

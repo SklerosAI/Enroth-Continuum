@@ -22,11 +22,12 @@
 #include "Utility/ScopeGuard.h"
 
 namespace item_continuation_test {
-inline constexpr std::array<std::pair<ItemId, Attribute>, 7> permanentPotions = {{
-    {ITEM_POTION_PURE_LUCK, ATTRIBUTE_LUCK}, {ITEM_POTION_PURE_SPEED, ATTRIBUTE_SPEED},
-    {ITEM_POTION_PURE_INTELLECT, ATTRIBUTE_INTELLIGENCE}, {ITEM_POTION_PURE_ENDURANCE, ATTRIBUTE_ENDURANCE},
-    {ITEM_POTION_PURE_PERSONALITY, ATTRIBUTE_PERSONALITY}, {ITEM_POTION_PURE_ACCURACY, ATTRIBUTE_ACCURACY},
-    {ITEM_POTION_PURE_MIGHT, ATTRIBUTE_MIGHT}}};
+inline constexpr std::array<std::pair<ItemId, Attribute>, 7> permanentPotions = {
+    std::pair{ITEM_POTION_PURE_LUCK, ATTRIBUTE_LUCK}, std::pair{ITEM_POTION_PURE_SPEED, ATTRIBUTE_SPEED},
+    std::pair{ITEM_POTION_PURE_INTELLECT, ATTRIBUTE_INTELLIGENCE}, std::pair{ITEM_POTION_PURE_ENDURANCE, ATTRIBUTE_ENDURANCE},
+    std::pair{ITEM_POTION_PURE_PERSONALITY, ATTRIBUTE_PERSONALITY}, std::pair{ITEM_POTION_PURE_ACCURACY, ATTRIBUTE_ACCURACY},
+    std::pair{ITEM_POTION_PURE_MIGHT, ATTRIBUTE_MIGHT}
+};
 inline constexpr uint8_t hardenedTag = 0x91, potionWandTag = 0x92, spellWandTag = 0x93, brokenWandTag = 0x94;
 inline constexpr uint32_t sourceFlags = 0x80000001; // Unknown high flag is a raw canary, never a mod capability.
 
@@ -343,12 +344,14 @@ inline void drink(EngineController &game, size_t recipient, ItemId id, Attribute
         EXPECT_EQ(body._stats[checked], stats[checked] + (checked == stat && !repeated ? 50 : 0));
         EXPECT_EQ(body._pureStatPotionUsed[checked], flags[checked] || checked == stat);
     }
-    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
-        if (roster != recipient)
-            for (Attribute checked : allStatAttributes()) {
-                EXPECT_EQ(pParty->pCharacters.rosterAt(roster)._stats[checked], otherStats[roster][checked]);
-                EXPECT_EQ(pParty->pCharacters.rosterAt(roster)._pureStatPotionUsed[checked], otherFlags[roster][checked]);
-            }
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+        if (roster == recipient)
+            continue;
+        for (Attribute checked : allStatAttributes()) {
+            EXPECT_EQ(pParty->pCharacters.rosterAt(roster)._stats[checked], otherStats[roster][checked]);
+            EXPECT_EQ(pParty->pCharacters.rosterAt(roster)._pureStatPotionUsed[checked], otherFlags[roster][checked]);
+        }
+    }
     EXPECT_EQ(pParty->GetGold(), gold);
     EXPECT_EQ(pParty->pCharacters.rosterAt(0).mana, mana);
     if (repeated && fixed) {

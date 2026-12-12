@@ -14,6 +14,7 @@
 #include "Engine/mm7_data.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"

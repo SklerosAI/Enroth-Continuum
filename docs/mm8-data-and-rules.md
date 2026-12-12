@@ -1085,6 +1085,21 @@ and keeps that choice for the run; if none can act it uses the first occupied po
 Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
 All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.
 
+Default-on `gameplay.fix_mm8_weapon_skill_recovery` keeps the existing effective-rank recovery reduction for
+Expert-or-better Sword, Axe and Bow. Disabling it restores the native stored-rank reduction for that term only;
+item contributions to damage and the separate Armsmaster, speed, armor and Swift terms do not change. The original
+MM8 recovery path computes an effective rank, then replaces it with the stored low-six-bit rank. GrayFace keeps
+the effective result. The default was already correct; the independent native comparison is newly explicit.
+
+Default-on `gameplay.fix_mm8_rest_encounter_input` drops already queued current-frame input only after a real rest
+encounter is accepted, before scheduling its one exit. It preserves food, elapsed encounter time, spawned actors
+and the one awakened occupied body. Refused encounters and later-frame input are outside this cleanup. Off keeps
+the native queued-input behavior. Neither correction changes MM6 or MM7.
+
+Port-produced MM8 saves already rebase their native session clock to paused real time. Loading ends an old active
+turn queue and restores real-time mode; it does not restore an in-progress turn scheduler. Acceptance from actual
+turn-based movement through ordinary files and subsequent spell input is tracked separately from that source fact.
+
 ## Native event cannon
 
 Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon

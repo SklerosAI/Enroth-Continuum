@@ -449,6 +449,14 @@ class GameConfig : public Config {
             "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
             "Disable to retain the original recovering-portrait refusal and attack dispatch."};
 
+        Bool FixMM8WeaponSkillRecovery = {this, "fix_mm8_weapon_skill_recovery", true,
+            "MM8 only. Include equipped skill bonuses in Expert-or-better Sword, Axe and Bow recovery, as the GrayFace patch does. "
+            "Disable to use the native stored weapon rank for this recovery term only; damage still uses effective skill."};
+
+        Bool FixMM8RestEncounterInput = {this, "fix_mm8_rest_encounter_input", true,
+            "MM8 only. Clear already queued current-frame input after an accepted rest encounter before its one exit message, "
+            "as the GrayFace patch does. Disable to retain native queued R/Escape input."};
+
         Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
             "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
             "This does not change spell-point payment or the independent dialog-recovery option."};

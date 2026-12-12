@@ -1,4 +1,6 @@
 #include <array>
+#include <cstdlib>
+#include <optional>
 #include <string>
 
 #include "Testing/Game/GameTest.h"
@@ -7,6 +9,28 @@
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+
+namespace {
+struct StolenAcquisitionMods {
+    static constexpr std::array names = {"ENROTH_MM8_MONSTER_LOOT_REROLL", "ENROTH_MM8_ALL_ARTIFACTS"};
+    std::array<std::optional<std::string>, names.size()> previous;
+    StolenAcquisitionMods() {
+        for (size_t index = 0; index < names.size(); ++index) {
+            if (const char *value = std::getenv(names[index]))
+                previous[index] = value;
+            ::setenv(names[index], "1", 1);
+        }
+    }
+    ~StolenAcquisitionMods() {
+        for (size_t index = 0; index < names.size(); ++index) {
+            if (previous[index])
+                ::setenv(names[index], previous[index]->c_str(), 1);
+            else
+                ::unsetenv(names[index]);
+        }
+    }
+};
+} // namespace
 
 GAME_TEST(MM8StolenRecovery, FullThiefKeepsNativeCandidateAndSaveDrawsButCorrectedFeedbackRequiresATransfer) {
     const bool oldFix = engine->config->gameplay.FixMM8StolenItemRecovery.value();
@@ -54,6 +78,7 @@ GAME_TEST(MM8StolenRecovery, FullThiefKeepsNativeCandidateAndSaveDrawsButCorrect
 }
 
 GAME_TEST(MM8StolenRecovery, EarnedStolenOnlyCorpseReportsFirstSlotAndCursorFallbackDoesNotEnableExtraLoot) {
+    StolenAcquisitionMods mods; // Explicit acquisition-mode fixture; preserve both incoming startup flag values.
     const bool oldFix = engine->config->gameplay.FixMM8StolenItemRecovery.value();
     const bool oldFortune = engine->config->gameplay.MM8MonsterLootRerollInGame.value();
     auto *random = application->component<EngineRandomComponent>();

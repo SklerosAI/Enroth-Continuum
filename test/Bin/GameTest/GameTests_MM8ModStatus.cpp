@@ -12,8 +12,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Timer.h"
 
-namespace {
-std::vector<std::string> physicalOwners() {
+static std::vector<std::string> physicalOwners() {
     std::vector<std::string> result;
     const auto context = mm8::liveInventoryContext();
     for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
@@ -26,7 +25,7 @@ std::vector<std::string> physicalOwners() {
     return result;
 }
 
-void preparePortraitMode(private_mm8_test::Files &files, std::string_view mode) {
+static void preparePortraitMode(private_mm8_test::Files &files, std::string_view mode) {
     ASSERT_TRUE(mode == "loaded" || mode == "invalid" || mode == "missing" || mode == "off");
     if (mode == "loaded" || mode == "invalid")
         files.install(*pParty);
@@ -51,7 +50,7 @@ void preparePortraitMode(private_mm8_test::Files &files, std::string_view mode) 
         (void) optionalMM8Portrait(pParty->pCharacters.rosterAt(roster));
 }
 
-void openPanel(EngineController &game) {
+static void openPanel(EngineController &game) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);
@@ -63,7 +62,7 @@ void openPanel(EngineController &game) {
     ASSERT_TRUE(gameTimer->isPaused());
 }
 
-std::string expectedArmor() {
+static std::string expectedArmor() {
     const char *mode = std::getenv("ENROTH_MM8_PRIVATE_ARMOR_EXPECT");
     if (!mode || std::string_view(mode) == "disabled")
         return "Armor AC overrides: Off";
@@ -74,13 +73,12 @@ std::string expectedArmor() {
     throw Exception("Unknown isolated armor startup witness mode");
 }
 
-std::string expectedPortrait(std::string_view mode) {
+static std::string expectedPortrait(std::string_view mode) {
     if (mode == "loaded") return "Custom portraits: 5 loaded";
     if (mode == "invalid") return "Custom portraits: Native (5 invalid)";
     if (mode == "missing") return "Custom portraits: Native (no files)";
     return "Custom portraits: Off";
 }
-} // namespace
 
 GAME_TEST(MM8ModStatus, EffectiveOptionalPackagesRemainReadOnlyAcrossPauseBackAndNativeFallback) {
     for (std::string_view mode : {"loaded", "invalid", "missing", "off"}) {

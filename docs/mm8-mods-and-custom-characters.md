@@ -502,6 +502,17 @@ Dragoon uses an audited MM8 progression and promotion route. Do not copy MM7's f
 MM8's two-tier model. Its Inn candidate and any conditional starting-class rule use the generic registration and
 campaign receipts, rather than another hard-coded recruit path.
 
+### MM8 vendor-on-entry refresh
+
+The December 12 source connects the independent `ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY=1` capability to native
+shop/guild entry. MM7 flags cannot enable it. Each successful shop visit regenerates standard and special banks
+once. Each guild visit regenerates all twelve native physical groups once. Buy-tab changes and purchases do not
+regenerate stock during that visit. Disabling the option retains native stock/deadline behavior. MM8's original
+no-membership guild policy is unchanged. Atlas stores the MM8 preference independently of MM6/MM7.
+
+Regular input and ordinary-file continuation controls are authored. Their first ten-item integration acceptance
+is pending. No installed delivery or owner-profile change is claimed by this source description.
+
 ### Planned horseshoe skill-point choice
 
 The December 12 source implementation binds MM8's native horseshoe to a default-enabled, title-owned choice.

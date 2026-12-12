@@ -61,6 +61,10 @@ data path and user path. It does not package original Might & Magic data.
   Castle Harmondale's existing chests remain the persistent storage location.
   It does not grant quest artifacts, add backpack slots or affect MM6.
 
+MM8 also has independent next-launch controls for fresh vendor stock and default-enabled horseshoe choices.
+The horseshoe popup offers 2–10 points and Cancel preserves the item. Turning it off retains native two-point use.
+These December 12 source controls are pending the integrated development checks and are not yet installed.
+
 ## Planned collection
 
 The Mods view records **The Three Rings of Arcomage** as planned work associated with future MM6 Arcomage, after

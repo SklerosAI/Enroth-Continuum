@@ -109,6 +109,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ChestProfile.cpp
         GameTests_MM8FortuneProfile.cpp
         GameTests_MM8FortuneOffersProfile.cpp
+        GameTests_MM8FortunePaidProfile.cpp
+        GameTests_MM8HorseshoeProfile.cpp
+        GameTests_MM8VendorProfile.cpp
         GameTests_MM8JourneyProfile.cpp
         GameTests_MM8MapTimersProfile.cpp
         GameTests_MM8RegionalJourneyProfile.cpp
@@ -238,6 +241,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM6Save.cpp
         GameTests_MM6Houses.cpp)
 set(GAME_TEST_MAIN_HEADERS
+        MM8OreTestHelpers.h
+        MM8VendorTestHelpers.h
+        MM8HorseshoeTestHelpers.h
         GameTestCommon.h
         GameTestOptions.h
         MM6CampaignChain.h

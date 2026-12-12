@@ -1285,8 +1285,8 @@ retains full signature checks. NPC house publication belongs to the sealed promo
 Dragoon and enhanced Minotaur bindings select the admitted profile from the current global program.
 
 Default-on `gameplay.fix_mm8_dyson_recruitment` adds the native quest prerequisite to the selected d19 offer.
-Its later native completion, greeting and party-capacity flow remains independent. The original d19 guard repair
-and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
+The corrected entry checks either quest-start alternative and both later quest gates. Original offer, greeting
+and party-capacity steps remain intact. The original d19 guard repair and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
 trash-heap operand repair from one recognized original input. Neither accepts arbitrary modified scripts.
 
 MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who

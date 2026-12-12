@@ -272,6 +272,13 @@ inline void refusePriorGeneration() {
 }
 
 inline void travelTo(EngineController &game, int event, MapId destination) {
+    // The genuine corpse attacks leave recovery in the saved character. Let it expire normally before requiring
+    // an acting recipient for a native face interaction. Do not clear recovery or force the selected owner.
+    gameTimer->setPaused(false);
+    for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    game.activateCharacter(0);
     standAtEventFace(game, event);
     pressSpace(game);
     if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
@@ -290,7 +297,9 @@ inline void travelTo(EngineController &game, int event, MapId destination) {
             return;
         game.tick();
     }
-    throw Exception("Storage trip did not reach its native destination");
+    throw Exception("Storage trip to {} stayed on {} screen {} with selected {}",
+        std::to_underlying(destination), std::to_underlying(engine->_currentLoadedMapId),
+        std::to_underlying(current_screen_type), pParty->hasActiveCharacter());
 }
 
 inline void visitParkedMap(EngineController &game) {

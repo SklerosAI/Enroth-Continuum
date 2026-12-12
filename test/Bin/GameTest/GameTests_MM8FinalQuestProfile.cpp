@@ -18,7 +18,7 @@ void expectPacket(const MM8StagedSession &saved, bool dyson) {
     ASSERT_GT(saved.npcs().records.size(), 55u);
     EXPECT_EQ(saved.npcs().records[55].house, static_cast<HouseId>(0));
     EXPECT_EQ(saved.npcs().records[55].dialogue_2_evt_id, 38u);
-    EXPECT_EQ(saved.npcs().records[11].Hired(), dyson);
+    EXPECT_EQ(static_cast<bool>(saved.npcs().records[11].flags & NPC_HIRED), dyson);
     EXPECT_TRUE(party.pCharacters.rosterAt(49).knowsSpell(SPELL_FIRE_FIRE_BOLT));
     EXPECT_EQ(party.pCharacters.rosterAt(49).getSkillValue(SKILL_FIRE), CombinedSkillValue(1, MASTERY_NOVICE));
     EXPECT_EQ(mm8::characterClassIdentity(party.pCharacters.rosterAt(0)), (mm8::ClassFormIdentity{11, std::nullopt}));

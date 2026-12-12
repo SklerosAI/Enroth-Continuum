@@ -55,7 +55,7 @@ GAME_TEST(MM8DysonRecruitment, ActualDoorRequiresTheExactFixedStoryAndLaterQuest
                                   std::array{true, false, true, false}, std::array{true, false, false, false},
                                   std::array{false, true, true, true}, std::array{true, false, true, true}}) {
             SCOPED_TRACE(fixed);
-            SCOPED_TRACE(gates);
+            SCOPED_TRACE(fmt::format("{} {} {} {}", gates[0], gates[1], gates[2], gates[3]));
             game.goToGame();
             fq::dysonPrerequisites(gates[0], gates[2], gates[3], gates[1]);
             const auto owned = ore_test::ownedItems(*pParty);

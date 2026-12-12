@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <functional>
+#include <memory>
 #include <string>
 #include <typeinfo>
 #include <utility>
@@ -111,7 +112,7 @@ class LeaveConsumer : public EngineCallObserver {
             onMapLoad();
             engine->_persistentVariables.mapVars[counterIndex] = 0;
         });
-        decodeMM8OutdoorBase(engine->_mm8SessionResources->view().originalGames.read(pMapTable->pInfos[source].fileName), &base);
+        decodeMM8OutdoorBase(engine->_mm8SessionResources->view().originalGames.read(pMapTable->pInfos[source].fileName), base.get());
         engine->callObserver = this;
     }
     ~LeaveConsumer() override {
@@ -130,9 +131,9 @@ class LeaveConsumer : public EngineCallObserver {
         key[key.find_last_of('.') + 1] = 'd';
         const auto found = pMapDeltas.find(key);
         if (found == pMapDeltas.end()) throw Exception("Native paid transport did not park its source map");
-        OutdoorDelta_MM8 delta;
-        decodeMM8OutdoorDelta(found->second, base, &delta);
-        return delta.eventVariables.mapVars[counterIndex];
+        const auto delta = std::make_unique<OutdoorDelta_MM8>();
+        decodeMM8OutdoorDelta(found->second, *base, delta.get());
+        return delta->eventVariables.mapVars[counterIndex];
     }
 
  private:
@@ -148,7 +149,9 @@ class LeaveConsumer : public EngineCallObserver {
     MapId source;
     EvtProgram original;
     EngineCallObserver *previous;
-    OutdoorLocation_MM8 base;
+    // The native terrain arrays exceed 300KiB before vector metadata. Keep the complete decoded owner off
+    // the control-thread stack, including in callers that instantiate this observer before their first statement.
+    std::unique_ptr<OutdoorLocation_MM8> base = std::make_unique<OutdoorLocation_MM8>();
 };
 void paidBoat(EngineController &game, bool durable) {
     ASSERT_NO_FATAL_FAILURE(gf_mm8_test::create(game));

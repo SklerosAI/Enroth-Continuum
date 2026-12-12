@@ -127,6 +127,19 @@ static constexpr std::string_view mm8ShopProfileWriteFilter = "MM8ShopProfile.DI
 static constexpr std::array<std::string_view, 3> mm8ShopProfileFilters = {
     mm8ShopProfileWriteFilter, "MM8ShopProfile.DISABLED_ContinueProfile", "MM8ShopProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8VendorProfileWriteFilter = "MM8VendorProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8VendorProfileFilters = {
+    mm8VendorProfileWriteFilter, "MM8VendorProfile.DISABLED_ContinueProfile", "MM8VendorProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8HorseshoeProfileWriteFilter = "MM8HorseshoeProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8HorseshoeProfileFilters = {
+    mm8HorseshoeProfileWriteFilter, "MM8HorseshoeProfile.DISABLED_ContinueProfile", "MM8HorseshoeProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8FortunePaidProfileWriteFilter = "MM8FortunePaidProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8FortunePaidProfileFilters = {
+    mm8FortunePaidProfileWriteFilter, "MM8FortunePaidProfile.DISABLED_VerifyDisabledProfile",
+    "MM8FortunePaidProfile.DISABLED_ContinueProfile", "MM8FortunePaidProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8PartyDeathProfileWriteFilter = "MM8PartyDeathProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8PartyDeathProfileCaptureFilter = "MM8PartyDeathProfile.DISABLED_CaptureRetainedProfile";
 static constexpr std::array<std::string_view, 4> mm8PartyDeathProfileFilters = {
@@ -408,7 +421,9 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8CreationStatBonuses.DISABLED_OffscreenCapture" ||
+        return filter == "MM8FortunesTurn.NativeOreSmithTopicsReachAllSixProvidersAndEveryNativeTier" ||
+               filter == "MM8Horseshoe.DISABLED_CaptureChoice" ||
+               filter == "MM8CreationStatBonuses.DISABLED_OffscreenCapture" ||
                filter == "MM8InterfaceCapture.DISABLED_RemainingSurfaceMatrix" ||
                filter == "MM8DialogueLayout.DISABLED_NativeStreetAndServiceCaptureMatrix" ||
                filter == "MM8Arcomage.NativeCardsPlayDiscardOpponentTurnAndOrdinaryResign" ||
@@ -772,7 +787,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
         const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
-            filter == mm8ShopProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
+            filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
+            filter == mm8FortunePaidProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -784,7 +800,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || std::ranges::contains(mm8SavePreviewsFilters, filter) ||
-            std::ranges::contains(mm8ShopProfileFilters, filter) ||
+            std::ranges::contains(mm8ShopProfileFilters, filter) || std::ranges::contains(mm8VendorProfileFilters, filter) ||
+            std::ranges::contains(mm8HorseshoeProfileFilters, filter) || std::ranges::contains(mm8FortunePaidProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8MapTimersProfileFilters, filter) ||

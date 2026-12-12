@@ -25,6 +25,7 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UISpellbook.h"
 #include "Io/KeyboardActionMapping.h"
+#include "Utility/Math/TrigLut.h"
 
 namespace minotaur_consumer_test {
 using Path = mm8::EnhancedMinotaurPath;
@@ -300,9 +301,26 @@ inline void cast(EngineController &game, SpellId spell) {
     for (int frame = 0; frame < 1000 && hero.timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+    int target = -1;
+    if (spell == SPELL_LIGHT_LIGHT_BOLT || spell == SPELL_DARK_TOXIC_CLOUD) {
+        // Declared target placement. Spell acquisition and the native actor-target prompt remain ordinary input.
+        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *dummy = game.spawnMonster(pParty->pos + forward * 384, static_cast<MonsterId>(4), SPAWN_DUMMY);
+        ASSERT_NE(dummy, nullptr);
+        target = dummy->id;
+    }
     const int before = hero.mana;
     game.castSpell(0, spell); // Actual book open, school tab, selection and confirm buttons.
     game.tick();
+    if (target >= 0) {
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        EXPECT_EQ(hero.mana, before);
+        game.pointMouseAtActor(target);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    }
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(hero.mana, before - pSpellDatas[spell].mana_per_skill[hero.getSkillValue(skillForSpell(spell)).mastery()]);
     EXPECT_GT(hero.timeToRecovery, 0_ticks);

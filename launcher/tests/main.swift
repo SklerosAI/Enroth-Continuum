@@ -356,3 +356,9 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(clean["ENROTH_MM8_ALL_ARTIFACTS"] == nil)
     precondition(clean["ENROTH_MM8_STORAGE"] == nil)
 }
+
+for build in [GameBuild.mm8, .mm6, .fork, .upstream] {
+    let chosen = build.environment(base: ["ENROTH_MM8_DRAGOON_CLASS": "1"], modRoot: nil, vendorRefresh: false,
+        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm8DragoonClass: true)
+    precondition(chosen["ENROTH_MM8_DRAGOON_CLASS"] == (build == .mm8 ? "1" : nil))
+}

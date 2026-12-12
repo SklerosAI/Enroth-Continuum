@@ -28,6 +28,7 @@ set(ENGINE_SOURCES
         MM8/MM8Currency.cpp
         MM8/MM8CharacterClass.cpp
         MM8/MM8ClassEventAdmission.cpp
+        MM8/MM8DragoonPromotions.cpp
         MM8/MM8PromotionBindings.cpp
         MM8/MM8PromotionManifest.cpp
         MM8/MM8SessionPack.cpp
@@ -190,7 +191,7 @@ if(OE_BUILD_TESTS)
 
     add_library(test_engine_mm8_promotion_quests OBJECT
         MM8/Tests/MM8PromotionBindings_ut.cpp MM8/Tests/MM8PromotionQuestStage_ut.cpp
-        MM8/Tests/MM8QuestMutationSource_ut.cpp MM8/Tests/MM8SessionPack_ut.cpp MM8/Tests/MM8ClassEventAdmission_ut.cpp)
+        MM8/Tests/MM8QuestMutationSource_ut.cpp MM8/Tests/MM8DragoonPromotions_ut.cpp MM8/Tests/MM8SessionPack_ut.cpp MM8/Tests/MM8ClassEventAdmission_ut.cpp)
     target_link_libraries(test_engine_mm8_promotion_quests PUBLIC testing_unit engine)
     target_check_style(test_engine_mm8_promotion_quests)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_promotion_quests)

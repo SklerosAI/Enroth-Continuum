@@ -371,6 +371,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "mm6-monster-loot-reroll-off" || action == "mm6-chest-reroll-off" { setFortunesTurn(false, title: "mm6") }
         else if action == "mm8-fortunes-turn-on" { setFortunesTurn(true, title: "mm8") }
         else if action == "mm8-fortunes-turn-off" { setFortunesTurn(false, title: "mm8") }
+        else if action == "mm8-dragoon-on" || action == "mm8-dragoon-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.dragoonClass")
+            sendState(message: "MM8 Dragoon is saved for its next launch. Saves using the class require this option.")
+        }
         else if action == "mm8-all-artifacts-on" || action == "mm8-all-artifacts-off" {
             preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.allArtifacts")
             sendState(message: "MM8 artifact preference is saved for its next launch.")
@@ -474,6 +478,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm8FortunesTurn": fortunesTurnEnabled("mm8"),
             "mm8VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm8.vendorRefreshOnEntry"),
             "mm8HorseshoeSkillPoints": mm8HorseshoeSkillPointsEnabled(),
+            "mm8DragoonClass": preferences.bool(forKey: "mods.mm8.dragoonClass"),
             "mm8AllArtifacts": preferences.bool(forKey: "mods.mm8.allArtifacts"),
             "mm8Storage": preferences.bool(forKey: "mods.mm8.storage"),
             "mm8EnhancedMinotaur": preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
@@ -755,7 +760,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm8EnhancedMinotaur: preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
                                                     mm8MinotaurDefaultDark: preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
                                                     mm8AllArtifacts: preferences.bool(forKey: "mods.mm8.allArtifacts"),
-                                                    mm8Storage: preferences.bool(forKey: "mods.mm8.storage"))
+                                                    mm8Storage: preferences.bool(forKey: "mods.mm8.storage"),
+                                                    mm8DragoonClass: preferences.bool(forKey: "mods.mm8.dragoonClass"))
             if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path

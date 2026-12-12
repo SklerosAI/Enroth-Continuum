@@ -100,6 +100,10 @@
         <div class="row"><div><strong>Fortune's Turn · MM7</strong><p>Reroll random chest loot with the chest’s Reroll button. Use the bottom-left X toggle for monster and click loot, bounty targets, ore smith rewards, and successful weapon enchantments. Switching X off keeps chest reroll available. Authored drops keep their normal behavior.</p><span class="pill" id="monster-loot-reroll-status">Off</span></div><button class="secondary" id="monster-loot-reroll-toggle">Turn on</button></div>
         <div class="row"><div><strong>All Artifacts · MM6</strong><p>Lift the cap of 13 random artifacts and relics. Each remains eligible until collected. Applies on the next MM6 launch; no extra storage is added.</p><span class="pill" id="mm6-all-artifacts-status">Off</span></div><button class="secondary" id="mm6-all-artifacts-toggle">Turn on</button></div>
         <div class="row"><div><strong>Fortune's Turn · MM6</strong><p>Reroll random chest loot with the chest’s Reroll button. Use the bottom-left X toggle for random monster and click loot, bounty targets, and Circus prize trades. Switching X off keeps chest reroll available. Applies on the next MM6 launch.</p><span class="pill" id="mm6-monster-loot-reroll-status">Off</span></div><button class="secondary" id="mm6-monster-loot-reroll-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Dragoon · MM8</strong>
+          <p>Spear and Air magic with a Dragoon to Dragon Knight promotion path.</p>
+          <span class="pill" id="mm8-dragoon-status">Off</span></div>
+          <button class="secondary" id="mm8-dragoon-toggle">Turn on</button></div>
         <div class="row"><div><strong>All Artifacts · MM8</strong>
           <p>Keep native random artifacts eligible until collected. Collection history stays with your save.</p>
           <span class="pill" id="mm8-all-artifacts-status">Off</span></div>
@@ -252,6 +256,8 @@
     safeText('mm6-all-artifacts-status',state.mm6AllArtifacts?'On for next MM6 launch':'Off · normal artifact cap');
     safeText('mm6-monster-loot-reroll-toggle',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'Turn off':'Turn on');
     safeText('mm6-monster-loot-reroll-status',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'On for next MM6 launch':'Off · normal rewards');
+    safeText('mm8-dragoon-toggle',state.mm8DragoonClass?'Turn off':'Turn on');
+    safeText('mm8-dragoon-status',state.mm8DragoonClass?'On for next MM8 launch':'Off');
     safeText('mm8-all-artifacts-toggle',state.mm8AllArtifacts?'Turn off':'Turn on');
     safeText('mm8-all-artifacts-status',state.mm8AllArtifacts?'On for next MM8 launch':'Off');
     safeText('mm8-storage-toggle',state.mm8Storage?'Turn off':'Turn on');
@@ -337,6 +343,8 @@
   document.getElementById('monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('monster-loot-reroll-toggle').textContent==='Turn off'?'monster-loot-reroll-off':'monster-loot-reroll-on'));
   document.getElementById('mm6-all-artifacts-toggle').addEventListener('click',()=>send(document.getElementById('mm6-all-artifacts-toggle').textContent==='Turn off'?'mm6-all-artifacts-off':'mm6-all-artifacts-on'));
   document.getElementById('mm6-monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('mm6-monster-loot-reroll-toggle').textContent==='Turn off'?'mm6-monster-loot-reroll-off':'mm6-monster-loot-reroll-on'));
+  document.getElementById('mm8-dragoon-toggle').addEventListener('click',()=>send(
+    document.getElementById('mm8-dragoon-toggle').textContent==='Turn off'?'mm8-dragoon-off':'mm8-dragoon-on'));
   document.getElementById('mm8-all-artifacts-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-all-artifacts-toggle').textContent==='Turn off'?'mm8-all-artifacts-off':'mm8-all-artifacts-on'));
   document.getElementById('mm8-storage-toggle').addEventListener('click',()=>send(

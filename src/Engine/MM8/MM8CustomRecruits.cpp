@@ -108,7 +108,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
     int64_t sp = 0;
     if (classRules.manaAttribute != ManaAttribute::None) {
         const int stat = classRules.manaAttribute == ManaAttribute::Intellect ? 1 : 2;
-        sp = std::max<int64_t>(0, int64_t(classRules.spBase) + int64_t(classRules.spPerLevel) *
+        sp = std::max<int64_t>(classRules.minimumMana, int64_t(classRules.spBase) + int64_t(classRules.spPerLevel) *
             (int64_t(definition.level) + initialParameterBonus(definition, stat, combat, currentYear) + skillContribution(definition, SKILL_MEDITATION, classRules)));
     }
     if ((definition.health && (*definition.health <= 0 || *definition.health > hp)) ||

@@ -198,12 +198,16 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm8_promotion_quests)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_promotion_quests)
 
+    add_library(test_engine_mm8_private OBJECT Mods/MM8PrivateMods_ut.cpp)
+    target_link_libraries(test_engine_mm8_private PUBLIC testing_unit engine)
+    target_check_style(test_engine_mm8_private)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_private)
+
     set(TEST_ENGINE_SOURCES
             Tests/Mm7TextRu_ut.cpp
             MM7/Tests/MM7AtomicSaveFile_ut.cpp
             MM7/Tests/MM7SaveValidation_ut.cpp
-            Mods/PrivateMods_ut.cpp
-            Mods/MM8PrivateMods_ut.cpp)
+            Mods/PrivateMods_ut.cpp)
 
     add_library(test_engine OBJECT ${TEST_ENGINE_SOURCES})
     target_link_libraries(test_engine PUBLIC testing_unit engine)

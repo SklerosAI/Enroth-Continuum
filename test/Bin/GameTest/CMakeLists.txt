@@ -150,6 +150,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemEffects.cpp
         GameTests_MM8ArtifactEffects.cpp
         GameTests_MM8ItemLifecycle.cpp
+        GameTests_MM8GrayFaceItemActions.cpp
         GameTests_MM8ItemContinuation.cpp
         GameTests_MM8ItemContinuationProfile.cpp
         GameTests_MM8ItemProducers.cpp

@@ -1279,3 +1279,165 @@ GAME_TEST(MM8TravelSpells, TownPortalCancelKeepsTheReadyTurnBasedActionOnlyWithG
             EXPECT_FALSE(pParty->bTurnBasedModeOn);
         }
 }
+
+GAME_TEST(MM8TravelSpells, LloydDepartureOptionLeavesSameMapInstallRecallAndCancelCostsIndependentForLearnedAndHeldSources) {
+    const bool initial = engine->config->gameplay.FixMM8LloydDepartureSave.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8LloydDepartureSave.setValue(initial));
+    for (bool fixed : {true, false}) {
+        for (bool held : {false, true}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(held);
+            test.prepareForNextTest();
+            ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
+            engine->config->debug.AllMagic.setValue(false);
+            engine->config->gameplay.FixMM8LloydDepartureSave.setValue(fixed);
+            auto &hero = pParty->pCharacters[0];
+            const auto incoming = native_travel_test::files();
+            const auto initialBeacons = beaconOwnerProbe();
+            const auto open = [&] {
+                if (held) {
+                    (void)native_travel_test::holdLloyd(game);
+                    ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, 5));
+                } else {
+                    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+                }
+            };
+            ASSERT_NO_FATAL_FAILURE(open());
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::closeLloyd(game));
+            EXPECT_EQ(hero.mana, 100);
+            EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+            EXPECT_EQ(beaconOwnerProbe(), initialBeacons);
+            ASSERT_NO_FATAL_FAILURE(open());
+            game.pressGuiButton("LloydsBook_Slot0");
+            game.tick(2);
+            ASSERT_TRUE(hero.vBeacons[0]);
+            const int cost = held ? 0 : 30; // Independent native MM8 Lloyd fee, not Town Portal's20.
+            EXPECT_EQ(hero.mana, 100 - cost);
+            EXPECT_GT(hero.timeToRecovery, 0_ticks);
+            const Vec3f beaconPosition = hero.vBeacons[0]->_partyPos;
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+            pParty->pos.x += 100; // Declared same-map separation, not a second beacon or travel acquisition.
+            const auto installed = beaconOwnerProbe();
+            ASSERT_NO_FATAL_FAILURE(open());
+            game.pressGuiButton("LloydsBook_RecallTab");
+            game.tick();
+            game.pressGuiButton("LloydsBook_Slot0");
+            game.tick(2);
+            EXPECT_EQ(pParty->pos.xy(), beaconPosition.xy());
+            EXPECT_EQ(hero.mana, 100 - 2 * cost);
+            EXPECT_GT(hero.timeToRecovery, 0_ticks);
+            EXPECT_EQ(beaconOwnerProbe(), installed);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(incoming)); // Neither install, Close nor same-map recall saves.
+        }
+    }
+}
+
+GAME_TEST(MM8LloydDepartureProfile, DISABLED_WriteProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->gameplay.FixMM8LloydDepartureSave.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
+    auto &hero = pParty->pCharacters[0];
+    hero.mana = 200; // Declared funds/progression and fountain permissions; not natural training or fountain acquisition.
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+    game.pressGuiButton("LloydsBook_Slot0");
+    game.tick(2);
+    ASSERT_TRUE(hero.vBeacons[0]);
+    EXPECT_EQ(hero.mana, 170);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    hero.setSpellKnown(SPELL_WATER_TOWN_PORTAL);
+    pParty->_questBits.set(static_cast<QuestBit>(180));
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore)); // Actual cross-map book input, retaining the original beacon.
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(2));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    hero.mana = 100; // Independent exact recall-funds fixture after the distinct travel transaction.
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const auto primary = fortune_test::saved("save000.mm8");
+    EXPECT_EQ(primary->header().mapName(), "out02.odm");
+    EXPECT_EQ(primary->party().pCharacters[0].mana, 100);
+    EXPECT_EQ(primary->party().pCharacters[0].timeToRecovery, 0_ticks);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::expectBeacons(primary->party(), *pParty));
+}
+
+GAME_TEST(MM8LloydDepartureProfile, DISABLED_ContinueProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true); // Isolate snapshot ownership from unrelated native-map encounter damage.
+    const auto primary = fortune_test::saved("save000.mm8");
+    const auto primaryFiles = native_travel_test::files(true);
+    std::string nativeDeparture;
+    // Independent ordinary loads compare each source and policy; final learned recall retains the paid native backup.
+    for (bool held : {true, false}) {
+      for (bool fixed : {false, true}) {
+        SCOPED_TRACE(held);
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8LloydDepartureSave.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
+        auto &hero = pParty->pCharacters[0];
+        ASSERT_EQ(hero.mana, 100);
+        const Vec3f departure = pParty->pos;
+        if (held) {
+            (void)native_travel_test::holdLloyd(game); // Declared separate source acquisition for this loaded baseline.
+            ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, 5));
+        } else {
+            ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+        }
+        game.pressGuiButton("LloydsBook_RecallTab");
+        game.tick();
+        game.pressGuiButton("LloydsBook_Slot0");
+        game.skipLoadingScreen();
+        ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(1));
+        const int paid = held ? 100 : 70;
+        EXPECT_EQ(hero.mana, paid);
+        const auto saved = fortune_test::saved("autosave.mm8");
+        EXPECT_EQ(saved->header().mapName(), "out02.odm");
+        EXPECT_EQ(saved->party().pos.xy(), departure.xy());
+        EXPECT_EQ(saved->party().pCharacters[0].mana, fixed ? 100 : paid);
+        if (fixed) {
+            EXPECT_EQ(saved->party().pCharacters[0].timeToRecovery, 0_ticks);
+            ASSERT_TRUE(ufs->exists("saves/autosave.mm8.bak"));
+            EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), nativeDeparture);
+        } else {
+            EXPECT_GT(saved->party().pCharacters[0].timeToRecovery, 0_ticks);
+            nativeDeparture = ufs->read("saves/autosave.mm8").str();
+        }
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::expectBeacons(saved->party(), primary->party()));
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+        EXPECT_EQ(hero.mana, paid); // No later queued second charge after the real load/arrival.
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(saved->party().pPickedItem.itemId, ITEM_NULL); // Held source was consumed before either snapshot.
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(primaryFiles));
+      }
+    }
+    ASSERT_NO_FATAL_FAILURE(fortune_test::quicksave(game));
+    const auto arrival = fortune_test::saved("quicksave0.mm8");
+    EXPECT_EQ(arrival->header().mapName(), "out01.odm");
+    EXPECT_EQ(arrival->party().pCharacters[0].mana, 70);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::expectBeacons(arrival->party(), primary->party()));
+}
+
+GAME_TEST(MM8LloydDepartureProfile, DISABLED_VerifyRetainedProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    const auto primary = fortune_test::saved("save000.mm8");
+    const auto departure = fortune_test::saved("autosave.mm8");
+    const auto arrival = fortune_test::saved("quicksave0.mm8");
+    const MM8StagedSession nativeDeparture(ufs->read("saves/autosave.mm8.bak"), engine->_mm8SessionResources->view());
+    EXPECT_EQ(nativeDeparture.header().mapName(), "out02.odm");
+    EXPECT_EQ(nativeDeparture.party().pCharacters[0].mana, 70);
+    EXPECT_GT(nativeDeparture.party().pCharacters[0].timeToRecovery, 0_ticks);
+    const auto files = native_travel_test::files();
+    for (const auto &[name, saved] : std::array<std::pair<std::string_view, const MM8StagedSession *>, 3>{{
+            {"save000.mm8", primary.get()}, {"autosave.mm8", departure.get()}, {"quicksave0.mm8", arrival.get()}}}) {
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, name, *saved));
+        const auto position = pParty->pos.xy();
+        const auto map = engine->_currentLoadedMapId;
+        const int mana = pParty->pCharacters[0].mana;
+        game.tick(8);
+        EXPECT_EQ(engine->_currentLoadedMapId, map);
+        EXPECT_EQ(pParty->pos.xy(), position);
+        EXPECT_EQ(pParty->pCharacters[0].mana, mana); // Loading departure never replays an uncommitted recall.
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+    }
+}

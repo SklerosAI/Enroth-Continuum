@@ -2481,6 +2481,26 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (pParty->pPickedItem.itemId == ITEM_POTION_RECHARGE_ITEM) {
+        if (engine->gameTitle() == GameTitle::MM8 && entry->isWand()) {
+            // MM8-Rel.exe41684A..416890: proper wands are always rewritten, even full or broken ones.
+            // Preserve the native operation order and low-byte MAX publication; the shared MM7 no-loss rule differs.
+            const auto context = mm8::liveInventoryContext();
+            (void) captureMM8WorldItem(*entry, context);
+            (void) captureMM8WorldItem(pParty->pPickedItem, context);
+            const double loss = std::max(0.0, (70.0 - pParty->pPickedItem.potionPower) * 0.01);
+            const double lostCharges = entry->maxCharges * loss;
+            const int64_t remaining = static_cast<int64_t>(entry->maxCharges - lostCharges);
+            const int charges = static_cast<uint8_t>(remaining);
+            Item staged = *entry;
+            staged.maxCharges = staged.numCharges = charges;
+            (void) captureMM8WorldItem(staged, mm8::liveInventoryContext());
+            Item consumed = pParty->pPickedItem;
+            consumed.Reset();
+            *entry = std::move(staged);
+            pParty->takeHoldingItem();
+            rightClickItemActionPerformed = true;
+            return;
+        }
         if (entry->isWand()) { // can recharge only wands
             int maxChargesDecreasePercent = 70 - pParty->pPickedItem.potionPower;
             if (maxChargesDecreasePercent < 0) {
@@ -2511,6 +2531,31 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (pParty->pPickedItem.itemId == ITEM_POTION_HARDEN_ITEM) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            const auto context = mm8::liveInventoryContext();
+            (void) captureMM8WorldItem(*entry, context);
+            (void) captureMM8WorldItem(pParty->pPickedItem, context);
+            const auto type = std::to_underlying(entry->type());
+            const int cutoff = engine->config->gameplay.FixMM8HardenArtifacts.value() ? 600 : 500;
+            const bool eligible = !entry->IsBroken() && type >= 0 && type <= 12 && std::to_underlying(entry->itemId) < cutoff;
+            Item consumed = pParty->pPickedItem;
+            consumed.Reset();
+            if (eligible) {
+                Item staged = *entry;
+                staged.flags |= ITEM_AURA_EFFECT_RED | ITEM_HARDENED;
+                (void) captureMM8WorldItem(staged, mm8::liveInventoryContext());
+                *entry = std::move(staged);
+                pAudioPlayer->playSpellSound(SPELL_WATER_ENCHANT_ITEM, false, SOUND_MODE_UI);
+                ItemEnchantmentTimer = Duration::fromRealtimeSeconds(2);
+                pParty->takeHoldingItem();
+            } else {
+                pAudioPlayer->playUISound(SOUND_error);
+                if (!engine->config->gameplay.FixMM8WastedItemPotions.value())
+                    pParty->takeHoldingItem(); // Native416812..416836 refusals join41664B's held reset.
+            }
+            rightClickItemActionPerformed = true;
+            return;
+        }
         if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isChampionshipRing(engine->gameTitle(), entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);

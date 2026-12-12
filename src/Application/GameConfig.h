@@ -285,8 +285,16 @@ class GameConfig : public Config {
             "Without this fix, an empty fixed slot targets native roster record 0, even when that character is inactive."};
 
         Bool FixWastedBlackPotion = {this, "fix_wasted_black_potion", true,
-            "MM6 only. An Essence the drinker already drank stays in the hand with an error sound, as the GrayFace patch does. "
+            "MM6 and MM8 only. A repeated Essence or pure-stat potion stays in the hand with an error sound, as the GrayFace patch does. "
             "In vanilla it was used up and did nothing."};
+
+        Bool FixMM8HardenArtifacts = {this, "fix_mm8_harden_artifacts", true,
+            "MM8 only. Let Hardening affect eligible artifact templates below native item600, as the GrayFace patch does. "
+            "Disable to restore the native500 cutoff. Broken items and non-equipment remain ineligible."};
+
+        Bool FixMM8WastedItemPotions = {this, "fix_mm8_wasted_item_potions", true,
+            "MM8 only. Preserve Hardening and weapon-enchanting potions rejected by an improper item, as the GrayFace patch does. "
+            "Disable to restore native consumption on those refusals. Recharging a proper wand can lower its charges in either mode."};
 
         Bool FixInfiniteScrolls = {this, "fix_infinite_scrolls", true,
             "MM6 only. A spell scroll is used up when it is read, a character who is recovering or waits for a turn can't read one, "

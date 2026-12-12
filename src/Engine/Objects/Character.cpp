@@ -4071,6 +4071,12 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             case ITEM_POTION_PURE_ACCURACY:
             case ITEM_POTION_PURE_MIGHT: {
                 Attribute stat = statForPureStatPotion(pParty->pPickedItem.itemId);
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixWastedBlackPotion.value() &&
+                    playerAffected->_pureStatPotionUsed[stat]) {
+                    // MM8 GrayFace Hooks.pas3301..3307 returns through1.1's4671CA, before drink/recovery/consumption.
+                    pAudioPlayer->playUISound(SOUND_error);
+                    return;
+                }
                 if (!playerAffected->_pureStatPotionUsed[stat]) {
                     playerAffected->_stats[stat] += 50;
                     playerAffected->_pureStatPotionUsed[stat] = true;

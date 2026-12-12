@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/SpellFxRenderer.h"
@@ -44,6 +45,7 @@
 #include "GUI/UI/MM6FortunesTurn.h"
 #include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "Library/Random/MersenneTwisterRandomEngine.h"
 #include "Media/Audio/AudioPlayer.h"
 #include "Utility/String/Format.h"

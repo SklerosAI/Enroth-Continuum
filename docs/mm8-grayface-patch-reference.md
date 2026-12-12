@@ -163,7 +163,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
 | M13 | Souldrinker hit monsters beyond the party's range | engine | shared | `mass_spell_depth`, `GameConfig.h:208` |
 | M14 | Acid Burst did Physical damage | engine | open | `spells.txt` school `none` falls to Physical, `Spells.cpp:541` |
-| M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | unchecked | |
+| M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | gated | MM8 default-on `fix_mm8_spear_replacement`; replacement and offhand input acceptance pending |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
 | M17 | Walking on water dealt Fire damage | engine | verified | `fix_mm8_water_damage` defaults on; five occupied native-water/resistance controls pass with explicit native Fire comparison and Levitate protection. |
 | M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | unchecked | |
@@ -175,7 +175,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M24 | `OnMapLeave` didn't run for stable and boat trips | script | open | `Transport.cpp:196` changes map without it |
 | M25 | Summoning crashed at the monster limit | crash | unchecked | |
 | M26 | `monsters.txt` Body attack type read as Physical | data | shared | `Monsters.cpp:116` |
-| M27 | Decorations with an ID counted as interactive | interface | unchecked | |
+| M27 | Decorations with an ID counted as interactive | interface | gated | MM8 default-on `fix_mm8_decoration_id_interaction`; original picker branch mapped, input acceptance pending |
 | M28 | Grandmaster Axe didn't halve armor class | engine | shared | GrayFace's rate, `Actor.cpp:3157` |
 | M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | shared | `Character.cpp:1694` to `:1730` |
 | M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |

@@ -781,8 +781,11 @@ bool Vis::isBillboardPartOfSelection(int billboardId, Vis_SelectionFilter *filte
             MM_WARNING("Unsupported \"exclusion if no event\" type in CVis::isBillboardPartOfSelection");
             return true;
         }
-        if (pLevelDecorations[object_idx].uCog ||
-            pLevelDecorations[object_idx].uEventID)
+        // GOG MM8-Rel.exe 0x4C0A08 accepts the native ID alone. GrayFace's 1.1 hook at 0x4BE379
+        // skips that branch, while retaining the following actual-event and intrinsic-interaction checks.
+        const bool idMakesInteractive = pLevelDecorations[object_idx].uCog &&
+            (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixMM8DecorationIdInteraction.value());
+        if (idMakesInteractive || pLevelDecorations[object_idx].uEventID)
             return true;
         return pLevelDecorations[object_idx].IsInteractive();
     }

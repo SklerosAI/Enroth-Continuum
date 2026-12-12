@@ -315,6 +315,14 @@ class GameConfig : public Config {
             "Disable to restore the original sequential-candidate guard and its random-target quirk. "
             "The native break-all case protects hardened items in both modes."};
 
+        Bool FixMM8SpearReplacement = {this, "fix_mm8_spear_replacement", true,
+            "MM8 only. Let a sword or dagger replace a low-mastery spear in the main hand, as the GrayFace patch does. "
+            "Offhand additions still need Master Spear. Disable to retain the original replacement refusal."};
+
+        Bool FixMM8DecorationIdInteraction = {this, "fix_mm8_decoration_id_interaction", true,
+            "MM8 only. A decoration ID alone does not make it an interaction target, as the GrayFace patch does. "
+            "Native events and interactive decorations still work. Disable to restore ID-only selection."};
+
         Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
             "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
             "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};

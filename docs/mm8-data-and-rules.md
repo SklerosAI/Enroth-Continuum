@@ -359,6 +359,11 @@ Default-on `gameplay.fix_mm8_alchemy_hardened_items` applies GrayFace M21's sele
 restores the native guard and random-draw timing. These source and ordinary-file controls use declared item, skill,
 roster, safe-site and RNG fixtures. They do not establish natural recipe acquisition or full item/spell coverage.
 
+The default-on `gameplay.fix_mm8_spear_replacement` distinguishes replacing the main-hand spear from keeping it
+while adding an offhand weapon. A sword or dagger may replace a low-mastery spear; an actual offhand addition
+still needs Master Spear and that weapon's dual-wield mastery. Disabling the switch retains MM8's original
+replacement refusal. MM7 keeps its existing correction and MM6 keeps its existing equipment rules.
+
 MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527 are real NPCs, and the runtime NPC
 arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
 and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC
@@ -468,6 +473,12 @@ Open, and an open/opening door to ordinary Close, as GrayFace P15 does. Reversal
 existing speed/time conversion. Turning the option off leaves action 3 without a direction effect. MM6 keeps its
 existing adapter and MM7 is unchanged. The MM8 controls use a declared replacement mod-script payload on real native
 face geometry. No shipped action 3 route or natural dungeon progression is claimed.
+
+The default-on `gameplay.fix_mm8_decoration_id_interaction` ignores a decoration's native ID when deciding whether
+it is an interaction target. The original GOG picker at `0x4C0A08` accepts any nonzero ID before testing its actual
+event at `0x4C0A0A` or intrinsic interaction at `0x4C0A1A`; the pinned GrayFace 1.1 hook at `0x4BE379` skips only
+the first test. Disabling the switch restores ID-only selection. Real event fields and intrinsically interactive
+decorations retain their normal input and event routes. MM6/MM7 selection rules stay unchanged.
 
 MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
 Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75

@@ -154,7 +154,13 @@ void dragonAttack(EngineController &game, TestController &test, CharacterTapeRec
     const int initialTargetHp = pActors[target].hp;
     const int height = pParty->height;
     ASSERT_EQ(height, configuredHeight);
-    game.activateCharacter(2); // Real third portrait selection: native retained49 is the source.
+    game.goToGame();
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 2) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3); // Ordinary third-portrait selection, native retained49 source.
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 2);
     game.pointMouseAtActor(target); // Must pick the real native billboard, not inject a target PID.
     const auto before = healths();
     auto hp = actorTapes.hp(target);

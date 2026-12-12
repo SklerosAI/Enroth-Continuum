@@ -32,6 +32,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         MM7ProfilePath.resolve(environment: ProcessInfo.processInfo.environment, supportPath: supportPath)
     }
 
+    private var mm8ModRoot: URL {
+        supportPath.appendingPathComponent("Mods/MM8", isDirectory: true)
+    }
+
     private var modRoot: URL {
         supportPath.appendingPathComponent("Mods/MM7", isDirectory: true)
     }
@@ -379,6 +383,23 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.allArtifacts")
             sendState(message: "MM8 artifact preference is saved for its next launch.")
         }
+        else if action == "mm8-private-portraits-on" || action == "mm8-private-portraits-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.privatePortraits")
+            sendState(message: "MM8 optional portraits updated for the next launch.")
+        }
+        else if action == "mm8-armor-overrides-on" || action == "mm8-armor-overrides-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.armorOverrides")
+            sendState(message: "MM8 armor overrides updated for the next launch.")
+        }
+        else if action == "open-mm8-mods" {
+            do {
+                try FileManager.default.createDirectory(at: mm8ModRoot, withIntermediateDirectories: true)
+                try seedMM8PrivateModGuide()
+                if NSWorkspace.shared.open(mm8ModRoot) {
+                    sendState(message: "Opened MM8 optional assets. README.md describes retained portrait identities and armor.tsv.")
+                } else { sendState(message: "Could not open the MM8 optional assets folder.") }
+            } catch { sendState(message: "Could not prepare the MM8 optional assets folder.") }
+        }
         else if action == "mm8-storage-on" || action == "mm8-storage-off" {
             preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.storage")
             sendState(message: "MM8 storage preference is saved for its next launch. Stored items remain in your saves.")
@@ -481,6 +502,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm8DragoonClass": preferences.bool(forKey: "mods.mm8.dragoonClass"),
             "mm8AllArtifacts": preferences.bool(forKey: "mods.mm8.allArtifacts"),
             "mm8Storage": preferences.bool(forKey: "mods.mm8.storage"),
+            "mm8PrivatePortraits": preferences.bool(forKey: "mods.mm8.privatePortraits"),
+            "mm8ArmorOverrides": preferences.bool(forKey: "mods.mm8.armorOverrides"),
+            "mm8PrivateAssetsStatus": mm8PrivateAssetsStatus(),
             "mm8EnhancedMinotaur": preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
             "mm8MinotaurDefaultDark": preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
             "minotaurCleric": preferences.bool(forKey: "mods.minotaurCleric"),
@@ -743,6 +767,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                     try seedDragoonClassIconIfNeeded()
                 }
             }
+            if build == .mm8 && (preferences.bool(forKey: "mods.mm8.privatePortraits") || preferences.bool(forKey: "mods.mm8.armorOverrides")) {
+                try FileManager.default.createDirectory(at: mm8ModRoot, withIntermediateDirectories: true)
+                try seedMM8PrivateModGuide()
+            }
             process.environment = build.environment(base: ProcessInfo.processInfo.environment,
                                                     modRoot: modsEnabled ? modRoot : nil,
                                                     vendorRefresh: preferences.bool(forKey: build == .mm6 ? "mods.mm6.vendorRefreshOnEntry" : "mods.vendorRefreshOnEntry"),
@@ -761,7 +789,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm8MinotaurDefaultDark: preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
                                                     mm8AllArtifacts: preferences.bool(forKey: "mods.mm8.allArtifacts"),
                                                     mm8Storage: preferences.bool(forKey: "mods.mm8.storage"),
-                                                    mm8DragoonClass: preferences.bool(forKey: "mods.mm8.dragoonClass"))
+                                                    mm8DragoonClass: preferences.bool(forKey: "mods.mm8.dragoonClass"),
+                                                    mm8PrivatePortraits: preferences.bool(forKey: "mods.mm8.privatePortraits"),
+                                                    mm8ArmorOverrides: preferences.bool(forKey: "mods.mm8.armorOverrides"),
+                                                    mm8ModRoot: mm8ModRoot)
             if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path
@@ -855,6 +886,61 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                 sendState(message: "This folder is missing required \(title.uppercased()) archives. Your previous choice was kept.")
             }
         }
+    }
+
+    private func mm8PrivateAssetsStatus() -> String {
+        let portraits = FileManager.default.fileExists(atPath: mm8ModRoot.appendingPathComponent("portraits").path)
+        let armor = FileManager.default.fileExists(atPath: mm8ModRoot.appendingPathComponent("armor.tsv").path)
+        let folder = supportPath.appendingPathComponent("Profiles/MM8-Atlas/logs", isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder,
+            includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
+        let latest = files.filter { $0.lastPathComponent.hasPrefix("enroth-continuum-mm8_") && $0.pathExtension == "log" }
+            .sorted { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) >
+                      ((try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }.first
+        var result = "Local files: portraits \(portraits ? "present" : "missing"), armor.tsv \(armor ? "present" : "missing")."
+        if let latest, let size = try? latest.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4 * 1024 * 1024,
+           let log = try? String(contentsOf: latest, encoding: .utf8) {
+            var effective: [String] = []
+            if log.contains("Loaded optional MM8 retained portrait override.") { effective.append("portraits loaded") }
+            if log.contains("Ignoring invalid optional MM8 portrait PNG") { effective.append("invalid portrait PNG ignored") }
+            if log.contains("Loaded optional MM8 armor overrides:") { effective.append("armor overrides loaded") }
+            if log.contains("Ignoring optional MM8 armor overrides") { effective.append("armor file ignored; native values kept") }
+            if !effective.isEmpty { result += " Last MM8 run: " + effective.joined(separator: "; ") + "." }
+        }
+        return result
+    }
+
+    private func seedMM8PrivateModGuide() throws {
+        let guide = mm8ModRoot.appendingPathComponent("README.md")
+        if FileManager.default.fileExists(atPath: guide.path) { return }
+        let text = """
+        # MM8 optional private assets
+
+        Portraits and armor have separate Atlas switches. They require no special save format and may be removed.
+        Required registered character appearance packs keep priority and must still be installed for their saves.
+
+        Portrait folders bind a retained instance and its native face, never a current party position:
+        portraits/<hex namespace>/<hex key>/face-<native face>/normal.png
+        Example: mm8:roster-0 at native face0 uses portraits/6d6d38/726f737465722d30/face-0/normal.png.
+        Hex is lowercase UTF-8 byte hex of each stable-ID component, excluding the colon. IDs use the existing
+        lowercase namespace:key grammar. Native face is0..29. Custom instances use their explicit manifest ID.
+        An instance keeps its art when reordered or inactive; a changed face needs a matching face folder.
+        normal.png is required. Optional moods: talk, smile, sad, hurt, pain, afraid, cast, sleep, unconscious,
+        weak, cursed, drunk, insane, sick, paralyzed, stone, zombie, dead, eradicated.
+        PNGs must be32..512px in each dimension and at most4MiB; they fit the native59x79 portrait canvas.
+        Missing moods use normal, with hurt for pain
+        and sleep for unconscious; missing dead/eradicated retain native markers. Invalid normal keeps native art.
+        Cache limits:64 instance/face owners and64MiB decoded pixels per live session generation.
+        Files and symlink targets must remain inside this package. Restart or reload after editing art.
+
+        armor.tsv contains at most32 non-comment rows, each: native-item-ID<TAB>base-AC<TAB>bonus-AC.
+        IDs are the selected MM8 items1..802; only armor templates are accepted, with each AC field0..100.
+        Empty lines and # comments are allowed; rows are at most128bytes and the whole file at most8192bytes.
+        Duplicates, malformed rows, foreign/non-armor IDs or out-of-range values ignore the entire file.
+        Original archives remain unchanged. Armor applies at engine startup; restart after editing armor.tsv.
+        Atlas reports file presence separately from the latest MM8 run's loaded/ignored result.
+        """
+        try text.write(to: guide, atomically: true, encoding: .utf8)
     }
 
     private func portraitURL(_ slot: Int, mood: String? = nil) -> URL {

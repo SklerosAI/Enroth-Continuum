@@ -282,3 +282,16 @@ assert.strictEqual(sent.at(-1), 'mm8-dragoon-on');
 window.Atlas.receive(state({mm8DragoonClass: true}));
 document.getElementById('mm8-dragoon-toggle').click();
 assert.strictEqual(sent.at(-1), 'mm8-dragoon-off');
+
+for (const [feature,key] of [['private-portraits','mm8PrivatePortraits'],['armor-overrides','mm8ArmorOverrides']]) {
+  window.Atlas.receive(state({[key]: false}));
+  document.getElementById(`mm8-${feature}-toggle`).click();
+  assert.strictEqual(sent.at(-1), `mm8-${feature}-on`);
+  window.Atlas.receive(state({[key]: true}));
+  document.getElementById(`mm8-${feature}-toggle`).click();
+  assert.strictEqual(sent.at(-1), `mm8-${feature}-off`);
+}
+window.Atlas.receive(state({mm8PrivateAssetsStatus:'Local files: missing. Last MM8 run: armor file ignored; native values kept.'}));
+assert.match(document.getElementById('mm8-private-assets-status').textContent, /native values kept/);
+document.getElementById('open-mm8-mods').click();
+assert.strictEqual(sent.at(-1), 'open-mm8-mods');

@@ -104,11 +104,16 @@ enum GameBuild: String {
                      minotaurCleric: Bool = false, mm8FortunesTurn: Bool = false,
                      mm8VendorRefresh: Bool = false, mm8HorseshoeSkillPoints: Bool = true,
                      mm8EnhancedMinotaur: Bool = false, mm8MinotaurDefaultDark: Bool = false,
-                     mm8AllArtifacts: Bool = false, mm8Storage: Bool = false, mm8DragoonClass: Bool = false) -> [String: String] {
+                     mm8AllArtifacts: Bool = false, mm8Storage: Bool = false, mm8DragoonClass: Bool = false,
+                     mm8PrivatePortraits: Bool = false, mm8ArmorOverrides: Bool = false,
+                     mm8ModRoot: URL? = nil) -> [String: String] {
         var environment = base
         // Only the current opt-in launch may arm recording; never inherit a previous session.
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
         environment.removeValue(forKey: "ENROTH_MM8_DRAGOON_CLASS")
+        environment.removeValue(forKey: "ENROTH_MM8_MOD_DIR")
+        environment.removeValue(forKey: "ENROTH_MM8_PRIVATE_PORTRAITS")
+        environment.removeValue(forKey: "ENROTH_MM8_ARMOR_OVERRIDES")
         environment.removeValue(forKey: "ENROTH_MM8_ALL_ARTIFACTS")
         environment.removeValue(forKey: "ENROTH_MM8_STORAGE")
         environment.removeValue(forKey: "ENROTH_MM8_CHEST_REROLL")
@@ -122,6 +127,11 @@ enum GameBuild: String {
                 environment.removeValue(forKey: key)
             }
             environment["ENROTH_MM8_DRAGOON_CLASS"] = mm8DragoonClass ? "1" : "0"
+            environment["ENROTH_MM8_PRIVATE_PORTRAITS"] = mm8PrivatePortraits ? "1" : "0"
+            environment["ENROTH_MM8_ARMOR_OVERRIDES"] = mm8ArmorOverrides ? "1" : "0"
+            if let mm8ModRoot, mm8PrivatePortraits || mm8ArmorOverrides {
+                environment["ENROTH_MM8_MOD_DIR"] = mm8ModRoot.path
+            }
             environment["ENROTH_MM8_ALL_ARTIFACTS"] = mm8AllArtifacts ? "1" : "0"
             environment["ENROTH_MM8_STORAGE"] = mm8Storage ? "1" : "0"
             environment["ENROTH_MM8_CHEST_REROLL"] = mm8FortunesTurn ? "1" : "0"

@@ -362,3 +362,27 @@ for build in [GameBuild.mm8, .mm6, .fork, .upstream] {
         allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm8DragoonClass: true)
     precondition(chosen["ENROTH_MM8_DRAGOON_CLASS"] == (build == .mm8 ? "1" : nil))
 }
+
+// Optional MM8 cosmetic choices are independent and never inherit a sibling-title directory or capability.
+let privateMM8Root = URL(fileURLWithPath: "/private/mm8-mod-fixture", isDirectory: true)
+let privateMM8Inherited = ["ENROTH_MM8_MOD_DIR": "/stale", "ENROTH_MM8_PRIVATE_PORTRAITS": "1",
+                           "ENROTH_MM8_ARMOR_OVERRIDES": "1", "ENROTH_MM7_MOD_DIR": "/foreign"]
+for portraits in [false, true] {
+    for armor in [false, true] {
+        let chosen = GameBuild.mm8.environment(base: privateMM8Inherited, modRoot: nil, vendorRefresh: false,
+            allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false,
+            mm8PrivatePortraits: portraits, mm8ArmorOverrides: armor, mm8ModRoot: privateMM8Root)
+        precondition(chosen["ENROTH_MM8_PRIVATE_PORTRAITS"] == (portraits ? "1" : "0"))
+        precondition(chosen["ENROTH_MM8_ARMOR_OVERRIDES"] == (armor ? "1" : "0"))
+        precondition(chosen["ENROTH_MM8_MOD_DIR"] == (portraits || armor ? privateMM8Root.path : nil))
+        precondition(chosen["ENROTH_MM7_MOD_DIR"] == nil)
+    }
+}
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let chosen = build.environment(base: privateMM8Inherited, modRoot: nil, vendorRefresh: false,
+        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false,
+        mm8PrivatePortraits: true, mm8ArmorOverrides: true, mm8ModRoot: privateMM8Root)
+    precondition(chosen["ENROTH_MM8_PRIVATE_PORTRAITS"] == nil)
+    precondition(chosen["ENROTH_MM8_ARMOR_OVERRIDES"] == nil)
+    precondition(chosen["ENROTH_MM8_MOD_DIR"] == nil)
+}

@@ -112,6 +112,11 @@
           <p>Use Session mods to store and retrieve items. Storage survives travel and map refills.</p>
           <span class="pill" id="mm8-storage-status">Off</span></div>
           <button class="secondary" id="mm8-storage-toggle">Turn on</button></div>
+        <div class="row"><div><strong>MM8 optional private portraits</strong><p>Use your local normal and mood PNGs for a retained character. Art follows that character across party positions and reloads; required appearance packs keep priority.</p>
+          <span class="pill" id="mm8-private-portraits-status">Off</span></div><button class="secondary" id="mm8-private-portraits-toggle">Turn on</button></div>
+        <div class="row"><div><strong>MM8 armor AC overrides</strong><p>Load validated armor.tsv values at the next MM8 startup. An invalid file keeps the original armor values.</p>
+          <span class="pill" id="mm8-armor-overrides-status">Off</span></div><button class="secondary" id="mm8-armor-overrides-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Local MM8 optional assets</strong><p id="mm8-private-assets-status">File presence and the latest MM8 loaded or ignored result appear here.</p></div><button class="secondary" id="open-mm8-mods">Open MM8 assets</button></div>
         <div class="row"><div><strong>Fresh vendor stock on entry · MM8</strong>
           <p>Refresh shops and accessible guilds once per visit. Applies on the next MM8 launch.</p>
           <span class="pill" id="mm8-vendor-refresh-status">Off</span></div>
@@ -260,6 +265,11 @@
     safeText('mm8-dragoon-status',state.mm8DragoonClass?'On for next MM8 launch':'Off');
     safeText('mm8-all-artifacts-toggle',state.mm8AllArtifacts?'Turn off':'Turn on');
     safeText('mm8-all-artifacts-status',state.mm8AllArtifacts?'On for next MM8 launch':'Off');
+    safeText('mm8-private-portraits-toggle',state.mm8PrivatePortraits?'Turn off':'Turn on');
+    safeText('mm8-private-portraits-status',state.mm8PrivatePortraits?'On for next MM8 launch':'Off · native art');
+    safeText('mm8-armor-overrides-toggle',state.mm8ArmorOverrides?'Turn off':'Turn on');
+    safeText('mm8-armor-overrides-status',state.mm8ArmorOverrides?'On for next MM8 startup':'Off · native armor');
+    safeText('mm8-private-assets-status',state.mm8PrivateAssetsStatus||'No MM8 optional package status yet.');
     safeText('mm8-storage-toggle',state.mm8Storage?'Turn off':'Turn on');
     safeText('mm8-storage-status',state.mm8Storage?'On for next MM8 launch':'Off · stored items preserved');
     safeText('mm8-vendor-refresh-toggle',state.mm8VendorRefreshOnEntry?'Turn off':'Turn on');
@@ -347,6 +357,11 @@
     document.getElementById('mm8-dragoon-toggle').textContent==='Turn off'?'mm8-dragoon-off':'mm8-dragoon-on'));
   document.getElementById('mm8-all-artifacts-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-all-artifacts-toggle').textContent==='Turn off'?'mm8-all-artifacts-off':'mm8-all-artifacts-on'));
+  document.getElementById('mm8-private-portraits-toggle').addEventListener('click',()=>send(
+    document.getElementById('mm8-private-portraits-toggle').textContent==='Turn off'?'mm8-private-portraits-off':'mm8-private-portraits-on'));
+  document.getElementById('mm8-armor-overrides-toggle').addEventListener('click',()=>send(
+    document.getElementById('mm8-armor-overrides-toggle').textContent==='Turn off'?'mm8-armor-overrides-off':'mm8-armor-overrides-on'));
+  document.getElementById('open-mm8-mods').addEventListener('click',()=>send('open-mm8-mods'));
   document.getElementById('mm8-storage-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-storage-toggle').textContent==='Turn off'?'mm8-storage-off':'mm8-storage-on'));
   document.getElementById('mm8-vendor-refresh-toggle').addEventListener('click',()=>send(

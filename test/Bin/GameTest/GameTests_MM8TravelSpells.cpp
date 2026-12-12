@@ -976,7 +976,10 @@ static void attempt(EngineController &game, bool success) {
     if (success) {
         ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
         ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
-        EXPECT_EQ(pParty->pCharacters[0].timeToRecovery > 0_ticks, !engine->config->gameplay.FixMM8TownPortalRecovery.value());
+        if (!pParty->bTurnBasedModeOn)
+            EXPECT_EQ(pParty->pCharacters[0].timeToRecovery > 0_ticks, !engine->config->gameplay.FixMM8TownPortalRecovery.value());
+        // In turn-based mode ApplyPlayerAction transfers recovery into queue initiative. The dedicated
+        // turn-based control compares the actual settled turn/queue owner, rather than this realtime field.
     } else {
         EXPECT_EQ(current_screen_type, SCREEN_GAME);
         EXPECT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
@@ -1241,10 +1244,19 @@ GAME_TEST(MM8TravelSpells, TownPortalCancelKeepsTheReadyTurnBasedActionOnlyWithG
             game.pressAndReleaseKey(PlatformKey::KEY_RETURN); // Real turn-based entry and readiness.
             game.tick();
             ASSERT_TRUE(pParty->bTurnBasedModeOn);
-            for (int frame = 0; frame < 200 && (pTurnEngine->turn_stage != TE_ATTACK || hero.timeToRecovery > 0_ticks); ++frame)
+            const auto ready = [&] {
+                return pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->turns_count > 0 &&
+                    pTurnEngine->turn_initiative < 100 && !pTurnEngine->pQueue.empty() &&
+                    pTurnEngine->pQueue.front().uPackedID == Pid::character(0) &&
+                    pTurnEngine->pQueue.front().actor_initiative == 0 && hero.timeToRecovery == 0_ticks;
+            };
+            // TE_ATTACK alone precedes StartTurn. Let the native queue choose the actual ready caster before
+            // quoting its budget; otherwise an ordinary idle frame changes turns0/budget100 to turns1/budget98.
+            for (int frame = 0; frame < 200 && !ready(); ++frame)
                 game.tick();
-            ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
-            ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+            ASSERT_TRUE(ready());
+            ASSERT_TRUE(pParty->hasActiveCharacter());
+            ASSERT_EQ(pParty->activeCharacterIndex(), 0);
             const int turns = pTurnEngine->turns_count;
             const int turnBudget = pTurnEngine->turn_initiative;
             ASSERT_GT(turnBudget, 0);
@@ -1256,10 +1268,14 @@ GAME_TEST(MM8TravelSpells, TownPortalCancelKeepsTheReadyTurnBasedActionOnlyWithG
                 ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
                 ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
             }
-            EXPECT_EQ(hero.timeToRecovery > 0_ticks, !fixed);
             if (fixed) {
+                EXPECT_EQ(hero.timeToRecovery, 0_ticks);
                 EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[0], recovery);
+                EXPECT_EQ(pTurnEngine->turns_count, turns);
                 EXPECT_EQ(pTurnEngine->turn_initiative, turnBudget);
+                ASSERT_FALSE(pTurnEngine->pQueue.empty());
+                EXPECT_EQ(pTurnEngine->pQueue.front().uPackedID, Pid::character(0));
+                EXPECT_EQ(pTurnEngine->pQueue.front().actor_initiative, 0);
             } else {
                 EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[0], 0_ticks); // ApplyPlayerAction consumes the queued delay.
                 EXPECT_TRUE(pTurnEngine->turn_initiative < turnBudget || pTurnEngine->turns_count > turns);

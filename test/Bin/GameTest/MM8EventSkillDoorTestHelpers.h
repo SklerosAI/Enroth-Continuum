@@ -19,6 +19,8 @@
 
 namespace event_fix_test {
 inline std::string record(int id, int step, EvtOpcode opcode, std::string payload = {}) {
+    if (opcode == EVENT_Exit && payload.empty())
+        payload.push_back('\0'); // Native Exit retains its reserved byte after the five-byte record header.
     std::string result;
     result.push_back(static_cast<char>(4 + payload.size()));
     result.push_back(static_cast<char>(id));

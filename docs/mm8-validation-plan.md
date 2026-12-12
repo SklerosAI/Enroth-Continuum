@@ -6,7 +6,7 @@ Dependency-ordered planning for remaining MM8 evidence, implementation gaps and 
 
 This plan retains the 2026-12-04 source/test/evidence audit at `5c5464017` and its later accepted milestones.
 The 2026-12-07 online research revision adds the [shared remaining-work plan](remaining-work-plan.md).
-**MM8_DEVELOPMENT = AUTHORIZED_AFTER_DOC_CLEANUP.** The December 12 owner instruction resumes MM8 after
+**MM8_DEVELOPMENT = ACTIVE.** The December 12 owner instruction resumes MM8 after
 documentation cleanup. Complete fifty concrete items in five ten-item rounds with parallel bounded lanes, then
 build and run affected guarded tests after each ten. This task-specific cadence supersedes the usual 3–4-step
 routine cadence for these rounds. Keep failure investigation and affected save/transaction boundaries intact. The [status page](mm8-status.md) owns progress accounting and

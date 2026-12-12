@@ -4,7 +4,7 @@ The research-informed order, acceptance boundaries and feedback loop for remaini
 
 ## Authorization and baseline
 
-**MM8_DEVELOPMENT = AUTHORIZED_AFTER_DOC_CLEANUP.** The December 12 owner instruction authorizes finishing
+**MM8_DEVELOPMENT = ACTIVE.** The December 12 owner instruction authorizes finishing
 documentation cleanup, then fifty MM8 items in ten-item rounds with parallel bounded lanes and affected
 builds/tests after each round. This supersedes the MM8 feature pause. MM6/MM7 backlog work and other paused
 experiments remain outside this instruction. Installed app replacement and owner-save changes are not included.

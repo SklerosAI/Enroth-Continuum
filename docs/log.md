@@ -538,3 +538,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
 - 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
   installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.
+- 2026-12-12: Accepted the first ten resumed MM8 contracts: native paid-ore continuation, horseshoe choices,
+  vendor refresh and isolated Atlas controls, with focused regression, fresh-process and hidden UI evidence.

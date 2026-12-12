@@ -23,6 +23,19 @@ The [full checklist](mm8-full-implementation-todo.md) owns requirement IDs and c
 changes no checklist row, runtime owner or execution result. The contracts below summarize earlier accepted
 source-bound evidence. They are not new runs or complete campaign acceptance.
 
+## December 12 development rounds
+
+Round 1 completes ten bounded contracts at source `a62024b14`: actual native ore-provider input and paid-offer
+continuation, default-enabled horseshoe choices with retained-recipient/cancel safety, optional native shop/guild
+refresh, and independent Atlas controls. The guarded focused round passes 72 checks without skips. Ten separate
+fresh-process phases pass. Changed-line static analysis, scoped style, launcher checks/type-checking and reviewed
+hidden horseshoe/ore frames pass. The installed app and owner profiles are unchanged.
+
+Ore acquisition, body/storage setup and map placement in these transaction tests are declared fixtures. Native
+ore comparison uses the selected character's bag or the held cursor. The duplicate-payment sentinel is deliberately
+in that selected bag. Complete Fortune source families, natural acquisition, installed acceptance and full campaign
+remain separate from these ten contracts. Later ten-item rounds use the same source/evidence separation.
+
 ## Local 0.2 release wrap
 
 **MM8_RELEASE_WRAP_PAUSE = COMPLETED.** The December 6 offline release is delivered and its MM8 development pause
@@ -56,7 +69,7 @@ The historical December 4 input-journey checkpoint records 55 of 444 active deli
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.
 These checkpoint counts are retained as historical accounting, not recalculated by this documentation cleanup.
 
-The fixed implementation inventory below is unchanged: 32 implemented baselines, 21 partial systems and five
+The fixed implementation inventory below is unchanged: 33 implemented baselines, 21 partial systems and four
 absent MM8 features. **I** means the named production baseline exists, **P** means substantial code has held or
 missing scope, and **A** means no delivered MM8 implementation for that feature. They do not certify every native
 branch, complete campaign, original import or installed acceptance. The former equal-weight breadth estimate
@@ -120,7 +133,7 @@ is not an estimate of remaining effort or time. Count integrated providers once 
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-53 | [Fortune providers](../src/GUI/UI/MM8FortunesTurn.cpp), saved native receipts. Input, hidden UI and fresh-process rewards pass. Installed/combined-mod gates remain | P |
 | SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
-| SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | I |
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |
 | SYS-57 | [Three Rings/Warlord reward port](../src/Engine/Mods/ArcomageArtifacts.cpp) | I |
 | SYS-58 | [Atlas/current helper packaging/diagnostics](../launcher/GameBuild.swift) | P |

@@ -510,10 +510,12 @@ once. Each guild visit regenerates all twelve native physical groups once. Buy-t
 regenerate stock during that visit. Disabling the option retains native stock/deadline behavior. MM8's original
 no-membership guild policy is unchanged. Atlas stores the MM8 preference independently of MM6/MM7.
 
-Regular input and ordinary-file continuation controls are authored. Their first ten-item integration acceptance
-is pending. No installed delivery or owner-profile change is claimed by this source description.
+Round 1 passes regular native input and three fresh-process stock/deadline/purchase continuation phases.
+No installed delivery or owner-profile change is claimed by this source acceptance.
 
-### Planned horseshoe skill-point choice
+<a id="planned-horseshoe-skill-point-choice"></a>
+
+### Horseshoe skill-point choice
 
 The December 12 source implementation binds MM8's native horseshoe to a default-enabled, title-owned choice.
 Body or portrait use opens a 2–10-point popup on the native MM8 inventory canvas. Confirmation credits the retained

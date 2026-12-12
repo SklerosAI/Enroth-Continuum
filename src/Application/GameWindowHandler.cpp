@@ -10,6 +10,7 @@
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/MM8PartyCreation.h"
+#include "GUI/UI/Books/MapBook.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -51,10 +52,14 @@ static PlatformWindow *textEventWindowLeaf(PlatformWindow *value) {
     return nullptr;
 }
 
-static bool currentNativeNameInput() {
-    auto *creation = dynamic_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get());
-    return keyboardInputHandler && keyboardInputHandler->UsesTextInputEvents() &&
-        creation && creation->acceptsNameInput();
+static bool currentNativeTextInput() {
+    if (!keyboardInputHandler || !keyboardInputHandler->UsesTextInputEvents())
+        return false;
+    if (auto *creation = dynamic_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get()))
+        return creation->acceptsNameInput();
+    if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()))
+        return map->acceptsMM8NoteInput();
+    return false;
 }
 
 static char PlatformKeyToChar(PlatformKey key, PlatformModifiers mods) {
@@ -472,9 +477,9 @@ void GameWindowHandler::handleKeyPress(PlatformKey key, PlatformModifiers mods, 
                 OnKey(key);
             return;
         }
-        if (currentNativeNameInput())
+        if (currentNativeTextInput())
             keyboardInputHandler->ProcessTextInput(key, -1);
-        // Escape still retires a stale creation window; it must not be trapped behind its resource guard.
+        // Escape still retires a stale native editor; it must not be trapped behind its owner guard.
         if (!isAutoRepeat && keyboardActionMapping && keyboardActionMapping->isBound(INPUT_ACTION_ESCAPE, key))
             OnKey(key);
         return; // Text arrows/Return must not also navigate or accept a different GUI control.
@@ -504,7 +509,7 @@ bool GameWindowHandler::keyPressEvent(const PlatformKeyEvent *event) {
 }
 
 bool GameWindowHandler::textInputEvent(const PlatformTextInputEvent *event) {
-    if (currentNativeNameInput() && event->window &&
+    if (currentNativeTextInput() && event->window &&
         textEventWindowLeaf(event->window) == textEventWindowLeaf(application()->window())) {
         keyboardInputHandler->ProcessNativeTextInput(event->text);
         return true;

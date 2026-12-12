@@ -20,6 +20,7 @@ struct GUIWindow_MapBook : public GUIWindow_Book {
     void beginMM8Note();
     void controlMM8Note(int action);
     bool cancelMM8Note();
+    bool acceptsMM8NoteInput() const;
     std::string mm8NoteHint(Pointi point) const;
 
  private:

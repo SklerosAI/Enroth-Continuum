@@ -213,6 +213,12 @@ bool GUIWindow_MapBook::cancelMM8Note() {
     return true;
 }
 
+bool GUIWindow_MapBook::acceptsMM8NoteInput() const {
+    return engine && engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_BOOKS &&
+        pGUIWindow_CurrentMenu.get() == this && _mm8EditingNote && keyboard_input_status == WINDOW_INPUT_IN_PROGRESS &&
+        std::to_underlying(engine->_currentLoadedMapId) == _mm8NoteMap;
+}
+
 void GUIWindow_MapBook::beginMM8Note() {
     auto *owner = currentMM8Notes();
     if (!owner || owner->size() != mm8::MapNotes::kSize || !mm8NoteCanvas.contains(mouse->position()))

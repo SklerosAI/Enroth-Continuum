@@ -42,6 +42,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Houses.cpp
         GameTests_MM8Shops.cpp
         GameTests_MM8Rest.cpp
+    GameTests_MM8NewDay.cpp
         GameTests_MM8Taverns.cpp
         GameTests_MM8Temple.cpp
         GameTests_MM8BankTemple.cpp

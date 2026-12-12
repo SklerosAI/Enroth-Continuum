@@ -1069,6 +1069,13 @@ The bounded mod-event fixture uses original clickable geometry with declared phy
 supplied count script. Querying counts conserves held, equipped, backpack and inactive retained owners. It adds
 no save field or item-removal policy and does not establish naturally authored campaign requirements.
 
+MM8's existing daily update uses an absolute 3 AM crossing, including a month boundary and a remaining
+Wait until Dawn completed with Escape. It advances the occupied party's unrested-day state, spends its daily
+ration when required and resets Divine Intervention and Armageddon daily counters. Inactive retained bodies do
+not participate. The dedicated acceptance fixture supplies late-night date, party and exhausted-counter
+prerequisites. It checks ordinary wait input and fresh file continuation without adding a new runtime fix or
+save field. Natural elapsed campaign play and every starvation or spell-limit branch remain separate.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

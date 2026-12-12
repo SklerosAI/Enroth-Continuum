@@ -198,7 +198,7 @@ GUIWindow_MapBook::~GUIWindow_MapBook() {
 void GUIWindow_MapBook::showMM8NoteControls(bool visible) {
     for (size_t i = 0; i < _mm8NoteControls.size(); ++i)
         if (_mm8NoteControls[i])
-            _mm8NoteControls[i]->rect = visible ? Recti(mm8NoteControlPositions[i], assets->getIcon(mm8NoteControlUp[i])->size()) : Recti();
+            _mm8NoteControls[i]->rect = visible ? Recti(mm8NoteControlPositions[i], assets->getLocalizedIcon(mm8NoteControlUp[i])->size()) : Recti();
 }
 
 bool GUIWindow_MapBook::cancelMM8Note() {
@@ -294,7 +294,7 @@ void GUIWindow_MapBook::drawMM8Notes() {
     if (!_mm8EditingNote)
         return;
     for (size_t i = 0; i < _mm8NoteControls.size(); ++i)
-        render->DrawQuad2D(assets->getIcon(_mm8NoteControls[i]->field_2C_is_pushed ? mm8NoteControlDown[i] : mm8NoteControlUp[i]),
+        render->DrawQuad2D(assets->getLocalizedIcon(_mm8NoteControls[i]->field_2C_is_pushed ? mm8NoteControlDown[i] : mm8NoteControlUp[i]),
             mm8NoteControlPositions[i]);
     const std::string &text = keyboardInputHandler->GetTextInput();
     const size_t start = std::min(text.size(), keyboardInputHandler->GetTextInputViewStart());

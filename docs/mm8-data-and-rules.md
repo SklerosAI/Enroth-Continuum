@@ -367,13 +367,15 @@ respective map pins. The original editor limits new text to 297 bytes, leaving a
 
 The typed [map-note owner](../src/Engine/MM8/MM8MapNotes.cpp) operates over the existing raw bytes. The
 [map book](../src/GUI/UI/Books/MapBook.cpp) displays and picks native pins, with later overlapping slots winning.
-Save, Delete and Cancel are distinct. Draft publication checks the original map and raw owner before mutation.
+Save, Delete and Cancel are distinct. Their native bindings pass the localized-art argument through
+`0x4C4CDC`, like the native Close button. Both up/down images and hit bounds use the localized icon loader.
+Draft publication checks the original map and raw owner before mutation.
 MM8 indoor scales 384 and 768 use the original effective values 350 and 680. Other titles retain their own scale.
 The current editor uses the existing native ASCII input mode. Untouched raw note bytes retain their original data.
 
-Independent owned-executable methods establish these rules. The new literal units and input/current/parked-file
-controls are authored for Round 2 acceptance. They do not establish natural dungeon access, every presentation
-scale or original-save compatibility. See [status](mm8-status.md) for executed results.
+Independent owned-executable methods establish these rules. Literal, input and current/parked-file controls
+exercise their named boundaries. Natural dungeon access, every presentation scale and original-save compatibility
+remain separate. See [status](mm8-status.md) for executed results.
 
 ## Events and strings
 

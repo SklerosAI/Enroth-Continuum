@@ -1,5 +1,7 @@
 #include "MM8ClassFormManifest.h"
 
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -206,7 +208,8 @@ static std::vector<ClassFormPromotion> readPromotions(const Json &source) {
     return result;
 }
 
-ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, const ClassFormNativeContext &native) {
+ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, const ClassFormNativeContext &native,
+                                     std::span<const ClassFormDefinition> builtins) {
     requireManifestTitle(title);
     if (manifest.size() > maximumClassManifestBytes)
         throw Exception("MM8 class form manifest exceeds its1MiB bounded input size");
@@ -230,12 +233,14 @@ ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, co
             throw Exception("Unsupported MM8 class form manifest version or title");
         requireArray(source.at("forms"));
         const ClassFormCatalog templates(title, native, {});
-        std::vector<ClassFormDefinition> definitions;
+        std::vector<ClassFormDefinition> definitions(builtins.begin(), builtins.end());
         for (const Json &value : source.at("forms")) {
             requireObjectKeys(value, {"id", "version", "nativeShadow", "name", "description", "nativeTemplate", "rules", "promotions", "playerCreation"});
             ClassFormDefinition definition;
             definition.identity = {static_cast<int>(manifestNumber(value.at("nativeShadow"), 0, 15)),
                 ClassFormRef{manifestText(value.at("id")), manifestFormVersion(value.at("version"))}};
+            if (isEnhancedMinotaurFormId(definition.identity.form->id))
+                throw Exception("MM8 class manifest cannot define a reserved built-in Minotaur identity");
             const bool complete = !value.contains("nativeTemplate");
             if (!complete) {
                 const int index = static_cast<int>(manifestNumber(value.at("nativeTemplate"), 0, 15));
@@ -260,14 +265,15 @@ ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, co
     }
 }
 
-ClassFormCatalog loadClassFormCatalog(const FileSystem &files, GameTitle title, const ClassFormNativeContext &native) {
+ClassFormCatalog loadClassFormCatalog(const FileSystem &files, GameTitle title, const ClassFormNativeContext &native,
+                                    std::span<const ClassFormDefinition> builtins) {
     requireManifestTitle(title);
     const auto stat = files.stat(classFormManifestPath);
     if (!stat)
-        return ClassFormCatalog(title, native, {});
+        return ClassFormCatalog(title, native, builtins);
     if (stat.type != FILE_REGULAR || stat.size < 0 || uint64_t(stat.size) > maximumClassManifestBytes)
         throw Exception("MM8 class form manifest must be a bounded regular file");
-    return parseClassFormCatalog(files.read(classFormManifestPath), title, native);
+    return parseClassFormCatalog(files.read(classFormManifestPath), title, native, builtins);
 }
 
 } // namespace mm8

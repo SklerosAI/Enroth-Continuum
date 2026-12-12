@@ -480,6 +480,23 @@ The disabled option restores vanilla eligibility. A save containing otherwise-un
 state requires the matching feature capability. Refuse incompatible loads before publication rather than erasing
 chosen-school spells, lowering mastery or silently converting a character. Keep the current save and running game intact.
 
+### Enhanced Minotaur source foundation
+
+The opt-in `ENROTH_MM8_ENHANCED_MINOTAUR=1` startup foundation adds version-1 registered Light/Dark Minotaur and
+Lord forms through the ordinary selected-profile class provider. The option defaults off. Authored classes coexist
+with the built-ins. The exact `enroth:minotaur-light`, `enroth:minotaur-lord-light`, `enroth:minotaur-dark` and
+`enroth:minotaur-lord-dark` identities are reserved, including when the option is disabled. Other authored names
+retain their previous grammar and availability.
+
+The forms preserve native Minotaur HP, attributes and species traits, use Cleric/Priest SP growth and Personality,
+and retain independent chosen-school promotion edges. The ordinary creation picker exposes the two base forms.
+Only optional skill choices are added. No learned mastery, spell, book or promotion reward is granted by the package.
+Saves retain exact form/version identities through the existing class-state owner. A disabled or missing required
+provider refuses the selected enhanced save before publication, including when an older native-only backup is valid.
+
+This is a source foundation with authored controls awaiting combined round acceptance. Existing/native-recruit
+adoption, native quest promotion bindings, complete equipment acceptance and installed delivery remain open.
+
 ## Existing mods required for MM8
 
 Use [current mod behavior](mods-and-atlas.md) and its source as the porting checklist. These are delivery requirements,

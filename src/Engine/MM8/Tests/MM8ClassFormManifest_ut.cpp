@@ -7,6 +7,8 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/MM8/MM8ClassFormManifest.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
+#include "MM8EnhancedMinotaurTestData.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/Json/Json.h"
@@ -320,4 +322,44 @@ UNIT_TEST(MM8ClassFormManifest, StartingFormOptInUsesStrictBooleanAndValidatedRe
     EXPECT_TRUE(parseForms(source).playerCreationForms().empty());
     source["forms"][0].erase("playerCreation");
     EXPECT_TRUE(parseForms(source).playerCreationForms().empty());
+}
+
+UNIT_TEST(MM8ClassFormManifest, SelectedBuiltinsSurviveAbsentFilesAndMergeWithIndependentAuthoredForms) {
+    const auto context = enhancedMinotaurTestContext();
+    const auto definitions = mm8::enhancedMinotaurForms(context);
+    MemoryFileSystem files("enhanced Minotaur classes");
+    const auto absent = mm8::loadClassFormCatalog(files, GameTitle::MM8, context, definitions);
+    ASSERT_EQ(absent.registeredForms().size(), 4u);
+    for (const auto &definition : definitions)
+        EXPECT_EQ(absent.resolve(definition.identity.nativeShadow, definition.identity.form).identity, definition.identity);
+    auto source = templateManifest();
+    source["forms"][0]["id"] = "enroth:unrelated-authored-form";
+    files.write(mm8::classFormManifestPath, Blob::fromString(source.dump()));
+    const auto merged = mm8::loadClassFormCatalog(files, GameTitle::MM8, context, definitions);
+    EXPECT_EQ(merged.registeredForms().size(), 5u);
+    EXPECT_EQ(merged.resolve(4, mm8::ClassFormRef{"enroth:unrelated-authored-form", 7}).rules.name, "Synthetic Dragoon");
+    EXPECT_EQ(merged.resolve(8, definitions[0].identity.form).rules.masteryCaps[19], 3);
+    EXPECT_EQ(merged.resolve(8).rules.masteryCaps, context.classes.masteryCaps[8]);
+    const auto disabled = mm8::loadClassFormCatalog(files, GameTitle::MM8, context);
+    EXPECT_EQ(disabled.registeredForms().size(), 1u);
+    EXPECT_THROW(disabled.resolve(8, definitions[0].identity.form), Exception);
+}
+
+UNIT_TEST(MM8ClassFormManifest, ReservedBuiltinDefinitionsCannotBeSpoofedWithTheFeatureEnabledOrDisabled) {
+    const auto context = enhancedMinotaurTestContext();
+    const auto definitions = mm8::enhancedMinotaurForms(context);
+    for (const auto &definition : definitions) {
+        auto source = templateManifest();
+        source["forms"][0]["id"] = definition.identity.form->id;
+        source["forms"][0]["nativeShadow"] = definition.identity.nativeShadow;
+        source["forms"][0]["version"] = 99;
+        const Blob manifest = Blob::fromString(source.dump());
+        EXPECT_THROW(mm8::parseClassFormCatalog(manifest, GameTitle::MM8, context), Exception);
+        EXPECT_THROW(mm8::parseClassFormCatalog(manifest, GameTitle::MM8, context, definitions), Exception);
+    }
+    auto duplicate = definitions;
+    duplicate[3].identity = duplicate[0].identity;
+    EXPECT_THROW(mm8::ClassFormCatalog(GameTitle::MM8, context, duplicate), Exception);
+    EXPECT_FALSE(mm8::isEnhancedMinotaurFormId("enroth:minotaur-light-extra"));
+    EXPECT_FALSE(mm8::isEnhancedMinotaurFormId("enroth:unrelated-authored-form"));
 }

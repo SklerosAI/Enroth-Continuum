@@ -1,0 +1,25 @@
+#pragma once
+
+#include <array>
+#include <string_view>
+
+#include "Engine/MM8/MM8ClassForms.h"
+
+namespace mm8 {
+
+enum class EnhancedMinotaurPath { MINOTAUR_PATH_LIGHT, MINOTAUR_PATH_DARK };
+
+/** Exact versioned built-in identities. Native shadows stay8/9; native/default class identities remain distinct. */
+ClassFormIdentity enhancedMinotaurClass(EnhancedMinotaurPath path, bool promoted);
+
+/** Only these four IDs are reserved. Other authored IDs, including unrelated enroth names, stay available. */
+bool isEnhancedMinotaurFormId(std::string_view id) noexcept;
+
+/**
+ * Pure copied rule package. Preserves native Minotaur HP, stats and species policy, and uses Cleric SP inputs.
+ * Starting forms add eligible skill choices rather than granting learned mastery, spells or promotion rewards.
+ * Does not adopt native recruits/existing characters or intercept their authored promotion transactions.
+ */
+std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeContext &native);
+
+} // namespace mm8

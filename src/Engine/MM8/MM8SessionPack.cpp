@@ -10,6 +10,8 @@
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM8/MM8ClassFormManifest.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8PromotionManifest.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -107,7 +109,12 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     requirePack(title == GameTitle::MM8, "title");
     requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
                 !base.promotionQuestProgram && !base.appearances, "single startup definition source");
-    const auto classes = loadClassFormCatalog(files, title, nativeClasses);
+    const bool enhancedMinotaur = mods::enhancedMinotaurEnabled(title);
+    const auto builtins = enhancedMinotaur ? enhancedMinotaurForms(nativeClasses) :
+        std::array<ClassFormDefinition, 4>{};
+    const auto selectedBuiltins = enhancedMinotaur ? std::span<const ClassFormDefinition>(builtins) :
+        std::span<const ClassFormDefinition>();
+    const auto classes = loadClassFormCatalog(files, title, nativeClasses, selectedBuiltins);
     const auto appearances = loadAppearanceCatalog(files, title, appearanceRequirements);
     const auto bindings = loadPromotionQuestBindings(files, title);
     if (!bindings.empty()) {

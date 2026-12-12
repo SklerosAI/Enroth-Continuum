@@ -84,10 +84,11 @@ hour_of_power_test::CastWindow castBless(EngineController &game, int rank) {
     const int fee = pSpellDatas[SPELL_SPIRIT_BLESS].mana_per_skill[MASTERY_NOVICE];
     const Time earliest = pParty->GetPlayingTime();
     game.castSpell(*slot, SPELL_SPIRIT_BLESS);
+    game.tick(); // Book confirmation queues the portrait-target window for the next ordinary frame.
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     EXPECT_EQ(caster.mana, mana); // Pending portrait selection has not spent the spell points.
     game.pressGuiButton(fmt::format("CastSpell_Character{}", *target + 1));
-    game.tick();
+    game.tick(2); // Portrait input closes targeting before the queued cast applies payment and the buff.
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(caster.mana, mana - fee);

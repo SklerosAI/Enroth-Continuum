@@ -104,10 +104,11 @@ void waitForRecovery(EngineController &game) {
 void castAt(EngineController &game, SpellId spell, int actor) {
     waitForRecovery(game);
     game.castSpell(0, spell); // Real learned book, school, icon and confirmation, then actor target input.
+    game.tick(); // Book confirmation queues the targeted window for the next ordinary frame.
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     game.pointMouseAtActor(actor);
     game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
+    game.tick(2); // Target input closes the window before its queued cast resolves on the following frame.
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
 }
 
@@ -124,7 +125,7 @@ void shoot(EngineController &game, int target) {
 
 GAME_TEST(MM8GrayFaceCombat, NativeBowBonusSourcesExcludeBackpackBrokenAndForeignArtifactIdentity) {
     gf_combat::create(game, CLASS_MM8_DARK_ELF);
-    gf_combat::promoteFixture(13);
+    gf_combat::promoteFixture(11); // Exact native DarkElf10 -> Patriarch11 prerequisite;13 is Nosferatu.
     auto &hero = pParty->pCharacters[0];
     ASSERT_EQ(hero.classType, CLASS_MM8_PATRIARCH);
     hero.setSkillValue(SKILL_BOW, CombinedSkillValue(50, MASTERY_GRANDMASTER));
@@ -156,8 +157,9 @@ GAME_TEST(MM8GrayFaceCombat, NativeBowBonusSourcesExcludeBackpackBrokenAndForeig
 
 GAME_TEST(MM8GrayFaceCombat, GrandmasterBowItemBonusReachesDisplayedDamageAndRealArrowImpact) {
     gf_combat::create(game, CLASS_MM8_DARK_ELF);
-    gf_combat::promoteFixture(13);
+    gf_combat::promoteFixture(11); // Exact native DarkElf10 -> Patriarch11 prerequisite;13 is Nosferatu.
     auto &hero = pParty->pCharacters[0];
+    ASSERT_EQ(hero.classType, CLASS_MM8_PATRIARCH);
     hero.inventory.clear();
     hero.setSkillValue(SKILL_BOW, CombinedSkillValue(50, MASTERY_GRANDMASTER));
     ASSERT_EQ(hero.maxSkillMastery(SKILL_BOW), MASTERY_GRANDMASTER);

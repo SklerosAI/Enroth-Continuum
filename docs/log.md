@@ -880,3 +880,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and each creature's main still keeps its reference-edit redraw. Sets the owner had already approved stay as they are.
 - 2026-12-12: The MM6 animation sets the owner had approved became plain upscales too, at the owner's request.
 - 2026-12-12: Plain upscales are approved automatically on all three boards, and Quick review shows only rendered frames.
+- 2026-12-12: The monster right-click portrait and chest trap spell spawns size 4x Upscale sprites correctly, and the
+  installed Atlas carries MM6 and MM7 helpers with that fix.

@@ -744,8 +744,8 @@ This supplies no new illustrated pack, voice or paperdoll.
 Startup-only `armor.tsv` accepts at most 32 rows of native item ID, base AC and AC bonus separated by tabs. Each
 value is 0–100, IDs are 1–802 and must name body armor. Every row validates before any override publishes; invalid
 input leaves native templates intact. Original archives are unchanged. Status APIs expose disabled, missing,
-loaded or ignored with counts, and startup logs summarize loading. Wiring those effective results into the MM8
-session panel remains open. Valid, disabled and invalid startup processes all pass actual native armor equip/AC
+loaded or ignored with counts, and startup logs summarize loading. The MM8 session panel displays effective counts and native fallback
+status without changing items or launch options. Its new actual-input and hidden-frame controls await central validation. Valid, disabled and invalid startup processes all pass actual native armor equip/AC
 controls. Four MM7 portrait slots, raw MM7 item IDs and MM7 launch flags are not MM8 contracts.
 
 ## Shared implementation and save compatibility

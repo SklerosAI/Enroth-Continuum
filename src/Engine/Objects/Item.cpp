@@ -11,6 +11,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
+#include "Engine/MM8/MM8ArtifactEffects.h"
 #include "Engine/MM8/MM8ShopRules.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Localization.h"
@@ -62,21 +63,31 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
     if (itemId == ITEM_NULL) return 0;
 
     UpdateTempBonus(pParty->GetPlayingTime());
-    if (itemId == ITEM_ARTIFACT_IRON_FEATHER) {
-        *damage_type = DAMAGE_AIR;
-        return grng->random(10) + 6;
-    }
-    if (itemId == ITEM_ARTIFACT_GHOULSBANE) {
-        *damage_type = DAMAGE_FIRE;
-        return grng->random(16) + 3;
-    }
-    if (itemId == ITEM_ARTIFACT_ULLYSES) {
-        *damage_type = DAMAGE_WATER;
-        return grng->random(4) + 9;
-    }
-    if (itemId == ITEM_RELIC_OLD_NICK) {
-        *damage_type = DAMAGE_BODY;
-        return 8;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (const auto rule = mm8::artifactDamageRule(itemId,
+                engine->config->gameplay.FixMM8ArtifactDamageRanges.value(),
+                engine->config->gameplay.FixMM8ElderaxeDamage.value())) {
+            *damage_type = rule->type;
+            *draintargetHP = rule->drainsHealth;
+            return rule->minimum + (rule->randomBound ? grng->random(rule->randomBound) : 0);
+        }
+    } else {
+        if (itemId == ITEM_ARTIFACT_IRON_FEATHER) {
+            *damage_type = DAMAGE_AIR;
+            return grng->random(10) + 6;
+        }
+        if (itemId == ITEM_ARTIFACT_GHOULSBANE) {
+            *damage_type = DAMAGE_FIRE;
+            return grng->random(16) + 3;
+        }
+        if (itemId == ITEM_ARTIFACT_ULLYSES) {
+            *damage_type = DAMAGE_WATER;
+            return grng->random(4) + 9;
+        }
+        if (itemId == ITEM_RELIC_OLD_NICK) {
+            *damage_type = DAMAGE_BODY;
+            return 8;
+        }
     }
 
     switch (specialEnchantment) {

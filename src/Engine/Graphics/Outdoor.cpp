@@ -1125,7 +1125,7 @@ void ODM_ProcessPartyActions() {
     bool partyNotOnModel = floorFaceId == -1;
     int currentGroundLevel = floorZ + 1;
 
-    bool partyHasFeatherFall = pParty->FeatherFallActive() || pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT)
+    bool partyHasFeatherFall = pParty->FeatherFallActive() || (engine->gameTitle() != GameTitle::MM8 && pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT))
                                     || pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
     if (partyHasFeatherFall)
         pParty->uFallStartZ = floorZ;
@@ -1133,6 +1133,12 @@ void ODM_ProcessPartyActions() {
         floorZ = pParty->uFallStartZ;
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::hurtPartyLandedAtFrameStart(currentGroundLevel, partyHasFeatherFall);
+    if (engine->gameTitle() == GameTitle::MM8 && !partyHasFeatherFall &&
+        pParty->uFallStartZ - pParty->pos.z > 512 && pParty->pos.z <= currentGroundLevel) {
+        // GOG474144..474267: this initial landing already respects native72/522, even without the GF collision fix.
+        // The grounded branch below resets uFallStartZ before post-collision damage can run in the same frame.
+        pParty->giveFallDamage(pParty->uFallStartZ - pParty->pos.z);
+    }
 
     // face id of any model ceiling face above party
     int ceilingFaceID = 0;
@@ -1491,8 +1497,7 @@ void ODM_ProcessPartyActions() {
                 !pParty->FeatherFallActive() &&
                 !(pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING))) {  // falling scream
                 for (Character &member : pParty->pCharacters) {
-                    if (!member.wearsEnchantedItem(ITEM_ENCHANTMENT_OF_FEATHER_FALLING) &&
-                        !member.wearsItem(ITEM_ARTIFACT_HERMES_SANDALS) &&
+                    if (!member.hasPersonalFeatherFall() &&
                         member.CanAct())
                         member.playReaction(SPEECH_FALLING);
                 }
@@ -1656,7 +1661,9 @@ void ODM_ProcessPartyActions() {
                 if (pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING)) {
                     pParty->uFlags &= ~(PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
                 } else {
-                    pParty->giveFallDamage(pParty->uFallStartZ - pParty->pos.z);
+                    // GOG475959/475CCB omit personal protection after outdoor collision; GF repairs this path.
+                    pParty->giveFallDamage(pParty->uFallStartZ - pParty->pos.z,
+                        engine->gameTitle() != GameTitle::MM8 || engine->config->gameplay.FixMM8FeatherFall.value());
                 }
             }
             pParty->uFallStartZ = partyNewPos.z;

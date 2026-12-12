@@ -19,6 +19,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8ItemUse.h"
+#include "Engine/MM8/MM8ArtifactEffects.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -1484,6 +1485,11 @@ bool Character::wearsEnchantedItem(ItemEnchantment enchantment) const {
     return false;
 }
 
+bool Character::hasPersonalFeatherFall() const {
+    return wearsEnchantedItem(ITEM_ENCHANTMENT_OF_FEATHER_FALLING) ||
+        wearsItem(engine->gameTitle() == GameTitle::MM8 ? static_cast<ItemId>(522) : ITEM_ARTIFACT_HERMES_SANDALS);
+}
+
 //----- (0048D709) --------------------------------------------------------
 bool Character::wearsItem(ItemId itemId) const {
     assert(itemId != ITEM_NULL);
@@ -2111,9 +2117,16 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     if (weapon) {
         if (weapon->specialEnchantment == ITEM_ENCHANTMENT_SWIFT ||
             weapon->specialEnchantment == ITEM_ENCHANTMENT_OF_DARKNESS ||
-            weapon->itemId == ITEM_ARTIFACT_PUCK ||
+            (engine->gameTitle() != GameTitle::MM8 && weapon->itemId == ITEM_ARTIFACT_PUCK) ||
+            (engine->gameTitle() == GameTitle::MM8 && mm8::weaponHasNativeSwift(weapon->itemId)) ||
             (engine->gameTitle() == GameTitle::MM6 && mm6::isSwiftArtifact(weapon->itemId)))
             weapon_enchantment_recovery_reduction = 20_ticks;
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8HeraldBoots.value()) {
+        const auto boots = inventory.functionalEntry(ITEM_SLOT_BOOTS);
+        if (boots && boots->itemId == static_cast<ItemId>(518))
+            weapon_enchantment_recovery_reduction = 20_ticks; // GF sets the same bucket; Swift never stacks with Herald.
     }
 
     Duration recovery = weapon_recovery + armour_recovery + shield_recovery -
@@ -5258,8 +5271,9 @@ void Character::_42ECB5_CharacterAttacksActor() {
             pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03);
             break;
         case SKILL_CLUB:
-            if (engine->gameTitle() == GameTitle::MM6)
-                pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03); // MM6.exe's jump table at 0x42A408 gives clubs the mace swing.
+            if (engine->gameTitle() == GameTitle::MM6 ||
+                (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8ClubSound.value()))
+                pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03); // MM6 native; MM8 GrayFace maps club to mace for sound.
             break;
         case SKILL_BLASTER:
             pAudioPlayer->playUISound(SOUND_shoot_blaster01);

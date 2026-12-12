@@ -14,6 +14,7 @@ add_library(engine_mm8_executable STATIC
     MM8ItemUse.cpp MM8ItemUse.h
     MM8MapNotes.cpp MM8MapNotes.h
     MM8ArtifactCollection.cpp MM8ArtifactCollection.h
+    MM8ArtifactEffects.cpp MM8ArtifactEffects.h
     MM8StorageState.cpp MM8Storage.h
     MM8Classes.h MM8Skills.h MM8Spells.h)
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
@@ -130,4 +131,11 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_date_runtime PUBLIC testing_unit engine_mm8_date_runtime)
     target_check_style(test_engine_mm8_date_runtime)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_date_runtime)
+endif()
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_artifact_effects OBJECT Tests/MM8ArtifactEffects_ut.cpp)
+    target_link_libraries(test_engine_mm8_artifact_effects PUBLIC testing_unit engine_mm8_executable)
+    target_check_style(test_engine_mm8_artifact_effects)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_artifact_effects)
 endif()

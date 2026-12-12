@@ -17,8 +17,12 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_2500.cpp
         GameTests_CreationStatBonuses.cpp
         GameTests_MM8.cpp
+        GameTests_MM8ReadyActions.cpp
+        GameTests_MM8PortalSnapshot.cpp
+        GameTests_MM8MonsterProjectiles.cpp
         GameTests_MM8HourOfPower.cpp
         GameTests_MM8HourOfPowerProfile.cpp
+        GameTests_MM8ModStatus.cpp
         GameTests_MM8PrivateCosmetics.cpp
         GameTests_MM8PrivateCosmeticsProfile.cpp
         GameTests_MM8GrayFaceCombat.cpp
@@ -148,7 +152,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8RegionalJourneyProfile.cpp
         GameTests_MM8MapTimers.cpp
         GameTests_MM8ItemEffects.cpp
+        GameTests_MM8ArtifactEffects.cpp
         GameTests_MM8ItemLifecycle.cpp
+        GameTests_MM8GrayFaceItemActions.cpp
         GameTests_MM8ItemContinuation.cpp
         GameTests_MM8ItemContinuationProfile.cpp
         GameTests_MM8ItemProducers.cpp

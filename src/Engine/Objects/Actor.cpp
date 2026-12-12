@@ -242,7 +242,9 @@ void Actor::SetRandomGoldIfTheresNoItem() {
                 applyMM8ItemFields(record, mm8::liveItemDefinition(static_cast<ItemId>(187)), &gold);
             }
         }
-        if (grng->random(100) < monsterInfo.treasureDropChance && monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID)
+        // GrayFace M36 skips the native early treasure draw at GOG0x40924E; cached gold still belongs to inspection.
+        if (!engine->config->gameplay.FixMM8TelepathyLoot.value() && grng->random(100) < monsterInfo.treasureDropChance &&
+            monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID)
             pItemTable->generateItem(monsterInfo.treasureLevel, monsterInfo.treasureType, &treasure);
         items[3] = std::move(gold);
         items[2] = std::move(treasure);
@@ -377,6 +379,16 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
     };
 
     switch (uSpellID) {
+        case SPELL_FIRE_FIRE_SPIKE:
+        case SPELL_EARTH_DEADLY_SWARM:
+        case SPELL_BODY_FLYING_FIST:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (engine->config->gameplay.FixMM8AdditionalMonsterProjectiles.value())
+                    launchProjectile();
+                break; // Owned 1.0 0x40632B is a bare return; the caller already owns its casting windup/recovery.
+            }
+            assert(false); // Preserve the pre-existing foreign-title unsupported-spell contract.
+            break;
         case SPELL_FIRE_FIRE_BOLT:
         case SPELL_FIRE_FIREBALL:
         case SPELL_FIRE_INCINERATE:
@@ -3968,6 +3980,10 @@ void Actor::LootActor() {
             }
         }
     }
+    // GrayFace GOG0x42574D clears the inspected flag after paying cached gold, so random treasure is rolled here.
+    // Native carried IDs and stolen physical slots keep their existing independent ownership and transfer branches.
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8TelepathyLoot.value())
+        attributes &= ~ACTOR_HAS_ITEM;
     if (this->carriedItemId != ITEM_NULL) {
         Dst.Reset();
         if (engine->gameTitle() == GameTitle::MM6)

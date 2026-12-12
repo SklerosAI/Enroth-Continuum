@@ -746,6 +746,38 @@ See [typed selector](../src/Engine/MM8/MM8TypedItemGeneration.h),
 [profile continuation](../test/Bin/GameTest/GameTests_MM8ChestProfile.cpp) and
 [legacy factory controls](../test/Bin/GameTest/GameTests_1500.cpp).
 
+## Artifact combat and falling effects
+
+MM8's on-hit artifact dispatch is distinct from MM7's named-item constants. The original GOG dispatcher at
+`0x438403..0x43849B` supplies Light, Dark, Fire, Body and Air damage, including fixed damage and health-drain
+cases. [MM8ArtifactEffects](../src/Engine/MM8/MM8ArtifactEffects.h) holds those typed rules. Unmatched IDs continue
+to the generic special-enchantment consumer. MM8 does not take MM7's hardcoded Iron Feather, Ghoul's Bane,
+Ullyses or Old Nick branches. This correction is unconditional in MM8.
+
+`gameplay.fix_mm8_artifact_damage_ranges` defaults on and includes the intended upper endpoints, changing native
+10..19, 6..11 and 4..9 rolls to 10..20, 6..12 and 4..10. The independent default-on
+`gameplay.fix_mm8_elderaxe_damage` changes native item504's additional damage from Fire to Water. Disabling either
+option restores only its original MM8 rule. Fixed-damage and drain-only cases consume no additional damage roll.
+These rules do not replace the separate native Bow skill bonuses or establish a complete artifact-stat catalog.
+
+Native selected-weapon Swift checks at `0x48F557..0x48F585` use MM8 item IDs. MM7's Puck500 alias does not confer
+Swift on an MM8 sword. `gameplay.fix_mm8_herald_boots` defaults on and lets functional boots518 select the same
+20-tick reduction bucket as a Swift weapon. The reductions do not stack. Disabled, the boots confer no recovery
+reduction. Backpack and broken items confer neither effect.
+
+Native MM8 initial landings (`0x4730F5`, `0x47419A`) and falling-speech checks (`0x4739BF`, `0x474E03`) recognize
+functional enchantment72 and cloak522. They remain protected with the correction disabled. The outdoor
+post-collision damage paths (`0x475959`, `0x475CCB`) omit those personal checks. Default-on
+`gameplay.fix_mm8_feather_fall` repairs that omission. It does not turn personal protection into a party-wide
+spell, disable the party's Feather Fall, change the damage formula or alter the sibling-title rules. MM7's
+Hermes529 and Lady's Escort536 identity aliases do not protect MM8 wearers or parties.
+
+The [rule controls](../src/Engine/MM8/Tests/MM8ArtifactEffects_ut.cpp) and
+[ordinary equipment, impact, attack and fall fixtures](../test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp)
+separate the source and options. Fixtures explicitly supply acquisition, native legal skills and fall-start
+geometry. They do not establish natural artifact acquisition, all fall physics, installed acceptance or a complete
+artifact catalog. Source authoring is separate from centrally executed validation.
+
 ## Merchant pricing
 
 MM8's native Merchant calculation at `0x491F98` multiplies learned ranks by mastery and adds effective-rank bonuses
@@ -899,6 +931,21 @@ argument is occupied position plus one, while the projectile source PID retains 
 MM6/MM7 retain their four-position switch. MM8's native aiming method uses a different offset table and is not
 changed by this creation repair. The fifth-position wand continuation exposed the previous four-position abort.
 
+MM8's default-on `gameplay.fix_mm8_inactive_players_acting` permits a recovering character who can act to be
+selected and inspected. Ordinary Attack dispatch selects an available party member when the inspected member
+is recovering. It still refuses when everyone is recovering. Incapacitated portrait selection retains its existing
+behavior. The five-position input fixture declares its retained roster, recovery and equipment prerequisites.
+
+Default-on `gameplay.fix_mm8_town_portal_autosave` independently gives a cross-map Town Portal departure save
+zero character recovery while preserving live timing. The existing default-on dialog recovery policy already
+reaches that save with zero recovery. The separate snapshot option also covers native opening recovery without
+altering spell-point payment, held-source consumption, turn state or same-map save conservation.
+
+Default-on `gameplay.fix_mm8_additional_monster_projectiles` permits monster Fire Spike, Deadly Swarm and Flying
+Fist projectiles. Their native-off dispatch returns without a projectile or sound, as the original bare-return
+branch does. Caller-owned casting windup and recovery remain. The actual AI fixture supplies these spell slots
+explicitly. It does not claim an original naturally occurring caster or heard audio acceptance.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
@@ -920,6 +967,21 @@ MM8 also honors the existing default-on `gameplay.fix_sunrise_light`. It records
 night so the update at 5:00 AM cannot reuse an earlier daytime vector for its first minute. Off mode retains that
 native cache behavior. These are source contracts with focused input controls; execution and rendered acceptance
 remain recorded separately in the title status.
+
+MM8 clubs request the mace swing sound under default-on `gameplay.fix_mm8_club_sound`; off retains the native
+silent club branch. This changes the request, not an assertion about audible playback or the club's recovery.
+
+Default-on `gameplay.fix_mm8_lloyd_departure_save` gives a cross-map Lloyd recall's departure save its pre-charge
+spell points and zero character recovery. The live character's charged mana and recovery are restored before
+map-leave callbacks. Native payment, turn-action and map-leave order stay unchanged. Off retains the native paid
+snapshot; same-map recall, beacon installation and cancellation do not acquire another autosave.
+
+Default-on `gameplay.fix_mm8_telepathy_loot` applies the patch's two linked inspection rules: cache gold without an
+early random-treasure draw, then clear the inspected flag after that gold is extracted at corpse looting. Random
+treasure is generated at the ordinary corpse transaction. Carried item IDs and the two stolen-item slots retain
+separate physical ownership. Off retains the native early treasure that inspection exposes but corpse looting
+skips. Item acquisition still passes through the ordinary party transfer and artifact-collection hooks. MM6/MM7
+retain their existing behavior. Runtime acceptance for these source contracts belongs to the title status.
 
 ## Native event cannon
 

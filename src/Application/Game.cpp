@@ -1172,6 +1172,9 @@ void Game::processQueuedMessages() {
                 continue;
 
             case UIMSG_Attack:
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8InactivePlayersActing.value() &&
+                    (!pParty->hasActiveCharacter() || pParty->activeCharacter().timeToRecovery > 0_ticks))
+                    pParty->switchToNextActiveCharacter(); // GrayFace's action boundary chooses a ready member, not the inspected recovering one.
                 if (!pParty->hasActiveCharacter()) continue;
                 if (!pParty->bTurnBasedModeOn) {
                     Character::_42ECB5_CharacterAttacksActor();

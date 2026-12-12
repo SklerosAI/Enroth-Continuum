@@ -280,6 +280,21 @@ class GameConfig : public Config {
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
+        Bool FixMM8ArtifactDamageRanges = {this, "fix_mm8_artifact_damage_ranges", true,
+            "MM8 only. Include the intended upper endpoint of artifact bonus-damage rolls, as GrayFace does. "
+            "Disable to restore native 10..19, 6..11 and 4..9 ranges."};
+
+        Bool FixMM8ElderaxeDamage = {this, "fix_mm8_elderaxe_damage", true,
+            "MM8 only. Elderaxe deals Water bonus damage, as GrayFace does. Disable for native Fire damage."};
+
+        Bool FixMM8HeraldBoots = {this, "fix_mm8_herald_boots", true,
+            "MM8 only. Herald's Boots provide Swift attack recovery without stacking with Swift weapons, as GrayFace does. "
+            "Disable to restore the native omission for worn boots."};
+
+        Bool FixMM8FeatherFall = {this, "fix_mm8_feather_fall", true,
+            "MM8 only. Respect Feather Falling equipment after outdoor collision, as GrayFace does. "
+            "Disable to restore the native omission on that landing path. Native initial-landing and falling-speech protection remain."};
+
         Bool FixMM8AcidBurst = {this, "fix_mm8_acid_burst", true,
             "MM8 only. Load Acid Burst's original 'none' damage-school tag as Water, as the GrayFace patch does. "
             "Disable to retain native Physical damage. Other explicit damage-school tags are unchanged. "
@@ -422,6 +437,18 @@ class GameConfig : public Config {
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
             "autosave was written after, so loading it lost the fare and the days without the trip."};
 
+        Bool FixMM8InactivePlayersActing = {this, "fix_mm8_inactive_players_acting", true,
+            "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
+            "Disable to retain the original recovering-portrait refusal and attack dispatch."};
+
+        Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
+            "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
+            "This does not change spell-point payment or the independent dialog-recovery option."};
+
+        Bool FixMM8AdditionalMonsterProjectiles = {this, "fix_mm8_additional_monster_projectiles", true,
+            "MM8 only. Let monsters cast Fire Spike, Deadly Swarm and Flying Fist through the projectile path, as the GrayFace patch does. "
+            "Disable to restore the native no-effect return after their ordinary casting windup."};
+
         Bool FixMM8TownPortalRecovery = {this, "fix_mm8_town_portal_recovery", true,
             "MM8 only. Set Town Portal recovery only after a destination is chosen, as the GrayFace patch does. "
             "Closing its book costs no turn. Disable to charge recovery when a successful cast opens the book, "
@@ -498,6 +525,17 @@ class GameConfig : public Config {
         Bool FixMM8LightBoltUndead = {this, "fix_mm8_light_bolt_undead", true,
             "MM8 only. Light Bolt doubles its rolled damage against undead before resistance, as the GrayFace patch does. "
             "In vanilla it dealt the same damage to undead as to other monsters."};
+
+        Bool FixMM8ClubSound = {this, "fix_mm8_club_sound", true,
+            "MM8 only. Clubs request the mace swing sound, as the GrayFace patch does. In vanilla they swung silently."};
+
+        Bool FixMM8LloydDepartureSave = {this, "fix_mm8_lloyd_departure_save", true,
+            "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "
+            "GrayFace patch does. Live payment and action order stay unchanged; off saves their native paid values."};
+
+        Bool FixMM8TelepathyLoot = {this, "fix_mm8_telepathy_loot", true,
+            "MM8 only. Inspecting a monster defers random treasure until its corpse is looted, as the GrayFace patch does. "
+            "Cached gold is still paid once. In vanilla inspection generated treasure that corpse looting then skipped."};
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};

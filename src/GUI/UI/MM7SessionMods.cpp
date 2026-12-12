@@ -7,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Mods/MM8PrivateMods.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/UIMonsterLoot.h"
 
@@ -22,16 +23,29 @@ static std::string onOff(bool enabled) {
     return enabled ? "On" : "Off";
 }
 
+static std::string privateMM8Status(const mm8::mods::PrivateModReport &report) {
+    using Status = mm8::mods::PrivateModStatus;
+    switch (report.status) {
+    case Status::DISABLED: return "Off";
+    case Status::MISSING: return "Native (no files)";
+    case Status::IGNORED: return "Native (" + std::to_string(report.ignored) + " invalid)";
+    case Status::LOADED:
+        return std::to_string(report.loaded) + " loaded" +
+            (report.ignored ? ", " + std::to_string(report.ignored) + " ignored" : "");
+    }
+    return "Not loaded";
+}
+
 void drawMM7SessionModsButton() {
     drawButton(engine->gameTitle() == GameTitle::MM8 ? Recti(213, 438, 214, 26) : Recti(19, 315, 214, 26), "Session mods");
 }
 
 GUIWindow_MM7SessionMods::GUIWindow_MM7SessionMods()
     : GUIWindow(WINDOW_MM7_SESSION_MODS, {0, 0}, render->GetRenderDimensions()) {
-    CreateButton("SessionMods_Back", engine->gameTitle() == GameTitle::MM8 ? Pointi(254, 376) : Pointi(172, 305), {132, 28}, BUTTON_TYPE_NORMAL, 0,
+    CreateButton("SessionMods_Back", engine->gameTitle() == GameTitle::MM8 ? Pointi(254, 398) : Pointi(172, 305), {132, 28}, BUTTON_TYPE_NORMAL, 0,
                  UIMSG_Escape, 0, INPUT_ACTION_INVALID, "Back");
     if (engine->gameTitle() == GameTitle::MM8 && mm8::mods::storageEnabled(GameTitle::MM8))
-        CreateButton("SessionMods_Storage", {254, 332}, {132, 28}, BUTTON_TYPE_NORMAL, 0,
+        CreateButton("SessionMods_Storage", {254, 354}, {132, 28}, BUTTON_TYPE_NORMAL, 0,
                      UIMSG_OpenMM8Storage, 0, INPUT_ACTION_INVALID, "Item storage");
     setKeyboardControlGroup(static_cast<int>(vButtons.size()), false, 0, 0);
 }
@@ -45,23 +59,29 @@ void GUIWindow_MM7SessionMods::Update() {
         DrawText(assets->pFontLucida.get(), {68, 104}, colorTable.White, "Active in this MM8 session", frameRect);
         const bool enabled = mm8::mods::monsterLootRerollEnabled(GameTitle::MM8);
         const bool chests = mm8::mods::chestRerollEnabled(GameTitle::MM8);
+        const auto portraitReport = optionalMM8PortraitReport();
+        const bool portraitsEnabled = mm8::mods::privatePortraitsEnabled(GameTitle::MM8);
+        const std::string portraits = !portraitsEnabled ? "Off" : portraitReport.status == mm8::mods::PrivateModStatus::DISABLED ?
+            "Not loaded" : privateMM8Status(portraitReport);
         const std::array rows = {
             std::string("Fortune's Turn: ") + (enabled ? "On" : chests ? "Chests only" : "Off"),
             std::string("Monster loot: ") + onOff(enabled && engine->config->gameplay.MM8MonsterLootRerollInGame.value()),
             std::string("Chests & other loot: ") + onOff(chests && engine->config->gameplay.MM8OtherLootRerollInGame.value()),
             std::string("All Artifacts: ") + onOff(mm8::mods::allArtifactsEnabled(GameTitle::MM8)),
-            std::string("Item storage: ") + onOff(mm8::mods::storageEnabled(GameTitle::MM8))
+            std::string("Item storage: ") + onOff(mm8::mods::storageEnabled(GameTitle::MM8)),
+            "Custom portraits: " + portraits,
+            "Armor AC overrides: " + privateMM8Status(pItemTable->mm8PrivateArmorReport())
         };
-        int y = 144;
+        int y = 136;
         for (const auto &row : rows) {
             DrawText(assets->pFontLucida.get(), {68, y}, colorTable.PaleCanary, row, frameRect);
-            y += 28;
+            y += 24;
         }
-        DrawText(assets->pFontLucida.get(), {68, 294}, colorTable.White,
+        DrawText(assets->pFontLucida.get(), {68, 306}, colorTable.White,
                  "Change launch options in Atlas.\nUse the in-game loot switches for this session.", frameRect);
         if (mm8::mods::storageEnabled(GameTitle::MM8))
-            drawButton({254, 332, 132, 28}, "Item storage");
-        drawButton({254, 376, 132, 28}, "Back");
+            drawButton({254, 354, 132, 28}, "Item storage");
+        drawButton({254, 398, 132, 28}, "Back");
         return;
     }
     if (engine->gameTitle() != GameTitle::MM7)

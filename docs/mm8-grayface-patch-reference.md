@@ -75,6 +75,9 @@ treated as wrong. The rest fail, some because the compiled code differs. Hook si
 | E20 | quick spell set to -1 | `0x431F0E`, `0x43217D` | `0x432972`, `0x432BD8` |
 | E22 | Unicorn King and the obelisks | `0x479B04`, `0x424E55` | `0x47B5D5`, `0x4256CE` |
 | H2 | `CheckItemsCount` compare | `0x44985F` | `0x44A9E1` |
+| O9 | post-collision Feather Fall check | `0x473F27` | `0x475CCB`, matched by the original landing calculation |
+| O17 | artifact roll bounds | `0x437932`, `0x43794E`, `0x437AF8` | `0x438473`, `0x43843B`, `0x43848D`, checked by dispatch and divisors |
+| O18 | Elderaxe school before its roll | `0x437948` | `0x438434`, checked through the native504 dispatch branch |
 | O19 | Herald's Boots swiftness | `0x48D992` | `0x48F597` |
 | M14 | Acid Burst damage kind | `0x45119B` | `0x45252B` |
 | M23 | Armageddon damage kind | `0x401B9B` | `0x401BC2` |
@@ -84,7 +87,7 @@ treated as wrong. The rest fail, some because the compiled code differs. Hook si
 | S15 | New Day at month start, the `jbe` | `0x49236F` | `0x49410F`, found by hand |
 | S17 | typed random item roll | `0x4540CF` | `0x4554CD` |
 
-Not located: E5 (`0x40546F`), H1 (`0x446BBA`), O18 (`0x437948`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
+Not located: E5 (`0x40546F`), H1 (`0x446BBA`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
 
 ## How to read the tables
 
@@ -233,7 +236,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
 | O8 | Protection from Magic didn't stop Poison | engine | shared | `Conditions.cpp:43` |
-| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | shared | enchantment `Party.cpp:1150`, the wings are mm8 |
+| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | gated | MM8 native72/522 initial landing/speech, `fix_mm8_feather_fall` repairs outdoor collision omission |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
 | O12 | Haste failed with dead and weak members at once | engine | unchecked | |
@@ -241,9 +244,9 @@ Ours says where our engine stands today and what MM8 needs:
 | O14 | Temporary resistance bonuses didn't work | engine | unchecked | |
 | O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
 | O16 | Mok's delay before videos replaced | interface | n/a | |
-| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | shared | MM7 artifacts, `Item.cpp:57`, MM8 artifacts are mm8 |
-| O18 | Elderaxe dealt Fire instead of Water | engine | mm8 | MM8 artifact |
-| O19 | Herald's Boots swiftness didn't work | engine | mm8 | MM8 artifact |
+| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | gated | MM8 typed native rules, `fix_mm8_artifact_damage_ranges` |
+| O18 | Elderaxe dealt Fire instead of Water | engine | gated | MM8 native504, `fix_mm8_elderaxe_damage` |
+| O19 | Herald's Boots swiftness didn't work | engine | gated | MM8 native518 shares Swift20 bucket, `fix_mm8_herald_boots` |
 | O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | gated | MM6 only, `Chest.cpp:64` |
 | O21 | DirectDraw error reports | interface | n/a | |
 | O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |

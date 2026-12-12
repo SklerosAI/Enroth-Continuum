@@ -25,6 +25,7 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
+#include "Utility/ScopedRollback.h"
 #include "Utility/String/Ascii.h"
 
 std::array<int, 5> lloydsBeaconsPreviewXs = {{61, 281, 61, 281, 171}};
@@ -228,6 +229,7 @@ void GUIWindow_LloydsBook::installOrRecallBeacon(int beaconId) {
         return;
     }
 
+    const int manaBefore = character.mana;
     if (!(_castFlags & ON_CAST_CastViaScroll) && !engine->config->debug.AllMagic.value())
         character.SpendMana(pSpellDatas[SPELL_WATER_LLOYDS_BEACON].mana_per_skill[_waterMastery]);
 
@@ -244,7 +246,14 @@ void GUIWindow_LloydsBook::installOrRecallBeacon(int beaconId) {
         LloydBeacon &beacon = *character.vBeacons[beaconId];
         if (engine->_currentLoadedMapId != beacon.mapId) {
             // TODO(Nik-RE-dev): need separate function for teleportation to other maps
-            autoSave();
+            if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8LloydDepartureSave.value()) {
+                // GrayFace restores these two save-view fields only; native payment/action/leave order stays intact.
+                ScopedRollback mana(&character.mana, manaBefore);
+                ScopedRollback recovery(&character.timeToRecovery, 0_ticks);
+                autoSave();
+            } else {
+                autoSave();
+            }
             onMapLeave();
             if (engine->gameTitle() == GameTitle::MM6)
                 mm6::leaveMap(beacon.mapId);

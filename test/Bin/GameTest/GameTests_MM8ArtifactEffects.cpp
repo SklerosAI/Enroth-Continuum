@@ -1,0 +1,320 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ItemEffectTestHelpers.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8ArtifactEffects.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Timer.h"
+#include "GUI/MM8HudLayout.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+
+namespace {
+void create(EngineController &game, Class clazz = CLASS_MM8_KNIGHT) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, clazz));
+    engine->config->debug.NoActors.setValue(true);
+    // Existing passing MM8ActorAI neutral ground fixture, not a synthetic floor or changed collision map.
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    engine->config->debug.NoActors.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero._stats[ATTRIBUTE_MIGHT] = 13;
+    hero._stats[ATTRIBUTE_ACCURACY] = 200;
+    hero._stats[ATTRIBUTE_SPEED] = 13;
+    hero._stats[ATTRIBUTE_ENDURANCE] = 13;
+    hero._stats[ATTRIBUTE_LUCK] = 13;
+    hero.uLevel = 40; // Declared survivable combat fixture, not earned progression.
+    hero.health = hero.GetMaxHealth();
+    hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
+}
+
+void equip(EngineController &game, Item item) {
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(item.itemId));
+    if (isWeapon(item.type())) {
+        ASSERT_GE(hero.maxSkillMastery(item.skill()), MASTERY_NOVICE);
+        hero.setSkillValue(item.skill(), CombinedSkillValue(1, MASTERY_NOVICE));
+    }
+    const auto entry = hero.inventory.tryAdd(item);
+    ASSERT_TRUE(entry);
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, effect_test::point(entry));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item.itemId);
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(hero.inventory.find(item.itemId).zone(), INVENTORY_ZONE_EQUIPMENT);
+    game.goToGame();
+}
+
+int target(EngineController &game, bool physicalImmune = true) {
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *actor = game.spawnMonster(pParty->pos + forward * 250, static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+    ASSERT_NE(actor, nullptr);
+    actor->hp = 10000;
+    actor->monsterInfo.ac = 0;
+    actor->monsterInfo.resPhysical = physicalImmune ? 200 : 0;
+    return actor->id;
+}
+
+void attack(EngineController &game, int id) {
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    game.pointMouseAtActor(id);
+    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(id));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    ASSERT_GT(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+}
+
+void impact(EngineController &game, ItemId weapon, bool fixed, bool fireImmune, int minimum, int maximum) {
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(weapon))); // Acquisition fixture, legal normal paperdoll input.
+    engine->config->gameplay.FixMM8ElderaxeDamage.setValue(fixed);
+    engine->config->gameplay.FixMM8ArtifactDamageRanges.setValue(fixed);
+    const auto raw = ore_test::nativeItem(*hero.inventory.find(weapon));
+    EXPECT_EQ(hero.GetAttackRecoveryTime(false), 80_ticks); // Elderaxe has native Swift in both modes.
+    const int id = target(game);
+    pActors[id].monsterInfo.resFire = fireImmune ? 200 : 0;
+    pActors[id].monsterInfo.resWater = fireImmune ? 0 : 200;
+    int damagingHits = 0;
+    for (int attempt = 0; attempt < 12; ++attempt) {
+        const int before = pActors[id].hp;
+        ASSERT_NO_FATAL_FAILURE(attack(game, id));
+        const int damage = before - pActors[id].hp;
+        if (maximum == 0) {
+            EXPECT_EQ(damage, 0); // Opposite-school immunity control, with real recovery on every attempt.
+        } else if (damage) {
+            ++damagingHits;
+            EXPECT_GE(damage, minimum);
+            EXPECT_LE(damage, maximum);
+        }
+    }
+    if (maximum)
+        EXPECT_GT(damagingHits, 0);
+    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.find(weapon)), raw);
+    pActors[id].aiState = Removed;
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+}
+
+void recoveryAttack(EngineController &game, Duration expected) {
+    auto &hero = pParty->pCharacters[0];
+    EXPECT_EQ(hero.GetAttackRecoveryTime(false), expected);
+    const int id = target(game, false);
+    const int health = pActors[id].hp;
+    ASSERT_NO_FATAL_FAILURE(attack(game, id));
+    const Duration charged = expected * debug_non_combat_recovery_mul * flt_debugrecmod3;
+    // The real frame can reduce the newly published recovery once. No forced zero-recovery or direct attack call.
+    EXPECT_LE(hero.timeToRecovery, charged);
+    EXPECT_GE(hero.timeToRecovery, charged - gameTimer->dt() * 2);
+    for (int attempt = 0; attempt < 12 && pActors[id].hp == health; ++attempt)
+        ASSERT_NO_FATAL_FAILURE(attack(game, id));
+    EXPECT_LT(pActors[id].hp, health);
+    pActors[id].aiState = Removed;
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+}
+
+float ground() {
+    bool water = false;
+    int face = -1;
+    const float z = ODM_GetFloorLevel(pParty->pos, &water, &face);
+    EXPECT_FALSE(water);
+    return z;
+}
+
+void fall(EngineController &game, bool initialLanding, bool protectedLanding) {
+    auto &hero = pParty->pCharacters[0];
+    game.goToGame();
+    const float floor = ground();
+    hero.health = hero.GetMaxHealth();
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    const int before = hero.health;
+    const auto items = ore_test::ownedItems(*pParty);
+    // Explicit fall-start geometry at a real native floor. Gravity, collision, speech and HP publication are runtime-owned.
+    // Initial context starts exactly at the floor with a retained drop height, as after a frame-boundary landing.
+    pParty->pos.z = initialLanding ? floor + 1 : floor + 1800;
+    pParty->uFallStartZ = floor + 1800;
+    pParty->velocity = {0, 0, initialLanding ? 0.0f : -600.0f};
+    pParty->bFlying = false;
+    pParty->uFlags &= ~(PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
+    int hpChanges = 0;
+    int last = before;
+    for (int frame = 0; frame < 400; ++frame) {
+        game.tick();
+        if (hero.health != last) {
+            ++hpChanges;
+            last = hero.health;
+        }
+        if (pParty->pos.z <= floor + 1 && frame > 2)
+            break;
+    }
+    ASSERT_LE(pParty->pos.z, floor + 1);
+    if (protectedLanding) {
+        EXPECT_EQ(hero.health, before);
+        EXPECT_EQ(hpChanges, 0);
+    } else {
+        EXPECT_LT(hero.health, before);
+        EXPECT_EQ(hpChanges, 1); // Initial and post-collision branches cannot charge the same landing twice.
+    }
+    const int landed = hero.health;
+    game.tick(3);
+    EXPECT_EQ(hero.health, landed);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+}
+} // namespace
+
+GAME_TEST(MM8ArtifactEffects, NativeArtifactConsumersUseTypedRangesAndDoNotBorrowMm7Identities) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto *random = application->component<EngineRandomComponent>();
+    const auto previous = random->captureGameplayState();
+    MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    struct Row { int id; DamageType type; int minimum; int bound; bool drain; };
+    const std::array<Row, 10> rows = {{{500, DAMAGE_LIGHT, 10, 10, false}, {501, DAMAGE_DARK, 10, 10, false},
+        {504, DAMAGE_FIRE, 6, 6, false}, {505, DAMAGE_FIRE, 10, 10, false}, {507, DAMAGE_BODY, 10, 10, false},
+        {508, DAMAGE_BODY, 10, 0, true}, {510, DAMAGE_BODY, 10, 10, false}, {525, DAMAGE_FIRE, 10, 10, false},
+        {527, DAMAGE_FIRE, 0, 0, true}, {529, DAMAGE_AIR, 4, 6, false}}};
+    for (const auto [fixed, elderaxe] : std::array{std::pair{false, false}, std::pair{false, true},
+            std::pair{true, false}, std::pair{true, true}}) {
+        engine->config->gameplay.FixMM8ArtifactDamageRanges.setValue(fixed);
+        engine->config->gameplay.FixMM8ElderaxeDamage.setValue(elderaxe);
+        for (const auto &row : rows) {
+            SCOPED_TRACE(row.id);
+            Item item = effect_test::nativeItem(static_cast<ItemId>(row.id));
+            const auto raw = ore_test::nativeItem(item);
+            const int bound = row.bound ? row.bound + static_cast<int>(fixed) : 0;
+            for (bool upper : {false, true}) {
+                const uint32_t seed = bound ? bound - (upper ? 2 : 1) : 31;
+                random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, seed});
+                DamageType type = DAMAGE_PHYSICAL;
+                bool drain = false;
+                EXPECT_EQ(item._439DF3_get_additional_damage(&type, &drain), row.minimum + (upper && bound ? bound - 1 : 0));
+                EXPECT_EQ(type, row.id == 504 && elderaxe ? DAMAGE_WATER : row.type);
+                EXPECT_EQ(drain, row.drain);
+                EXPECT_EQ(random->captureGameplayState().sequentialState, seed + (bound ? 1 : 0));
+                EXPECT_EQ(ore_test::nativeItem(item), raw);
+            }
+        }
+        Item gauntlets = effect_test::nativeItem(static_cast<ItemId>(517)); // MM7 OldNick would incorrectly add Body8.
+        DamageType type = DAMAGE_PHYSICAL;
+        bool drain = true;
+        EXPECT_EQ(gauntlets._439DF3_get_additional_damage(&type, &drain), 0);
+        EXPECT_FALSE(drain);
+        Item enchanted = effect_test::nativeItem(static_cast<ItemId>(1));
+        enchanted.specialEnchantment = ITEM_ENCHANTMENT_OF_POISON;
+        EXPECT_EQ(enchanted._439DF3_get_additional_damage(&type, &drain), 5); // Unmatched lookup retains generic enchantments.
+        EXPECT_EQ(type, DAMAGE_BODY);
+    }
+}
+
+GAME_TEST(MM8ArtifactEffects, LegalElderaxeHitsUseWaterByDefaultAndOriginalFireWhenDisabled) {
+    ASSERT_NO_FATAL_FAILURE(create(game, CLASS_MM8_MINOTAUR)); // Native Minotaur family owns Elderaxe's artifact permission.
+    for (bool fixed : {true, false})
+        for (bool fireImmune : {true, false}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(fireImmune);
+            const bool damage = fixed == fireImmune;
+            ASSERT_NO_FATAL_FAILURE(impact(game, static_cast<ItemId>(504), fixed, fireImmune, 6, damage ? (fixed ? 12 : 11) : 0));
+        }
+}
+
+GAME_TEST(MM8ArtifactEffects, HeraldBootsOrdinaryEquipAndActualAttacksShareOneSwiftReduction) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto &hero = pParty->pCharacters[0];
+    // Original native axe34, Novice1, Speed13: base100, no skill/Armsmaster/armor/haste reduction.
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(34)].skill, SKILL_AXE);
+    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(static_cast<ItemId>(34))));
+    EXPECT_EQ(hero.GetAttackRecoveryTime(false), 100_ticks);
+    ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 100_ticks));
+    ASSERT_TRUE(hero.inventory.tryAdd(effect_test::nativeItem(static_cast<ItemId>(518))));
+    EXPECT_EQ(hero.GetAttackRecoveryTime(false), 100_ticks); // Backpack does not grant Swift.
+    hero.inventory.take(hero.inventory.find(static_cast<ItemId>(518)));
+    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(static_cast<ItemId>(518))));
+    for (bool fixed : {true, false}) {
+        engine->config->gameplay.FixMM8HeraldBoots.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, fixed ? 80_ticks : 100_ticks));
+        hero.inventory.find(static_cast<ItemId>(518))->SetBroken();
+        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 100_ticks));
+        hero.inventory.find(static_cast<ItemId>(518))->flags &= ~ITEM_BROKEN;
+        // Declared genuine Swift-enchantment fixture on an ordinary weapon. It is not a new artifact-stat rule.
+        hero.inventory.find(static_cast<ItemId>(34))->specialEnchantment = ITEM_ENCHANTMENT_SWIFT;
+        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 80_ticks)); // Boots and Swift remain one20-tick bucket in both modes.
+        hero.inventory.find(static_cast<ItemId>(34))->specialEnchantment = ITEM_ENCHANTMENT_NULL;
+    }
+    hero.inventory.clear();
+    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(static_cast<ItemId>(500))));
+    ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 90_ticks)); // Native sword90. MM7's Puck alias must not subtract20.
+}
+
+GAME_TEST(MM8ArtifactEffects, ArchangelAndFeatherEnchantProtectNativeSpeechAndInitialLandingButGateOutdoorCollision) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    for (bool fixed : {true, false}) {
+        engine->config->gameplay.FixMM8FeatherFall.setValue(fixed);
+        for (int equipment : {0, 522, 122, -522, -122, 536}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(equipment);
+            hero.inventory.clear();
+            const bool protectedItem = equipment == 522 || equipment == 122;
+            if (equipment) {
+                Item item = effect_test::nativeItem(static_cast<ItemId>(equipment < 0 ? -equipment : equipment));
+                if (equipment == 122 || equipment == -122)
+                    item.specialEnchantment = ITEM_ENCHANTMENT_OF_FEATHER_FALLING;
+                ASSERT_NO_FATAL_FAILURE(equip(game, item));
+                if (equipment < 0)
+                    hero.inventory.find(item.itemId)->SetBroken(); // Declared condition fixture after legal ordinary equip.
+            }
+            EXPECT_EQ(hero.hasPersonalFeatherFall(), protectedItem);
+            for (bool initial : {true, false}) {
+                const size_t begin = speeches.size();
+                ASSERT_NO_FATAL_FAILURE(fall(game, initial, protectedItem && (initial || fixed)));
+                bool screamed = false;
+                for (size_t i = begin; i < speeches.size(); ++i)
+                    screamed |= std::ranges::find(speeches[i], SPEECH_FALLING) != speeches[i].end();
+                EXPECT_EQ(screamed, !initial && !protectedItem);
+            }
+        }
+    }
+
+    // Actual Feather Fall scroll input proves that the personal collision option does not bypass party protection.
+    hero.inventory.clear();
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    const ItemId scroll = static_cast<ItemId>(312); // Native spell13 = Feather Fall, item spell number +299.
+    ASSERT_EQ(mm8::spellForScroll(scroll), SPELL_AIR_FEATHER_FALL);
+    const auto source = hero.inventory.tryAdd(effect_test::nativeItem(scroll));
+    ASSERT_TRUE(source);
+    const int mana = hero.mana;
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, effect_test::point(source));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, scroll);
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
+    game.tick(2); // Ordinary deferred scroll-use and spell queue, never a direct Apply or cast-message fixture.
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_FALSE(hero.inventory.find(scroll));
+    ASSERT_TRUE(pParty->FeatherFallActive());
+    EXPECT_EQ(hero.mana, mana);
+    for (bool fixed : {true, false}) {
+        engine->config->gameplay.FixMM8FeatherFall.setValue(fixed);
+        const size_t begin = speeches.size();
+        ASSERT_NO_FATAL_FAILURE(fall(game, false, true));
+        ASSERT_NO_FATAL_FAILURE(fall(game, true, true));
+        for (size_t i = begin; i < speeches.size(); ++i)
+            EXPECT_TRUE(std::ranges::find(speeches[i], SPEECH_FALLING) == speeches[i].end());
+    }
+}

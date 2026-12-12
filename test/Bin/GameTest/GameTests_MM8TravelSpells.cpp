@@ -15,6 +15,7 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/Timer.h"
@@ -26,6 +27,7 @@
 #include "Engine/Snapshots/MM8BeaconResources.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -37,6 +39,9 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr SoundId MM8_SOUND_SPELL_FAIL = static_cast<SoundId>(142);
 
@@ -901,6 +906,230 @@ GAME_TEST(MM8TravelSpellProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "quicksave0.mm8", *arrival));
     EXPECT_EQ(pParty->pCharacters[0].mana, departure->party().pCharacters[0].mana - 20);
     ASSERT_NO_FATAL_FAILURE(native_travel_test::sameMapPortal(game, nativeDaggerWound));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+    EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+namespace held_portal_test {
+static void safeSite(EngineController &game) {
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // Explicit safe casting site, not a naturally cleared map.
+    game.tick();
+    ASSERT_FALSE(pParty->GetRedOrYellowAlert());
+}
+
+static void prepare(EngineController &game, int mana) {
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_TOWN_PORTAL));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(safeSite(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue::none());
+    hero.setSpellKnown(SPELL_WATER_TOWN_PORTAL, false); // The source, not learned Water, admits this cast.
+    hero.mana = mana;
+    hero.timeToRecovery = 0_ticks;
+}
+
+static MM8ItemRecord hold(EngineController &game) {
+    MM8ItemRecord result;
+    game.runGameRoutine([&] {
+        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(342)), SPELL_WATER_TOWN_PORTAL);
+        Item scroll;
+        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(342)); // Declared native acquisition fixture.
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0x57);
+        pParty->setHoldingItem(scroll);
+        result = ore_test::nativeItem(pParty->pPickedItem);
+    });
+    return result;
+}
+
+static void attempt(EngineController &game, bool success) {
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(342));
+    auto *random = application->component<EngineRandomComponent>();
+    const auto previous = random->captureGameplayState();
+    MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    // Declared RNG acquisition fixture: queued rank 5/Master has a 50% roll. No cast result/book is forged.
+    random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, success ? 0u : 60u});
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::useHeld(game));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    if (success) {
+        ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+        EXPECT_GT(pParty->pCharacters[0].timeToRecovery, 0_ticks); // Native successful-open exit, before a town is picked.
+    } else {
+        EXPECT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    }
+}
+
+static void close(EngineController &game) {
+    game.pressGuiButton("TownPortalBook_Close");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+} // namespace held_portal_test
+
+GAME_TEST(MM8TravelSpells, HeldTownPortalPaysTwentyOnlyWhenFundedAfterCommittingSameMapHop) {
+    for (int mana : {100, 20, 19, 7, 0}) {
+        SCOPED_TRACE(mana);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(held_portal_test::prepare(game, mana));
+        pParty->_questBits.set(static_cast<QuestBit>(185)); // Declared native Dagger Wound fountain permission.
+        const auto items = ore_test::ownedItems(*pParty);
+        const auto files = native_travel_test::files();
+        (void)held_portal_test::hold(game);
+        auto sounds = tapes.sounds();
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+        EXPECT_EQ(pParty->pCharacters[0].mana, mana); // Successful opening recovers but has no destination charge.
+        ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeDaggerWound));
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(1));
+        EXPECT_EQ(pParty->pos.xy(), nativeDaggerWound.pos.toFloat().xy());
+        EXPECT_EQ(pParty->_viewYaw, nativeDaggerWound.yaw);
+        EXPECT_EQ(pParty->pCharacters[0].mana, mana >= 20 ? mana - 20 : mana);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+        EXPECT_GT(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+        if (mana < 20)
+            EXPECT_CONTAINS(sounds.flatten(), MM8_SOUND_SPELL_FAIL);
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files)); // Same-map destination never autosaves.
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+        EXPECT_EQ(pParty->pCharacters[0].mana, mana >= 20 ? mana - 20 : mana); // No later queued payment.
+    }
+}
+
+GAME_TEST(MM8TravelSpells, HeldTownPortalRefusalFailedRollAndCloseKeepTheirDistinctSourceAndRecoveryCosts) {
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::prepare(game, 100));
+    const auto items = ore_test::ownedItems(*pParty);
+    const auto files = native_travel_test::files();
+    const auto position = pParty->pos;
+    const auto scroll = held_portal_test::hold(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.health = 0;
+    hero.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime()); // Actual held-input refusal fixture.
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::useHeld(game));
+    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), scroll);
+    EXPECT_EQ(hero.mana, 100);
+    EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    hero.conditions.reset(CONDITION_UNCONSCIOUS);
+    hero.health = hero.GetMaxHealth();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, false));
+    EXPECT_CONTAINS(sounds.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(hero.mana, 100);
+    EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+    EXPECT_EQ(pParty->pos.xy(), position.xy());
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items); // Failed accepted source is consumed once, without a refund.
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+
+    (void)held_portal_test::hold(game); // A second declared source, not a refunded failed scroll.
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+    const auto quotedRecovery = hero.timeToRecovery;
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore)); // Locked marker input cannot commit or pay.
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+    EXPECT_EQ(hero.mana, 100);
+    EXPECT_EQ(hero.timeToRecovery, quotedRecovery); // Book pauses time; no fresh recovery from invalid choice.
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::close(game));
+    EXPECT_EQ(hero.mana, 100);
+    EXPECT_GT(hero.timeToRecovery, 0_ticks); // Native successful-open recovery remains after Close.
+    EXPECT_LE(hero.timeToRecovery, quotedRecovery);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(pParty->pos.xy(), position.xy());
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+}
+
+GAME_TEST(MM8HeldTownPortalProfile, DISABLED_WriteProfile) {
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::prepare(game, 100));
+    pParty->_questBits.set(static_cast<QuestBit>(180));
+    pParty->_questBits.set(static_cast<QuestBit>(185)); // Explicit fountain permissions, not campaign acquisition.
+    const auto scroll = held_portal_test::hold(game);
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const auto primary = fortune_test::saved("save000.mm8");
+    EXPECT_EQ(primary->header().mapName(), "out01.odm");
+    EXPECT_EQ(primary->party().pCharacters[0].mana, 100);
+    EXPECT_EQ(primary->party().pCharacters[0].timeToRecovery, 0_ticks);
+    EXPECT_EQ(ore_test::nativeItem(primary->party().pPickedItem), scroll);
+    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), scroll);
+}
+
+GAME_TEST(MM8HeldTownPortalProfile, DISABLED_ContinueProfile) {
+    const auto primaryFiles = native_travel_test::files(true);
+    const auto incoming = native_travel_test::files();
+    const auto primary = fortune_test::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(342));
+    ASSERT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_WATER), CombinedSkillValue::none());
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
+    const auto items = ore_test::ownedItems(*pParty);
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+    EXPECT_EQ(pParty->pCharacters[0].mana, 100);
+    const auto departurePosition = pParty->pos;
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore));
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(2));
+    EXPECT_EQ(pParty->pCharacters[0].mana, 80);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    const auto departure = fortune_test::saved("autosave.mm8");
+    EXPECT_EQ(departure->header().mapName(), "out01.odm");
+    EXPECT_EQ(departure->party().pos.xy(), departurePosition.xy());
+    EXPECT_EQ(departure->party().pCharacters[0].mana, 100); // Save precedes the native destination payment.
+    EXPECT_GT(departure->party().pCharacters[0].timeToRecovery, 0_ticks); // Successful opening already recovered.
+    EXPECT_EQ(departure->party().pPickedItem.itemId, ITEM_NULL); // Queued scroll had already been consumed.
+    EXPECT_EQ(ore_test::ownedItems(departure->party()), items);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    ASSERT_NO_FATAL_FAILURE(fortune_test::quicksave(game));
+    const auto arrival = fortune_test::saved("quicksave0.mm8");
+    EXPECT_EQ(arrival->header().mapName(), "out02.odm");
+    EXPECT_EQ(arrival->party().pCharacters[0].mana, 80);
+    EXPECT_EQ(arrival->party().pPickedItem.itemId, ITEM_NULL);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(primaryFiles));
+    const auto &oldAutosave = incoming.at("saves/autosave.mm8");
+    if (oldAutosave) {
+        ASSERT_TRUE(ufs->exists("saves/autosave.mm8.bak"));
+        EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), *oldAutosave);
+    }
+}
+
+GAME_TEST(MM8HeldTownPortalProfile, DISABLED_VerifyRetainedProfile) {
+    const auto files = native_travel_test::files();
+    const auto primary = fortune_test::saved("save000.mm8");
+    const auto departure = fortune_test::saved("autosave.mm8");
+    const auto arrival = fortune_test::saved("quicksave0.mm8");
+    ASSERT_EQ(primary->header().mapName(), "out01.odm");
+    ASSERT_EQ(departure->header().mapName(), "out01.odm");
+    ASSERT_EQ(arrival->header().mapName(), "out02.odm");
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
+    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(342));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "autosave.mm8", *departure));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(pParty->pCharacters[0].mana, 100);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    EXPECT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(1)); // Loading departure does not replay the pending hop.
+    EXPECT_EQ(pParty->pCharacters[0].mana, 100); // Or retry its destination payment.
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "quicksave0.mm8", *arrival));
+    EXPECT_EQ(pParty->pCharacters[0].mana, 80);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
+    pParty->pCharacters[0].mana = 7; // Separate declared insufficient-SP source after the fresh arrival load.
+    const auto items = ore_test::ownedItems(*pParty);
+    (void)held_portal_test::hold(game);
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::attempt(game, true));
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore)); // Same-map hop still commits with insufficient SP.
+    EXPECT_EQ(pParty->pCharacters[0].mana, 7);
+    EXPECT_EQ(pParty->pos.xy(), nativeRavenshore.pos.toFloat().xy());
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    EXPECT_EQ(pParty->pCharacters[0].mana, 7);
     ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }

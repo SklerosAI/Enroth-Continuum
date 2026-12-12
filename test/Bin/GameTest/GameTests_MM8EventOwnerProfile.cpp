@@ -60,6 +60,13 @@ GAME_TEST(MM8EventOwnerProfile, DISABLED_ContinueProfile) {
     owner::expectBonusWords(pParty->pCharacters[0]);
     owner::expectRecipient(*pParty, 4);
     engine->config->debug.NoActors.setValue(true);
+    // Restore the declared no-selection input predicate. Native load may select the first CanAct body; this
+    // transient choice is not the persisted receipt being tested. No stats, bonuses or conditions are changed.
+    game.runGameRoutine([] {
+        for (const Character &member : pParty->pCharacters)
+            ASSERT_GT(member.timeToRecovery, 0_ticks);
+        pParty->setActiveCharacterIndex(-1);
+    });
     ASSERT_NO_FATAL_FAILURE(owner::recipientInput(game)); // A fresh interpreter must stop on the original fifth body's receipt.
     owner::expectRecipient(*pParty, 4);
     engine->config->gameplay.FixMM8TemporaryResistance.setValue(false);

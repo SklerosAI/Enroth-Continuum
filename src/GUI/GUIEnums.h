@@ -231,6 +231,8 @@ enum UIMessageType : uint32_t {
     UIMSG_MM8DismissCharacter = 2007,
     UIMSG_MM8CreationVoiceDefault = 2008,
     UIMSG_MM8InspectControl = 2009,
+    UIMSG_MM8MapNoteEdit = 2010,
+    UIMSG_MM8MapNoteControl = 2011,
 
     UIMSG_Invalid = 0xffffffff
 };

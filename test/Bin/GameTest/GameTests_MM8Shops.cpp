@@ -953,10 +953,12 @@ GAME_TEST(MM8Shops, IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConscious
             const int gold = pParty->GetGold();
             const auto count = body.inventory.size();
             Item expected = *entry;
-            if (c.conscious || !c.fixed) {
+            if (c.conscious || (shop && !c.fixed)) {
                 expected.SetIdentified();
                 expected.SetRepaired();
             }
+            auto messages = tapes.messageBoxes();
+            test.startTaping();
             const Pointi point = itemPixel(entry);
             game.moveMouse(point);
             game.tick();
@@ -964,13 +966,22 @@ GAME_TEST(MM8Shops, IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConscious
             game.tick(2);
             ASSERT_EQ(pParty->activeCharacterIndex(), 4); // Inspect the incapacitated retained owner, never an automatic substitute.
             const auto &context = engine->_mm8SessionResources->view().inventory;
-            EXPECT_TRUE(std::ranges::equal(captureMM8WorldItem(*entry, context).bytes(), captureMM8WorldItem(expected, context).bytes()));
+            const auto actual = captureMM8WorldItem(*entry, context);
+            const auto wanted = captureMM8WorldItem(expected, context);
+            for (size_t byte = 0; byte < actual.bytes().size(); ++byte)
+                EXPECT_EQ(actual.bytes()[byte], wanted.bytes()[byte]) << byte;
+            if (!shop && !c.conscious) {
+                // Inventory's earlier native refusal is independent of the personal shop-popup correction.
+                EXPECT_CONTAINS(messages.flatten(), localization->format(LSTR_S_IS_IN_NO_CONDITION_TO_S,
+                    body.name, localization->str(LSTR_IDENTIFY_ITEMS)));
+            }
             EXPECT_EQ(body.inventory.size(), count);
             EXPECT_EQ(pParty->GetGold(), gold); // Skill inspection never buys a paid shop service.
             EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
             game.releaseButton(BUTTON_RIGHT, point);
             game.tick();
             EXPECT_EQ(body.conditions.has(CONDITION_UNCONSCIOUS), !c.conscious);
+            test.stopTaping();
         }
     }
 }

@@ -1055,6 +1055,7 @@ See also: [Architecture](mm8-architecture.md), [Implementation plan](mm8-impleme
 
 MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
 cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
-MM7 is unchanged. This applies to the same info-box consumer in inventory and shop screens. Paid shop services
-retain their own admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
+MM7 is unchanged. Inventory has an earlier native incapacitated-owner refusal that remains active with the flag
+off. Direct shop info boxes retain the native-off personal-skill comparison. Paid shop services retain their own
+admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
 MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.

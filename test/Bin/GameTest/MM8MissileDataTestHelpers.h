@@ -35,6 +35,9 @@ inline constexpr Vec3f doorwayTarget = {504, -1504, 1};
 
 // Explicit startup-resource comparison fixture. Uses the production loader, never a replacement event provider.
 inline void policies(bool radius, bool trash) {
+    // Native persistence requires the complete original actor material; isolate combat by state after loading it.
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(true); // Actual arrow receiving explicitly enables damage at its boundary.
     engine->config->gameplay.FixMM8JuggernautRadius.setValue(radius);
     engine->config->gameplay.FixMM8TrashPerception.setValue(trash);
     engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),

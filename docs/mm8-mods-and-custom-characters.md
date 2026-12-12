@@ -558,8 +558,9 @@ Arbitrary SetClass operations acquire no new permission. Disabled or missing for
 The generic recruit manifest may select either registered form, with the normal Inn identity/availability contract.
 No hard-coded story candidate, new native ID, guessed quest condition or automatic starter loadout is introduced.
 
-Atlas stores the MM8 preference independently and clears it from sibling-title environments. This source package
-awaits the second ten-outcome build, ordinary input and fresh-process acceptance. Installed delivery remains open.
+Atlas stores the MM8 preference independently and clears it from sibling-title environments. Ordinary input and
+fresh-process controls exercise the named source package. Story-specific Inn placement, natural campaign
+acquisition and installed delivery remain separate. Executed boundaries live on the [status page](mm8-status.md).
 
 ### MM8 vendor-on-entry refresh
 
@@ -644,8 +645,8 @@ An exactly identical native payload at the same record index has no separate lif
 
 Enchantments and bounty rerolls are already applied to their native item or board. Keep and Escape retain that
 result and do not refund the original spell cost. They do not create paid-ore-style pending receipts. The isolated
-enchantment and bounty profile controls use those existing owners and await central guarded execution. Their
-declared skill/item/combat/RNG fixtures are not trainer, loot or naturally acquired campaign evidence.
+enchantment and bounty profile controls use those existing owners. Their declared skill/item/combat/RNG fixtures
+are not trainer, loot or naturally acquired campaign evidence. Executed boundaries live on the [status page](mm8-status.md).
 
 Ore's typed native item pool is 1–499 and does not enter the ANY-only artifact trial. Its first preview has no
 artifact-ledger exclusion, while normal held-item delivery checks still apply. The provider/tier matrix takes the
@@ -657,7 +658,8 @@ including original new-game reservations, rather than a separate ledger of items
 The artifact producer controls use native RNG inputs, physical corpse interaction and actual generated receipts.
 The four-process artifact profile preserves two coincident pending previews, first claim, a fresh-process duplicate
 refusal and a legal reroll excluding the reserved artifact. Acquisition/encounter/RNG setup is declared fixture
-state. Central execution remains pending. These controls introduce no collected/storage owner or save schema.
+state. These controls introduce no collected/storage owner or save schema of their own. Executed results live on
+the [status page](mm8-status.md).
 
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.

@@ -51,7 +51,7 @@ lanes. Preserve their source and private files until verified integration, then 
 ## New 100-outcome task
 
 The new task starts at source `a913ba9e7`. Its first ten bounded outcomes are accepted at `9d0e2e285`, bringing
-the new-task count to **10 of 100**. They cover native artifact generation/collection separation, physical-owner
+the first batch to ten accepted outcomes. They cover native artifact generation/collection separation, physical-owner
 initialization, once-only random-offer acceptance, compatible option toggling and an explicit durable item stash.
 Ordinary storage input preserves raw items through full/held/stale/refused transfers, map travel and timed refill.
 Six storage file phases include saving while disabled and fresh re-enabled withdrawal/deposit. Combined Fortune
@@ -60,8 +60,19 @@ previews retain once-only claims and collection history. Hidden storage/editor f
 Encounter, supplied shop/chest contents, raw padding, loss and refill eligibility are declared fixtures. These
 contracts establish their named transactions. REWARD-04 remains open for broader reward-source and natural
 acquisition coverage. The other nine first-batch requirement rows close at this scope. No installed app or owner
-save is changed. The prepared Dragoon/bounty batch remains unaccepted until integration and its affected checks.
-The next minimum check boundary is outcome20. Full regression remains deferred until outcome100.
+save is changed.
+
+The second batch is accepted at `da555faa8`, bringing the new-task count to **20 of 100**. Nine bounded Dragoon
+contracts cover copied two-tier rules, startup identity, ordinary creation and generic Inn recruits, native Knight
+promotion, paid skills/books/mastery, combat/travel and required-provider file continuation. The tenth fences bounty
+rerolls to the full quoted board and current session before RNG. Focused controls, all five Dragoon file phases,
+launcher checks and reviewed creation/equipment frames pass. The hidden creation capture uses the creation draw
+loop rather than uninitialized gameplay HUD textures.
+
+Declared progression, quest-item/quest-bit, encounter and generic recruit fixtures do not establish natural campaign
+acquisition. DRAGOON-03 retains the unassigned story-candidate/availability policy. Generic manifest-driven Inn
+availability and ordinary starting-class input are accepted. The next minimum check boundary is outcome30.
+Full regression remains deferred until outcome100.
 
 ## Local 0.2 release wrap
 
@@ -96,7 +107,7 @@ The historical December 4 input-journey checkpoint records 55 of 444 active deli
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.
 These checkpoint counts are retained as historical accounting, not recalculated by this documentation cleanup.
 
-The fixed implementation inventory has 33 implemented baselines, 23 partial systems and two absent MM8
+The fixed implementation inventory has 33 implemented baselines, 24 partial systems and one absent MM8
 features. Enhanced Minotaur is partial because built-in forms and creation code exist but remain unaccepted. **I** means the named production baseline exists, **P** means substantial code has held or
 missing scope, and **A** means no delivered MM8 implementation for that feature. They do not certify every native
 branch, complete campaign, original import or installed acceptance. The former equal-weight breadth estimate
@@ -157,7 +168,7 @@ is not an estimate of remaining effort or time. Count integrated providers once 
 | SYS-49 | [MM8 deterministic trace/replay admission](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) | A |
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
 | SYS-51 | [Enhanced Minotaur requested package](mm8-mods-and-custom-characters.md), built-in creation/forms pending validation | P |
-| SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-52 | [MM8 Dragoon requested package](../src/Engine/MM8/MM8Dragoon.h), bounded source and file contracts | P |
 | SYS-53 | [Fortune providers](../src/GUI/UI/MM8FortunesTurn.cpp), saved native receipts. Input, hidden UI and fresh-process rewards pass. Installed/combined-mod gates remain | P |
 | SYS-54 | [MM8 All Artifacts/Storage package](mm8-mods-and-custom-characters.md#storage-and-other-port-specific-boundaries), integrated source awaiting validation | P |
 | SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | I |
@@ -272,8 +283,9 @@ Full per-item fitting, all provider combinations, existing-character model chang
 
 Enhanced Minotaur creation, retained native-family adoption, scoped promotions and equipment controls pass.
 Ordinary guild/mastery purchases and both-path file continuation retain their source identities and disabled-provider
-refusal. Complete package/campaign combinations remain open. Dragoon has an isolated authored candidate awaiting
-integration and validation. Follow the [mod specification](mm8-mods-and-custom-characters.md) for title-owned rules.
+refusal. Complete package/campaign combinations remain open. Dragoon has accepted two-tier source, ordinary creation,
+generic Inn, service/promotion/combat/travel and fresh-file contracts. Its authored story-candidate policy remains
+open. Follow the [mod specification](mm8-mods-and-custom-characters.md) for title-owned rules.
 
 ## Relocated Knight promotion packs
 

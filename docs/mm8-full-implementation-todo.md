@@ -6,7 +6,8 @@ mods, future custom characters and Apple Silicon delivery.
 ## Scope and checkpoint
 
 Dated checkpoint paragraphs below are historical. Current installed scope belongs to [MM8 status](mm8-status.md).
-The 2026-12-07 plan revision retains all requirement IDs and checkboxes and authorizes no execution.
+The 2026-12-07 planning revision authorizes no execution. The December 12 owner-directed development rounds
+supersede that pause and close only requirements with their named evidence, without changing fixed IDs.
 
 Historical accounting checkpoint: December 4, 2026. Current scope and restart gates live on the MM8 status page. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
@@ -1059,18 +1060,18 @@ Source and existing controls: [required progression](mm8-mods-and-custom-charact
 
 ## 21. Dragoon
 
-- [ ] **DRAGOON-01** Define and audit MM8-specific base/promoted progression, growth, mastery and equipment rules.
-- [ ] **DRAGOON-02** Use the generic class/recruit registration contract and reserve no guessed native class or roster
+- [x] **DRAGOON-01** Define and audit MM8-specific base/promoted progression, growth, mastery and equipment rules.
+- [x] **DRAGOON-02** Use the generic class/recruit registration contract and reserve no guessed native class or roster
   number.
 - [ ] **DRAGOON-03** Implement creation/starting-class policy and the intended Inn candidate/availability conditions.
-- [ ] **DRAGOON-04** Implement the audited native promotion adapter and its prerequisites, rewards and repeat
+- [x] **DRAGOON-04** Implement the audited native promotion adapter and its prerequisites, rewards and repeat
   refusals.
-- [ ] **DRAGOON-05** Keep MM8's two-tier model independent of MM7's class forms and native IDs.
-- [ ] **DRAGOON-06** Connect skill purchases, trainers, books, casting, tooltips and character screens to the class
+- [x] **DRAGOON-05** Keep MM8's two-tier model independent of MM7's class forms and native IDs.
+- [x] **DRAGOON-06** Connect skill purchases, trainers, books, casting, tooltips and character screens to the class
   definition.
-- [ ] **DRAGOON-07** Persist class/definition identity, progression, equipment, resources and required capabilities.
-- [ ] **DRAGOON-08** Verify missing/disabled definitions refuse before publication and preserve the source save.
-- [ ] **DRAGOON-09** Exercise ordinary creation/recruitment, training, promotion, combat, travel and fresh-process
+- [x] **DRAGOON-07** Persist class/definition identity, progression, equipment, resources and required capabilities.
+- [x] **DRAGOON-08** Verify missing/disabled definitions refuse before publication and preserve the source save.
+- [x] **DRAGOON-09** Exercise ordinary creation/recruitment, training, promotion, combat, travel and fresh-process
   continuation.
 
 Source and existing controls: [MM8 mod requirements](mm8-mods-and-custom-characters.md), [class/recruit
@@ -1083,7 +1084,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 - [ ] **FORTUNE-03** Preserve random chest-slot provenance, fixed items, flags, traps and eligibility.
 - [ ] **FORTUNE-04** Implement monster gold/drop/item rerolls and once-only corpse/source retirement.
 - [ ] **FORTUNE-05** Implement clicked random-event item rerolls without replaying unrelated event effects.
-- [ ] **FORTUNE-06** Implement MM8 bounty rerolls using eligible pools and current completion/period state.
+- [x] **FORTUNE-06** Implement MM8 bounty rerolls using eligible pools and current completion/period state.
 - [ ] **FORTUNE-07** Implement actual MM8 reward trades/services or record evidence-backed absence for each inherited
   source family.
 - [ ] **FORTUNE-08** Implement successful eligible random weapon-enchantment rerolls with one original mana/recovery

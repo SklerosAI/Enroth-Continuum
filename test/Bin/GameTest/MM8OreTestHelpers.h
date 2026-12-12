@@ -128,17 +128,16 @@ inline void stashHeld(EngineController &game, PlatformKey key = PlatformKey::KEY
     game.goToGame();
 }
 
-inline void rerollClaimable(EngineController &game) {
-    for (int attempt = 0; attempt < 64; ++attempt) {
-        ASSERT_NE(popup(), nullptr);
-        const auto &offer = pParty->mm8Fortune.offers.at(popup()->mm8ReceiptKey());
-        const auto id = offer.currentOffer.rawDword(MM8ItemDword::NUMBER);
-        if (id < 500 || id > 542 || !pParty->mm8GeneratedArtifacts[id - 500])
-            return;
-        game.pressGuiButton("MonsterLoot_Reroll");
-        game.tick();
-    }
-    FAIL() << "Native ore previews did not produce a claimable result";
+inline void expectTypedOffer(const std::array<bool, 43> &generatedBefore) {
+    ASSERT_NE(popup(), nullptr);
+    const auto &offer = pParty->mm8Fortune.offers.at(popup()->mm8ReceiptKey());
+    ASSERT_EQ(offer.kind, mm8::FortuneSource::PaidService);
+    ASSERT_GE(offer.itemType, 20);
+    ASSERT_LE(offer.itemType, 22);
+    const auto id = offer.currentOffer.rawDword(MM8ItemDword::NUMBER);
+    EXPECT_GE(id, 1u);
+    EXPECT_LE(id, 499u); // Native typed ore never enters the ANY-only artifact branch.
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, generatedBefore);
 }
 
 } // namespace ore_test

@@ -12,6 +12,7 @@
 #include "MM8BountyTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
@@ -43,6 +44,8 @@
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
 namespace {
@@ -825,6 +828,7 @@ GAME_TEST(MM8FortunesTurn, NativeOreSmithTopicsReachAllSixProvidersAndEveryNativ
     for (const auto &provider : ore_test::providers) {
         ASSERT_NO_FATAL_FAILURE(ore_test::enter(game, provider));
         const auto originalItems = ore_test::ownedItems(*pParty);
+        const auto originalArtifacts = pParty->mm8GeneratedArtifacts;
         const auto gold = pParty->uNumGold;
         const auto noOreRandom = application->component<EngineRandomComponent>()->captureGameplayState();
         ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
@@ -848,13 +852,14 @@ GAME_TEST(MM8FortunesTurn, NativeOreSmithTopicsReachAllSixProvidersAndEveryNativ
             EXPECT_EQ(pParty->uNumGold, gold);
             if (provider.npc == 411 && level == 4)
                 ASSERT_NO_FATAL_FAILURE(captureNativeFortunePopup(game, "MM8_FORTUNE_ORE_CAPTURE_PATH"));
-            ASSERT_NO_FATAL_FAILURE(ore_test::rerollClaimable(game));
+            ASSERT_NO_FATAL_FAILURE(ore_test::expectTypedOffer(originalArtifacts));
             const auto accepted = pParty->mm8Fortune.offers.at(pending.first);
             game.pressGuiButton("MonsterLoot_Take");
             game.tick();
             EXPECT_FALSE(monsterLootPopupOpen());
             EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), accepted.currentOffer);
             EXPECT_TRUE(pParty->mm8Fortune.offers.at(pending.first).consumed);
+            EXPECT_EQ(pParty->mm8GeneratedArtifacts, originalArtifacts);
             EXPECT_EQ(pParty->uNumGold, gold);
             // Independent regular matrix trials discard only their already-asserted fixture reward.
             // Durable continuation below never deletes an accepted item to manufacture space.
@@ -869,6 +874,7 @@ GAME_TEST(MM8FortunesTurn, NativeOreTopicsUseHeldPriorityAndNativeInventoryOreOr
     ASSERT_NO_FATAL_FAILURE(ore_test::prepareStorage(game));
     ASSERT_NO_FATAL_FAILURE(ore_test::enter(game));
     const auto gold = pParty->uNumGold;
+    const auto artifacts = pParty->mm8GeneratedArtifacts;
     ASSERT_NO_FATAL_FAILURE(ore_test::supplyBagOre(game, 1, 691));
     const auto heldPriorityBag = ore_test::ownedItems(*pParty);
     ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, 691));
@@ -876,7 +882,12 @@ GAME_TEST(MM8FortunesTurn, NativeOreTopicsUseHeldPriorityAndNativeInventoryOreOr
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     EXPECT_EQ(ore_test::ownedItems(*pParty), heldPriorityBag);
     EXPECT_EQ(ore_test::countItem(*pParty, static_cast<ItemId>(691)), 1);
-    ASSERT_NO_FATAL_FAILURE(ore_test::rerollClaimable(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::expectTypedOffer(artifacts));
+    const auto beforeReroll = application->component<EngineRandomComponent>()->captureGameplayState();
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_NE(application->component<EngineRandomComponent>()->captureGameplayState(), beforeReroll);
+    ASSERT_NO_FATAL_FAILURE(ore_test::expectTypedOffer(artifacts));
     const auto first = ore_test::pendingPaid();
     game.pressGuiButton("MonsterLoot_Take");
     game.tick();
@@ -895,7 +906,7 @@ GAME_TEST(MM8FortunesTurn, NativeOreTopicsUseHeldPriorityAndNativeInventoryOreOr
     EXPECT_NE(second.first, first.first);
     EXPECT_EQ(second.second.transaction, first.second.transaction + 1);
     EXPECT_EQ(ore_test::countItem(*pParty, static_cast<ItemId>(691)), 0);
-    ASSERT_NO_FATAL_FAILURE(ore_test::rerollClaimable(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::expectTypedOffer(artifacts));
     game.pressGuiButton("MonsterLoot_Take");
     game.tick();
     game.runGameRoutine([] { (void)pParty->takeHoldingItem(); });
@@ -924,7 +935,7 @@ GAME_TEST(MM8FortunesTurn, NativeOreTopicsUseHeldPriorityAndNativeInventoryOreOr
     EXPECT_EQ(ore_test::pendingPaid(), pending);
     EXPECT_EQ(ore_test::ownedItems(*pParty), afterPayment);
     EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
-    ASSERT_NO_FATAL_FAILURE(ore_test::rerollClaimable(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::expectTypedOffer(artifacts));
     const auto accepted = ore_test::pendingPaid();
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
@@ -995,4 +1006,50 @@ GAME_TEST(MM8FortunesTurn, EnchantRerollRetainsNativeOwnerAndRefusesStaleSameIdR
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     EXPECT_FALSE(monsterLootPopupOpen());
+}
+
+
+GAME_TEST(MM8FortunesTurn, NativeAnyArtifactPreviewDefersReservationUntilItsFirstTake) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const auto actors = artifact_test::prepareCorpses(game);
+    const auto ledger = pParty->mm8GeneratedArtifacts;
+    const int artifact = artifact_test::expectedArtifact(ledger);
+    MM8ItemRecord nativeRecord;
+    game.runGameRoutine([&] {
+        auto *random = application->component<EngineRandomComponent>();
+        const auto original = random->captureGameplayState();
+        MM_AT_SCOPE_EXIT(random->setType(original.type); random->restoreGameplayState(original));
+        ScopedRollback restoreLedger(&pParty->mm8GeneratedArtifacts, ledger);
+        random->setType(RANDOM_ENGINE_SEQUENTIAL);
+        random->restoreGameplayState(artifact_test::artifactInput());
+        EXPECT_EQ(grng->random(100), 0); // Independent native corpse-drop prefix before the ANY factory.
+        Item native;
+        pItemTable->generateItem(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &native);
+        EXPECT_EQ(native.itemId, static_cast<ItemId>(artifact));
+        nativeRecord = captureMM8ItemFields(native, mm8::liveItemDefinition(native.itemId));
+        auto expectedLedger = ledger;
+        expectedLedger[artifact - 500] = true;
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, expectedLedger); // The ordinary producer reserves immediately.
+        EXPECT_EQ(random->captureGameplayState(), artifact_test::artifactEndpoint());
+    });
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+    const auto source = artifact_test::preview(game, actors[0]);
+    EXPECT_EQ(source.second.currentOffer, nativeRecord);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger); // The preview wrapper rolls back the native reservation.
+    const auto gold = pParty->uNumGold;
+    const auto items = ore_test::ownedItems(*pParty);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MONSTER_LOOT_Take, 0, 0);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    auto expectedLedger = ledger;
+    expectedLedger[artifact - 500] = true;
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, expectedLedger);
+    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), nativeRecord);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(pParty->uNumGold, gold);
+    EXPECT_EQ(pActors[actors[0]].aiState, Removed);
+    EXPECT_FALSE(pParty->mm8Fortune.offers.contains(source.first));
+    gameTimer->setPaused(false);
 }

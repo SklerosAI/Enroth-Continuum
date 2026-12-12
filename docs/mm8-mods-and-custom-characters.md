@@ -603,6 +603,18 @@ result and do not refund the original spell cost. They do not create paid-ore-st
 enchantment and bounty profile controls use those existing owners and await central guarded execution. Their
 declared skill/item/combat/RNG fixtures are not trainer, loot or naturally acquired campaign evidence.
 
+Ore's typed native item pool is 1–499 and does not enter the ANY-only artifact trial. Its first preview has no
+artifact-ledger exclusion, while normal held-item delivery checks still apply. The provider/tier matrix takes the
+first preview directly. Initial and rerolled previews preserve the native generated ledger.
+An ANY producer's artifact preview invokes the native factory and rolls its temporary reservation back before
+publishing the offer. Take reserves that native artifact once. The bit represents generated or reserved state,
+including original new-game reservations, rather than a separate ledger of items collected by the player.
+
+The artifact producer controls use native RNG inputs, physical corpse interaction and actual generated receipts.
+The four-process artifact profile preserves two coincident pending previews, first claim, a fresh-process duplicate
+refusal and a legal reroll excluding the reserved artifact. Acquisition/encounter/RNG setup is declared fixture
+state. Central execution remains pending. These controls introduce no collected/storage owner or save schema.
+
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.
 MM7-specific diagnostic setup, such as its one-time dragon corpse, is not a portable MM8 world event.

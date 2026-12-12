@@ -78,6 +78,17 @@ inline Pointi cell(InventoryConstEntry entry) {
     return characterInventoryGridOrigin(GameTitle::MM8) + entry.geometry().topLeft() * 32 + Pointi(16, 16);
 }
 inline void waitRecovery(EngineController &game) {
+    // Potion and spell auras finish in the inventory draw loop before another ordinary action can open.
+    if (ItemEnchantmentTimer > 0_ticks) {
+        if (current_screen_type != SCREEN_CHARACTERS || current_character_screen_window != WINDOW_CHARACTER_INVENTORY) {
+            game.goToGame();
+            if (ItemEnchantmentTimer > 0_ticks)
+                game.goToInventory(*pParty->pCharacters.activeIndexForRoster(0));
+        }
+        for (int frame = 0; frame < 600 && ItemEnchantmentTimer > 0_ticks; ++frame)
+            game.tick();
+        ASSERT_EQ(ItemEnchantmentTimer, 0_ticks);
+    }
     game.goToGame();
     auto &hero = pParty->pCharacters.rosterAt(0);
     for (int frame = 0; frame < 1600 && hero.timeToRecovery > 0_ticks; ++frame)
@@ -201,6 +212,7 @@ inline void castRecharge(EngineController &game, uint8_t tag, bool success) {
     const int mana = hero.mana;
     const int gold = pParty->GetGold();
     game.castSpell(*pParty->pCharacters.activeIndexForRoster(0), SPELL_WATER_RECHARGE_ITEM); // Actual book/tab/select/confirm.
+    game.tick(); // Confirmation queues the inventory targeting window for the next frame.
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     EXPECT_EQ(hero.mana, mana); // Selecting an inventory target, not opening the book, pays for the cast.
     game.pressAndReleaseButton(BUTTON_LEFT, cell(tagged(0, tag)));

@@ -164,7 +164,7 @@ void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
 void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) {
     requireForkTitle(title);
     const auto bytes = source.str();
-    if (bytes.size() < forkHeaderBytes || bytes.size() > maximumForkBytes || bytes.substr(0, 4) != "EC8F")
+    if (bytes.size() < 12 || bytes.substr(0, 4) != "EC8F")
         throw Exception("Invalid MM8 fork state envelope");
     size_t offset = 4;
     const auto forkVersion = takeForkWord(bytes, &offset);
@@ -172,6 +172,8 @@ void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) 
         throw mm8::SessionCompatibilityError("MM8 fork state needs a different capability reader");
     if (takeForkWord(bytes, &offset) != 8)
         throw Exception("Wrong MM8 fork state title");
+    if (bytes.size() < forkHeaderBytes || bytes.size() > maximumForkBytes)
+        throw Exception("Invalid MM8 fork state envelope length");
     const uint32_t flags = takeForkWord(bytes, &offset);
     const uint32_t count = takeForkWord(bytes, &offset);
     if ((flags & ~7u) || count > (bytes.size() - offset) / 12)

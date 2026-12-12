@@ -688,7 +688,7 @@ UNIT_TEST(MM8ExtendedSession, MissingClassOrFutureRequiredCapabilitiesNeverSubst
         } else {
             std::string schema(future.read(MM8_SESSION_SCHEMA_ENTRY).str());
             if (futureLayout == 0) {
-                schema[12] |= 64;
+                schema[13] |= 1; // Collection/storage now own bits6/7. Bit8 still requires a future reader.
             } else {
                 schema[4] = 2;
                 schema.resize(futureLayout == 2 ? 12 : 4096, 'x');

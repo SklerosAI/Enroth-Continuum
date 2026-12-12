@@ -1,10 +1,8 @@
 #include "MM8Storage.h"
 
-#include <algorithm>
 #include <limits>
 #include <utility>
 #include <type_traits>
-#include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
@@ -92,7 +90,7 @@ bool withdrawStorageItem(Party *party, size_t index, uint64_t session, uint64_t 
     const auto &record = party->mm8Storage[index];
     applyMM8ItemFields(record, liveItemDefinition(static_cast<ItemId>(record.rawDword(MM8ItemDword::NUMBER))), &item);
     auto inventory = party->activeCharacter().inventory;
-    if (!inventory.add(item))
+    if (!inventory.tryAdd(item))
         return false;
     auto next = party->mm8Storage;
     next.erase(next.begin() + index);

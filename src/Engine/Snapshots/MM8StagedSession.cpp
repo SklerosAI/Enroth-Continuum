@@ -1,6 +1,5 @@
 #include "MM8StagedSession.h"
 
-#include "Engine/Snapshots/MM8ItemSnapshot.h"
 
 #include <algorithm>
 #include <memory>
@@ -12,6 +11,7 @@
 #include <vector>
 
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"

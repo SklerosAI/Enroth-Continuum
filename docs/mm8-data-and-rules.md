@@ -915,6 +915,21 @@ much of that work has no MM8 counterpart. Where MM6 paid for a choice MM8 can av
 Worth copying unchanged: the `MM6` suite prefix and runner filter, input-driven game tests, rules read from the
 player's own executable, and `gameplay.fix_*` flags for patch fixes.
 
+MM8's default-on `gameplay.fix_mm8_inactive_players_acting` permits a recovering character who can act to be
+selected and inspected. Ordinary Attack dispatch selects an available party member when the inspected member
+is recovering. It still refuses when everyone is recovering. Incapacitated portrait selection retains its existing
+behavior. The five-position input fixture declares its retained roster, recovery and equipment prerequisites.
+
+Default-on `gameplay.fix_mm8_town_portal_autosave` independently gives a cross-map Town Portal departure save
+zero character recovery while preserving live timing. The existing default-on dialog recovery policy already
+reaches that save with zero recovery. The separate snapshot option also covers native opening recovery without
+altering spell-point payment, held-source consumption, turn state or same-map save conservation.
+
+Default-on `gameplay.fix_mm8_additional_monster_projectiles` permits monster Fire Spike, Deadly Swarm and Flying
+Fist projectiles. Their native-off dispatch returns without a projectile or sound, as the original bare-return
+branch does. Caller-owned casting windup and recovery remain. The actual AI fixture supplies these spell slots
+explicitly. It does not claim an original naturally occurring caster or heard audio acceptance.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

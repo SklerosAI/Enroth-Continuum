@@ -13,6 +13,7 @@ GAME_TEST(MM8StorageProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::mods::storageEnabled(GameTitle::MM8));
     ASSERT_TRUE(mm8::mods::monsterLootRerollEnabled(GameTitle::MM8));
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    const auto originalRandom = application->component<EngineRandomComponent>()->captureGameplayState();
     const auto actors = artifact_test::prepareCorpses(game);
     mm8::initializeArtifactCollection(pParty);
     const auto initial = pParty->mm8ArtifactCollection;
@@ -63,6 +64,13 @@ GAME_TEST(MM8StorageProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(storage_profile::depositHeld(game));
     ASSERT_NO_FATAL_FAILURE(storage_profile::expectState(*pParty));
     gameTimer->setPaused(false);
+    // Controlled native artifact rolls use the sequential fixture. Restore the original gameplay engine before
+    // the ordinary file boundary, so a fresh default process retains the same selected-engine admission policy.
+    game.runGameRoutine([&] {
+        auto *random = application->component<EngineRandomComponent>();
+        random->setType(originalRandom.type);
+        random->restoreGameplayState(originalRandom);
+    });
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true)); // Ordinary Save menu establishes the incoming primary.
     const auto saved = storage_profile::saved("save000.mm8");
     EXPECT_EQ(saved->party().mm8Storage, pParty->mm8Storage);

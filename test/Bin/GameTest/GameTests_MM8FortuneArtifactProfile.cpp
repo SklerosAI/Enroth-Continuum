@@ -11,6 +11,7 @@ GAME_TEST(MM8FortuneArtifactProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(mm8::mods::monsterLootRerollEnabled(GameTitle::MM8));
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    const auto originalRandom = application->component<EngineRandomComponent>()->captureGameplayState();
     const auto actors = artifact_test::prepareCorpses(game);
     const auto ledger = pParty->mm8GeneratedArtifacts;
     const auto items = ore_test::ownedItems(*pParty);
@@ -22,6 +23,13 @@ GAME_TEST(MM8FortuneArtifactProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
     EXPECT_EQ(ore_test::ownedItems(*pParty), items);
     ASSERT_NO_FATAL_FAILURE(artifact_test::closePreview(game));
+    // Controlled native artifact rolls use the sequential fixture. Restore the original gameplay engine before
+    // the ordinary file boundary, so a fresh default process retains the same selected-engine admission policy.
+    game.runGameRoutine([&] {
+        auto *random = application->component<EngineRandomComponent>();
+        random->setType(originalRandom.type);
+        random->restoreGameplayState(originalRandom);
+    });
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     const auto primary = fortune_test::saved("save000.mm8");
     const auto sources = artifact_test::sources(primary->party());

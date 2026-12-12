@@ -306,6 +306,9 @@ inline void cast(EngineController &game, SpellId spell) {
     int target = -1;
     if (spell == SPELL_LIGHT_LIGHT_BOLT || spell == SPELL_DARK_TOXIC_CLOUD) {
         // Declared target placement. Spell acquisition and the native actor-target prompt remain ordinary input.
+        game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(5688, 9168, 736), 180);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
         const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         Actor *dummy = game.spawnMonster(pParty->pos + forward * 384, static_cast<MonsterId>(4), SPAWN_DUMMY);
         ASSERT_NE(dummy, nullptr);

@@ -124,7 +124,7 @@ class Feedback : public EngineCallObserver {
 };
 } // namespace
 
-GAME_TEST(MM8DarkElfPromotions, OriginalRescueRequiresItsItemAndInitialRewardKeepsTheStreetOwnerForOneThroughFive) {
+GAME_TEST(MM8DarkElfPromotions, SelectedRescueRequiresItsItemAndInitialRewardKeepsTheStreetOwnerForOneThroughFive) {
     for (bool registered : {false, true}) {
         for (size_t members = 1; members <= 5; ++members) {
             SCOPED_TRACE(fmt::format("registered={} members={}", registered, members));

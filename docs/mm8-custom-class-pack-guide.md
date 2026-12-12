@@ -264,6 +264,26 @@ references reuse existing MM8 assets.
 
 ### promotions.json
 
+The Knight example below is independent of the Dark Elf rescue repair. A pack that declares Dark Elf participation
+must match the selected original or repaired global program. With default-on `gameplay.fix_mm8_cauri_rescue`, the
+`native-house-promotions-v1` contract requires all three exact sites below. Topic slots are zero-based.
+
+| Event | NPC | Map | Loaded map ID | Surface | Surface house | NPC house | Topic slot |
+|---|---|---|---|---|---|---|---|
+| 25 | 55 | `out07.odm` | 7 | `street` | 0 | 304 | 1 |
+| 25 | 55 | `out03.odm` | 3 | `house` | 304 | 304 | 1 |
+| 733 | 52 | `out03.odm` | 3 | `house` | 304 | 304 | 2 |
+
+An older authored two-site Dark Elf package must supply these selected canonical scopes or explicitly select
+`gameplay.fix_mm8_cauri_rescue=false` before startup. Under that native policy, the initial site is only the street
+route with NPC house 0, followed by the unchanged event 733 site. The loader refuses mismatched or incomplete
+packages. It does not silently substitute another program, class provider or NPC site.
+
+Builtin Minotaur and Dragoon bindings select the canonical program's sites without changing their saved class IDs
+or versions. Promotion-program signatures are not stored as class-form identity. This does not migrate an old
+rescued-but-unpromoted Cauri quest state with house 0 and the original completion bits. Required class and appearance
+providers retain their separate fail-closed save admission checks.
+
 Both routes declare independent participant policies. The base form takes its exact declared promotion edge. An
 already promoted form participates as honorary and keeps its identity.
 
@@ -574,6 +594,8 @@ A custom class does not require a new 3D model.
   [custom recruit definitions and factory](../src/Engine/MM8/MM8CustomRecruits.h).
 - [Explicit campaign admission](../src/Engine/MM8/MM8RosterAdmission.h) and
   [Adventurer's Inn UI](../src/GUI/UI/Houses/MM8AdventurersInn.cpp).
+- [Selected canonical quest profiles](../src/Engine/MM8/MM8PromotionBindings.cpp) and
+  [Dark Elf profile fixture checks](../test/Bin/GameTest/GameTests_MM8DarkElfProfile.cpp).
 - [Scoped quest bindings](../src/Engine/MM8/MM8PromotionBindings.h) and
   [required-content save-file refusal](../src/Engine/MM8/MM8SessionFile.cpp).
 - [Ordinary class-pack profile controls](../test/Bin/GameTest/GameTests_MM8ClassPackProfile.cpp).

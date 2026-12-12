@@ -45,10 +45,14 @@ inline mm8::ClassFormIdentity promoted() { return {5, mm8::ClassFormRef{"test.da
 inline mm8::ClassFormIdentity honorary() { return {4, mm8::ClassFormRef{"test.darkelf:honorary", 3}}; }
 inline mm8::ClassFormIdentity unbound() { return {4, mm8::ClassFormRef{"test.darkelf:unbound", 3}}; }
 
+inline bool repairedRescueOrder() {
+    return mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap).cauriRescueOrder;
+}
+
 inline mm8::PromotionQuestScope scope(int event) {
     if (event == initialEvent)
         return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, initialNpc, MM8NpcTopicSurface::STREET, 0,
-            mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap).cauriRescueOrder ? 304 : 0,
+            repairedRescueOrder() ? 304 : 0,
             7, 1, "out07.odm"};
     return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, followupNpc, MM8NpcTopicSurface::HOUSE, 304, 304, 3, 2, "out03.odm"};
 }
@@ -156,8 +160,8 @@ inline void rescue(EngineController &game, bool carriesItem = true) {
             if (current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == initialNpc) {
                 EXPECT_EQ(countItems(), 0);
                 EXPECT_TRUE(pParty->_questBits[completionQuest]);
-                EXPECT_EQ(pParty->_questBits[rescueQuest],
-                    !mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap).cauriRescueOrder);
+                EXPECT_EQ(pParty->_questBits[rescueQuest], !repairedRescueOrder());
+                EXPECT_EQ(pNPCStats->pNPCData[initialNpc].house, static_cast<HouseId>(repairedRescueOrder() ? 304 : 0));
                 return;
             }
             if (current_screen_type != SCREEN_GAME)
@@ -202,6 +206,9 @@ inline void choose(EngineController &game, int expectedEvent) {
     ASSERT_TRUE(isCurrentMM8NpcTopicContext(*context));
     EXPECT_EQ(context->mm8NpcTopic->surface, street ? MM8NpcTopicSurface::STREET : MM8NpcTopicSurface::HOUSE);
     EXPECT_EQ(context->mm8NpcTopic->surfaceHouseId, street ? 0 : 304);
+    EXPECT_EQ(context->mm8NpcTopic->npcHouseId, std::to_underlying(pNPCStats->pNPCData[npc].house));
+    if (expectedEvent == initialEvent)
+        EXPECT_EQ(context->mm8NpcTopic->npcHouseId, repairedRescueOrder() ? 304 : 0);
     const auto window = pDialogueWindow.get();
     const uint64_t epoch = currentMM8NpcConversationGeneration();
     const auto id = topicButton(street);
@@ -209,6 +216,9 @@ inline void choose(EngineController &game, int expectedEvent) {
     game.pressGuiButton(id);
     game.tick(2);
     ASSERT_EQ(current_screen_type, street ? SCREEN_NPC_DIALOGUE : SCREEN_HOUSE);
+    // A refusal can retain the initial topic/house. Successful initial publication restores native house0.
+    if (expectedEvent == initialEvent && pNPCStats->pNPCData[initialNpc].dialogue_2_evt_id == postEvent)
+        EXPECT_EQ(pNPCStats->pNPCData[initialNpc].house, static_cast<HouseId>(0));
     if (street) {
         EXPECT_EQ(pDialogueWindow.get(), window);
         EXPECT_EQ(currentMM8NpcConversationGeneration(), epoch);

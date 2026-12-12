@@ -685,6 +685,10 @@ void CastSpellInfoHelpers::castSpell() {
                 int param2 = std::to_underlying(pCastSpell->flags & ON_CAST_CastViaScroll);
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), param2);
                 pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
+                // MM8-Rel.exe 0x42A0B1 reaches the common recovery exit after a successful scroll cast.
+                // Closing the book keeps that recovery; failed rolls above do not reach it.
+                if (engine->gameTitle() == GameTitle::MM8 && (pCastSpell->flags & ON_CAST_CastViaScroll))
+                    setSpellRecovery(pCastSpell, recoveryTime);
             }
         } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {
             if (mm6::lloydsBeaconFailsOn(pMapTable->pInfos[engine->_currentLoadedMapId].fileName)) {

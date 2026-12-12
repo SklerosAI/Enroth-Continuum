@@ -228,6 +228,14 @@ void GUIWindow_TownPortalBook::clickTown(int townId) {
         } else if (_castFlags & ON_CAST_CastViaScroll) {
             // Cast from scroll
             mastery = SCROLL_OR_NPC_SPELL_SKILL_VALUE.mastery();
+            if (engine->gameTitle() == GameTitle::MM8) {
+                // MM8-Rel.exe 0x431CE7 attempts 20 SP after committing the hop, including scrolls.
+                // Native 0x42637D leaves insufficient SP unchanged; its false result does not cancel arrival.
+                if (character.mana >= 20)
+                    character.SpendMana(20);
+                else
+                    pAudioPlayer->playUISound(static_cast<SoundId>(142));
+            }
         } else {
             mastery = character.getActualSkillValue(SKILL_WATER).mastery();
             character.SpendMana(pSpellDatas[SPELL_WATER_TOWN_PORTAL].mana_per_skill[mastery]);

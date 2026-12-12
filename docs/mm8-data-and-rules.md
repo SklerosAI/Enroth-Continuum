@@ -132,8 +132,14 @@ reads retained learned Water mastery independently for capacity: none/Novice1, E
 declare their skill, scroll and placement fixtures; central runtime acceptance remains separate.
 
 MM8 Town Portal moves within the current map without a departure autosave (`0x431C0E..0x431C59`). Cross-map
-Town Portal retains the native save call before leaving the map (`0x45E3D2`). This correction does not change
-Town Portal source payment or establish the separately unresolved held-scroll cross-map payment rule.
+Town Portal retains the native save call before leaving the map (`0x45E3D2`). A held Town Portal scroll is
+consumed when accepted into the cast queue. Its rank 5/Master cast can fail; failed rolls and alert refusal
+spend no SP and set no recovery. Successful opening sets source-mastery recovery, including when the player
+then closes the book. Closing does not refund the scroll or attempt the destination charge. Picking an unlocked
+town attempts 20 SP after the departure save and after publishing the hop, including for scrolls (`0x431CE7`).
+If fewer than 20 SP remain, the native payment helper leaves SP unchanged and the hop still commits (`0x42637D`).
+The source and ordinary-file controls declare scroll, RNG and fountain-permission fixtures; runtime acceptance
+remains separate. This held-source correction leaves learned-cast and MM7 payment paths unchanged.
 
 The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.

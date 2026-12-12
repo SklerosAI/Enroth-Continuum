@@ -324,7 +324,13 @@ placement and target-resistance fixtures. They do not establish full Water-schoo
 802 rows with four tab-filled lines before the enchantment chances, which the parser at `0x456699` skips. `ItemTable`
 stores rows up to `ITEM_LAST_TABLE_ROW` (802) for every title, and MM8 item ids are MM8's own numbers, as MM6's are.
 `ITEM_LAST_VALID` stays 799, so the engine still refuses items 800 to 802 wherever it checks ids. MM7's wetsuit patch
-and artifact bonuses aren't applied to MM8.
+and the general MM7 artifact bonus table are not applied to MM8.
+
+MM8's native Bow-skill equipment bonuses have a separate lookup: functional equipped artifact IDs 512, 517 and
+531 add 4, 8 and 5 ranks respectively, and an unlearned Bow skill gains none. The original `MM8-Rel.exe` artifact
+switch at `0x490954` selects the Bow attribute checks at `0x490343`, `0x4903C0` and `0x4904E9`. Backpack and broken
+items supply no bonus. These source rules feed the existing effective-rank Bow damage calculation; they do not
+establish other artifact effects or an original-bug comparison mode.
 
 MM8 enchanting potions clean an expired temporary payload before checking target eligibility. Native item IDs 64
 and 65 are ordinary crossbows and are eligible. Unbroken weapon equip types 0 to 2 below item 500 accept a potion only

@@ -2543,6 +2543,23 @@ int Character::GetSpecialItemBonus(ItemEnchantment enchantment) const {
 
 //----- (0048EAAE) --------------------------------------------------------
 int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/) const {
+    if (engine->gameTitle() == GameTitle::MM8 && attr == ATTRIBUTE_SKILL_BOW) {
+        if (!getSkillValue(SKILL_BOW))
+            return 0;
+        int bonus = 0;
+        for (InventoryConstEntry entry : inventory.functionalEquipment()) {
+            // MM8-Rel.exe's jump table at 0x490954 selects Bow attribute44 bonuses at 0x490343,
+            // 0x4903C0 and 0x4904E9. MM7's artifact numbers and Bow bonuses have different identities.
+            switch (std::to_underlying(entry->itemId)) {
+            case 512: bonus += 4; break;
+            case 517: bonus += 8; break;
+            case 531: bonus += 5; break;
+            default: break;
+            }
+        }
+        return bonus;
+    }
+
     int v5;                     // edi@1
     int v14;                    // ecx@58
     int v15;                    // eax@58

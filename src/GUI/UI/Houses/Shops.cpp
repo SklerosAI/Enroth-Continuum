@@ -23,6 +23,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/Mods/PrivateMods.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
@@ -848,9 +849,13 @@ void GUIWindow_Shop::houseSpecificDialogue() {
 }
 
 void GUIWindow_Shop::onHouseEntered() {
-    if (!_vendorRefreshVisit.takeMM7EntryRefresh(
-            engine->gameTitle(), std::getenv("ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY")))
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (!_vendorRefreshVisit.takeMM8EntryRefresh(engine->gameTitle(), mm8::mods::vendorRefreshEnabled(engine->gameTitle())))
+            return;
+    } else if (!_vendorRefreshVisit.takeMM7EntryRefresh(
+                   engine->gameTitle(), std::getenv("ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY"))) {
         return;
+    }
 
     generateShopItems(false);
     generateShopItems(true);

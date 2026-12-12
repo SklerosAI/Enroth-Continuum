@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Mods/PrivateMods.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineIocContainer.h"
@@ -381,8 +382,14 @@ void GUIWindow_MagicGuild::houseDialogueOptionSelected(DialogueId option) {
 }
 
 void GUIWindow_MagicGuild::onHouseEntered() {
-    if (engine->gameTitle() == GameTitle::MM8)
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (_vendorRefreshVisit.takeMM8EntryRefresh(engine->gameTitle(), mm8::mods::vendorRefreshEnabled(engine->gameTitle()))) {
+            generateMM8SpellBooks();
+            pParty->mm8GuildNextRefreshTime[houseId()] =
+                pParty->GetPlayingTime() + Duration::fromDays(houseTable[houseId()].generation_interval_days);
+        }
         return;
+    }
     if (buildingType() < HOUSE_TYPE_FIRE_GUILD || buildingType() > HOUSE_TYPE_DARK_GUILD)
         return;
     if (!_vendorRefreshVisit.takeMM7EntryRefresh(

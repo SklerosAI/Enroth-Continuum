@@ -305,6 +305,11 @@ class GameConfig : public Config {
             "MM8 only. Drowning uses Water resistance, as the GrayFace patch does. "
             "Disable to restore the original Fire damage type. The hazard amount and timer remain native."};
 
+        Bool FixMM8AlchemyHardenedItems = {this, "fix_mm8_alchemy_hardened_items", true,
+            "MM8 only. Potion explosions check the selected item's hardening, as the GrayFace patch does. "
+            "Disable to restore the original sequential-candidate guard and its random-target quirk. "
+            "The native break-all case protects hardened items in both modes."};
+
         Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
             "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
             "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};

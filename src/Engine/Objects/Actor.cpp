@@ -3306,6 +3306,14 @@ void Actor::InitializeActors() {
     }
 }
 
+static int mm8WeaponLeechHealing(int damage, int targetHealth) {
+    // MM8-Rel.exe 0x437E21/0x437F3F caps against remaining target health and grants at least 1 on a hit.
+    int healing = std::min(targetHealth / 5, damage / 5);
+    if (damage && !healing)
+        healing = 1;
+    return healing;
+}
+
 //----- (00439474) --------------------------------------------------------
 int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const Vec3f &pVelocity) {
     SpriteObject *projectileSprite;  // ebx@1
@@ -3531,7 +3539,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 projectileSprite->containing_item._439DF3_get_additional_damage(
                     &attackElement, &isLifeStealing);
             if (isLifeStealing && pMonster->hp > 0) {
-                character->health += v61 / 5;
+                character->health += engine->gameTitle() == GameTitle::MM8 ? mm8WeaponLeechHealing(v61, pMonster->hp) : v61 / 5;
                 if (character->health > character->GetMaxHealth())
                     character->health = character->GetMaxHealth();
             }
@@ -3543,7 +3551,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                     skillLevel = item->_439DF3_get_additional_damage(&attackElement,
                                                              &isLifeStealing);
                     if (isLifeStealing && pMonster->hp > 0) {
-                        character->health += v61 / 5;
+                        character->health += engine->gameTitle() == GameTitle::MM8 ? mm8WeaponLeechHealing(v61, pMonster->hp) : v61 / 5;
                         if (character->health > character->GetMaxHealth())
                             character->health = character->GetMaxHealth();
                     }

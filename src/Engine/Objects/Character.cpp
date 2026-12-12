@@ -554,6 +554,35 @@ int Character::GetConditionDaysPassed(Condition condition) const {
 
 //----- (004160CA) --------------------------------------------------------
 void Character::ItemsPotionDmgBreak(int count) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        std::vector<InventoryEntry> candidates;
+        for (InventoryEntry item : inventory.entries())
+            if (std::to_underlying(item->itemId) >= 1 && std::to_underlying(item->itemId) <= 151)
+                candidates.push_back(item); // Native 0x415BCF scans all physical records, equipped and packed.
+        if (candidates.empty())
+            return;
+        if (!count) {
+            for (InventoryEntry item : candidates)
+                if (!(item->flags & ITEM_HARDENED)) // Native break-all already preserves hardened items.
+                    item->flags |= ITEM_BROKEN;
+        } else {
+            const bool fixed = engine->config->gameplay.FixMM8AlchemyHardenedItems.value();
+            for (int i = 0; i < count; ++i) {
+                if (!fixed) {
+                    // Native guards sequential candidates, then chooses a random target. Its zero-filled
+                    // index array names physical record0 after the candidate frontier, even if vacant.
+                    InventoryEntry guard = inventory.entry(i < static_cast<int>(candidates.size()) ? candidates[i].index() : 0);
+                    const ItemFlags flags = guard ? guard->flags : inventory.vacantItem(0).flags;
+                    if (flags & ITEM_HARDENED)
+                        continue;
+                }
+                InventoryEntry target = candidates[grng->random(candidates.size())];
+                if (!fixed || !(target->flags & ITEM_HARDENED))
+                    target->flags |= ITEM_BROKEN;
+            }
+        }
+        return;
+    }
     std::vector<InventoryEntry> entries;
     for (InventoryEntry entry : inventory.entries())
         if (isRegular(entry->itemId))

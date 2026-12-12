@@ -2161,6 +2161,11 @@ void UI_OnMouseRightClick(Pointi mousePos) {
  * @param level                         Explosion level, 1 to 4.
  */
 static void explodePotionMix(InventoryEntry entry, int level) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Validate both owned inputs before the first take, damage, random draw or equipment consequence.
+        (void) captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId));
+        (void) captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId));
+    }
     Character &character = pParty->activeCharacter();
     character.inventory.take(entry);
 
@@ -2578,6 +2583,31 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (isEnchantingPotion(pParty->pPickedItem.itemId)) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            // Native 0x4167A1 cleans expiry before eligibility; 64/65 are ordinary MM8 crossbows.
+            (void) captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId));
+            (void) captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId));
+            Item changed = *entry;
+            changed.UpdateTempBonus(pParty->GetPlayingTime());
+            const bool eligible = changed.isWeapon() && std::to_underlying(changed.itemId) < 500 && !changed.IsBroken() &&
+                !changed.standardEnchantment && changed.specialEnchantment == ITEM_ENCHANTMENT_NULL;
+            if (eligible) {
+                changed.specialEnchantment = potionEnchantment(pParty->pPickedItem.itemId);
+                changed.enchantmentExpirationTime = pParty->GetPlayingTime() + Duration::fromMinutes(30 * pParty->pPickedItem.potionPower);
+                changed.flags |= ITEM_TEMP_BONUS | ITEM_AURA_EFFECT_RED;
+                (void) captureMM8ItemFields(changed, mm8::liveItemDefinition(changed.itemId));
+                pAudioPlayer->playSpellSound(SPELL_WATER_ENCHANT_ITEM, false, SOUND_MODE_UI);
+                ItemEnchantmentTimer = Duration::fromRealtimeSeconds(2);
+            }
+            *entry = std::move(changed);
+            // GrayFace P7 redirects the improper-target exits past native cursor clear 0x41664B.
+            if (eligible || !engine->config->gameplay.FixMM8WastedItemPotions.value())
+                pParty->takeHoldingItem();
+            else
+                pAudioPlayer->playUISound(SOUND_error);
+            rightClickItemActionPerformed = true;
+            return;
+        }
         if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isChampionshipRing(engine->gameTitle(), entry->itemId) ||
             entry->isPassiveEquipment() || entry->isWand() || isAncientWeapon(entry->itemId)) {
             // Sound error and stop right click item actions until button is released

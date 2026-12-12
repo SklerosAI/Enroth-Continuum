@@ -318,6 +318,28 @@ stores rows up to `ITEM_LAST_TABLE_ROW` (802) for every title, and MM8 item ids 
 `ITEM_LAST_VALID` stays 799, so the engine still refuses items 800 to 802 wherever it checks ids. MM7's wetsuit patch
 and artifact bonuses aren't applied to MM8.
 
+MM8 enchanting potions clean an expired temporary payload before checking target eligibility. Native item IDs 64
+and 65 are ordinary crossbows and are eligible. Unbroken weapon equip types 0 to 2 below item 500 accept a potion only
+when no standard or special enchantment remains (`0x4167A1..0x41680D`). The native route consumes a potion even on an
+improper real target. GrayFace P7 preserves it instead, selected by default-on `gameplay.fix_mm8_wasted_item_potions`.
+No-target and incapacitated-character guards preserve both inputs in either mode. Supported fields are validated
+before expiry cleanup or consumption.
+
+Temporary Fire Aura and Vampiric Weapon expire only after their deadline. Their actual hit consumer clears expiry
+before applying added damage or lifesteal (`0x4383DA`, `0x456F74`). Grandmaster enchantments remain permanent.
+Native lifesteal heals one fifth of resisted physical damage, capped by one fifth of the target's remaining HP,
+with a minimum of one when physical damage is nonzero (`0x437E21`, `0x437F3F`). Caster maximum HP remains the final
+cap. Unused expired item payloads can remain in an ordinary save until a consumer examines them.
+
+Native destructive potion mixing removes both inputs once. Its first three explosion levels deal 10 to 20,
+30 to 100 or 50 to 250 Fire damage before equipment consequences. Level 4 sets Eradicated without the MM6 route's
+explicit HP/SP clear. The break helper considers physical item IDs 1 to 151, including packed and equipped items
+(`0x415B98`). Break-all preserves Hardened in both settings. For limited break counts, the native route tests a
+sequential candidate's hardening before drawing a random target, which can break a different Hardened item.
+Default-on `gameplay.fix_mm8_alchemy_hardened_items` applies GrayFace M21's selected-target guard. Turning it off
+restores the native guard and random-draw timing. These source and ordinary-file controls use declared item, skill,
+roster, safe-site and RNG fixtures. They do not establish natural recipe acquisition or full item/spell coverage.
+
 MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527 are real NPCs, and the runtime NPC
 arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
 and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC

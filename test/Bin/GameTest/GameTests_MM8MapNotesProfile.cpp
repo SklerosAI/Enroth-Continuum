@@ -26,6 +26,8 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/MapTable.h"
 
+#include "Library/Lod/LodReader.h"
+
 #include "Utility/Exception.h"
 
 namespace {

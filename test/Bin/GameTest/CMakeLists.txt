@@ -65,6 +65,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Spellbook.cpp
         GameTests_MM8SpellSources.cpp
         GameTests_MM8TurnBased.cpp
+        GameTests_MM8WeaponRecovery.cpp
+        GameTests_MM8TurnMovementProfile.cpp
         GameTests_MM8Recruitment.cpp
         GameTests_MM8Inn.cpp
         GameTests_MM8CharacterUI.cpp

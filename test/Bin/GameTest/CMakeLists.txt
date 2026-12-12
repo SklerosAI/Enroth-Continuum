@@ -21,6 +21,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8HourOfPowerProfile.cpp
         GameTests_MM8PrivateCosmetics.cpp
         GameTests_MM8PrivateCosmeticsProfile.cpp
+        GameTests_MM8GFPresentation.cpp
         GameTests_MM8FortunesTurn.cpp
         GameTests_MM8Arcomage.cpp
         GameTests_MM8FortuneChests.cpp

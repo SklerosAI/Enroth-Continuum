@@ -359,6 +359,44 @@ switch at `0x490954` selects the Bow attribute checks at `0x490343`, `0x4903C0` 
 items supply no bonus. These source rules feed the existing effective-rank Bow damage calculation; they do not
 establish other artifact effects or an original-bug comparison mode.
 
+MM8 native standard skill attributes 16..23 take the largest functional ordinary enchantment strength, rather than
+adding them (`MM8-Rel.exe` `0x490590..0x4905C1`). Native item 517 adds 8 to Disarm18 and Armsmaster21
+(`0x4903BB..0x4903D1`); its separately implemented Bow44 effect stays independent. The bounded
+`MM8SkillItemBonuses` lookup supplies these two missing native effects without importing MM7 artifact identities.
+Other native artifact stat and skill entries remain outside this lookup. An unlearned skill, broken equipment or a
+backpack item contributes none at the live consumer.
+
+Default-on `gameplay.fix_mm8_artifact_skill_stacking` keeps that artifact delta independent of the ordinary maximum.
+GrayFace's MM8 `FixArtifactBonuses1/2` hooks (1.1 `0x48E659` and `0x48EC2D`) save the accumulator before the artifact,
+then move its delta to a separate pool. Disabling the option restores the original ordered fold: for example, an
+artifact+8 followed by an ordinary+10 yields10 instead of18. Native ordinary maximum selection and the native517
+bonus itself remain active in either mode. Existing nonstandard skill-enchantment handling is preserved. Authored
+`MM8SkillItems` controls use legal native equipment input, the original Abandoned Temple trap, ordinary maximum
+checks and actual Champion/Grandmaster-Armsmaster melee with explicit progression prerequisites. They await central
+runtime validation; no complete artifact catalog or natural item/progression acquisition is claimed.
+
+Default-on `gameplay.fix_mm8_monster_corpse_attack` implements GrayFace H12 only for real-time actor-target melee.
+The original GOG routine queues the completed blow at `0x402244` and falls through `0x40224E` into another decision
+before deferred damage resolves. The next-actor loop starts at `0x40272A`. GrayFace's corresponding MM8 1.1 hook at
+`0x4021F0` redirects to next-actor `0x4026DD`, sets native state 1 (`Tethered`, not `Standing`) and action step to
+`max(0, length−1)`. The fork does those same writes and advances to the next actor, preserving the action length.
+Disabling the option retains same-frame decisions. Party-target melee and turn-based dispatch keep their existing
+paths. The authored `MM8MonsterCadence` gates require a real learned Berserk cast followed by an actual AI kill,
+the exact post-blow boundary, subsequent damage to another living actor and an ordinary party-melee control.
+These are distinct from the earlier remote-party check whose victim died through a declared windup fixture.
+
+H4's old compare patches are not a safe source-identity policy for the fork. Original GOG `0x43794A..0x437970`
+constructs a native retained-body pointer for 0..49 but has an ineffective invalid-source error condition. The MM8 1.1
+patches at `0x436E8B` and `0x436EA5` change the upper compare and error branching. The existing typed world-source
+resolver instead validates against the actual retained owner count, independently of occupied-party positions.
+The authored `MM8ProjectileOwner` witness launches a real last-native-body49 arrow, swaps its bow through normal
+inventory input, dismisses it with the actual two-click character-record control and lets the projectile hit after
+compaction. Bow physical damage uses the retained body's impact-time equipment; the projectile's launch-time item
+copy still owns its separate secondary-hit payload. The acceptance fixture declares a stationary target action
+window, a native signed-byte hit reserve and a sequential hit draw; launch, inventory swap, dismissal, flight and
+impact still use ordinary input and consumers. This is new acceptance for existing source resolution, not a
+literal unsafe index50 route, a new save owner or fresh-file acceptance. Runtime validation remains pending.
+
 MM8 enchanting potions clean an expired temporary payload before checking target eligibility. Native item IDs 64
 and 65 are ordinary crossbows and are eligible. Unbroken weapon equip types 0 to 2 below item 500 accept a potion only
 when no standard or special enchantment remains (`0x4167A1..0x41680D`). The native route consumes a potion even on an

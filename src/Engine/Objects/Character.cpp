@@ -21,6 +21,7 @@
 #include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8ItemUse.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
+#include "Engine/MM8/MM8SkillItemBonuses.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -2582,6 +2583,26 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
             }
         }
         return bonus;
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (const auto skill = mm8::standardSkillItemAttribute(attr)) {
+            if (!getSkillValue(*skill))
+                return 0;
+            mm8::SkillItemBonusPool pool;
+            int halfSkill = 0;
+            for (InventoryConstEntry entry : inventory.functionalEquipment()) {
+                if (entry->rarity() == RARITY_ARTIFACT || entry->rarity() == RARITY_RELIC) {
+                    pool.addArtifact(mm8::native517SkillBonus(entry->itemId, attr),
+                        engine->config->gameplay.FixMM8ArtifactSkillStacking.value());
+                } else if (entry->standardEnchantment == attr) {
+                    pool.addOrdinary(entry->standardEnchantmentStrength);
+                } else {
+                    entry->GetItemBonusSpecialEnchantment(this, attr, &pool.ordinary, &halfSkill);
+                }
+            }
+            return pool.total() + halfSkill;
+        }
     }
 
     int v5;                     // edi@1

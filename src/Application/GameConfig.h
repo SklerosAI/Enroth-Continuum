@@ -287,6 +287,15 @@ class GameConfig : public Config {
         Bool FixMM8ElderaxeDamage = {this, "fix_mm8_elderaxe_damage", true,
             "MM8 only. Elderaxe deals Water bonus damage, as GrayFace does. Disable for native Fire damage."};
 
+        Bool FixMM8ArtifactSkillStacking = {this, "fix_mm8_artifact_skill_stacking", true,
+            "MM8 only. Keep the native item517 Disarm and Armsmaster artifact delta independent of the largest ordinary skill bonus, "
+            "as GrayFace does. Disable for the native equipment-order fold into the ordinary maximum. Native ordinary skill "
+            "enchantments still use their maximum and native item517 still grants its own bonuses."};
+
+        Bool FixMM8MonsterCorpseAttack = {this, "fix_mm8_monster_corpse_attack", true,
+            "MM8 only. Leave one frame after completing a melee blow against another monster before making the next attack "
+            "decision, as GrayFace does. Disable for native same-frame decisions before deferred melee damage resolves."};
+
         Bool FixMM8HeraldBoots = {this, "fix_mm8_herald_boots", true,
             "MM8 only. Herald's Boots provide Swift attack recovery without stacking with Swift weapons, as GrayFace does. "
             "Disable to restore the native omission for worn boots."};

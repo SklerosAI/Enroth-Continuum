@@ -2975,6 +2975,14 @@ void Actor::UpdateActorAI() {
                 continue;
             } else if (pActor->aiState == AttackingMelee) {
                 pushMeleeAttack(actorPid, pActor->pos + Vec3f(0, 0, pActor->height / 2), pActor->special_ability_use_check(actor_id, 1));
+                if (engine->gameTitle() == GameTitle::MM8 && !pParty->bTurnBasedModeOn &&
+                    engine->config->gameplay.FixMM8MonsterCorpseAttack.value() && target_pid_type == OBJECT_Actor) {
+                    // GOG402244 queues the blow then falls through; GF1.1 4021F0 returns to next actor4026DD.
+                    // Native state1 is Tethered, not Standing. Damage resolves before the next frame can pick a corpse.
+                    pActor->aiState = Tethered;
+                    pActor->currentActionTime = std::max(0_ticks, pActor->currentActionLength - 1_ticks);
+                    continue;
+                }
             } else if (pActor->aiState == AttackingRanged1) {
                 Actor::AI_RangedAttack(actor_id, pDir, pActor->monsterInfo.attack1MissileType, ABILITY_ATTACK1);  // light missile
             } else if (pActor->aiState == AttackingRanged2) {

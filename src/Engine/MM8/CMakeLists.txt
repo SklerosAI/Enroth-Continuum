@@ -14,7 +14,7 @@ add_library(engine_mm8_executable STATIC
     MM8ItemUse.cpp MM8ItemUse.h
     MM8MapNotes.cpp MM8MapNotes.h
     MM8ArtifactCollection.cpp MM8ArtifactCollection.h
-    MM8ArtifactEffects.cpp MM8ArtifactEffects.h
+    MM8ArtifactEffects.cpp MM8ArtifactEffects.h MM8SkillItemBonuses.h
 
     MM8RegenerationRules.cpp MM8RegenerationRules.h
     MM8ConditionRules.cpp MM8ConditionRules.h
@@ -137,7 +137,7 @@ if(OE_BUILD_TESTS)
 endif()
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_artifact_effects OBJECT Tests/MM8ArtifactEffects_ut.cpp)
+    add_library(test_engine_mm8_artifact_effects OBJECT Tests/MM8ArtifactEffects_ut.cpp Tests/MM8SkillItemBonuses_ut.cpp)
     target_link_libraries(test_engine_mm8_artifact_effects PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_artifact_effects)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_artifact_effects)

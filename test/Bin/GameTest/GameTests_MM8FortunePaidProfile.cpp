@@ -18,6 +18,7 @@
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "GUI/GUIMessageQueue.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
 
 namespace {

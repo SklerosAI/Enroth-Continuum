@@ -825,9 +825,11 @@ int platformMain(int argc, char **argv) {
             filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
             filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||
             filter == mm8EnvironmentProfileCaptureFilter;
+        const bool dragoonCustomMm8Profile = std::ranges::find(mm8DragoonProfileFilters, filter) != mm8DragoonProfileFilters.end() &&
+            filter != mm8DragoonProfileWriteFilter && filter != "MM8DragoonProfile.DISABLED_RefuseDisabledProfile";
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
-            scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
+            scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile || dragoonCustomMm8Profile;
         const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||

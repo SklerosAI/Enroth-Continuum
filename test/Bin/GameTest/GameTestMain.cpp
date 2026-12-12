@@ -148,10 +148,20 @@ static constexpr std::array<std::string_view, 4> mm8FortuneBountyProfileFilters 
     mm8FortuneBountyProfileWriteFilter, "MM8FortuneBountyProfile.DISABLED_VerifyDisabledProfile",
     "MM8FortuneBountyProfile.DISABLED_ContinueProfile", "MM8FortuneBountyProfile.DISABLED_VerifyRetainedProfile",
 };
-static constexpr std::string_view mm8EnhancedMinotaurProfileWriteFilter = "MM8EnhancedMinotaurProfile.DISABLED_WriteProfile";
-static constexpr std::array<std::string_view, 4> mm8EnhancedMinotaurProfileFilters = {
-    mm8EnhancedMinotaurProfileWriteFilter, "MM8EnhancedMinotaurProfile.DISABLED_ContinueProfile",
+static constexpr std::string_view mm8EnhancedMinotaurProfileWriteFilter = "MM8EnhancedMinotaurProfile.DISABLED_WriteNativeBaseline";
+static constexpr std::array<std::string_view, 5> mm8EnhancedMinotaurProfileFilters = {
+    mm8EnhancedMinotaurProfileWriteFilter, "MM8EnhancedMinotaurProfile.DISABLED_WriteProfile", "MM8EnhancedMinotaurProfile.DISABLED_ContinueProfile",
     "MM8EnhancedMinotaurProfile.DISABLED_VerifyRetainedProfile", "MM8EnhancedMinotaurProfile.DISABLED_RefuseDisabledProfile",
+};
+static constexpr std::string_view mm8FortuneArtifactProfileWriteFilter = "MM8FortuneArtifactProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8FortuneArtifactProfileFilters = {
+    mm8FortuneArtifactProfileWriteFilter, "MM8FortuneArtifactProfile.DISABLED_VerifyDisabledProfile",
+    "MM8FortuneArtifactProfile.DISABLED_ContinueProfile", "MM8FortuneArtifactProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8MinotaurConsumersProfileWriteFilter = "MM8MinotaurConsumersProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8MinotaurConsumersProfileFilters = {
+    mm8MinotaurConsumersProfileWriteFilter, "MM8MinotaurConsumersProfile.DISABLED_ContinueProfile",
+    "MM8MinotaurConsumersProfile.DISABLED_VerifyRetainedProfile", "MM8MinotaurConsumersProfile.DISABLED_RefuseDisabledProfile",
 };
 static constexpr std::string_view mm8FortunePaidProfileWriteFilter = "MM8FortunePaidProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortunePaidProfileFilters = {
@@ -807,7 +817,8 @@ int platformMain(int argc, char **argv) {
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
         const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
-            filter == mm8FortunePaidProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
+            filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter ||
+            filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
@@ -824,6 +835,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8HorseshoeProfileFilters, filter) || std::ranges::contains(mm8FortunePaidProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneEnchantProfileFilters, filter) || std::ranges::contains(mm8FortuneBountyProfileFilters, filter) ||
             std::ranges::contains(mm8EnhancedMinotaurProfileFilters, filter) || std::ranges::contains(mm8MapNotesProfileFilters, filter) ||
+            std::ranges::contains(mm8FortuneArtifactProfileFilters, filter) || std::ranges::contains(mm8MinotaurConsumersProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8MapTimersProfileFilters, filter) ||

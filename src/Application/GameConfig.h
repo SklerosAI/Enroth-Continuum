@@ -332,7 +332,7 @@ class GameConfig : public Config {
             "In vanilla a weapon shop or the general store bought a blaster for 1 gold."};
 
         Bool FixIncapacitatedSkillIdentify = {this, "fix_incapacitated_skill_identify", true,
-            "MM6 only. An item info box doesn't let an active character who can't act identify or repair the item with his "
+            "MM6/MM8. An item info box doesn't let an active character who can't act identify or repair the item with his "
             "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
 
         Bool FixMM8EventSkills = {this, "fix_mm8_event_skills", true,

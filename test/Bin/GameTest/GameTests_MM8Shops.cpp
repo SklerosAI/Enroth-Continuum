@@ -909,3 +909,67 @@ GAME_TEST(MM8Shops, VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreser
         EXPECT_EQ(pParty->GetGold(), paid);
     }
 }
+
+
+GAME_TEST(MM8Shops, IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConsciousSkillPaths) {
+    struct Case { bool conscious; bool fixed; };
+    for (bool shop : {false, true}) {
+        for (Case c : {Case{false, true}, Case{true, true}, Case{false, false}}) {
+            SCOPED_TRACE(fmt::format("shop={} conscious={} fixed={}", shop, c.conscious, c.fixed));
+            test.prepareForNextTest();
+            ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+            engine->config->debug.NoDamage.setValue(true);
+            engine->config->gameplay.FixIncapacitatedSkillIdentify.setValue(c.fixed);
+            // Declared retained occupancy, skills and item source fixtures isolate the popup consumer.
+            // This does not claim recruitment, skill acquisition or an in-combat knockout.
+            pack_test::setOrder(std::array<size_t, 5>{0, 1, 2, 3, 4}, 0);
+            auto &body = pParty->pCharacters.rosterAt(4);
+            body.conditions.resetAll();
+            body.health = body.GetMaxHealth();
+            body.inventory.clear();
+            body.setSkillValue(SKILL_ITEM_ID, CombinedSkillValue(1, MASTERY_GRANDMASTER));
+            body.setSkillValue(SKILL_REPAIR, CombinedSkillValue(1, MASTERY_GRANDMASTER));
+            const ItemId id = static_cast<ItemId>(7);
+            ASSERT_GT(pItemTable->items[id].identifyAndRepairDifficulty, 0);
+            auto entry = mm8::addItemById(&body.inventory, id);
+            ASSERT_TRUE(entry);
+            entry->flags &= ~ITEM_IDENTIFIED;
+            entry->SetBroken();
+            ASSERT_TRUE(body.CanIdentify(*entry));
+            ASSERT_TRUE(body.CanRepair(*entry));
+            if (shop) {
+                ASSERT_NO_FATAL_FAILURE(inventoryService(game, static_cast<HouseId>(1), 0));
+                game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+                game.tick();
+            } else {
+                game.goToInventory(4);
+            }
+            ASSERT_EQ(pParty->activeCharacterIndex(), 4);
+            if (!c.conscious) {
+                body.health = 0;
+                body.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+            }
+            ASSERT_EQ(body.CanAct(), c.conscious);
+            const int gold = pParty->GetGold();
+            const auto count = body.inventory.size();
+            Item expected = *entry;
+            if (c.conscious || !c.fixed) {
+                expected.SetIdentified();
+                expected.SetRepaired();
+            }
+            const Pointi point = itemPixel(entry);
+            game.moveMouse(point);
+            game.tick();
+            game.pressButton(BUTTON_RIGHT, point);
+            game.tick(2);
+            const auto &context = engine->_mm8SessionResources->view().inventory;
+            EXPECT_TRUE(std::ranges::equal(captureMM8WorldItem(*entry, context).bytes(), captureMM8WorldItem(expected, context).bytes()));
+            EXPECT_EQ(body.inventory.size(), count);
+            EXPECT_EQ(pParty->GetGold(), gold); // Skill inspection never buys a paid shop service.
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            game.releaseButton(BUTTON_RIGHT, point);
+            game.tick();
+            EXPECT_EQ(body.conditions.has(CONDITION_UNCONSCIOUS), !c.conscious);
+        }
+    }
+}

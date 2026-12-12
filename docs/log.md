@@ -544,3 +544,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   recorded the unaccepted MM8 candidate and retained lanes for a later owner-directed restart.
 - 2026-12-12: Owner resumes MM8 for 100 additional completed outcomes in ten-outcome rounds, minimum affected
   checks at each round boundary and full regression only after the hundredth outcome. Carryover is counted separately.
+- 2026-12-12: Accepted outcomes1–10 of the new MM8 hundred-outcome task: native artifact ledgers and durable stash,
+  with guarded focused controls, disabled-save/re-enable continuation and reviewed hidden UI. Full regression stays
+  deferred to outcome100. Earlier carryover receives no new-task credit.

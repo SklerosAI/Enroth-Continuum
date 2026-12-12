@@ -670,8 +670,9 @@ The title runtime owns the complete retained-roster, cursor and storage scan and
 Fortune Take uses the same selected policy as generation. In native mode an existing generated reservation refuses;
 in collection mode an uncollected reservation can be taken, while a second coincident preview refuses after the
 first physical acquisition. Preview, Reroll and refused Take do not record collection. The grouped generator and
-genuine-corpse controls declare their encounter, native-ledger and RNG fixtures. Their source is authored. Central
-execution and broader pickup, purchase, reward, storage and fresh-process combinations remain separate acceptance.
+genuine-corpse controls declare their encounter, native-ledger and RNG fixtures. Ground, supplied chest/shop and
+storage transactions retain independent physical-owner checks. Broader reward families and natural acquisition
+remain separate acceptance. Executed boundaries live on the [status page](mm8-status.md).
 
 ### Storage and other port-specific boundaries
 
@@ -693,8 +694,8 @@ The producer schema declares collection and nonempty storage as independent requ
 Older readers refuse those capabilities before publication. Neutral and Fortune-only owners retain versions1 and2.
 Detached restore validates every stored item against copied MM8 definitions before replacing the running world.
 Options may be disabled without discarding compatible state. Unsupported future capability readers refuse instead
-of selecting an older backup that loses collection or storage. Ordinary-input and fresh-process acceptance remain
-pending the combined ten-outcome boundary. No installed delivery is claimed.
+of selecting an older backup that loses collection or storage. Ordinary-file controls include a disabled write and
+fresh re-enabled continuation. No installed delivery is claimed.
 
 Vendor refresh covers each MM8 shop/guild service and its relevant school inventories, once per visit. Tab switching
 does not refresh again. Closed/banned houses remain refused. Normal deadlines apply again when the option is off.

@@ -1108,21 +1108,21 @@ Source and existing controls: [Fortune requirements](mm8-mods-and-custom-charact
 
 ## 23. All Artifacts, Storage and Three Rings
 
-- [ ] **REWARD-01** Port All Artifacts using the actual MM8 random pool and the intended lifted generation cap.
-- [ ] **REWARD-02** Separate native generated flags from mod collected uniqueness and preserve an honest generated
+- [x] **REWARD-01** Port All Artifacts using the actual MM8 random pool and the intended lifted generation cap.
+- [x] **REWARD-02** Separate native generated flags from mod collected uniqueness and preserve an honest generated
   ledger.
-- [ ] **REWARD-03** Implement collected-state initialization/versioning without inferring collection from previews or
+- [x] **REWARD-03** Implement collected-state initialization/versioning without inferring collection from previews or
   discarded rolls.
 - [ ] **REWARD-04** Verify reroll, purchase, reward, pickup, deposit/withdraw, loss and refill transitions cannot
   duplicate artifact ownership.
-- [ ] **REWARD-05** Verify disabling/re-enabling compatible ledgers preserves state and incompatible continuation
+- [x] **REWARD-05** Verify disabling/re-enabling compatible ledgers preserves state and incompatible continuation
   refuses.
-- [ ] **REWARD-06** Choose a verified native storage owner or an explicit mod-owned stash, with independent durable
+- [x] **REWARD-06** Choose a verified native storage owner or an explicit mod-owned stash, with independent durable
   ownership.
-- [ ] **REWARD-07** Prevent map refill/respawn from deleting stored items.
-- [ ] **REWARD-08** Implement ordinary deposit/withdraw, full inventory, held item and repeated-action refusal safely.
-- [ ] **REWARD-09** Preserve raw item state and artifact collection receipts through storage transfers.
-- [ ] **REWARD-10** Verify Storage and All Artifacts across fresh reload and combined Fortune's Turn transactions.
+- [x] **REWARD-07** Prevent map refill/respawn from deleting stored items.
+- [x] **REWARD-08** Implement ordinary deposit/withdraw, full inventory, held item and repeated-action refusal safely.
+- [x] **REWARD-09** Preserve raw item state and artifact collection receipts through storage transfers.
+- [x] **REWARD-10** Verify Storage and All Artifacts across fresh reload and combined Fortune's Turn transactions.
 - [ ] **REWARD-11** Complete MM8 native Arcomage championship reward access, full-chest retry and once-only claim
   behavior.
 - [ ] **REWARD-12** Verify championship results, totals, quest effects and the Warlord reward remain canonical.

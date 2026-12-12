@@ -38,11 +38,11 @@ remain separate from these ten contracts. Later ten-item rounds use the same sou
 
 ## Carryover boundary
 
-Earlier unaccepted enchantment, bounty, enhanced-Minotaur and map-note work is integrated on the continuing
-branch. The stale enchantment, duplicate bounty input and map-note text routing failures have source fixes.
-The affected focused controls pass. The enhanced-Minotaur consumer fixtures still need their native guild
-return-state and book-source corrections. Fresh-process acceptance for the whole carryover remains pending.
-None of this carryover receives credit toward the new 100 outcomes.
+Earlier enchantment, bounty, enhanced-Minotaur and map-note work passes its affected focused and fresh-process
+controls. Native guild return timing, purchased-book ownership, actor targeting and save-row selection fixtures
+now exercise their actual input boundaries. Hidden review finds and repairs localized map-note control loading.
+The corrected editor shows Update, Delete and Dismiss without placeholders. Broader source-family, presentation,
+original-import and campaign acceptance remain separate. Carryover receives no credit toward the new 100 outcomes.
 
 The continuing build and toolchain links resolve to the mounted development image. Temporary lanes retain
 committed source for the next Dragoon batch. Use `git worktree list` and each checkout's status to locate these
@@ -50,14 +50,18 @@ lanes. Preserve their source and private files until verified integration, then 
 
 ## New 100-outcome task
 
-The new task starts at source `a913ba9e7`, with zero new outcomes accepted. The first ten target REWARD-01 through
-REWARD-10: native artifact collection policy, distinct durable ledgers and a separate durable item stash with
-ordinary deposit/withdraw and combined fresh-process continuation. Their source is integrated, with focused
-collection, acquisition and storage controls passing. The first fresh-process writer exposes a held-deposit
-access defect when combat recovery leaves no selected character. Its repair and the remaining file phases are
-unaccepted. Source authoring alone does not close a row.
-Subsequent rounds select remaining campaign, class, service and mod outcomes from the fixed checklist.
-All ten rounds and the final full regression checkpoint remain required.
+The new task starts at source `a913ba9e7`. Its first ten bounded outcomes are accepted at `9d0e2e285`, bringing
+the new-task count to **10 of 100**. They cover native artifact generation/collection separation, physical-owner
+initialization, once-only random-offer acceptance, compatible option toggling and an explicit durable item stash.
+Ordinary storage input preserves raw items through full/held/stale/refused transfers, map travel and timed refill.
+Six storage file phases include saving while disabled and fresh re-enabled withdrawal/deposit. Combined Fortune
+previews retain once-only claims and collection history. Hidden storage/editor frames and launcher checks pass.
+
+Encounter, supplied shop/chest contents, raw padding, loss and refill eligibility are declared fixtures. These
+contracts establish their named transactions. REWARD-04 remains open for broader reward-source and natural
+acquisition coverage. The other nine first-batch requirement rows close at this scope. No installed app or owner
+save is changed. The prepared Dragoon/bounty batch remains unaccepted until integration and its affected checks.
+The next minimum check boundary is outcome20. Full regression remains deferred until outcome100.
 
 ## Local 0.2 release wrap
 
@@ -266,9 +270,10 @@ HUD portraits have source and fresh-process evidence. Creation/Inn/native invent
 Native body/arm and creation audits retain the explicit unavailable state for the two empty face-table entries.
 Full per-item fitting, all provider combinations, existing-character model changes and platform scales remain open.
 
-The enhanced Minotaur creation foundation is authored for Round 2. Native recruit adoption, exact authored
-promotions and complete equipment acceptance remain open. Dragoon remains unimplemented. Follow the [mod specification](mm8-mods-and-custom-characters.md), including chosen Light/Dark progression,
-Cleric SP growth, equipment rules and safe existing/recruited-character continuation.
+Enhanced Minotaur creation, retained native-family adoption, scoped promotions and equipment controls pass.
+Ordinary guild/mastery purchases and both-path file continuation retain their source identities and disabled-provider
+refusal. Complete package/campaign combinations remain open. Dragoon has an isolated authored candidate awaiting
+integration and validation. Follow the [mod specification](mm8-mods-and-custom-characters.md) for title-owned rules.
 
 ## Relocated Knight promotion packs
 
@@ -293,7 +298,8 @@ evidence. Guild, level/mastery training, bank/temple, bounty/Arena, tavern/food/
 named source/fresh-process contracts. Travel uses MM8's dungeon confirmations, mainland borders and transport
 tables rather than MM7's graph. Native props, conditions, defeat and actor/spell consumers retain their own controls.
 
-Full service configuration, authored access/deadline paths, map-note writeback, held travel spells, exact Hour of
+Full service configuration, authored access/deadline paths, remaining map-note presentation/import cases, held travel
+spells, exact Hour of
 Power metadata, consumable acquisition, combat/spell catalogues and native-import/campaign acceptance remain open.
 Optional vendor-on-visit refresh has separate round-1 source acceptance and is absent from the installed helper.
 
@@ -320,7 +326,8 @@ git show 7f51a7849:docs/mm8-status.md
 
 Use those records for a named contract, then check current callers, source, settings and receipts before reusing
 evidence through the guard. A historical skip, fixture or uncompleted receipt does not become a new passing result.
-This cleanup preserves the fixed system inventory and all acceptance checklist lines.
+The fixed inventory and broad checklist retain their own evidence boundaries. Bounded outcome counts do not
+automatically close every requirement row they touch.
 
 ## Source
 

@@ -138,6 +138,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8MapTimersProfile.cpp
         GameTests_MM8RegionalJourneyProfile.cpp
         GameTests_MM8MapTimers.cpp
+        GameTests_MM8ItemEffects.cpp
         GameTests_MM8ItemLifecycle.cpp
         GameTests_MM8ItemContinuation.cpp
         GameTests_MM8ItemContinuationProfile.cpp

@@ -971,6 +971,13 @@ Fist projectiles. Their native-off dispatch returns without a projectile or soun
 branch does. Caller-owned casting windup and recovery remain. The actual AI fixture supplies these spell slots
 explicitly. It does not claim an original naturally occurring caster or heard audio acceptance.
 
+MM8 startup parses monster projectile names through the existing default-on `gameplay.fix_monster_missiles`.
+`FireAr` maps to the flaming-arrow projectile and `Rock` to the Earth projectile. Off mode leaves those two
+unrecognized, while canonical `ARROWF` and `EARTH` remain supported. This changes projectile selection, not the
+attack row's damage type. The actual attack-two AI acceptance fixture retains parsed projectile fields and
+supplies only selection, placement and target prerequisites. It does not establish naturally encountered combat
+or every monster projectile family.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

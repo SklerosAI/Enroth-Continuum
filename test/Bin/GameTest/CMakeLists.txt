@@ -171,6 +171,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8PartyStores.cpp
         GameTests_MM8Overlays.cpp
         GameTests_MM8MonsterSpells.cpp
+        GameTests_MM8MonsterImpacts.cpp
         GameTests_MM8BooksAndNotes.cpp
         GameTests_MM8ActorAI.cpp
     GameTests_MM8MissileAliases.cpp

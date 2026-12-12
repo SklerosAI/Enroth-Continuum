@@ -9,15 +9,14 @@ MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary sa
 opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling
 work but does not contain all of these MM8 owners. Do not restart from an old renderer or artwork experiment.
 
-On December 12 the owner authorizes finishing documentation cleanup, then fifty concrete MM8 development items
-in five ten-item rounds, with parallel bounded lanes and an affected rebuild/test round after each ten. This
-instruction supersedes the previous MM8 feature pause. It does not authorize replacing the installed app or
-changing owner saves. MM6/MM7 backlog work and separate artwork experiments retain their own boundaries.
+The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
+a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
 Before editing runtime code, reconcile relevant shared/tooling changes against this branch and select exact
-acceptance predicates from the [validation plan](mm8-validation-plan.md). The first priority remains actual native
-Fortune provider entry and paid-service continuation. Existing backend fixtures do not close the player route.
-Continue with regional/dungeon progression and the required mod contracts in dependency order.
+acceptance predicates from the [validation plan](mm8-validation-plan.md). The accepted first round covers actual
+native ore-provider input and paid continuation.
+Resolve the unaccepted batch and its failing checks before extending regional/dungeon progression.
 
 The [full checklist](mm8-full-implementation-todo.md) owns requirement IDs and checkbox closure. This cleanup
 changes no checklist row, runtime owner or execution result. The contracts below summarize earlier accepted
@@ -35,6 +34,25 @@ Ore acquisition, body/storage setup and map placement in these transaction tests
 ore comparison uses the selected character's bag or the held cursor. The duplicate-payment sentinel is deliberately
 in that selected bag. Complete Fortune source families, natural acquisition, installed acceptance and full campaign
 remain separate from these ten contracts. Later ten-item rounds use the same source/evidence separation.
+
+## Restart boundary
+
+The next integrated candidate at `373f41b72` builds, but round 2 is unaccepted. The existing guarded receipt fails
+at the stale-enchantment control: its fixture expects an identified replacement item and receives an unidentified
+one. The bounty fresh-process continuation also fails to find its expected dialogue button. Their causes remain
+unresolved. Do not count this batch as passed or close its checklist rows. Enchantment, bounty, enhanced-Minotaur
+creation and map-note changes in that candidate need their remaining validation after the failures are resolved.
+
+Four temporary SSD lanes retain the next unaccepted work. `codex/mm8-controls-round3`,
+`codex/mm8-fortune-round3` and `codex/mm8-class-consumers-round3` have committed source awaiting integration and
+runtime checks. `codex/mm8-minotaur-round3` contains incomplete uncommitted adoption/equipment/promotion work.
+Preserve those changes and their untracked files. Do not discard or merge them merely to reduce checkout count.
+Locate each with `git worktree list` and inspect its own status before resuming.
+
+The SSD wrapper identity/free-space check passes during this documentation review. The configured MM8 build and
+toolchain links resolve to the mounted development image. No new gameplay checks, rebuild or installation runs
+in this documentation pass. The first restart work is failure investigation on the continuing candidate, followed
+by its affected guarded and transaction checks before further integration.
 
 ## Local 0.2 release wrap
 
@@ -69,8 +87,8 @@ The historical December 4 input-journey checkpoint records 55 of 444 active deli
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.
 These checkpoint counts are retained as historical accounting, not recalculated by this documentation cleanup.
 
-The fixed implementation inventory below is unchanged: 33 implemented baselines, 21 partial systems and four
-absent MM8 features. **I** means the named production baseline exists, **P** means substantial code has held or
+The fixed implementation inventory has 33 implemented baselines, 22 partial systems and three absent MM8
+features. Enhanced Minotaur is partial because built-in forms and creation code exist but remain unaccepted. **I** means the named production baseline exists, **P** means substantial code has held or
 missing scope, and **A** means no delivered MM8 implementation for that feature. They do not certify every native
 branch, complete campaign, original import or installed acceptance. The former equal-weight breadth estimate
 is not an estimate of remaining effort or time. Count integrated providers once and keep inventory revisions explicit.
@@ -129,7 +147,7 @@ is not an estimate of remaining effort or time. Count integrated providers once 
 | SYS-48 | [Remaining screens/render/physical input](../src/GUI/MM8HudLayout.h) | P |
 | SYS-49 | [MM8 deterministic trace/replay admission](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) | A |
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
-| SYS-51 | [Enhanced Minotaur requested package](../docs/mm8-mods-and-custom-characters.md) | A |
+| SYS-51 | [Enhanced Minotaur requested package](mm8-mods-and-custom-characters.md), built-in creation/forms pending validation | P |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-53 | [Fortune providers](../src/GUI/UI/MM8FortunesTurn.cpp), saved native receipts. Input, hidden UI and fresh-process rewards pass. Installed/combined-mod gates remain | P |
 | SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
@@ -272,7 +290,7 @@ tables rather than MM7's graph. Native props, conditions, defeat and actor/spell
 
 Full service configuration, authored access/deadline paths, map-note writeback, held travel spells, exact Hour of
 Power metadata, consumable acquisition, combat/spell catalogues and native-import/campaign acceptance remain open.
-Optional vendor-on-visit refresh is not supplied by ordinary stock persistence.
+Optional vendor-on-visit refresh has separate round-1 source acceptance and is absent from the installed helper.
 
 See [shop input](../test/Bin/GameTest/GameTests_MM8Shops.cpp), [rules](mm8-data-and-rules.md),
 [native-domain triage](mm8-validation-plan.md#partial-required-domain-coverage) and [open questions](open-questions.md).
@@ -280,9 +298,8 @@ See [shop input](../test/Bin/GameTest/GameTests_MM8Shops.cpp), [rules](mm8-data-
 ## Required mod delivery
 
 Fortune chest/corpse/bookshelf adapters have bounded input, hidden UI and ordinary-file continuation evidence.
-Paid ore has backend transaction/signature fixtures. Actual native provider entry, paid-service continuation,
-complete source census and final combinations remain open. Choose one provider and prove its real cost/RNG,
-cancel/refusal, recipient, acceptance and once-only continuation before expanding to unrelated producers.
+Paid ore has accepted native-provider input, cost/RNG, cancel/refusal and once-only file continuation from
+round 1. Complete source census, final combinations, natural acquisition and installed acceptance remain open.
 
 All Artifacts/Storage, vendor refresh, enhanced Minotaur, Dragoon, default-enabled 2–10-point horseshoes and remaining
 overrides follow their owning native mechanisms and explicit capability policy. Passive diagnostics already work.

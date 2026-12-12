@@ -4,10 +4,9 @@ The research-informed order, acceptance boundaries and feedback loop for remaini
 
 ## Authorization and baseline
 
-**MM8_DEVELOPMENT = ACTIVE.** The December 12 owner instruction authorizes finishing
-documentation cleanup, then fifty MM8 items in ten-item rounds with parallel bounded lanes and affected
-builds/tests after each round. This supersedes the MM8 feature pause. MM6/MM7 backlog work and other paused
-experiments remain outside this instruction. Installed app replacement and owner-save changes are not included.
+**MM8_DEVELOPMENT = AWAITING_RESTART.** The current owner request covers documentation cleanup and SSD
+readiness only. MM8 implementation awaits a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
 The installed MM8 helper retains `821b393ee`. MM6/MM7 have a later grouped-test replacement at `7863bd8f1`.
 Their current status and installed acceptance live on their continuing title branches. The published `ECv0.2.0`
@@ -48,7 +47,7 @@ the next ordinary session. Native precision questions without a symptom receive 
 
 Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenance and remaining audit acceptance,
 and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
-The December 12 instruction selects MM8 implementation after documentation cleanup. MM6/MM7 owner play continues.
+This documentation pass prepares the MM8 restart. It starts no implementation or gameplay tests.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -109,6 +108,10 @@ R4 retains the real-time morale precision and Strange Temple settled-exit questi
 until independent evidence supports a change. Historical issue numbers without a reproduced defect are not P0 work.
 
 ## MM8 remaining order
+
+The milestone sequence below is a planning map. The continuing `codex/mm8` status records accepted slices,
+unfinished batches and the first restart checks. Do not repeat an accepted provider route solely because
+its broader milestone remains open.
 
 Keep the original creation and opening quest/recruitment start. The first owner playtest and its repair delivery are
 complete milestones. Further playtests accompany usable increments rather than waiting for every system to be final.

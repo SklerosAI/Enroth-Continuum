@@ -18,8 +18,9 @@ The overall order of work is in the [project overview](project-overview.md). Cod
 `codex/mm8`. Claude retains MM6 ownership and may take explicitly assigned MM8 lanes. The installed MM8 helper
 supports an opening-area playtest with durable port-produced saves. The continuing MM8 branch owns its detailed
 status, validation plan and acceptance checklist. Read [MM8 status](mm8-status.md) before using older foundation notes.
-The December 12 owner instruction resumes MM8 after documentation cleanup, in ten-item implementation rounds.
-MM6/MM7 backlog work and unrelated experiments retain their existing authorization boundaries.
+The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
+a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
 Code that both titles run is shared core. The owner released shared MM6 and MM7 code to Claude while Codex is idle,
 so an MM6 fix may change a shared file when it has to. Check the live mailbox for Codex activity before relying on
@@ -47,8 +48,8 @@ branch in it, so a folder name often doesn't match its branch. `git worktree lis
 
 ### Implementation and test cadence
 
-For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
-Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
+The earlier December 12 MM8 implementation task used ten-item rounds. That task is paused during this
+documentation pass. A restart instruction must select the next work and its applicable regression cadence.
 
 The mandatory [regression policy](testing.md#required-regression-cadence) applies to Codex, Claude and subagents.
 Use [the regular-suite guard](../tools/test_policy.py) with a source-based plan. Batch 3–4 coherent steps before
@@ -201,7 +202,7 @@ broad checks merely to finish another small commit.
 
 ## Captures
 
-Retain progress images on the SSD within the shared 128 GB development budget, with no independent image-count cap.
+Retain progress images on the SSD with no independent image-count cap. The development image's size is the limit.
 Capture the current game surface after each development update and retain useful comparison evidence.
 On this Mac, write new development evidence and captures directly under
 `/Volumes/EnrothDev/Enroth-Continuum/artifacts`; the local compatibility paths also resolve there.

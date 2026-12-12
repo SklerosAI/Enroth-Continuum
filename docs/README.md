@@ -19,8 +19,9 @@ git show codex/mm8:docs/mm8-status.md
 git show codex/mm8:docs/mm8-validation-plan.md
 ```
 
-The December 12 owner instruction authorizes documentation cleanup followed by MM8 development in ten-item
-rounds. Resume in the continuing MM8 checkout after cleanup, with the affected build and tests after each round.
+The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
+a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
 ## Reading order
 

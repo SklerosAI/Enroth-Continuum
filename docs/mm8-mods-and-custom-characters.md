@@ -544,9 +544,8 @@ follows that character. Inactive or stale recipients, changed cursor ownership a
 consumption. Invalid amounts and skill-point overflow cannot spend the shoe. Save remains refused while the popup
 is open. Closed-popup ordinary saves use existing native skill-point and cursor/item owners with no new save schema.
 
-Source input and three-process continuation controls are authored for the round's combined acceptance. No passing
-run, installed delivery or natural horseshoe acquisition is claimed by this source change. Review the hidden whole
-frame and run the affected guarded and fresh-process gates before closing the feature's acceptance.
+Round 1 passes native input, three fresh-process continuation phases and whole-frame hidden review. Installed
+delivery, natural horseshoe acquisition and complete feature acceptance remain separate open gates.
 
 ### Fortune's Turn coverage
 

@@ -6,10 +6,9 @@ Dependency-ordered planning for remaining MM8 evidence, implementation gaps and 
 
 This plan retains the 2026-12-04 source/test/evidence audit at `5c5464017` and its later accepted milestones.
 The 2026-12-07 online research revision adds the [shared remaining-work plan](remaining-work-plan.md).
-**MM8_DEVELOPMENT = ACTIVE.** The December 12 owner instruction resumes MM8 after
-documentation cleanup. Complete fifty concrete items in five ten-item rounds with parallel bounded lanes, then
-build and run affected guarded tests after each ten. This task-specific cadence supersedes the usual 3–4-step
-routine cadence for these rounds. Keep failure investigation and affected save/transaction boundaries intact. The [status page](mm8-status.md) owns progress accounting and
+**MM8_DEVELOPMENT = AWAITING_RESTART.** The current request is documentation cleanup and SSD readiness.
+Existing development work is preserved without further implementation or test execution.
+The [status page](mm8-status.md) owns progress accounting and
 the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
 Use this page for the next execution order rather than replaying the older implementation milestones.
 
@@ -17,16 +16,16 @@ The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) i
 ordinary opening playtest and resumed development. Repair delivery `a2dad4d1a` passes full regression and bounded
 installed acceptance, including normal creation, copied owner saves, new manual-save fresh-process continuation,
 Inn transactions, spellbook navigation and three-title recording-on/off. The owner subsequently redirects the
-batch to the local 0.2 MM6 alpha and SSD-independent installation. The release wrap is complete on the [status page](mm8-status.md#local-02-release-wrap). Its pause is superseded
-by the December 12 instruction.
+batch to the local 0.2 MM6 alpha and SSD-independent installation. The release wrap is complete on the [status page](mm8-status.md#local-02-release-wrap). Current development
+scope and the restart boundary are recorded at the top of that page.
 
 Source `a844a4f4a` closes SAVE-20 with native layout, real-save hidden rendering, fresh-process image persistence
 and image-free-save compatibility checks. The local 0.2 package includes that implementation in helper `821b393ee`.
 Final source checks and native installed acceptance pass with the SSD unmounted: all Atlas buttons, copied-profile
 load/quicksave/normal quit/fresh-process reload, and MM8's real save preview. `ECv0.2.0` was published on 2026-12-06.
-Native Fortune provider entry and paid service continuation
-remain the next bounded mod checks after the owner resumes development. The actual provider route and paid-service continuation were planned but not closed
-before the release redirect. Paid-ore backend/signature fixtures already exist.
+The later accepted round 1 covers actual native ore-provider input and paid file continuation. The current
+restart boundary is the unaccepted enchantment/bounty/creation/map-note batch on the continuing status page.
+Complete Fortune source families and final combinations remain open.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 
@@ -139,7 +138,7 @@ Cost timing is source-specific. Do not assume Cancel refunds an already paid tra
 native commit point. Full-inventory and artifact exclusions belong to the selected producer, not a generic guessed
 loot rule. Directly supplied rewards remain fixtures rather than natural acquisition evidence.
 
-Use the owner's current ten-item round cadence and the affected transaction gate. Capture changed popup/provider UI in
+On restart, confirm the selected batch cadence and use the affected transaction gate. Capture changed popup/provider UI in
 full context before broad regression. Do not rerun every unchanged image or campaign. Independent native regional
 work can proceed after authorization if a disputed mod oracle blocks only this adapter.
 

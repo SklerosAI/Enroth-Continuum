@@ -8,7 +8,7 @@ mods, future custom characters and Apple Silicon delivery.
 Dated checkpoint paragraphs below are historical. Current installed scope belongs to [MM8 status](mm8-status.md).
 The 2026-12-07 plan revision retains all requirement IDs and checkboxes and authorizes no execution.
 
-Historical accounting checkpoint: December 4, 2026. The December 12 instruction resumes MM8 after documentation cleanup. This checklist records the complete delivery
+Historical accounting checkpoint: December 4, 2026. Current scope and restart gates live on the MM8 status page. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word
@@ -1229,7 +1229,7 @@ model](mm6-playthrough-go-no-go.md).
 ## Execution constraints
 
 Use bounded lane ownership and the live local mailbox. Codex leads MM8 planning and assigns Claude and subagent
-lanes. Inside the shared 128 GB SSD budget, worktree/cache/artifact counts are uncapped. Leave active MM6 work alone.
+lanes. Worktree/cache/artifact counts are uncapped within the development image's capacity. Leave active MM6 work alone.
 Use one guarded coordinator for regular checks, with at most two eligible GAME children globally and exclusive UNIT
 execution. Serialize specialized profile/campaign/capture phases and keep builds/source edits outside checked jobs.
 Resource admission, abort thresholds and free-space floors follow [testing](testing.md#required-regression-cadence).
@@ -1240,7 +1240,7 @@ on the SSD development volume. Use the checked SSD launcher and external tempora
 installed game data and live profiles/saves retain their authorized locations. Refuse a missing SSD instead of silently
 writing development artifacts to the system disk.
 
-Progress images have no independent count cap within the shared **128 GB** SSD budget. Capture a fresh image after
+Progress images have no independent count cap within the development image's capacity. Capture a fresh image after
 each development update and reserve capacity before writing. Keep images and receipts physically on the SSD and
 retain useful comparison evidence. During an ABI rebuild, finish the consistent candidate before running a capture.
 
@@ -1250,11 +1250,11 @@ Shared Character changes require rebuilt objects and the applicable MM7/MM6 cont
 consistency issue may need an earlier focused check. See [testing](testing.md#targets) and
 [the agent workflow](agent-workflow.md#implementation-and-test-cadence) for the owner-directed policy.
 
-The nominal Enroth development allocation on the SSD is capped at **128 GB (128,000,000,000 bytes)**, including all
-compiler caches, build trees, development tools, auxiliary worktrees, captures, logs and temporary/private artifacts.
-Cache budgets share this limit. Preserve live saves and evidence, and reclaim reproducible cache/build output first.
-Within this total the owner permits any cache, worktree or other artifact count that accelerates development.
-Reconcile temporary resources at round end. Available physical space and the free-space floors also apply.
+The mounted development image's size is the allocation limit for compiler caches, build trees, development tools,
+auxiliary worktrees, captures, logs and temporary/private artifacts. The former fixed 128 GB ceiling is removed.
+Preserve live saves and evidence, and reclaim reproducible cache/build output first when space is needed.
+Reconcile temporary resources at round end after preserving their contents. Maintain at least 10 GiB free and
+the launcher command reserve. There are no independent cache, worktree or artifact count limits.
 See [storage policy](build-and-dev-setup.md#external-development-storage).
 
 ## Separately deferred work

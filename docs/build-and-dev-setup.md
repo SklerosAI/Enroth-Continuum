@@ -114,8 +114,8 @@ No symlink or change to the original archives is required. The selected drive mu
 
 An external app bundle is a separate placement choice. Bundled helpers resolve relative to the app, but relocation,
 Dock links and future app replacement still need validation. Atlas has no ordinary external-profile selector.
-Moving files does not change a helper's implemented title or save capabilities. The installed MM8 preview and the
-source runtime's durable-profile support remain separate acceptance boundaries.
+Moving files does not change a helper's implemented title or save capabilities. The installed MM8 opening-area playtest and
+the newer source runtime remain separate acceptance boundaries.
 
 Keep the data drive connected throughout play. Archive files use memory-mapped backing, and Atlas has no game-data
 unmount recovery contract. Local saves reduce exposure to interrupted writes but do not preserve unsaved progress
@@ -128,8 +128,8 @@ and [external-storage access permissions](https://support.apple.com/en-sg/guide/
 
 ## MM8 checkout and SSD preparation
 
-For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
-Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
+The earlier December 12 MM8 implementation task used ten-item rounds. That task is paused during this
+documentation pass. A restart instruction must select the next work and its applicable regression cadence.
 
 The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
 Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
@@ -142,9 +142,9 @@ The current MM8 SSD wrapper now uses the mounted image's size instead of the ret
 Older experiment checkouts can retain that obsolete tool limit. Use the current MM8 or main-checkout wrapper,
 retaining the intended working directory. The wrapper preserves the caller's working directory.
 
-The December 12 instruction authorizes MM8 implementation after documentation cleanup, using ten-item rounds.
-Read the status and validation plan on `codex/mm8` for the selected contracts and affected checks. No installed
-app replacement or change to owner profiles is included.
+This documentation pass verifies the SSD setup without starting an implementation batch. On restart, read the
+status and validation plan on `codex/mm8` before selecting contracts or affected checks. Installed app replacement
+and owner-profile changes need their own authorized task.
 
 ## Configured development checkout
 

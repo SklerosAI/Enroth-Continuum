@@ -9,6 +9,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -45,6 +46,9 @@ inline void caster(EngineController &game) {
     hero.uLevel = 50; // Declared legal mana reserve, not training/acquisition.
     hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
     hero.setSpellKnown(SPELL_WATER_TOWN_PORTAL);
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    ASSERT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    ASSERT_TRUE(hero.knowsSpell(SPELL_WATER_TOWN_PORTAL));
     ASSERT_GE(hero.GetMaxMana(), 100);
     hero.mana = 100;
     hero.health = hero.GetMaxHealth();
@@ -62,7 +66,11 @@ inline MM8ItemRecord heldPortal() {
 }
 inline void open(EngineController &game, bool held) {
     ASSERT_NO_FATAL_FAILURE(wait(game));
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    ASSERT_TRUE(pParty->pCharacters[0].CanAct());
+    ASSERT_FALSE(pParty->GetRedOrYellowAlert());
     if (held) {
+        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(330)), SPELL_WATER_TOWN_PORTAL);
         const auto source = heldPortal();
         auto *random = application->component<EngineRandomComponent>();
         const auto state = random->captureGameplayState();
@@ -70,7 +78,9 @@ inline void open(EngineController &game, bool held) {
         random->setType(RANDOM_ENGINE_SEQUENTIAL);
         random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 0u}); // Declared successful native Master scroll roll.
         game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
-        game.tick(2);
+        // Portrait use queues ScrollUse next-frame, which consumes the physical source and queues its cast.
+        // That cast queues OnCastTownPortal for the following frame. Match the native held-Lloyd input cadence.
+        game.tick(3);
         auto consumed = source;
         consumed.reset();
         EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), consumed);

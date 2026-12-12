@@ -5,6 +5,7 @@
 namespace rt = ready_portal_test;
 namespace {
 void sample(EngineController &game, bool held, bool dialogFix, bool saveFix, bool durable) {
+    SCOPED_TRACE(fmt::format("held={} dialogFix={} saveFix={} durable={}", held, dialogFix, saveFix, durable));
     ASSERT_NO_FATAL_FAILURE(rt::caster(game));
     engine->config->gameplay.FixMM8TownPortalRecovery.setValue(dialogFix);
     engine->config->gameplay.FixMM8TownPortalAutosave.setValue(saveFix);

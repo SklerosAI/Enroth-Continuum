@@ -15,6 +15,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -31,6 +32,7 @@
 #include "GUI/UI/MM6SaveLoadMenu.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/MM7SessionMods.h"
+#include "GUI/UI/MM8Storage.h"
 #include "GUI/UI/UISaveLoad.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -247,6 +249,18 @@ void Menu::EventLoop() {
                     pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM7SessionMods>();
                     current_screen_type = SCREEN_OPTIONS;
                 }
+                continue;
+
+            case UIMSG_OpenMM8Storage:
+                if (current_screen_type == SCREEN_OPTIONS && engine->gameTitle() == GameTitle::MM8 && mm8::mods::storageEnabled(GameTitle::MM8)) {
+                    engine->_messageQueue->clear();
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM8Storage>();
+                }
+                continue;
+
+            case UIMSG_MM8StorageControl:
+                if (auto *storage = dynamic_cast<GUIWindow_MM8Storage *>(pGUIWindow_CurrentMenu.get()))
+                    storage->handleInput(param);
                 continue;
 
             case UIMSG_OpenKeyMappingOptions:  // Open

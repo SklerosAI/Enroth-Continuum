@@ -20,6 +20,7 @@ set(GUI_UI_SOURCES
         UIDialogue.cpp
         UIBranchlessDialogue.cpp
         UIGame.cpp
+        MM8Storage.cpp
         MM7SessionMods.cpp
         UIGameOver.cpp
         UIHouses.cpp
@@ -66,6 +67,7 @@ set(GUI_UI_HEADERS
         UIDialogue.h
         UIBranchlessDialogue.h
         UIGame.h
+        MM8Storage.h
         MM7SessionMods.h
         UIGameOver.h
         UIHouseEnums.h

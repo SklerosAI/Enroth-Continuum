@@ -233,6 +233,8 @@ enum UIMessageType : uint32_t {
     UIMSG_MM8InspectControl = 2009,
     UIMSG_MM8MapNoteEdit = 2010,
     UIMSG_MM8MapNoteControl = 2011,
+    UIMSG_OpenMM8Storage = 2012,
+    UIMSG_MM8StorageControl = 2013,
 
     UIMSG_Invalid = 0xffffffff
 };
@@ -348,6 +350,7 @@ enum class WindowType {
     WINDOW_CREDITS,             // Vanilla MM7 uses 1.
     WINDOW_MONSTER_LOOT,
     WINDOW_MM7_SESSION_MODS,
+    WINDOW_MM8_STORAGE,
 };
 using enum WindowType;
 

@@ -30,7 +30,10 @@ GUIWindow_MM7SessionMods::GUIWindow_MM7SessionMods()
     : GUIWindow(WINDOW_MM7_SESSION_MODS, {0, 0}, render->GetRenderDimensions()) {
     CreateButton("SessionMods_Back", engine->gameTitle() == GameTitle::MM8 ? Pointi(254, 376) : Pointi(172, 305), {132, 28}, BUTTON_TYPE_NORMAL, 0,
                  UIMSG_Escape, 0, INPUT_ACTION_INVALID, "Back");
-    setKeyboardControlGroup(1, false, 0, 0);
+    if (engine->gameTitle() == GameTitle::MM8 && mm8::mods::storageEnabled(GameTitle::MM8))
+        CreateButton("SessionMods_Storage", {254, 332}, {132, 28}, BUTTON_TYPE_NORMAL, 0,
+                     UIMSG_OpenMM8Storage, 0, INPUT_ACTION_INVALID, "Item storage");
+    setKeyboardControlGroup(static_cast<int>(vButtons.size()), false, 0, 0);
 }
 
 void GUIWindow_MM7SessionMods::Update() {
@@ -45,15 +48,19 @@ void GUIWindow_MM7SessionMods::Update() {
         const std::array rows = {
             std::string("Fortune's Turn: ") + (enabled ? "On" : chests ? "Chests only" : "Off"),
             std::string("Monster loot: ") + onOff(enabled && engine->config->gameplay.MM8MonsterLootRerollInGame.value()),
-            std::string("Chests & other loot: ") + onOff(chests && engine->config->gameplay.MM8OtherLootRerollInGame.value())
+            std::string("Chests & other loot: ") + onOff(chests && engine->config->gameplay.MM8OtherLootRerollInGame.value()),
+            std::string("All Artifacts: ") + onOff(mm8::mods::allArtifactsEnabled(GameTitle::MM8)),
+            std::string("Item storage: ") + onOff(mm8::mods::storageEnabled(GameTitle::MM8))
         };
-        int y = 154;
+        int y = 144;
         for (const auto &row : rows) {
             DrawText(assets->pFontLucida.get(), {68, y}, colorTable.PaleCanary, row, frameRect);
-            y += 34;
+            y += 28;
         }
         DrawText(assets->pFontLucida.get(), {68, 294}, colorTable.White,
                  "Change launch options in Atlas.\nUse the in-game loot switches for this session.", frameRect);
+        if (mm8::mods::storageEnabled(GameTitle::MM8))
+            drawButton({254, 332, 132, 28}, "Item storage");
         drawButton({254, 376, 132, 28}, "Back");
         return;
     }

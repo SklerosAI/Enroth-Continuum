@@ -161,7 +161,9 @@ GAME_TEST(MM8GrayFaceSpells, LightBoltRealProjectileDoublesOnlyMM8UndeadBeforeRe
     hero.setSpellKnown(SPELL_LIGHT_LIGHT_BOLT);
     hero.setSpellKnown(SPELL_LIGHT_SUNRAY);
     ASSERT_EQ(hero.getActualSkillValue(SKILL_LIGHT), CombinedSkillValue(4, MASTERY_GRANDMASTER));
-    ASSERT_NO_FATAL_FAILURE(placeClock(game, Time::fromDays(pParty->GetPlayingTime().toDays() + 1) + Duration::fromHours(12)));
+    // Learned Light spells are natively free during12:00. Declare daylight outside that minute so every
+    // actual cast independently witnesses its ordinary5/50SP fee, including the first matrix case.
+    ASSERT_NO_FATAL_FAILURE(placeClock(game, Time::fromDays(pParty->GetPlayingTime().toDays() + 1) + Duration::fromHours(13)));
     for (SpellId spell : {SPELL_LIGHT_LIGHT_BOLT, SPELL_LIGHT_SUNRAY}) {
         for (int nativeMonster : {52, 91}) { // MM8 Vampire is undead; Cyclops is not, despite MM7's ID range.
             for (int resistance : {0, 50, 200}) {
@@ -196,6 +198,7 @@ GAME_TEST(MM8GrayFaceSpells, LightBoltRealProjectileDoublesOnlyMM8UndeadBeforeRe
                     auto hp = actorTapes.hp(id);
                     test.startTaping();
                     game.tick();
+                    ASSERT_FALSE(pParty->uCurrentHour == 12 && pParty->uCurrentMinute == 0);
                     game.castSpell(0, spell);
                     game.tick();
                     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);

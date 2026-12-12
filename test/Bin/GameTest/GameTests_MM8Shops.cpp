@@ -23,6 +23,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/Houses/Shops.h"
+#include "GUI/UI/ItemGrid.h"
 #include "Utility/ScopeGuard.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -972,5 +973,86 @@ GAME_TEST(MM8Shops, IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConscious
             game.tick();
             EXPECT_EQ(body.conditions.has(CONDITION_UNCONSCIOUS), !c.conscious);
         }
+    }
+}
+
+
+GAME_TEST(MM8ItemTint, DISABLED_RepairTintCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_ITEM_TINT_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string correctedPath(path);
+    const std::string nativePath = correctedPath.substr(0, correctedPath.size() - 4) + "-native.png";
+    ASSERT_TRUE(isOffscreenCapturePath(nativePath.c_str()));
+    const bool oldFix = engine->config->gameplay.FixMM8BrokenItemTint.value();
+    const bool oldHighlight = engine->config->gameplay.ShowUndentifiedItem.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8BrokenItemTint.setValue(oldFix);
+        engine->config->gameplay.ShowUndentifiedItem.setValue(oldHighlight));
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    // Declared regular native weapon, broken/unidentified flags and physical record0, not a purchased item.
+    ASSERT_TRUE(mm8::addItemById(&hero.inventory, static_cast<ItemId>(1), std::to_underlying(ITEM_BROKEN)));
+    InventoryEntry entry = hero.inventory.find(static_cast<ItemId>(1));
+    ASSERT_TRUE(entry);
+    ASSERT_EQ(entry.index(), 0);
+    ASSERT_TRUE(entry->IsBroken());
+    ASSERT_FALSE(entry->IsIdentified());
+    ASSERT_NO_FATAL_FAILURE(inventoryService(game, static_cast<HouseId>(1), 2)); // Actual display-equipment -> Repair.
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    engine->config->gameplay.ShowUndentifiedItem.setValue(false); // Native house highlighting does not depend on this option.
+    GraphicsImage *icon = assets->getIcon(entry->GetIconName());
+    ASSERT_NE(icon, nullptr);
+    const auto &pixels = icon->rgba();
+    Pointi opaque(-1, -1);
+    // Pick a real native pixel safely inside an opaque patch. No generated replacement art or expected output
+    // texture is injected; the renderer's red/green tint must supply its two zeroed channels.
+    for (int y = 1; y + 1 < pixels.height() && opaque.x < 0; ++y)
+        for (int x = 1; x + 1 < pixels.width() && opaque.x < 0; ++x) {
+            bool solid = true;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const Color value = pixels[Pointi(x + dx, y + dy)];
+                    solid &= value.a == 255 && value.r > 32 && value.g > 32;
+                }
+            if (solid)
+                opaque = {x, y};
+        }
+    ASSERT_GE(opaque.x, 0);
+    const Pointi origin = mapFromInventoryGrid(entry.geometry().topLeft(), characterInventoryGridOrigin(GameTitle::MM8)) +
+        Pointi(itemOffset(icon->width()), itemOffset(icon->height()));
+    const Pointi sample = origin + opaque;
+    ASSERT_TRUE(characterInventoryGridRect(GameTitle::MM8).contains(sample));
+    const auto &context = engine->_mm8SessionResources->view().inventory;
+    const std::string raw = shopStockItemBytes(captureMM8WorldItem(*entry, context));
+    const auto gold = pParty->GetGold();
+    const Time time = pParty->playing_time;
+    game.moveMouse(itemPixel(entry));
+    game.tick();
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8BrokenItemTint.setValue(fixed);
+        const RgbaImage frame = drawOffscreenGameFrame(game, true);
+        ASSERT_EQ(frame.size(), (Sizei{640, 480}));
+        const Color value = frame[sample];
+        EXPECT_EQ(value.b, 0);
+        if (fixed) {
+            EXPECT_GT(value.r, 0);
+            EXPECT_EQ(value.g, 0);
+        } else {
+            EXPECT_EQ(value.r, 0);
+            EXPECT_GT(value.g, 0);
+        }
+        writeOffscreenCapture((fixed ? correctedPath : nativePath).c_str(), frame);
+        EXPECT_EQ(shopStockItemBytes(captureMM8WorldItem(*entry, context)), raw);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        EXPECT_EQ(pParty->playing_time, time);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_TRUE(entry->IsBroken());
+        EXPECT_FALSE(entry->IsIdentified());
     }
 }

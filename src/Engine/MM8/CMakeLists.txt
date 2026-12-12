@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 
 add_library(engine_mm8_executable STATIC
     MM8Executable.cpp MM8Executable.h
-    MM8Resistance.cpp MM8Resistance.h
+    MM8Resistance.cpp MM8Resistance.h MM8ItemTint.h
     MM8ClassRules.cpp MM8ClassRules.h MM8CreationRules.h
     MM8ArenaRules.cpp MM8ArenaRules.h
     MM8SpellRules.cpp MM8SpellRules.h
@@ -77,7 +77,7 @@ target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable libra
 target_check_style(engine_mm8_combat_rules)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_executable OBJECT Tests/MM8ArtifactCollection_ut.cpp Tests/MM8MapNotes_ut.cpp Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
+    add_library(test_engine_mm8_executable OBJECT Tests/MM8ItemTint_ut.cpp Tests/MM8ArtifactCollection_ut.cpp Tests/MM8MapNotes_ut.cpp Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
         Tests/MM8ArenaRules_ut.cpp Tests/MM8ItemUse_ut.cpp)
     target_link_libraries(test_engine_mm8_executable PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_executable)

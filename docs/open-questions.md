@@ -59,15 +59,10 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
 
 ## MM6: media and UI
 
-- **Generated artwork, paused again.** Held frame corrections, remaining texture generation and final color, pose,
-  transparency and pack acceptance remain open. The owner pauses the December 11 retry round after the weekly token
-  allowance is exhausted. The next intended step is the audit's eight high-priority retry items after local native
-  comparison, one image-generation call per item. One separate bat candidate exists. Clarify the owner's expected
-  Claude rendering backend before more dispatch. The [artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint)
-  owns counts and private evidence pointers. Raw generation does not imply owner-approved game use.
-  The separately authorized [local GPU comparison](mm6-local-image-tools.md) completes all nine neutral samples,
-  with no artificial memory cap. It does not close animation QA or resume the wider queue. Read its saved receipts
-  before dispatching from another Claude session.
+- **Generated artwork awaits owner review.** Every MM6 sprite and texture has a reference-edit render or, for effects, a plain upscale. The frames
+  Claude's review failed were re-rendered once. Owner review, the tier recolour, pack building and Atlas integration
+  remain open. MM7 and MM8 renders used the earlier prompts without the rear-view fix and have had no review. The
+  [artwork state](mm6-campaign-status.md#artwork-state) owns the current step. Raw renders do not imply game use.
 
 - **Interaction latency.** The owner notes a pause when opening chests, doors and dungeons during concurrent
   development work. No independent performance defect is isolated. Recheck normal play without active builds before

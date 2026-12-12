@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Refuse a new worktree when the applicable checkout budget is used up.
 
-With the owner's SSD mounted, checkout counts are informational. The shared
-128 GB allocation and physical resource floors govern development. Without the
+With the owner's SSD mounted, checkout counts are informational. The development
+image size and physical resource floors govern development. Without the
 SSD, retain the legacy five-per-agent check.
 
 Usage: check_worktree_budget.py --agent claude|codex
@@ -71,7 +71,7 @@ def main() -> int:
     for path in unassigned:
         print(f"unassigned worktree: {path}")
     if ssd_mode:
-        print(f"Total SSD development worktrees: {len(paths)} (no count cap within the shared 128 GB SSD budget)")
+        print(f"Total SSD development worktrees: {len(paths)} (no count cap, the development image size is the limit)")
     if not ssd_mode and counts[args.agent] >= LIMIT_PER_AGENT:
         print("Reuse or clean up a finished worktree before creating another.", file=sys.stderr)
         return 1

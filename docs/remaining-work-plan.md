@@ -19,7 +19,8 @@ All execution below is conditional on a later owner instruction to resume the re
 
 The owner separately authorizes the bounded [nine-image local GPU comparison](mm6-local-image-tools.md) on
 December 11, including SSD tool installation and memory use without artificial caps. Its nine samples are complete.
-Game development and wider artwork production remain paused. This authorization does not resume the backlog below.
+The owner then authorizes the token-free reference-edit pass over all MM6, MM7 and MM8 sprites and textures,
+rendered on the Notre Dame CRC cluster. Game development remains paused. Neither authorization resumes the backlog below.
 
 The title status pages and [releases](releases.md) own installed identities and acceptance results.
 The published `ECv0.2.0` tag is unchanged. Planning creates no execution evidence and closes no checklist rows.
@@ -35,11 +36,9 @@ Older foundation milestones are historical prerequisites, not a queue to repeat.
 into iPad apps once the rendered sprite work is complete and in use. This records the owner's next project on the
 to-do list. Implementation remains deferred until the owner resumes that work.
 
-The immediate artwork step on resumption is the saved-render audit's eight high-priority sprite retries, checked
-against the original sprites locally, with one image-generation call per item. Preserve the existing bat candidate
-and completed prompts. The owner pauses this work again on 2026-12-11 after the weekly token allowance is exhausted.
-Clarify the expected image-rendering backend before further dispatch. The
-[artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint) owns the saved state and approval boundaries.
+The immediate artwork step is the owner's review of the MM6 reference-edit renders, then the token-free tier
+recolour of approved monster frames. The [artwork state](mm6-campaign-status.md#artwork-state) owns progress and
+approval boundaries.
 
 ## Phase IV after trilogy completion
 
@@ -295,7 +294,7 @@ failure, seed/clock/input prerequisites and any order dependence. Repeatedly ret
 Treat flaky evidence as a concrete isolation/runtime question, not a reason to weaken assertions or accept a skip.
 
 Use existing warm objects, dependency prefixes and ccache when compiler, flags, dependencies and source inputs are
-compatible. Keep the SSD budget and resource floors. Measure elapsed critical-path time before increasing workers.
+compatible. Keep the free-disk and resource floors. Measure elapsed critical-path time before increasing workers.
 Independent helper staging can reuse Atlas for engine-only updates on the current MM7 tooling branch. Its outer
 signed bundle still requires verified replacement. Atlas/resource changes use the full assembler.
 

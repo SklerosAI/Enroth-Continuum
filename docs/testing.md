@@ -1379,6 +1379,8 @@ external storage before running them. Reserve the full batch with the shared pri
 `$ENROTH_ARTIFACT_ROOT/maintain-progress-budget.py --reserve N`; it counts resolved external paths and checks the
 shared byte budget. Legacy count-limit/prune arguments do not authorize deletion under the current policy.
 Progress images share the mounted development image's capacity and have no independent count cap. Capture a fresh
+free space left in the development image. Legacy count-limit/prune arguments do not authorize deletion under the current policy.
+Progress images share the development image with everything else and have no independent count cap. Capture a fresh
 image after each development update. Reserve space for the full batch and preserve useful comparison evidence. The private single-frame runner is
 `/Volumes/EnrothDev/Enroth-Continuum/artifacts/runners/capture-update.py`, launched through `tools/dev-on-ssd.py`.
 It serializes the budget and game-test locks, records a receipt and verifies the image is physically on the SSD.

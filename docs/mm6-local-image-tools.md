@@ -1,6 +1,6 @@
 # MM6 local image tools
 
-How Claude uses SSD-hosted image renderers on the owner's M2 GPU for the bounded local artwork comparison.
+How the trilogy's sprites and textures are re-rendered from their originals, on the SSD and on the Notre Dame CRC cluster.
 
 ## Scope and ownership
 
@@ -14,8 +14,11 @@ original sprites, detailed inventories, archives or generated comparison artifac
 Prompts and private evidence stay on the SSD. The older production pipeline used built-in OpenAI image generation
 with Claude prompt authorship and review. These local samples do not change that historical attribution.
 
-Full sprite and texture production remains paused. The eight high-priority audit retries remain the next production
-step after the owner resumes. No comparison sample replaces an installed sprite or counts as animation acceptance.
+On the same day the owner chose the [reference edit](#reference-conditioned-edit) for all MM6, MM7 and MM8 art,
+rendered without model tokens. It supersedes the image-service production. Every MM6 frame is rendered, reviewed by
+Claude and, where it failed, re-rendered once. MM7 and MM8 are rendered with the earlier prompts apart from a few
+failed frames, and are not reviewed. The [artwork state](mm6-campaign-status.md#artwork-state) owns the next step.
+No render replaces an installed sprite or counts as animation acceptance before owner approval.
 MM6 and MM7 iPad apps follow completed sprite integration in the [remaining-work plan](remaining-work-plan.md).
 
 ## Installed tools and storage
@@ -250,7 +253,7 @@ This owner exception is specific to the local image comparison, not a change to 
 
 ## Current state and safe resumption
 
-[MM6 campaign status](mm6-campaign-status.md#local-gpu-comparison) owns the latest aggregate state. Private receipts
+The nine-sample comparison is complete. Private receipts
 are the live authority. In the comparison root, `reports/<engine>-<subject>.json` records the native command,
 process ID, status, elapsed time and output hash. Images are under `outputs/<engine>/<subject>.png`.
 Claude's prompts are under `prompts/` and original observations under `reports/claude-original-observations.md`.

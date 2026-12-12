@@ -858,3 +858,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   token-free MM7 and MM8 inventories decoded from the game archives and one review board per game.
 - 2026-12-11: Reviewed every finished MM6 reference-edit frame against its original with Claude subagents, then
   submitted the 900 failed or missing frames to CRC as single-frame tasks with view-aware, per-frame prompts.
+- 2026-12-12: All MM6 reference-edit re-renders are imported and the MM6 board gains Quick review and Animation
+  theatre for owner review. Monster tiers share frames by palette in all three games, so approved renders get a
+  token-free tier recolour. The 128 GB SSD budget is gone from the wiki, and the README reflects all three titles.

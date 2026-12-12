@@ -20,42 +20,27 @@ Environmental artwork retains original colors, brightness, saturation, accent pl
 The owner also permits distinct enemy rank recolors when multiple class levels share one sprite family. Reuse the
 shared animation geometry and keep each rank's palette consistent across all directions and actions. Preserve native
 rank differences and validate additional variants in the optional pack. This does not relax environmental color fidelity.
+In MM6, MM7 and MM8 most monster ranks already share one stored frame and differ only by palette, so a rank
+recolour maps each render through the native palette slots.
 
-All remaining generation prompts, creative decisions and revisions belong to actual Claude Opus 5.5. Codex assigns
-jobs, dispatches verified Claude prompts unchanged to the built-in image service, harvests SSD results and validates
-them. Completed pilots retain their existing authorship. Shared priest, goblin and mage ranks are priority reuse
-candidates when poses, directions and equipment match. Preserve per-rank gameplay, timing and scale metadata.
-Check stored pixel dimensions, native frame scale, in-world height and foot anchors too. Verified size-only variants
-can reuse generated artwork at their intended sizes. Similarity alone does not authorize automatic reuse.
+Since 2026-12-11 generated artwork comes from the token-free reference edit, which conditions FLUX.2 Klein on each
+original frame. It supersedes the earlier pipeline, in which Claude authored prompts and Codex dispatched them to the
+built-in image service. Preserve per-rank gameplay, timing and scale metadata. Check stored pixel dimensions, native
+frame scale, in-world height and foot anchors too. Verified size-only variants can reuse generated artwork at their
+intended sizes. Similarity alone does not authorize automatic reuse.
 
 On 2026-12-10 the owner explicitly approved sending generated-only reference images and text-only asset briefs to
 Claude for this work. On December 11 the owner additionally permits the original neutral front sprites for the
 Death Knight and female barbarian as Claude reference inputs for a one-time SVG and procedural-code drawing
 comparison, with permission to write those private sample files. Other original game images, archives, palettes,
 saves and credentials remain local. Neither exception authorizes public redistribution of original game data.
+For the reference-edit pass the owner also approved Claude's review of original and rendered frames side by side
+on private contact sheets.
 
-The owner then authorizes a nine-image local GPU comparison covering Minotaur, Death Knight and female barbarian,
-one sample per title-independent rendering tool. Claude reviews the original front references and supplies the
-prompts. MFLUX, Draw Things CLI and stable-diffusion.cpp perform the FLUX pixel rendering locally on the M2 GPU.
-Models, isolated environments, caches and outputs live on the development SSD. Use compressed weights and serial
-admission. The owner removes artificial memory caps and memory stop thresholds for this comparison on December 11.
-The shared SSD budget and free-disk guard remain. [Local image tools](mm6-local-image-tools.md) owns setup and
-Claude Desktop resumption. This is a bounded method comparison, with no pack replacement or full-production
-resumption. The [artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint) owns its current state.
-
-The owner resumed sprite generation and updates on 2026-12-10 in groups of two or three sheets. Actual Claude
-authors every new sprite prompt and revision. Generated outputs, prompt receipts, extraction and review artifacts
-write directly to the development SSD. Save and inspect each group before dispatching the next. Raw coverage does
-not grant game-use approval; the private review board still requires owner approval of the main image and complete
-animation set before a creature enters a game-use pack.
-
-The owner paused sprite and texture production again on 2026-12-10 after Claude reached its token limit.
-Preserve the private SSD checkpoint and queued work. The owner briefly resumes the saved-render audit and its eight
-high-priority retry items on December 11, then pauses again after the weekly token allowance is exhausted. The retries
-remain the next intended artwork step, one image-generation call per item after local original-sprite comparison.
-Clarify the expected rendering backend before more dispatch. Claude prompt authorship and review do not mean Claude
-renders the image pixels. Current progress and private evidence pointers are on
-[MM6 campaign status](mm6-campaign-status.md#artwork-production-checkpoint).
+The nine-image local GPU comparison of 2026-12-11 is complete. Raw coverage does not grant game-use approval. The
+private review board still requires owner approval of the main image and complete animation set before a creature
+enters a game-use pack. [Local image tools](mm6-local-image-tools.md) owns the method and the
+[artwork state](mm6-campaign-status.md#artwork-state) owns progress.
 
 The sections below retain the earlier experiment's authorization and findings in their historical context.
 

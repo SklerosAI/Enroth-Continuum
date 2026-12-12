@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Installed campaign and renderer evidence through 2026-12-10, with the December 11 artwork checkpoint and local GPU comparison.
+Installed campaign and renderer evidence through 2026-12-10, and the state of the reference-edit artwork pass.
 
 ## Summary
 
@@ -58,146 +58,31 @@ physical-input, native save/quit/relaunch, heard-media or long-campaign acceptan
 The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08 and later released the
 shared renderer integration. The continuing `codex/mm7` source contains the renderer and default-off MM6 artwork
 selector through history-preserving merge `3d73e9d5e`. The original experiment checkouts remain retained.
-Generated artwork is a separate private pack. The paused artwork-production round makes no native-archive, profile or
-save changes. The separate December 10 renderer installation is recorded above and preserves the campaign
-acceptance boundary.
+Generated artwork is a separate private pack. Artwork work makes no native-archive, profile or save changes. The
+separate December 10 renderer installation is recorded above and preserves the campaign acceptance boundary.
 
-### Artwork production checkpoint
+### Artwork state
 
-**Paused again by the owner on 2026-12-11 after the weekly token allowance is exhausted.** The next intended artwork
-step is the audit's eight high-priority retry items, one image-generation call per item, checked against the original
-sprites locally. One bat retry candidate is rendered and saved separately. No retry replaces a current frame.
-Preserve completed Claude prompt receipts and the incomplete authoring state. Resume only on a later owner instruction.
+On 2026-12-11 the owner chose the token-free [reference edit](mm6-local-image-tools.md#reference-conditioned-edit)
+for every MM6 sprite and texture, and then for MM7 and MM8. FLUX.2 Klein 4B redraws each frame conditioned on its
+original, on CPU job arrays on the Notre Dame CRC cluster, and the Mac restores the native mask and colours.
+Every canonical MM6 sprite and texture is finished, with effects as plain upscales. Claude compared every MM6 frame with its original, and the
+failures were re-rendered once with view-aware per-frame prompts. Those re-renders have not been reviewed yet.
 
-The owner expected Claude to render the images. Clarify the rendering backend before further dispatch: in the
-existing pipeline, Claude Opus 5.5 authors prompts and reviews generated-only references, while Codex dispatches
-the actual pixel rendering to the built-in OpenAI image service. Claude authorship is not a Claude image backend.
-Outside the explicitly authorized comparisons below, original sprite pixels remain local.
-New candidates require review before replacing existing frames or entering
-a game-use pack. All rendered outputs are saved directly on the development SSD.
+The next step is the owner's review on the MM6 board, with its Quick review and Animation theatre modes. Redo notes
+feed the next re-render round. After that review, Claude recolours approved monster frames into their other tiers'
+palettes without rendering. A game-use pack and Atlas integration follow owner approval of each creature's main
+image and complete animation set. [Local image tools](mm6-local-image-tools.md) records the pipeline, paths, boards
+and commands.
 
-Separately, the owner authorizes a one-time Claude drawing comparison on December 11: a neutral front Death Knight
-and female barbarian, each drawn as SVG and as independent procedural code. The owner explicitly permits sending
-those two original front sprite references to Claude and writing the private sample files. This is not a new image
-model or a production restart. No generated image service or game-use replacement is part of the comparison.
-Claude Opus 5.5 reads both originals and writes all four drawing sources. Local SVG and Pillow rendering succeeds.
-The owner rejects the Death Knight comparison's cartoon-like quality as unsuitable for the sprite pack. Retain the
-samples as a method comparison, with no production adoption or further experiments. Private sources and previews
-are under `reports/claude-svg-code-native-front-samples-20261211-r2/` in the production project.
+The earlier production, with Claude-authored prompts rendered by the built-in OpenAI image service, is superseded
+and is not resumed. Its private project stays unchanged on the SSD at
+`artifacts/mm6/full-graphics-8up-2026-12-09/project`, with its audit, retry candidates and `PAUSED.md`. The
+reference-edit pass still reads that project's inventory and copies its review board code. The one-time Claude SVG
+and procedural-code drawings were rejected as cartoon-like. The nine-sample local GPU comparison is complete and
+should not be relaunched.
 
-### Local GPU comparison
-
-The owner subsequently authorizes nine local GPU FLUX samples: one Minotaur, Death Knight and female barbarian per
-tool. The SSD holds isolated MFLUX, Draw Things CLI and stable-diffusion.cpp installations. Claude authors the prompts
-after original-sprite review and invokes scoped local rendering tools. Compressed FLUX.2 Klein 4B weights target the
-owner's M2 with 16 GB unified memory. The owner explicitly removes artificial memory caps and memory stop thresholds
-for this comparison. GPU work stays serial and retains the shared SSD budget and free-disk guard. Model downloads and
-sample outputs stay on the SSD, with receipts under `artifacts/mm6/local-flux-comparison-20261211/` relative to the
-development root. This bounded comparison does not resume full production or replace game-use art.
-
-On December 11, all nine requested images complete, three per tool. Claude authors the prompts after reviewing the
-original front sprites and invokes each renderer once per subject. Saved receipts match the same prompt hash and
-seed across engines. The source-built stable-diffusion.cpp detects `MTL0` as the Apple M2, and all native render
-processes exit successfully. Models and installed tools remain on the SSD for later use.
-The comparison root holds `comparison.html`, `comparison.png`, per-engine outputs and `reports/final-validation.json`.
-A separate Claude reference-edit experiment conditions MFLUX's FLUX.2 Klein edit mode directly on each original
-sprite. It is complete for the same three subjects and the owner rates it best of all attempts, including the
-production image-service frames. Its receipts are under `reference-edit/` and `comparison-4way.html` compares every
-method. It is not part of the nine samples and does not resume production or replace game-use art.
-[Local image tools](mm6-local-image-tools.md#reference-conditioned-edit) records the exact method.
-On 2026-12-11 the owner chose this method for all MM6 art. A token-free procedural pass over every canonical MM6
-sprite and texture runs locally under `artifacts/mm6/reference-edit-batch/`. Its outputs are review candidates,
-not a game pack. [Local image tools](mm6-local-image-tools.md#procedural-pass-over-every-mm6-sprite-and-texture)
-records how to resume, stop and review it.
-The packaged stable-diffusion.cpp binary exposes CPU devices only and is not used for GPU rendering.
-Check live receipts before continuing. The original comparison is complete and should not be relaunched.
-[Local image tools](mm6-local-image-tools.md) records versions, paths,
-Claude Desktop connection steps, resource policy and the exact resumption procedure.
-
-### Production queue retained through the comparison
-
-The audit checkpoints and retry candidates are under `reports/claude-all-render-audit-20261211T182218Z/` and
-`reports/high-priority-retries-20261211/` relative to the private production project below. The audit covers current
-sprite and texture contact sheets, with selected full-resolution checks. Its final historical comparison and
-consolidated report remain incomplete. Native comparisons can correct provisional audit findings.
-The audit's priority is frame-to-frame animation consistency, including anatomy, silhouette, equipment, colors,
-lighting, scale and foot anchors across a creature's full sequence. A pleasing neutral pose alone does not close
-those findings. Preserve the audit's frequent saved checkpoints and actual retry receipts for the next Claude session.
-
-The latest requested round covers 16 held sprite fixes and 68 previously ungenerated texture sheets:
-
-| Requested work | Saved or provisionally closed | Remaining |
-| --- | --- | --- |
-| Texture sheets | 11 saved | 57 unrendered |
-| Held sprite frames | 2 fixes passed review and were harvested | 14 fixes still held |
-
-Saved texture sheets are raw candidates, not accepted artwork. Remaining review includes original color coverage,
-motif and layout fidelity, transparency, pose, silhouette and common animation scale. Passing frames are retained
-byte-for-byte when selected corrections are harvested. Owner approval of the main image and complete animation set
-still precedes game use. The full pack remains incomplete and uninstalled.
-
-Across the broader active world-art queue, 536 of 772 sheets have raw generation, covering 4,069 of 5,871 canonical
-world images. The unrendered queue contains 179 sprite sheets and 57 texture sheets. Those 179 sprite sheets are a
-separate backlog from the paused request to finish the held fixes and remaining textures.
-
-The canonical private production project is on the SSD:
-
-```text
-/Volumes/EnrothDev/Enroth-Continuum/artifacts/mm6/full-graphics-8up-2026-12-09/project
-```
-
-Relative to that root, read these files in order. Detailed asset identifiers, prompts, inventories and findings stay
-there, outside public Git:
-
-1. `PAUSED.md`, then `reports/owner-pause-fixes-and-textures-20261210.json`, for the exact pause and ready next jobs.
-2. `reports/fixes-and-68-textures-20261210.json`, for the bounded requested scope.
-3. `reports/progress.json`, `reports/generation-ledger.jsonl` and the matching claims/model receipts, for live state.
-4. The relevant `reports/correction-atlases/` and `reports/claude-parallel/` receipts, for unresolved QA.
-
-### Resume in a new session
-
-At the pause, the main checkout is `/Users/tburton2/Desktop/Repos/Enroth-Continuum` on `codex/mm7`. Recheck the branch
-and working tree before work. Use the current [agent workflow](agent-workflow.md) and leave active Claude MM6 worktrees alone.
-Read the checkpoint above, [open questions](open-questions.md#mm6-media-and-ui) and the
-[artwork ownership and approval rules](mm6-hd-rendering.md#current-engine-and-artwork-decision).
-
-The initial repository/storage checks start no model or game jobs:
-
-```bash
-git status --short
-git worktree list
-python3 tools/dev-on-ssd.py --status
-```
-
-If the SSD or expected project is unavailable, stop without creating an internal fallback. The durable private
-runners are in the project's `scripts/` folder. Several import `/private/tmp/mm6-pack-production.py`, and the
-correction/QA runners also use `/private/tmp/mm6-correction-atlas.py` or `/private/tmp/mm6-color-metrics.py`.
-Matching durable copies exist under `scripts/` at this checkpoint. Do not rely on scratch surviving a restart.
-Before restoring missing scratch aliases, compare and preserve any differing copies.
-
-Only after the owner resumes:
-
-1. Run private runners through `tools/dev-on-ssd.py` and keep the resource and shared-budget guards intact.
-   Wait for preparation commands to finish successfully before starting dependent authoring or generation.
-   A yielded command session can still be waiting for memory admission.
-2. Compare claims, raw images, the latest ledger entries and exact Claude model receipts before dispatch. A claim
-   alone is not evidence of a completed render. A tool timeout is not evidence that a render failed.
-3. Review the final saved texture group named by the checkpoint before repeating any request. The next ready
-   texture group and two ready correction prompts are recorded there. Two further correction specifications still
-   need Claude authorship. Do not confuse prepared specifications with verified prompts or rendered sheets.
-4. Continue the 14 held fixes and 57 unrendered textures in groups of two or three sheets. Retain actual Claude
-   authorship and dispatch its verified prompts unchanged. Keep generated images, receipts and extraction on SSD.
-   Unprepared textures require local native-contact inspection and text-only descriptions first. Preserve original
-   color statistics and motif positions. A `needs_semantic_review` job is not ready to render.
-5. Validate active cells and harvest only passing corrections. Inspect exact runtime alpha-cutoff previews and
-   original color/geometry facts. Preserve completed cells and immutable predecessors. Do not hide matte, pose or
-   color failures behind raw coverage totals or apply automatic new family aliases.
-6. Refresh the local gallery with `gallery/build_catalog.py` when needed. Its catalog is a derived snapshot and can
-   lag the ledger. This local refresh is not generation or owner approval.
-
-Documentation and artwork bookkeeping do not trigger gameplay suites. A later runtime or pack-integration change
-must follow [the regression policy](testing.md#required-regression-cadence) and its applicable capture/save gates.
-No installation, app replacement or save migration is part of this paused artwork request.
+No installation, app replacement or save migration is part of the artwork work.
 
 ## December 6 owner repair installation
 

@@ -21,6 +21,11 @@ status, validation plan and acceptance checklist. Read [MM8 status](mm8-status.m
 The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
 scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
 Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
+The overall order of work is in the [project overview](project-overview.md). MM8 foundation implementation is
+authorized on 2026-11-27. Since 2026-12-03 Codex leads MM8, integrates `codex/mm8` and assigns bounded Claude lanes
+through the live mailbox. MM8 supports an opening-area playtest, see [MM8 status](mm8-status.md). At the owner's
+request Claude runs the reference-edit artwork pass for all three titles, in `tools/art-reference-edit/` and private
+SSD artifacts, see [local image tools](mm6-local-image-tools.md).
 
 Code that both titles run is shared core. The owner released shared MM6 and MM7 code to Claude while Codex is idle,
 so an MM6 fix may change a shared file when it has to. Check the live mailbox for Codex activity before relying on
@@ -71,6 +76,12 @@ Never merge an experimental branch just to free space. Prefer the managed worktr
 Check actual disk, memory and load before adding heavy work. The normal development floor is 25% free memory.
 Owner-authorized image-tool exceptions remain scoped to those jobs. Coordinate builds and suites across checkouts,
 use the shared build slots and leave existing unrelated jobs alone. See [testing](testing.md) for execution guards.
+The owner permits worktrees, caches, captures and other development artifacts without arbitrary count caps or a byte
+budget. The mounted development image's size and the free-disk floor are the only space limits. Use parallel lanes and reusable output when they accelerate development.
+Reconcile temporary work at round end, preserving uncommitted changes, local commits, private files and evidence.
+Actual agent-tool concurrency limits and the physical RAM/disk floors still apply. Codex leads MM8 planning,
+assigns bounded Claude and subagent lanes and accepts their verified changes into `codex/mm8`. Claude retains MM6
+ownership. The integrator coordinates heavy builds and game suites using actual resource readings.
 
 ### Continuing checkouts and source authority
 

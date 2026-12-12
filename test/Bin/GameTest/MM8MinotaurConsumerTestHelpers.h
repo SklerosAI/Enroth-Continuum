@@ -60,6 +60,31 @@ inline bool hasOption(DialogueId option) {
 inline void create(EngineController &game, Path path) {
     ASSERT_TRUE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
     ASSERT_NO_FATAL_FAILURE(enhanced_minotaur_test::begin(game, path));
+    auto &creation = pParty->pCharacters[0];
+    const auto &starting = mm8::characterClassForm(creation).rules.startingSkills;
+    int selected = 0;
+    int currentPage = 0;
+    for (int order = 0; order < mm8::kSkillCount && selected < 2; ++order) {
+        const Skill choice = creation.GetSkillIdxByOrder(order + 4);
+        if (choice == SKILL_INVALID)
+            break;
+        const int native = *mm8::nativeSkill(choice);
+        if (native >= 12 && native <= 20)
+            continue;
+        ASSERT_EQ(starting[native], 1);
+        const int page = order / 9;
+        while (currentPage < page) {
+            game.pressGuiButton("PartyCreation_SkillsNext");
+            game.tick();
+            ++currentPage;
+        }
+        game.pressGuiButton("PartyCreation_Skill" + std::to_string(order % 9));
+        game.tick();
+        ASSERT_EQ(creation.getSkillValue(choice), CombinedSkillValue::novice());
+        ++selected;
+    }
+    ASSERT_EQ(selected, 2); // Keep legal optional creation choices outside the schools being purchased below.
+    // The shared finish helper's first two row clicks cannot replace a full legal selection.
     ASSERT_NO_FATAL_FAILURE(enhanced_minotaur_test::finish(game));
     ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(path, false));
     ASSERT_FALSE(engine->config->debug.AllMagic.value());

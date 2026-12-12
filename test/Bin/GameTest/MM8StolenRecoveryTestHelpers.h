@@ -140,7 +140,7 @@ inline int owned(const MM8ItemRecord &wanted) {
 }
 
 inline void take(EngineController &game, int id) {
-    ASSERT_NO_FATAL_FAILURE(ore_test::pointAtCorpse(game, id));
+    ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
     const bool paused = gameTimer->isPaused();
     MM_AT_SCOPE_EXIT(gameTimer->setPaused(paused));
     gameTimer->setPaused(true); // Existing ordinary corpse-input isolation, not a fabricated output/benefit.

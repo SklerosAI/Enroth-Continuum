@@ -11,6 +11,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8VendorTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/AssetsManager.h"

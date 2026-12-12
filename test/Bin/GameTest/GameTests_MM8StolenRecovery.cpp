@@ -31,8 +31,8 @@ GAME_TEST(MM8StolenRecovery, FullThiefKeepsNativeCandidateAndSaveDrawsButCorrect
         auto specials = tapes.specialAttacks();
         // Clear only prior presentation feedback as a declared failure-witness prerequisite. The third real
         // hit must publish a new animation off, while corrected full slots leave this empty state alone.
-        spell_fx_renderer->pCharacterBuffs[0] = PlayerBuffAnim{};
-        spell_fx_renderer->pCharacterBuffs[0].uSpellIconID = -777; // Not rendered: bRender remains false until a genuine new request.
+        engine->spell_fx_renedrer->pCharacterBuffs[0] = PlayerBuffAnim{};
+        engine->spell_fx_renedrer->pCharacterBuffs[0].uSpellIconID = -777; // Not rendered: bRender remains false until a genuine new request.
         const int diseaseIcon = pIconsFrameTable->animationId("zapp");
         ASSERT_GE(diseaseIcon, 0);
         random->setType(RANDOM_ENGINE_SEQUENTIAL);
@@ -44,7 +44,7 @@ GAME_TEST(MM8StolenRecovery, FullThiefKeepsNativeCandidateAndSaveDrawsButCorrect
         ASSERT_LT(pParty->pCharacters[0].health, health);
         end[branch] = random->captureGameplayState();
         EXPECT_EQ(speech.flatten().contains(SPEECH_ITEM_BROKEN), !fixed);
-        EXPECT_EQ(spell_fx_renderer->pCharacterBuffs[0].uSpellIconID, fixed ? -777 : diseaseIcon); // Request, not a visual/heard claim.
+        EXPECT_EQ(engine->spell_fx_renedrer->pCharacterBuffs[0].uSpellIconID, fixed ? -777 : diseaseIcon); // Request, not a visual/heard claim.
         EXPECT_EQ(ore_test::ownedItems(*pParty), bags);
         EXPECT_EQ(ore_test::nativeItem(pActors[id].items[0]), held0);
         EXPECT_EQ(ore_test::nativeItem(pActors[id].items[1]), held1);

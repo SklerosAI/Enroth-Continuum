@@ -359,6 +359,11 @@ Default-on `gameplay.fix_mm8_alchemy_hardened_items` applies GrayFace M21's sele
 restores the native guard and random-draw timing. These source and ordinary-file controls use declared item, skill,
 roster, safe-site and RNG fixtures. They do not establish natural recipe acquisition or full item/spell coverage.
 
+The default-on `gameplay.fix_mm8_spear_replacement` distinguishes replacing the main-hand spear from keeping it
+while adding an offhand weapon. A sword or dagger may replace a low-mastery spear; an actual offhand addition
+still needs Master Spear and that weapon's dual-wield mastery. Disabling the switch retains MM8's original
+replacement refusal. MM7 keeps its existing correction and MM6 keeps its existing equipment rules.
+
 MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527 are real NPCs, and the runtime NPC
 arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
 and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC
@@ -468,6 +473,12 @@ Open, and an open/opening door to ordinary Close, as GrayFace P15 does. Reversal
 existing speed/time conversion. Turning the option off leaves action 3 without a direction effect. MM6 keeps its
 existing adapter and MM7 is unchanged. The MM8 controls use a declared replacement mod-script payload on real native
 face geometry. No shipped action 3 route or natural dungeon progression is claimed.
+
+The default-on `gameplay.fix_mm8_decoration_id_interaction` ignores a decoration's native ID when deciding whether
+it is an interaction target. The original GOG picker at `0x4C0A08` accepts any nonzero ID before testing its actual
+event at `0x4C0A0A` or intrinsic interaction at `0x4C0A1A`; the pinned GrayFace 1.1 hook at `0x4BE379` skips only
+the first test. Disabling the switch restores ID-only selection. Real event fields and intrinsically interactive
+decorations retain their normal input and event routes. MM6/MM7 selection rules stay unchanged.
 
 MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
 Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75
@@ -896,6 +907,20 @@ every fix by class and status against our engine, with GOG 1.0 hook addresses an
 owner decided that MM8 fixes default on. Each is ported as behavior behind a `gameplay.fix_*` flag, never by patching
 the executable.
 
+MM8 Armageddon selects Dark damage for both its monster and occupied-party impact calls with default-on
+`gameplay.fix_mm8_armageddon_damage`. Its off mode retains native Magic damage. The patch changes both element
+arguments; it does not add a Dark resistance case to the native character damage routine. Party damage in either
+mode can therefore coincide and still uses the native Luck checks. Retained inactive characters are not targets.
+
+Default-on `gameplay.fix_mm8_light_bolt_undead` doubles Light Bolt's rolled damage against undead before resistance,
+matching the patch's exact spell-and-monster-kind predicate. Other spells and non-undead targets retain their
+ordinary damage. Its off mode retains native Light Bolt damage. Both options leave MM7 behavior unchanged.
+
+MM8 also honors the existing default-on `gameplay.fix_sunrise_light`. It records the outdoor light-cache minute at
+night so the update at 5:00 AM cannot reuse an earlier daytime vector for its first minute. Off mode retains that
+native cache behavior. These are source contracts with focused input controls; execution and rendered acceptance
+remain recorded separately in the title status.
+
 ## Native event cannon
 
 Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon
@@ -1026,3 +1051,10 @@ erasing that outline. This applies to the native arrow and the rendered targetin
 - [GrayFace MM8 Patch 2.5.7](https://github.com/GrayFace/Misc/releases/tag/MM8Patch-2.5.7)
 
 See also: [Architecture](mm8-architecture.md), [Implementation plan](mm8-implementation-plan.md), [MM8 assets](mm8-assets.md), [MM6 port](mm6-port-architecture.md)
+
+
+MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
+cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
+MM7 is unchanged. This applies to the same info-box consumer in inventory and shop screens. Paid shop services
+retain their own admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
+MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.

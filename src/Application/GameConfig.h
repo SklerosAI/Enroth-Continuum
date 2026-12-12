@@ -315,6 +315,14 @@ class GameConfig : public Config {
             "Disable to restore the original sequential-candidate guard and its random-target quirk. "
             "The native break-all case protects hardened items in both modes."};
 
+        Bool FixMM8SpearReplacement = {this, "fix_mm8_spear_replacement", true,
+            "MM8 only. Let a sword or dagger replace a low-mastery spear in the main hand, as the GrayFace patch does. "
+            "Offhand additions still need Master Spear. Disable to retain the original replacement refusal."};
+
+        Bool FixMM8DecorationIdInteraction = {this, "fix_mm8_decoration_id_interaction", true,
+            "MM8 only. A decoration ID alone does not make it an interaction target, as the GrayFace patch does. "
+            "Native events and interactive decorations still work. Disable to restore ID-only selection."};
+
         Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
             "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
             "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};
@@ -324,7 +332,7 @@ class GameConfig : public Config {
             "In vanilla a weapon shop or the general store bought a blaster for 1 gold."};
 
         Bool FixIncapacitatedSkillIdentify = {this, "fix_incapacitated_skill_identify", true,
-            "MM6 only. An item info box doesn't let an active character who can't act identify or repair the item with his "
+            "MM6/MM8. An item info box doesn't let an active character who can't act identify or repair the item with his "
             "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
 
         Bool FixMM8EventSkills = {this, "fix_mm8_event_skills", true,
@@ -382,12 +390,20 @@ class GameConfig : public Config {
             "In vanilla, pressing Esc during \"Wait until Dawn\" on the last day of a month skipped the New Day effects."};
 
         Bool FixSunriseLight = {this, "fix_sunrise_light", true,
-            "MM6 only. Move the outdoor sunlight to sunrise at 5:00 AM, as the GrayFace patch does. "
+            "MM6 and MM8 only. Move the outdoor sunlight to sunrise at 5:00 AM, as the GrayFace patch does. "
             "In vanilla, the first minute after 5:00 AM could keep the light of an earlier daytime hour."};
 
         Bool FixBuffDurationText = {this, "fix_buff_duration_text", true,
             "MM6 only. Show the two largest units of a buff's remaining time, as the GrayFace patch does. "
             "In vanilla, a buff with a day and some minutes left showed only the day."};
+
+        Bool FixMM8TransportLeaveEvent = {this, "fix_mm8_transport_leave_event", true,
+            "MM8 only. Run the source map's leave events after the paid cross-map transport autosave and before travel healing, "
+            "as the GrayFace patch does. Same-map travel does not leave the map. Disable to restore native omitted callbacks."};
+
+        Bool FixMM8BuffDurationText = {this, "fix_mm8_buff_duration_text", true,
+            "MM8 only. Show the two largest nonzero units of buff time, as the GrayFace patch does. "
+            "Disable to restore the native display, which omits minutes when days remain."};
 
         Bool FixMM8CompositeEnchantmentDamage = {this, "fix_mm8_composite_enchantment_damage", true,
             "MM8 only. Give Assassins' the Poison bonus and Barbarians' the Frost bonus damage, as the GrayFace patch does. "
@@ -474,6 +490,14 @@ class GameConfig : public Config {
         Bool FixHalfHeightSpellAim = {this, "fix_half_height_spell_aim", true,
             "MM8 only. Aim Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, where they "
             "fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
+
+        Bool FixMM8ArmageddonDamage = {this, "fix_mm8_armageddon_damage", true,
+            "MM8 only. Armageddon deals Dark damage to monsters and the party, as the GrayFace patch does. "
+            "In vanilla it used the unresistable Magic damage type. Native party damage still uses Luck, not stored Dark resistance."};
+
+        Bool FixMM8LightBoltUndead = {this, "fix_mm8_light_bolt_undead", true,
+            "MM8 only. Light Bolt doubles its rolled damage against undead before resistance, as the GrayFace patch does. "
+            "In vanilla it dealt the same damage to undead as to other monsters."};
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};

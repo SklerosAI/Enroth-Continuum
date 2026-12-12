@@ -22,9 +22,9 @@ class GUIWindow_Transport : public GUIWindow_House {
     void transportDialogue();
 
     /**
-     * Sends the paid party on its way: rests it for the trip and moves it to the destination.
+     * Sends the paid party on its way. False means a leave callback replaced the source; its UI tail must stop.
      */
-    void depart();
+    bool depart();
 
  private:
     /**

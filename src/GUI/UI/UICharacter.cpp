@@ -2664,7 +2664,9 @@ void OnPaperdollLeftClick() {
             if ((pSkillType == SKILL_SHIELD || pSkillType == SKILL_SWORD || pSkillType == SKILL_DAGGER) && mainhandequip &&
                 mainhandequip->skill() == SKILL_SPEAR) {
                 bool keepsSpearEquipped = true;
-                if (engine->gameTitle() == GameTitle::MM7 && (pSkillType == SKILL_SWORD || pSkillType == SKILL_DAGGER)) {
+                const bool allowSpearReplacement = engine->gameTitle() == GameTitle::MM7 ||
+                    (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8SpearReplacement.value());
+                if (allowSpearReplacement && (pSkillType == SKILL_SWORD || pSkillType == SKILL_DAGGER)) {
                     // Main-hand replacement removes the spear; only offhand additions need one-handed spear mastery.
                     if (pEquipType == ITEM_TYPE_TWO_HANDED) {
                         keepsSpearEquipped = false;

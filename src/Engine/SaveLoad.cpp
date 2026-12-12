@@ -28,6 +28,7 @@
 #include "Engine/MM7/MM7SaveValidation.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
@@ -416,6 +417,15 @@ std::unordered_map<std::string, Blob> captureMM8MapDeltas(Time visitTime) {
     auto [key, bytes] = encodeCurrentMapDelta(visitTime);
     result.insert_or_assign(std::move(key), std::move(bytes));
     return result;
+}
+
+void mm8::parkCurrentMapAfterTransportLeave(const Party &source, MapId sourceMap, uint64_t sourceGeneration) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || pParty != &source || !pMapTable ||
+        engine->_currentLoadedMapId != sourceMap || sourceMap < MAP_FIRST || sourceMap > MAP_LAST ||
+        mm8SessionBackingGeneration() != sourceGeneration || engine->_pendingTransition ||
+        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
+        throw std::runtime_error("MM8 post-transport parking requires the unchanged loaded source session");
+    parkCurrentMap();
 }
 
 void mm8::parkCurrentMapBeforeDeath() {

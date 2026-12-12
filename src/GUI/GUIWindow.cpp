@@ -889,9 +889,21 @@ static std::string makeTwoUnitDurationString(Duration time) {
     return str;
 }
 
+// MM8-Rel.exe 0x41CE4B omits minutes when days remain, but 0x41CE8B omits seconds only for nonzero hours.
+// Keep that literal native-off comparator local to buff popups; other date/duration text keeps its existing policy.
+static std::string makeMM8NativeBuffDurationString(Duration time) {
+    std::string result = MakeDateTimeString(time);
+    const CivilDuration d = time.toCivilDuration();
+    if (d.days && !d.hours && d.seconds)
+        result += fmt::format(" {} {}", d.seconds, localization->str(d.seconds <= 1 ? LSTR_SECOND : LSTR_SECONDS));
+    return result;
+}
+
 void DrawBuff_remaining_time_string(int uY, Recti window, Duration remaining_time, GUIFont *Font) {
-    const bool twoUnits = engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixBuffDurationText.value();
-    const std::string time = twoUnits ? makeTwoUnitDurationString(remaining_time) : MakeDateTimeString(remaining_time);
+    const bool twoUnits = (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixBuffDurationText.value()) ||
+        (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BuffDurationText.value());
+    const std::string time = twoUnits ? makeTwoUnitDurationString(remaining_time) :
+        engine->gameTitle() == GameTitle::MM8 ? makeMM8NativeBuffDurationString(remaining_time) : MakeDateTimeString(remaining_time);
     GUIWindow::DrawText(Font, {32, uY}, colorTable.White, "\r020" + time, window);
 }
 

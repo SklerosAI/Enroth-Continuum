@@ -1,6 +1,7 @@
 #include "Transport.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <array>
 #include <utility>
@@ -25,6 +26,8 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -191,7 +194,8 @@ void GUIWindow_Transport::mainDialogue() {
 void GUIWindow_Transport::transportDialogue() {
     if (_departureTime) {
         if (platform->tickCount() >= *_departureTime) {
-            depart();
+            if (!depart())
+                return;
             houseDialogueGoBackToTop();
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
         }
@@ -243,11 +247,26 @@ void GUIWindow_Transport::transportDialogue() {
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
 }
 
-void GUIWindow_Transport::depart() {
+bool GUIWindow_Transport::depart() {
     const TransportInfo route = transportRoute(_routeId);
     _departureTime.reset();
-    if (engine->gameTitle() == GameTitle::MM8 && engine->_currentLoadedMapId != route.uMapInfoID)
+    if (engine->gameTitle() == GameTitle::MM8 && engine->_currentLoadedMapId != route.uMapInfoID) {
         autoSave(); // Native MM8 saves the paid departure before advancing time or healing.
+        if (engine->config->gameplay.FixMM8TransportLeaveEvent.value()) {
+            const Party *sourceParty = pParty;
+            const MapId sourceMap = engine->_currentLoadedMapId;
+            const uint64_t sourceGeneration = mm8SessionBackingGeneration();
+            const GameState sourceState = uGameState;
+            const GUIWindow_House *sourceHouse = window_SpeakInHouse.get();
+            const GUIWindow *sourceMenu = pGUIWindow_CurrentMenu.get();
+            onMapLeave(); // GrayFace's cross-map hook runs after autosave, before destination publication and healing.
+            if (pParty != sourceParty || engine->_currentLoadedMapId != sourceMap || mm8SessionBackingGeneration() != sourceGeneration ||
+                uGameState != sourceState || engine->_pendingTransition || window_SpeakInHouse.get() != sourceHouse ||
+                pGUIWindow_CurrentMenu.get() != sourceMenu)
+                return false; // A nested source callback owns its transition/session/window; never publish the former route's tail.
+            mm8::parkCurrentMapAfterTransportLeave(*sourceParty, sourceMap, sourceGeneration);
+        }
+    }
     restAndHeal(Duration::fromDays(getTravelTimeTransportDays(_routeId)));
 
     if (engine->_currentLoadedMapId != route.uMapInfoID) {
@@ -261,6 +280,7 @@ void GUIWindow_Transport::depart() {
         pParty->_viewPitch = 0;
         pParty->_viewYaw = route.arrival_view_yaw;
     }
+    return true;
 }
 
 void GUIWindow_Transport::houseSpecificDialogue() {

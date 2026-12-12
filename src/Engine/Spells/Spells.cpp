@@ -997,12 +997,15 @@ void armageddonProgress() {
     }
 
     int outgoingDamage = pParty->armageddonDamage + 50;
+    // GrayFace M23 changes both native damage consumers; MM6/MM7 retain their existing element.
+    const DamageType damageType = engine->gameTitle() == GameTitle::MM8 &&
+        engine->config->gameplay.FixMM8ArmageddonDamage.value() ? DAMAGE_DARK : DAMAGE_MAGIC;
 
     for (Actor &actor : pActors) {
         if (isMM6 ? !mm6::armageddonAffectsActor(actor) : !actor.CanBeDamaged())
             continue;
 
-        int incomingDamage = actor.CalcMagicalDamageToActor(DAMAGE_MAGIC, outgoingDamage);
+        int incomingDamage = actor.CalcMagicalDamageToActor(damageType, outgoingDamage);
         if (incomingDamage > 0) {
             actor.hp -= incomingDamage;
 
@@ -1019,7 +1022,7 @@ void armageddonProgress() {
 
     for (Character &player : pParty->pCharacters) {
         if (!player.conditions.hasAny({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {
-            player.receiveDamage(outgoingDamage, DAMAGE_MAGIC);
+            player.receiveDamage(outgoingDamage, damageType);
         }
     }
 }

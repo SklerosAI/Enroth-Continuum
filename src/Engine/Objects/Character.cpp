@@ -1066,14 +1066,12 @@ int Character::GetActualStat(Attribute stat) const {
     }
 
     float uConditionMult = 100.0f;
-    if (engine->gameTitle() == GameTitle::MM8) {
-        uConditionMult = mm8::characterConditionStatPercent(*this, stat);
-    } else if (engine->gameTitle() == GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM6) {
         const Condition condition = mm6::actualStatCondition(GameTitle::MM6,
             [this](Condition candidate) { return conditions.has(candidate); });
         if (condition != CONDITION_GOOD)
             uConditionMult = pConditionAttributeModifier[stat][std::to_underlying(condition)];
-    } else if (this->conditions.hasNone({ CONDITION_DEAD, CONDITION_ERADICATED, CONDITION_PETRIFIED })) {
+    } else if (engine->gameTitle() != GameTitle::MM8 && this->conditions.hasNone({ CONDITION_DEAD, CONDITION_ERADICATED, CONDITION_PETRIFIED })) {
         for (Condition cond : allConditions())  // accumulate all condition effects
             if (this->conditions.has(cond))
                 uConditionMult *= 0.01f * pConditionAttributeModifier[stat][std::to_underlying(cond)];  // weak from disease or poison ect
@@ -1092,6 +1090,8 @@ int Character::GetActualStat(Attribute stat) const {
             npcBonus += 10;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::characterStatAfterAgeAndCondition(*this, stat) + magicBonus + itemBonus + attrBonus + npcBonus;
     return uConditionMult * uAgeingMultiplier * attrValue / 100 / 100 +
            magicBonus + itemBonus + attrBonus + npcBonus;
 }

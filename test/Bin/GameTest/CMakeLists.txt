@@ -24,6 +24,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8GrayFaceCombat.cpp
         GameTests_MM8StrongerBuffs.cpp
         GameTests_MM8GFPresentation.cpp
+        GameTests_MM8Age.cpp
+        GameTests_MM8TransportLifecycle.cpp
+        GameTests_MM8BuffDuration.cpp
         GameTests_MM8FortunesTurn.cpp
         GameTests_MM8Arcomage.cpp
         GameTests_MM8FortuneChests.cpp
@@ -45,6 +48,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8OffscreenFrame.cpp
         GameTests_MM8InterfaceCapture.cpp
         GameTests_MM8SpellsC1.cpp
+        GameTests_MM8GrayFaceSpells.cpp
         GameTests_MM8Events.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp
@@ -60,6 +64,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Recruitment.cpp
         GameTests_MM8Inn.cpp
         GameTests_MM8CharacterUI.cpp
+        GameTests_MM8EquipmentSelection.cpp
         GameTests_MM8Paperdoll.cpp
         GameTests_MM8PartyDeath.cpp
         GameTests_MM8PartyDeathProfile.cpp

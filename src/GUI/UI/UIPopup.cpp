@@ -400,7 +400,8 @@ void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly) {
         GoldAmount = engine->gameTitle() == GameTitle::MM8 ? mm8::currencyBalance(inspect_item->goldAmount) : inspect_item->goldAmount;
     }
 
-    const bool canUseSkills = engine->gameTitle() != GameTitle::MM6 || !engine->config->gameplay.FixIncapacitatedSkillIdentify.value() ||
+    const bool canUseSkills = (engine->gameTitle() != GameTitle::MM6 && engine->gameTitle() != GameTitle::MM8) ||
+                              !engine->config->gameplay.FixIncapacitatedSkillIdentify.value() ||
                               (pParty->hasActiveCharacter() && pParty->activeCharacter().CanAct());
     if (pParty->hasActiveCharacter() && canUseSkills && !inspectionOnly) {
         SpeechId speech = SPEECH_NONE;

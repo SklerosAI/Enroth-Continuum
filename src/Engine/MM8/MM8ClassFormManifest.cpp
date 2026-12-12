@@ -1,7 +1,5 @@
 #include "MM8ClassFormManifest.h"
 
-#include "Engine/MM8/MM8EnhancedMinotaur.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -11,6 +9,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Json/Json.h"

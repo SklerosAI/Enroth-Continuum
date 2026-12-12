@@ -153,6 +153,11 @@ static constexpr std::array<std::string_view, 5> mm8EnhancedMinotaurProfileFilte
     mm8EnhancedMinotaurProfileWriteFilter, "MM8EnhancedMinotaurProfile.DISABLED_WriteProfile", "MM8EnhancedMinotaurProfile.DISABLED_ContinueProfile",
     "MM8EnhancedMinotaurProfile.DISABLED_VerifyRetainedProfile", "MM8EnhancedMinotaurProfile.DISABLED_RefuseDisabledProfile",
 };
+static constexpr std::string_view mm8StorageProfileWriteFilter = "MM8StorageProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8StorageProfileFilters = {
+    mm8StorageProfileWriteFilter, "MM8StorageProfile.DISABLED_ContinueProfile",
+    "MM8StorageProfile.DISABLED_VerifyRetainedProfile", "MM8StorageProfile.DISABLED_VerifyDisabledProfile",
+};
 static constexpr std::string_view mm8FortuneArtifactProfileWriteFilter = "MM8FortuneArtifactProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneArtifactProfileFilters = {
     mm8FortuneArtifactProfileWriteFilter, "MM8FortuneArtifactProfile.DISABLED_VerifyDisabledProfile",
@@ -449,7 +454,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8MapNotes.DISABLED_MapNoteEditorCapture" ||
+        return filter == "MM8Storage.DISABLED_StorageScreenCapture" ||
+               filter == "MM8MapNotes.DISABLED_MapNoteEditorCapture" ||
                filter == "MM8FortunesTurn.NativeOreSmithTopicsReachAllSixProvidersAndEveryNativeTier" ||
                filter == "MM8Horseshoe.DISABLED_CaptureChoice" ||
                filter == "MM8CreationStatBonuses.DISABLED_OffscreenCapture" ||
@@ -817,7 +823,7 @@ int platformMain(int argc, char **argv) {
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
         const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
-            filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter ||
+            filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
@@ -835,7 +841,8 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8HorseshoeProfileFilters, filter) || std::ranges::contains(mm8FortunePaidProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneEnchantProfileFilters, filter) || std::ranges::contains(mm8FortuneBountyProfileFilters, filter) ||
             std::ranges::contains(mm8EnhancedMinotaurProfileFilters, filter) || std::ranges::contains(mm8MapNotesProfileFilters, filter) ||
-            std::ranges::contains(mm8FortuneArtifactProfileFilters, filter) || std::ranges::contains(mm8MinotaurConsumersProfileFilters, filter) ||
+            std::ranges::contains(mm8FortuneArtifactProfileFilters, filter) || std::ranges::contains(mm8StorageProfileFilters, filter) ||
+            std::ranges::contains(mm8MinotaurConsumersProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8MapTimersProfileFilters, filter) ||

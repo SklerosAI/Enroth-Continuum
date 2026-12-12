@@ -968,7 +968,8 @@ GAME_TEST(MM8FortunesTurn, EnchantRerollRetainsNativeOwnerAndRefusesStaleSameIdR
     game.runGameRoutine([&] {
         auto &inventory = pParty->pCharacters.rosterAt(0).inventory;
         Item replacement = inventory.take(inventory.entry(record));
-        replacement.flags ^= ITEM_IDENTIFIED;
+        ASSERT_TRUE(replacement.IsIdentified());
+        replacement.flags &= ~ITEM_IDENTIFIED;
         ASSERT_TRUE(inventory.tryRestoreAt(record, Pointi(0, 0), replacement));
     });
     auto items = ore_test::ownedItems(*pParty);

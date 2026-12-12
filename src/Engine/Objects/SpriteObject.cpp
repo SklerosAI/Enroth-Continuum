@@ -88,26 +88,47 @@ int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
     // set start timer for particle emmission
     _lastParticleTime = animTimer->time();
 
-    // move sprite so it looks like it originates from char portrait
-    switch (which_char) {
-        case 0:
-            break;  // do nothing
-        case 1:
-            vPosition += Vec3f::fromPolar(24, uFacing + TrigLUT.uIntegerHalfPi, 0);
-            break;
-        case 2:
-            vPosition += Vec3f::fromPolar(8, uFacing + TrigLUT.uIntegerHalfPi, 0);
-            break;
-        case 3:
-            vPosition += Vec3f::fromPolar(8, uFacing - TrigLUT.uIntegerHalfPi, 0);
-            break;
-        case 4:
-            vPosition += Vec3f::fromPolar(24, uFacing - TrigLUT.uIntegerHalfPi, 0);
-            break;
-        default:
-            assert(false);
-            return 0;
-            break;
+    // MM8's native creation offsets differ from the aiming offsets. The fork supplies occupied-slot+1 here.
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
+        switch (which_char) {
+            case 0:
+                break;
+            case 1:
+            case 2:
+                vPosition += Vec3f::fromPolar(24, uFacing + TrigLUT.uIntegerHalfPi, 0);
+                break;
+            case 3:
+                vPosition += Vec3f::fromPolar(8, uFacing, 0);
+                break;
+            case 4:
+            case 5:
+                vPosition += Vec3f::fromPolar(24, uFacing - TrigLUT.uIntegerHalfPi, 0);
+                break;
+            default:
+                assert(false);
+                return 0;
+        }
+    } else {
+        switch (which_char) {
+            case 0:
+                break;  // do nothing
+            case 1:
+                vPosition += Vec3f::fromPolar(24, uFacing + TrigLUT.uIntegerHalfPi, 0);
+                break;
+            case 2:
+                vPosition += Vec3f::fromPolar(8, uFacing + TrigLUT.uIntegerHalfPi, 0);
+                break;
+            case 3:
+                vPosition += Vec3f::fromPolar(8, uFacing - TrigLUT.uIntegerHalfPi, 0);
+                break;
+            case 4:
+                vPosition += Vec3f::fromPolar(24, uFacing - TrigLUT.uIntegerHalfPi, 0);
+                break;
+            default:
+                assert(false);
+                return 0;
+                break;
+        }
     }
 
     // set blank velocity

@@ -858,6 +858,13 @@ to interact. It does not remove this chest guard or define an implicit fallback 
 Telekinesis fixture supplies two healthy occupied bodies and observes the recipient handoff. It does not establish
 solo inactive chest access.
 
+MM8 projectile creation supports all five occupied positions. The original creation method at `0x42EAEA` uses
+24 units at facing plus a quarter-turn for positions 0 and 1, 8 units forward for position 2, and 24 units at
+facing minus a quarter-turn for positions 3 and 4. Non-character creation has no offset. The fork's creation
+argument is occupied position plus one, while the projectile source PID retains character identity independently.
+MM6/MM7 retain their four-position switch. MM8's native aiming method uses a different offset table and is not
+changed by this creation repair. The fifth-position wand continuation exposed the previous four-position abort.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

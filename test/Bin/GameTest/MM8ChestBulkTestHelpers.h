@@ -152,6 +152,12 @@ inline void waitForActor(EngineController &game) {
     for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    const auto &hero = pParty->pCharacters[0];
+    ASSERT_TRUE(hero.CanAct()) << fmt::format("HP={} unconscious={} asleep={} paralyzed={} petrified={} dead={} eradicated={}",
+        hero.health, hero.conditions.has(CONDITION_UNCONSCIOUS), hero.conditions.has(CONDITION_SLEEP),
+        hero.conditions.has(CONDITION_PARALYZED), hero.conditions.has(CONDITION_PETRIFIED),
+        hero.conditions.has(CONDITION_DEAD), hero.conditions.has(CONDITION_ERADICATED));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
         game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
         game.tick(2);

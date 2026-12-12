@@ -1,5 +1,7 @@
 #include <array>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "Testing/Unit/MM8TestData.h"
@@ -12,6 +14,7 @@
 #include "Engine/Spells/Spells.h"
 
 #include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
 #include "Utility/ScopedRollback.h"
 
 static mm8::Executable ownedExecutable(const MM8TestData &data) {
@@ -101,4 +104,49 @@ UNIT_TEST(MM8SpellData, CannonPresentationUsesItsNativeObjectAndOwnedSoundWithou
     EXPECT_EQ(mm8::soundForSpell(presentation, SPELL_MM8_CANNONBALL), static_cast<SoundId>(3));
     EXPECT_FALSE(mm8::engineSpell(136));
     EXPECT_FALSE(mm8::nativeSpellNumber(SPELL_MM8_CANNONBALL));
+}
+
+static Blob acidBurstSource(std::string_view school) {
+    return Blob::fromString("header\r\nheader\r\n29\tx\tSynthetic acid\t" + std::string(school) +
+        "\tacid\tdescription\tbasic\texpert\tmaster\tgrandmaster\t\t\r\n"
+        "28\tx\tSynthetic neighbor\tnone\tneighbor\tdescription\tbasic\texpert\tmaster\tgrandmaster\t\t\r\n");
+}
+
+UNIT_TEST(MM8SpellData, AcidBurstParserOptionMatchesOnlyMM8LiteralNoneAndPreservesCustomDamageTags) {
+    ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
+    const std::array cases = {std::pair{"none", DAMAGE_PHYSICAL}, std::pair{"NoNe", DAMAGE_PHYSICAL},
+        std::pair{"none ", DAMAGE_PHYSICAL}, std::pair{"\"none\"", DAMAGE_PHYSICAL}, std::pair{"unknown", DAMAGE_PHYSICAL},
+        std::pair{"water", DAMAGE_WATER}, std::pair{"body", DAMAGE_BODY}, std::pair{"fire", DAMAGE_FIRE}, std::pair{"magic", DAMAGE_MAGIC}};
+    for (GameTitle title : {GameTitle::MM7, GameTitle::MM8})
+        for (bool fixed : {false, true})
+            for (const auto &[tag, native] : cases) {
+                SCOPED_TRACE(tag);
+                SCOPED_TRACE(fixed);
+                SCOPED_TRACE(std::to_underlying(title));
+                SpellStats parsed;
+                parsed.Initialize(acidBurstSource(tag), title, fixed);
+                const bool matches = title == GameTitle::MM8 && fixed && (std::string_view(tag) == "none" || std::string_view(tag) == "NoNe");
+                EXPECT_EQ(parsed.pInfos[SPELL_WATER_ACID_BURST].damageType, matches ? DAMAGE_WATER : native);
+                EXPECT_EQ(parsed.pInfos[static_cast<SpellId>(28)].damageType, DAMAGE_PHYSICAL);
+            }
+    SpellStats nativeCaller;
+    nativeCaller.Initialize(acidBurstSource("none"), GameTitle::MM8);
+    EXPECT_EQ(nativeCaller.pInfos[SPELL_WATER_ACID_BURST].damageType, DAMAGE_PHYSICAL); // Pure existing callers opt in explicitly.
+}
+
+UNIT_TEST(MM8SpellData, OwnedAcidBurstSourceRetainsPhysicalOffAndUsesWaterOn) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
+    const Blob source = data->textData("spells.txt");
+    SpellStats native;
+    SpellStats patched;
+    native.Initialize(source, GameTitle::MM8, false);
+    patched.Initialize(source, GameTitle::MM8, true);
+    EXPECT_EQ(native.pInfos[SPELL_WATER_ACID_BURST].damageType, DAMAGE_PHYSICAL);
+    EXPECT_EQ(patched.pInfos[SPELL_WATER_ACID_BURST].damageType, DAMAGE_WATER);
+    for (SpellId spell : native.pInfos.indices())
+        if (spell != SPELL_WATER_ACID_BURST)
+            EXPECT_EQ(native.pInfos[spell].damageType, patched.pInfos[spell].damageType) << std::to_underlying(spell);
 }

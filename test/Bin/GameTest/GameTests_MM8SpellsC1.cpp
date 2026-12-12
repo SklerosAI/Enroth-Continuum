@@ -1,8 +1,11 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FortuneTestHelpers.h"
 
 #include "Application/GameConfig.h"
 
@@ -16,6 +19,8 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Spells/Spells.h"
 
@@ -27,6 +32,8 @@
 #include "GUI/UI/UIGame.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr SoundId MM8_SOUND_SPELL_FAIL = static_cast<SoundId>(142);
 static constexpr MonsterId MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4);
@@ -816,4 +823,88 @@ GAME_TEST(MM8SharedSpells1, InventoryTargetCancelUsesNativeExitAndReleasesTheQue
     EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_FALSE(IsEnchantingInProgress);
+}
+
+GAME_TEST(MM8SharedSpells1, AcidBurstRealBookImpactUsesWaterResistanceOnlyWithGrayFaceFixEnabled) {
+    EXPECT_EQ(pSpellStats->pInfos[SPELL_WATER_ACID_BURST].damageType,
+        engine->config->gameplay.FixMM8AcidBurst.value() ? DAMAGE_WATER : DAMAGE_PHYSICAL); // Actual startup binding.
+    const bool initial = engine->config->gameplay.FixMM8AcidBurst.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8AcidBurst.setValue(initial));
+    ScopedRollback<SpellStats> restoreStats(pSpellStats, *pSpellStats);
+    ScopedRollback<decltype(pSpellDatas)> restoreFlags(&pSpellDatas, pSpellDatas);
+    const Blob raw = engine->resources()->eventsData("spells.txt");
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    // Declared empty-plane placement and target-resistance fixtures isolate impact from first-map cannon projectiles.
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90);
+    engine->config->debug.NoActors.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_EXPERT));
+    hero.setSpellKnown(SPELL_WATER_ACID_BURST);
+    ASSERT_TRUE(hero.knowsSpell(SPELL_WATER_ACID_BURST));
+
+    for (bool fixed : {true, false}) {
+        engine->config->gameplay.FixMM8AcidBurst.setValue(fixed);
+        game.runGameRoutine([&] {
+            SpellStats parsed;
+            parsed.Initialize(raw, GameTitle::MM8, engine->config->gameplay.FixMM8AcidBurst.value());
+            *pSpellStats = std::move(parsed); // Reapply the real raw table through startup's option, never forge damageType.
+        });
+        for (bool waterImmune : {true, false}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(waterImmune);
+            for (Actor &actor : pActors)
+                actor.aiState = Removed;
+            for (int frame = 0; frame < 600 && hero.timeToRecovery > 0_ticks; ++frame)
+                game.tick();
+            ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+            hero.mana = 100; // Independent learned-cast funds fixture for each resistance control.
+            const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            Actor *target = game.spawnMonster(pParty->pos + forward * 300, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY);
+            ASSERT_NE(target, nullptr);
+            const int actorId = target->id;
+            target->hp = 1000;
+            target->monsterInfo.resWater = waterImmune ? 200 : 0;
+            target->monsterInfo.resPhysical = waterImmune ? 0 : 200;
+            const Pid caster = mm8::worldCharacterSource(pParty->pCharacters, 0);
+            auto flight = tapes.custom([actorId, caster] {
+                return std::ranges::any_of(pSpriteObjects, [actorId, caster](const SpriteObject &sprite) {
+                    return sprite.uObjectDescID != 0 && sprite.spriteId == SPRITE_SPELL_WATER_ACID_BURST &&
+                        sprite.spell_caster_pid == caster && sprite.spell_target_pid == Pid::actor(actorId);
+                });
+            });
+            auto impact = tapes.custom([actorId, caster] {
+                return std::ranges::any_of(pSpriteObjects, [actorId, caster](const SpriteObject &sprite) {
+                    return sprite.uObjectDescID != 0 && sprite.spriteId == SPRITE_SPELL_WATER_ACID_BURST_IMPACT &&
+                        sprite.spell_caster_pid == caster && sprite.spell_target_pid == Pid::actor(actorId) &&
+                        (sprite.vPosition - pActors[actorId].pos).length() < pActors[actorId].radius + 128;
+                });
+            });
+            auto hp = actorTapes.hp(actorId);
+            auto recovering = charTapes.isRecovering(0);
+            test.startTaping();
+            game.tick();
+            game.castSpell(0, SPELL_WATER_ACID_BURST); // Ordinary spellbook selection and confirmation.
+            game.tick();
+            ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+            game.pointMouseAtActor(actorId);
+            ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actorId));
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            for (int frame = 0; frame < 120 && !impact.contains(true); ++frame)
+                game.tick();
+            EXPECT_CONTAINS(flight, true);
+            ASSERT_TRUE(impact.contains(true)); // Even the zero-damage branch must reach the selected actor's impact.
+            EXPECT_CONTAINS(recovering, true);
+            EXPECT_EQ(hero.mana, 100 - pSpellDatas[SPELL_WATER_ACID_BURST].mana_per_skill[MASTERY_EXPERT]);
+            const bool immune = fixed == waterImmune;
+            if (immune)
+                EXPECT_EQ(hp, tape(1000));
+            else
+                EXPECT_LT(hp.back(), 1000);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            test.stopTaping();
+        }
+    }
 }

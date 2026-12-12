@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Installed campaign and renderer evidence through 2026-12-10, with a separate paused artwork checkpoint.
+Installed campaign and renderer evidence through 2026-12-10, with the December 11 artwork checkpoint and local GPU comparison.
 
 ## Summary
 
@@ -64,9 +64,65 @@ acceptance boundary.
 
 ### Artwork production checkpoint
 
-**Paused by the owner on 2026-12-10 after Claude reached its token limit.** A new session may inspect this checkpoint
-but must wait for an explicit resume before generation or Claude authoring/review. No model jobs from this round
-remain active at the pause. All rendered outputs are saved directly on the development SSD.
+**Paused again by the owner on 2026-12-11 after the weekly token allowance is exhausted.** The next intended artwork
+step is the audit's eight high-priority retry items, one image-generation call per item, checked against the original
+sprites locally. One bat retry candidate is rendered and saved separately. No retry replaces a current frame.
+Preserve completed Claude prompt receipts and the incomplete authoring state. Resume only on a later owner instruction.
+
+The owner expected Claude to render the images. Clarify the rendering backend before further dispatch: in the
+existing pipeline, Claude Opus 5.5 authors prompts and reviews generated-only references, while Codex dispatches
+the actual pixel rendering to the built-in OpenAI image service. Claude authorship is not a Claude image backend.
+Outside the explicitly authorized comparisons below, original sprite pixels remain local.
+New candidates require review before replacing existing frames or entering
+a game-use pack. All rendered outputs are saved directly on the development SSD.
+
+Separately, the owner authorizes a one-time Claude drawing comparison on December 11: a neutral front Death Knight
+and female barbarian, each drawn as SVG and as independent procedural code. The owner explicitly permits sending
+those two original front sprite references to Claude and writing the private sample files. This is not a new image
+model or a production restart. No generated image service or game-use replacement is part of the comparison.
+Claude Opus 5.5 reads both originals and writes all four drawing sources. Local SVG and Pillow rendering succeeds.
+The owner rejects the Death Knight comparison's cartoon-like quality as unsuitable for the sprite pack. Retain the
+samples as a method comparison, with no production adoption or further experiments. Private sources and previews
+are under `reports/claude-svg-code-native-front-samples-20261211-r2/` in the production project.
+
+### Local GPU comparison
+
+The owner subsequently authorizes nine local GPU FLUX samples: one Minotaur, Death Knight and female barbarian per
+tool. The SSD holds isolated MFLUX, Draw Things CLI and stable-diffusion.cpp installations. Claude authors the prompts
+after original-sprite review and invokes scoped local rendering tools. Compressed FLUX.2 Klein 4B weights target the
+owner's M2 with 16 GB unified memory. The owner explicitly removes artificial memory caps and memory stop thresholds
+for this comparison. GPU work stays serial and retains the shared SSD budget and free-disk guard. Model downloads and
+sample outputs stay on the SSD, with receipts under `artifacts/mm6/local-flux-comparison-20261211/` relative to the
+development root. This bounded comparison does not resume full production or replace game-use art.
+
+On December 11, all nine requested images complete, three per tool. Claude authors the prompts after reviewing the
+original front sprites and invokes each renderer once per subject. Saved receipts match the same prompt hash and
+seed across engines. The source-built stable-diffusion.cpp detects `MTL0` as the Apple M2, and all native render
+processes exit successfully. Models and installed tools remain on the SSD for later use.
+The comparison root holds `comparison.html`, `comparison.png`, per-engine outputs and `reports/final-validation.json`.
+A separate Claude reference-edit experiment conditions MFLUX's FLUX.2 Klein edit mode directly on each original
+sprite. It is complete for the same three subjects and the owner rates it best of all attempts, including the
+production image-service frames. Its receipts are under `reference-edit/` and `comparison-4way.html` compares every
+method. It is not part of the nine samples and does not resume production or replace game-use art.
+[Local image tools](mm6-local-image-tools.md#reference-conditioned-edit) records the exact method.
+On 2026-12-11 the owner chose this method for all MM6 art. A token-free procedural pass over every canonical MM6
+sprite and texture runs locally under `artifacts/mm6/reference-edit-batch/`. Its outputs are review candidates,
+not a game pack. [Local image tools](mm6-local-image-tools.md#procedural-pass-over-every-mm6-sprite-and-texture)
+records how to resume, stop and review it.
+The packaged stable-diffusion.cpp binary exposes CPU devices only and is not used for GPU rendering.
+Check live receipts before continuing. The original comparison is complete and should not be relaunched.
+[Local image tools](mm6-local-image-tools.md) records versions, paths,
+Claude Desktop connection steps, resource policy and the exact resumption procedure.
+
+### Production queue retained through the comparison
+
+The audit checkpoints and retry candidates are under `reports/claude-all-render-audit-20261211T182218Z/` and
+`reports/high-priority-retries-20261211/` relative to the private production project below. The audit covers current
+sprite and texture contact sheets, with selected full-resolution checks. Its final historical comparison and
+consolidated report remain incomplete. Native comparisons can correct provisional audit findings.
+The audit's priority is frame-to-frame animation consistency, including anatomy, silhouette, equipment, colors,
+lighting, scale and foot anchors across a creature's full sequence. A pleasing neutral pose alone does not close
+those findings. Preserve the audit's frequent saved checkpoints and actual retry receipts for the next Claude session.
 
 The latest requested round covers 16 held sprite fixes and 68 previously ungenerated texture sheets:
 

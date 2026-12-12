@@ -12,7 +12,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Remaining trilogy work](remaining-work-plan.md): research-informed title slices, early playtests, acceptance
   criteria and current execution boundaries.
 - [Remaining trilogy work](remaining-work-plan.md): research-informed MM6/MM7/MM8 priorities, playable slices,
-  acceptance criteria, early playtests and the explicit development pause.
+  acceptance criteria, early playtests, MM6/MM7 iPad apps after sprite integration and the explicit development pause.
 
 ## Status
 
@@ -25,6 +25,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [The Three Rings of Arcomage](arcomage-three-rings.md): native trilogy championship rewards, temporary equipment effects and persistence boundaries.
 - [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
 - [MM6 HD rendering](mm6-hd-rendering.md): renderer integration, optional generated artwork and private verification boundaries.
+- [MM6 local image tools](mm6-local-image-tools.md): SSD GPU renderers, the reference-conditioned edit method, the
+  trilogy CRC render pass, per-game review boards and memory policy.
 - [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md): whether MM6 is ready for an end-to-end playthrough, the
   player-reachable crashes it tracks, the system rows and the conditions that flip the verdict.
 - [Open questions](open-questions.md): open questions and known bugs across MM6, MM7 and MM8.

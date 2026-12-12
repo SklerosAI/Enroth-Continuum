@@ -17,6 +17,10 @@ This revision authorizes no implementation, test execution, builds, installation
 This backlog update authorizes no implementation, test execution, builds, installations or agent jobs.
 All execution below is conditional on a later owner instruction to resume the relevant work.
 
+The owner separately authorizes the bounded [nine-image local GPU comparison](mm6-local-image-tools.md) on
+December 11, including SSD tool installation and memory use without artificial caps. Its nine samples are complete.
+Game development and wider artwork production remain paused. This authorization does not resume the backlog below.
+
 The title status pages and [releases](releases.md) own installed identities and acceptance results.
 The published `ECv0.2.0` tag is unchanged. Planning creates no execution evidence and closes no checklist rows.
 
@@ -24,6 +28,18 @@ MM7 remains the stable playable title. MM6 is an alpha with broader ordinary cam
 MM8 supports an opening-area playtest and durable port-produced saves, with complete campaign, compatibility and
 required-mod delivery still open. On `codex/mm8`, `mm8-validation-plan.md` owns the detailed SYS/requirement order.
 Older foundation milestones are historical prerequisites, not a queue to repeat.
+
+## Deferred MM6 and MM7 iPad apps
+
+**Next priority after rendered sprites are finished and integrated, requested 2026-12-11.** Convert MM6 and MM7
+into iPad apps once the rendered sprite work is complete and in use. This records the owner's next project on the
+to-do list. Implementation remains deferred until the owner resumes that work.
+
+The immediate artwork step on resumption is the saved-render audit's eight high-priority sprite retries, checked
+against the original sprites locally, with one image-generation call per item. Preserve the existing bat candidate
+and completed prompts. The owner pauses this work again on 2026-12-11 after the weekly token allowance is exhausted.
+Clarify the expected image-rendering backend before further dispatch. The
+[artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint) owns the saved state and approval boundaries.
 
 ## Phase IV after trilogy completion
 

@@ -29,8 +29,19 @@ Check stored pixel dimensions, native frame scale, in-world height and foot anch
 can reuse generated artwork at their intended sizes. Similarity alone does not authorize automatic reuse.
 
 On 2026-12-10 the owner explicitly approved sending generated-only reference images and text-only asset briefs to
-Claude for this work. Original game images, archives, palettes, saves and credentials remain local. This permission
-does not release the original game data for model inputs or publication.
+Claude for this work. On December 11 the owner additionally permits the original neutral front sprites for the
+Death Knight and female barbarian as Claude reference inputs for a one-time SVG and procedural-code drawing
+comparison, with permission to write those private sample files. Other original game images, archives, palettes,
+saves and credentials remain local. Neither exception authorizes public redistribution of original game data.
+
+The owner then authorizes a nine-image local GPU comparison covering Minotaur, Death Knight and female barbarian,
+one sample per title-independent rendering tool. Claude reviews the original front references and supplies the
+prompts. MFLUX, Draw Things CLI and stable-diffusion.cpp perform the FLUX pixel rendering locally on the M2 GPU.
+Models, isolated environments, caches and outputs live on the development SSD. Use compressed weights and serial
+admission. The owner removes artificial memory caps and memory stop thresholds for this comparison on December 11.
+The shared SSD budget and free-disk guard remain. [Local image tools](mm6-local-image-tools.md) owns setup and
+Claude Desktop resumption. This is a bounded method comparison, with no pack replacement or full-production
+resumption. The [artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint) owns its current state.
 
 The owner resumed sprite generation and updates on 2026-12-10 in groups of two or three sheets. Actual Claude
 authors every new sprite prompt and revision. Generated outputs, prompt receipts, extraction and review artifacts
@@ -39,9 +50,12 @@ not grant game-use approval; the private review board still requires owner appro
 animation set before a creature enters a game-use pack.
 
 The owner paused sprite and texture production again on 2026-12-10 after Claude reached its token limit.
-Preserve the private SSD checkpoint and queued work. Do not resume generation or Claude authoring/review until
-the owner explicitly requests it. Current aggregate progress, the private checkpoint location and the new-session
-starting steps are on [MM6 campaign status](mm6-campaign-status.md#artwork-production-checkpoint).
+Preserve the private SSD checkpoint and queued work. The owner briefly resumes the saved-render audit and its eight
+high-priority retry items on December 11, then pauses again after the weekly token allowance is exhausted. The retries
+remain the next intended artwork step, one image-generation call per item after local original-sprite comparison.
+Clarify the expected rendering backend before more dispatch. Claude prompt authorship and review do not mean Claude
+renders the image pixels. Current progress and private evidence pointers are on
+[MM6 campaign status](mm6-campaign-status.md#artwork-production-checkpoint).
 
 The sections below retain the earlier experiment's authorization and findings in their historical context.
 

@@ -78,6 +78,7 @@ local.properties
 !/docs/
 /docs/*
 !/docs/mm6-hd-rendering.md
+!/docs/mm6-local-image-tools.md
 !/docs/remaining-work-plan.md
 !/docs/enroth-architect.md
 !/docs/renderer-settings.md

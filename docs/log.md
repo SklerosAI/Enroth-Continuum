@@ -844,3 +844,15 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   retained contracts remove 32 New Game setups, eight save writes and four reloads per round; final default/enabled,
   whole-file static, hidden GPU and copied-save gates pass. Owner data, Atlas code and MM8 are preserved, generated
   artwork stays off, and superseded bundles are removed. Visual acceptance remains owner-deferred.
+- 2026-12-11: Queued MM6 and MM7 iPad apps as the owner's next project after rendered sprites are finished and
+  integrated. Roadmap update only, with implementation deferred.
+- 2026-12-11: Installed SSD-local image tools and connected Claude to a bounded nine-sample GPU comparison.
+  The first Draw Things sample completes. Recorded the owner-authorized uncapped memory policy and Desktop resumption.
+- 2026-12-11: Completed all nine Claude-invoked SSD-local FLUX samples across three M2 GPU renderers, with unchanged
+  prompts per subject, private receipts and a comparison gallery. Updated the wiki for Claude app continuation.
+- 2026-12-11: Rendered a local MFLUX FLUX.2 Klein reference edit of the Minotaur, Death Knight and female barbarian,
+  conditioned directly on the original sprites. The owner rates it best of all attempts. Recorded the exact method.
+- 2026-12-11: Started a token-free local MFLUX reference-edit pass over every canonical MM6 sprite and texture, with
+  native masks, halo removal, colour matching and seamless texture wrapping. Effects keep a plain upscale.
+- 2026-12-11: Moved the trilogy reference-edit render to 16-core CPU job arrays on the Notre Dame CRC cluster, with
+  token-free MM7 and MM8 inventories decoded from the game archives and one review board per game.

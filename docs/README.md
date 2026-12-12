@@ -62,6 +62,7 @@ first rule is that current source and tests outrank anything written here.
   [GrayFace patch reference](mm6-grayface-patch-reference.md)
 - **Graphics:** [MM6 HD rendering](mm6-hd-rendering.md), shared renderer integration and the separate optional artwork pack.
   The [paused artwork checkpoint](mm6-campaign-status.md#artwork-production-checkpoint) holds progress and new-session steps.
+  [Local image tools](mm6-local-image-tools.md) explains the bounded GPU comparison and Claude Desktop connection.
 - **Tooling:** [gameplay diagnostics](gameplay-diagnostics.md), [testing](testing.md), [build and dev setup](build-and-dev-setup.md),
   [planned trilogy agent interface](trilogy-agent-interface.md),
   [mods and the Atlas launcher](mods-and-atlas.md), [cross-game character plan](cross-game-characters.md),

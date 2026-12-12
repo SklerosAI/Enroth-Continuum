@@ -962,6 +962,7 @@ GAME_TEST(MM8Shops, IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConscious
             game.tick();
             game.pressButton(BUTTON_RIGHT, point);
             game.tick(2);
+            ASSERT_EQ(pParty->activeCharacterIndex(), 4); // Inspect the incapacitated retained owner, never an automatic substitute.
             const auto &context = engine->_mm8SessionResources->view().inventory;
             EXPECT_TRUE(std::ranges::equal(captureMM8WorldItem(*entry, context).bytes(), captureMM8WorldItem(expected, context).bytes()));
             EXPECT_EQ(body.inventory.size(), count);

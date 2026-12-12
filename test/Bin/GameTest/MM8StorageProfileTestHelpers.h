@@ -39,10 +39,17 @@ inline MM8ItemRecord opaqueItem() {
 inline void open(EngineController &game) {
     ASSERT_TRUE(mm8::mods::storageEnabled(GameTitle::MM8));
     game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressGuiButton("GameMenu_SessionMods");
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
     game.pressGuiButton("SessionMods_Storage");
     game.tick(2);
     ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
@@ -52,8 +59,14 @@ inline void open(EngineController &game) {
 inline void close(EngineController &game) {
     game.pressGuiButton("MM8Storage_Back");
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
     game.pressGuiButton("SessionMods_Back");
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);

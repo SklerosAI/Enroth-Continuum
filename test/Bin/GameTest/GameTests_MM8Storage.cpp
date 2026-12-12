@@ -22,17 +22,24 @@
 
 namespace {
 struct StorageFlag {
-    std::optional<std::string> old;
+    static constexpr std::array<const char *, 3> names = {
+        "ENROTH_MM8_STORAGE", "ENROTH_MM8_CHEST_REROLL", "ENROTH_MM8_MONSTER_LOOT_REROLL"
+    };
+    std::array<std::optional<std::string>, names.size()> old;
     explicit StorageFlag(const char *value = "1") {
-        if (const char *prior = std::getenv("ENROTH_MM8_STORAGE"))
-            old = prior;
-        setenv("ENROTH_MM8_STORAGE", value, 1);
+        for (size_t index = 0; index < names.size(); ++index) {
+            if (const char *prior = std::getenv(names[index]))
+                old[index] = prior;
+            setenv(names[index], index == 0 ? value : "0", 1);
+        }
     }
     ~StorageFlag() {
-        if (old)
-            setenv("ENROTH_MM8_STORAGE", old->c_str(), 1);
-        else
-            unsetenv("ENROTH_MM8_STORAGE");
+        for (size_t index = 0; index < names.size(); ++index) {
+            if (old[index])
+                setenv(names[index], old[index]->c_str(), 1);
+            else
+                unsetenv(names[index]);
+        }
     }
 };
 
@@ -58,22 +65,35 @@ std::vector<MM8ItemRecord> inventoryBytes() {
 }
 
 void openStorage(EngineController &game) {
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressGuiButton("GameMenu_SessionMods");
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
     game.pressGuiButton("SessionMods_Storage");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM8_STORAGE);
 }
 
 void closeStorage(EngineController &game) {
     game.pressGuiButton("MM8Storage_Back");
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
     game.pressGuiButton("SessionMods_Back");
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
@@ -300,8 +320,13 @@ GAME_TEST(MM8Storage, DisabledStorageHasNoEntryAndLeavesNativeInventoryUntouched
     const auto before = inventoryBytes();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_GAME_MENU);
     game.pressGuiButton("GameMenu_SessionMods");
     game.tick(2);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
     EXPECT_EQ(std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "SessionMods_Storage", &GUIButton::id), pGUIWindow_CurrentMenu->vButtons.end());
     EXPECT_EQ(inventoryBytes(), before);
     EXPECT_TRUE(pParty->mm8Storage.empty());

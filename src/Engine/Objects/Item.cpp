@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8ShopRules.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Localization.h"
@@ -276,10 +277,14 @@ static MM8ItemRecord captureCurrentMM8Item(const Item &item) {
 //----- (004505CC) --------------------------------------------------------
 bool Item::GenerateArtifact() {
     if (engine->gameTitle() == GameTitle::MM8) {
-        // Native 0x44F074 selects uniformly among the 43 artifacts not yet generated.
+        // Native 0x44F074 selects uniformly among 43 artifacts; collection mode changes only availability.
+        const bool collectionMode = mm8::mods::allArtifactsEnabled(engine->gameTitle());
+        if (collectionMode)
+            mm8::initializeArtifactCollection(pParty);
         std::vector<int> available;
         for (int i = 0; i < 43; ++i)
-            if (!pParty->mm8GeneratedArtifacts[i])
+            if (!mm8::artifactUnavailable(static_cast<ItemId>(500 + i), pParty->mm8GeneratedArtifacts,
+                    pParty->mm8ArtifactCollection, collectionMode))
                 available.push_back(i);
         if (available.empty())
             return false;

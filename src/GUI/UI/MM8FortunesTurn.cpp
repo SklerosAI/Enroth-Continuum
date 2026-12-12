@@ -16,7 +16,9 @@
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
@@ -300,9 +302,15 @@ bool takeFortuneOffer(const std::string &key) {
         return false;
     }
     const int id = std::to_underlying(item.itemId);
-    if (id >= 500 && id <= 542 && pParty->mm8GeneratedArtifacts[id - 500]) {
-        engine->_statusBar->setEvent("This artifact has already been claimed. Reroll this reward.");
-        return false;
+    if (artifactCollectionIndex(item.itemId) >= 0) {
+        const bool collectionMode = mods::allArtifactsEnabled(engine->gameTitle());
+        if (collectionMode)
+            initializeArtifactCollection(pParty);
+        if (artifactUnavailable(item.itemId, pParty->mm8GeneratedArtifacts, pParty->mm8ArtifactCollection, collectionMode)) {
+            engine->_statusBar->setEvent(collectionMode ? "This artifact has already been collected. Reroll this reward." :
+                "This artifact has already been generated. Reroll this reward.");
+            return false;
+        }
     }
     int actor = -1;
     if (receipt.kind == FortuneSource::Corpse) {

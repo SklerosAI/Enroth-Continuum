@@ -112,6 +112,12 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8FortunePaidProfile.cpp
         GameTests_MM8HorseshoeProfile.cpp
         GameTests_MM8VendorProfile.cpp
+        GameTests_MM8FortuneEnchantProfile.cpp
+        GameTests_MM8FortuneBountyProfile.cpp
+        GameTests_MM8EnhancedMinotaur.cpp
+        GameTests_MM8EnhancedMinotaurProfile.cpp
+        GameTests_MM8MapNotes.cpp
+        GameTests_MM8MapNotesProfile.cpp
         GameTests_MM8JourneyProfile.cpp
         GameTests_MM8MapTimersProfile.cpp
         GameTests_MM8RegionalJourneyProfile.cpp
@@ -241,6 +247,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM6Save.cpp
         GameTests_MM6Houses.cpp)
 set(GAME_TEST_MAIN_HEADERS
+        MM8FortuneTestHelpers.h
+        MM8EnhancedMinotaurTestHelpers.h
+        MM8MapNoteTestHelpers.h
         MM8OreTestHelpers.h
         MM8VendorTestHelpers.h
         MM8HorseshoeTestHelpers.h

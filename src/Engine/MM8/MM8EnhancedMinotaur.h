@@ -2,6 +2,7 @@
 
 #include <array>
 #include <string_view>
+#include <vector>
 
 #include "Engine/MM8/MM8ClassForms.h"
 

@@ -1,22 +1,30 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8MinotaurConsumerTestHelpers.h"
 
-using namespace minotaur_consumer_test;
+using MinotaurPath = mm8::EnhancedMinotaurPath;
+using minotaur_consumer_test::paths;
+using minotaur_consumer_test::pathSkill;
+using minotaur_consumer_test::create;
+using minotaur_consumer_test::acquire;
+using minotaur_consumer_test::cast;
+using minotaur_consumer_test::askTeacher;
+using minotaur_consumer_test::learnLabel;
+using minotaur_consumer_test::promoteFixture;
 
 GAME_TEST(MM8MinotaurConsumers, BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput) {
     if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
         EXPECT_THROW(engine->_mm8SessionResources->view().classForms->resolve(8,
-            mm8::enhancedMinotaurClass(Path::MINOTAUR_PATH_LIGHT, false).form), Exception);
+            mm8::enhancedMinotaurClass(MinotaurPath::MINOTAUR_PATH_LIGHT, false).form), Exception);
         return;
     }
-    for (Path path : paths) {
+    for (MinotaurPath path : paths) {
         SCOPED_TRACE(std::to_underlying(path));
         ASSERT_NO_FATAL_FAILURE(create(game, path));
         ASSERT_NO_FATAL_FAILURE(acquire(game, path));
         auto &hero = pParty->pCharacters[0];
         // Explicit mana reserve isolates the learned-state consumer; it is not a rest/level/training claim.
         hero.mana = 200;
-        for (int native : {45, 58, 69, path == Path::MINOTAUR_PATH_LIGHT ? 78 : 90})
+        for (int native : {45, 58, 69, path == MinotaurPath::MINOTAUR_PATH_LIGHT ? 78 : 90})
             ASSERT_NO_FATAL_FAILURE(cast(game, *mm8::engineSpell(native)));
         EXPECT_EQ(mm8::characterClassIdentity(hero), mm8::enhancedMinotaurClass(path, false));
         EXPECT_EQ(hero.maxSkillMastery(pathSkill(path)), MASTERY_MASTER);
@@ -28,7 +36,7 @@ GAME_TEST(MM8MinotaurConsumers, GrandmastersRequireMatchingLordAndRequoteTheReta
         EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
         return;
     }
-    for (Path path : paths) {
+    for (MinotaurPath path : paths) {
         SCOPED_TRACE(std::to_underlying(path));
         ASSERT_NO_FATAL_FAILURE(create(game, path));
         ASSERT_NO_FATAL_FAILURE(acquire(game, path));

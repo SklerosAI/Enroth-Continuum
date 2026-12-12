@@ -14,7 +14,10 @@
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Timer.h"
 
-using namespace minotaur_consumer_test;
+using MinotaurPath = mm8::EnhancedMinotaurPath;
+using minotaur_consumer_test::create;
+using minotaur_consumer_test::acquire;
+using minotaur_consumer_test::cast;
 
 namespace {
 std::unique_ptr<MM8StagedSession> saved(std::string_view name) {
@@ -36,11 +39,11 @@ void expectLearnedState(const Character &actual, const Character &expected, bool
         EXPECT_EQ(actual.timeToRecovery, expected.timeToRecovery);
     }
 }
-void prepareLearnedSave(EngineController &game, Path path, bool firstSave) {
+void prepareLearnedSave(EngineController &game, MinotaurPath path, bool firstSave) {
     ASSERT_NO_FATAL_FAILURE(create(game, path));
     ASSERT_NO_FATAL_FAILURE(acquire(game, path));
     pParty->pCharacters[0].mana = 200; // Explicit reserve, not a rest/level acquisition claim.
-    for (int native : {45, 58, 69, path == Path::MINOTAUR_PATH_LIGHT ? 78 : 90})
+    for (int native : {45, 58, 69, path == MinotaurPath::MINOTAUR_PATH_LIGHT ? 78 : 90})
         ASSERT_NO_FATAL_FAILURE(cast(game, *mm8::engineSpell(native)));
     const int paidMana = pParty->pCharacters[0].mana;
     const auto paidRecovery = pParty->pCharacters[0].timeToRecovery;
@@ -58,7 +61,7 @@ GAME_TEST(MM8MinotaurConsumersProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
-    ASSERT_NO_FATAL_FAILURE(prepareLearnedSave(game, Path::MINOTAUR_PATH_LIGHT, true));
+    ASSERT_NO_FATAL_FAILURE(prepareLearnedSave(game, MinotaurPath::MINOTAUR_PATH_LIGHT, true));
 }
 
 GAME_TEST(MM8MinotaurConsumersProfile, DISABLED_ContinueProfile) {
@@ -68,13 +71,13 @@ GAME_TEST(MM8MinotaurConsumersProfile, DISABLED_ContinueProfile) {
     const auto light = saved("save000.mm8");
     engine->config->debug.NoDamage.setValue(true); // Explicit load/cast isolation, not combat acceptance.
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
-    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(Path::MINOTAUR_PATH_LIGHT, false));
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(MinotaurPath::MINOTAUR_PATH_LIGHT, false));
     expectLearnedState(pParty->pCharacters[0], light->party().pCharacters[0], true);
     ASSERT_NO_FATAL_FAILURE(cast(game, SPELL_BODY_PROTECTION_FROM_BODY));
     ASSERT_NO_FATAL_FAILURE(cast(game, SPELL_LIGHT_LIGHT_BOLT));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), lightBytes.str());
     // A second independently acquired path replaces the same ordinary slot. Its backup retains the exact Light file.
-    ASSERT_NO_FATAL_FAILURE(prepareLearnedSave(game, Path::MINOTAUR_PATH_DARK, false));
+    ASSERT_NO_FATAL_FAILURE(prepareLearnedSave(game, MinotaurPath::MINOTAUR_PATH_DARK, false));
     EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), lightBytes.str());
 }
 
@@ -86,9 +89,9 @@ GAME_TEST(MM8MinotaurConsumersProfile, DISABLED_VerifyRetainedProfile) {
     const auto dark = saved("save000.mm8");
     const auto light = saved("save000.mm8.bak");
     engine->config->debug.NoDamage.setValue(true);
-    EXPECT_EQ(mm8::characterClassIdentity(light->party().pCharacters[0]), mm8::enhancedMinotaurClass(Path::MINOTAUR_PATH_LIGHT, false));
+    EXPECT_EQ(mm8::characterClassIdentity(light->party().pCharacters[0]), mm8::enhancedMinotaurClass(MinotaurPath::MINOTAUR_PATH_LIGHT, false));
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
-    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(Path::MINOTAUR_PATH_DARK, false));
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(MinotaurPath::MINOTAUR_PATH_DARK, false));
     expectLearnedState(pParty->pCharacters[0], dark->party().pCharacters[0], true);
     ASSERT_NO_FATAL_FAILURE(cast(game, SPELL_BODY_PROTECTION_FROM_BODY));
     ASSERT_NO_FATAL_FAILURE(cast(game, SPELL_DARK_TOXIC_CLOUD));

@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Evt/Processor.h"
@@ -613,10 +614,12 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
 }
 
 std::string GetMapBookHintText(int mouse_x, int mouse_y) {
-    if (engine->gameTitle() == GameTitle::MM8)
-        if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()))
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get())) {
             if (const std::string note = map->mm8NoteHint({mouse_x, mouse_y}); !note.empty())
                 return note;
+        }
+    }
     int v20 = viewparams->sViewCenterX;
     int v21 = viewparams->sViewCenterY;
     if (viewparams->uMapBookMapZoom == 384) {

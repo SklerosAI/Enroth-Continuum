@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <vector>
 
 #include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/MM8/MM8Skills.h"

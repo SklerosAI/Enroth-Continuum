@@ -1,10 +1,10 @@
-#include "Testing/Unit/UnitTest.h"
-
 #include <array>
 #include <cstring>
 #include <limits>
 #include <string>
 #include <vector>
+
+#include "Testing/Unit/UnitTest.h"
 
 #include "Engine/MM8/MM8MapNotes.h"
 #include "Utility/Exception.h"

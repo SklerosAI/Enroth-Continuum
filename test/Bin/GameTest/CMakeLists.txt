@@ -114,6 +114,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8VendorProfile.cpp
         GameTests_MM8FortuneEnchantProfile.cpp
         GameTests_MM8FortuneBountyProfile.cpp
+        GameTests_MM8Dragoon.cpp
+        GameTests_MM8DragoonProfile.cpp
         GameTests_MM8Storage.cpp
         GameTests_MM8StorageProfile.cpp
         GameTests_MM8ArtifactAcquisitions.cpp
@@ -255,6 +257,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM6Houses.cpp)
 set(GAME_TEST_MAIN_HEADERS
         MM8FortuneTestHelpers.h
+        MM8DragoonTestHelpers.h
+        MM8DragoonProfileTestHelpers.h
         MM8StorageProfileTestHelpers.h
         MM8FortuneArtifactTestHelpers.h
         MM8MinotaurConsumerTestHelpers.h

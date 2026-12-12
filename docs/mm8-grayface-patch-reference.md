@@ -162,7 +162,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M11 | `monsters.txt` Energy damage read as Earth | data | shared | `Monsters.cpp:119` |
 | M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
 | M13 | Souldrinker hit monsters beyond the party's range | engine | shared | `mass_spell_depth`, `GameConfig.h:208` |
-| M14 | Acid Burst did Physical damage | engine | open | `spells.txt` school `none` falls to Physical, `Spells.cpp:541` |
+| M14 | Acid Burst did Physical damage | engine | bounded accepted | Default-on MM8 literal `none` uses Water, native-off uses Physical. Actual book impact and parser controls pass. |
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | unchecked | |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
 | M17 | Walking on water dealt Fire damage | engine | verified | `fix_mm8_water_damage` defaults on; five occupied native-water/resistance controls pass with explicit native Fire comparison and Levitate protection. |

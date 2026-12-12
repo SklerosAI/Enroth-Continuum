@@ -554,3 +554,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and default-on drowning resistance. All 28 focused checks and 15 fresh-process phases pass with reviewed hidden
   portraits and launcher checks. Broader travel/buff families, effective session-panel status and installed acceptance
   remain open; full regression stays deferred to outcome 100.
+- 2026-12-12: Accepted outcomes31–40: native chest/trap, paid training and item/spell continuation contracts.
+  All 25 focused checks and 15 fresh-process phases pass, including the fifth-position projectile repair.
+  Complete catalogues and installed acceptance remain open, with full regression deferred to outcome 100.

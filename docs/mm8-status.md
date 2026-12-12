@@ -80,8 +80,16 @@ solid-color fixtures, not delivered character artwork.
 
 The native held-portal lifecycle is accepted; the separate GrayFace cancellation/recovery policy remains for a
 later batch. Complete buff/travel families, natural acquisition, optional-mod session-panel status and installed
-acceptance stay separate. The next minimum check boundary is outcome 40. Full regression remains deferred until
-outcome 100.
+acceptance stay separate.
+
+The fourth batch is accepted at `d79fe55fc`, bringing the new-task count to **40 of 100**. It covers bulk chest
+ownership and native Telekinesis traps, paid training continuation, hardening, potion/book recharge, seven permanent
+stat receipts, temporary weapon effects, destructive alchemy and default-on Water damage for Acid Burst.
+All 25 focused checks and 15 fresh-process file phases pass. Fifth-position projectile creation uses the native
+MM8 five-position table, while sibling titles retain their existing offsets. Encounter isolation retains complete
+native actor material and the production save guards. Broader item/spell catalogues, natural acquisition and
+installed acceptance remain open. The next minimum check boundary is outcome 50. Full regression stays deferred
+to outcome 100.
 
 ## Local 0.2 release wrap
 

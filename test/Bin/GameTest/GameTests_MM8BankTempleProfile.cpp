@@ -136,15 +136,16 @@ static ServiceReceipt writerContract(const ServiceReceipt &start, Time cast) {
     const int64_t expiry = (cast + hourOfPowerDuration(level)).ticks();
     const uint64_t power = level + 5;
     const uint64_t master = std::to_underlying(MASTERY_MASTER);
+    // This profile's selected donor is the sole native hero, retained roster0: queued source overlay1, caster byte0.
     ServiceReceipt result = start;
     result.gold = start.gold - deposit - 3 * sanctumPrice;
     result.bank = start.bank + deposit;
     result.reputation = donated(start.reputation, 3);
     result.hourOfPower = {
-        MM8PartyBuff{(cast + hourOfPowerHaste(level)).ticks(), 0, master, 0, 0, 0},
-        MM8PartyBuff{expiry, power, master, 0, 0, 0},
-        MM8PartyBuff{expiry, 0, master, 0, 0, 0},
-        MM8PartyBuff{expiry, power, master, 0, 0, 0},
+        MM8PartyBuff{(cast + hourOfPowerHaste(level)).ticks(), power, master, 1, 0, 0},
+        MM8PartyBuff{expiry, power, master, 1, 0, 0},
+        MM8PartyBuff{expiry, 0, master, 1, 0, 0},
+        MM8PartyBuff{expiry, power, master, 1, 0, 0},
     };
     for (MM8CharacterBuff &bless : result.bless)
         bless = MM8CharacterBuff{expiry, static_cast<uint16_t>(power), static_cast<uint16_t>(master), 0, 0, 0};

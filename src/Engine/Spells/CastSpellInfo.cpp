@@ -3154,16 +3154,17 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
 
+                    const int party_overlay = mm8PartyBuffCastMetadata(pCastSpell);
                     pParty->pPartyBuffs[PARTY_BUFF_HEROISM]
-                        .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, target_skill_level, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, target_skill_level, party_overlay, -1);
                     pParty->pPartyBuffs[PARTY_BUFF_SHIELD]
-                        .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, 0, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, 0, party_overlay, -1);
                     pParty->pPartyBuffs[PARTY_BUFF_STONE_SKIN]
-                        .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, target_skill_level, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, target_skill_level, party_overlay, -1);
                     if (!player_weak) {
-                        // Spell power was changed to 0 because it is not used in Haste buff
+                        const int haste_power = engine->gameTitle() == GameTitle::MM8 ? target_skill_level : 0;
                         pParty->pPartyBuffs[PARTY_BUFF_HASTE]
-                            .Apply(pParty->GetPlayingTime() + haste_duration, spell_mastery, 0, 0, -1);
+                            .Apply(pParty->GetPlayingTime() + haste_duration, spell_mastery, haste_power, party_overlay, -1);
                     }
                     break;
                 }

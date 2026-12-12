@@ -820,6 +820,14 @@ party effects store that value in OVERLAY, keeping their effect power and extern
 separate from Fly, Immolation and Water Walk's member-source caster field. Composite spell producers have their
 own contracts and do not inherit this ordinary-cast classification automatically.
 
+Hour of Power's composite producer independently writes the retained native caster index plus one into Heroism,
+Shield, Stoneskin and Haste's overlay words. Their separate caster byte remains native zero (runtime absent source).
+Bless remains personal with zero overlay/caster/flags. Bless, Heroism, Stoneskin and Haste store queued rank plus
+five as power; Shield stores zero. Weakness on any occupied member suppresses the entire Haste application while
+the other four effects still apply. The existing expiry replacement rules remain in force on reapplication.
+The owned native contract is `MM8-Rel.exe` `0x42C664..0x42C83E`, with the separate buff writer at `0x4571F2`.
+The source correction and actual-book/fresh-process controls are authored; central execution remains pending.
+
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits
 before subtraction. Only a negative result clears flight. A Grandmaster cast does not manufacture the separate
@@ -1085,6 +1093,9 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 
 ## Source
 
+- [Composite spell producer](../src/Engine/Spells/CastSpellInfo.cpp),
+  [Hour of Power input controls](../test/Bin/GameTest/GameTests_MM8HourOfPower.cpp),
+  [fresh-process continuation](../test/Bin/GameTest/GameTests_MM8HourOfPowerProfile.cpp)
 - [Bounty rules](../src/Engine/MM8/MM8BountyRules.cpp), [bounty transactions](../src/Engine/MM8/MM8Bounty.cpp),
   [input and capture controls](../test/Bin/GameTest/GameTests_MM8Bounties.cpp)
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),

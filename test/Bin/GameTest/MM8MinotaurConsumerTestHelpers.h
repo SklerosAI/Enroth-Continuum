@@ -4,6 +4,8 @@
 #include <array>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "MM8EnhancedMinotaurTestHelpers.h"
 #include "MM8MagicGuildTestHelpers.h"
@@ -116,18 +118,46 @@ inline void learnSkill(EngineController &game, Skill skill) {
     pressGuildOption(game, learnOption(skill));
     EXPECT_EQ(pParty->GetGold(), fee - 1);
     EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue::none());
+    // Selecting a skill leaves that skill's dialogue active even on refusal. The guild queues its native Escape
+    // during drawing; let that return rebuild the learning buttons before attempting the exact-price purchase.
+    game.tick(2);
+    ASSERT_TRUE(window_SpeakInHouse);
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_LEARN_SKILLS);
+    ASSERT_TRUE(hasOption(learnOption(skill)));
+    EXPECT_EQ(pParty->GetGold(), fee - 1);
+    EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue::none());
     pParty->SetGold(fee);
     pressGuildOption(game, learnOption(skill));
     EXPECT_EQ(pParty->GetGold(), 0);
     EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue::novice());
+    game.tick(2);
+    ASSERT_TRUE(window_SpeakInHouse);
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_LEARN_SKILLS);
     EXPECT_FALSE(hasOption(learnOption(skill)));
     game.goToGame();
 }
-inline void readPurchasedBook(EngineController &game, ItemId id, SpellId spell) {
+using InventoryRecords = std::vector<std::pair<int, MM8ItemRecord>>;
+inline InventoryRecords inventoryRecords(const Character &hero) {
+    InventoryRecords result;
+    for (const auto entry : hero.inventory.entries())
+        result.emplace_back(entry.index(), captureMM8WorldItem(*entry, mm8::liveInventoryContext()));
+    return result;
+}
+inline void preserveInventory(const Character &hero, const InventoryRecords &before) {
+    for (const auto &[index, raw] : before) {
+        const auto entry = hero.inventory.entry(index);
+        ASSERT_TRUE(entry) << index;
+        EXPECT_EQ(captureMM8WorldItem(*entry, mm8::liveInventoryContext()), raw) << index;
+    }
+}
+inline void readPurchasedBook(EngineController &game, int boughtIndex, SpellId spell, const InventoryRecords &before) {
     auto &hero = pParty->pCharacters[0];
     ASSERT_FALSE(hero.knowsSpell(spell));
-    const InventoryEntry entry = hero.inventory.find(id);
+    const InventoryEntry entry = hero.inventory.entry(boughtIndex);
     ASSERT_TRUE(entry);
+    const ItemId id = entry->itemId;
+    ASSERT_EQ(mm8::spellForSpellbook(id), spell);
+    const auto purchased = captureMM8WorldItem(*entry, mm8::liveInventoryContext());
     const Pointi cell = entry.geometry().topLeft();
     game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
     game.tick(2);
@@ -135,12 +165,67 @@ inline void readPurchasedBook(EngineController &game, ItemId id, SpellId spell) 
     game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + Pointi(cell.x * 32 + 16, cell.y * 32 + 16));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, id);
+    EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, mm8::liveInventoryContext()), purchased);
     game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
     game.tick();
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-    EXPECT_FALSE(hero.inventory.find(id));
+    EXPECT_FALSE(hero.inventory.entry(boughtIndex));
+    EXPECT_EQ(hero.inventory.size(), before.size());
+    ASSERT_NO_FATAL_FAILURE(preserveInventory(hero, before));
     EXPECT_TRUE(hero.knowsSpell(spell));
     game.goToGame();
+}
+inline void buyShelfBook(EngineController &game, Skill skill, int slot) {
+    auto &hero = pParty->pCharacters[0];
+    auto &stock = pParty->mm8SpellBooksInGuilds.at(std::to_underlying(guildHouse(skill)) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD)).at(page(skill));
+    const Item book = stock.at(slot);
+    ASSERT_NE(book.itemId, ITEM_NULL);
+    const SpellId spell = mm8::spellForSpellbook(book.itemId);
+    ASSERT_FALSE(hero.knowsSpell(spell));
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    const auto before = inventoryRecords(hero);
+    const auto shelfBefore = stock;
+    const auto deadline = pParty->mm8GuildNextRefreshTime[guildHouse(skill)];
+    const int fee = PriceCalculator::itemBuyingPriceForPlayer(&hero, book.GetValue(), houseTable[guildHouse(skill)].fPriceMultiplier);
+    ASSERT_GT(fee, 0);
+    GraphicsImage *icon = assets->getIcon(book.GetIconName());
+    const Pointi point(32 + 70 * (slot % 6) + icon->width() / 2, (slot < 6 ? 206 : 352) - icon->height() / 2);
+    pParty->SetGold(fee - 1);
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), fee - 1);
+    EXPECT_EQ(hero.inventory.size(), before.size());
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(pParty->mm8GuildNextRefreshTime[guildHouse(skill)], deadline);
+    ASSERT_NO_FATAL_FAILURE(preserveInventory(hero, before));
+    for (int i = 0; i < 12; ++i)
+        EXPECT_EQ(captureMM8WorldItem(stock[i], mm8::liveInventoryContext()),
+                  captureMM8WorldItem(shelfBefore[i], mm8::liveInventoryContext())) << i;
+    EXPECT_FALSE(hero.knowsSpell(spell));
+    pParty->SetGold(fee);
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), 0);
+    EXPECT_EQ(stock[slot].itemId, ITEM_NULL);
+    EXPECT_EQ(hero.inventory.size(), before.size() + 1);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_NO_FATAL_FAILURE(preserveInventory(hero, before));
+    EXPECT_EQ(pParty->mm8GuildNextRefreshTime[guildHouse(skill)], deadline);
+    for (int i = 0; i < 12; ++i)
+        if (i != slot)
+            EXPECT_EQ(captureMM8WorldItem(stock[i], mm8::liveInventoryContext()),
+                      captureMM8WorldItem(shelfBefore[i], mm8::liveInventoryContext())) << i;
+    const auto entries = hero.inventory.entries(book.itemId);
+    const auto bought = std::ranges::find_if(entries, [&](auto entry) {
+        return std::ranges::none_of(before, [&](const auto &old) { return old.first == entry.index(); });
+    });
+    ASSERT_NE(bought, entries.end());
+    const int boughtIndex = (*bought).index();
+    EXPECT_EQ(captureMM8WorldItem(**bought, mm8::liveInventoryContext()),
+              captureMM8WorldItem(book, mm8::liveInventoryContext()));
+    EXPECT_FALSE(hero.knowsSpell(spell));
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(readPurchasedBook(game, boughtIndex, spell, before));
 }
 inline void buyAndLearn(EngineController &game, Skill skill, int nativeSpell) {
     auto &hero = pParty->pCharacters[0];
@@ -159,21 +244,7 @@ inline void buyAndLearn(EngineController &game, Skill skill, int nativeSpell) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     pressGuildOption(game, shelfOption(skill));
-    const Item book = stock[0];
-    const int fee = PriceCalculator::itemBuyingPriceForPlayer(&hero, book.GetValue(), houseTable[guildHouse(skill)].fPriceMultiplier);
-    ASSERT_GT(fee, 0);
-    pParty->SetGold(fee - 1);
-    clickFirstBook(game, book);
-    EXPECT_EQ(pParty->GetGold(), fee - 1);
-    EXPECT_EQ(stock[0].itemId, id);
-    EXPECT_FALSE(hero.inventory.find(id));
-    pParty->SetGold(fee);
-    clickFirstBook(game, book);
-    EXPECT_EQ(pParty->GetGold(), 0);
-    EXPECT_EQ(stock[0].itemId, ITEM_NULL);
-    ASSERT_TRUE(hero.inventory.find(id));
-    game.goToGame();
-    readPurchasedBook(game, id, spell);
+    ASSERT_NO_FATAL_FAILURE(buyShelfBook(game, skill, 0));
 }
 inline void buyGeneratedNovice(EngineController &game, Skill skill) {
     auto &hero = pParty->pCharacters[0];
@@ -183,7 +254,8 @@ inline void buyGeneratedNovice(EngineController &game, Skill skill) {
     int slot = -1;
     for (int generation = 0; generation < 8 && slot == -1; ++generation) {
         for (int i = 0; i < 12; ++i)
-            if (stock[i].itemId != ITEM_NULL && mm8::spellbookMastery(stock[i].itemId) == MASTERY_NOVICE) {
+            if (stock[i].itemId != ITEM_NULL && mm8::spellbookMastery(stock[i].itemId) == MASTERY_NOVICE &&
+                !hero.knowsSpell(mm8::spellForSpellbook(stock[i].itemId))) {
                 slot = i;
                 break;
             }
@@ -196,26 +268,7 @@ inline void buyGeneratedNovice(EngineController &game, Skill skill) {
         pressGuildOption(game, shelfOption(skill));
     }
     ASSERT_GE(slot, 0);
-    const Item book = stock[slot];
-    const SpellId spell = mm8::spellForSpellbook(book.itemId);
-    ASSERT_FALSE(hero.knowsSpell(spell));
-    const int fee = PriceCalculator::itemBuyingPriceForPlayer(&hero, book.GetValue(), houseTable[guildHouse(skill)].fPriceMultiplier);
-    GraphicsImage *icon = assets->getIcon(book.GetIconName());
-    const Pointi point(32 + 70 * (slot % 6) + icon->width() / 2, (slot < 6 ? 206 : 352) - icon->height() / 2);
-    pParty->SetGold(fee - 1);
-    game.pressAndReleaseButton(BUTTON_LEFT, point);
-    game.tick();
-    EXPECT_EQ(pParty->GetGold(), fee - 1);
-    EXPECT_EQ(stock[slot].itemId, book.itemId);
-    EXPECT_FALSE(hero.inventory.find(book.itemId));
-    pParty->SetGold(fee);
-    game.pressAndReleaseButton(BUTTON_LEFT, point);
-    game.tick();
-    EXPECT_EQ(pParty->GetGold(), 0);
-    EXPECT_EQ(stock[slot].itemId, ITEM_NULL);
-    ASSERT_TRUE(hero.inventory.find(book.itemId));
-    game.goToGame();
-    readPurchasedBook(game, book.itemId, spell);
+    ASSERT_NO_FATAL_FAILURE(buyShelfBook(game, skill, slot));
 }
 inline void acquire(EngineController &game, Path path) {
     for (Skill skill : selfSkills)

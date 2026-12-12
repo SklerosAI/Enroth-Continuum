@@ -3,6 +3,8 @@
 
 GAME_TEST(MM8ChestBulkProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
+    // Declared encounter suppression isolates chest ownership and real trap damage during recovery/map trips.
+    engine->config->debug.NoActors.setValue(true);
     chest_bulk::createCaster(game);
     pParty->pCharacters[0].inventory.clear(); // Declared capacity fixture before acquiring either chest's contents.
     chest_bulk::prepareTelekinesis();
@@ -49,6 +51,7 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_WriteProfile) {
 }
 
 GAME_TEST(MM8ChestBulkProfile, DISABLED_ContinueProfile) {
+    engine->config->debug.NoActors.setValue(true);
     const auto saved = chest_bulk::saved("save000.mm8");
     ASSERT_TRUE(saved->indoorDelta());
     const auto sprung = chest_bulk::bytes(saved->indoorDelta()->chests.at(kTempleChest));
@@ -73,6 +76,7 @@ GAME_TEST(MM8ChestBulkProfile, DISABLED_ContinueProfile) {
 }
 
 GAME_TEST(MM8ChestBulkProfile, DISABLED_VerifyRetainedProfile) {
+    engine->config->debug.NoActors.setValue(true);
     const auto saved = chest_bulk::saved("quicksave0.mm8");
     ASSERT_TRUE(saved->indoorDelta());
     const auto files = chest_bulk::files();

@@ -38,7 +38,12 @@
     const units = unitsFor(group);
     return units.length > 0 && units.every(u => u.missing.length === 0);
   };
-  const isPending = group => reviewable(group) && unitsFor(group).some(u => u.decision === 'pending' || u.stale);
+  // An approval still counts after its frames changed, because the board's own gate asks for a current approval
+  // before release anyway.
+  const approved = g => unitsFor(g).length > 0 &&
+    unitsFor(g).every(u => u.decision === 'approved' || (u.stale && u.previous === 'approved'));
+  const isPending = group => reviewable(group) && !approved(group) &&
+    unitsFor(group).some(u => u.decision === 'pending' || u.stale);
   const decisionText = group => {
     const units = unitsFor(group);
     if (!units.length) return 'No saved decision';
@@ -286,10 +291,6 @@
     mode = 'theatre';
     const view = shell('Animation theatre');
     const everyCreature = groups.filter(g => (g.section === 'enemies' || g.section === 'npcs') && g.frames.length > 1);
-    // An approval still hides a creature after its frames changed, because the board's own gate asks for a current
-    // approval before release anyway.
-    const approved = g => unitsFor(g).length > 0 &&
-      unitsFor(g).every(u => u.decision === 'approved' || (u.stale && u.previous === 'approved'));
     const picker = el('select', 'qr-picker');
     const hideApproved = el('input');
     hideApproved.type = 'checkbox';

@@ -8,6 +8,7 @@
 #include "MM8FortuneTestHelpers.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/mm7_data.h"
@@ -137,7 +138,7 @@ inline void equip(Character &hero, ItemId id) {
     const Item item = hero.inventory.take(source);
     ASSERT_TRUE(item.type() == ITEM_TYPE_SINGLE_HANDED || item.type() == ITEM_TYPE_TWO_HANDED);
     hero.setSkillValue(item.skill(), CombinedSkillValue(10, MASTERY_MASTER));
-    ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item, {id, mm8::liveItemDefinition(id).footprint}));
+    ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item, {id, pItemTable->itemSizes[id]}));
 }
 
 inline void strike(EngineController &game, bool leech, bool fireOnly = false) {

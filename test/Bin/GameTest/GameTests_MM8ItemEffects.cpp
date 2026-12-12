@@ -141,7 +141,7 @@ void explode(EngineController &game, int level, bool fixed) {
         if (i == 1)
             item.flags |= ITEM_HARDENED;
         const auto entry = i == 0 ? hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item,
-            {item.itemId, mm8::liveItemDefinition(item.itemId).footprint}) : hero.inventory.tryAdd(item);
+            {item.itemId, pItemTable->itemSizes[item.itemId]}) : hero.inventory.tryAdd(item);
         ASSERT_TRUE(entry);
         EXPECT_EQ(entry.zone(), i == 0 ? INVENTORY_ZONE_EQUIPMENT : INVENTORY_ZONE_GRID);
         records[i] = entry.index();
@@ -330,7 +330,13 @@ GAME_TEST(MM8AlchemyDamageProfile, DISABLED_ContinueProfile) {
     EXPECT_TRUE(pParty->pCharacters[0].inventory.find(static_cast<ItemId>(2))->IsBroken());
     engine->config->debug.NoDamage.setValue(false);
     ASSERT_NO_FATAL_FAILURE(explode(game, 4, true));
-    game.activateCharacter(1); // Do not reopen the sheet if native active-member fallback already selected this witness.
+    game.goToGame();
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 1); // Do not reopen the sheet when native fallback already selected this witness.
     ASSERT_TRUE(pParty->activeCharacter().CanAct());
     ASSERT_NO_FATAL_FAILURE(fortune_test::quicksave(game));
     const auto next = fortune_test::saved("quicksave0.mm8");

@@ -118,7 +118,7 @@ GAME_TEST(MM8GFPresentation, DISABLED_StatsConditionCapture) {
     const char *capture = std::getenv("ENROTH_MM8_GF_STATS_CAPTURE");
     ASSERT_NE(capture, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(capture));
-    ASSERT_EQ(dynamic_cast<NullRenderer *>(render.get()), nullptr);
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     ASSERT_FALSE(application->window()->isVisible());
     ASSERT_NO_FATAL_FAILURE(gt::create(game)); // World entered through ordinary creation before gameplay HUD rendering.
     const bool old = engine->config->gameplay.AlternativeConditionPriorities.value();
@@ -137,7 +137,7 @@ GAME_TEST(MM8GFPresentation, DISABLED_IdentifyMonsterCapture) {
     const char *capture = std::getenv("ENROTH_MM8_GF_IDENTIFY_CAPTURE");
     ASSERT_NE(capture, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(capture));
-    ASSERT_EQ(dynamic_cast<NullRenderer *>(render.get()), nullptr);
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     ASSERT_FALSE(application->window()->isVisible());
     ASSERT_NO_FATAL_FAILURE(gt::create(game));
     const int actor = gt::identificationScene(game);

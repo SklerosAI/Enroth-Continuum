@@ -913,8 +913,14 @@ GAME_TEST(MM8FortunesTurn, NativeOreTopicsUseHeldPriorityAndNativeInventoryOreOr
     EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), first.second.currentOffer);
     game.runGameRoutine([] { (void)pParty->takeHoldingItem(); }); // Regular-matrix reward cleanup only.
 
-    // No held ore: the remaining native bag record pays a genuinely new transaction.
+    // Native comparison checks the selected bag (or held cursor), not every occupied bag.
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    // No held ore: this selected native bag record pays a genuinely new transaction.
     ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
+    ASSERT_NE(popup(), nullptr);
     const auto second = ore_test::pendingPaid();
     EXPECT_NE(second.first, first.first);
     EXPECT_EQ(second.second.transaction, first.second.transaction + 1);

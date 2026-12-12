@@ -76,7 +76,9 @@ GAME_TEST(MM8FortunePaidProfile, DISABLED_WriteProfile) {
     engine->config->debug.NoDamage.setValue(true);
     ASSERT_NO_FATAL_FAILURE(ore_test::prepareStorage(game));
     // Explicit storage/acquisition fixtures, native provider/topic/payment/reward execution only.
-    ASSERT_NO_FATAL_FAILURE(ore_test::supplyBagOre(game, 1, 689));
+    // The spare must be in the selected bag so an accidental replay would really consume it.
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyBagOre(game, 0, 689));
     ASSERT_NO_FATAL_FAILURE(ore_test::enter(game));
     ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, 689));
     const auto bag = ore_test::ownedItems(*pParty);

@@ -116,11 +116,16 @@ inline void prepareStorage(EngineController &game) {
 }
 
 inline void stashHeld(EngineController &game, PlatformKey key = PlatformKey::KEY_DIGIT_1) {
-    game.goToGame();
     ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+    if (monsterLootPopupOpen()) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    // Portrait input stores the exact held owner before leaving the house can auto-stow it.
     game.pressAndReleaseKey(key);
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.goToGame();
 }
 
 inline void rerollClaimable(EngineController &game) {

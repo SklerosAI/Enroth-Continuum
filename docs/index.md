@@ -63,6 +63,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 ## MM8
 
 - [MM8 status](mm8-status.md): opening playtest delivery, persistent-profile checks and remaining installed/campaign gates.
+- [MM8 status](mm8-status.md): the installed opening-area playtest, continuing source branch, durable saves and remaining acceptance.
 - [MM8 assets](mm8-assets.md): verified local installer and installation, archive/media checks and their limits.
 - [MM8 implementation plan](mm8-implementation-plan.md): full campaign scope, dependency gates, system coverage,
   regression cadence, native-save compatibility and installed acceptance.

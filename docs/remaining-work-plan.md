@@ -16,11 +16,15 @@ This revision authorizes no implementation, test execution, builds, installation
 **DEVELOPMENT_PAUSE = ARMED.** On 2026-12-11 the owner pauses development for longer playtesting.
 This backlog update authorizes no implementation, test execution, builds, installations or agent jobs.
 All execution below is conditional on a later owner instruction to resume the relevant work.
+**MM8_DEVELOPMENT = AUTHORIZED_AFTER_DOC_CLEANUP.** The December 12 owner instruction authorizes finishing
+documentation cleanup, then fifty MM8 items in ten-item rounds with parallel bounded lanes and affected
+builds/tests after each round. This supersedes the MM8 feature pause. MM6/MM7 backlog work and other paused
+experiments remain outside this instruction. Installed app replacement and owner-save changes are not included.
 
 The owner separately authorizes the bounded [nine-image local GPU comparison](mm6-local-image-tools.md) on
 December 11, including SSD tool installation and memory use without artificial caps. Its nine samples are complete.
 The owner then authorizes the token-free reference-edit pass over all MM6, MM7 and MM8 sprites and textures,
-rendered on the Notre Dame CRC cluster. Game development remains paused. Neither authorization resumes the backlog below.
+rendered on the Notre Dame CRC cluster. Those artwork permissions remain separate from the December 12 MM8 restart.
 
 The title status pages and [releases](releases.md) own installed identities and acceptance results.
 The published `ECv0.2.0` tag is unchanged. Planning creates no execution evidence and closes no checklist rows.
@@ -47,7 +51,7 @@ followed by [Enroth Architect](enroth-architect.md), the unified content creatio
 **Planned / Deferred — Not Under Active Development.** Phase IV starts only after all three games reach functional
 completion under their existing acceptance gates and the owner authorizes it. Its internal IV-A–IV-H sequence,
 creation modes and architectural questions live on the owning plan page rather than in this execution queue.
-This documentation addition leaves trilogy priorities and the development pause unchanged.
+Phase IV remains deferred independently of the December 12 MM8 restart.
 
 ## Research applied to this project
 
@@ -81,7 +85,7 @@ Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenan
 and MM8 feature work in its existing dependency order. The completed 100-outcome source milestone is recorded
 on the status page. Remaining campaign and delivery work keeps the order below.
 and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
-The present planning task starts no execution and does not interrupt current owner play.
+The December 12 instruction selects MM8 implementation after documentation cleanup. MM6/MM7 owner play continues.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -273,7 +277,7 @@ Follow the [MM8 Minotaur specification](mm8-mods-and-custom-characters.md#minota
 and Spirit plus a chosen Light or Dark path, Master ceilings before promotion and Grandmaster ceilings at Lord,
 with ordinary learning and training requirements. Include the Light/Dark creation choice, Cleric-based spell
 points, the agreed equipment rules and safe continuation for existing and recruited Minotaurs.
-The enhancement remains unimplemented. Development stays paused while the owner playtests MM6 and MM7.
+The enhancement remains unimplemented and belongs to the resumed MM8 backlog. MM6/MM7 owner play continues.
 
 ## Deferred MM8 minimal test design
 
@@ -281,6 +285,9 @@ The enhancement remains unimplemented. Development stays paused while the owner 
 Group compatible scenarios into shared initializations, New Game states, map loads and save/load sessions.
 Measure elapsed time, CPU time and setup counts when this work resumes. This item starts no design or test work
 during the owner's longer-playtesting pause.
+Choose the cheapest decisive test for each distinct behavior and reuse existing coverage rather than adding
+overlapping cases for every line or helper. Preserve independent isolation, persistence and failure boundaries.
+Measure elapsed time, CPU time and setup counts when this work resumes. Apply this requirement to the resumed MM8 development rounds without weakening independent failure boundaries.
 
 ## Cost, delivery and stopping rules
 

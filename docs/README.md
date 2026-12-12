@@ -10,6 +10,7 @@ and title boundaries. Complete campaign and audit acceptance remain distinct fro
 ## Checkout scope
 
 This checkout carries `codex/mm8`. Current title behavior follows the source on its continuing branch.
+This checkout carries `codex/mm7`. Current title behavior follows the source on its continuing branch.
 Use `codex/mm7` for MM7, `claude/mm6` for MM6 and `codex/mm8` for MM8. Locate them with
 `git worktree list`. The installed app has separate per-helper build records and can differ from this checkout.
 For MM8's current status and execution order, read these files on `codex/mm8`:
@@ -22,6 +23,8 @@ git show codex/mm8:docs/mm8-validation-plan.md
 The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
 scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
 Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
+The December 12 owner instruction authorizes documentation cleanup followed by MM8 development in ten-item
+rounds. Resume in the continuing MM8 checkout after cleanup, with the affected build and tests after each round.
 
 ## Reading order
 

@@ -26,6 +26,8 @@ authorized on 2026-11-27. Since 2026-12-03 Codex leads MM8, integrates `codex/mm
 through the live mailbox. MM8 supports an opening-area playtest, see [MM8 status](mm8-status.md). At the owner's
 request Claude runs the reference-edit artwork pass for all three titles, in `tools/art-reference-edit/` and private
 SSD artifacts, see [local image tools](mm6-local-image-tools.md).
+The December 12 owner instruction resumes MM8 after documentation cleanup, in ten-item implementation rounds.
+MM6/MM7 backlog work and unrelated experiments retain their existing authorization boundaries.
 
 Code that both titles run is shared core. The owner released shared MM6 and MM7 code to Claude while Codex is idle,
 so an MM6 fix may change a shared file when it has to. Check the live mailbox for Codex activity before relying on
@@ -52,6 +54,9 @@ Worktree folder names are not a contract. A finished worktree is reused for the 
 branch in it, so a folder name often doesn't match its branch. `git worktree list` shows what is where.
 
 ### Implementation and test cadence
+
+For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
+Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
 
 The mandatory [regression policy](testing.md#required-regression-cadence) applies to Codex, Claude and subagents.
 Use [the regular-suite guard](../tools/test_policy.py) with a source-based plan. Batch 3–4 coherent steps before

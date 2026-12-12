@@ -52,6 +52,7 @@ On the owner's Mac, all active source checkouts, their shared Git database, deve
 `/Volumes/EnrothDev/Enroth-Continuum`. The APFS volume is a sparse image stored at
 `/Volumes/TB/EnrothDevelopment.sparseimage`. Verify the mounted image and backing drive rather than assuming the backing filesystem format.
 The installed Atlas bundle and live title profiles remain local. Larger runtime payloads use the SSD layout below.
+The main title source checkouts and installed game data, profiles and save backups remain local.
 Retained playtest recordings join the external capture artifacts, with their original paths preserved.
 
 The owner-selected runtime payload lives under `runtime-support/Application Support/Enroth Continuum` on the SSD.
@@ -149,6 +150,11 @@ with hidden progress captures and durable SSD checkpoints. The required regressi
 
 The continuing MM8 source is registered at `/Volumes/EnrothDev/Enroth-Continuum/checkouts/mm8/Enroth-Continuum`
 on `codex/mm8`. Its former `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` path remains a compatibility link.
+
+For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
+Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
+
+The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
 Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
 its registered source checkout. Build products, compiler caches, captures and disposable profiles use the SSD.
 The installed app and ordinary title profiles remain independent of development storage.
@@ -162,6 +168,13 @@ retaining the intended working directory. The wrapper preserves the caller's wor
 This documentation pass verifies the SSD setup without starting an implementation batch. On restart, read the
 status and validation plan on `codex/mm8` before selecting contracts or affected checks. Installed app replacement
 and owner-profile changes need their own authorized task.
+The older MM8 and experiment copies of `tools/dev-on-ssd.py` still enforce the retired 128 GB ceiling.
+Until that tool change is deliberately integrated, invoke the current main-checkout wrapper by its absolute path
+while retaining the MM8 working directory. The wrapper preserves the caller's working directory.
+
+The December 12 instruction authorizes MM8 implementation after documentation cleanup, using ten-item rounds.
+Read the status and validation plan on `codex/mm8` for the selected contracts and affected checks. No installed
+app replacement or change to owner profiles is included.
 
 ## Configured development checkout
 

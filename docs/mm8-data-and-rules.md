@@ -11,6 +11,10 @@ read-only: archive directories, decompressed entries, exact-consumption readers 
 scan of every event script, and byte reads of the executable. No game ran as part of that survey. Later rule and
 runtime sections link their current source and controls. Current acceptance belongs to the [MM8 status](mm8-status.md)
 page. A claim that only rests on the public MMExtension reference says so.
+`Game Data/MM8`, with the MM7 and MM6 installations as controls, at source revision `4d1e9c714`. Checks were
+scan of every event script, and byte reads of the executable. No game ran as part of that survey. Later runtime findings name their source and controls. Current acceptance
+belongs to [MM8 status](mm8-status.md). A claim that only rests on the
+public MMExtension reference says so.
 
 Exact consumption proves record framing and sizes. It does not prove what each field means. Field meanings below
 come from content checks (a position equal to its initial position, counts that sum to a section length, values in

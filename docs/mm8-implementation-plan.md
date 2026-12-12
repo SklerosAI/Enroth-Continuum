@@ -9,6 +9,8 @@ The foundation authorization dates to 2026-11-27. The December 12–13 100-outco
 slices and acceptance boundaries. The foundation design below is not a request to repeat accepted work.
 The historical implementation authorization dates to 2026-11-27. The owner now authorizes research and planning
 only on 2026-12-07. Development remains paused. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
+The foundation authorization dates to 2026-11-27. The December 12 owner instruction resumes MM8 after
+documentation cleanup, in ten-item rounds with affected builds/tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
 for the current proposed slices and acceptance boundaries. The foundation design below is not a request to repeat it.
 The historical inspected baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.

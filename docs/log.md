@@ -861,3 +861,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: All MM6 reference-edit re-renders are imported and the MM6 board gains Quick review and Animation
   theatre for owner review. Monster tiers share frames by palette in all three games, so approved renders get a
   token-free tier recolour. The 128 GB SSD budget is gone from the wiki, and the README reflects all three titles.
+- 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
+  installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -115,7 +117,7 @@ inline int identificationScene(EngineController &game) {
     const auto &forms = *engine->_mm8SessionResources->view().classForms;
     bool eligible = false;
     for (const auto &form : forms.nativeForms())
-        if (form.rules.masteryCaps[*mm8::nativeSkill(SKILL_MONSTER_ID)] == MASTERY_GRANDMASTER) {
+        if (form.rules.masteryCaps[*mm8::nativeSkill(SKILL_MONSTER_ID)] == std::to_underlying(MASTERY_GRANDMASTER)) {
             hero.classType = *mm8::engineClass(form.identity.nativeShadow);
             eligible = true;
             break;

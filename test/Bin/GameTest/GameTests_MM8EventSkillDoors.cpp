@@ -96,13 +96,13 @@ GAME_TEST(MM8DoorSwitch, ModdedNativeFaceInputReversesAMovingDoorWithoutJumpingI
         for (int frame = 0; frame < 1200 && door.state != DOOR_CLOSED; ++frame)
             game.tick();
         ASSERT_EQ(door.state, DOOR_CLOSED);
-        ASSERT_NO_FATAL_FAILURE(event_fix_test::bind(game, event_fix_test::doorScript(host, door.doorId, DOOR_ACTION_OPEN)));
+        ASSERT_NO_FATAL_FAILURE(event_fix_test::bindEventScript(game, event_fix_test::doorScript(host, door.doorId, DOOR_ACTION_OPEN)));
         ASSERT_NO_FATAL_FAILURE(event_fix_test::click(game, host));
         const int openMs = 1000 * door.moveLength / door.openSpeed;
         for (int frame = 0; frame < 1200 && door.timeSinceTriggered.realtimeMilliseconds() < openMs * 2 / 5; ++frame)
             game.tick();
         ASSERT_EQ(door.state, DOOR_OPENING);
-        ASSERT_NO_FATAL_FAILURE(event_fix_test::bind(game, event_fix_test::doorScript(host, door.doorId, DOOR_ACTION_SWITCH)));
+        ASSERT_NO_FATAL_FAILURE(event_fix_test::bindEventScript(game, event_fix_test::doorScript(host, door.doorId, DOOR_ACTION_SWITCH)));
         game.pointMouseAtFace(host.face);
         ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::face(host.face));
         const Vec3f vertex = pIndoor->vertices[door.pVertexIDs[0]];

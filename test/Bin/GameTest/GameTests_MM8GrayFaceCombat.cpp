@@ -7,6 +7,7 @@
 #include "MM8ProfileTestHelpers.h"
 
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -19,6 +20,7 @@
 #include "Engine/mm7_data.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIInventory.h"
+#include "GUI/UI/ItemGrid.h"
 #include "Utility/Math/TrigLut.h"
 
 namespace gf_combat {

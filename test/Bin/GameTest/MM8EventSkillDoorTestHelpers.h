@@ -11,6 +11,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Tables/MapTable.h"
@@ -75,7 +76,7 @@ inline void create(EngineController &game) {
         actor.aiState = Removed;
 }
 
-inline void bind(EngineController &game, const std::string &script) {
+inline void bindEventScript(EngineController &game, const std::string &script) {
     game.runGameRoutine([&] { engine->_localEventMap = EvtProgram::load(Blob::fromString(script), GameTitle::MM8); });
 }
 
@@ -113,7 +114,7 @@ inline std::string skillScript(int event, int raw, bool continuation = false) {
 inline void skillInputs(EngineController &game, Host host, bool continuation = false) {
     for (int raw = 0x61; raw <= 0x66; ++raw) {
         SCOPED_TRACE(raw);
-        ASSERT_NO_FATAL_FAILURE(bind(game, skillScript(host.event, raw, continuation)));
+        ASSERT_NO_FATAL_FAILURE(bindEventScript(game, skillScript(host.event, raw, continuation)));
         engine->_persistentVariables.mapVars[0] = 77; // Branch-result sentinel, not a skill output.
         ASSERT_NO_FATAL_FAILURE(click(game, host));
         const bool fixed = engine->config->gameplay.FixMM8EventSkills.value();

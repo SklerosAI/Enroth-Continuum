@@ -681,7 +681,8 @@ independently. Atlas saves the two choices separately and clears their variables
 Turning storage off hides its controls while preserving every stored item in subsequent saves.
 
 [MM8Storage](../src/Engine/MM8/MM8Storage.h) retains up to 4096 concrete native item records. Backpack deposits pin
-the retained character, physical record and exact raw item. Held deposits transfer the exact cursor owner.
+the retained character, physical record and exact raw item. Held deposits transfer the exact cursor owner, even
+when recovery leaves no character selected. A selection change still invalidates the open screen.
 Withdrawals require an empty cursor, an acting selected character and backpack space. Each operation stages item
 checks and allocation before publication and fences the session and stash revision. Replayed or stale input refuses.
 Deposit, withdrawal, loss and map refill never clear artifact collection history. Raw owner, padding, charges, flags

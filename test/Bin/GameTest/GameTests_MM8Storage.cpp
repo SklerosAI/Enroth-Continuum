@@ -187,6 +187,32 @@ GAME_TEST(MM8Storage, ExpiredRowCannotWithdrawItsReplacementOrCrossWindowAndChan
     closeStorage(game);
 }
 
+GAME_TEST(MM8Storage, HeldDepositWithoutSelectedCharacterKeepsRecipientChangesFenced) {
+    StorageFlag enabled;
+    createClassProfileHero(game);
+    const Item held = fixture();
+    pParty->setHoldingItem(held); // Declared cursor owner, with no selected bag recipient.
+    gameTimer->setPaused(true);
+    pParty->setActiveCharacterIndex(-1);
+    openStorage(game);
+    ASSERT_FALSE(pParty->hasActiveCharacter());
+    const int expired = tokenFor("MM8Storage_DepositHeld");
+    game.pressGuiButton("MM8Storage_DepositHeld");
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(pParty->mm8Storage, std::vector<MM8ItemRecord>{raw(held)});
+    const auto revision = pParty->mm8StorageRevision;
+    game.pressGuiButton("MM8Storage_WithdrawRow0");
+    game.tick(2);
+    EXPECT_EQ(pParty->mm8StorageRevision, revision);
+    pParty->setActiveCharacterIndex(0); // Deliberate recipient change after the no-selection snapshot.
+    pParty->setHoldingItem(held);
+    sendExpiredInput(game, expired);
+    EXPECT_EQ(raw(pParty->pPickedItem), raw(held));
+    EXPECT_EQ(pParty->mm8StorageRevision, revision);
+    closeStorage(game);
+}
+
 GAME_TEST(MM8Storage, HeldAndFullBackpackRefusalsKeepBothOwnersThenDepositHeldWorks) {
     StorageFlag enabled;
     createClassProfileHero(game);

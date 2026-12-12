@@ -42,6 +42,7 @@ void drawButton(Recti rect, std::string_view label) {
 GUIWindow_MM8Storage::GUIWindow_MM8Storage()
     : GUIWindow(WINDOW_MM8_STORAGE, {0, 0}, render->GetRenderDimensions()) {
     _session = mm8SessionBackingGeneration();
+    _name = "No selected character";
     if (pParty && pParty->hasActiveCharacter()) {
         _recipient = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex())).instanceId;
         _name = pParty->activeCharacter().name;
@@ -51,9 +52,13 @@ GUIWindow_MM8Storage::GUIWindow_MM8Storage()
 }
 
 bool GUIWindow_MM8Storage::currentSource() const {
-    return engine->gameTitle() == GameTitle::MM8 && mm8::mods::storageEnabled(GameTitle::MM8) && pParty &&
-        pParty->pCharacters.gameTitle() == GameTitle::MM8 && pParty->hasActiveCharacter() && !_recipient.empty() &&
-        _session == mm8SessionBackingGeneration() && _revision == pParty->mm8StorageRevision &&
+    if (engine->gameTitle() != GameTitle::MM8 || !mm8::mods::storageEnabled(GameTitle::MM8) || !pParty ||
+        pParty->pCharacters.gameTitle() != GameTitle::MM8 || _session != mm8SessionBackingGeneration() ||
+        _revision != pParty->mm8StorageRevision)
+        return false;
+    if (!pParty->hasActiveCharacter())
+        return _recipient.empty();
+    return !_recipient.empty() &&
         _recipient == pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex())).instanceId;
 }
 
@@ -80,10 +85,12 @@ void GUIWindow_MM8Storage::rebuild() {
         _status = "Storage changed. Close and reopen for the current character.";
         return;
     }
-    for (auto entry : pParty->activeCharacter().inventory.entries()) {
-        if (entry.zone() != INVENTORY_ZONE_GRID)
-            continue;
-        _inventory.push_back({entry.index(), captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId)), labelFor(*entry)});
+    if (pParty->hasActiveCharacter()) {
+        for (auto entry : pParty->activeCharacter().inventory.entries()) {
+            if (entry.zone() != INVENTORY_ZONE_GRID)
+                continue;
+            _inventory.push_back({entry.index(), captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId)), labelFor(*entry)});
+        }
     }
     for (const auto &record : pParty->mm8Storage) {
         Item item;

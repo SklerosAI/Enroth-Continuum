@@ -79,14 +79,26 @@ inline void holdPotion(ItemId id, int power = 2) {
 }
 
 inline void settle(EngineController &game) {
+    // This is an inventory-draw countdown, not a world timer. Keep its real aura owner visible until it finishes.
+    if (ItemEnchantmentTimer > 0_ticks) {
+        if (current_screen_type != SCREEN_CHARACTERS || current_character_screen_window != WINDOW_CHARACTER_INVENTORY) {
+            game.goToGame();
+            // Closing a targeted cast can itself finish its aura through the ordinary Escape handler.
+            if (ItemEnchantmentTimer > 0_ticks)
+                game.goToInventory(0);
+        }
+        for (int frame = 0; frame < 600 && ItemEnchantmentTimer > 0_ticks; ++frame)
+            game.tick();
+        ASSERT_EQ(ItemEnchantmentTimer, 0_ticks);
+    }
     game.goToGame();
-    for (int frame = 0; frame < 600 && (pParty->pCharacters[0].timeToRecovery > 0_ticks || ItemEnchantmentTimer > 0_ticks); ++frame)
+    for (int frame = 0; frame < 600 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
-    ASSERT_EQ(ItemEnchantmentTimer, 0_ticks);
 }
 
 inline void waitPast(EngineController &game, Time deadline) {
+    ASSERT_NO_FATAL_FAILURE(settle(game)); // Finish only the visual aura before the ordinary clock/expiry transaction.
     game.goToGame();
     const bool previous = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(previous));

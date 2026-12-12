@@ -190,8 +190,8 @@ void explode(EngineController &game, int level, bool fixed) {
         }
     } else {
         EXPECT_TRUE(hero.IsEradicated());
-        EXPECT_EQ(hero.health, 1000); // Native eradication does not invent MM6's HP/SP clearing here.
-        EXPECT_EQ(hero.mana, 37);
+        EXPECT_EQ(hero.health, 0); // Native SetCondition(16) clears positive HP/SP; the mix has no additional clear.
+        EXPECT_EQ(hero.mana, 0);
         EXPECT_EQ(random->captureGameplayState().sequentialState, 5u); // Break-all does not draw a random target.
         for (int i = 0; i < 6; ++i)
             EXPECT_EQ(hero.inventory.entry(records[i])->IsBroken(), i != 1);
@@ -252,6 +252,7 @@ GAME_TEST(MM8ItemEffects, EnchantingPotionsUseNativeCrossbowsAndExpiryWithDefaul
     ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, effect_test::point(weapon)));
     EXPECT_EQ(weapon->specialEnchantment, ITEM_ENCHANTMENT_OF_FROST); // Reapplication cleans stale payload first.
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game)); // Do not leave this live animation owner behind at the next New Game.
 }
 
 GAME_TEST(MM8ItemEffects, TemporaryAndGrandmasterWeaponCastsReachRealDamageLeechAndExpireWithoutTooltips) {
@@ -341,6 +342,8 @@ GAME_TEST(MM8AlchemyDamageProfile, DISABLED_ContinueProfile) {
     ASSERT_NO_FATAL_FAILURE(fortune_test::quicksave(game));
     const auto next = fortune_test::saved("quicksave0.mm8");
     EXPECT_TRUE(next->party().pCharacters[0].IsEradicated());
+    EXPECT_EQ(next->party().pCharacters[0].health, 0);
+    EXPECT_EQ(next->party().pCharacters[0].mana, 0);
     ASSERT_NO_FATAL_FAILURE(unchanged(before, true));
 }
 
@@ -354,7 +357,8 @@ GAME_TEST(MM8AlchemyDamageProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "quicksave0.mm8", *continued));
     const auto &hero = pParty->pCharacters[0];
     EXPECT_TRUE(hero.IsEradicated());
-    EXPECT_EQ(hero.mana, 37);
+    EXPECT_EQ(hero.health, 0);
+    EXPECT_EQ(hero.mana, 0);
     EXPECT_FALSE(hero.inventory.find(static_cast<ItemId>(2))->IsBroken());
     EXPECT_TRUE(hero.inventory.find(static_cast<ItemId>(151))->IsBroken());
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);

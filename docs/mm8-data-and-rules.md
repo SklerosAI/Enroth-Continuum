@@ -340,8 +340,9 @@ with a minimum of one when physical damage is nonzero (`0x437E21`, `0x437F3F`). 
 cap. Unused expired item payloads can remain in an ordinary save until a consumer examines them.
 
 Native destructive potion mixing removes both inputs once. Its first three explosion levels deal 10 to 20,
-30 to 100 or 50 to 250 Fire damage before equipment consequences. Level 4 sets Eradicated without the MM6 route's
-explicit HP/SP clear. The break helper considers physical item IDs 1 to 151, including packed and equipped items
+30 to 100 or 50 to 250 Fire damage before equipment consequences. Level 4 calls the native Eradicated condition
+handler, which clamps positive HP and SP to zero (`0x4161B7`, `0x49365B` and `0x49369D` to `0x4936C1`). The mix
+adds no separate HP/SP write. The break helper considers physical item IDs 1 to 151, including packed and equipped items
 (`0x415B98`). Break-all preserves Hardened in both settings. For limited break counts, the native route tests a
 sequential candidate's hardening before drawing a random target, which can break a different Hardened item.
 Default-on `gameplay.fix_mm8_alchemy_hardened_items` applies GrayFace M21's selected-target guard. Turning it off

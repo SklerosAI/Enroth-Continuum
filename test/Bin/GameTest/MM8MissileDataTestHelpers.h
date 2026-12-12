@@ -51,7 +51,7 @@ inline void begin(EngineController &game, bool radius = true, bool trash = true)
         actor.aiState = Removed;
 }
 inline void trashMap(EngineController &game) {
-    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), {2728, 1280, 193}, 1536);
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), {2728, 1280, 193}, 270);
     for (Actor &actor : pActors)
         actor.aiState = Removed;
     ASSERT_LT(trashIndex, pLevelDecorations.size());
@@ -116,7 +116,7 @@ inline int juggernaut() {
     throw Exception("Native Druid Circle has no generated Juggernaut");
 }
 inline void doorwayMap(EngineController &game, bool fixed) {
-    game.teleportTo(pMapTable->GetMapInfo("d23.blv"), doorwayTarget, 1536);
+    game.teleportTo(pMapTable->GetMapInfo("d23.blv"), doorwayTarget, 270);
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
     ASSERT_LT(portalIndex, pIndoor->faces.size());
     const auto &portal = pIndoor->faces[portalIndex];

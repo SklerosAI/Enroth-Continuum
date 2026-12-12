@@ -158,6 +158,11 @@ static constexpr std::array<std::string_view, 5> mm8DragoonProfileFilters = {
     mm8DragoonProfileWriteFilter, "MM8DragoonProfile.DISABLED_WriteProfile", "MM8DragoonProfile.DISABLED_ContinueProfile",
     "MM8DragoonProfile.DISABLED_VerifyRetainedProfile", "MM8DragoonProfile.DISABLED_RefuseDisabledProfile",
 };
+static constexpr std::string_view mm8PrivateCosmeticsProfileWriteFilter = "MM8PrivateCosmeticsProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8PrivateCosmeticsProfileFilters = {
+    mm8PrivateCosmeticsProfileWriteFilter, "MM8PrivateCosmeticsProfile.DISABLED_ContinueProfile",
+    "MM8PrivateCosmeticsProfile.DISABLED_VerifyOptionalOffProfile",
+};
 static constexpr std::string_view mm8TravelSpellProfileWriteFilter = "MM8TravelSpellProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8TravelSpellProfileFilters = {
     mm8TravelSpellProfileWriteFilter, "MM8TravelSpellProfile.DISABLED_ContinueProfile", "MM8TravelSpellProfile.DISABLED_VerifyRetainedProfile",
@@ -472,7 +477,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8Dragoon.DISABLED_CreationAndEquipmentCapture" ||
+        return filter == "MM8PrivateCosmetics.DISABLED_PortraitCapture" ||
+               filter == "MM8Dragoon.DISABLED_CreationAndEquipmentCapture" ||
                filter == "MM8Storage.DISABLED_StorageScreenCapture" ||
                filter == "MM8MapNotes.DISABLED_MapNoteEditorCapture" ||
                filter == "MM8FortunesTurn.NativeOreSmithTopicsReachAllSixProvidersAndEveryNativeTier" ||
@@ -848,7 +854,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
             filter == mm8TravelSpellProfileWriteFilter || filter == mm8HeldTownPortalProfileWriteFilter ||
-            filter == mm8HourOfPowerProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
+            filter == mm8HourOfPowerProfileWriteFilter || filter == mm8PrivateCosmeticsProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -866,7 +872,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8EnhancedMinotaurProfileFilters, filter) || std::ranges::contains(mm8DragoonProfileFilters, filter) ||
             std::ranges::contains(mm8MapNotesProfileFilters, filter) || std::ranges::contains(mm8TravelSpellProfileFilters, filter) ||
             std::ranges::contains(mm8HeldTownPortalProfileFilters, filter) ||
-            std::ranges::contains(mm8HourOfPowerProfileFilters, filter) ||
+            std::ranges::contains(mm8HourOfPowerProfileFilters, filter) || std::ranges::contains(mm8PrivateCosmeticsProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneArtifactProfileFilters, filter) || std::ranges::contains(mm8StorageProfileFilters, filter) ||
             std::ranges::contains(mm8MinotaurConsumersProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||

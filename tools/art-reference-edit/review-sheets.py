@@ -1,12 +1,13 @@
 """Builds side-by-side contact sheets of original and finished frames for Claude review, 16 pairs a sheet.
 
-Usage: review-sheets.py --game mm6|mm7|mm8 [--round <name>] [--unlabelled]
+Usage: review-sheets.py --game mm6|mm7|mm8 [--round <name>] [--unlabelled | --ids <file>]
 
 Sheets go to <output root>/claude-review-<round>/. A frame is included when it has a finished non-effect render
 whose current image no earlier sheet of any round recorded, so a rerun after a re-render round picks up exactly the
 new images. index.json maps each sheet to [id, sha256 of the reviewed image] pairs, which `rerender` reads to tell a
 FAIL on the current image from one a later render already answered. With --unlabelled the sheets hold instead every
-finished frame that frame-labels.jsonl lists without a label, whether or not an earlier sheet recorded its image.
+finished frame that frame-labels.jsonl lists without a label, whether or not an earlier sheet recorded its image. With --ids they hold every finished frame the file lists, one id a
+line.
 """
 import argparse, importlib.util, json, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -15,6 +16,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--game', required=True)
 ap.add_argument('--round', default='r1')
 ap.add_argument('--unlabelled', action='store_true')
+ap.add_argument('--ids')
 args = ap.parse_args()
 sys.argv = ['x', '--game', args.game]
 spec = importlib.util.spec_from_file_location('b', __file__.replace('review-sheets.py', 'mm6-sprite-batch.py'))
@@ -30,6 +32,9 @@ assets = [a for a in b.load_queue('all') if not b.is_effect(a) and b.done(a['id'
 if args.unlabelled:
     rows = [json.loads(line) for line in (b.OUT / 'frame-labels.jsonl').read_text().splitlines()]
     seen, want = set(), {r['id'] for r in rows if not r['label']}
+    assets = [a for a in assets if a['id'] in want]
+if args.ids:
+    seen, want = set(), set(open(args.ids).read().split())
     assets = [a for a in assets if a['id'] in want]
 todo = [(a, sha) for a in assets if (a['id'], sha := b.file_sha(b.paths(a['id'])['final'])) not in seen]
 idx_path = out / 'index.json'

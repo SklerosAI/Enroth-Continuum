@@ -476,7 +476,7 @@ def review_findings():
     """Every review finding, oldest first, each with the hash of the image it judged (None for early sheets that
     recorded no hash)."""
     out = []
-    for findings in sorted(OUT.glob('*review*/findings*.jsonl'), key=lambda f: (f.parent.name.startswith('claude-review'), f.parent.name, f.name)):
+    for findings in sorted(OUT.glob('*review*/findings*.jsonl'), key=lambda f: (f.parent.name.startswith('claude-review'), f.stat().st_mtime, f.name)):
         index = findings.parent / 'index.json'
         reviewed = {(sheet, sid): sha for sheet, cells in json.loads(index.read_text()).items()
                     if isinstance(cells[0], list) for sid, sha in cells} if index.exists() else {}
@@ -484,6 +484,16 @@ def review_findings():
             f = json.loads(line)
             out.append(dict(f, sha=reviewed.get((f.get('sheet'), f['id'])), source=findings.parent.name))
     return out
+
+
+def upscale(args):
+    """Replaces the finished frames named by --ids with the plain 4x upscale of their originals."""
+    require_ssd()
+    assets = {a['id']: a for a in load_queue('all')}
+    wanted = args.ids.split(',') if args.ids else []
+    for sid in wanted:
+        upscale_effect(assets[sid], paths(sid))
+    print(json.dumps({'upscaled': len(wanted)}))
 
 
 def labels(args):
@@ -538,9 +548,10 @@ def rerender(args):
                                      'source': f['source'], 'upscale': f.get('upscale', False)})
     state = REVIEW / 'reviews/review-state.json'
     for request in (json.loads(state.read_text())['rerenders'].values() if state.exists() else []):
-        for sid in request['asset_ids'] if request['status'] == 'queued' else []:
-            final = paths(sid)['final']
-            if sid in assets and final.exists() and file_sha(final) == request['source_hashes'].get(sid):
+        unchanged = all(paths(sid)['final'].exists() and file_sha(paths(sid)['final']) == sha
+                        for sid, sha in request['source_hashes'].items())  # A changed set needs the owner's look again.
+        for sid in request['asset_ids'] if request['status'] == 'queued' and unchanged else []:
+            if sid in assets:
                 reasons[sid].append({'reason': 'owner redo', 'note': request['note'],
                                      'fix': f"The reviewer asked for this change: {request['note']}"})
     for unit in (json.loads(state.read_text())['units'].values() if state.exists() else []):
@@ -695,7 +706,7 @@ def sheet(args):
 if __name__ == '__main__':
     require_ssd()
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels'])
+    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels', 'upscale'])
     parser.add_argument('--shards', type=int, default=128)
     parser.add_argument('--game', choices=['mm6', 'mm7', 'mm8'], default='mm6')
     parser.add_argument('--force', action='store_true')
@@ -708,4 +719,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     for sub in ['inputs', 'raw', 'final', 'receipts', 'sheets']:
         (OUT / sub).mkdir(parents=True, exist_ok=True)
-    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels}[args.action](args)
+    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels, 'upscale': upscale}[args.action](args)

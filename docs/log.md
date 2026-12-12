@@ -870,3 +870,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: Claude's art review covers every non-effect MM6, MM7 and MM8 reference-edit frame with a label, after
   up to three single-frame redraws of each failure. 86 MM6, 3 MM7 and 22 MM8 frames still fail and wait for owner
   review.
+- 2026-12-12: After the owner rejected MM6 dead sprites, a strict review of every MM6 dying and dead frame replaced
+  the whole death sequences of 41 of 59 monsters with plain upscales of the originals.

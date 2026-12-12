@@ -249,7 +249,10 @@ A frame gets at most three automatic redraws. A FAIL after that waits for the ow
 it as `left_for_owner`, while an owner's redo request still renders and an owner's approval of a frame's current
 image overrides Claude's FAIL on it. `review-sheets.py --unlabelled` builds sheets for
 frames whose image an earlier review saw without recording a label, which is how the MM6 frames passed by the first
-review got theirs.
+review got theirs. `--ids <file>` builds sheets for a chosen set, such as the dying and dead frames of every
+monster. `mm6-sprite-batch.py upscale --game <g> --ids <a,b,...>` replaces those frames with plain upscales. An
+owner's redo request applies only while every frame of its set is unchanged, so a set that changed since the
+rejection returns to the board for another look instead of being redrawn whole.
 
 MFLUX is a command-line tool on the SSD, so Claude Code, Codex and a person in a terminal can all run the runner or
 the command above with shell access. Neither agent needs an account or connector for it. The MCP adapter in the tool

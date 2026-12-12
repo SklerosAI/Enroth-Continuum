@@ -158,6 +158,26 @@ static constexpr std::array<std::string_view, 5> mm8DragoonProfileFilters = {
     mm8DragoonProfileWriteFilter, "MM8DragoonProfile.DISABLED_WriteProfile", "MM8DragoonProfile.DISABLED_ContinueProfile",
     "MM8DragoonProfile.DISABLED_VerifyRetainedProfile", "MM8DragoonProfile.DISABLED_RefuseDisabledProfile",
 };
+static constexpr std::string_view mm8ChestBulkProfileWriteFilter = "MM8ChestBulkProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8ChestBulkProfileFilters = {
+    mm8ChestBulkProfileWriteFilter, "MM8ChestBulkProfile.DISABLED_ContinueProfile", "MM8ChestBulkProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8TrainingProfileWriteFilter = "MM8TrainingProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8TrainingProfileFilters = {
+    mm8TrainingProfileWriteFilter, "MM8TrainingProfile.DISABLED_ContinueProfile", "MM8TrainingProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8ItemContinuationProfileWriteFilter = "MM8ItemContinuationProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8ItemContinuationProfileFilters = {
+    mm8ItemContinuationProfileWriteFilter, "MM8ItemContinuationProfile.DISABLED_ContinueProfile", "MM8ItemContinuationProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8WeaponEffectProfileWriteFilter = "MM8WeaponEffectProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8WeaponEffectProfileFilters = {
+    mm8WeaponEffectProfileWriteFilter, "MM8WeaponEffectProfile.DISABLED_ContinueProfile", "MM8WeaponEffectProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8AlchemyDamageProfileWriteFilter = "MM8AlchemyDamageProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8AlchemyDamageProfileFilters = {
+    mm8AlchemyDamageProfileWriteFilter, "MM8AlchemyDamageProfile.DISABLED_ContinueProfile", "MM8AlchemyDamageProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8PrivateCosmeticsProfileWriteFilter = "MM8PrivateCosmeticsProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8PrivateCosmeticsProfileFilters = {
     mm8PrivateCosmeticsProfileWriteFilter, "MM8PrivateCosmeticsProfile.DISABLED_ContinueProfile",
@@ -854,7 +874,12 @@ int platformMain(int argc, char **argv) {
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
             filter == mm8TravelSpellProfileWriteFilter || filter == mm8HeldTownPortalProfileWriteFilter ||
-            filter == mm8HourOfPowerProfileWriteFilter || filter == mm8PrivateCosmeticsProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
+            filter == mm8HourOfPowerProfileWriteFilter || filter == mm8PrivateCosmeticsProfileWriteFilter ||
+            filter == mm8ChestBulkProfileWriteFilter ||
+            filter == mm8TrainingProfileWriteFilter ||
+            filter == mm8ItemContinuationProfileWriteFilter ||
+            filter == mm8WeaponEffectProfileWriteFilter ||
+            filter == mm8AlchemyDamageProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -873,6 +898,11 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8MapNotesProfileFilters, filter) || std::ranges::contains(mm8TravelSpellProfileFilters, filter) ||
             std::ranges::contains(mm8HeldTownPortalProfileFilters, filter) ||
             std::ranges::contains(mm8HourOfPowerProfileFilters, filter) || std::ranges::contains(mm8PrivateCosmeticsProfileFilters, filter) ||
+            std::ranges::contains(mm8ChestBulkProfileFilters, filter) ||
+            std::ranges::contains(mm8TrainingProfileFilters, filter) ||
+            std::ranges::contains(mm8ItemContinuationProfileFilters, filter) ||
+            std::ranges::contains(mm8WeaponEffectProfileFilters, filter) ||
+            std::ranges::contains(mm8AlchemyDamageProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneArtifactProfileFilters, filter) || std::ranges::contains(mm8StorageProfileFilters, filter) ||
             std::ranges::contains(mm8MinotaurConsumersProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||

@@ -44,7 +44,9 @@ inline void create(EngineController &game, bool caster = false) {
         });
         hero.setSpellKnown(SPELL_DARK_VAMPIRIC_WEAPON);
         hero.setSpellKnown(SPELL_FIRE_FIRE_AURA);
-        hero.mana = 500;
+        hero.uLevel = 40; // Declared progression reserve for the actual book casts, not training acquisition.
+        hero.health = hero.GetMaxHealth();
+        hero.mana = hero.GetMaxMana();
     }
 }
 
@@ -106,6 +108,9 @@ inline void castWeapon(EngineController &game, ItemId id, SpellId spell, Mastery
     ASSERT_NO_FATAL_FAILURE(settle(game));
     auto &hero = pParty->pCharacters[0];
     hero.setSkillValue(spell == SPELL_FIRE_FIRE_AURA ? SKILL_FIRE : SKILL_DARK, CombinedSkillValue(1, mastery));
+    const int mana = hero.mana;
+    const int fee = pSpellDatas[spell].mana_per_skill[mastery];
+    ASSERT_GE(mana, fee);
     const auto weapon = hero.inventory.find(id);
     ASSERT_TRUE(weapon);
     ASSERT_EQ(weapon.zone(), INVENTORY_ZONE_GRID);
@@ -114,6 +119,8 @@ inline void castWeapon(EngineController &game, ItemId id, SpellId spell, Mastery
     ASSERT_NE(dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
     game.pressAndReleaseButton(BUTTON_LEFT, point(weapon));
     game.tick(2);
+    EXPECT_EQ(hero.mana, mana - fee);
+    EXPECT_GT(hero.timeToRecovery, 0_ticks);
     ASSERT_EQ(weapon->specialEnchantment, spell == SPELL_FIRE_FIRE_AURA ? ITEM_ENCHANTMENT_OF_INFERNOS : ITEM_ENCHANTMENT_VAMPIRIC);
     EXPECT_EQ(static_cast<bool>(weapon->flags & ITEM_TEMP_BONUS), mastery != MASTERY_GRANDMASTER);
     ASSERT_NO_FATAL_FAILURE(settle(game));

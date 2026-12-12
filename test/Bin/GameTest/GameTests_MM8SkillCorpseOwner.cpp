@@ -241,6 +241,7 @@ GAME_TEST(MM8MonsterCadence, EarnedActorKillDefersTheNextDecisionByExactlyTheGra
         game.tick();
         const int mana = hero.mana;
         game.castSpell(0, SPELL_MIND_BERSERK);
+        game.tick(); // Book confirmation queues the targeted window for the next ordinary frame.
         ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
         game.pointMouseAtActor(attacker);
         game.pressAndReleaseButton(BUTTON_LEFT);

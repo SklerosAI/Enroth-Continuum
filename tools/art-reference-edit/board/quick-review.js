@@ -40,8 +40,9 @@
   };
   // An approval still counts after its frames changed, because the board's own gate asks for a current approval
   // before release anyway.
-  const approved = g => unitsFor(g).length > 0 &&
-    unitsFor(g).every(u => u.decision === 'approved' || (u.stale && u.previous === 'approved'));
+  const unitApproved = u => u.decision === 'approved' || (u.stale && u.previous === 'approved');
+  const approved = g => unitsFor(g).length > 0 && unitsFor(g).every(unitApproved);
+  const openUnits = g => unitsFor(g).filter(u => !unitApproved(u));
   const isPending = group => reviewable(group) && !approved(group) &&
     unitsFor(group).some(u => u.decision === 'pending' || u.stale);
   const decisionText = group => {
@@ -53,12 +54,12 @@
     return 'Pending';
   };
 
-  async function decide(group, action, note) {
+  async function decide(group, action, note, chosen = unitsFor(group)) {
     if (!config) throw new Error('Open the board with Open Review Board.command to save decisions.');
     if (busy) return false;
     busy = true;
     try {
-      const units = unitsFor(group).filter(u => u.missing.length === 0);
+      const units = chosen.filter(u => u.missing.length === 0);
       await api('/decisions', {action, note: note || '', unitIds: units.map(u => u.id),
                                fingerprints: Object.fromEntries(units.map(u => [u.id, u.fingerprint])),
                                expectedStateRevision: snapshot.revision, requestId: crypto.randomUUID()});
@@ -201,8 +202,8 @@
       [skip, redo, approve].forEach(b => { b.disabled = busy || !config; });
       back.disabled = history.length === 0;
       title.textContent = `${current.title} · ${SECTION_LABELS[current.section] || current.section}`;
-      const clips = playlist(current);
-      list = clips.flatMap(c => c.frames.map(id => ({id, clip: c.label})));
+      const open = new Set(openUnits(current).flatMap(u => u.assetIds));  // Approved upscales need no second look.
+      list = playlist(current).flatMap(c => c.frames.filter(id => open.has(id)).map(id => ({id, clip: c.label})));
       position = 0;
       preload(list.map(f => f.id), 'preview');
       draw();
@@ -229,7 +230,7 @@
       setStatus(view, action === 'approve' ? `Saving approval for ${decided.title}…` : `Saving redo for ${decided.title}…`);
       [skip, redo, approve].forEach(b => { b.disabled = true; });
       try {
-        await decide(decided, action === 'redo' ? 'reject' : action, text);
+        await decide(decided, action === 'redo' ? 'reject' : action, text, openUnits(decided));
         setStatus(view, action === 'approve' ? `Approved ${decided.title}.` : `Redo queued for ${decided.title}: ${text}`);
         history.push(index);
         buildQueue();

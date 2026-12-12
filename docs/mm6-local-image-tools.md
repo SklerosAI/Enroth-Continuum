@@ -221,6 +221,11 @@ Owner decision of 2026-12-12: animation frames are plain upscales in all three g
 drift in design across a cycle. Each creature's main still keeps its redraw. The replaced redraws are kept in
 `rerender/kept-animations-20261212/`.
 
+Owner decision of 2026-12-12: plain upscales need no owner review. After a board rebuild and `build_catalog.py`,
+`mm6-sprite-batch.py approve-upscales --game <g>` approves every unit made only of upscales, under its own actor. A
+rejection the upscale settled lapses, and the creature's other units return to pending. Quick review then shows only
+reference-edit renders.
+
 Most monster frames serve two or three tiers through different palettes in all three games, and each frame was
 rendered once in its first tier's palette. Owner decision of 2026-12-12: after the owner reviews the single renders,
 Claude recolours approved frames into the other tiers' palettes without rendering. The art pack then has to choose a

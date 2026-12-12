@@ -636,6 +636,54 @@ BOARD_FILES = ('build_catalog.py', 'review_server.py', 'review_store.py', 'revie
                'review-config.js', 'tags.json', 'README.md', 'REVIEWING.md', 'Open Review Board.command')
 
 
+def approve_upscales(args):
+    """Approves board units whose every image is a plain upscale of its original, at the owner's request.
+
+    Run after the board's catalog is built. The approval names its own actor, so it stays apart from the owner's.
+    """
+    require_ssd()
+    sys.path.insert(0, str(REVIEW / 'gallery'))
+    import review_units
+    store = review_units.ReviewStore(REVIEW)
+    upscaled = lambda sid: (paths(sid)['receipt'].exists() and
+                            json.loads(paths(sid)['receipt'].read_text()).get('method') == 'lanczos-upscale')
+    with store.locked():
+        state = store.read()
+        units = store.current()[2]
+        stamp = review_units.now()
+        chosen = [u for uid, u in units.items()
+                  if not u['missing'] and u['assetIds'] and all(upscaled(sid) for sid in u['assetIds'])
+                  and not (state['units'].get(uid, {}).get('decision') == 'approved'
+                           and state['units'][uid]['fingerprint'] == u['fingerprint'])]
+        auto = {uid for uid, u in state['units'].items() if u.get('actor') == 'claude-auto-approve-upscale'}
+        auto |= {u['id'] for u in chosen}
+        requests = state['rerenders'].values()
+        lapsed = [q for q in requests if q['status'] == 'queued' and any(  # One rejection covers a creature's units.
+                  r['group_id'] == q['group_id'] and r['requested_utc'] == q['requested_utc'] and r['unit_id'] in auto
+                  for r in requests)]
+        if chosen or lapsed:
+            for q in lapsed:
+                q.update(status='cancelled', cancelled_utc=stamp)
+                if state['units'].get(q['unit_id'], {}).get('decision') == 'rejected':
+                    del state['units'][q['unit_id']]  # The rest of the creature waits for the owner again.
+            for u in chosen:
+                state['units'][u['id']] = {'decision': 'approved', 'fingerprint': u['fingerprint'], 'hashes': u['hashes'],
+                                           'note': 'Plain upscale of the original, approved automatically.',
+                                           'decided_utc': stamp, 'actor': 'claude-auto-approve-upscale'}
+                for q in state['rerenders'].values():
+                    if q['unit_id'] == u['id'] and q['status'] == 'queued':
+                        q.update(status='cancelled', cancelled_utc=stamp)
+            ids = sorted(u['id'] for u in chosen)
+            state['revision'] += 1
+            state['updated_utc'] = stamp
+            state['events'].append({'request_id': f'auto-upscale-{state["revision"]}',
+                                    'payload_sha256': hashlib.sha256(json.dumps(ids).encode()).hexdigest(),
+                                    'action': 'approve', 'unit_ids': ids, 'before': {}, 'note': 'auto-approve upscales',
+                                    'utc': stamp, 'revision': state['revision']})
+            review_units.atomic(store.path, state)
+    print(json.dumps({'game': GAME, 'approved': len(chosen), 'reopened': len(lapsed)}))
+
+
 def review(args):
     """Rebuilds a private copy of the owner's MM6 review board over this pass's finished assets.
 
@@ -734,7 +782,7 @@ def sheet(args):
 if __name__ == '__main__':
     require_ssd()
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels', 'upscale', 'restore'])
+    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels', 'upscale', 'restore', 'approve-upscales'])
     parser.add_argument('--shards', type=int, default=128)
     parser.add_argument('--game', choices=['mm6', 'mm7', 'mm8'], default='mm6')
     parser.add_argument('--force', action='store_true')
@@ -749,4 +797,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     for sub in ['inputs', 'raw', 'final', 'receipts', 'sheets']:
         (OUT / sub).mkdir(parents=True, exist_ok=True)
-    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels, 'upscale': upscale, 'restore': restore}[args.action](args)
+    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels, 'upscale': upscale, 'restore': restore, 'approve-upscales': approve_upscales}[args.action](args)

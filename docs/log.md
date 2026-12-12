@@ -879,3 +879,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: Owner decision: every creature and decoration animation frame in MM6, MM7 and MM8 is a plain upscale,
   and each creature's main still keeps its reference-edit redraw. Sets the owner had already approved stay as they are.
 - 2026-12-12: The MM6 animation sets the owner had approved became plain upscales too, at the owner's request.
+- 2026-12-12: Plain upscales are approved automatically on all three boards, and Quick review shows only rendered frames.

@@ -100,8 +100,18 @@ inline void saveClassProfile(EngineController &game, bool firstSave) {
     game.pressGuiButton("GameMenu_SaveGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
-    if (!firstSave)
+    if (!firstSave) {
+        // Starting another ordinary hero clears the remembered slot. Select the intended existing file through
+        // its visible row, preserving the same overwrite and exact-backup path as a continued hero.
+        if (saveLoadMenu()->selectedSlot().fileName != "save000.mm8") {
+            const auto &slots = saveLoadMenu()->slots();
+            const auto found = std::ranges::find(slots, "save000.mm8", &SavegameSlot::fileName);
+            ASSERT_NE(found, slots.end());
+            game.pressGuiButton(fmt::format("SaveMenu_Slot{}", found - slots.begin()));
+            game.tick(2);
+        }
         ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
+    }
     game.pressGuiButton("SaveMenu_Save");
     if (firstSave) {
         game.tick(3);

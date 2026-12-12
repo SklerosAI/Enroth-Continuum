@@ -119,6 +119,9 @@ bool chestRerollEnabled(GameTitle title);
 }  // namespace mm6::mods
 
 namespace mm8::mods {
+/** Exact MM8-only opt-in for the versioned enhanced Minotaur class-form provider. */
+bool enhancedMinotaurEnabled(GameTitle title, const char *flag);
+bool enhancedMinotaurEnabled(GameTitle title);
 /** MM8-only stock refresh, enabled only by the exact launch flag "1". */
 bool vendorRefreshEnabled(GameTitle title, const char *flag);
 bool vendorRefreshEnabled(GameTitle title);

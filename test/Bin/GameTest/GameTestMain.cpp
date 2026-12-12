@@ -135,6 +135,24 @@ static constexpr std::string_view mm8HorseshoeProfileWriteFilter = "MM8Horseshoe
 static constexpr std::array<std::string_view, 3> mm8HorseshoeProfileFilters = {
     mm8HorseshoeProfileWriteFilter, "MM8HorseshoeProfile.DISABLED_ContinueProfile", "MM8HorseshoeProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8MapNotesProfileWriteFilter = "MM8MapNotesProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8MapNotesProfileFilters = {
+    mm8MapNotesProfileWriteFilter, "MM8MapNotesProfile.DISABLED_ContinueProfile", "MM8MapNotesProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8FortuneEnchantProfileWriteFilter = "MM8FortuneEnchantProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8FortuneEnchantProfileFilters = {
+    mm8FortuneEnchantProfileWriteFilter, "MM8FortuneEnchantProfile.DISABLED_ContinueProfile", "MM8FortuneEnchantProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8FortuneBountyProfileWriteFilter = "MM8FortuneBountyProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8FortuneBountyProfileFilters = {
+    mm8FortuneBountyProfileWriteFilter, "MM8FortuneBountyProfile.DISABLED_VerifyDisabledProfile",
+    "MM8FortuneBountyProfile.DISABLED_ContinueProfile", "MM8FortuneBountyProfile.DISABLED_VerifyRetainedProfile",
+};
+static constexpr std::string_view mm8EnhancedMinotaurProfileWriteFilter = "MM8EnhancedMinotaurProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8EnhancedMinotaurProfileFilters = {
+    mm8EnhancedMinotaurProfileWriteFilter, "MM8EnhancedMinotaurProfile.DISABLED_ContinueProfile",
+    "MM8EnhancedMinotaurProfile.DISABLED_VerifyRetainedProfile", "MM8EnhancedMinotaurProfile.DISABLED_RefuseDisabledProfile",
+};
 static constexpr std::string_view mm8FortunePaidProfileWriteFilter = "MM8FortunePaidProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortunePaidProfileFilters = {
     mm8FortunePaidProfileWriteFilter, "MM8FortunePaidProfile.DISABLED_VerifyDisabledProfile",
@@ -421,7 +439,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8FortunesTurn.NativeOreSmithTopicsReachAllSixProvidersAndEveryNativeTier" ||
+        return filter == "MM8MapNotes.DISABLED_MapNoteEditorCapture" ||
+               filter == "MM8FortunesTurn.NativeOreSmithTopicsReachAllSixProvidersAndEveryNativeTier" ||
                filter == "MM8Horseshoe.DISABLED_CaptureChoice" ||
                filter == "MM8CreationStatBonuses.DISABLED_OffscreenCapture" ||
                filter == "MM8InterfaceCapture.DISABLED_RemainingSurfaceMatrix" ||
@@ -788,7 +807,8 @@ int platformMain(int argc, char **argv) {
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
         const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
-            filter == mm8FortunePaidProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
+            filter == mm8FortunePaidProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
+            filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8BorderProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -802,6 +822,8 @@ int platformMain(int argc, char **argv) {
         const bool hasMm8ProfileGate = mm8ProfileWriter || std::ranges::contains(mm8SavePreviewsFilters, filter) ||
             std::ranges::contains(mm8ShopProfileFilters, filter) || std::ranges::contains(mm8VendorProfileFilters, filter) ||
             std::ranges::contains(mm8HorseshoeProfileFilters, filter) || std::ranges::contains(mm8FortunePaidProfileFilters, filter) ||
+            std::ranges::contains(mm8FortuneEnchantProfileFilters, filter) || std::ranges::contains(mm8FortuneBountyProfileFilters, filter) ||
+            std::ranges::contains(mm8EnhancedMinotaurProfileFilters, filter) || std::ranges::contains(mm8MapNotesProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8MapTimersProfileFilters, filter) ||

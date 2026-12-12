@@ -149,7 +149,8 @@ A Debug helper is about three times larger and noticeably slower.
 ## Local build
 
 Launcher checks need no app build. Compile and run
-`xcrun swiftc launcher/MM7ProfilePath.swift launcher/GameBuild.swift launcher/tests/main.swift -o <tmp>/atlas-tests`,
+`xcrun swiftc launcher/MM7ProfilePath.swift launcher/GameBuild.swift launcher/DiagnosticRecording.swift
+launcher/tests/main.swift -o <tmp>/atlas-tests`,
 then run `node launcher/tests/atlas_page.js` for the page controls.
 
 Build the fork's `MM7` target with CMake, then run

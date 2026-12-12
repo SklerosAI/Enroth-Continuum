@@ -53,6 +53,9 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     int _inventoryIndex = -1;
     Mastery _mastery = MASTERY_NONE;
     ItemId _enchantedItemId = ITEM_NULL;
+    std::optional<MM8ItemRecord> _mm8EnchantedItem;
+    uint64_t _mm8EnchantmentSession = 0;
+    std::string _mm8EnchantmentInstance;
     std::vector<Item> _shelfItems;
     std::optional<int> _bookshelfRecipient;
     std::optional<MM8ItemRecord> _mm8HorseshoeItem;

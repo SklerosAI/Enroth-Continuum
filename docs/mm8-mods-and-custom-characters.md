@@ -480,6 +480,23 @@ The disabled option restores vanilla eligibility. A save containing otherwise-un
 state requires the matching feature capability. Refuse incompatible loads before publication rather than erasing
 chosen-school spells, lowering mastery or silently converting a character. Keep the current save and running game intact.
 
+### Enhanced Minotaur source foundation
+
+The opt-in `ENROTH_MM8_ENHANCED_MINOTAUR=1` startup foundation adds version-1 registered Light/Dark Minotaur and
+Lord forms through the ordinary selected-profile class provider. The option defaults off. Authored classes coexist
+with the built-ins. The exact `enroth:minotaur-light`, `enroth:minotaur-lord-light`, `enroth:minotaur-dark` and
+`enroth:minotaur-lord-dark` identities are reserved, including when the option is disabled. Other authored names
+retain their previous grammar and availability.
+
+The forms preserve native Minotaur HP, attributes and species traits, use Cleric/Priest SP growth and Personality,
+and retain independent chosen-school promotion edges. The ordinary creation picker exposes the two base forms.
+Only optional skill choices are added. No learned mastery, spell, book or promotion reward is granted by the package.
+Saves retain exact form/version identities through the existing class-state owner. A disabled or missing required
+provider refuses the selected enhanced save before publication, including when an older native-only backup is valid.
+
+This is a source foundation with authored controls awaiting combined round acceptance. Existing/native-recruit
+adoption, native quest promotion bindings, complete equipment acceptance and installed delivery remain open.
+
 ## Existing mods required for MM8
 
 Use [current mod behavior](mods-and-atlas.md) and its source as the porting checklist. These are delivery requirements,
@@ -575,6 +592,17 @@ The separate four-process `MM8FortunePaidProfile` checks one provider's pending,
 A second matching bag ore is retained as a sentinel against paying twice. Restore compares saved RNG before map
 callbacks, and transaction RNG comparisons stay inside paused house input. No conversation lease is serialized.
 These controls await the next guarded ten-item integration round. Their presence alone closes no acceptance row.
+
+MM8's open weapon-enchantment popup retains the queued session, character-instance and native-item fence.
+Each Reroll resolves that retained character, requires current active membership and the same physical record with
+the expected native payload, and refreshes the payload fence after its own accepted change. Temporary enchantment
+animation flags are excluded from this comparison. A changed same-ID record or session refuses before RNG.
+An exactly identical native payload at the same record index has no separate lifetime serial in this format.
+
+Enchantments and bounty rerolls are already applied to their native item or board. Keep and Escape retain that
+result and do not refund the original spell cost. They do not create paid-ore-style pending receipts. The isolated
+enchantment and bounty profile controls use those existing owners and await central guarded execution. Their
+declared skill/item/combat/RNG fixtures are not trainer, loot or naturally acquired campaign evidence.
 
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.

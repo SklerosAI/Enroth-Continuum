@@ -214,3 +214,11 @@ UNIT_TEST(MM8PrivateMods, VendorAndHorseshoeFlagsStayTitleIsolated) {
         EXPECT_FALSE(mm8::mods::horseshoeSkillPointChoiceEnabled(title, "1"));
     }
 }
+
+UNIT_TEST(MM8PrivateMods, EnhancedMinotaurRequiresItsOwnExactOptIn) {
+    for (const char *flag : std::array<const char *, 7>{nullptr, "", "0", "true", "01", " 1", "1 "})
+        EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8, flag));
+    EXPECT_TRUE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8, "1"));
+    EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM6, "1"));
+    EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM7, "1"));
+}

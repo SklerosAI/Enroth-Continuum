@@ -1,6 +1,7 @@
 #include "MapBook.h"
 
 #include <array>
+#include <algorithm>
 #include <bit>
 #include <memory>
 #include <string>
@@ -19,16 +20,21 @@
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8MapNotes.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/Books/MM6BookLayout.h"
 
 #include "Io/Mouse.h"
+#include "Io/KeyboardInputHandler.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Exception.h"
 
 void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y);
 
@@ -59,6 +65,57 @@ static constexpr std::array<MM8MapButton, 6> mm8MapButtons = {{
 }};
 
 static constexpr SoundId kMM8MapButtonSound = static_cast<SoundId>(74); // MM8's StartMainChoice01, 0x4138FE.
+
+namespace {
+constexpr Recti mm8NoteCanvas(151, 128, 264, 264);
+constexpr Recti mm8NoteTextField(107, 410, 356, 18);
+constexpr std::array<Pointi, 3> mm8NoteControlPositions = {{{483, 250}, {483, 295}, {483, 340}}};
+constexpr std::array<std::string_view, 3> mm8NoteControlUp = {"irt11r", "irt13r", "irt12r"};
+constexpr std::array<std::string_view, 3> mm8NoteControlDown = {"irt11b", "irt13b", "irt12b"};
+
+std::vector<uint8_t> *currentMM8Notes() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8)
+        return nullptr;
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        return &pIndoor->mm8MapNotes;
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
+        return &pOutdoor->mm8MapNotes;
+    return nullptr;
+}
+
+mm8::MapNotePoint noteMapCenter() {
+    if (viewparams->uMapBookMapZoom == 384)
+        return {viewparams->indoor_center_x, viewparams->indoor_center_y};
+    return {viewparams->sViewCenterX, viewparams->sViewCenterY};
+}
+
+Pointi noteScreenPoint(const mm8::MapNote &note) {
+    const auto center = noteMapCenter();
+    const auto position = mm8::mapNoteToScreen(note.x, note.y, center.x, center.y,
+        viewparams->uMapBookMapZoom, uCurrentlyLoadedLevelType == LEVEL_INDOOR);
+    return {position.x, position.y};
+}
+
+bool noteCenterVisible(Pointi point) {
+    // Native drawing permits a center on the inclusive clipping edge, with the marker partially clipped.
+    return point.x >= 151 && point.x <= 415 && point.y >= 128 && point.y <= 392;
+}
+
+std::optional<size_t> pickedMM8Note(const mm8::MapNotes &notes, Pointi point) {
+    if (!mm8NoteCanvas.contains(point))
+        return std::nullopt;
+    std::optional<size_t> picked;
+    for (size_t index = 0; index < mm8::MapNotes::kCapacity; ++index) {
+        const auto note = notes.at(index);
+        if (!note.active)
+            continue;
+        const Pointi center = noteScreenPoint(note);
+        if (noteCenterVisible(center) && Recti(center - Pointi(5, 5), Sizei(10, 10)).contains(point))
+            picked = index; // Native pixel IDs are overwritten in slot order, so the last overlapping slot wins.
+    }
+    return picked;
+}
+} // namespace
 
 GUIWindow_MapBook::GUIWindow_MapBook() {
     this->eWindowType = WINDOW_MAPS_BOOK;
@@ -98,6 +155,11 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
         }
         vButtons.front()->id = "MapBook_Close";
         vButtons.front()->rect = Recti(Pointi(555, 445), assets->getLocalizedIcon("c_close_up")->size()); // 0x4CE85B
+        CreateButton("MapBook_NotesCanvas", mm8NoteCanvas.topLeft(), mm8NoteCanvas.size(), BUTTON_TYPE_NORMAL, 0,
+            UIMSG_MM8MapNoteEdit, 0, INPUT_ACTION_INVALID);
+        constexpr std::array<std::string_view, 3> ids = {"MapBook_NoteSave", "MapBook_NoteDelete", "MapBook_NoteCancel"};
+        for (size_t i = 0; i < ids.size(); ++i)
+            _mm8NoteControls[i] = CreateButton(std::string(ids[i]), {}, {}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8MapNoteControl, i, INPUT_ACTION_INVALID);
     } else {
         ui_book_map_background = assets->getIcon("sbmap");
         ui_book_button1_on = assets->getIcon("zoom-on");
@@ -128,8 +190,126 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
     }
 }
 
+GUIWindow_MapBook::~GUIWindow_MapBook() {
+    keyboardInputHandler->EndTextInput(this);
+}
+
+void GUIWindow_MapBook::showMM8NoteControls(bool visible) {
+    for (size_t i = 0; i < _mm8NoteControls.size(); ++i)
+        if (_mm8NoteControls[i])
+            _mm8NoteControls[i]->rect = visible ? Recti(mm8NoteControlPositions[i], assets->getIcon(mm8NoteControlUp[i])->size()) : Recti();
+}
+
+bool GUIWindow_MapBook::cancelMM8Note() {
+    if (!_mm8EditingNote)
+        return false;
+    keyboardInputHandler->EndTextInput(this);
+    keyboard_input_status = WINDOW_INPUT_NONE;
+    _mm8EditingNote = false;
+    _mm8NoteIndex.reset();
+    _mm8NoteSnapshot.clear();
+    showMM8NoteControls(false);
+    return true;
+}
+
+void GUIWindow_MapBook::beginMM8Note() {
+    auto *owner = currentMM8Notes();
+    if (!owner || owner->size() != mm8::MapNotes::kSize || !mm8NoteCanvas.contains(mouse->position()))
+        return;
+    const mm8::MapNotes notes(*owner);
+    if (notes.count() == static_cast<int32_t>(mm8::MapNotes::kCapacity)) {
+        engine->_statusBar->setEvent("The map cannot hold another note."); // Native0x43069B checks the maintained count.
+        return;
+    }
+    cancelMM8Note();
+    _mm8NoteIndex = pickedMM8Note(notes, mouse->position());
+    const auto center = noteMapCenter();
+    _mm8NotePosition = mm8::mapNoteFromScreen(mouse->position().x, mouse->position().y, center.x, center.y,
+        viewparams->uMapBookMapZoom, uCurrentlyLoadedLevelType == LEVEL_INDOOR);
+    _mm8NoteSnapshot = *owner;
+    _mm8NoteMap = std::to_underlying(engine->_currentLoadedMapId);
+    _mm8EditingNote = true;
+    keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, mm8::MapNotes::kTextLimit, this, Io::TextInputMode::NATIVE_ASCII,
+        [](std::string_view text) { return assets->pFontArrus->GetLineWidth(text); }, mm8NoteTextField.w);
+    if (_mm8NoteIndex)
+        keyboardInputHandler->SetTextInput(notes.at(*_mm8NoteIndex).text);
+    showMM8NoteControls(true);
+}
+
+void GUIWindow_MapBook::controlMM8Note(int action) {
+    if (!_mm8EditingNote || action < 0 || action > 2)
+        return;
+    if (action == 2) {
+        cancelMM8Note();
+        return;
+    }
+    auto *owner = currentMM8Notes();
+    if (!owner || std::to_underlying(engine->_currentLoadedMapId) != _mm8NoteMap || *owner != _mm8NoteSnapshot) {
+        cancelMM8Note();
+        engine->_statusBar->setEvent("The map changed. Open the note again.");
+        return;
+    }
+    mm8::MapNotes notes(*owner);
+    const bool changed = action == 1 ? (!_mm8NoteIndex || notes.remove(*_mm8NoteIndex)) :
+        _mm8NoteIndex ? notes.edit(*_mm8NoteIndex, keyboardInputHandler->GetTextInput()) :
+        notes.add(keyboardInputHandler->GetTextInput(), _mm8NotePosition.x, _mm8NotePosition.y).has_value();
+    if (changed)
+        *owner = notes.bytes();
+    cancelMM8Note();
+    if (!changed)
+        engine->_statusBar->setEvent("This map note cannot be changed.");
+}
+
+std::string GUIWindow_MapBook::mm8NoteHint(Pointi point) const {
+    const auto *owner = currentMM8Notes();
+    if (!owner || owner->size() != mm8::MapNotes::kSize)
+        return {};
+    const mm8::MapNotes notes(*owner);
+    const auto picked = pickedMM8Note(notes, point);
+    return picked ? notes.at(*picked).text : std::string();
+}
+
+void GUIWindow_MapBook::drawMM8Notes() {
+    const auto *owner = currentMM8Notes();
+    if (!owner || owner->size() != mm8::MapNotes::kSize)
+        return;
+    const mm8::MapNotes notes(*owner);
+    render->SetUIClipRect(mm8NoteCanvas);
+    for (size_t index = 0; index < mm8::MapNotes::kCapacity; ++index) {
+        const auto note = notes.at(index);
+        if (!note.active)
+            continue;
+        const Pointi center = noteScreenPoint(note);
+        if (noteCenterVisible(center))
+            render->DrawQuad2D(assets->getIcon(note.id ? "map-pin2" : "map-pin"), center - Pointi(5, 5));
+    }
+    render->ResetUIClipRect();
+    if (!_mm8EditingNote)
+        return;
+    for (size_t i = 0; i < _mm8NoteControls.size(); ++i)
+        render->DrawQuad2D(assets->getIcon(_mm8NoteControls[i]->field_2C_is_pushed ? mm8NoteControlDown[i] : mm8NoteControlUp[i]),
+            mm8NoteControlPositions[i]);
+    const std::string &text = keyboardInputHandler->GetTextInput();
+    const size_t start = std::min(text.size(), keyboardInputHandler->GetTextInputViewStart());
+    const std::string_view visible = std::string_view(text).substr(start);
+    render->DrawTwodVerts();
+    render->EndTextNew();
+    render->SetUIClipRect(mm8NoteTextField);
+    DrawTextInRect(assets->pFontArrus.get(), mm8NoteTextField.topLeft(), colorTable.White,
+        visible == "null" ? std::string_view("null ") : visible, mm8NoteTextField.w, 0);
+    const size_t caret = std::clamp(keyboardInputHandler->GetTextInputCursor(), start, text.size());
+    DrawFlashingInputCursor(mm8NoteTextField.x + assets->pFontArrus->GetLineWidth(std::string_view(text).substr(start, caret - start)),
+        mm8NoteTextField.y, assets->pFontArrus.get(), frameRect);
+    render->EndTextNew();
+    render->ResetUIClipRect();
+}
+
 void GUIWindow_MapBook::Update() {
     const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    if (_mm8EditingNote && keyboard_input_status == WINDOW_INPUT_CONFIRMED)
+        controlMM8Note(0);
+    else if (_mm8EditingNote && keyboard_input_status == WINDOW_INPUT_NONE)
+        cancelMM8Note();
     if (!isMM8)
         drawExitButton();
     auto [minX, maxX] = viewparams->GetMapViewMinMaxX();
@@ -246,6 +426,7 @@ void GUIWindow_MapBook::Update() {
     if (isMM8) {
         DrawBook_Map_sub(151, 128, 415, 392); // 0x413943
         render->ResetUIClipRect();
+        drawMM8Notes();
         if (engine->_currentLoadedMapId != MAP_INVALID)
             DrawTitleText(assets->pFontBookTitle.get(), 0, 0, colorTable.Black, pMapTable->pInfos[engine->_currentLoadedMapId].name, 3, Recti(185, 45, 300, 60)); // 0x413999
         DrawText(assets->pFontComic.get(), {220, 460}, ui_book_map_coordinates_color,
@@ -273,6 +454,8 @@ void GUIWindow_MapBook::Update() {
 void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
     // TODO(captainurist): this needs to be merged with GameUI_DrawMinimap
 
+    const int zoom = engine->gameTitle() == GameTitle::MM8 ?
+        mm8::effectiveMapNoteZoom(viewparams->uMapBookMapZoom, uCurrentlyLoadedLevelType == LEVEL_INDOOR) : viewparams->uMapBookMapZoom;
     Vec2i screenCenter((tl_x + br_x) / 2, (tl_y + br_y) / 2);
 
     render->SetUIClipRect(Recti(tl_x, tl_y, br_x - tl_x, br_y - tl_y));
@@ -287,13 +470,13 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
         int screenHeight = br_y - tl_y + 1;
 
         int loc_power = std::countr_zero(static_cast<unsigned int>(viewparams->location_minimap->width()));
-        int scale_increment = (1 << (loc_power + 16)) / viewparams->uMapBookMapZoom;
+        int scale_increment = (1 << (loc_power + 16)) / zoom;
         double MapSizeScale = (double)(1 << (16 - loc_power));
         int stepX_r_resets =
             (unsigned int)(int64_t)
-            ((double)(center.x - maxPartyAxisDistance / (viewparams->uMapBookMapZoom / 384) + 32768) / MapSizeScale) << 16;
+            ((double)(center.x - maxPartyAxisDistance / (zoom / 384) + 32768) / MapSizeScale) << 16;
         int stepY_r = (int)(int64_t)
-            ((double)(-center.y - maxPartyAxisDistance / (viewparams->uMapBookMapZoom / 384) + 32768) / MapSizeScale) << 16;
+            ((double)(-center.y - maxPartyAxisDistance / (zoom / 384) + 32768) / MapSizeScale) << 16;
         int scaled_posY = stepY_r >> 16;
 
         // TODO(captainurist): function-local static that owns a texture, make it a member.
@@ -356,8 +539,8 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
                         Vert1.y = -Vert1.y;
                         Vert2.y = -Vert2.y;
 
-                        Vec2i linea = screenCenter + (Vert1 * viewparams->uMapBookMapZoom).toInt();
-                        Vec2i lineb = screenCenter + (Vert2 * viewparams->uMapBookMapZoom).toInt();
+                        Vec2i linea = screenCenter + (Vert1 * zoom).toInt();
+                        Vec2i lineb = screenCenter + (Vert2 * zoom).toInt();
 
                         render->RasterLine2D(linea, lineb, colorTable.Black);
                     }
@@ -368,8 +551,8 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
     }
 
     // Direction arrow drawing
-    int ArrowXPos = (pParty->pos.x - center.x) * viewparams->uMapBookMapZoom / 65536.0f + screenCenter.x - 3;
-    int ArrowYPos = screenCenter.y - ((pParty->pos.y - center.y) * viewparams->uMapBookMapZoom / 65536.0f) - 3;
+    int ArrowXPos = (pParty->pos.x - center.x) * zoom / 65536.0f + screenCenter.x - 3;
+    int ArrowYPos = screenCenter.y - ((pParty->pos.y - center.y) * zoom / 65536.0f) - 3;
     bool DrawArrow = 1;
 
     if (ArrowXPos >= (signed int)tl_x) {
@@ -414,9 +597,9 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
                 Vec2f decPos = (pLevelDecorations[i].vPosition.xy() - center) / 65536.0f;
                 decPos.y = -decPos.y;
 
-                Vec2i screenPos = screenCenter + (decPos * viewparams->uMapBookMapZoom).toInt();
+                Vec2i screenPos = screenCenter + (decPos * zoom).toInt();
 
-                if (viewparams->uMapBookMapZoom > 512) {
+                if (zoom > 512) {
                     render->RasterLine2D(screenPos + Pointi(-1, -1), screenPos + Pointi(-1, 1), colorTable.White);
                     render->RasterLine2D(screenPos + Pointi(0, -1), screenPos + Pointi(0, 1), colorTable.White);
                     render->RasterLine2D(screenPos + Pointi(1, -1), screenPos + Pointi(1, 1), colorTable.White);
@@ -430,6 +613,10 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
 }
 
 std::string GetMapBookHintText(int mouse_x, int mouse_y) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()))
+            if (const std::string note = map->mm8NoteHint({mouse_x, mouse_y}); !note.empty())
+                return note;
     int v20 = viewparams->sViewCenterX;
     int v21 = viewparams->sViewCenterY;
     if (viewparams->uMapBookMapZoom == 384) {

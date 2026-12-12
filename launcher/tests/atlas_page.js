@@ -248,3 +248,11 @@ assert.strictEqual(sent.at(-1), 'mm8-vendor-refresh-off');
 window.Atlas.receive(state({mm8VendorRefreshOnEntry: false, vendorRefreshOnEntry: true, mm6VendorRefreshOnEntry: true}));
 document.getElementById('mm8-vendor-refresh-toggle').click();
 assert.strictEqual(sent.at(-1), 'mm8-vendor-refresh-on');
+
+window.Atlas.receive(state({}));
+assert.strictEqual(document.getElementById('mm8-enhanced-minotaur-toggle').textContent, 'Turn on');
+document.getElementById('mm8-enhanced-minotaur-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-enhanced-minotaur-on');
+window.Atlas.receive(state({mm8EnhancedMinotaur: true}));
+document.getElementById('mm8-enhanced-minotaur-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-enhanced-minotaur-off');

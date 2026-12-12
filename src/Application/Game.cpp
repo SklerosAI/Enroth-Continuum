@@ -615,6 +615,8 @@ void Game::processQueuedMessages() {
                                     openPendingWeaponEnchantRerollPopup();
                                     continue;
                                 case SCREEN_BOOKS:
+                                    if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()); map && map->cancelMM8Note())
+                                        continue;
                                     gameTimer->setPaused(false);
                                     onEscape();
                                     continue;
@@ -1610,6 +1612,14 @@ void Game::processQueuedMessages() {
                 continue;
             case UIMSG_ClickExitCharacterWindowBtn:
                 new OnCancel2(pCharacterScreen_ExitBtn->rect.topLeft(), {0, 0}, pCharacterScreen_ExitBtn);
+                continue;
+            case UIMSG_MM8MapNoteEdit:
+                if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()); map && current_screen_type == SCREEN_BOOKS)
+                    map->beginMM8Note();
+                continue;
+            case UIMSG_MM8MapNoteControl:
+                if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()); map && current_screen_type == SCREEN_BOOKS)
+                    map->controlMM8Note(uMessageParam);
                 continue;
             case UIMSG_ClickBooksBtn:
                 assert(uMessageParam >= std::to_underlying(BOOK_BUTTON_FIRST) && uMessageParam <= std::to_underlying(BOOK_BUTTON_LAST) && "Invalid book button action");

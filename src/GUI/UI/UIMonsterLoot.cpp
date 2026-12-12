@@ -80,6 +80,13 @@ struct PendingEnchant {
 };
 std::optional<PendingEnchant> pendingEnchant;
 
+MM8ItemRecord mm8EnchantmentRecord(const Item &item) {
+    auto record = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+    record.setRawDword(MM8ItemDword::FLAGS,
+        record.rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_ENCHANT_ANIMATION_MASK));
+    return record;
+}
+
 std::vector<std::string> itemStatLines(const Item &item) {
     std::vector<std::string> lines;
     switch (item.type()) {
@@ -218,6 +225,11 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(int characterIndex, int inventoryIn
     InventoryEntry entry = pParty->pCharacters[characterIndex].inventory.entry(inventoryIndex);
     _offer.item = *entry.get();
     _enchantedItemId = _offer.item.itemId;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        _mm8EnchantmentSession = mm8SessionBackingGeneration();
+        _mm8EnchantmentInstance = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(characterIndex)).instanceId;
+        _mm8EnchantedItem = mm8EnchantmentRecord(_offer.item);
+    }
     initializeControls();
 }
 
@@ -445,13 +457,35 @@ void GUIWindow_MonsterLoot::reroll() {
                 hall->refreshBountyPreview();
             break;
         case Kind::Enchantment: {
-            InventoryEntry entry = pParty->pCharacters[_characterIndex].inventory.entry(_inventoryIndex);
-            if (!entry || entry->itemId != _enchantedItemId)
-                break;
+            InventoryEntry entry;
+            if (_mm8EnchantedItem) {
+                if (engine->gameTitle() != GameTitle::MM8 || _mm8EnchantmentSession != mm8SessionBackingGeneration() ||
+                    !otherLootRerollSwitchedOn())
+                    break;
+                const auto roster = pParty->pCharacters.mm8RosterForInstance(_mm8EnchantmentInstance);
+                if (!roster || !pParty->pCharacters.activeIndexForRoster(*roster))
+                    break;
+                entry = pParty->pCharacters.rosterAt(*roster).inventory.entry(_inventoryIndex);
+                if (!entry || entry->itemId != _enchantedItemId || mm8EnchantmentRecord(*entry.get()) != *_mm8EnchantedItem)
+                    break;
+            } else {
+                entry = pParty->pCharacters[_characterIndex].inventory.entry(_inventoryIndex);
+                if (!entry || entry->itemId != _enchantedItemId)
+                    break;
+            }
             ItemEnchantment enchantment = rollWeaponSpellEnchantment(entry->type(), _mastery);
             if (enchantment != ITEM_ENCHANTMENT_NULL) {
-                entry->specialEnchantment = enchantment;
-                _offer.item = *entry.get();
+                if (_mm8EnchantedItem) {
+                    Item next = *entry.get();
+                    next.specialEnchantment = enchantment;
+                    const auto nextRecord = mm8EnchantmentRecord(next);
+                    entry->specialEnchantment = enchantment;
+                    _offer.item = std::move(next);
+                    _mm8EnchantedItem = nextRecord;
+                } else {
+                    entry->specialEnchantment = enchantment;
+                    _offer.item = *entry.get();
+                }
             }
             break;
         }
@@ -808,9 +842,7 @@ void queueWeaponEnchantReroll(int characterIndex, int inventoryIndex, Mastery ma
             return;
         pending.mm8Session = mm8SessionBackingGeneration();
         pending.mm8Instance = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(characterIndex)).instanceId;
-        pending.mm8Item = captureMM8ItemFields(*entry.get(), mm8::liveItemDefinition(entry->itemId));
-        pending.mm8Item->setRawDword(MM8ItemDword::FLAGS,
-            pending.mm8Item->rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_ENCHANT_ANIMATION_MASK));
+        pending.mm8Item = mm8EnchantmentRecord(*entry.get());
     }
     pendingEnchant = std::move(pending);
     if (current_screen_type == SCREEN_GAME)
@@ -828,9 +860,7 @@ void openPendingWeaponEnchantRerollPopup() {
         if (engine->gameTitle() != GameTitle::MM8 || pending.mm8Session != mm8SessionBackingGeneration() || !entry ||
             pending.mm8Instance != pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(pending.characterIndex)).instanceId)
             return;
-        auto record = captureMM8ItemFields(*entry.get(), mm8::liveItemDefinition(entry->itemId));
-        record.setRawDword(MM8ItemDword::FLAGS, record.rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_ENCHANT_ANIMATION_MASK));
-        if (record != *pending.mm8Item)
+        if (mm8EnchantmentRecord(*entry.get()) != *pending.mm8Item)
             return;
     }
     if (entry && isWeapon(entry->type()) && entry->specialEnchantment != ITEM_ENCHANTMENT_NULL)

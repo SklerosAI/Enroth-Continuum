@@ -11,6 +11,7 @@
 #include "BookshelfForTest.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
@@ -64,38 +65,7 @@ class FortuneLaunch {
 };
 
 void createFortuneHero(EngineController &game, Class clazz = CLASS_MM8_KNIGHT) {
-    game.pressGuiButton("MainMenu_NewGame");
-    game.tick(2);
-    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != clazz; ++face) {
-        game.pressGuiButton("PartyCreation_FaceNext");
-        game.tick();
-    }
-    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
-    game.pressGuiButton("PartyCreation_Name");
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_F);
-    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
-    game.tick();
-    game.pressGuiButton("PartyCreation_Skill0");
-    game.tick();
-    game.pressGuiButton("PartyCreation_Skill1");
-    game.tick();
-    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
-        const int before = CharacterCreation_GetUnspentAttributePointCount();
-        for (Attribute stat : allStatAttributes()) {
-            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
-            game.tick();
-            if (CharacterCreation_GetUnspentAttributePointCount() < before)
-                break;
-        }
-        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
-    }
-    game.pressGuiButton("PartyCreation_OK");
-    game.skipLoadingScreen();
-    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    engine->config->debug.NoDamage.setValue(true);
-    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(true);
-    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
+    fortune_test::createHero(game, clazz);
 }
 
 GUIWindow_MonsterLoot *popup() {
@@ -964,4 +934,64 @@ GAME_TEST(MM8FortunesTurn, NativeOreTopicsUseHeldPriorityAndNativeInventoryOreOr
     EXPECT_EQ(ore_test::ownedItems(*pParty), afterPayment);
     EXPECT_EQ(ore_test::countItem(*pParty, static_cast<ItemId>(686)), 1);
     EXPECT_EQ(pParty->uNumGold, gold);
+}
+
+
+GAME_TEST(MM8FortunesTurn, EnchantRerollRetainsNativeOwnerAndRefusesStaleSameIdRecord) {
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game, CLASS_MM8_NECROMANCER));
+    ASSERT_NO_FATAL_FAILURE(ore_test::prepareStorage(game));
+    const int record = fortune_test::prepareEnchantFixture(game);
+    game.runGameRoutine([&] {
+        Item neighbor = *pParty->pCharacters.rosterAt(0).inventory.entry(record);
+        neighbor.flags |= ITEM_IDENTIFIED;
+        ASSERT_TRUE(pParty->pCharacters.rosterAt(7).inventory.add(Pointi(0, 0), neighbor));
+    });
+    ASSERT_NO_FATAL_FAILURE(fortune_test::castEnchant(game));
+    const auto neighbor = ore_test::nativeItem(*pParty->pCharacters.rosterAt(7).inventory.entry(record));
+    const int mana = pParty->pCharacters.rosterAt(0).mana;
+    const auto recovery = pParty->pCharacters.rosterAt(0).timeToRecovery;
+    game.runGameRoutine([] {
+        constexpr std::array<size_t, 2> order = {7, 0}; // Occupancy fixture, no recruitment claim.
+        pack_test::setOrder(order, 1);
+    });
+    auto random = application->component<EngineRandomComponent>()->captureGameplayState();
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_NE(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+    EXPECT_EQ(ore_test::nativeItem(*pParty->pCharacters.rosterAt(7).inventory.entry(record)), neighbor);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).mana, mana);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).timeToRecovery, recovery);
+    const Item accepted = *pParty->pCharacters.rosterAt(0).inventory.entry(record);
+    EXPECT_EQ(ore_test::nativeItem(ore_test::popup()->offer().item), ore_test::nativeItem(accepted));
+
+    game.runGameRoutine([&] {
+        auto &inventory = pParty->pCharacters.rosterAt(0).inventory;
+        Item replacement = inventory.take(inventory.entry(record));
+        replacement.flags ^= ITEM_IDENTIFIED;
+        ASSERT_TRUE(inventory.tryRestoreAt(record, Pointi(0, 0), replacement));
+    });
+    auto items = ore_test::ownedItems(*pParty);
+    random = application->component<EngineRandomComponent>()->captureGameplayState();
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).mana, mana);
+    game.runGameRoutine([&] {
+        auto &inventory = pParty->pCharacters.rosterAt(0).inventory;
+        (void)inventory.take(inventory.entry(record));
+        ASSERT_TRUE(inventory.tryRestoreAt(record, Pointi(0, 0), accepted));
+        clearMM8SessionBacking(); // Isolate a stale session after restoring the exact expected item.
+    });
+    items = ore_test::ownedItems(*pParty);
+    random = application->component<EngineRandomComponent>()->captureGameplayState();
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).mana, mana);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
 }

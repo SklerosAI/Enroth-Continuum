@@ -1,10 +1,13 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <string>
 
 #include "MM8ClassPackTestHelpers.h"
 #include "Engine/MM8/MM8BountyRules.h"
+#include "Engine/Objects/Actor.h"
 #include "GUI/UI/UIHouses.h"
 
 namespace bounty_test {
@@ -62,6 +65,48 @@ inline void recruitDeliveryCleric(EngineController &game) {
     ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), 2);
     ASSERT_TRUE(pNPCStats->pNPCData[32].Hired());
     game.goToGame();
+}
+
+inline void defeatTarget(EngineController &game, int actorId) {
+    game.goToGame();
+    ASSERT_GE(actorId, 0);
+    ASSERT_LT(actorId, pActors.size());
+    Actor &target = pActors[actorId];
+    ASSERT_EQ(target.monsterInfo.id, pParty->mm8BountyBoards[0].target);
+    ASSERT_TRUE(target.CanAct());
+    // Soften the original enemy and strengthen the hero. The receipt must still come from physical attack input.
+    target.hp = 1;
+    target.monsterInfo.hp = 1;
+    target.monsterInfo.ac = 0;
+    target.monsterInfo.level = 1;
+    target.monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+    pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue(60, MASTERY_GRANDMASTER));
+    bool visible = false;
+    for (const Vec3f offset : {Vec3f(-240, 0, 0), Vec3f(0, -240, 0), Vec3f(240, 0, 0), Vec3f(0, 240, 0)}) {
+        const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
+        game.teleportTo(engine->_currentLoadedMapId, target.pos + offset, yaw);
+        const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
+        const Vec3f delta = target.pos + Vec3f(0, 0, target.height / 2.0f) - eye;
+        const int aimedYaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+        const int pitch = std::clamp<int>(std::lround(std::atan2(delta.z, delta.xy().length()) * 180 / std::numbers::pi), -40, 40);
+        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, aimedYaw, pitch);
+        try {
+            game.pointMouseAtActor(actorId);
+            visible = true;
+            break;
+        } catch (const Exception &) {
+            // Try another side of the unchanged actor when original geometry blocks the aim.
+        }
+    }
+    ASSERT_TRUE(visible);
+    for (int attempt = 0; attempt < 30 && target.CanAct(); ++attempt) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(32);
+    }
+    for (int frame = 0; frame < 300 && target.aiState == Dying; ++frame)
+        game.tick();
+    ASSERT_LE(target.hp, 0);
+    ASSERT_EQ(target.aiState, Dead);
 }
 
 } // namespace bounty_test

@@ -17,6 +17,7 @@
 #include "Engine/Tables/ItemTable.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/ScopeGuard.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters the first map.
@@ -101,6 +102,9 @@ GAME_TEST(MM8Resistance, PublicEvtOperationsPreserveFullNativeWordsAcrossCapture
 }
 
 GAME_TEST(MM8Resistance, NativeGettersSeparateSpiritFromBodyAndOnlyLichHasAbsoluteDamageImmunity) {
+    const bool fixed = engine->config->gameplay.FixMM8TemporaryResistance.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TemporaryResistance.setValue(fixed));
+    engine->config->gameplay.FixMM8TemporaryResistance.setValue(false); // This existing control pins the native ignored bonus bank.
     createHero(game);
     game.runGameRoutine([&] {
         auto &hero = pParty->pCharacters[0];

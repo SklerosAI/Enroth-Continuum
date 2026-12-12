@@ -44,7 +44,7 @@ struct ResistanceStatBinding {
     bool immune;
 };
 
-/** Seven native combat attributes only. Saved bonus words have EVT storage but are not read by these getters. */
+/** Seven native combat attributes only. The runtime GrayFace option separately enables their stored bonus words. */
 ResistanceStatBinding resistanceStatBinding(Class classType, Attribute attribute);
 
 } // namespace mm8

@@ -1008,6 +1008,23 @@ separate physical ownership. Off retains the native early treasure that inspecti
 skips. Item acquisition still passes through the ordinary party transfer and artifact-collection hooks. MM6/MM7
 retain their existing behavior. Runtime acceptance for these source contracts belongs to the title status.
 
+MM8's default-on `gameplay.fix_mm8_temporary_resistance` adds the unsigned saved temporary resistance word once
+to each of its seven proven combat getters: Fire, Air, Water, Earth, Spirit, Mind and Body. The native racial
+65000 immunity exits before this addition. Off retains the native ignored bonus bank. This enables no Light,
+Dark, Magic or Physical party-damage resistance case and changes no stored-word EVT arithmetic.
+
+Default-on `gameplay.fix_mm8_defeat_leave_event` runs leave events only for a cross-map defeat, after the native
+week, revival and destination placement and before destination publication. Valid callback changes refresh the
+source map's RAM delta with its original pre-week visit time; they do not add a durable autosave or move the
+refill clock forward by a week. The original pre-week park and Arena exemption remain. Replacement sessions or
+callback transitions own their own continuation. Off and same-map defeat retain their native no-leave behavior.
+
+MM8 honors the existing default-on `gameplay.fix_inactive_party_events` for an uninterrupted event run. With no
+selected member, it picks one occupied body that can act, ignoring recovery, and keeps that choice for the run;
+if none can act it uses the first occupied position. Off retains a new random occupied choice per command.
+Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
+All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.
+
 ## Native event cannon
 
 Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon

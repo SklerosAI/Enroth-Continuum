@@ -2419,9 +2419,16 @@ int Character::GetActualResistance(Attribute resistance) const {
             if (leather.mastery() == MASTERY_GRANDMASTER && armour && armour->skill() == SKILL_LEATHER)
                 bonus += leather.level();
         }
-        // Native48FB71 zero-extends the BASE bank. EVT bonus words are retained storage, not another combat term.
+        int temporaryBonus = 0;
+        if (engine->config->gameplay.FixMM8TemporaryResistance.value()) {
+            // GrayFace wraps native48FB6A and adds the unsigned BONUS word. Only the seven validated getters reach here.
+            const auto storage = mm8::resistanceStorageBindings();
+            const auto pair = std::ranges::find(storage, binding.base, &mm8::ResistanceStorageBinding::base);
+            assert(pair != storage.end());
+            temporaryBonus = mm8::resistanceWord(this->*pair->bonus);
+        }
         const int magicBonus = resistance == ATTRIBUTE_RESIST_SPIRIT ? 0 : GetMagicalBonus(resistance);
-        return mm8::resistanceWord(this->*binding.base) + bonus + GetItemsBonus(resistance) + magicBonus;
+        return mm8::resistanceWord(this->*binding.base) + bonus + GetItemsBonus(resistance) + magicBonus + temporaryBonus;
     }
 
     signed int v10 = 0;  // [sp+14h] [bp-4h]@1

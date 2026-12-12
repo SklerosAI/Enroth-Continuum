@@ -276,7 +276,7 @@ class GameConfig : public Config {
             "In vanilla, only recovered members could be selected by Tab."};
 
         Bool FixInactivePartyEvents = {this, "fix_inactive_party_events", true,
-            "MM6 only. With nobody active, run each event for one member who can act, picked once for the whole event. "
+            "MM6 and MM8 only. With nobody selected, run an uninterrupted event for one member who can act, picked once. "
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
@@ -540,6 +540,14 @@ class GameConfig : public Config {
         Bool FixMM8TelepathyLoot = {this, "fix_mm8_telepathy_loot", true,
             "MM8 only. Inspecting a monster defers random treasure until its corpse is looted, as the GrayFace patch does. "
             "Cached gold is still paid once. In vanilla inspection generated treasure that corpse looting then skipped."};
+
+        Bool FixMM8TemporaryResistance = {this, "fix_mm8_temporary_resistance", true,
+            "MM8 only. Add the unsigned temporary resistance word once to the seven native combat resistance getters, "
+            "as the GrayFace patch does. Native racial immunity returns first. Off preserves the ignored temporary words."};
+
+        Bool FixMM8DefeatLeaveEvent = {this, "fix_mm8_defeat_leave_event", true,
+            "MM8 only. Run map-leave events on cross-map defeat after revival and placement, as the GrayFace patch does. "
+            "Keep their valid source-map changes with the original pre-week visit timestamp. Same-map defeat does not leave."};
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};

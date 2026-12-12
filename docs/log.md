@@ -557,3 +557,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: Accepted outcomes31–40: native chest/trap, paid training and item/spell continuation contracts.
   All 25 focused checks and 15 fresh-process phases pass, including the fifth-position projectile repair.
   Complete catalogues and installed acceptance remain open, with full regression deferred to outcome 100.
+- 2026-12-12: Accepted outcomes41–50: native combat/item/stat-info, door/event, portal and buff contracts.
+  All 21 focused checks and nine fresh-process phases pass with four reviewed hidden frames. Encoded skill endpoints,
+  broader catalogues and installed acceptance remain open. Full regression remains deferred to outcome 100.

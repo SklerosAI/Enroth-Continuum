@@ -88,8 +88,16 @@ stat receipts, temporary weapon effects, destructive alchemy and default-on Wate
 All 25 focused checks and 15 fresh-process file phases pass. Fifth-position projectile creation uses the native
 MM8 five-position table, while sibling titles retain their existing offsets. Encounter isolation retains complete
 native actor material and the production save guards. Broader item/spell catalogues, natural acquisition and
-installed acceptance remain open. The next minimum check boundary is outcome 50. Full regression stays deferred
-to outcome 100.
+installed acceptance remain open.
+
+The fifth batch is accepted at `465ad4a52`, bringing the new-task count to **50 of 100**. It covers native artifact
+Bow bonuses, both monster spell slots, dead-target Berserk range, composite enchantments, condition/stat display,
+monster identification, moving-door reversal, six event-skill selectors, portal cancellation and stronger-shorter
+buff replacement. All 21 focused checks, nine fresh-process phases and scoped style pass. Four hidden stat/info
+frames are reviewed. Explicit setup distinguishes native disease percentages, unmodified AC clamping, settled turn
+readiness, original entrance dialogue and supported standing geometry from the asserted transactions. Encoded
+skill endpoints and broader catalogues remain open. The next minimum check boundary is outcome 60, with full
+regression deferred to outcome 100.
 
 ## Local 0.2 release wrap
 

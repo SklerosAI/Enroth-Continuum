@@ -119,7 +119,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | open | Poison Spray in 7 MM8 rows, E14 |
 | S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
-| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | gated | MM6/MM8 default-on `fix_stronger_shorter_buff`; MM8 personal and party owners, input acceptance pending |
+| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 default-on stronger-shorter policy. Actual MM8 Bless and Hour of Power plus MM6 Bless pass. |
 | S8 | Item spells misbehaved on the first inventory item | engine | unchecked | |
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | unchecked | |
 | S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | unchecked | |
@@ -141,8 +141,8 @@ Ours says where our engine stands today and what MM8 needs:
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
 | S27 | Dragons and some spells couldn't target rats | engine | unchecked | |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
-| S29 | Town Portal cost a turn when its dialog was cancelled | engine | gated | MM6 only, `CastSpellInfo.cpp:337` |
-| S30 | Event commands couldn't operate on some skills | script | unchecked | |
+| S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | MM8 default-on portal recovery defers cost to commit. Real-time/settled-turn cancel, commit and file controls pass. |
+| S30 | Event commands couldn't operate on some skills | script | gated, partial | Six MM8 typed selectors pass actual Set/Add/Subtract and file continuation. Encoded mastery/level endpoints remain open. |
 | S31 | Crash on exit | crash | n/a | |
 
 ## Shared by MM7 and MM8
@@ -156,7 +156,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M5 | A script switching a static texture to an animated one crashed the next load | crash | unchecked | |
 | M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | unchecked | |
 | M7 | The Display Inventory screen did nothing with unconscious characters | interface | unchecked | |
-| M8 | Assassins' and Barbarians' enchantments added no damage | engine | gated | MM7 only, `Item.cpp:73`, `:79` |
+| M8 | Assassins' and Barbarians' enchantments added no damage | engine | bounded accepted | MM8 default-on composite damage reaches real impacts. Independent Disarm/AC bonuses and native-off controls pass. |
 | M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | shared | `Monsters.cpp:96` |
 | M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | shared | exact names, `Monsters.cpp:55` |
 | M11 | `monsters.txt` Energy damage read as Earth | data | shared | `Monsters.cpp:119` |
@@ -166,9 +166,9 @@ Ours says where our engine stands today and what MM8 needs:
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | unchecked | |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
 | M17 | Walking on water dealt Fire damage | engine | verified | `fix_mm8_water_damage` defaults on; five occupied native-water/resistance controls pass with explicit native Fire comparison and Levitate protection. |
-| M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | unchecked | |
-| M19 | A monster's spell at another monster used the wrong spell for damage | engine | unchecked | |
-| M20 | Berserk melee monsters hit the party from afar after their target died | engine | unchecked | |
+| M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | bounded accepted | Native MM8 artifact Bow IDs reach actual legal equipment, displayed damage and Grandmaster arrow impact. |
+| M19 | A monster's spell at another monster used the wrong spell for damage | engine | bounded accepted | Both actual MM8 monster spell slots use their own damage school against another monster. |
+| M20 | Berserk melee monsters hit the party from afar after their target died | engine | bounded accepted | Actual dead-target Berserk fallback refuses remote damage and retains the close positive hit. |
 | M21 | Failed alchemy broke Hardened items | engine | unchecked | |
 | M22 | "of Acid" did Water damage instead of Body | engine | shared | `Item.cpp:129` |
 | M23 | Armageddon was unresistable, the patch makes it Dark | engine | differs | Magic resistance, `Spells.cpp:928` |
@@ -339,7 +339,7 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | Id | Feature | Ours | Evidence |
 | --- | --- | --- | --- |
 | P1 | Condition priorities show the worst condition (`FixConditionPriorities`) | shared | `alternative_condition_priorities`, `Conditions.cpp:140` |
-| P2 | Stats screen shows the condition that sets the stats | gated | MM6 only, `MM6CharacterScreen.cpp:131` |
+| P2 | Stats screen shows the condition that sets the stats | bounded accepted | MM8 first native stat condition controls arithmetic and displayed label independently of portrait priority. |
 | P3 | Inactive members selectable, the attack key picks an active one | unchecked | |
 | P4 | House animation no longer restarts on a topic click (`FixHouseAnimationRestart`) | unchecked | |
 | P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | `destroy_discharged_wands`, `GameConfig.h:428` |
@@ -347,12 +347,12 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P7 | Harden, Recharge and similar potions aren't used up on improper items | unchecked | |
 | P8 | Harden Item works on artifacts (`HardenArtifacts`) | unchecked | |
 | P9 | Resting on shipyards | unchecked | |
-| P10 | Identify Monster shows resistance numbers | unchecked | |
+| P10 | Identify Monster shows resistance numbers | bounded accepted | Actual held MM8 monster info shows permitted numeric/word resistance rows through the existing setting. |
 | P11 | Recovery time in the Attack and Shoot descriptions, numeric reputation | unchecked | |
 | P12 | Steep mountains climbable as at release (`ClimbBetter`) | unchecked | |
 | P13 | Chest filling by value, compacting and vertical stacking | gated | MM6 only, `Chest.cpp:64` |
 | P14 | Horseman and boatman leave when their speech ends | shared | `Transport.cpp:188` |
-| P15 | Door action 3 switches a moving door | gated | MM6 only, `EvtInterpreter.cpp:1475` |
+| P15 | Door action 3 switches a moving door | bounded accepted | MM8 default-on action3 reverses real moving door geometry continuously. Native-off comparator passes. |
 | P16 | Event opcode 69 `RefundChestArtifacts` | gated | MM6 only, `EvtEnums.h:81`, no MM8 script uses it |
 | P17 | Attack spell, shooter mode, right-click hints and green items, keyboard dialogs, Esc by right click | unchecked | interface options |
 

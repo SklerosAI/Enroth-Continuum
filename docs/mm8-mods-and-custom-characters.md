@@ -504,16 +504,19 @@ campaign receipts, rather than another hard-coded recruit path.
 
 ### Planned horseshoe skill-point choice
 
-The owner requests this MM8 port on 2026-12-06. Implementation remains deferred while the current round repairs
-MM6 and MM7. Enable the mod by default and expose a separate MM8 Atlas choice. Using a native MM8 horseshoe on a
-character's body or portrait opens a popup with rewards from 2 through 10 skill points. Only a confirmed choice
-consumes one horseshoe and credits that retained character once. Cancel or Escape preserves the item and points.
-Disabling the mod uses the original immediate 2-point reward.
+The December 12 source implementation binds MM8's native horseshoe to a default-enabled, title-owned choice.
+Body or portrait use opens a 2–10-point popup on the native MM8 inventory canvas. Confirmation credits the retained
+recipient and consumes the exact cursor item once. Cancel or Escape keeps both item and points. The original
+immediate 2-point use remains available when the MM8 option is disabled. MM6/MM7 item identities and switches are separate.
 
-Bind the pending recipient to retained roster identity across active positions and reject stale or invalid owners.
-Cover all nine rewards, body/portrait input, cancellation, repeated input, ordinary save/reload, default and disabled
-settings, and title isolation. Inspect the actual MM8 popup and preserve the native inventory/HUD composition.
-Do not activate the MM6/MM7 path for MM8 by reusing their item numbers or launch flags.
+The pending choice pins the native item record, session generation, map and retained character instance. Reordering
+follows that character. Inactive or stale recipients, changed cursor ownership and retired sessions refuse without
+consumption. Invalid amounts and skill-point overflow cannot spend the shoe. Save remains refused while the popup
+is open. Closed-popup ordinary saves use existing native skill-point and cursor/item owners with no new save schema.
+
+Source input and three-process continuation controls are authored for the round's combined acceptance. No passing
+run, installed delivery or natural horseshoe acquisition is claimed by this source change. Review the hidden whole
+frame and run the affected guarded and fresh-process gates before closing the feature's acceptance.
 
 ### Fortune's Turn coverage
 

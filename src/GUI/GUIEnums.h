@@ -24,6 +24,7 @@ enum UIMessageType : uint32_t {
     UIMSG_ChangeCursor = 17,
 
     UIMSG_OpenInventory = 20,
+    UIMSG_HORSESHOE_ChooseSkillPoints = 21,
 
     UIMSG_Attack = 23,
 

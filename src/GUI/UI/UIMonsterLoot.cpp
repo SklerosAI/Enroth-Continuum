@@ -13,6 +13,8 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineIocContainer.h"
+#include "Engine/SpellFxRenderer.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8Bounty.h"
 #include "Engine/MM8/MM8BountyRules.h"
@@ -30,6 +32,7 @@
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "GUI/GUIFont.h"
@@ -42,6 +45,7 @@
 #include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/UIPopup.h"
 #include "Library/Random/MersenneTwisterRandomEngine.h"
+#include "Media/Audio/AudioPlayer.h"
 #include "Utility/String/Format.h"
 
 namespace {
@@ -50,6 +54,11 @@ bool capturingClickedLoot = false;
 constexpr Recti mm8FortuneRerollRect(484, 245, 144, 30);
 constexpr Recti mm8FortuneTakeRect(484, 280, 144, 30);
 constexpr Recti mm8FortuneCloseRect(514, 325, 83, 30);
+
+Recti mm8HorseshoeChoiceRect(int points) {
+    const int index = points - 2;
+    return {60 + index % 3 * 112, 140 + index / 3 * 42, 104, 32};
+}
 struct ClickedLootReward {
     ItemTreasureLevel level;
     RandomItemType type;
@@ -210,9 +219,32 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(int characterIndex, int inventoryIn
     initializeControls();
 }
 
+GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(int characterIndex, Item horseshoe) :
+    GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(-1),
+    _kind(Kind::Horseshoe), _characterIndex(characterIndex) {
+    _offer.item = horseshoe;
+    _mm8HorseshoeItem = captureMM8ItemFields(horseshoe, mm8::liveItemDefinition(horseshoe.itemId));
+    _mm8HorseshoeSession = mm8SessionBackingGeneration();
+    _mm8HorseshoeInstance = pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(characterIndex)).instanceId;
+    _mm8HorseshoeName = pParty->pCharacters[characterIndex].name;
+    _mm8HorseshoeMap = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    initializeControls();
+}
+
 void GUIWindow_MonsterLoot::initializeControls() {
     _timerWasPaused = gameTimer->isPaused();
     _previousScreen = current_screen_type;
+    if (_kind == Kind::Horseshoe) {
+        for (int points = 2; points <= 10; ++points)
+            createMM8DialogueButton(this, fmt::format("Horseshoe_Points{}", points), mm8HorseshoeChoiceRect(points),
+                                    UIMSG_HORSESHOE_ChooseSkillPoints, points, INPUT_ACTION_INVALID,
+                                    fmt::format("Gain {} skill points", points));
+        createMM8DialogueButton(this, "Horseshoe_Cancel", mm8FortuneCloseRect, UIMSG_Escape, 0,
+                                INPUT_ACTION_INVALID, "Keep horseshoe");
+        current_screen_type = SCREEN_MONSTER_LOOT;
+        gameTimer->setPaused(true);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8) {
         createMM8DialogueButton(this, "MonsterLoot_Reroll", mm8FortuneRerollRect, UIMSG_MONSTER_LOOT_Reroll, 0,
                                 INPUT_ACTION_INVALID, "Reroll fortune");
@@ -311,6 +343,15 @@ void GUIWindow_MonsterLoot::drawMM8() {
     render->DrawQuad2D(assets->getIcon("leather"), {8, 23});
     render->DrawQuad2D(assets->getIcon("ib-mb-A"), {469, 0});
     const Recti content(24, 35, 424, 308);
+    if (_kind == Kind::Horseshoe) {
+        DrawText(assets->pFontArrus.get(), {0, 0}, colorTable.PaleCanary, "Horseshoe", content);
+        DrawText(assets->pFontLucida.get(), {0, 32}, colorTable.White, _mm8HorseshoeName, content);
+        DrawText(assets->pFontLucida.get(), {0, 64}, colorTable.White, "Choose skill points", content);
+        for (int points = 2; points <= 10; ++points)
+            drawMM8DialogueButton(mm8HorseshoeChoiceRect(points), std::to_string(points));
+        drawMM8DialogueButton(mm8FortuneCloseRect, localization->str(LSTR_EXIT_DIALOGUE));
+        return;
+    }
     render->SetUIClipRect(content);
     if (_kind == Kind::Bounty) {
         const MonsterId monster = _mm8BountyBoard >= 0 ? pParty->mm8BountyBoards.at(_mm8BountyBoard).target :
@@ -369,6 +410,8 @@ void GUIWindow_MonsterLoot::reroll() {
         return;
     }
     switch (_kind) {
+        case Kind::Horseshoe:
+            return;
         case Kind::Clicked:
         case Kind::Ore:
             _offer.item = _shelfItems.empty() ? rollClickedItem(_treasureLevel, _treasureType) : grng->randomSample(_shelfItems);
@@ -463,6 +506,8 @@ void takeMonsterLootPopup() {
         openNextClickedReward();
         return;
     }
+    if (lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Horseshoe)
+        return;
     int actorId = lootPopup->actorId();
     GUIWindow_MonsterLoot::Kind kind = lootPopup->kind();
     MonsterLootOffer offer = lootPopup->offer();
@@ -490,6 +535,49 @@ void takeMonsterLootPopup() {
     }
     if (actorId >= 0 && actorId < static_cast<int>(pActors.size()))
         pActors[actorId].takeRerollLoot(offer);
+}
+
+std::optional<int> GUIWindow_MonsterLoot::mm8HorseshoeRecipient() const {
+    if (_kind != Kind::Horseshoe || engine->gameTitle() != GameTitle::MM8 ||
+        !mm8::mods::horseshoeSkillPointChoiceEnabled(engine->gameTitle()) ||
+        _mm8HorseshoeSession != mm8SessionBackingGeneration() ||
+        _mm8HorseshoeMap != pMapTable->pInfos[engine->_currentLoadedMapId].fileName ||
+        pParty->pPickedItem.itemId != static_cast<ItemId>(656) ||
+        !_mm8HorseshoeItem ||
+        captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId)) != *_mm8HorseshoeItem)
+        return std::nullopt;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        if (_mm8HorseshoeInstance == pParty->pCharacters.mm8BindingForRoster(pParty->pCharacters.rosterIdAt(slot)).instanceId)
+            return static_cast<int>(slot);
+    return std::nullopt;
+}
+
+void openMM8HorseshoeSkillPointsPopup(int characterIndex) {
+    if (!lootPopup && engine->gameTitle() == GameTitle::MM8 &&
+        mm8::mods::horseshoeSkillPointChoiceEnabled(engine->gameTitle()) &&
+        characterIndex >= 0 && characterIndex < static_cast<int>(pParty->pCharacters.size()) &&
+        pParty->pPickedItem.itemId == static_cast<ItemId>(656))
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(characterIndex, pParty->pPickedItem);
+}
+
+void chooseMM8HorseshoeSkillPoints(int skillPoints) {
+    if (!lootPopup || current_screen_type != SCREEN_MONSTER_LOOT ||
+        lootPopup->kind() != GUIWindow_MonsterLoot::Kind::Horseshoe || skillPoints < 2 || skillPoints > 10)
+        return;
+    const std::optional<int> recipient = lootPopup->mm8HorseshoeRecipient();
+    if (!recipient) {
+        closeMonsterLootPopup();
+        return;
+    }
+    Character &target = pParty->pCharacters[*recipient];
+    if (target.uSkillPoints < 0 || target.uSkillPoints > INT_MAX - skillPoints)
+        return;
+    closeMonsterLootPopup();
+    target.uSkillPoints += skillPoints;
+    pParty->takeHoldingItem();
+    EngineIocContainer::ResolveSpellFxRenderer()->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, *recipient);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
+    engine->_statusBar->setEvent(fmt::format("+{} {}", skillPoints, localization->str(LSTR_SKILL_POINTS)));
 }
 
 void closeMonsterLootPopup() {

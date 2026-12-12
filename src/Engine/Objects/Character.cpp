@@ -14,6 +14,7 @@
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurEquipment.h"
+#include "Engine/Mods/PrivateMods.h"
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8EventFeedback.h"
@@ -97,6 +98,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIMessageScroll.h"
+#include "GUI/UI/UIMonsterLoot.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/Books/AutonotesBook.h"
@@ -3755,6 +3757,10 @@ static void useMM8MiscItem(Character *target, int targetIndex) {
         pParty->takeHoldingItem();
         return;
     case mm8::MISC_ITEM_USE_HORSESHOE:
+        if (mm8::mods::horseshoeSkillPointChoiceEnabled(engine->gameTitle())) {
+            openMM8HorseshoeSkillPointsPopup(targetIndex);
+            return;
+        }
         spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, targetIndex);
         pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
         target->uSkillPoints += 2; // MM8 shows no status text for it.

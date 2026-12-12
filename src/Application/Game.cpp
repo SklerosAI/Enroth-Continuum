@@ -1636,6 +1636,9 @@ void Game::processQueuedMessages() {
             case UIMSG_MONSTER_LOOT_Reroll:
                 rerollMonsterLootPopup();
                 continue;
+            case UIMSG_HORSESHOE_ChooseSkillPoints:
+                chooseMM8HorseshoeSkillPoints(uMessageParam);
+                continue;
             case UIMSG_MONSTER_LOOT_Take:
                 takeMonsterLootPopup();
                 continue;

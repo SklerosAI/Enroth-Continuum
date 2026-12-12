@@ -7,11 +7,12 @@
 #include <vector>
 
 #include "Engine/Objects/Actor.h"
+#include "Engine/MM8/MM8ItemRecord.h"
 #include "GUI/GUIWindow.h"
 
 class GUIWindow_MonsterLoot : public GUIWindow {
  public:
-    enum class Kind { Monster, Clicked, Ore, Bounty, Enchantment };
+    enum class Kind { Monster, Clicked, Ore, Bounty, Enchantment, Horseshoe };
     explicit GUIWindow_MonsterLoot(int actorId);
     explicit GUIWindow_MonsterLoot(std::string mm8Receipt);
     GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItemType type, Item firstItem);
@@ -20,6 +21,7 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     explicit GUIWindow_MonsterLoot(HouseId bountyHall);
     GUIWindow_MonsterLoot(size_t mm8Board, bool npc);
     GUIWindow_MonsterLoot(int characterIndex, int inventoryIndex, Mastery mastery);
+    GUIWindow_MonsterLoot(int characterIndex, Item horseshoe);
     void Update() override;
     void reroll();
     int actorId() const { return _actorId; }
@@ -30,6 +32,7 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     bool timerWasPaused() const { return _timerWasPaused; }
     ScreenType previousScreen() const { return _previousScreen; }
     std::optional<int> bookshelfRecipient() const { return _bookshelfRecipient; }
+    std::optional<int> mm8HorseshoeRecipient() const;
 
  private:
     void initializeControls();
@@ -52,7 +55,15 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     ItemId _enchantedItemId = ITEM_NULL;
     std::vector<Item> _shelfItems;
     std::optional<int> _bookshelfRecipient;
+    std::optional<MM8ItemRecord> _mm8HorseshoeItem;
+    uint64_t _mm8HorseshoeSession = 0;
+    std::string _mm8HorseshoeInstance;
+    std::string _mm8HorseshoeName;
+    std::string _mm8HorseshoeMap;
 };
+
+void openMM8HorseshoeSkillPointsPopup(int characterIndex);
+void chooseMM8HorseshoeSkillPoints(int skillPoints);
 
 void openMonsterLootPopup(int actorId);
 void rerollMonsterLootPopup();

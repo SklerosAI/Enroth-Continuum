@@ -1,12 +1,16 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <climits>
 #include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8HorseshoeTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -166,6 +170,7 @@ static AccessibleVector<SoundId> itemUseSounds(const TestMultiTape<SoundId> &sou
 }
 
 GAME_TEST(MM8ItemUse, HorseshoeGivesTheClickedMemberTwoSkillPoints) {
+    horseshoe_test::Setting native("0");
     // Using MM8's Horseshoe on a member was refused. The horseshoe is a granted pack fixture.
     createHero(game, CLASS_MM8_KNIGHT);
     fillFiveSlots(game);
@@ -196,6 +201,7 @@ GAME_TEST(MM8ItemUse, HorseshoeGivesTheClickedMemberTwoSkillPoints) {
 }
 
 GAME_TEST(MM8ItemUse, HorseshoeStillGivesADeadMemberItsPoints) {
+    horseshoe_test::Setting native("0");
     // Using MM8's Horseshoe on a dead member was refused, MM8 refuses nobody and uses each one up once. The
     // horseshoes and the death are fixtures.
     createHero(game, CLASS_MM8_KNIGHT);
@@ -640,4 +646,154 @@ GAME_TEST(MM8ItemUse, OtherReagentsAreRefusedAndKept) {
     EXPECT_TRUE(speeches.flatten().empty());
     EXPECT_CONTAINS(status, localization->format(LSTR_S_CAN_NOT_BE_USED_THAT_WAY, pParty->pPickedItem.GetDisplayName()));
     EXPECT_EQ(itemUseSounds(sounds), tape(SOUND_error));
+}
+
+GAME_TEST(MM8Horseshoe, DefaultChoiceAcceptsEveryValueOnTheBodyOrFifthPortraitOnce) {
+    horseshoe_test::Setting choice(nullptr);
+    createHero(game, CLASS_MM8_KNIGHT);
+    fillFiveSlots(game);
+    std::array<int, 5> expected;
+    for (size_t i = 0; i < expected.size(); ++i)
+        expected[i] = pParty->pCharacters[i].uSkillPoints;
+    // Dead members retain the original game's eligibility. Their condition is a declared fixture.
+    pParty->pCharacters[4].health = 0;
+    pParty->pCharacters[4].conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+    for (int points = 2; points <= 10; ++points) {
+        SCOPED_TRACE(points);
+        packFixture(kHorseshoe);
+        liftFromInventory(game, kHorseshoe);
+        const int slot = points % 2 ? 4 : 0;
+        if (slot)
+            useOnPortrait(game, slot);
+        else
+            horseshoe_test::onBody(game);
+        ASSERT_TRUE(monsterLootPopupOpen());
+        ASSERT_EQ(current_screen_type, SCREEN_MONSTER_LOOT);
+        EXPECT_EQ(pParty->pCharacters[slot].uSkillPoints, expected[slot]);
+        EXPECT_EQ(pParty->pPickedItem.itemId, kHorseshoe);
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        game.tick();
+        EXPECT_TRUE(monsterLootPopupOpen());
+        game.pressGuiButton(fmt::format("Horseshoe_Points{}", points));
+        game.tick();
+        expected[slot] += points;
+        EXPECT_FALSE(monsterLootPopupOpen());
+        EXPECT_EQ(current_screen_type, SCREEN_CHARACTERS);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        for (size_t i = 0; i < expected.size(); ++i)
+            EXPECT_EQ(pParty->pCharacters[i].uSkillPoints, expected[i]);
+        chooseMM8HorseshoeSkillPoints(points); // A retired message cannot pay again.
+        EXPECT_EQ(pParty->pCharacters[slot].uSkillPoints, expected[slot]);
+        closeInventory(game);
+    }
+    EXPECT_EQ(horseshoe_test::count(*pParty), 0);
+    EXPECT_TRUE(pParty->pCharacters[4].conditions.has(CONDITION_DEAD));
+}
+
+GAME_TEST(MM8Horseshoe, CancelRetainsCursorAndReorderedRecipientsKeepTheirOwnReward) {
+    horseshoe_test::Setting choice("1");
+    createHero(game, CLASS_MM8_KNIGHT);
+    fillFiveSlots(game);
+    packFixture(kHorseshoe);
+    liftFromInventory(game, kHorseshoe);
+    const auto held = captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(kHorseshoe));
+    Character &recipient = pParty->pCharacters[4];
+    const int points = recipient.uSkillPoints;
+    useOnPortrait(game, 4);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    game.pressGuiButton("Horseshoe_Cancel");
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(recipient.uSkillPoints, points);
+    EXPECT_EQ(captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(kHorseshoe)), held);
+    useOnPortrait(game, 4);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    // Reorder is a membership fixture. The pending recipient remains retained body 5 rather than active slot 4.
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{5, 0, 2, 3, 4});
+    game.pressGuiButton("Horseshoe_Points7");
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(recipient.uSkillPoints, points + 7);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 5u);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    closeInventory(game);
+
+    packFixture(kHorseshoe);
+    liftFromInventory(game, kHorseshoe);
+    const int inactivePoints = pParty->pCharacters[4].uSkillPoints;
+    useOnPortrait(game, 4);
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 4>{5, 0, 2, 3});
+    game.pressGuiButton("Horseshoe_Points8");
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->pCharacters.rosterAt(4).uSkillPoints, inactivePoints);
+    EXPECT_EQ(pParty->pPickedItem.itemId, kHorseshoe);
+}
+
+GAME_TEST(MM8Horseshoe, ChangedCursorAndRetiredSessionCannotSpendThePendingChoice) {
+    horseshoe_test::Setting choice("1");
+    createHero(game, CLASS_MM8_KNIGHT);
+    packFixture(kHorseshoe);
+    liftFromInventory(game, kHorseshoe);
+    const Item original = pParty->pPickedItem;
+    const int points = pParty->pCharacters[0].uSkillPoints;
+    useOnPortrait(game, 0);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    pParty->pPickedItem.flags ^= ITEM_IDENTIFIED; // Changed same-ID cursor owner is a declared stale-message fixture.
+    game.pressGuiButton("Horseshoe_Points6");
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->pCharacters[0].uSkillPoints, points);
+    EXPECT_EQ(pParty->pPickedItem.itemId, kHorseshoe);
+    EXPECT_NE(pParty->pPickedItem.flags, original.flags);
+    pParty->pPickedItem = original;
+    useOnPortrait(game, 0);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    beginMM8NewSessionBacking(*pParty); // Explicit session replacement fixture, not gameplay progression.
+    game.pressGuiButton("Horseshoe_Points6");
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->pCharacters[0].uSkillPoints, points);
+    EXPECT_EQ(captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(kHorseshoe)),
+              captureMM8ItemFields(original, mm8::liveItemDefinition(kHorseshoe)));
+}
+
+GAME_TEST(MM8Horseshoe, InvalidChoicesAndSkillPointOverflowLeaveTheShoeUnspent) {
+    horseshoe_test::Setting choice("1");
+    createHero(game, CLASS_MM8_KNIGHT);
+    packFixture(kHorseshoe);
+    liftFromInventory(game, kHorseshoe);
+    pParty->pCharacters[0].uSkillPoints = INT_MAX; // Exact arithmetic boundary fixture.
+    useOnPortrait(game, 0);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    for (int points : {1, 11, 2, 10}) {
+        chooseMM8HorseshoeSkillPoints(points);
+        EXPECT_TRUE(monsterLootPopupOpen());
+        EXPECT_EQ(pParty->pCharacters[0].uSkillPoints, INT_MAX);
+        EXPECT_EQ(pParty->pPickedItem.itemId, kHorseshoe);
+    }
+    pParty->pCharacters[0].uSkillPoints = INT_MAX - 2;
+    game.pressGuiButton("Horseshoe_Points2");
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(pParty->pCharacters[0].uSkillPoints, INT_MAX);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+}
+
+GAME_TEST(MM8Horseshoe, DISABLED_CaptureChoice) {
+    horseshoe_test::Setting choice(nullptr);
+    const char *path = std::getenv("ENROTH_MM8_HORSESHOE_CAPTURE_PATH");
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createHero(game, CLASS_MM8_KNIGHT);
+    fillFiveSlots(game);
+    packFixture(kHorseshoe);
+    liftFromInventory(game, kHorseshoe);
+    useOnPortrait(game, 4);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    const auto frame = drawOffscreenGameFrame(game, true);
+    ASSERT_EQ(frame.size(), Sizei(640, 480));
+    writeOffscreenCapture(path, frame);
+    game.pressGuiButton("Horseshoe_Cancel");
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, kHorseshoe);
 }

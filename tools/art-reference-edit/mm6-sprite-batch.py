@@ -33,6 +33,7 @@ STEPS = 4
 BACKGROUND = (120, 120, 120)
 MAX_AREA = 1_050_000  # FLUX.2 Klein 4B in Q4 stays near 5.5 GB of MLX memory at this size on the M2.
 MIN_AREA = 262_144  # Below about 512x512 the model loses structure, so small sprites render larger and scale down.
+MAX_ASPECT = 7.5  # FLUX.2 Klein refuses canvases beyond 8:1, so thin beams and bars get padded.
 MARGIN = 2  # Native pixels kept around the visible bounding box.
 DESCRIPTION_LIMIT = 1400
 WRAP = 0.25  # Fraction of a texture tile added on each side from the opposite edge before rendering.
@@ -121,7 +122,8 @@ def fit_area(w, h):
 
 
 def canvas_for(rw, rh):
-    canvas = (math.ceil(rw / 16) * 16, math.ceil(rh / 16) * 16)
+    pw, ph = max(rw, math.ceil(rh / MAX_ASPECT)), max(rh, math.ceil(rw / MAX_ASPECT))
+    canvas = (math.ceil(pw / 16) * 16, math.ceil(ph / 16) * 16)
     return list(canvas), [(canvas[0] - rw) // 2, (canvas[1] - rh) // 2]
 
 

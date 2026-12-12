@@ -9,9 +9,10 @@ MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary sa
 opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling
 work but does not contain all of these MM8 owners. Do not restart from an old renderer or artwork experiment.
 
-The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
-a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
-work retain their separate scopes. The continuing MM8 status owns the restart boundary.
+The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
+persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
+each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
+separate. Installed app replacement and owner-save changes are outside this task.
 
 Before editing runtime code, reconcile relevant shared/tooling changes against this branch and select exact
 acceptance predicates from the [validation plan](mm8-validation-plan.md). The accepted first round covers actual
@@ -35,7 +36,7 @@ ore comparison uses the selected character's bag or the held cursor. The duplica
 in that selected bag. Complete Fortune source families, natural acquisition, installed acceptance and full campaign
 remain separate from these ten contracts. Later ten-item rounds use the same source/evidence separation.
 
-## Restart boundary
+## Carryover boundary
 
 The next integrated candidate at `373f41b72` builds, but round 2 is unaccepted. The existing guarded receipt fails
 at the stale-enchantment control: its fixture expects an identified replacement item and receives an unidentified
@@ -49,10 +50,16 @@ runtime checks. `codex/mm8-minotaur-round3` contains incomplete uncommitted adop
 Preserve those changes and their untracked files. Do not discard or merge them merely to reduce checkout count.
 Locate each with `git worktree list` and inspect its own status before resuming.
 
-The SSD wrapper identity/free-space check passes during this documentation review. The configured MM8 build and
-toolchain links resolve to the mounted development image. No new gameplay checks, rebuild or installation runs
-in this documentation pass. The first restart work is failure investigation on the continuing candidate, followed
-by its affected guarded and transaction checks before further integration.
+The configured MM8 build and toolchain links resolve to the mounted development image. Carryover repairs are
+kept outside the new 100-outcome count. Their focused controls join the first affected ten-outcome boundary.
+
+## New 100-outcome task
+
+The new task starts at source `a913ba9e7`, with zero new outcomes accepted. The first ten target REWARD-01 through
+REWARD-10: native artifact collection policy, distinct durable ledgers and a separate durable item stash with
+ordinary deposit/withdraw and combined fresh-process continuation. Source authoring alone does not close a row.
+Subsequent rounds select remaining campaign, class, service and mod outcomes from the fixed checklist.
+All ten rounds and the final full regression checkpoint remain required.
 
 ## Local 0.2 release wrap
 

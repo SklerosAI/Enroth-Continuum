@@ -6,8 +6,10 @@ Dependency-ordered planning for remaining MM8 evidence, implementation gaps and 
 
 This plan retains the 2026-12-04 source/test/evidence audit at `5c5464017` and its later accepted milestones.
 The 2026-12-07 online research revision adds the [shared remaining-work plan](remaining-work-plan.md).
-**MM8_DEVELOPMENT = AWAITING_RESTART.** The current request is documentation cleanup and SSD readiness.
-Existing development work is preserved without further implementation or test execution.
+**MM8_DEVELOPMENT = ACTIVE.** The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
+persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
+each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
+separate. Installed app replacement and owner-save changes are outside this task.
 The [status page](mm8-status.md) owns progress accounting and
 the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
 Use this page for the next execution order rather than replaying the older implementation milestones.

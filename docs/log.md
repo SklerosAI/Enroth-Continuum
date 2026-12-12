@@ -542,3 +542,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   vendor refresh and isolated Atlas controls, with focused regression, fresh-process and hidden UI evidence.
 - 2026-12-12: Completed follow-up Codex checkout documentation cleanup, removed remaining obsolete SSD limits and
   recorded the unaccepted MM8 candidate and retained lanes for a later owner-directed restart.
+- 2026-12-12: Owner resumes MM8 for 100 additional completed outcomes in ten-outcome rounds, minimum affected
+  checks at each round boundary and full regression only after the hundredth outcome. Carryover is counted separately.

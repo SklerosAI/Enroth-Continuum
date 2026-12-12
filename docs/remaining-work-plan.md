@@ -4,9 +4,10 @@ The research-informed order, acceptance boundaries and feedback loop for remaini
 
 ## Authorization and baseline
 
-**MM8_DEVELOPMENT = AWAITING_RESTART.** The current owner request covers documentation cleanup and SSD
-readiness only. MM8 implementation awaits a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
-work retain their separate scopes. The continuing MM8 status owns the restart boundary.
+**MM8_DEVELOPMENT = ACTIVE.** The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
+persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
+each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
+separate. Installed app replacement and owner-save changes are outside this task.
 
 The installed MM8 helper retains `821b393ee`. MM6/MM7 have a later grouped-test replacement at `7863bd8f1`.
 Their current status and installed acceptance live on their continuing title branches. The published `ECv0.2.0`

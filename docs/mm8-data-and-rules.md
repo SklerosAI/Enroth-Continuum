@@ -978,6 +978,24 @@ attack row's damage type. The actual attack-two AI acceptance fixture retains pa
 supplies only selection, placement and target prerequisites. It does not establish naturally encountered combat
 or every monster projectile family.
 
+MM8 incoming missiles apply independent native halves for personal Shield, functional Shielding and Storm
+enchantments, and each functional hand shield with Grandmaster Shield. The original `0x438B7E..0x438BEF` path
+has no party-wide Shield test or MM7 artifact-ID cases. The corrected MM8 consumer leaves those sibling rules
+unchanged. Its actual-arrow fixtures supply legal skill, equipment and personal-buff prerequisites.
+
+Two independent default-on data options apply only to recognized original MM8 files with exact hash and
+structural guards. `gameplay.fix_mm8_juggernaut_radius` changes the three audited monster-description radii from
+175 to 166. The original indoor doorway fixture uses that actual geometry. Actor preparation already reloads its
+radius from the selected description table, including restored actors. Stored raw radius and current runtime
+radius are separate witnesses when the option changes. This adds no new saved-state owner.
+
+`gameplay.fix_mm8_trash_perception` changes the audited trash-heap skill selectors to Perception and unifies their
+failure message reference. Event 282 still grants its one native random reward and changes to repeat event 284.
+The skill check determines disease and failure feedback, not reward eligibility. Repeat rummaging adds no reward.
+The bounded actual route covers that heap and its feedback branches. Other audited operands have exact data
+controls, without a claim of every authored map route. Unknown, modified and already-patched files remain as
+supplied. The flags are captured when resources open. No original script or message text is redistributed.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

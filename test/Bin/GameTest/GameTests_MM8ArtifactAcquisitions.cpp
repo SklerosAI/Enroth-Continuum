@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cmath>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -13,6 +14,9 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "GUI/MM8HudLayout.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/PriceCalculator.h"
@@ -144,6 +148,41 @@ void loseAndProveUnavailable(EngineController &game, const Item &expected) {
     });
 }
 
+Pointi pointAtArtifactPixel(EngineController &game, int sprite) {
+    // A native item's descriptor center need not intersect its opaque art. Use the actual submitted billboard,
+    // matching Vis::IsPointInsideD3DBillboard's texture coordinates, then let the normal picker validate the pixel.
+    const Pid target = Pid::sprite(sprite);
+    for (unsigned i = 0; i < render->uNumBillboardsToDraw; ++i) {
+        const auto *billboard = render->pSortedBillboardRenderListD3D[i];
+        if (!billboard || billboard->sParentBillboardID < 0 ||
+            pBillboardRenderList[billboard->sParentBillboardID].object_pid != target)
+            continue;
+        const auto rgba = billboard->texture->rgba();
+        const auto origin = billboard->pQuads[0].pos;
+        const float width = billboard->pQuads[3].pos.x - origin.x;
+        const float height = billboard->pQuads[1].pos.y - origin.y;
+        for (int y = 0; y < rgba.height(); ++y) {
+            for (int x = 0; x < rgba.width(); ++x) {
+                if (rgba[y][x] == Color())
+                    continue;
+                const Pointi point(std::lround(origin.x + width * (x + 0.5f) / rgba.width()),
+                                   std::lround(origin.y + height * (y + 0.5f) / rgba.height()));
+                if (!mm8HudViewport.contains(point))
+                    continue;
+                const auto picked = engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(),
+                    point.x, point.y, &vis_anything_filter, &vis_face_filter);
+                if (picked.pid != target || picked.depth >= engine->config->gameplay.MouseInteractionDepth.value())
+                    continue;
+                game.moveMouse(point);
+                game.tick();
+                ASSERT_EQ(engine->PickMouseForTargeting().pid, target);
+                return point;
+            }
+        }
+    }
+    throw Exception("Native artifact billboard has no visible, in-range opaque pickup pixel");
+}
+
 void openDaggerWoundChest(EngineController &game) {
     // The authored face opens native chest0; only its later supplied content is a test fixture.
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
@@ -178,32 +217,52 @@ GAME_TEST(MM8ArtifactAcquisitions, GroundInputRecordsPackAndFullPackCursorFallba
         const auto collection = pParty->mm8ArtifactCollection;
         const auto generated = pParty->mm8GeneratedArtifacts;
         const auto gold = pParty->GetGold();
-        // Declared placement of the genuinely generated item, matching the nearby native ground-gold input controls.
-        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0, -30);
+        // Declared ground/camera fixture. The artifact's native128px art is larger than its64-unit descriptor;
+        // the gold control's120-unit placement plus descriptor-center cross probes did not hit its opaque pixels.
+        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0, -15);
+        const bool wasPaused = gameTimer->isPaused();
+        gameTimer->setPaused(true); // Keep the native ground item stable while queued mouse events are processed.
+        MM_AT_SCOPE_EXIT(gameTimer->setPaused(wasPaused));
         SpriteObject object;
         object.containing_item = artifact;
         object.spriteId = pItemTable->items[artifact.itemId].spriteId;
         object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);
-        object.vPosition = pParty->pos + Vec3f(120, 0, 24);
+        object.vPosition = pParty->pos + Vec3f(384, 0, 24);
+        bool onWater = false;
+        int groundFace = 0;
+        object.vPosition.z = ODM_GetFloorLevel(object.vPosition, &onWater, &groundFace) + 1;
+        ASSERT_FALSE(onWater);
         const int sprite = object.Create(0, 0, 0, 0);
         ASSERT_GE(sprite, 0);
         game.tick();
         ASSERT_NE(pSpriteObjects[sprite].uObjectDescID, 0);
         ASSERT_EQ(pParty->mm8ArtifactCollection, collection); // World placement and display have not collected it.
-        game.pointMouseAtSprite(sprite);
-        EXPECT_EQ(engine->PickMouseForTargeting().pid, Pid::sprite(sprite));
-        game.pressAndReleaseButton(BUTTON_LEFT);
+        ASSERT_TRUE(pSpriteObjects[sprite].HasSprite());
+        ASSERT_FALSE(pSpriteObjects[sprite].IsUnpickable());
+        const Pointi pickup = pointAtArtifactPixel(game, sprite);
+        gameTimer->setPaused(wasPaused); // The actual viewport click uses the original live clock policy.
+        game.pressAndReleaseButton(BUTTON_LEFT, pickup);
         game.tick();
         ASSERT_NO_FATAL_FAILURE(expectPhysicalAcquisition(artifact, collection));
         EXPECT_EQ(pSpriteObjects[sprite].uObjectDescID, 0);
         EXPECT_EQ(pParty->pPickedItem.itemId, full ? artifact.itemId : ITEM_NULL);
         EXPECT_EQ(pParty->GetGold(), gold);
         EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
-        game.pressAndReleaseButton(BUTTON_LEFT); // The consumed source cannot yield a second physical item.
-        game.tick();
-        EXPECT_EQ(ore_test::countItem(*pParty, artifact.itemId), 1);
-        EXPECT_EQ(pParty->GetGold(), gold);
+        if (!full) {
+            game.pressAndReleaseButton(BUTTON_LEFT); // Empty-cursor retry cannot duplicate the consumed source.
+            game.tick();
+            EXPECT_EQ(ore_test::countItem(*pParty, artifact.itemId), 1);
+            EXPECT_EQ(pParty->GetGold(), gold);
+        }
         ASSERT_NO_FATAL_FAILURE(loseAndProveUnavailable(game, artifact));
+        if (full) {
+            // Clicking empty world while holding an item can legitimately drop it. Retry only after the explicit
+            // loss fixture has cleared the cursor, so this assertion tests source exhaustion, not drop semantics.
+            game.pressAndReleaseButton(BUTTON_LEFT, pickup);
+            game.tick();
+            EXPECT_EQ(ore_test::countItem(*pParty, artifact.itemId), 0);
+            EXPECT_EQ(pParty->GetGold(), gold);
+        }
     }
 }
 

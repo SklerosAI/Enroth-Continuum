@@ -494,8 +494,27 @@ Only optional skill choices are added. No learned mastery, spell, book or promot
 Saves retain exact form/version identities through the existing class-state owner. A disabled or missing required
 provider refuses the selected enhanced save before publication, including when an older native-only backup is valid.
 
-This is a source foundation with authored controls awaiting combined round acceptance. Existing/native-recruit
-adoption, native quest promotion bindings, complete equipment acceptance and installed delivery remain open.
+The selected provider freezes the native-family default path at startup. `ENROTH_MM8_MINOTAUR_DEFAULT_PATH`
+accepts exactly `light` or `dark` and defaults to Light. Native base/Lord bodies without a registered identity adopt
+that path during new-roster construction, existing-save staging and admission of additional configured bodies.
+The pass includes inactive retained bodies. Existing built-in choices keep their saved path, and unrelated authored
+forms remain independent. Complete fallible preflight precedes form-identity publication. Current stats, items,
+learned state, membership and instance identities remain unchanged. Incompatible stored magic or equipped items
+refuse rather than being removed or weakened. The original save remains unchanged until an ordinary save succeeds.
+
+Face-linked Minotaur creation uses the frozen default. The two explicit registered creation choices select Light
+or Dark independently of that default. Native Minotaur quest input uses the existing sealed complete-transaction
+adapter, with each base form mapped to its matching Lord. Built-ins have explicit honorary roles in the other
+sealed promotion families. Authored participant policies cannot override those reserved identities. Other authored
+classes still need their own explicit quest participation policies.
+
+The built-in class forbids helmets, boots and shields independently of body appearance. Plate and Chain still use
+ordinary learned-skill and mastery requirements. Save and restore preflight checks equipped owners across all
+retained bodies, including inactive/additional characters, before durable publication or world replacement.
+
+These source contracts have authored controls awaiting central acceptance. Native quest prerequisites, body/item
+setup and invalid-equipment witnesses in those controls are declared fixtures. Complete natural acquisition,
+original-save compatibility, appearance/item combinations and installed delivery retain their separate gates.
 
 ## Existing mods required for MM8
 

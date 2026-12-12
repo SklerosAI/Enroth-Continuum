@@ -1,8 +1,16 @@
 #include <algorithm>
+#include <array>
 #include <optional>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8EnhancedMinotaurTestHelpers.h"
+#include "MM8MinotaurPromotionTestHelpers.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
+#include "Engine/MM8/MM8RosterRules.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/SpellFxRenderer.h"
+#include "Io/KeyboardActionMapping.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Utility/Exception.h"
 
@@ -45,4 +53,120 @@ GAME_TEST(MM8EnhancedMinotaur, StartupOptionFeedsOrdinaryCreationWithoutReplacin
         enhanced_minotaur_test::finish(game);
         EXPECT_FALSE(pParty->pCharacters[0].mm8ClassForm);
     }
+}
+
+GAME_TEST(MM8EnhancedMinotaur, ClassEquipmentLimitsHoldOnANonMinotaurBodyWhilePlateAndChainUseOrdinarySkills) {
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    enhanced_minotaur_test::begin(game, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
+    for (int i = 0; i < 30 && (pParty->pCharacters[0].uCurrentFace == 20 || pParty->pCharacters[0].uCurrentFace == 21); ++i) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_NE(pParty->pCharacters[0].uCurrentFace, 20);
+    ASSERT_NE(pParty->pCharacters[0].uCurrentFace, 21);
+    ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]),
+        mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false));
+    enhanced_minotaur_test::finish(game);
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    const auto findItem = [](ItemType type, Skill skill = SKILL_INVALID) {
+        for (ItemId id : pItemTable->items.indices()) {
+            const auto &item = pItemTable->items[id];
+            if (std::to_underlying(id) >= 1 && std::to_underlying(id) <= 802 && item.type == type && (skill == SKILL_INVALID || item.skill == skill))
+                return id;
+        }
+        return ITEM_NULL;
+    };
+    Character &hero = pParty->pCharacters[0];
+    for (ItemType type : {ITEM_TYPE_HELMET, ITEM_TYPE_BOOTS, ITEM_TYPE_SHIELD}) {
+        SCOPED_TRACE(std::to_underlying(type));
+        ASSERT_TRUE(mm8::canWearByAppearance(hero.uCurrentFace, type)); // The body itself would permit this slot.
+        const ItemId id = findItem(type);
+        ASSERT_NE(id, ITEM_NULL);
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+        pParty->setHoldingItem(item); // Declared item fixture, not natural acquisition.
+        const auto held = captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(id));
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(550, 200));
+        game.tick();
+        EXPECT_EQ(captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(id)), held);
+        EXPECT_FALSE(hero.CanEquip_RaceAndAlignmentCheck(id));
+        pParty->takeHoldingItem();
+    }
+    for (Skill skill : {SKILL_PLATE, SKILL_CHAIN}) {
+        const ItemId id = findItem(ITEM_TYPE_ARMOUR, skill);
+        ASSERT_NE(id, ITEM_NULL);
+        hero.setSkillValue(skill, CombinedSkillValue::novice()); // Learned-skill fixture, ordinary equip input follows.
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+        pParty->setHoldingItem(item);
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(550, 200));
+        game.tick();
+        ASSERT_TRUE(hero.inventory.entry(ITEM_SLOT_ARMOUR));
+        EXPECT_EQ(hero.inventory.entry(ITEM_SLOT_ARMOUR)->itemId, id);
+        if (pParty->pPickedItem.itemId != ITEM_NULL) {
+            const Item old = pParty->takeHoldingItem();
+            ASSERT_TRUE(hero.inventory.tryAdd(old));
+        }
+    }
+}
+
+GAME_TEST(MM8EnhancedMinotaur, ActualNativeMinotaurQuestPromotesMixedLightAndDarkBodiesToTheirMatchingLords) {
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    enhanced_minotaur_test::begin(game, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
+    enhanced_minotaur_test::finish(game);
+    ASSERT_NE(engine->_mm8SessionResources->promotionQuestBindings(), nullptr);
+    constexpr std::array<size_t, 5> order = {0, 7, 12, 28, 49};
+    const std::array<mm8::ClassFormIdentity, 5> identities = {
+        mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false),
+        mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK, false),
+        mm8::ClassFormIdentity{4, std::nullopt},
+        mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, true),
+        mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK, false)};
+    game.runGameRoutine([&] {
+        for (size_t i = 0; i < order.size(); ++i) {
+            Character &body = pParty->pCharacters.rosterAt(order[i]);
+            body.classType = *mm8::engineClass(identities[i].nativeShadow);
+            body.mm8ClassForm = identities[i].form;
+            body.inventory.clear();
+            body.health = 17 + i;
+            body.mana = 3 + i;
+            body.uSkillPoints = 20 + i;
+            body.experience = 1000 + i;
+            body._achievedAwardsBits.reset(minotaur_test::promotedAward);
+            body._achievedAwardsBits.reset(minotaur_test::minotaurHonoraryAward);
+        }
+        pParty->pCharacters.setActiveRosterIds(order);
+        pParty->setActiveCharacterIndex(0);
+        pParty->_questBits.reset(minotaur_test::completedQuest);
+        for (size_t slot = 0; slot < order.size(); ++slot)
+            GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+        minotaur_test::giveItem(order[0]);
+        minotaur_test::giveItem(order[0], minotaur_test::secondQuestItem);
+    }); // Class/quest/item prerequisites are declared fixtures, not natural campaign acquisition.
+    minotaur_test::openInitial(game);
+    const auto before = minotaur_test::subjects();
+    const auto gold = pParty->GetGold();
+    const auto time = pParty->GetPlayingTime();
+    minotaur_test::choose(game, minotaur_test::initialEvent);
+    for (size_t i = 0; i < order.size(); ++i) {
+        const bool promote = i == 0 || i == 1 || i == 4;
+        const auto expected = promote ? mm8::enhancedMinotaurClass(i == 0 ? mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT :
+            mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK, true) : identities[i];
+        minotaur_test::expectSubject(order[i], before[order[i]], expected, promote ? 35000 : 25000, promote, !promote);
+    }
+    EXPECT_EQ(minotaur_test::countItems(), 0);
+    EXPECT_EQ(minotaur_test::countItems(minotaur_test::secondQuestItem), 0);
+    EXPECT_TRUE(pParty->_questBits[minotaur_test::completedQuest]);
+    EXPECT_FALSE(pParty->_questBits[minotaur_test::activeQuest]);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(pParty->GetPlayingTime(), time);
+    EXPECT_EQ(pNPCStats->pNPCData[minotaur_test::npcId].dialogue_1_evt_id, minotaur_test::followupEvent);
 }

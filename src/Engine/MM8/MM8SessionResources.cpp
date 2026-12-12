@@ -9,6 +9,7 @@
 
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "Engine/MM8/MM8AppearanceCatalog.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8PromotionBindings.h"
@@ -126,12 +127,23 @@ struct MM8SessionResourceBundle::State {
         promotionQuestBindings(copyMM8PromotionQuestBindings(inputs, classForms.get())),
         fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
-                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get(), appearances.get()} {}
+                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get(), appearances.get(), inputs.enhancedMinotaurDefaultPath} {}
 };
 
 MM8SessionResourceBundle::MM8SessionResourceBundle(GameTitle title, const MM8SessionResourceInputs &inputs) {
     if (title != GameTitle::MM8)
         throw Exception("MM8 session resources require the explicit MM8 title");
+    if (inputs.enhancedMinotaurDefaultPath) {
+        if (!inputs.classForms)
+            throw Exception("Enhanced MM8 Minotaur resource selection needs its class provider");
+        (void)mm8::enhancedMinotaurClass(*inputs.enhancedMinotaurDefaultPath, false);
+        for (const auto path : {mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK}) {
+            for (bool promoted : {false, true}) {
+                const auto identity = mm8::enhancedMinotaurClass(path, promoted);
+                (void)inputs.classForms->resolve(identity.nativeShadow, identity.form);
+            }
+        }
+    }
     _state = std::make_unique<State>(inputs);
     _generation = nextMM8ResourceGeneration();
 }

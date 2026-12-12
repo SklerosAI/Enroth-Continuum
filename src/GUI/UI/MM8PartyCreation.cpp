@@ -21,6 +21,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8CreationItems.h"
 #include "Engine/MM8/MM8Executable.h"
@@ -510,8 +511,14 @@ bool GUIWindow_MM8PartyCreation::resourcesCurrent() const {
         engine->_mm8SessionResources && engine->_mm8SessionResources->generation() == _resources;
 }
 
+static mm8::ClassFormIdentity linkedMM8CreationClass(int face) {
+    const int native = mm8::portraitRules().nativeClasses.at(face);
+    const auto path = engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
+    return native == 8 && path ? mm8::enhancedMinotaurClass(*path, false) : mm8::ClassFormIdentity{native, std::nullopt};
+}
+
 mm8::ClassFormIdentity GUIWindow_MM8PartyCreation::selectedClass(int face) const {
-    return _classIndex < 0 ? mm8::ClassFormIdentity{mm8::portraitRules().nativeClasses.at(face), std::nullopt} : _classes.at(_classIndex);
+    return _classIndex < 0 ? linkedMM8CreationClass(face) : _classes.at(_classIndex);
 }
 
 void GUIWindow_MM8PartyCreation::changeClass(int direction) {
@@ -523,7 +530,7 @@ void GUIWindow_MM8PartyCreation::changeClass(int direction) {
     auto staged = std::make_unique<Character>(hero);
     try {
         mm8::resetCharacterCreation(*staged, next < 0 ?
-            mm8::ClassFormIdentity{mm8::portraitRules().nativeClasses.at(hero.uCurrentFace), std::nullopt} : _classes.at(next));
+            linkedMM8CreationClass(hero.uCurrentFace) : _classes.at(next));
         validateCreationAppearance(*staged);
     } catch (const Exception &) {
         _showIncompatible = true;

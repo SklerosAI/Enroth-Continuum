@@ -15,6 +15,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -128,6 +129,7 @@ MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &so
         fork.characters.push_back({binding.instanceId, binding.definitionId, binding.definitionVersion, false});
     }
     auto expanded = source.party.pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+    mm8::adoptEnhancedMinotaurRoster(&expanded, resources);
     validateMM8ExtendedRosterBindings(extra, expanded.mm8Bindings());
     Blob extraBytes;
     encodeMM8ExtendedRoster(extra, GameTitle::MM8, &extraBytes); // Actual16MiB/reference/preview capacity, not an estimate.

@@ -7,6 +7,8 @@
 
 namespace mm8 {
 
+struct PromotionQuestBindingDefinition;
+
 enum class EnhancedMinotaurPath { MINOTAUR_PATH_LIGHT, MINOTAUR_PATH_DARK };
 
 /** Exact versioned built-in identities. Native shadows stay8/9; native/default class identities remain distinct. */
@@ -21,5 +23,9 @@ bool isEnhancedMinotaurFormId(std::string_view id) noexcept;
  * Does not adopt native recruits/existing characters or intercept their authored promotion transactions.
  */
 std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeContext &native);
+
+/** Exact compiled quest sites. Matching base forms promote only in their native family, otherwise retain honorary roles. */
+std::vector<PromotionQuestBindingDefinition> enhancedMinotaurPromotionBindings(
+    std::span<const PromotionQuestBindingDefinition> authored = {});
 
 } // namespace mm8

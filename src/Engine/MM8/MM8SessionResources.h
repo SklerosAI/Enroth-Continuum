@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 #include "Engine/GameTitle.h"
@@ -29,6 +30,7 @@ struct CustomRecruitRules;
 class CustomRecruitCatalog;
 class ClassFormCatalog;
 class AppearanceCatalog;
+enum class EnhancedMinotaurPath;
 }
 
 /** Matching selected MM8 resources, supplied after table initialization and before any session mutations. */
@@ -53,6 +55,7 @@ struct MM8SessionResourceInputs {
     std::span<const mm8::PromotionQuestBindingDefinition> promotionQuestBindings = {}; // Explicit copied opt-in, never inferred from NPC edits.
     const EvtProgram *promotionQuestProgram = nullptr; // Selected global program; required exactly when bindings are nonempty.
     const mm8::AppearanceCatalog *appearances = nullptr; // Immutable copied appearance/model definitions and pixels.
+    std::optional<mm8::EnhancedMinotaurPath> enhancedMinotaurDefaultPath; // Frozen opt-in/default for native-family adoption.
 };
 
 /**

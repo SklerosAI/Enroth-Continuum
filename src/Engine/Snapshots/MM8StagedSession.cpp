@@ -14,6 +14,7 @@
 #include "Engine/Party.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
@@ -198,6 +199,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
             character.mm8PreviousAppearance = row.previous.selection;
         }
     }
+    mm8::adoptEnhancedMinotaurs(&staged->projection->party(), resources);
     const MM8ForkContext forkContext(GameTitle::MM8, staged->projection->party().pCharacters.mm8Bindings());
     auto fork = makeMM8NeutralForkState(forkContext);
     if (features.requiresFork)

@@ -6,6 +6,9 @@
 #include "MM8EnhancedMinotaurTestHelpers.h"
 
 #include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -37,21 +40,33 @@ void expectRetainedHero(const Party &actual, const Party &expected) {
 }
 } // namespace
 
+GAME_TEST(MM8EnhancedMinotaurProfile, DISABLED_WriteNativeBaseline) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    enhanced_minotaur_test::begin(game, std::nullopt);
+    enhanced_minotaur_test::finish(game);
+    EXPECT_FALSE(pParty->pCharacters[0].mm8ClassForm);
+    saveClassProfile(game, true);
+    const auto native = saved("save000.mm8");
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(native->originalPacket()).requiresClassForms);
+}
+
 GAME_TEST(MM8EnhancedMinotaurProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8));
-    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
-    // Native backup proves that disabled loading must refuse the enhanced primary rather than fall back.
-    enhanced_minotaur_test::begin(game, std::nullopt);
-    enhanced_minotaur_test::finish(game);
-    saveClassProfile(game, true);
+    ASSERT_TRUE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
     const auto native = Blob::copy(ufs->read("saves/save000.mm8"));
-    const auto nativeSession = saved("save000.mm8");
-    EXPECT_FALSE(readMM8SessionOwnerFeatures(nativeSession->originalPacket()).requiresClassForms);
-    enhanced_minotaur_test::begin(game, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
-    enhanced_minotaur_test::finish(game);
-    const auto wanted = mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false);
-    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), wanted);
+    const auto expected = saved("save000.mm8"); // Detached native-source adoption already validates every retained body.
+    loadClassProfile(game, "save000.mm8"); // Actual existing/native save continuation, not a class setter fixture.
+    const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::enhancedMinotaurClass(path, false));
+    expectRetainedHero(*pParty, expected->party());
+    for (const auto &character : pParty->pCharacters.roster()) {
+        const auto nativeClass = mm8::nativeClass(character.classType);
+        if (nativeClass && (*nativeClass == 8 || *nativeClass == 9))
+            EXPECT_EQ(mm8::characterClassIdentity(character), mm8::enhancedMinotaurClass(path, *nativeClass == 9));
+    }
     saveClassProfile(game, false);
     const auto primary = saved("save000.mm8");
     EXPECT_TRUE(readMM8SessionOwnerFeatures(primary->originalPacket()).requiresClassForms);
@@ -68,6 +83,24 @@ GAME_TEST(MM8EnhancedMinotaurProfile, DISABLED_ContinueProfile) {
     loadClassProfile(game, "save000.mm8");
     expectRetainedHero(*pParty, expected->party());
     EXPECT_GT(pParty->pCharacters[0].GetMaxMana(), 0);
+    ItemId helmet = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (std::to_underlying(id) >= 1 && std::to_underlying(id) <= 802 && pItemTable->items[id].type == ITEM_TYPE_HELMET) {
+            helmet = id;
+            break;
+        }
+    ASSERT_NE(helmet, ITEM_NULL);
+    Character &hero = pParty->pCharacters[0];
+    const CharacterInventory inventory = hero.inventory;
+    Item forbidden;
+    mm8::setItemIdIntoNull(&forbidden, helmet, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_FALSE(hero.inventory.entry(ITEM_SLOT_HELMET));
+    hero.inventory.equip(ITEM_SLOT_HELMET, forbidden); // Bypass only creates an explicit invalid retained-gear fixture.
+    EXPECT_FALSE(mm8::saveSession("quicksave0.mm8", "Incompatible equipped fixture", mm8::SessionSaveBoundary::QuickInput));
+    EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+    hero.inventory = inventory;
     game.pressAndReleaseKey(PlatformKey::KEY_UP);
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_F5);

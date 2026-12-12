@@ -23,6 +23,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
@@ -920,6 +921,7 @@ void Party::Reset() {
         beginMM8NewSessionBacking(*this);
         if (additional)
             pCharacters = std::move(*additional);
+        mm8::adoptEnhancedMinotaurs(this, engine->_mm8SessionResources->view());
     }
 }
 

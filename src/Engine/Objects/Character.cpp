@@ -19,6 +19,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8ItemUse.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
@@ -598,6 +599,8 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
         if (!mm8::classFormAllowsArtifact(form, std::to_underlying(uItemID)))
             return false;
         const ItemType type = pItemTable->items[uItemID].type;
+        if (!mm8::enhancedMinotaurAllowsItemType(form.identity, type))
+            return false;
         if (!mm8Appearance)
             return mm8::canWearByAppearance(uCurrentFace, type);
         const auto slot = mm8::equipSlot(type);

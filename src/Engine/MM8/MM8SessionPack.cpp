@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "Engine/MM8/MM8ClassFormManifest.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8EnhancedMinotaur.h"
+#include "Engine/MM8/MM8EnhancedMinotaurSettings.h"
 #include "Engine/MM8/MM8PromotionManifest.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -116,7 +118,9 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
         std::span<const ClassFormDefinition>();
     const auto classes = loadClassFormCatalog(files, title, nativeClasses, selectedBuiltins);
     const auto appearances = loadAppearanceCatalog(files, title, appearanceRequirements);
-    const auto bindings = loadPromotionQuestBindings(files, title);
+    auto bindings = loadPromotionQuestBindings(files, title);
+    if (enhancedMinotaur)
+        bindings = enhancedMinotaurPromotionBindings(bindings);
     if (!bindings.empty()) {
         // Validate the entire typed route/graph before resource indexing. The candidate constructs its own catalog
         // again against its own copied forms; this temporary preflight is never borrowed or published.
@@ -125,6 +129,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     }
     MM8SessionResourceInputs inputs = base;
     inputs.classForms = &classes;
+    inputs.enhancedMinotaurDefaultPath = enhancedMinotaur ? std::optional(enhancedMinotaurDefaultPath()) : std::nullopt;
     inputs.appearances = &appearances;
     inputs.promotionQuestBindings = bindings;
     inputs.promotionQuestProgram = bindings.empty() ? nullptr : &globalProgram;

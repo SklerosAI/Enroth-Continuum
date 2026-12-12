@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 #include <string>
 #include <string_view>
@@ -17,7 +18,7 @@ class EvtProgram;
 class LodReader;
 class Timer;
 struct ActiveOverlayList;
-namespace mm8 { class CustomRecruitCatalog; class ClassFormCatalog; class AppearanceCatalog; }
+namespace mm8 { class CustomRecruitCatalog; class ClassFormCatalog; class AppearanceCatalog; enum class EnhancedMinotaurPath; }
 
 /** Explicit matching MM8 providers. No lookup through global resource registries during packet construction. */
 struct MM8SessionResources {
@@ -35,6 +36,7 @@ struct MM8SessionResources {
     const mm8::CustomRecruitCatalog *customRecruits = nullptr; // Copied definitions owned by the resource bundle.
     const mm8::ClassFormCatalog *classForms = nullptr; // Immutable copied class rules owned by the resource bundle.
     const mm8::AppearanceCatalog *appearances = nullptr; // Exact copied appearance/model providers, independently versioned.
+    std::optional<mm8::EnhancedMinotaurPath> enhancedMinotaurDefaultPath; // Immutable selected native-family policy, not a live setting.
 };
 
 /** Derives the explicit native bounty target domain from matching copied map-entity definitions. No globals. */

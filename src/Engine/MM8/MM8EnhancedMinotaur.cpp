@@ -4,6 +4,7 @@
 #include <array>
 #include <string>
 
+#include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Utility/Exception.h"
 
@@ -57,6 +58,7 @@ std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeCo
             form.rules.startingSkills[otherSchool] = 0;
             form.rules.masteryCaps[*nativeSkill(SKILL_MEDITATION)] = promoted ? 4 : cleric.masteryCaps[*nativeSkill(SKILL_MEDITATION)];
             form.rules.masteryCaps[*nativeSkill(SKILL_PLATE)] = 3;
+            form.rules.masteryCaps[*nativeSkill(SKILL_CHAIN)] = std::max(1, form.rules.masteryCaps[*nativeSkill(SKILL_CHAIN)]);
             form.rules.masteryCaps[*nativeSkill(SKILL_ARMSMASTER)] = 3;
             form.rules.masteryCaps[*nativeSkill(SKILL_SHIELD)] = 0;
             form.rules.startingSkills[*nativeSkill(SKILL_SHIELD)] = 0;
@@ -70,6 +72,39 @@ std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeCo
     }
     // Validate creation choices and the complete exact promotion graph before returning a package.
     (void)ClassFormCatalog(GameTitle::MM8, native, result);
+    return result;
+}
+
+std::vector<PromotionQuestBindingDefinition> enhancedMinotaurPromotionBindings(
+    std::span<const PromotionQuestBindingDefinition> authored) {
+    std::vector<PromotionQuestBindingDefinition> result(authored.begin(), authored.end());
+    for (const auto family : {PromotionQuestFamily::KNIGHT, PromotionQuestFamily::CLERIC, PromotionQuestFamily::TROLL,
+         PromotionQuestFamily::MINOTAUR, PromotionQuestFamily::VAMPIRE, PromotionQuestFamily::DRAGON,
+         PromotionQuestFamily::DARK_ELF, PromotionQuestFamily::LICH}) {
+        const auto &profile = promotionQuestFamilyProfile(family);
+        for (const auto &route : {profile.initial, profile.followup}) {
+            for (const auto &site : route.sites) {
+                const PromotionQuestScope scope{GameTitle::MM8, EVT_SOURCE_GLOBAL, route.eventId, site.nativeNpcId,
+                    site.surface, site.surfaceHouseId, site.npcHouseId, site.loadedMapId, site.topicSlot, std::string(site.mapFilename)};
+                auto found = std::ranges::find(result, scope, &PromotionQuestBindingDefinition::scope);
+                if (found == result.end()) {
+                    result.push_back({scope, {}});
+                    found = result.end() - 1;
+                }
+                for (const auto &participant : found->participants)
+                    if (participant.source.form && isEnhancedMinotaurFormId(participant.source.form->id))
+                        throw Exception("Authored MM8 promotion policy cannot replace a reserved built-in Minotaur participant");
+                for (const auto path : {EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, EnhancedMinotaurPath::MINOTAUR_PATH_DARK}) {
+                    for (bool promoted : {false, true}) {
+                        const bool promote = family == PromotionQuestFamily::MINOTAUR && !promoted;
+                        found->participants.push_back({enhancedMinotaurClass(path, promoted), promote ?
+                            PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE : PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY,
+                            promote ? std::optional(enhancedMinotaurClass(path, true)) : std::nullopt});
+                    }
+                }
+            }
+        }
+    }
     return result;
 }
 

@@ -23,6 +23,7 @@
 #include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
@@ -153,6 +154,7 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         requireSessionBoundary(boundary);
         const auto &resources = engine->_mm8SessionResources->view();
         validateMM8AppearanceParty(*pParty, resources);
+        validateEnhancedMinotaurEquipment(*pParty, resources.inventory);
         // Redraw only the departing/current world viewport, never the Save-menu overlay or a stale presented frame.
         // The same explicit image follows both ordinary saves and the recruit-admission checkpoint branch.
         const Blob thumbnail = encodeMM8SaveThumbnail(render->MakeViewportScreenshot(

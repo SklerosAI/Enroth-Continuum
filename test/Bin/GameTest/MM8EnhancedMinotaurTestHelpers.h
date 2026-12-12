@@ -24,11 +24,13 @@ inline void begin(EngineController &game, std::optional<mm8::EnhancedMinotaurPat
         game.tick();
     }
     ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_MINOTAUR);
-    ASSERT_FALSE(pParty->pCharacters[0].mm8ClassForm);
     if (!path)
         return;
     const auto wanted = mm8::enhancedMinotaurClass(*path, false);
     const size_t choices = engine->_mm8SessionResources->view().classForms->playerCreationForms().size() + 1;
+    // Select an explicit registered choice even when the face-linked default already has the requested path.
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.tick();
     for (size_t i = 0; i < choices && mm8::characterClassIdentity(pParty->pCharacters[0]) != wanted; ++i) {
         game.pressGuiButton("PartyCreation_ClassNext");
         game.tick();

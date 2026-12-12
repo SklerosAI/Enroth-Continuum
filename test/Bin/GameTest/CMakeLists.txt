@@ -17,6 +17,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_2500.cpp
         GameTests_CreationStatBonuses.cpp
         GameTests_MM8.cpp
+        GameTests_MM8PrivateCosmetics.cpp
+        GameTests_MM8PrivateCosmeticsProfile.cpp
         GameTests_MM8FortunesTurn.cpp
         GameTests_MM8Arcomage.cpp
         GameTests_MM8FortuneChests.cpp

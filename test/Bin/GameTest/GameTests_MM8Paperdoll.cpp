@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8PrivateModsTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 
@@ -95,6 +96,7 @@
 #include "Library/LodFormats/LodImage.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Format.h"
 
 #include "OffscreenCaptureForTest.h"
@@ -2860,4 +2862,27 @@ GAME_TEST(MM8AppearanceProfile, DISABLED_CaptureLoadedProfile) {
     writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+GAME_TEST(MM8AppearanceRendering, RequiredPortraitProviderWinsOverOptionalArtAndStillRefusesMissingModels) {
+    RegisteredPaperdollFixture fixture(game);
+    auto &hero = pParty->pCharacters[4];
+    private_mm8_test::Files optional;
+    optional.write(*pParty, pParty->pCharacters.rosterIdAt(4), "normal", private_mm8_test::hurtColor);
+    fixture.select();
+    auto *required = registeredMM8Portrait(hero, 0);
+    ASSERT_NE(required, nullptr);
+    EXPECT_NE(required->rgba()[40][29], private_mm8_test::hurtColor);
+    EXPECT_EQ(optionalMM8Portrait(hero), nullptr); // Required provider owns all frames, even with valid optional art.
+    hero.mm8Appearance->model.version++;
+    EXPECT_THROW(optionalMM8Portrait(hero), Exception);
+    optional.setEnabled(false);
+    EXPECT_THROW(optionalMM8Portrait(hero), Exception); // Disabling cosmetics never bypasses required admission.
+    hero.mm8Appearance = RegisteredPaperdollFixture::choice();
+    {
+        auto previous = std::move(engine->_mm8SessionResources);
+        MM_AT_SCOPE_EXIT(engine->_mm8SessionResources = std::move(previous));
+        EXPECT_THROW(optionalMM8Portrait(hero), Exception);
+    }
+    EXPECT_EQ(optionalMM8Portrait(hero), nullptr);
 }

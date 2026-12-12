@@ -7,6 +7,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/MM8HudLayout.h"
+#include "GUI/UI/ItemGrid.h"
 #include "Io/KeyboardActionMapping.h"
 
 GAME_TEST(MM8PrivateCosmetics, RetainedPortraitsFollowFivePositionsInactiveOwnersAndFaceGuards) {

@@ -1,6 +1,4 @@
 #pragma once
-#include "Engine/MM8/MM8SessionResources.h"
-#include "Engine/Snapshots/MM8SaveEnvelope.h"
 
 #include <array>
 #include <memory>
@@ -9,11 +7,13 @@
 #include "MM8ProfileTestHelpers.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8PartyBuffs.h"
 #include "Engine/Snapshots/MM8PartyRecord.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Spells/Spells.h"
 #include "GUI/UI/UIGame.h"
 

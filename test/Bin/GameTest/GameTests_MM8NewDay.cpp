@@ -29,12 +29,18 @@ static void expect(int days, int food, bool used) {
     EXPECT_FALSE(inactive.conditions.has(CONDITION_WEAK));
 }
 
-static void create(EngineController &game, bool monthEnd) {
-    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
-    engine->config->debug.NoActors.setValue(true);
-    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+static void quiesceLoadedActors() {
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     for (auto &actor : pActors)
-        actor.aiState = Removed; // Declared encounter-free rest transaction, not a natural journey claim.
+        actor.aiState = Removed; // Declared encounter isolation after complete native actor loading.
+}
+
+static void create(EngineController &game, bool monthEnd) {
+    engine->config->debug.NoActors.setValue(false); // Preserve full original actors from the first creation map onward.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    ASSERT_NO_FATAL_FAILURE(quiesceLoadedActors());
     pack_test::setOrder(order, 4);
     for (auto &body : pParty->pCharacters) {
         body.conditions.resetAll();
@@ -108,24 +114,28 @@ GAME_TEST(MM8NewDay, MonthStartAndOrdinaryDawnCancellationApplyOneOccupiedDayTra
 GAME_TEST(MM8NewDayProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_NO_FATAL_FAILURE(daily_test::create(game, true));
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
 }
 
 GAME_TEST(MM8NewDayProfile, DISABLED_ContinueProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     engine->config->debug.NoDamage.setValue(true);
-    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoActors.setValue(false); // Ordinary load must retain the complete saved actor material.
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(daily_test::quiesceLoadedActors());
     ASSERT_NO_FATAL_FAILURE(daily_test::expect(1, 10, true));
     ASSERT_NO_FATAL_FAILURE(daily_test::dawnAndEscape(game, 2, 9, 1, 0));
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
 }
 
 GAME_TEST(MM8NewDayProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     engine->config->debug.NoDamage.setValue(true);
-    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoActors.setValue(false); // Ordinary load must retain the complete saved actor material.
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(daily_test::quiesceLoadedActors());
     ASSERT_NO_FATAL_FAILURE(daily_test::expect(2, 9, false));
     ASSERT_NO_FATAL_FAILURE(daily_test::waitFiveMinutes(game));
     ASSERT_NO_FATAL_FAILURE(daily_test::expect(2, 9, false));

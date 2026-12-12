@@ -84,9 +84,9 @@ inline std::vector<std::string> pack(const Party &party, int recipient = 0) {
     return result;
 }
 
-inline std::map<int, std::string> inventory(const Party &party) {
+inline std::map<int, std::string> inventory(const Party &party, int recipient = 0) {
     std::map<int, std::string> result;
-    for (auto entry : party.pCharacters[0].inventory.entries()) {
+    for (auto entry : party.pCharacters[recipient].inventory.entries()) {
         const auto rect = entry.geometry();
         result[entry.index()] = fmt::format("{}:{}:{}:{}:{}:{}:", std::to_underlying(entry.zone()),
             rect.x, rect.y, rect.w, rect.h, std::to_underlying(entry.slot())) + bytes(raw(*entry));
@@ -296,7 +296,11 @@ inline std::unique_ptr<MM8StagedSession> saved(std::string_view name) {
 }
 
 inline void expectLoadedParty(const Party &expected) {
-    EXPECT_EQ(inventory(*pParty), inventory(expected));
+    ASSERT_EQ(pParty->pCharacters.size(), expected.pCharacters.size());
+    for (int slot = 0; slot < expected.pCharacters.size(); ++slot) {
+        EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), expected.pCharacters.rosterIdAt(slot));
+        EXPECT_EQ(inventory(*pParty, slot), inventory(expected, slot));
+    }
     EXPECT_EQ(pParty->GetGold(), expected.GetGold());
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     const auto &live = pParty->pCharacters[0];

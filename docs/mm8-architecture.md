@@ -609,10 +609,12 @@ does not change live expiry or consume the Haste weakness notification. Unknown 
 signatures still refuse. The outer session owner controls capture and live admission.
 
 MM8 personal spell and potion producers use a separate native Set helper. It accepts mastery None, writes literal
-caster zero, preserves flags and refuses strictly earlier expiry while accepting equality. Fifteen buff potions use
+caster zero and preserves flags. Equality accepts. Earlier expiry refuses in native comparison mode; the default-on
+`gameplay.fix_stronger_shorter_buff` also accepts strictly stronger power for MM8 personal and shared party buffs.
+MM6 keeps its existing use of that switch, and MM7 keeps its existing comparison behavior. Fifteen buff potions use
 mastery None and three times potion strength. The five Haste, Heroism, Bless, Stoneskin and Water Breathing potions
-use Master and power five. Shared spell, racial and potion producers retain their separate payloads. MM6/MM7 keep
-their existing Apply behavior. Neither a source nor a target roster identity is encoded into personal caster zero.
+use Master and power five. Shared spell, racial and potion producers retain their separate payloads. Neither a
+source nor a target roster identity is encoded into personal caster zero.
 
 `MM8CharacterUsage` retains seven 32-bit black-potion receipts in native Luck, Speed, Intelligence, Endurance,
 Personality, Accuracy and Might order, plus unsigned daily Divine Intervention and Armageddon counters. Runtime

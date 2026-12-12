@@ -513,7 +513,8 @@ bool SpellBuff::IsBuffExpiredToTime(Time time) {
 }
 
 static bool strongerBuffReplacesLonger() {
-    return engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixStrongerShorterBuff.value();
+    return (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) &&
+        engine->config->gameplay.FixStrongerShorterBuff.value();
 }
 
 bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,

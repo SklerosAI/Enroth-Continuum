@@ -269,7 +269,7 @@ class GameConfig : public Config {
 
         Bool FixStrongerShorterBuff = {this, "fix_stronger_shorter_buff", true,
             "Let a stronger buff replace a weaker one of the same kind even when it ends sooner, as the GrayFace patch does. "
-            "In vanilla MM6 a buff that would end sooner was refused whatever its power. MM6 only."};
+            "In vanilla MM6 and MM8 a buff that would end sooner was refused whatever its power. MM6 and MM8 only."};
 
         Bool FixInventoryCharacterCycle = {this, "fix_inventory_character_cycle", true,
             "MM6 only. Let Tab select recovering members on the character screen, as the GrayFace patch does. "

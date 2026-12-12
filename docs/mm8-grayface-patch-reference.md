@@ -119,7 +119,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | open | Poison Spray in 7 MM8 rows, E14 |
 | S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
-| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | gated | MM6 only, `Spells.cpp:469` |
+| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | gated | MM6/MM8 default-on `fix_stronger_shorter_buff`; MM8 personal and party owners, input acceptance pending |
 | S8 | Item spells misbehaved on the first inventory item | engine | unchecked | |
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | unchecked | |
 | S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | unchecked | |

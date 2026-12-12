@@ -849,6 +849,13 @@ much of that work has no MM8 counterpart. Where MM6 paid for a choice MM8 can av
 Worth copying unchanged: the `MM6` suite prefix and runner filter, input-driven game tests, rules read from the
 player's own executable, and `gameplay.fix_*` flags for patch fixes.
 
+Native MM8 Telekinesis target confirmation starts caster recovery and selects the next ready member before its
+chest event. The selected member supplies the Disarm score. With no ready member, the native chest handler refuses
+before trap handling. Original target confirmation at `0x4314FC..0x431503`, recovery selection at
+`0x48FC1F..0x48FC46` and the chest guard at `0x4200F3..0x4200F9` retain this ordering. GrayFace S22 removes that chest
+refusal separately. The bounded native Telekinesis fixture supplies two healthy occupied bodies and observes the
+recipient handoff. It does not establish solo inactive chest access.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

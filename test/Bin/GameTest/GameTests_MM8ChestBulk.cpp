@@ -110,7 +110,7 @@ GAME_TEST(MM8ChestBulk, TargetedTelekinesisUsesSelectedDisarmAndClearsItsSpeechF
     chest_bulk::createCaster(game);
     chest_bulk::prepareTelekinesis();
     // Native success threshold for original d05 lock1; the spell's rank is not a replacement disarm score.
-    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(2, MASTERY_NOVICE));
+    pParty->pCharacters.rosterAt(7).setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(2, MASTERY_NOVICE));
     chest_bulk::travel(game, "d05.blv");
     auto traps = tapes.custom([] { return trapSprites(); });
     auto hp = charTapes.hp(0);

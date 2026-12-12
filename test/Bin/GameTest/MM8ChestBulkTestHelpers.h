@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstring>
 #include <map>
@@ -13,6 +14,8 @@
 
 #include "MM8ChestTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "Engine/Graphics/Vis.h"
+#include "GUI/UI/UIGame.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -194,6 +197,19 @@ inline void prepareTelekinesis() {
     hero.mana = hero.GetMaxMana();
     hero.health = hero.GetMaxHealth();
     ASSERT_GE(hero.mana, 40);
+    // Declared healthy native recipient. Target confirmation starts caster recovery and selects the next ready
+    // member before the native chest event. Solo inactive chest access belongs to the separate GrayFace S22 gate.
+    auto &recipient = pParty->pCharacters.rosterAt(7);
+    recipient.conditions.resetAll();
+    recipient.uLevel = 20;
+    recipient.health = recipient.GetMaxHealth();
+    recipient.timeToRecovery = 0_ticks;
+    recipient.setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_NOVICE));
+    recipient.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue());
+    ASSERT_TRUE(recipient.CanAct());
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 7});
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
 }
 
 inline void castAtTempleChest(EngineController &game) {
@@ -208,6 +224,7 @@ inline void castAtTempleChest(EngineController &game) {
             continue;
         try {
             game.pointMouseAtFace(index);
+            ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::face(index));
             picked = true;
             break;
         } catch (const Exception &) {
@@ -218,6 +235,8 @@ inline void castAtTempleChest(EngineController &game) {
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), 7); // Native post-recovery disarm recipient.
 }
 
 inline void takeAllIntoPack(EngineController &game, int id) {

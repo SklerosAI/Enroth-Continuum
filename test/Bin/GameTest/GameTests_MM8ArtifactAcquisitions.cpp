@@ -157,7 +157,7 @@ Pointi pointAtArtifactPixel(EngineController &game, int sprite) {
         if (!billboard || billboard->sParentBillboardID < 0 ||
             pBillboardRenderList[billboard->sParentBillboardID].object_pid != target)
             continue;
-        const auto rgba = billboard->texture->rgba();
+        const auto &rgba = billboard->texture->rgba();
         const auto origin = billboard->pQuads[0].pos;
         const float width = billboard->pQuads[3].pos.x - origin.x;
         const float height = billboard->pQuads[1].pos.y - origin.y;

@@ -81,15 +81,15 @@ void GUIWindow_MM8Storage::rebuild() {
     for (auto entry : pParty->activeCharacter().inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_GRID)
             continue;
-        _inventory.push_back({entry.index(), mm8::captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId)), labelFor(*entry)});
+        _inventory.push_back({entry.index(), captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId)), labelFor(*entry)});
     }
     for (const auto &record : pParty->mm8Storage) {
         Item item;
-        mm8::applyMM8ItemFields(record, mm8::liveItemDefinition(static_cast<ItemId>(record.rawDword(MM8ItemDword::NUMBER))), &item);
+        applyMM8ItemFields(record, mm8::liveItemDefinition(static_cast<ItemId>(record.rawDword(MM8ItemDword::NUMBER))), &item);
         _stash.push_back({0, record, labelFor(item)});
     }
     if (pParty->pPickedItem.itemId != ITEM_NULL) {
-        _held = mm8::captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId));
+        _held = captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId));
         button("MM8Storage_DepositHeld", {32, 404, 280, 28}, "Deposit held item", Action::Held);
     }
     _inventoryPage = std::min(_inventoryPage, _inventory.empty() ? size_t(0) : (_inventory.size() - 1) / pageSize);
@@ -136,7 +136,7 @@ void GUIWindow_MM8Storage::handleInput(int token) {
         break;
     case Action::Held:
         accepted = _held && pParty->pPickedItem.itemId != ITEM_NULL &&
-            *_held == mm8::captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId)) &&
+            *_held == captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId)) &&
             mm8::depositHeldStorageItem(pParty, _session, _revision);
         break;
     case Action::InventoryPrevious: --_inventoryPage; rebuild(); return;

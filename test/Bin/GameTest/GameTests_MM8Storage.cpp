@@ -37,7 +37,7 @@ struct StorageFlag {
 };
 
 MM8ItemRecord raw(const Item &item) {
-    return mm8::captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+    return captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
 }
 
 Item fixture(ItemId id = static_cast<ItemId>(655), int padding = 0xA5) {
@@ -46,7 +46,7 @@ Item fixture(ItemId id = static_cast<ItemId>(655), int padding = 0xA5) {
     mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
     auto record = raw(item);
     record.setRawByte(MM8ItemByte::PADDING, padding);
-    mm8::applyMM8ItemFields(record, mm8::liveItemDefinition(id), &item);
+    applyMM8ItemFields(record, mm8::liveItemDefinition(id), &item);
     return item;
 }
 

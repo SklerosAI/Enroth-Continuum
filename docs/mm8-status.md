@@ -38,26 +38,24 @@ remain separate from these ten contracts. Later ten-item rounds use the same sou
 
 ## Carryover boundary
 
-The next integrated candidate at `373f41b72` builds, but round 2 is unaccepted. The existing guarded receipt fails
-at the stale-enchantment control: its fixture expects an identified replacement item and receives an unidentified
-one. The bounty fresh-process continuation also fails to find its expected dialogue button. Their causes remain
-unresolved. Do not count this batch as passed or close its checklist rows. Enchantment, bounty, enhanced-Minotaur
-creation and map-note changes in that candidate need their remaining validation after the failures are resolved.
+Earlier unaccepted enchantment, bounty, enhanced-Minotaur and map-note work is integrated on the continuing
+branch. The stale enchantment, duplicate bounty input and map-note text routing failures have source fixes.
+The affected focused controls pass. The enhanced-Minotaur consumer fixtures still need their native guild
+return-state and book-source corrections. Fresh-process acceptance for the whole carryover remains pending.
+None of this carryover receives credit toward the new 100 outcomes.
 
-Four temporary SSD lanes retain the next unaccepted work. `codex/mm8-controls-round3`,
-`codex/mm8-fortune-round3` and `codex/mm8-class-consumers-round3` have committed source awaiting integration and
-runtime checks. `codex/mm8-minotaur-round3` contains incomplete uncommitted adoption/equipment/promotion work.
-Preserve those changes and their untracked files. Do not discard or merge them merely to reduce checkout count.
-Locate each with `git worktree list` and inspect its own status before resuming.
-
-The configured MM8 build and toolchain links resolve to the mounted development image. Carryover repairs are
-kept outside the new 100-outcome count. Their focused controls join the first affected ten-outcome boundary.
+The continuing build and toolchain links resolve to the mounted development image. Temporary lanes retain
+committed source for the next Dragoon batch. Use `git worktree list` and each checkout's status to locate these
+lanes. Preserve their source and private files until verified integration, then reconcile the temporary refs.
 
 ## New 100-outcome task
 
 The new task starts at source `a913ba9e7`, with zero new outcomes accepted. The first ten target REWARD-01 through
 REWARD-10: native artifact collection policy, distinct durable ledgers and a separate durable item stash with
-ordinary deposit/withdraw and combined fresh-process continuation. Source authoring alone does not close a row.
+ordinary deposit/withdraw and combined fresh-process continuation. Their source is integrated, with focused
+collection, acquisition and storage controls passing. The first fresh-process writer exposes a held-deposit
+access defect when combat recovery leaves no selected character. Its repair and the remaining file phases are
+unaccepted. Source authoring alone does not close a row.
 Subsequent rounds select remaining campaign, class, service and mod outcomes from the fixed checklist.
 All ten rounds and the final full regression checkpoint remain required.
 

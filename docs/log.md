@@ -536,3 +536,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   including MM8's real save preview and complete nonvideo diagnostics. Saves are preserved; feature work stays paused.
 - 2026-12-07: Refined the remaining MM6/MM7/MM8 plan from public development and game-validation research,
   with explicit slice exits, early playtest triggers and preserved evidence boundaries. Research only, development paused.
+- 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
+  installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.

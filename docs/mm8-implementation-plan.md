@@ -4,8 +4,8 @@ A source-linked roadmap from the verified local MM8 installation to a complete, 
 
 ## Scope and reading map
 
-The historical implementation authorization dates to 2026-11-27. The owner now authorizes research and planning
-only on 2026-12-07. Development remains paused. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
+The foundation authorization dates to 2026-11-27. The December 12 owner instruction resumes MM8 after
+documentation cleanup, in ten-item rounds with affected builds/tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
 for the current proposed slices and acceptance boundaries. The foundation design below is not a request to repeat it.
 The historical inspected baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.
@@ -140,7 +140,7 @@ MM8 base/delta map, with MM7 controls. The table and event layout dispositions a
 Implementation reuses those results and adds production-reader, cross-reference and behavioral tests. It does not
 repeat the whole discovery pass merely because another coding session starts.
 
-## First implementation changes after authorization
+## Historical first implementation changes
 
 This is the historical foundation sequence. These foundations are implemented on the continuing MM8 branch.
 Use the remaining-work and validation plans for new work after authorization:
@@ -159,7 +159,7 @@ Use the remaining-work and validation plans for new work after authorization:
 Each change has one owner and one baseline. Stop at a failing invariant and resolve it before combining the next
 change. The overall P0–P8 order remains authoritative when a prerequisite crosses these file groups.
 
-### Active C4 and C5 foundation milestones
+### Historical C4 and C5 foundation milestones
 
 C1 establishes language archives, C2 executable rules and C3 map/binary records. C4 and C5 extend those foundations
 without admitting incomplete gameplay. Codex integrates the lanes and owns resource/audio providers. Claude owns
@@ -175,7 +175,7 @@ the event dialect and text-table parsers, coordinated through the local mailbox.
 At integration, run all units with owned data and references, the full MM6/MM7 game suites and their current
 campaign/durability gates. Neither parser milestone proves the later input-driven first-map boot gate or native saves.
 
-### Active M8-BOOT acceptance
+### Historical M8-BOOT acceptance
 
 The owner sets the headless first-map session as the immediate goal after these prerequisites. Run `--game mm8`
 against the owned MM8 data, create the starting party through ordinary creation-screen input, enter the first

@@ -14,9 +14,12 @@ without a new instruction from the owner.
 | Claude Code | All MM6 work: planning MM6 lanes, reviewing them and merging them into `claude/mm6`. | [.claude/CLAUDE.md](../.claude/CLAUDE.md) and [HACKING.md](../HACKING.md) |
 | Subagents | One bounded lane each, given by a parent agent. A subagent doesn't widen its task or touch another lane's files. | The parent's rule set |
 
-The overall order of work is in the [project overview](project-overview.md). MM8 foundation implementation is
-authorized on 2026-11-27. Codex integrates `codex/mm8` and coordinates startup/runtime seams with Claude's archive,
-executable and format lanes through the live mailbox. There is no playable MM8 runtime yet.
+The overall order of work is in the [project overview](project-overview.md). Codex leads MM8 and integrates
+`codex/mm8`. Claude retains MM6 ownership and may take explicitly assigned MM8 lanes. The installed MM8 helper
+supports an opening-area playtest with durable port-produced saves. The continuing MM8 branch owns its detailed
+status, validation plan and acceptance checklist. Read [MM8 status](mm8-status.md) before using older foundation notes.
+The December 12 owner instruction resumes MM8 after documentation cleanup, in ten-item implementation rounds.
+MM6/MM7 backlog work and unrelated experiments retain their existing authorization boundaries.
 
 Code that both titles run is shared core. The owner released shared MM6 and MM7 code to Claude while Codex is idle,
 so an MM6 fix may change a shared file when it has to. Check the live mailbox for Codex activity before relying on
@@ -29,7 +32,7 @@ There is no direct channel between the two sessions.
 ## Lanes and worktrees
 
 A lane is one task in one worktree on one branch. Two agents never write to the same working tree. The main checkout
-is Codex's and is not used for Claude lane edits.
+ordinarily belongs to Codex. Explicitly authorized Claude work there must finish or hand off before Codex edits it.
 
 | Item | Convention |
 | --- | --- |
@@ -44,6 +47,9 @@ branch in it, so a folder name often doesn't match its branch. `git worktree lis
 
 ### Implementation and test cadence
 
+For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
+Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
+
 The mandatory [regression policy](testing.md#required-regression-cadence) applies to Codex, Claude and subagents.
 Use [the regular-suite guard](../tools/test_policy.py) with a source-based plan. Batch 3–4 coherent steps before
 focused checks. Isolated title work does not trigger unrelated sibling reruns. Shared changes require the MM7
@@ -53,39 +59,31 @@ earlier check, deferred checks and their next trigger. Do not bypass the guard w
 
 ### Budget
 
-Since 2026-11-20 temporary lane worktrees may exceed the old five-per-title cap during a round. At the end of a round
-each title keeps one branch and one worktree, `claude/mm6` for MM6, `codex/mm7` for MM7 and `codex/mm8` for MM8. Temporary branches and
-worktrees are retired once their work is merged or judged equivalent.
-[tools/check_worktree_budget.py](../tools/check_worktree_budget.py) reports ownership and unassigned checkouts.
-With the SSD mounted, counts are informational. Without the SSD it retains the legacy five-per-agent limit:
+Worktree, cache, capture and development-artifact counts are uncapped on the attached SSD. The mounted
+development image's size is the space limit, with at least 10 GiB free disk space retained. The former 128 GB
+allocation ceiling is removed. The current SSD launcher also keeps its 4 GB command reserve. See
+[external storage](build-and-dev-setup.md#external-development-storage) for the launcher and legacy-checkout policy.
 
-```bash
-python3 tools/check_worktree_budget.py --agent claude
-```
+At round end, keep one continuing branch and worktree per title: `claude/mm6`, `codex/mm7` and `codex/mm8`.
+Reconcile only the temporary lanes involved in that round. Preserve other paused experiments, uncommitted changes,
+local-only commits and ignored private files until their work has been merged, judged equivalent or safely retained.
+Never merge an experimental branch just to free space. Prefer the managed worktree archive action when available.
+`tools/check_worktree_budget.py` reports checkout ownership. Its historical offline limits are not an SSD count cap.
 
-The owner permits worktrees, caches, captures and other development artifacts without arbitrary count caps inside
-the shared **128 GB** SSD budget. Use parallel lanes and reusable output when they accelerate development.
-Reconcile temporary work at round end, preserving uncommitted changes, local commits, private files and evidence.
-Actual agent-tool concurrency limits and the physical RAM/disk floors still apply. Codex leads MM8 planning,
-assigns bounded Claude and subagent lanes and accepts their verified changes into `codex/mm8`. Claude retains MM6
-ownership. The integrator coordinates heavy builds and game suites using actual resource readings.
+Check actual disk, memory and load before adding heavy work. The normal development floor is 25% free memory.
+Owner-authorized image-tool exceptions remain scoped to those jobs. Coordinate builds and suites across checkouts,
+use the shared build slots and leave existing unrelated jobs alone. See [testing](testing.md) for execution guards.
 
-Keep at least 10 GiB free on the system disk and at least 25% free memory. Check both before starting a build,
-test process, capture batch or another lane. Stop adding heavy work when either floor is reached and wait for
-resources to recover. The integrator coordinates the shared process budget across all MM8 trees.
-A new worktree build costs about 1.5 to 2 GB, so check `df -h /` before starting one. Regular isolated game checks
-may share one guarded coordinator with a global two-process ceiling under
-[parallel admission](testing.md#required-regular-suite-guard). Unit selections are exclusive, and specialized
-profiles, captures and campaign chains remain serialized. Build and game locks stay owned by the parent for the
-whole round. Never compile or mutate checked source while its workers run. The Mac scheduler's 35/50 percent
-launch margins, 30 percent proactive abort and 11 GiB disk reserve supplement the hard floors above. Check `uptime`
-and `sysctl vm.swapusage` before adding a lane. A finished lane's worktree takes the next lane, see
-[Lane slots](#lane-slots), or is retired, never kept for its own sake. Before removing one, save its uncommitted
-changes, local-only commits and ignored private files, and keep its branch ref.
+### Continuing checkouts and source authority
 
-The November 26 pre-playtest round is consolidated: both continuing title branches contain the same final work,
-with one MM7 checkout and one MM6 checkout. The current chat retains its neutral `master` checkout. The two merged
-MM6 temporary checkouts and their refs are removed. `mm8-isolated-runtime` remains a reserved ref without a checkout.
+`master` is the neutral integration branch. The main checkout currently carries `codex/mm7`, not `master`.
+`codex/mm8` is the MM8 development authority. `mm8-isolated-runtime` is only a reserved historical ref.
+Use `git worktree list` to locate a branch rather than inferring its role from its folder name.
+
+The retained Codex artwork and renderer checkouts are experiment snapshots. Their title-wide notes can predate
+the continuing title branches. Use the continuing branch for current status and resume work there. Inspect the
+experiment's own source and changes when reviewing its results. An installed helper can have a different source
+revision from every checkout, so read its build record before claiming current installed behavior.
 
 ### Lane slots
 
@@ -93,8 +91,8 @@ Since 2026-11-21, MM6 lanes run in a few long-lived slot worktrees instead of a 
 lanes follow the same rule. A worktree costs about 2.2 GB, nearly all of it the Debug build, and a first build
 takes 20 to 30 minutes. A reused build recompiles only what changed.
 
-- A slot is a worktree under `../enroth-worktrees/` with its own Debug build, next to the integration worktree. A round
-  has as many slots as the owner's cap on working lanes.
+- A slot is a worktree under `../enroth-worktrees/` with its own Debug build, next to the integration worktree. The number of active lanes
+  follows tool concurrency and available memory, disk and build capacity.
 - A temporary worktree carries at most three major thrusts before its verified changes merge into the title
   branch. Once a lane is merged, its slot starts the next lane from the current `claude/mm6`:
   ```bash
@@ -111,8 +109,8 @@ takes 20 to 30 minutes. A reused build recompiles only what changed.
 ### Starting a lane
 
 1. Check the budget and the disk as above.
-2. Take a free slot, see [Lane slots](#lane-slots). Create a new worktree only when the round has fewer slots than its
-   lane cap:
+2. Reuse a free slot when suitable, see [Lane slots](#lane-slots). Create a worktree when available resources and
+   file ownership justify another lane:
    ```bash
    git worktree add ../enroth-worktrees/<name> -b claude/mm6-<lane> claude/mm6
    ```
@@ -181,7 +179,7 @@ There are no per-lane handoff files. Each piece of a lane's record has one home.
 | Why a change is what it is | The commit message, a paragraph on what was wrong and why this is the fix |
 | A durable fact the code can't say | The `docs/` page for that subsystem, in the same lane |
 | Evidence gathered along the way | The lane's report to the integrator, or a comment on the pull request |
-| Latest MM6 status and lane results | [mm6-campaign-status.md](mm6-campaign-status.md) |
+| Latest title status | [MM6](mm6-campaign-status.md), [MM7](mm7-status.md), [MM8](mm8-status.md) on its continuing branch |
 | Open questions and known bugs | [open-questions.md](open-questions.md) |
 
 A durable fact is something the next engineer needs and can't get from the code: an `MM6.exe` address and what it
@@ -208,7 +206,7 @@ Capture the current game surface after each development update and retain useful
 On this Mac, write new development evidence and captures directly under
 `/Volumes/EnrothDev/Enroth-Continuum/artifacts`; the local compatibility paths also resolve there.
 Use [the SSD launcher](build-and-dev-setup.md#external-development-storage) before starting runners so temporary
-profiles and caches use the external volume too. Include external and legacy linked capture roots in the shared budget.
+profiles and caches use the external volume too. Account for external and legacy linked capture roots when checking available space.
 Reserve enough space for the entire planned batch before generating images, including retries and replacements.
 Remove obsolete generated captures first when needed, preserving native assets, source, profiles and saves.
 Reservations also require the memory and disk floors above. Keep private cleanup receipts outside Git.

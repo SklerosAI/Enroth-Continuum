@@ -8,7 +8,7 @@ mods, future custom characters and Apple Silicon delivery.
 Dated checkpoint paragraphs below are historical. Current installed scope belongs to [MM8 status](mm8-status.md).
 The 2026-12-07 plan revision retains all requirement IDs and checkboxes and authorizes no execution.
 
-Checkpoint: December 4, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
+Historical accounting checkpoint: December 4, 2026. The December 12 instruction resumes MM8 after documentation cleanup. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word

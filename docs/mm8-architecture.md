@@ -4,10 +4,11 @@ Proposed shared-engine boundaries for a complete MM8 campaign with minimal dupli
 
 ## Evidence and status
 
-Most interfaces below remain design proposals. Implemented seams are identified explicitly. The inspected planning
-baseline is `4d1e9c714`, with the local data checks described in [MM8 assets](mm8-assets.md).
-Names such as `TitleSpec` below describe proposed responsibilities.
-The [implementation plan](mm8-implementation-plan.md) orders the work and defines acceptance.
+The foundation design below records baseline `4d1e9c714`, with the local checks in [MM8 assets](mm8-assets.md).
+Its opening foundation sections describe missing readers, roster ownership and saves at that historical baseline.
+Later named runtime/rule sections carry their own newer evidence. The historical gaps are not the current backlog. Names such as `TitleSpec` describe responsibilities, not required new interfaces.
+Current implementation lives on `codex/mm8`. Read [MM8 status](mm8-status.md) and that branch's validation plan
+before changing an owner. The [implementation plan](mm8-implementation-plan.md) retains the original design scope.
 
 The inspected planning baseline establishes a two-title engine. Initial implementation adds explicit MM8 startup
 identity while refusing its unavailable runtime. MM6 extends common services through title-specific helpers and
@@ -1114,7 +1115,9 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8StagedSession.h](../src/Engine/Snapshots/MM8StagedSession.h), [MM8MapDecode.h](../src/Engine/Snapshots/MM8MapDecode.h)
 - [MM8SessionResources.h](../src/Engine/MM8/MM8SessionResources.h), [MM8SessionPersistence.h](../src/Engine/MM8/MM8SessionPersistence.h)
 - [MM8SessionProfile.h](../src/Engine/MM8/MM8SessionProfile.h), [MM8DateRuntime.h](../src/Engine/MM8/MM8DateRuntime.h)
-- [MM8SessionFile.h](../src/Engine/MM8/MM8SessionFile.h), [MM8SessionRestore.h](../src/Engine/MM8/MM8SessionRestore.h), [Indoor geometry](../src/Engine/Snapshots/MM8IndoorGeometry.h), [Outdoor geometry](../src/Engine/Graphics/MM8OutdoorGeometry.h)
+- [MM8SessionFile.h](../src/Engine/MM8/MM8SessionFile.h), [MM8SessionRestore.h](../src/Engine/MM8/MM8SessionRestore.h),
+[Indoor geometry](../src/Engine/Snapshots/MM8IndoorGeometry.h), [Outdoor
+geometry](../src/Engine/Graphics/MM8OutdoorGeometry.h)
 - [MM8MapEntityReferences.h](../src/Engine/Snapshots/MM8MapEntityReferences.h), [Sprite wire tests](../src/Engine/Snapshots/Tests/MM8SpriteSpellWire_ut.cpp)
 - [Actor wire tests](../src/Engine/Snapshots/Tests/MM8ActorSpellWire_ut.cpp), [Bounded decode tests](../src/Engine/Snapshots/Tests/MM8MapDecode_ut.cpp)
 - [MM8FreshSessionCapture.h](../src/Engine/Snapshots/MM8FreshSessionCapture.h), [MM8SessionBacking.h](../src/Engine/Snapshots/MM8SessionBacking.h)

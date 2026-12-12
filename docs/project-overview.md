@@ -44,7 +44,8 @@ shared code. Original game data never enters the repository (see [Source and pri
 
 MM7's working gate closed with the Light campaign chain to its ending. The Dark chain followed in the audit. MM6 New
 Game, New Sorpigal, its dungeons, services, travel, combat and save and load work in tests and owner playtests. MM8
-work proceeds in its own title branch when authorized. Development is currently paused.
+work continues on `codex/mm8` after the December 12 documentation cleanup. The owner requests fifty items in
+ten-item rounds with parallel bounded lanes and affected builds/tests. Other title backlog work remains paused.
 
 The current installed Atlas offers three title buttons. The former upstream comparison button is removed.
 
@@ -66,9 +67,9 @@ The original title milestones set by the owner on 2026-11-10 remain:
 4. **Full MM6 audit.**
 
 The December 6 MM6 repair round and MM6/MM7 horseshoe delivery have bounded installed acceptance.
-On December 7 the owner authorizes research and plan refinement only. **Development remains paused.**
+On December 7 the owner authorizes research and plan refinement only. **MM8 resumes after the December 12 documentation cleanup.**
 The [remaining-work plan](remaining-work-plan.md) proposes feedback-first MM6 acceptance, MM7 maintenance and the
-remaining MM8 reward/regional/campaign work after a later resume instruction. It preserves completed foundations.
+remaining MM8 reward/regional/campaign work under the December 12 MM8 resume instruction. It preserves completed foundations.
 No next title, implementation batch or installation is automatically started by this ordering.
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).

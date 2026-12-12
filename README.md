@@ -8,13 +8,14 @@
 > [docs/upstream.md](docs/upstream.md).
 
 Enroth Continuum is a personal, native Apple Silicon launcher and fork for
-Might & Magic VII, with MM6 and MM8 data staging and later campaign support
-planned. The local **Atlas** app opens MM7 through this fork's bundled engine,
-manages local save backups, and offers optional private MM7 portrait and armor
-AC overrides. See [launcher/README.md](launcher/README.md) for the current scope
-and build instructions. The MM6 port is in progress, see
-[MM6 campaign status](docs/mm6-campaign-status.md). MM8 and character transfer
-are not yet playable through this fork.
+Might & Magic VI, VII and VIII. The local **Atlas** app launches separate title-locked helpers,
+with independent game data, profiles and durable local saves. MM7 is playable, MM6 is a published
+alpha and MM8 supports an opening-area playtest. Full MM6/MM8 campaign acceptance and cross-title
+character transfer remain open. See [the title overview](docs/project-overview.md) and
+[launcher instructions](launcher/README.md).
+
+Current MM8 development lives on `codex/mm8`. This checkout's source and the installed app can differ.
+Read [checkout scope](docs/README.md#checkout-scope) before resuming work or interpreting old status notes.
 
 For a new Apple Silicon MM7 build, use the repository-owned
 [`tools/build_mm7_macos.py`](tools/build_mm7_macos.py) command. Its

@@ -50,7 +50,7 @@ colliding names require an explicit transfer choice with both originals preserve
 
 On the owner's Mac, development tools, auxiliary MM8 worktrees, build outputs and private evidence live on
 `/Volumes/EnrothDev/Enroth-Continuum`. The APFS volume is a sparse image stored at
-`/Volumes/TB/EnrothDevelopment.sparseimage`; TB retains its existing ExFAT format and contents.
+`/Volumes/TB/EnrothDevelopment.sparseimage`. Verify the mounted image and backing drive rather than assuming the backing filesystem format.
 The main title source checkouts and installed game data, profiles and save backups remain local.
 Retained playtest recordings join the external capture artifacts, with their original paths preserved.
 Compatibility symlinks preserve existing toolchain, build and private-evidence paths. Git worktrees retain their
@@ -59,8 +59,8 @@ registered logical paths through these links, so their branches and local change
 From the local MM8 checkout, mount the image and run development commands with external temporary storage:
 
 ```sh
-python3 tools/dev-on-ssd.py -- python3 /path/to/private-runner.py
-python3 tools/dev-on-ssd.py -- /bin/bash -c 'source "$HOME/enroth-tools/env.sh"; cmake --build build --target OpenEnroth_GameTest --parallel 2'
+python3 /Users/tburton2/Desktop/Repos/Enroth-Continuum/tools/dev-on-ssd.py -- python3 /path/to/private-runner.py
+python3 /Users/tburton2/Desktop/Repos/Enroth-Continuum/tools/dev-on-ssd.py -- /bin/bash -c 'source "$HOME/enroth-tools/env.sh"; cmake --build build --target OpenEnroth_GameTest --parallel 2'
 ```
 
 The wrapper sets `TMPDIR`, `TMP`, `TEMP`, `ENROTH_DEV_ROOT` and `ENROTH_ARTIFACT_ROOT` before launching the command.
@@ -71,12 +71,12 @@ Private local runners belong there too. New disposable profile tests must inheri
 Python and the game process; profile admission still requires the canonical temporary directory and its existing
 ownership and marker checks. Do not recreate linked directories internally when the SSD is absent.
 
-The owner's total SSD development budget is **128 GB (128,000,000,000 bytes)** across tools, caches, builds,
-auxiliary worktrees and private artifacts. Within this budget there is no independent count cap on caches,
-worktrees, captures or other development artifacts. Use resources that accelerate development and reconcile
+Tools, caches, builds, auxiliary worktrees and private artifacts share the mounted development image. The owner
+removed the earlier 128 GB byte budget on 2026-12-11, so the image's own size is the only space limit. There is no
+independent count cap on caches, worktrees, captures or other development artifacts. Use resources that accelerate development and reconcile
 transient work at round end. Preserve uncommitted changes, private files and useful evidence before retiring work.
 The launcher requires 10 GiB free in both the development image and backing SSD, plus a 4 GB reserve before
-starting work. It does not resize the image. All compiler-cache allocations count toward the total. Prefer evicting
+starting work. It does not resize the image. Compiler-cache allocations share that space. Prefer evicting
 reproducible cache entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation
 steps before routine test rounds.
 
@@ -90,21 +90,20 @@ All owner-local build entry points use `/Volumes/EnrothDev/Enroth-Continuum/cach
 including standalone object builds whose compile database omits the CMake launcher. Older cache paths are aliases
 to this store. Cache data stays local to the SSD and remote storage is disabled.
 
-The compiler cache has no separate size ceiling within the shared **128 GB** development budget. Compression and
+The compiler cache has no separate size ceiling. Compression and
 direct mode are enabled. The launcher counts the larger of mounted filesystem usage and the backing image's
 physical allocation, and reserves 4 GB before another command. Build guards check the allocation during work.
 Deleted APFS files may leave the sparse image's physical allocation unchanged, so measure the backing image too
 before reclaiming space.
 
 ```sh
-python3 tools/dev-on-ssd.py --status
-python3 tools/dev-on-ssd.py -- ccache --show-stats
+python3 /Users/tburton2/Desktop/Repos/Enroth-Continuum/tools/dev-on-ssd.py --status
+python3 /Users/tburton2/Desktop/Repos/Enroth-Continuum/tools/dev-on-ssd.py -- ccache --show-stats
 ```
 
 Reuse configured build trees and the shared cache across implementation batches. Keep normal dependency tracking
-for changed headers and source files. Version/build macros are scoped to their sole consumer, `Engine.cpp`, so a
-revision change does not invalidate unrelated engine objects. Cache probes measure compilation reuse separately
-from unit or game-test execution. The [batch policy](testing.md#targets) remains 3–4 implementation steps before a
+for changed headers and source files. Cache probes measure compilation reuse separately from unit or game-test
+execution. The [batch policy](testing.md#targets) remains 3–4 implementation steps before a
 routine test round.
 
 ## External game data
@@ -126,6 +125,26 @@ and mount-loss policy, not a symlink at the profile root.
 Apple documents [APFS support for external SSD storage](https://support.apple.com/guide/disk-utility/file-system-formats-dsku19ed921c/mac)
 and [external-storage access permissions](https://support.apple.com/en-sg/guide/mac-help/mchl6f613f75/mac), checked
 2026-12-01. These establish storage and access requirements, not game performance or unexpected-disconnection safety.
+
+## MM8 checkout and SSD preparation
+
+For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
+Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
+
+The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
+Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
+its registered source checkout. Build products, compiler caches, captures and disposable profiles use the SSD.
+The installed app and ordinary title profiles remain independent of development storage.
+
+Before a new implementation batch, reconcile relevant shared renderer, test-policy and tooling changes from the
+continuing MM7 branch. Do not merge an entire sibling title or repeat completed MM8 foundations just to align docs.
+The older MM8 and experiment copies of `tools/dev-on-ssd.py` still enforce the retired 128 GB ceiling.
+Until that tool change is deliberately integrated, invoke the current main-checkout wrapper by its absolute path
+while retaining the MM8 working directory. The wrapper preserves the caller's working directory.
+
+The December 12 instruction authorizes MM8 implementation after documentation cleanup, using ten-item rounds.
+Read the status and validation plan on `codex/mm8` for the selected contracts and affected checks. No installed
+app replacement or change to owner profiles is included.
 
 ## Configured development checkout
 

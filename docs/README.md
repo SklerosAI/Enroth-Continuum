@@ -7,6 +7,21 @@ Enroth Continuum is a source fork of [OpenEnroth](https://github.com/OpenEnroth/
 VII, provides an MM6 alpha and an MM8 opening-area playtest. The [project overview](project-overview.md) has the scope
 and title boundaries. Complete campaign and audit acceptance remain distinct from bounded playtest readiness.
 
+## Checkout scope
+
+This checkout carries `codex/mm8`. Current title behavior follows the source on its continuing branch.
+Use `codex/mm7` for MM7, `claude/mm6` for MM6 and `codex/mm8` for MM8. Locate them with
+`git worktree list`. The installed app has separate per-helper build records and can differ from this checkout.
+For MM8's current status and execution order, read these files on `codex/mm8`:
+
+```sh
+git show codex/mm8:docs/mm8-status.md
+git show codex/mm8:docs/mm8-validation-plan.md
+```
+
+The December 12 owner instruction authorizes documentation cleanup followed by MM8 development in ten-item
+rounds. Resume in the continuing MM8 checkout after cleanup, with the affected build and tests after each round.
+
 ## Reading order
 
 For anyone new, human or agent:

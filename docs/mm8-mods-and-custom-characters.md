@@ -5,8 +5,8 @@ Required MM8 mod delivery, easy Adventurer's Inn character registration and the 
 ## Scope
 
 The owner adds these requirements on 2026-11-27 to the [full MM8 plan](mm8-implementation-plan.md).
-They are required implementation work, with individual opt-in switches for play. Implementation is authorized,
-but no mod is implemented by this page.
+They are delivery requirements, with individual controls for play as specified below. This page records
+requirements, not authorization to resume. Current implementation and acceptance belong to [MM8 status](mm8-status.md).
 The vanilla campaign remains an independently tested baseline, and the existing MM6/MM7 options retain their behavior.
 
 Design the extension connections into the roster, catalogs, reward services and save ownership from the start.
@@ -442,7 +442,7 @@ custom class/model registration or installed acceptance.
 
 The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The
 [cross-game character plan](cross-game-characters.md) owns that planning-only extension, including MM7's evil/Dark
-Minotaur route. The MM8-specific progression below remains the required Light definition.
+Minotaur route. The MM8-specific progression below defines the chosen Light or Dark path.
 
 The enhancement is a separate MM8 option over the existing Minotaur family. Self Magic means all three schools:
 **Body, Mind and Spirit**. Planned character creation offers **Light Minotaur** or **Dark Minotaur**, selecting

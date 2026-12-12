@@ -68,7 +68,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [MM8 data and rules](mm8-data-and-rules.md): source/data research on binary layouts, tables, events, executable
   rules and the MM6 port lessons that shape the implementation.
 - [MM8 mods and custom characters](mm8-mods-and-custom-characters.md): required mod ports, data-driven Inn recruits,
-  Dragoon and enhanced Minotaur Self/Light progression.
+  Dragoon and enhanced Minotaur Self with a chosen Light/Dark path.
 - [Custom character artwork guide](custom-character-art-guide.md): Dragoon mechanics versus appearance, illustrated
   portrait/body/equipment delivery examples and current MM8 renderer/registration limits.
 - [MM8 custom class pack guide](mm8-custom-class-pack-guide.md): verified complete class/recruit/promotion files,

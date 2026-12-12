@@ -4,13 +4,14 @@ The research-informed order, acceptance boundaries and feedback loop for remaini
 
 ## Authorization and baseline
 
-**DEVELOPMENT_PAUSE = ARMED.** The owner authorizes online research and planning only on 2026-12-07.
-This revision authorizes no implementation, test execution, builds, installations or game launches.
-All execution below is conditional on a later owner instruction to resume the relevant work.
+**MM8_DEVELOPMENT = AUTHORIZED_AFTER_DOC_CLEANUP.** The December 12 owner instruction authorizes finishing
+documentation cleanup, then fifty MM8 items in ten-item rounds with parallel bounded lanes and affected
+builds/tests after each round. This supersedes the MM8 feature pause. MM6/MM7 backlog work and other paused
+experiments remain outside this instruction. Installed app replacement and owner-save changes are not included.
 
-The installed Atlas and MM6/MM7 helpers retain `ca9c4464a`. The MM8 helper retains `821b393ee`.
-The December 6 owner-repair installation passes bounded native acceptance. The published `ECv0.2.0` tag is unchanged.
-The title status pages own those results. Planning neither creates new execution evidence nor closes checklist rows.
+The installed MM8 helper retains `821b393ee`. MM6/MM7 have a later grouped-test replacement at `7863bd8f1`.
+Their current status and installed acceptance live on their continuing title branches. The published `ECv0.2.0`
+tag is unchanged. Planning creates no new execution evidence and closes no checklist rows.
 
 MM7 remains the stable playable title. MM6 is an alpha with broader ordinary campaign acceptance open.
 MM8 supports an opening-area playtest and durable port-produced saves, with complete campaign, compatibility and
@@ -47,7 +48,7 @@ the next ordinary session. Native precision questions without a symptom receive 
 
 Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenance and remaining audit acceptance,
 and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
-The present planning task starts no execution and does not interrupt current owner play.
+The December 12 instruction selects MM8 implementation after documentation cleanup. MM6/MM7 owner play continues.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -190,6 +191,23 @@ On persistence changes, retain the existing old-slot, refusal and atomic-publica
 injection only at new boundaries and reopen the result in a separate process. An uncertain commit must report that
 uncertainty and retain recovery paths. Do not simulate power loss on the owner's real filesystem or saved games.
 Declared fixture state, natural acquisition, port-save durability and original-save compatibility are separate claims.
+
+## Deferred MM8 Minotaur enhancement
+
+**Backlog only, confirmed 2026-12-11.** Implement the optional enhanced Minotaur family after explicit resumption.
+Follow the [MM8 Minotaur specification](mm8-mods-and-custom-characters.md#minotaur-and-minotaur-lord): Body, Mind
+and Spirit plus a chosen Light or Dark path, Master ceilings before promotion and Grandmaster ceilings at Lord,
+with ordinary learning and training requirements. Include the Light/Dark creation choice, Cleric-based spell
+points, the agreed equipment rules and safe continuation for existing and recruited Minotaurs.
+The enhancement remains unimplemented and belongs to the resumed MM8 backlog. MM6/MM7 owner play continues.
+
+## Deferred MM8 minimal test design
+
+**Backlog only, requested 2026-12-11.** Design future MM8 tests to minimize redundant execution from the outset.
+Group compatible scenarios into shared initializations, New Game states, map loads and save/load sessions.
+Choose the cheapest decisive test for each distinct behavior and reuse existing coverage rather than adding
+overlapping cases for every line or helper. Preserve independent isolation, persistence and failure boundaries.
+Measure elapsed time, CPU time and setup counts when this work resumes. Apply this requirement to the resumed MM8 development rounds without weakening independent failure boundaries.
 
 ## Cost, delivery and stopping rules
 

@@ -486,6 +486,16 @@ def review_findings():
     return out
 
 
+def restore(args):
+    """Puts back the images and receipts kept in --kept for the frames named by --ids."""
+    require_ssd()
+    wanted = args.ids.split(',') if args.ids else []
+    for sid in wanted:
+        shutil.copy2(Path(args.kept) / f'{sid}.png', paths(sid)['final'])
+        shutil.copy2(Path(args.kept) / f'{sid}.json', paths(sid)['receipt'])
+    print(json.dumps({'restored': len(wanted)}))
+
+
 def upscale(args):
     """Replaces the finished frames named by --ids with the plain 4x upscale of their originals."""
     require_ssd()
@@ -527,7 +537,9 @@ def rerender(args):
     require_ssd()
     if (BUNDLE / 'manifest.jsonl').exists():
         previous = [json.loads(line) for line in (BUNDLE / 'manifest.jsonl').read_text().splitlines()]
-        waiting = [m['id'] for m in previous if receipt_prompt(m['id']) != m['prompt']]
+        upscaled = lambda sid: (paths(sid)['receipt'].exists() and
+                                json.loads(paths(sid)['receipt'].read_text()).get('method') == 'lanczos-upscale')
+        waiting = [m['id'] for m in previous if receipt_prompt(m['id']) != m['prompt'] and not upscaled(m['id'])]
         if waiting:
             raise SystemExit(f'{len(waiting)} renders of the previous round are not imported yet, for example {waiting[0]}. '
                              'Run import --rerender first.')
@@ -537,7 +549,7 @@ def rerender(args):
     for sid, asset in assets.items():
         if not is_effect(asset) and not done(sid):
             reasons[sid].append({'reason': 'no finished render'})
-    label = {}
+    label, warned = {}, {}
     for f in review_findings():
         label[f['id']] = f.get('label') or label.get(f['id'])
         prompt = receipt_prompt(f['id'])
@@ -546,6 +558,11 @@ def rerender(args):
         if f.get('verdict') == 'FAIL' and f['id'] in assets and current:
             reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
                                      'source': f['source'], 'upscale': f.get('upscale', False)})
+        if args.warn and f['id'] in assets and current:
+            warned[f['id']] = f if f.get('verdict') == 'WARN' else None  # Only the latest verdict on the image counts.
+    for sid, f in warned.items():
+        if f and not reasons.get(sid):
+            reasons[sid].append({'reason': 'review WARN', 'note': f['note'], 'fix': None, 'source': f['source']})
     state = REVIEW / 'reviews/review-state.json'
     requests = list(json.loads(state.read_text())['rerenders'].values()) if state.exists() else []
     changed = {(r['group_id'], r['requested_utc']) for r in requests  # One decision covers every unit of a creature.
@@ -560,7 +577,7 @@ def rerender(args):
     for unit in (json.loads(state.read_text())['units'].values() if state.exists() else []):
         for sid, sha in unit['hashes'].items() if unit['decision'] == 'approved' else []:
             if sid in reasons and paths(sid)['final'].exists() and file_sha(paths(sid)['final']) == sha:
-                reasons[sid] = [r for r in reasons[sid] if r['reason'] != 'review FAIL']
+                reasons[sid] = [r for r in reasons[sid] if r['reason'] not in ('review FAIL', 'review WARN')]
                 if not reasons[sid]:
                     del reasons[sid]
     archive = OUT / 'rerender'
@@ -579,6 +596,12 @@ def rerender(args):
     for sid in exhausted:
         del reasons[sid]
     (BUNDLE / 'inputs').mkdir(parents=True, exist_ok=True)
+    kept = archive / f'kept-{datetime.datetime.now():%Y%m%d-%H%M%S}'
+    for sid in reasons:
+        if done(sid):
+            kept.mkdir(exist_ok=True)
+            shutil.copy2(paths(sid)['final'], kept / f'{sid}.png')
+            shutil.copy2(paths(sid)['receipt'], kept / f'{sid}.json')
     entries, lines = [], []
     for sid in sorted(reasons):
         asset = assets[sid]
@@ -711,7 +734,7 @@ def sheet(args):
 if __name__ == '__main__':
     require_ssd()
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels', 'upscale'])
+    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels', 'upscale', 'restore'])
     parser.add_argument('--shards', type=int, default=128)
     parser.add_argument('--game', choices=['mm6', 'mm7', 'mm8'], default='mm6')
     parser.add_argument('--force', action='store_true')
@@ -721,7 +744,9 @@ if __name__ == '__main__':
     parser.add_argument('--ids')
     parser.add_argument('--family')
     parser.add_argument('--rerender', action='store_true')
+    parser.add_argument('--warn', action='store_true')
+    parser.add_argument('--kept')
     args = parser.parse_args()
     for sub in ['inputs', 'raw', 'final', 'receipts', 'sheets']:
         (OUT / sub).mkdir(parents=True, exist_ok=True)
-    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels, 'upscale': upscale}[args.action](args)
+    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels, 'upscale': upscale, 'restore': restore}[args.action](args)

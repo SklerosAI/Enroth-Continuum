@@ -256,6 +256,8 @@ review got theirs. `--ids <file>` builds sheets for a chosen set, such as the dy
 monster. `mm6-sprite-batch.py upscale --game <g> --ids <a,b,...>` replaces those frames with plain upscales. An
 owner's redo request applies only while every frame of its set is unchanged, so a set that changed since the
 rejection returns to the board for another look instead of being redrawn whole.
+`rerender --warn` also sends frames whose latest verdict is WARN. Every round first copies the images it will
+replace to `rerender/kept-<time>/`, and `restore --kept <dir> --ids <a,b,...>` puts chosen ones back.
 
 MFLUX is a command-line tool on the SSD, so Claude Code, Codex and a person in a terminal can all run the runner or
 the command above with shell access. Neither agent needs an account or connector for it. The MCP adapter in the tool

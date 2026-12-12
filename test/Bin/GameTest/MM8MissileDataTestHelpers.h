@@ -23,6 +23,7 @@
 #include "Engine/Snapshots/TableSerialization.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
@@ -54,7 +55,7 @@ inline void trashMap(EngineController &game) {
     for (Actor &actor : pActors)
         actor.aiState = Removed;
     ASSERT_LT(trashIndex, pLevelDecorations.size());
-    const auto &trash = pLevelDecorations[trashIndex];
+    auto &trash = pLevelDecorations[trashIndex];
     ASSERT_EQ(std::to_underlying(trash.uDecorationDescID), 192);
     ASSERT_EQ(trash.uEventID, 0);
     ASSERT_TRUE(trash.IsInteractive());

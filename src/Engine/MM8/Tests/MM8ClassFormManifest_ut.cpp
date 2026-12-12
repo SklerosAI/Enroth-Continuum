@@ -367,9 +367,11 @@ UNIT_TEST(MM8ClassFormManifest, ReservedBuiltinDefinitionsCannotBeSpoofedWithThe
 
 UNIT_TEST(MM8ClassFormManifest, OptionalManaFloorIsBoundedExplicitAndBackwardCompatible) {
     auto source = templateManifest();
-    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 0);
+    const auto baseline = parseForms(source);
+    EXPECT_EQ(baseline.resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 0);
     source["forms"][0]["rules"] = {{"minimumMana", 5}};
-    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 5);
+    const auto floored = parseForms(source);
+    EXPECT_EQ(floored.resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 5);
     for (const Json &bad : {Json(-1), Json(256), Json(1.5), Json("5"), Json(true)}) {
         source["forms"][0]["rules"]["minimumMana"] = bad;
         EXPECT_THROW(parseForms(source), Exception);
@@ -379,10 +381,12 @@ UNIT_TEST(MM8ClassFormManifest, OptionalManaFloorIsBoundedExplicitAndBackwardCom
     source["forms"][0].erase("nativeTemplate");
     source["forms"][0]["rules"] = fullManifestRules();
     // Version1 complete definitions written before the optional floor field retain their original zero floor.
-    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 0);
+    const auto legacy = parseForms(source);
+    EXPECT_EQ(legacy.resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 0);
     source["forms"][0]["rules"]["manaAttribute"] = "intellect";
     source["forms"][0]["rules"]["minimumMana"] = 255;
-    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 255);
+    const auto maximum = parseForms(source);
+    EXPECT_EQ(maximum.resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 255);
 }
 
 UNIT_TEST(MM8ClassFormManifest, BuiltinDragoonNamesStayReservedWithProviderDisabledOrEnabled) {

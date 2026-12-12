@@ -880,6 +880,20 @@ every fix by class and status against our engine, with GOG 1.0 hook addresses an
 owner decided that MM8 fixes default on. Each is ported as behavior behind a `gameplay.fix_*` flag, never by patching
 the executable.
 
+MM8 Armageddon selects Dark damage for both its monster and occupied-party impact calls with default-on
+`gameplay.fix_mm8_armageddon_damage`. Its off mode retains native Magic damage. The patch changes both element
+arguments; it does not add a Dark resistance case to the native character damage routine. Party damage in either
+mode can therefore coincide and still uses the native Luck checks. Retained inactive characters are not targets.
+
+Default-on `gameplay.fix_mm8_light_bolt_undead` doubles Light Bolt's rolled damage against undead before resistance,
+matching the patch's exact spell-and-monster-kind predicate. Other spells and non-undead targets retain their
+ordinary damage. Its off mode retains native Light Bolt damage. Both options leave MM7 behavior unchanged.
+
+MM8 also honors the existing default-on `gameplay.fix_sunrise_light`. It records the outdoor light-cache minute at
+night so the update at 5:00 AM cannot reuse an earlier daytime vector for its first minute. Off mode retains that
+native cache behavior. These are source contracts with focused input controls; execution and rendered acceptance
+remain recorded separately in the title status.
+
 ## Native event cannon
 
 Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon

@@ -382,7 +382,7 @@ class GameConfig : public Config {
             "In vanilla, pressing Esc during \"Wait until Dawn\" on the last day of a month skipped the New Day effects."};
 
         Bool FixSunriseLight = {this, "fix_sunrise_light", true,
-            "MM6 only. Move the outdoor sunlight to sunrise at 5:00 AM, as the GrayFace patch does. "
+            "MM6 and MM8 only. Move the outdoor sunlight to sunrise at 5:00 AM, as the GrayFace patch does. "
             "In vanilla, the first minute after 5:00 AM could keep the light of an earlier daytime hour."};
 
         Bool FixBuffDurationText = {this, "fix_buff_duration_text", true,
@@ -482,6 +482,14 @@ class GameConfig : public Config {
         Bool FixHalfHeightSpellAim = {this, "fix_half_height_spell_aim", true,
             "MM8 only. Aim Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, where they "
             "fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
+
+        Bool FixMM8ArmageddonDamage = {this, "fix_mm8_armageddon_damage", true,
+            "MM8 only. Armageddon deals Dark damage to monsters and the party, as the GrayFace patch does. "
+            "In vanilla it used the unresistable Magic damage type. Native party damage still uses Luck, not stored Dark resistance."};
+
+        Bool FixMM8LightBoltUndead = {this, "fix_mm8_light_bolt_undead", true,
+            "MM8 only. Light Bolt doubles its rolled damage against undead before resistance, as the GrayFace patch does. "
+            "In vanilla it dealt the same damage to undead as to other monsters."};
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};

@@ -50,6 +50,7 @@
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/MM8RacialSpells.h"
+#include "Engine/Spells/MM8SharedSpells2.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM8Cannon.h"
@@ -3506,6 +3507,10 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                     projectileSprite->uSpellID,
                     projectileSprite->spell_level,
                     projectileSprite->spell_skill, pMonster->hp);
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8LightBoltUndead.value() &&
+                    projectileSprite->uSpellID == SPELL_LIGHT_LIGHT_BOLT &&
+                    mm8::isUndeadMonster(pMonster->monsterInfo.id))
+                    uDamageAmount *= 2; // GrayFace H5: double the rolled spell damage before resistance.
                 break;
         }
     }

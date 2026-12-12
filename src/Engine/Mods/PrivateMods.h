@@ -119,6 +119,15 @@ bool chestRerollEnabled(GameTitle title);
 }  // namespace mm6::mods
 
 namespace mm8::mods {
+
+/** Separate exact MM8 capabilities. Sibling-title flags cannot enable either feature. */
+bool allArtifactsEnabled(GameTitle title, const char *flag);
+bool allArtifactsEnabled(GameTitle title);
+bool storageEnabled(GameTitle title, const char *flag);
+bool storageEnabled(GameTitle title);
+bool dragoonClassEnabled(GameTitle title, const char *flag);
+bool dragoonClassEnabled(GameTitle title);
+
 /** Exact MM8-only opt-in for the versioned enhanced Minotaur class-form provider. */
 bool enhancedMinotaurEnabled(GameTitle title, const char *flag);
 bool enhancedMinotaurEnabled(GameTitle title);

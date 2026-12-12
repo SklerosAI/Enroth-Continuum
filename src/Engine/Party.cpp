@@ -214,6 +214,9 @@ void Party::zero(bool resetMouseCursor) {
     monster_for_hunting_killed.fill(false);
     mm8BountyBoards.fill({});
     mm8Fortune = {};
+    mm8ArtifactCollection = {};
+    mm8Storage.clear();
+    mm8StorageRevision = 0;
     days_played_without_rest = 1;
     _questBits.reset();
     pArcomageWins.fill(0);
@@ -1372,6 +1375,13 @@ void Party::recordArtifactAcquisition(const Item &item) {
         warlordRingClaimed = true;
     if (this == pParty && engine && engine->gameTitle() == GameTitle::MM6) {
         mm6::recordArtifactAcquisition(item.itemId);
+        return;
+    }
+    if (this == pParty && engine && engine->gameTitle() == GameTitle::MM8) {
+        if (mm8::mods::allArtifactsEnabled(GameTitle::MM8) || mm8ArtifactCollection.initialized) {
+            mm8::initializeArtifactCollection(this);
+            mm8::recordArtifactAcquisition(&mm8ArtifactCollection, item.itemId);
+        }
         return;
     }
     if (!engine || !mm7::mods::allArtifactsStorageEnabled(engine->gameTitle()))

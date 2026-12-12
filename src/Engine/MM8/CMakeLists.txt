@@ -13,6 +13,8 @@ add_library(engine_mm8_executable STATIC
     MM8ChestRules.cpp MM8ChestRules.h
     MM8ItemUse.cpp MM8ItemUse.h
     MM8MapNotes.cpp MM8MapNotes.h
+    MM8ArtifactCollection.cpp MM8ArtifactCollection.h
+    MM8Storage.h
     MM8Classes.h MM8Skills.h MM8Spells.h)
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm8_executable)
@@ -48,6 +50,7 @@ add_library(engine_mm8_roster STATIC
     MM8MasteryTraining.cpp MM8MasteryTraining.h
     MM8ClassForms.cpp MM8ClassForms.h
     MM8EnhancedMinotaur.cpp MM8EnhancedMinotaur.h
+    MM8EnhancedMinotaurSettings.cpp MM8EnhancedMinotaurSettings.h
     MM8ClassFormIdentity.h
     MM8ClassFormManifest.cpp MM8ClassFormManifest.h
     MM8NativeClassEvent.cpp MM8NativeClassEvent.h
@@ -68,13 +71,13 @@ target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable libra
 target_check_style(engine_mm8_combat_rules)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_executable OBJECT Tests/MM8MapNotes_ut.cpp Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
+    add_library(test_engine_mm8_executable OBJECT Tests/MM8ArtifactCollection_ut.cpp Tests/MM8MapNotes_ut.cpp Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
         Tests/MM8ArenaRules_ut.cpp Tests/MM8ItemUse_ut.cpp)
     target_link_libraries(test_engine_mm8_executable PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_executable)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_executable)
 
-    add_library(test_engine_mm8_roster OBJECT Tests/MM8EnhancedMinotaur_ut.cpp Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp Tests/MM8WorldSource_ut.cpp
+    add_library(test_engine_mm8_roster OBJECT Tests/MM8EnhancedMinotaurSettings_ut.cpp Tests/MM8EnhancedMinotaur_ut.cpp Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp Tests/MM8WorldSource_ut.cpp
         Tests/MM8CharacterState_ut.cpp Tests/MM8CustomRecruits_ut.cpp Tests/MM8MasteryTraining_ut.cpp Tests/MM8ClassForms_ut.cpp Tests/MM8ClassFormManifest_ut.cpp
         Tests/MM8NativeClassEvent_ut.cpp Tests/MM8EventItemRemoval_ut.cpp)
     target_link_libraries(test_engine_mm8_roster PUBLIC testing_unit engine_mm8_roster)

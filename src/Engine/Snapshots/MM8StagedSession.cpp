@@ -1,5 +1,7 @@
 #include "MM8StagedSession.h"
 
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -201,6 +203,10 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     if (features.requiresFork)
         decodeMM8ForkState(staged->packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
     // Pre-extension port packets could only capture neutral fork state. This is the explicit compatibility policy.
+    for (const auto &item : fork.storage) {
+        Item validated;
+        applyMM8WorldItem(item, resources.inventory, &validated);
+    }
     applyMM8ForkState(fork, forkContext, &staged->projection->party());
     validateMM8PartyBuffOverlayHandles(staged->projection->party());
     MM8OverlayRecord overlay(staged->packet.read("overlay.bin"));

@@ -260,6 +260,31 @@ bool chestRerollEnabled(GameTitle title) {
 }  // namespace mm6::mods
 
 namespace mm8::mods {
+
+bool allArtifactsEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+
+bool allArtifactsEnabled(GameTitle title) {
+    return allArtifactsEnabled(title, std::getenv("ENROTH_MM8_ALL_ARTIFACTS"));
+}
+
+bool storageEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+
+bool storageEnabled(GameTitle title) {
+    return storageEnabled(title, std::getenv("ENROTH_MM8_STORAGE"));
+}
+
+bool dragoonClassEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+
+bool dragoonClassEnabled(GameTitle title) {
+    return dragoonClassEnabled(title, std::getenv("ENROTH_MM8_DRAGOON_CLASS"));
+}
+
 bool enhancedMinotaurEnabled(GameTitle title, const char *flag) {
     return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
 }

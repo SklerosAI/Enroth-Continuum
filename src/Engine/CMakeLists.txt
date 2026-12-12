@@ -16,6 +16,7 @@ set(ENGINE_SOURCES
         MM7/MM7SaveValidation.cpp
         MM8/MM8SessionFile.cpp
         MM8/MM8FortuneState.cpp
+        MM8/MM8Storage.cpp
         MM8/MM8SessionResources.cpp
         MM8/MM8SessionPersistence.cpp
         MM8/MM8RosterAdmission.cpp

@@ -166,7 +166,8 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     }
     const bool largeEnvelope = files.size() + 1 + source.mapDeltas.size() > 300;
     files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY),
-        makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner, largeEnvelope)});
+        makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner, largeEnvelope,
+                             party.fork.collection.initialized, !party.fork.storage.empty())});
     for (const auto &[name, bytes] : source.mapDeltas) {
         if (!name.ends_with(".ddm") && !name.ends_with(".dlv"))
             throw Exception("MM8 parked map owner contains a non-delta resource");
@@ -284,7 +285,8 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
         encodeMM8AppearanceState(characterView->appearances(), GameTitle::MM8, &appearances);
         files.push_back({std::string(MM8_APPEARANCE_STATE_ENTRY), std::move(appearances)});
     }
-    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner)});
+    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner, false,
+        party.fork.collection.initialized, !party.fork.storage.empty())});
     for (const auto &entry : original.entries())
         if ((entry.name.ends_with(".ddm") || entry.name.ends_with(".dlv")) && !source.mapDeltas.contains(ascii::toLower(entry.name)))
             throw Exception("MM8 retained capture cannot silently omit a parked map owner");
@@ -307,7 +309,8 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     for (auto &file : files)
         result.upsert(file.name, std::move(file.bytes), MM8SaveOutputPolicy::PORT_SESSION);
     result.upsert(MM8_SESSION_SCHEMA_ENTRY,
-        makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner, result.entries().size() > 300),
+        makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner, result.entries().size() > 300,
+                             party.fork.collection.initialized, !party.fork.storage.empty()),
         MM8SaveOutputPolicy::PORT_SESSION);
     inspectMM8SessionPacket(result, resources);
     return result;

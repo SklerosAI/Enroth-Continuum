@@ -6,6 +6,8 @@
 
 #include "Engine/MM8/MM8ClassForms.h"
 
+class EvtProgram;
+
 namespace mm8 {
 
 struct PromotionQuestBindingDefinition;

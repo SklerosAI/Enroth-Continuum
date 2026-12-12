@@ -17,8 +17,10 @@
 
 namespace passive_test {
 inline void emptySite(EngineController &game) {
-    engine->config->debug.NoActors.setValue(true);
+    // Preserve complete original actor loading and save provenance. Quiesce the loaded records, never omit them.
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     for (Actor &actor : pActors)
         actor.aiState = Removed;
 }
@@ -66,7 +68,7 @@ inline void createPaidRegenerator(EngineController &game) {
 
 inline void waitFiveMinutes(EngineController &game) {
     game.goToGame();
-    engine->config->debug.NoActors.setValue(true); // Explicit encounter suppression, not an encounter-free campaign claim.
+    ASSERT_FALSE(engine->config->debug.NoActors.value()); // Wait5Minutes is REST_WAIT, not the REST_HEAL encounter path.
     const Time before = pParty->GetPlayingTime();
     const int food = pParty->GetFood();
     game.pressAndReleaseKey(PlatformKey::KEY_R);

@@ -75,6 +75,9 @@ treated as wrong. The rest fail, some because the compiled code differs. Hook si
 | E20 | quick spell set to -1 | `0x431F0E`, `0x43217D` | `0x432972`, `0x432BD8` |
 | E22 | Unicorn King and the obelisks | `0x479B04`, `0x424E55` | `0x47B5D5`, `0x4256CE` |
 | H2 | `CheckItemsCount` compare | `0x44985F` | `0x44A9E1` |
+| O9 | post-collision Feather Fall check | `0x473F27` | `0x475CCB`, matched by the original landing calculation |
+| O17 | artifact roll bounds | `0x437932`, `0x43794E`, `0x437AF8` | `0x438473`, `0x43843B`, `0x43848D`, checked by dispatch and divisors |
+| O18 | Elderaxe school before its roll | `0x437948` | `0x438434`, checked through the native504 dispatch branch |
 | O19 | Herald's Boots swiftness | `0x48D992` | `0x48F597` |
 | M14 | Acid Burst damage kind | `0x45119B` | `0x45252B` |
 | M23 | Armageddon damage kind | `0x401B9B` | `0x401BC2` |
@@ -84,7 +87,7 @@ treated as wrong. The rest fail, some because the compiled code differs. Hook si
 | S15 | New Day at month start, the `jbe` | `0x49236F` | `0x49410F`, found by hand |
 | S17 | typed random item roll | `0x4540CF` | `0x4554CD` |
 
-Not located: E5 (`0x40546F`), H1 (`0x446BBA`), O18 (`0x437948`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
+Not located: E5 (`0x40546F`), H1 (`0x446BBA`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
 
 ## How to read the tables
 

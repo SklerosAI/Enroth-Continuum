@@ -251,7 +251,24 @@ GAME_TEST(MM8Dragoon, DISABLED_CreationAndEquipmentCapture) {
     const auto capture = [&](const char *suffix) {
         const auto path = fmt::format("{}-{}.png", stem, suffix);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
-        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+        if (current_screen_type == SCREEN_PARTY_CREATION) {
+            ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+            ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_PARTY_CREATION);
+            RgbaImage frame;
+            game.runGameRoutine([&] {
+                // Creation has its own draw loop. Gameplay HUD textures do not exist before entering the world.
+                render->BeginScene2D();
+                render->ClearTarget(Color(0, 0, 0));
+                pGUIWindow_CurrentMenu->Update();
+                render->flushAndScale();
+                frame = render->MakeFullScreenshot();
+                for (Color &pixel : frame.pixels())
+                    pixel.a = 255;
+            });
+            writeOffscreenCapture(path.c_str(), frame);
+        } else {
+            writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+        }
     };
     ASSERT_NO_FATAL_FAILURE(dt::begin(game));
     capture("creation");

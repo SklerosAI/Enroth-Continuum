@@ -6,6 +6,8 @@
 #include "MM8EnhancedMinotaurTestHelpers.h"
 
 #include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/Tables/ItemTable.h"

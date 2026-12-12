@@ -1,4 +1,6 @@
 #pragma once
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 
 #include <array>
 #include <memory>

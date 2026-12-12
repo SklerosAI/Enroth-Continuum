@@ -35,8 +35,16 @@ class Files {
         setEnabled(enabled);
     }
     ~Files() {
-        if (_oldDirectory) setenv("ENROTH_MM8_MOD_DIR", _oldDirectory->c_str(), 1); else unsetenv("ENROTH_MM8_MOD_DIR");
-        if (_oldFlag) setenv("ENROTH_MM8_PRIVATE_PORTRAITS", _oldFlag->c_str(), 1); else unsetenv("ENROTH_MM8_PRIVATE_PORTRAITS");
+        if (_oldDirectory) {
+            setenv("ENROTH_MM8_MOD_DIR", _oldDirectory->c_str(), 1);
+        } else {
+            unsetenv("ENROTH_MM8_MOD_DIR");
+        }
+        if (_oldFlag) {
+            setenv("ENROTH_MM8_PRIVATE_PORTRAITS", _oldFlag->c_str(), 1);
+        } else {
+            unsetenv("ENROTH_MM8_PRIVATE_PORTRAITS");
+        }
         std::filesystem::remove_all(_root);
     }
     void setEnabled(bool enabled) { setenv("ENROTH_MM8_PRIVATE_PORTRAITS", enabled ? "1" : "0", 1); }

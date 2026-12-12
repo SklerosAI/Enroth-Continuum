@@ -2,6 +2,7 @@
 #include <array>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8PrivateModsTestHelpers.h"

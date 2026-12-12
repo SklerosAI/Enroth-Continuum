@@ -58,8 +58,12 @@ class Files {
         std::ofstream(path, std::ios::binary).write(encoded.str().data(), encoded.size());
     }
     void install(const Party &party) {
+        // Publish the synthetic package before enabling it. Creation frames may have cached its empty directory.
+        setEnabled(false);
+        (void) optionalMM8Portrait(pParty->pCharacters.rosterAt(0));
         for (size_t roster = 0; roster < 5; ++roster)
             write(party, roster, "normal", normalColor(roster));
+        setEnabled(true);
     }
 
  private:

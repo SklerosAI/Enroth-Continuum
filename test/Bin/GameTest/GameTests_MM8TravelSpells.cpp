@@ -654,9 +654,9 @@ static void expectSlots(int count) {
 static MM8ItemRecord holdLloyd(EngineController &game) {
     MM8ItemRecord result;
     game.runGameRoutine([&] {
-        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(343)), SPELL_WATER_LLOYDS_BEACON);
+        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(332)), SPELL_WATER_LLOYDS_BEACON);
         Item scroll;
-        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(343)); // Declared native scroll acquisition fixture.
+        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(332)); // Declared native scroll acquisition fixture.
         scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0x6D);
         pParty->setHoldingItem(scroll);
         result = ore_test::nativeItem(pParty->pPickedItem);
@@ -670,7 +670,7 @@ static void useHeld(EngineController &game) {
 }
 
 static void openHeldLloyd(EngineController &game, int slots) {
-    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(343));
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(332));
     ASSERT_NO_FATAL_FAILURE(useHeld(game));
     ASSERT_NO_FATAL_FAILURE(expectSlots(slots));
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // Accepted ordinary scroll queue, not an extra book charge.
@@ -933,9 +933,9 @@ static void prepare(EngineController &game, int mana) {
 static MM8ItemRecord hold(EngineController &game) {
     MM8ItemRecord result;
     game.runGameRoutine([&] {
-        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(342)), SPELL_WATER_TOWN_PORTAL);
+        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(330)), SPELL_WATER_TOWN_PORTAL);
         Item scroll;
-        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(342)); // Declared native acquisition fixture.
+        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(330)); // Declared native acquisition fixture.
         scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0x57);
         pParty->setHoldingItem(scroll);
         result = ore_test::nativeItem(pParty->pPickedItem);
@@ -944,7 +944,7 @@ static MM8ItemRecord hold(EngineController &game) {
 }
 
 static void attempt(EngineController &game, bool success) {
-    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(342));
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(330));
     auto *random = application->component<EngineRandomComponent>();
     const auto previous = random->captureGameplayState();
     MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));
@@ -1064,7 +1064,7 @@ GAME_TEST(MM8HeldTownPortalProfile, DISABLED_ContinueProfile) {
     ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
     engine->config->debug.AllMagic.setValue(false);
     engine->config->debug.NoDamage.setValue(true);
-    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(342));
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(330));
     ASSERT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_WATER), CombinedSkillValue::none());
     ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
     const auto items = ore_test::ownedItems(*pParty);
@@ -1107,7 +1107,7 @@ GAME_TEST(MM8HeldTownPortalProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_EQ(departure->header().mapName(), "out01.odm");
     ASSERT_EQ(arrival->header().mapName(), "out02.odm");
     ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
-    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(342));
+    EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(330));
     ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "autosave.mm8", *departure));
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     EXPECT_EQ(pParty->pCharacters[0].mana, 100);

@@ -217,6 +217,10 @@ ones whose frames changed afterwards, and a creature whose frames changed since 
 decision. Redo requests reach the next re-render round with the owner's note as the correction. One decision covers
 both the main frame and the animation set of a creature, so once either changes the whole request waits for the owner.
 
+Owner decision of 2026-12-12: animation frames are plain upscales in all three games, because single-frame redraws
+drift in design across a cycle. Each creature's main still keeps its redraw, and animation sets the owner had already
+approved keep theirs. The replaced redraws are kept in `rerender/kept-animations-20261212/`.
+
 Most monster frames serve two or three tiers through different palettes in all three games, and each frame was
 rendered once in its first tier's palette. Owner decision of 2026-12-12: after the owner reviews the single renders,
 Claude recolours approved frames into the other tiers' palettes without rendering. The art pack then has to choose a

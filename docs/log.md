@@ -876,3 +876,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   creatures the owner already approved.
 - 2026-12-12: At the owner's choice, MM6 WARN frames and the front walk and attack animations the owner rejected became
   plain upscales, because frame-by-frame redraws drifted in design across a walk cycle.
+- 2026-12-12: Owner decision: every creature and decoration animation frame in MM6, MM7 and MM8 is a plain upscale,
+  and each creature's main still keeps its reference-edit redraw. Sets the owner had already approved stay as they are.

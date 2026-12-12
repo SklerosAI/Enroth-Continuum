@@ -1958,6 +1958,10 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 break;
 
             case SPECIAL_ATTACK_STEAL: {
+                // GF48EF93 acts after the native candidate/saving-throw draws. It changes no physical hit/recovery.
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8StolenItemRecovery.value() &&
+                    pActor->items[0].itemId != ITEM_NULL && pActor->items[1].itemId != ITEM_NULL)
+                    return 0;
                 playReaction(SPEECH_ITEM_BROKEN);
                 Item *actoritems = &pActor->items[0];
                 if (pActor->items[0].itemId != ITEM_NULL) {

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Engine/Mods/ArcomageArtifacts.h"
+#include "Engine/MM8/MM8ItemTint.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -2066,12 +2067,11 @@ static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage
 
         // TODO(pskelton): #time check tickcount usage here
         render->BlendTextures(x, y, item_texture, enchantment_texture, platform->tickCount() / 10, 0, 255);
-    } else if (item->IsBroken()) {
-        render->DrawQuad2D(item_texture, {x, y}, colorTable.Red);
-    } else if (!item->IsIdentified() && (engine->config->gameplay.ShowUndentifiedItem.value() || id)) { // TODO(captainurist): after my changes id==0 is a valid item id
-        render->DrawQuad2D(item_texture, {x, y}, colorTable.Green);
     } else {
-        render->DrawQuad2D(item_texture, {x, y});
+        const auto tint = mm8::inventoryItemTint(engine->gameTitle(), engine->config->gameplay.FixMM8BrokenItemTint.value(),
+            current_screen_type == SCREEN_HOUSE, item->IsBroken(), item->IsIdentified(),
+            engine->config->gameplay.ShowUndentifiedItem.value() || id);
+        render->DrawQuad2D(item_texture, {x, y}, tint.value_or(colorTable.White));
     }
 
     if (doZDraw)

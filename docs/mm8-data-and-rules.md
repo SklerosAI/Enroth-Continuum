@@ -1138,6 +1138,23 @@ Port-produced MM8 saves already rebase their native session clock to paused real
 turn queue and restores real-time mode; it does not restore an in-progress turn scheduler. Acceptance from actual
 turn-based movement through ordinary files and subsequent spell input is tracked separately from that source fact.
 
+Default-on `gameplay.fix_mm8_stolen_item_recovery` suppresses false theft feedback only when both native monster
+slots are full, after the ordinary item-candidate and saving-throw RNG. It reports the first native stolen slot
+when no ordinary item has already been reported. Transferring stolen items to the held cursor does not itself
+qualify a corpse for another random-loot opportunity. Ordinary gold, carried-item and random-treasure ownership
+and the native random-loot removal policy remain independent. Off retains the original feedback and fallback
+behavior. Actual theft, earned recovery and native-file continuation have separate acceptance gates.
+
+Default-on `gameplay.fix_mm8_broken_item_tint` keeps broken unidentified items red in an MM8 house inventory.
+The native-off comparison gives unidentified green priority only in that house context. Unidentified unbroken
+items in the native house remain green, including physical record zero. Other titles, non-house highlighting,
+aura animation and item state are independent. The default broken-red priority was already correct; this exposes
+the original comparison. Pixel and whole-frame acceptance use actual repair-service input and native icon pixels.
+
+The existing default-on `gameplay.fix_unimplemented_monster_spells` rejects native monster Implosion and Mass
+Distortion selections, allowing another native action. Disabling it retains the wasted casting turn with no spell
+effect. These spells are not newly implemented. Actual original-row AI admission/fallback acceptance is separate.
+
 ## Native event cannon
 
 Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon

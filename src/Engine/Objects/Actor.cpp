@@ -4053,11 +4053,16 @@ void Actor::LootActor() {
             itemFound = true;
         }
     }
+    const bool fixedStolenRecovery = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8StolenItemRecovery.value();
     if (this->items[0].itemId != ITEM_NULL) {
+        // GF425A40 wraps this first native stolen-slot transfer only. Ordinary random/carried item reports stay owned above.
+        if (fixedStolenRecovery && !itemFound)
+            StatusBarItemFound(foundGold, pItemTable->items[this->items[0].itemId].unidentifiedName);
         if (!pParty->addItemToParty(&this->items[0])) {
             pParty->placeHeldItemInInventoryOrDrop();
             pParty->setHoldingItem(this->items[0]);
-            itemFound = true;
+            if (!fixedStolenRecovery)
+                itemFound = true;
         }
         this->items[0].Reset();
     }
@@ -4065,7 +4070,8 @@ void Actor::LootActor() {
         if (!pParty->addItemToParty(&this->items[1])) {
             pParty->placeHeldItemInInventoryOrDrop();
             pParty->setHoldingItem(this->items[1]);
-            itemFound = true;
+            if (!fixedStolenRecovery)
+                itemFound = true;
         }
         this->items[1].Reset();
     }

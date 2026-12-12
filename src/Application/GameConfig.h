@@ -466,6 +466,14 @@ class GameConfig : public Config {
             "MM8 only. Clear already queued current-frame input after an accepted rest encounter before its one exit message, "
             "as the GrayFace patch does. Disable to retain native queued R/Escape input."};
 
+        Bool FixMM8StolenItemRecovery = {this, "fix_mm8_stolen_item_recovery", true,
+            "MM8 only. Suppress theft feedback when both monster slots are full, report its first recovered stolen item, "
+            "and prevent cursor recovery alone from enabling repeated corpse loot, as the GrayFace patch does."};
+
+        Bool FixMM8BrokenItemTint = {this, "fix_mm8_broken_item_tint", true,
+            "MM8 only. Show broken unidentified items in red in a house inventory, as the GrayFace patch does. "
+            "Disable to retain the native unidentified-green priority in that context only."};
+
         Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
             "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
             "This does not change spell-point payment or the independent dialog-recovery option."};

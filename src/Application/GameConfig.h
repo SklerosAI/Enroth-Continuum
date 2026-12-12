@@ -502,6 +502,13 @@ class GameConfig : public Config {
             "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
             "chest screen turns. In vanilla, an item that didn't fit was never shown."};
 
+        Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
+            "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "
+            "Modified data remains as supplied. Read at resource initialization."};
+        Bool FixMM8TrashPerception = {this, "fix_mm8_trash_perception", true,
+            "MM8 only. Recognized original trash heaps check Perception and share the existing failure message. "
+            "Modified event data remains as supplied. Read at resource initialization."};
+
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "
             "Modified or unrecognized files are left as supplied."};

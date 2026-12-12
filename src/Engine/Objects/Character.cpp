@@ -4812,26 +4812,42 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 if (!actorPtr->ActorHitOrMiss(playerPtr))
                     return;
 
-                bool shielded = false;
-                if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active())
-                    shielded = true;
-                if (pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active())
-                    shielded = true;
-                if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
-                    shielded = true;
-                if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_STORM))
-                    shielded = true;
-                if (playerPtr->wearsItem(ITEM_ARTIFACT_GOVERNORS_ARMOR))
-                    shielded = true;
-                if (playerPtr->wearsItem(ITEM_RELIC_KELEBRIM))
-                    shielded = true;
-                if (playerPtr->wearsItem(ITEM_ARTIFACT_ELFBANE))
-                    shielded = true;
-                if (InventoryConstEntry offHandItem = playerPtr->inventory.functionalEntry(ITEM_SLOT_OFF_HAND);
-                    offHandItem && offHandItem->isShield() && playerPtr->getActualSkillValue(SKILL_SHIELD).mastery() == MASTERY_GRANDMASTER)
-                    shielded = true;
-                if (shielded)
-                    dmgToReceive >>= 1;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    // MM8-Rel.exe 0x438B7E..0x438BEF applies these independently, truncating at each step.
+                    if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active())
+                        dmgToReceive >>= 1;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
+                        dmgToReceive >>= 1;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_STORM))
+                        dmgToReceive >>= 1;
+                    if (playerPtr->pActiveSkills[SKILL_SHIELD].mastery() == MASTERY_GRANDMASTER) {
+                        for (ItemSlot hand : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND}) {
+                            if (InventoryConstEntry shield = playerPtr->inventory.functionalEntry(hand); shield && shield->isShield())
+                                dmgToReceive >>= 1;
+                        }
+                    }
+                } else {
+                    bool shielded = false;
+                    if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active())
+                        shielded = true;
+                    if (pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active())
+                        shielded = true;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
+                        shielded = true;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_STORM))
+                        shielded = true;
+                    if (playerPtr->wearsItem(ITEM_ARTIFACT_GOVERNORS_ARMOR))
+                        shielded = true;
+                    if (playerPtr->wearsItem(ITEM_RELIC_KELEBRIM))
+                        shielded = true;
+                    if (playerPtr->wearsItem(ITEM_ARTIFACT_ELFBANE))
+                        shielded = true;
+                    if (InventoryConstEntry offHandItem = playerPtr->inventory.functionalEntry(ITEM_SLOT_OFF_HAND);
+                        offHandItem && offHandItem->isShield() && playerPtr->getActualSkillValue(SKILL_SHIELD).mastery() == MASTERY_GRANDMASTER)
+                        shielded = true;
+                    if (shielded)
+                        dmgToReceive >>= 1;
+                }
             }
 
             if (actorPtr->buffs[ACTOR_BUFF_SHRINK].Active()) {

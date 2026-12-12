@@ -35,8 +35,11 @@ class ResourceManager {
      * @param lightness                 Lightness multiplier for the bitmaps and palettes this class returns.
      * @param gameTitle                 Title whose archives are opened.
      * @param mm6DataFixes               Whether recognized original MM6 event data receives the title's fixes.
+     * @param mm8JuggernautRadius        Apply the recognized MM8 Juggernaut radius correction.
+     * @param mm8TrashPerception         Apply recognized MM8 trash-heap Perception/message corrections.
      */
-    void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true);
+    void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
+              bool mm8JuggernautRadius = true, bool mm8TrashPerception = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -163,5 +166,7 @@ class ResourceManager {
     float _lightness = 1.0f;
     GameTitle _gameTitle = GameTitle::MM7;
     bool _mm6DataFixes = true;
+    bool _mm8JuggernautRadius = true;
+    bool _mm8TrashPerception = true;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

@@ -556,6 +556,8 @@ def review(args):
           '<script src="review.js" defer></script>\n  <link rel="stylesheet" href="quick-review.css">'
           '\n  <script src="quick-review.js" defer></script>')
     patch(board / 'review_server.py', "'review-config.js']}", "'review-config.js'," + ','.join(f"'{n}'" for n in BOARD_EXTRAS) + ']}')
+    patch(board / 'review_server.py', "server=http.server.ThreadingHTTPServer(('127.0.0.1',args.port),Handler)",
+          "server=type('Server',(http.server.ThreadingHTTPServer,),{'request_queue_size':128})(('127.0.0.1',args.port),Handler)")
     for name in ('inventory.json', 'native-ui-protection.json'):
         shutil.copy2(PROJECT / 'reports' / name, reports / name)
     queue = load_queue('all')

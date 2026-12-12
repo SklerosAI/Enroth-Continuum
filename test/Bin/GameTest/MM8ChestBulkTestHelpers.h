@@ -198,7 +198,7 @@ inline void prepareTelekinesis() {
     hero.health = hero.GetMaxHealth();
     ASSERT_GE(hero.mana, 40);
     // Declared healthy native recipient. Target confirmation starts caster recovery and selects the next ready
-    // member before the native chest event. Solo inactive chest access belongs to the separate GrayFace S22 gate.
+    // member before the native chest event. Solo inactive chest access is not established by this two-body native fixture.
     auto &recipient = pParty->pCharacters.rosterAt(7);
     recipient.conditions.resetAll();
     recipient.uLevel = 20;

@@ -852,9 +852,11 @@ player's own executable, and `gameplay.fix_*` flags for patch fixes.
 Native MM8 Telekinesis target confirmation starts caster recovery and selects the next ready member before its
 chest event. The selected member supplies the Disarm score. With no ready member, the native chest handler refuses
 before trap handling. Original target confirmation at `0x4314FC..0x431503`, recovery selection at
-`0x48FC1F..0x48FC46` and the chest guard at `0x4200F3..0x4200F9` retain this ordering. GrayFace S22 removes that chest
-refusal separately. The bounded native Telekinesis fixture supplies two healthy occupied bodies and observes the
-recipient handoff. It does not establish solo inactive chest access.
+`0x48FC1F..0x48FC46` and the chest guard at `0x4200F3..0x4200F9` retain this ordering. GrayFace's S22 hook removes a
+recovering-portrait selection refusal at its separate 1.1 address `0x420F1F`, allowing an explicitly selected member
+to interact. It does not remove this chest guard or define an implicit fallback body. The bounded native
+Telekinesis fixture supplies two healthy occupied bodies and observes the recipient handoff. It does not establish
+solo inactive chest access.
 
 ## Fixes from the GrayFace patch
 

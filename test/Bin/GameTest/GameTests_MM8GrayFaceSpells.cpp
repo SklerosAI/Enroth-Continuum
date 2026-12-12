@@ -13,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Objects/Actor.h"
@@ -165,7 +166,8 @@ GAME_TEST(MM8GrayFaceSpells, LightBoltRealProjectileDoublesOnlyMM8UndeadBeforeRe
         for (int nativeMonster : {52, 91}) { // MM8 Vampire is undead; Cyclops is not, despite MM7's ID range.
             for (int resistance : {0, 50, 200}) {
                 for (bool fixed : {true, false}) {
-                    SCOPED_TRACE(std::make_tuple(std::to_underlying(spell), nativeMonster, resistance, fixed));
+                    SCOPED_TRACE(fmt::format("spell={} nativeMonster={} resistance={} fixed={}",
+                        std::to_underlying(spell), nativeMonster, resistance, fixed));
                     engine->config->gameplay.FixMM8LightBoltUndead.setValue(fixed);
                     for (Actor &actor : pActors)
                         actor.aiState = Removed;

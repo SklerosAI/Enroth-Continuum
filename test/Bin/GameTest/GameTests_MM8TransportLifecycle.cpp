@@ -16,6 +16,7 @@
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8MapDecode.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 #include "GUI/UI/Houses/Transport.h"
 #include "Utility/ScopeGuard.h"
 

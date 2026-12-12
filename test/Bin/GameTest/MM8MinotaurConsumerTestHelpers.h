@@ -13,6 +13,7 @@
 
 #include "Application/GameConfig.h"
 #include "Engine/Localization.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
@@ -306,13 +307,21 @@ inline void cast(EngineController &game, SpellId spell) {
     int target = -1;
     if (spell == SPELL_LIGHT_LIGHT_BOLT || spell == SPELL_DARK_TOXIC_CLOUD) {
         // Declared target placement. Spell acquisition and the native actor-target prompt remain ordinary input.
-        game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(5688, 9168, 736), 180);
+        const auto island = pMapTable->GetMapInfo("out01.odm");
+        if (engine->_currentLoadedMapId != island)
+            game.teleportTo(island, Vec3f(0, 0, 10000), 0);
+        const auto start = MapDestination(island, MAP_START_POINT_PARTY).resolvePlacement();
+        ASSERT_TRUE(start);
+        game.teleportTo(island, start->pos, start->yaw * 90 / 512, start->pitch * 90 / 512);
         for (Actor &actor : pActors)
             actor.aiState = Removed;
         const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
-        Actor *dummy = game.spawnMonster(pParty->pos + forward * 384, static_cast<MonsterId>(4), SPAWN_DUMMY);
+        Actor *dummy = game.spawnMonster(pParty->pos + forward * 300, static_cast<MonsterId>(4), SPAWN_DUMMY);
         ASSERT_NE(dummy, nullptr);
         target = dummy->id;
+        game.tick();
+        game.pointMouseAtActor(target);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
     }
     const int before = hero.mana;
     game.castSpell(0, spell); // Actual book open, school tab, selection and confirm buttons.

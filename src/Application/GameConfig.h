@@ -293,6 +293,10 @@ class GameConfig : public Config {
             "and a scroll used on a portrait asks for its target, as the GrayFace patch does. "
             "In vanilla a scroll whose spell asked for a target went back into the backpack."};
 
+        Bool FixMM8WaterDamage = {this, "fix_mm8_water_damage", true,
+            "MM8 only. Drowning uses Water resistance, as the GrayFace patch does. "
+            "Disable to restore the original Fire damage type. The hazard amount and timer remain native."};
+
         Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
             "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
             "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};

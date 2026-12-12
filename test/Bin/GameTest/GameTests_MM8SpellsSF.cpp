@@ -12,6 +12,8 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 
+#include "Application/GameConfig.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/Processor.h"
@@ -31,6 +33,8 @@
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGame.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
@@ -197,6 +201,63 @@ GAME_TEST(MM8RacialSpells, LevitateKeepsPartyFromDrowning) {
         } else {
             EXPECT_LT(hpTape.delta(), 0);
             EXPECT_CONTAINS(statusTape, drowning);
+        }
+    }
+}
+
+GAME_TEST(MM8WaterDamage, DefaultWaterAndVanillaFireUseEachOccupiedMembersOwnResistance) {
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_KNIGHT));
+        engine->config->gameplay.FixMM8WaterDamage.setValue(fixed);
+        engine->config->debug.NoDamage.setValue(false);
+        // Declared retained roster and resistance fixtures, not recruitment or resistance acquisition.
+        constexpr std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+        const Character prototype = pParty->pCharacters[0];
+        for (size_t roster : members)
+            pParty->pCharacters.rosterAt(roster) = prototype;
+        pParty->pCharacters.setActiveRosterIds(members);
+        pParty->setActiveCharacterIndex(0);
+        GameUI_LoadPlayerPortraitsAndVoices();
+        std::array<int, 5> health;
+        std::array<int, 5> damage;
+        for (size_t slot = 0; slot < members.size(); ++slot) {
+            Character &body = pParty->pCharacters[slot];
+            body.inventory.clear();
+            body._stats[ATTRIBUTE_LUCK] = 13;
+            body.sResFireBase = slot % 2 ? 30000 : 0;
+            body.sResWaterBase = slot % 2 ? 0 : 30000;
+            body.health = body.GetMaxHealth();
+            health[slot] = body.health;
+            damage[slot] = body.GetMaxHealth() / 10;
+            ASSERT_GT(damage[slot], 0);
+            ASSERT_LT(damage[slot], 16);
+            EXPECT_EQ(body.GetActualLuck(), 13);
+        }
+        for (Actor &actor : pActors)
+            actor.aiState = Removed; // Isolate the environmental consumer from unrelated attacks.
+        const Vec3f water = openWater();
+        ASSERT_NE(water, Vec3f());
+        auto *random = application->component<EngineRandomComponent>();
+        const auto original = random->captureGameplayState();
+        MM_AT_SCOPE_EXIT(random->setType(original.type); random->restoreGameplayState(original));
+        random->setType(RANDOM_ENGINE_SEQUENTIAL);
+        random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 29});
+        auto status = tapes.statusBar();
+        test.startTaping();
+        // Native terrain and collision publish the actual drowning flag. Placement and zero fall velocity are
+        // explicit fixtures, so fall damage is not confused with the resistance being tested.
+        pParty->pos = water;
+        pParty->uFallStartZ = water.z;
+        pParty->velocity = Vec3f();
+        pParty->_6FC_water_lava_timer = pParty->GetPlayingTime() - 1_ticks;
+        game.tick(2);
+        EXPECT_TRUE(pParty->uFlags & PARTY_FLAG_WATER_DAMAGE);
+        EXPECT_CONTAINS(status, localization->str(LSTR_YOU_ARE_DROWNING));
+        for (size_t slot = 0; slot < members.size(); ++slot) {
+            const bool protectedMember = fixed ? slot % 2 == 0 : slot % 2 != 0;
+            EXPECT_EQ(pParty->pCharacters[slot].health, health[slot] - (protectedMember ? 0 : damage[slot])) << slot;
         }
     }
 }

@@ -1476,7 +1476,9 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
                 character.pCharacterBuffs[CHARACTER_BUFF_WATER_WALK].Active()) {
                 character.playEmotion(PORTRAIT_SMILE, 0_ticks);
             } else if (!character.hasUnderwaterSuitEquipped()) {
-                character.receiveDamage((int64_t)character.GetMaxHealth() * 0.1, DAMAGE_FIRE); // TODO(pskelton): fire damage?
+                const DamageType damageType = engine->gameTitle() == GameTitle::MM8 &&
+                    engine->config->gameplay.FixMM8WaterDamage.value() ? DAMAGE_WATER : DAMAGE_FIRE;
+                character.receiveDamage((int64_t)character.GetMaxHealth() * 0.1, damageType);
                 engine->_statusBar->setEventShort(LSTR_YOU_ARE_DROWNING);
             } else {
                 character.playEmotion(PORTRAIT_SMILE, 0_ticks);

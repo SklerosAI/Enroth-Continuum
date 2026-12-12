@@ -41,6 +41,11 @@ behavior, never by patching the executable:
   leaves patched or modded files alone, behind a flag like `fix_data_files`.
 - Every fix lands with a test that reproduces the player-visible symptom.
 
+M17 uses the patch's `WaterWalkDamage` default2, the Water damage type. The native drowning path instead uses
+Fire. MM8's default-on `gameplay.fix_mm8_water_damage` selects Water resistance for each occupied character.
+Its off mode retains native Fire resistance. Existing protection, damage quantity and water/lava deadlines keep
+their separate contracts. The hook and default are pinned in `MMHooks.pas:3600` and `MMCommon.pas:217`.
+
 S17's common hook increments the typed-choice remainder only after a positive-total draw. MM8 uses the existing
 default-on `gameplay.fix_item_generation` control and exposes an explicit off-mode comparison. Zero-total pools
 bypass that hook. ANY-item and standard-enchantment choices remain raw in both settings, while special choice
@@ -160,7 +165,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M14 | Acid Burst did Physical damage | engine | open | `spells.txt` school `none` falls to Physical, `Spells.cpp:541` |
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | unchecked | |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
-| M17 | Walking on water dealt Fire damage | engine | open | `DAMAGE_FIRE`, `Engine.cpp:1405` |
+| M17 | Walking on water dealt Fire damage | engine | authored | `fix_mm8_water_damage`, five-member native-water control pending |
 | M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | unchecked | |
 | M19 | A monster's spell at another monster used the wrong spell for damage | engine | unchecked | |
 | M20 | Berserk melee monsters hit the party from afar after their target died | engine | unchecked | |

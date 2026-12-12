@@ -512,7 +512,8 @@ def file_sha(path):
 def rerender(args):
     """Archives every frame that needs another render, with its reasons and its own corrected prompt, as a CRC bundle
     of one task per frame. Sources are frames with no finished render, FAIL verdicts on the frames' current images
-    and the owner's queued redo requests on those images."""
+    and the owner's queued redo requests on those images. An owner's approval of a frame's current image overrides
+    Claude's FAIL on it."""
     require_ssd()
     if (BUNDLE / 'manifest.jsonl').exists():
         previous = [json.loads(line) for line in (BUNDLE / 'manifest.jsonl').read_text().splitlines()]
@@ -529,8 +530,9 @@ def rerender(args):
     label = {}
     for f in review_findings():
         label[f['id']] = f.get('label') or label.get(f['id'])
+        prompt = receipt_prompt(f['id'])
         current = (f['sha'] == file_sha(paths(f['id'])['final']) if f['sha'] else  # Early sheets recorded no hash.
-                   CORRECTION not in (receipt_prompt(f['id']) or ''))
+                   prompt is not None and CORRECTION not in prompt)
         if f.get('verdict') == 'FAIL' and f['id'] in assets and current:
             reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
                                      'source': f['source'], 'upscale': f.get('upscale', False)})
@@ -541,6 +543,12 @@ def rerender(args):
             if sid in assets and final.exists() and file_sha(final) == request['source_hashes'].get(sid):
                 reasons[sid].append({'reason': 'owner redo', 'note': request['note'],
                                      'fix': f"The reviewer asked for this change: {request['note']}"})
+    for unit in (json.loads(state.read_text())['units'].values() if state.exists() else []):
+        for sid, sha in unit['hashes'].items() if unit['decision'] == 'approved' else []:
+            if sid in reasons and paths(sid)['final'].exists() and file_sha(paths(sid)['final']) == sha:
+                reasons[sid] = [r for r in reasons[sid] if r['reason'] != 'review FAIL']
+                if not reasons[sid]:
+                    del reasons[sid]
     archive = OUT / 'rerender'
     archive.mkdir(exist_ok=True)
     listed = archive / 'upscale.txt'  # Curated ids of technical images, one per line, # starts a comment.

@@ -246,7 +246,8 @@ match, such as particles on black, masks, light maps and flat or animated water 
 `mm6-sprite-batch.py labels --game <g>` writes `frame-labels.jsonl`, one line per frame with its identity, view,
 label and latest verdict, which is the starting point for later passes.
 A frame gets at most three automatic redraws. A FAIL after that waits for the owner's review, and `rerender` reports
-it as `left_for_owner`, while an owner's redo request still renders. `review-sheets.py --unlabelled` builds sheets for
+it as `left_for_owner`, while an owner's redo request still renders and an owner's approval of a frame's current
+image overrides Claude's FAIL on it. `review-sheets.py --unlabelled` builds sheets for
 frames whose image an earlier review saw without recording a label, which is how the MM6 frames passed by the first
 review got theirs.
 

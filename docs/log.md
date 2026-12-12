@@ -867,3 +867,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   sent the failures to CRC one frame at a time with fresh seeds. Technical MM7 textures get a plain upscale instead.
 - 2026-12-12: Completed follow-up Codex checkout documentation cleanup, removed remaining obsolete SSD limits and
   recorded the unaccepted MM8 candidate and retained lanes for a later owner-directed restart.
+- 2026-12-12: Claude's art review covers every non-effect MM6, MM7 and MM8 reference-edit frame with a label, after
+  up to three single-frame redraws of each failure. 86 MM6, 3 MM7 and 22 MM8 frames still fail and wait for owner
+  review.

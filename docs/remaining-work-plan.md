@@ -20,6 +20,9 @@ All execution below is conditional on a later owner instruction to resume the re
 documentation cleanup, then fifty MM8 items in ten-item rounds with parallel bounded lanes and affected
 builds/tests after each round. This supersedes the MM8 feature pause. MM6/MM7 backlog work and other paused
 experiments remain outside this instruction. Installed app replacement and owner-save changes are not included.
+**MM8_DEVELOPMENT = AWAITING_RESTART.** The current owner request covers documentation cleanup and SSD
+readiness only. MM8 implementation awaits a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
 The owner separately authorizes the bounded [nine-image local GPU comparison](mm6-local-image-tools.md) on
 December 11, including SSD tool installation and memory use without artificial caps. Its nine samples are complete.
@@ -85,7 +88,7 @@ Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenan
 and MM8 feature work in its existing dependency order. The completed 100-outcome source milestone is recorded
 on the status page. Remaining campaign and delivery work keeps the order below.
 and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
-The December 12 instruction selects MM8 implementation after documentation cleanup. MM6/MM7 owner play continues.
+This documentation pass prepares the MM8 restart. It starts no implementation or gameplay tests.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.

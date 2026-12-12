@@ -865,3 +865,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.
 - 2026-12-12: Claude reviewed the 900 MM6 re-renders and all MM7 reference-edit frames, labelling every frame, and
   sent the failures to CRC one frame at a time with fresh seeds. Technical MM7 textures get a plain upscale instead.
+- 2026-12-12: Completed follow-up Codex checkout documentation cleanup, removed remaining obsolete SSD limits and
+  recorded the unaccepted MM8 candidate and retained lanes for a later owner-directed restart.

@@ -31,12 +31,12 @@ git show codex/mm8:docs/mm8-validation-plan.md
 git show codex/mm8:docs/mm8-full-implementation-todo.md
 ```
 
-The owner authorizes documentation cleanup on December 12, followed by fifty concrete MM8 items in ten-item
-rounds with parallel bounded lanes and affected builds/tests after each round. MM6/MM7 backlog work and paused
-artwork experiments retain their existing boundaries. This documentation cleanup changes no runtime or checklist.
+The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
+a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
-The [shared remaining-work plan](remaining-work-plan.md#mm8-remaining-order) summarizes the sequence. Start with
-actual native Fortune provider entry and paid-service continuation, then extend regional/dungeon progression.
+The [shared remaining-work plan](remaining-work-plan.md#mm8-remaining-order) summarizes the sequence. The current
+continuing MM8 status records accepted provider routes and the unaccepted batch to investigate on restart.
 Existing chest/corpse/bookshelf adapters and paid-ore backend fixtures are not absent features or complete player routes.
 Enhanced Minotaur, Dragoon, artifact/storage, vendor refresh, horseshoes, overrides and original-save compatibility
 retain their separate owners and acceptance gates. A missing import corpus does not block port-produced campaigns.

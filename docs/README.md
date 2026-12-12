@@ -25,6 +25,9 @@ scope and final regression. Complete campaign, original-save compatibility, requ
 Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
 The December 12 owner instruction authorizes documentation cleanup followed by MM8 development in ten-item
 rounds. Resume in the continuing MM8 checkout after cleanup, with the affected build and tests after each round.
+The current owner request covers documentation cleanup and SSD readiness only. MM8 implementation awaits
+a new restart instruction. Preserve existing source lanes and unfinished checks in place. MM6/MM7 and artwork
+work retain their separate scopes. The continuing MM8 status owns the restart boundary.
 
 ## Reading order
 
@@ -48,7 +51,7 @@ first rule is that current source and tests outrank anything written here.
 - **Status:** [MM6 campaign status](mm6-campaign-status.md), [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md),
   [MM7 status](mm7-status.md),
   [open questions](open-questions.md), [releases](releases.md)
-- **Remaining work:** [trilogy plan](remaining-work-plan.md), including planning-only authorization and playtest triggers.
+- **Remaining work:** [trilogy plan](remaining-work-plan.md), including current scope, priorities and playtest triggers.
 - **Phase IV:** [Enroth Architect](enroth-architect.md), deferred content creation after all three games are functionally complete.
 - **Engine:** [engine architecture and runtime map](engine-architecture.md)
 - **Arcomage artifacts:** [The Three Rings of Arcomage](arcomage-three-rings.md)

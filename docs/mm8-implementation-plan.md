@@ -11,6 +11,8 @@ The historical implementation authorization dates to 2026-11-27. The owner now a
 only on 2026-12-07. Development remains paused. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
 The foundation authorization dates to 2026-11-27. The December 12 owner instruction resumes MM8 after
 documentation cleanup, in ten-item rounds with affected builds/tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
+The foundation authorization dates to 2026-11-27. The current documentation pass prepares a later MM8 restart.
+It starts no implementation or gameplay tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
 for the current proposed slices and acceptance boundaries. The foundation design below is not a request to repeat it.
 The historical inspected baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.
@@ -28,6 +30,8 @@ The owner also requires [MM8 mods and custom-character support](mm8-mods-and-cus
 registration, enhanced Minotaur Self and chosen Light/Dark progression with Cleric SP growth, Fortune's Turn,
 Dragoon and the other existing mods. The continuing source has a Light/Dark creation selector whose current
 acceptance is recorded on the status page.
+Dragoon and the other existing mods. Check the continuing MM8 status for the current Light/Dark creation selector
+implementation and acceptance.
 These are opt-in for play and required delivery after their vanilla foundations work. Vanilla completion remains
 a separate verdict. Cross-title party transfer is a deferred follow-on described below. A public release remains optional.
 

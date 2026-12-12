@@ -153,6 +153,8 @@ on `codex/mm8`. Its former `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum`
 
 For the owner's December 12 MM8 task, ten-item rounds override the normal 3–4-step routine cadence.
 Run affected guarded checks after each ten, preserving failure investigation and required transaction gates.
+The earlier December 12 MM8 implementation task used ten-item rounds. That task is paused during this
+documentation pass. A restart instruction must select the next work and its applicable regression cadence.
 
 The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
 Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
@@ -171,10 +173,13 @@ and owner-profile changes need their own authorized task.
 The older MM8 and experiment copies of `tools/dev-on-ssd.py` still enforce the retired 128 GB ceiling.
 Until that tool change is deliberately integrated, invoke the current main-checkout wrapper by its absolute path
 while retaining the MM8 working directory. The wrapper preserves the caller's working directory.
+The current MM8 and main-checkout SSD wrappers use the mounted image's size instead of the retired 128 GB ceiling.
+Older experiment copies may retain that obsolete tool limit. Use a current wrapper while retaining the intended
+working directory. The wrapper preserves the caller's working directory.
 
-The December 12 instruction authorizes MM8 implementation after documentation cleanup, using ten-item rounds.
-Read the status and validation plan on `codex/mm8` for the selected contracts and affected checks. No installed
-app replacement or change to owner profiles is included.
+This documentation pass verifies the SSD setup without starting an implementation batch. On restart, read the
+status and validation plan on `codex/mm8` before selecting contracts or affected checks. Installed app replacement
+and owner-profile changes need their own authorized task.
 
 ## Configured development checkout
 

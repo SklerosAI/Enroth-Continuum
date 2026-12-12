@@ -4,6 +4,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8ConditionRules.h"
 
 enum class ConditionFlag {
     AFFECTED_BY_PROTECTION_FROM_MAGIC = 0x1,
@@ -96,7 +97,7 @@ static std::array<Condition, 18> conditionImportancyTableAlternative = {{
     CONDITION_ZOMBIE
 }};
 
-static bool blockConditionWithProtectionFromMagic(const ConditionTableEntry &entry) {
+static bool blockConditionWithProtectionFromMagic(const ConditionTableEntry &entry, Condition condition) {
     if (!(entry.flags & AFFECTED_BY_PROTECTION_FROM_MAGIC) || engine->gameTitle() == GameTitle::MM6) // MM6 Protection from Magic only adds to magic resistance.
         return false;
 
@@ -112,7 +113,10 @@ static bool blockConditionWithProtectionFromMagic(const ConditionTableEntry &ent
     --protectionBuff.power;
     if (protectionBuff.power < 1)
         protectionBuff.Reset();
-    return true;
+    // Native4934E4..49351E consumes a poison charge but still checks equipment and applies poison.
+    // GF4917C0 jumps to the common consume-and-block route. Corrected behavior remains the default.
+    return engine->gameTitle() != GameTitle::MM8 || engine->config->gameplay.FixMM8ProtectionFromMagicPoison.value() ||
+        !mm8::isPoisonCondition(condition);
 }
 
 bool blockCondition(Character *character, Condition condition) {
@@ -123,15 +127,21 @@ bool blockCondition(Character *character, Condition condition) {
         return true;
 
     const ConditionTableEntry &entry = conditionArray[condition];
-    if (blockConditionWithProtectionFromMagic(entry))
+    if (blockConditionWithProtectionFromMagic(entry, condition))
         return true;
 
     if (entry.enchantment != ITEM_ENCHANTMENT_NULL && character->wearsEnchantedItem(entry.enchantment))
         return true;
 
-    for (ItemId itemId : entry.items)
-        if (itemId != ITEM_NULL && character->wearsItem(itemId))
-            return true;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (const auto item : character->inventory.functionalEquipment())
+            if (mm8::artifactProtectsCondition(item->itemId, condition))
+                return true;
+    } else {
+        for (ItemId itemId : entry.items)
+            if (itemId != ITEM_NULL && character->wearsItem(itemId))
+                return true;
+    }
 
     return false;
 }

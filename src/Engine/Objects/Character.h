@@ -63,6 +63,7 @@ struct RegenData {
     int hpRegen = 0; // From all sources except for regeneration buff, hp / 5 ticks.
     int hpSpellRegen = 0; // From regeneration buff, hp / 5 ticks.
     int spRegen = 0; // From all sources, mp / 5 ticks.
+    int hpSkillRegen = 0; // Native MM8 Regeneration mastery, independently additive to items and spell.
 };
 
 class Character {

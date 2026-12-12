@@ -13,6 +13,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SpecialJump.h"
+#include "Engine/MM8/MM8RegenerationRules.h"
 
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8HazardRules.h"
@@ -1776,6 +1777,28 @@ void RegeneratePartyHealthMana() {
     }
 
     for (Character &character : pParty->pCharacters) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            RegenData sources;
+            for (const auto item : character.inventory.functionalEquipment()) {
+                const auto effect = mm8::equipmentRegeneration(item->itemId, item->specialEnchantment);
+                sources.hpRegen += effect.health;
+                sources.spRegen += effect.mana;
+            }
+            // GOG493D76/493DE5/493E82 gate HP, but the SP increment493EDE does not share those gates.
+            if (!character.conditions.hasAny({CONDITION_DEAD, CONDITION_ERADICATED})) {
+                const auto skill = character.getActualSkillValue(SKILL_REGENERATION);
+                sources.hpSkillRegen = mm8::regenerationSkillHealing(skill.level(), skill.mastery());
+                const auto &buff = character.pCharacterBuffs[CHARACTER_BUFF_REGENERATION];
+                if (buff.Active())
+                    sources.hpSpellRegen = buff.power;
+            } else {
+                sources.hpRegen = 0;
+            }
+            character.tickRegeneration(ticks5, sources);
+            if (character.health > 0 && character.conditions.has(CONDITION_UNCONSCIOUS))
+                character.conditions.reset(CONDITION_UNCONSCIOUS);
+            continue; // MM7's Ethric, Warlock, Lich-jar and Zombie consumers are foreign to MM8.
+        }
         if (character.conditions.hasAny({CONDITION_DEAD, CONDITION_ERADICATED}))
             continue; // No HP/MP regen/drain for dead characters.
 

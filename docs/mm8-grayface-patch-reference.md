@@ -235,7 +235,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
-| O8 | Protection from Magic didn't stop Poison | engine | shared | `Conditions.cpp:43` |
+| O8 | Protection from Magic didn't stop Poison | engine | gated | Corrected default retained. MM8 `fix_mm8_protection_from_magic_poison` supplies native charge-before-poison comparator |
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | gated | MM8 native72/522 initial landing/speech, `fix_mm8_feather_fall` repairs outdoor collision omission |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |

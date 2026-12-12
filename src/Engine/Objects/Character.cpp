@@ -5355,6 +5355,22 @@ void Character::tickRegeneration(int tick5, const RegenData &rData) {
         return keepOverflow ? std::max(current, result) : result;
     };
 
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native items are boolean sources, while skill and Body spell are independent additions.
+        // Retain the fork's optional multiple-item stacking, overflow and elapsed-tick aggregation policies.
+        const int hp = rData.hpSkillRegen + rData.hpSpellRegen + (stacking ? rData.hpRegen : rData.hpRegen != 0);
+        const int sp = stacking ? rData.spRegen : rData.spRegen != 0;
+        const auto periodic = [keepOverflow, tick5](int current, int limit, int perTick) {
+            const int clamped = static_cast<int>(std::min<int64_t>(limit, static_cast<int64_t>(current) + static_cast<int64_t>(tick5) * perTick));
+            return keepOverflow ? std::max(current, clamped) : clamped;
+        };
+        if (hp)
+            health = periodic(health, GetMaxHealth(), hp);
+        if (sp)
+            mana = periodic(mana, GetMaxMana(), sp);
+        return;
+    }
+
     if (stacking) {
         if (rData.hpSpellRegen || rData.hpRegen)
             health = regen(health, GetMaxHealth(), tick5 * (rData.hpRegen + rData.hpSpellRegen));

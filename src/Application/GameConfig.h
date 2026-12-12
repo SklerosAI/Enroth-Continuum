@@ -295,6 +295,10 @@ class GameConfig : public Config {
             "MM8 only. Respect Feather Falling equipment after outdoor collision, as GrayFace does. "
             "Disable to restore the native omission on that landing path. Native initial-landing and falling-speech protection remain."};
 
+        Bool FixMM8ProtectionFromMagicPoison = {this, "fix_mm8_protection_from_magic_poison", true,
+            "MM8 only. Protection from Magic blocks poison after consuming its charge, as GrayFace does. "
+            "Disable for native charge consumption followed by equipment checks and possible poisoning."};
+
         Bool FixMM8AcidBurst = {this, "fix_mm8_acid_burst", true,
             "MM8 only. Load Acid Burst's original 'none' damage-school tag as Water, as the GrayFace patch does. "
             "Disable to retain native Physical damage. Other explicit damage-school tags are unchanged. "

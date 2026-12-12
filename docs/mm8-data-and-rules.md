@@ -778,6 +778,47 @@ separate the source and options. Fixtures explicitly supply acquisition, native 
 geometry. They do not establish natural artifact acquisition, all fall physics, installed acceptance or a complete
 artifact catalog. Source authoring is separate from centrally executed validation.
 
+## Native periodic recovery and condition protection
+
+MM8's periodic update treats equipment, the Body Regeneration spell and the Regeneration skill as independent
+sources. The original GOG equipment branch at `0x493CED..0x493D61` recognizes HP artifacts509/520 and SP artifact513.
+Only native equipment IDs through151 read ordinary regeneration enchantments. MM7's Ethric515, Hermes529,
+Mind's Eye532 and Hero's Belt535 identities do not supply MM8 drain or recovery effects.
+
+The native skill branch at `0x493E47..0x493E9F` adds1/2/3/4 HP according to Novice/Expert/Master/Grandmaster,
+independent of skill rank. The Body spell adds its own power. The HP checks at `0x493D76`, `0x493DE5` and
+`0x493E82` refuse dead and eradicated recipients, while the SP increment at `0x493EDE..0x493F0A` has no matching
+HP terminal-state gate. Only occupied bodies receive these updates. Positive HP can wake an unconscious recipient.
+
+The fork retains its existing elapsed-five-minute aggregation and saved last-regeneration timestamp. It also
+retains `regen_stacking` and `regen_keeps_overflow`. With stacking disabled, at most one equipped HP source and
+one SP source contribute. Skill and Body spell remain independent additions. With stacking enabled, every
+qualifying equipped item contributes. These options are fork extensions, separate from the original single-update
+control flow. New item, skill or timer state is not added to the save format.
+
+MM8's condition dispatch at `0x493735` gives equipped artifacts a separate protection table. Sleep checks518/534,
+Fear534/537, poison and disease511, paralysis511/534 and petrification534. Insanity has no artifact protection
+in this dispatch. Standard protection enchantments remain separate. Broken and backpack items are not worn
+protection. MM7's Yoruba505, Cloak530, Ghoul507 and Kelebrim520 aliases do not protect MM8 recipients.
+
+Protection from Magic's corrected poison behavior remains enabled by default. The MM8-only
+`gameplay.fix_mm8_protection_from_magic_poison` option controls the original difference. Native
+`0x4934E4..0x49351E` spends a charge, then checks equipment and can still apply poison. GrayFace2.5.7 replaces
+its1.1 branch at `0x4917C0` with a jump to the common consume-and-block path at `0x49193A`. Disabling the option
+restores that native charge-before-equipment behavior for all three poison severities. Other conditions retain
+the existing spell policy. Explicitly unblockable condition calls bypass the blocker in either setting.
+
+See [periodic rules](../src/Engine/MM8/MM8RegenerationRules.h),
+[condition rules](../src/Engine/MM8/MM8ConditionRules.h),
+[scheduler](../src/Engine/Engine.cpp), [blocker](../src/Engine/Conditions.cpp),
+[ordinary waits](../test/Bin/GameTest/GameTests_MM8Regeneration.cpp),
+[actual special attacks](../test/Bin/GameTest/GameTests_MM8ConditionEquipment.cpp) and
+[fresh-file continuation](../test/Bin/GameTest/GameTests_MM8RegenerationProfile.cpp).
+Fixtures declare legal equipment/skill/promotion prerequisites, survivable HP and repeated condition onsets.
+Original Sleep/Fear special-attack rows are absent, so those two equipment rules have table-level controls rather
+than invented natural monster exposure. Source authoring does not establish executed acceptance, full condition
+coverage, a complete artifact catalog or natural acquisition.
+
 ## Merchant pricing
 
 MM8's native Merchant calculation at `0x491F98` multiplies learned ranks by mastery and adds effective-rank bonuses

@@ -265,3 +265,13 @@ window.Atlas.receive(state({mm8MinotaurDefaultDark: true}));
 assert.strictEqual(document.getElementById('mm8-minotaur-default-status').textContent, 'Dark');
 document.getElementById('mm8-minotaur-default-toggle').click();
 assert.strictEqual(sent.at(-1), 'mm8-minotaur-default-light');
+
+for (const feature of ['all-artifacts', 'storage']) {
+  const key = feature === 'storage' ? 'mm8Storage' : 'mm8AllArtifacts';
+  window.Atlas.receive(state({[key]: false}));
+  document.getElementById(`mm8-${feature}-toggle`).click();
+  assert.strictEqual(sent.at(-1), `mm8-${feature}-on`);
+  window.Atlas.receive(state({[key]: true}));
+  document.getElementById(`mm8-${feature}-toggle`).click();
+  assert.strictEqual(sent.at(-1), `mm8-${feature}-off`);
+}

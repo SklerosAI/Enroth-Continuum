@@ -339,3 +339,20 @@ for build in [GameBuild.mm6, .fork, .upstream] {
                                     monsterLootReroll: false, dragoonClass: false, mm8MinotaurDefaultDark: true)
     precondition(setting["ENROTH_MM8_MINOTAUR_DEFAULT_PATH"] == nil)
 }
+
+for artifacts in [false, true] {
+    for storage in [false, true] {
+        let chosen = GameBuild.mm8.environment(base: ["ENROTH_MM8_ALL_ARTIFACTS": "1", "ENROTH_MM8_STORAGE": "1"],
+            modRoot: nil, vendorRefresh: false, allArtifactsStorage: false, chestReroll: false,
+            monsterLootReroll: false, dragoonClass: false, mm8AllArtifacts: artifacts, mm8Storage: storage)
+        precondition(chosen["ENROTH_MM8_ALL_ARTIFACTS"] == (artifacts ? "1" : "0"))
+        precondition(chosen["ENROTH_MM8_STORAGE"] == (storage ? "1" : "0"))
+    }
+}
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let clean = build.environment(base: ["ENROTH_MM8_ALL_ARTIFACTS": "1", "ENROTH_MM8_STORAGE": "1"],
+        modRoot: nil, vendorRefresh: false, allArtifactsStorage: false, chestReroll: false,
+        monsterLootReroll: false, dragoonClass: false, mm8AllArtifacts: true, mm8Storage: true)
+    precondition(clean["ENROTH_MM8_ALL_ARTIFACTS"] == nil)
+    precondition(clean["ENROTH_MM8_STORAGE"] == nil)
+}

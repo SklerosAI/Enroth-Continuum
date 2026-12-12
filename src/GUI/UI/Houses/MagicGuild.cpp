@@ -279,6 +279,7 @@ void GUIWindow_MagicGuild::mm8BuyBook() {
         }
         boughtItem.SetIdentified();
         pParty->activeCharacter().inventory.add(*pos, boughtItem);
+        pParty->recordArtifactAcquisition(boughtItem);
         _transactionPerformed = true;
         pParty->TakeGold(price);
         boughtItem.Reset();

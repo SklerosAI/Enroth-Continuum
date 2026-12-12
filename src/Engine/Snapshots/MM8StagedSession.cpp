@@ -204,6 +204,8 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     auto fork = makeMM8NeutralForkState(forkContext);
     if (features.requiresFork)
         decodeMM8ForkState(staged->packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    if (features.requiresCollection != fork.collection.initialized || features.requiresStorage != !fork.storage.empty())
+        throw Exception("MM8 collection/storage owner and required capabilities must appear together");
     // Pre-extension port packets could only capture neutral fork state. This is the explicit compatibility policy.
     for (const auto &item : fork.storage) {
         Item validated;

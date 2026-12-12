@@ -208,3 +208,53 @@ UNIT_TEST(MM8ForkState, ClaimsAndInactiveTraitsFollowIdentityAcrossActiveOrderAn
     EXPECT_THROW(applyMM8ForkState(invalid, context, target.get()), Exception);
     EXPECT_EQ(captureMM8ForkState(*target, context), state);
 }
+
+UNIT_TEST(MM8ForkState, CollectionStorageUsesRequiredVersionThreeAndPreservesRawItemBytes) {
+    auto source = sampleForkState();
+    source.collection.initialized = true;
+    source.collection.collected.front() = true;
+    source.collection.collected.back() = true;
+    MM8ItemRecord item;
+    item.setRawDword(MM8ItemDword::NUMBER, 500);
+    item.setRawDword(MM8ItemDword::FLAGS, 0xE0000203);
+    item.setRawByte(MM8ItemByte::PADDING, 0xA7);
+    item.setRawByte(MM8ItemByte::OWNER, 0xF1);
+    item.setExpirationBits(UINT64_MAX - 5);
+    source.storage = {item, item}; // Lossless ownership codec does not invent a native item deduplication policy.
+    Blob encoded;
+    encodeMM8ForkState(source, GameTitle::MM8, &encoded);
+    EXPECT_EQ(encoded.str()[4], 3);
+    MM8ForkState restored;
+    decodeMM8ForkState(encoded, GameTitle::MM8, &restored);
+    EXPECT_EQ(restored, source);
+    source.fortune = sampleFortuneState();
+    encodeMM8ForkState(source, GameTitle::MM8, &encoded);
+    decodeMM8ForkState(encoded, GameTitle::MM8, &restored);
+    EXPECT_EQ(restored, source);
+}
+
+UNIT_TEST(MM8ForkState, InvalidCollectionStorageRefusesWithoutReplacingAnyOutputOwner) {
+    auto baseline = sampleForkState();
+    baseline.collection.initialized = true;
+    MM8ItemRecord item;
+    item.setRawDword(MM8ItemDword::NUMBER, 1);
+    baseline.storage.push_back(item);
+    Blob encoded;
+    encodeMM8ForkState(baseline, GameTitle::MM8, &encoded);
+    auto output = baseline;
+    for (size_t size = 0; size < encoded.size(); ++size) {
+        EXPECT_THROW(decodeMM8ForkState(Blob::view(encoded.str().substr(0, size)), GameTitle::MM8, &output), Exception);
+        ASSERT_EQ(output, baseline);
+    }
+    auto invalid = baseline;
+    invalid.collection.initialized = false;
+    invalid.collection.collected[0] = true;
+    EXPECT_THROW(encodeMM8ForkState(invalid, GameTitle::MM8, &encoded), Exception);
+    invalid = baseline;
+    invalid.storage[0].setRawDword(MM8ItemDword::NUMBER, uint32_t(-1));
+    EXPECT_THROW(encodeMM8ForkState(invalid, GameTitle::MM8, &encoded), Exception);
+    invalid = baseline;
+    invalid.storage.resize(4097, item);
+    EXPECT_THROW(encodeMM8ForkState(invalid, GameTitle::MM8, &encoded), Exception);
+    EXPECT_EQ(output, baseline);
+}

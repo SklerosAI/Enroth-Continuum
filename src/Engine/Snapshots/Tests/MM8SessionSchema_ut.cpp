@@ -18,7 +18,7 @@ UNIT_TEST(MM8SessionSchema, RequiredForkOwnerDeclarationHasExplicitVersionTitleA
     EXPECT_THROW(requireMM8SessionSchema(bytes, GameTitle::MM6), Exception);
     for (size_t offset : {size_t(0), size_t(4), size_t(8), size_t(12), size_t(15)}) {
         std::string invalid(bytes.str());
-        invalid[offset] ^= offset == 12 ? 64 : 2;
+        invalid[offset] ^= offset == 12 ? 1 : 2;
         EXPECT_THROW(requireMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
     }
     EXPECT_THROW(requireMM8SessionSchema(Blob::view(bytes.str().substr(0, 15)), GameTitle::MM8), Exception);
@@ -33,7 +33,7 @@ UNIT_TEST(MM8SessionSchema, AdditionalBodiesRequireTheirExplicitFeatureWithoutCh
     auto extended = makeMM8SessionSchema(GameTitle::MM8, true);
     EXPECT_TRUE(readMM8SessionSchema(extended, GameTitle::MM8).requiresExtendedRoster);
     EXPECT_TRUE(readMM8SessionSchema(extended, GameTitle::MM8).requiresFork);
-    for (unsigned char flags : {0, 2, 4, 8, 255}) {
+    for (unsigned char flags : {0, 2, 4, 8, 254}) {
         std::string invalid(extended.str());
         invalid[12] = flags;
         EXPECT_THROW(readMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
@@ -133,7 +133,7 @@ UNIT_TEST(MM8SessionSchema, LargeEnvelopeCapabilityIsExplicitAndOlderDeclaration
     EXPECT_TRUE(features.requiresLargeEnvelope);
     EXPECT_FALSE(features.requiresExtendedRoster || features.requiresSpriteCarrier || features.requiresClassForms || features.requiresAppearances);
     std::string unknown(large.str());
-    unknown[12] = 65; // Fork plus the next, still-unknown required capability.
+    unknown[13] = 1; // Bit8 is the next unknown capability. Bits6/7 own collection/storage.
     EXPECT_THROW(readMM8SessionSchema(Blob::view(unknown), GameTitle::MM8), Exception);
 }
 
@@ -165,4 +165,20 @@ UNIT_TEST(MM8SessionSchema, LargeEnvelopeCountAndRequiredCapabilityMustAppearTog
     EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, false, false, false)), Exception);
     EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, true, false, false)), Exception);
     EXPECT_THROW(readMM8SessionOwnerFeatures(schemaPacketWithEntryCount(301, false, true, true)), Exception);
+}
+
+UNIT_TEST(MM8SessionSchema, CollectionAndStorageDeclareIndependentRequiredCapabilities) {
+    const auto collection = makeMM8SessionSchema(GameTitle::MM8, false, false, false, false, false, true, false);
+    const auto storage = makeMM8SessionSchema(GameTitle::MM8, false, false, false, false, false, false, true);
+    EXPECT_EQ(static_cast<unsigned char>(collection.str()[12]), 65);
+    EXPECT_EQ(static_cast<unsigned char>(storage.str()[12]), 129);
+    const auto left = readMM8SessionSchema(collection, GameTitle::MM8);
+    EXPECT_TRUE(left.requiresCollection);
+    EXPECT_FALSE(left.requiresStorage);
+    const auto right = readMM8SessionSchema(storage, GameTitle::MM8);
+    EXPECT_FALSE(right.requiresCollection);
+    EXPECT_TRUE(right.requiresStorage);
+    auto future = std::string(collection.str());
+    future[13] = 1;
+    EXPECT_THROW(readMM8SessionSchema(Blob::view(future), GameTitle::MM8), Exception);
 }

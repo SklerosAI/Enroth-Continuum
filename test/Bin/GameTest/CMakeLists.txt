@@ -114,6 +114,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8VendorProfile.cpp
         GameTests_MM8FortuneEnchantProfile.cpp
         GameTests_MM8FortuneBountyProfile.cpp
+        GameTests_MM8ArtifactCollection.cpp
         GameTests_MM8FortuneArtifactProfile.cpp
         GameTests_MM8MinotaurConsumers.cpp
         GameTests_MM8MinotaurConsumersProfile.cpp

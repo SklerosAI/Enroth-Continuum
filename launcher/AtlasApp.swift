@@ -371,6 +371,14 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "mm6-monster-loot-reroll-off" || action == "mm6-chest-reroll-off" { setFortunesTurn(false, title: "mm6") }
         else if action == "mm8-fortunes-turn-on" { setFortunesTurn(true, title: "mm8") }
         else if action == "mm8-fortunes-turn-off" { setFortunesTurn(false, title: "mm8") }
+        else if action == "mm8-all-artifacts-on" || action == "mm8-all-artifacts-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.allArtifacts")
+            sendState(message: "MM8 artifact preference is saved for its next launch.")
+        }
+        else if action == "mm8-storage-on" || action == "mm8-storage-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.storage")
+            sendState(message: "MM8 storage preference is saved for its next launch. Stored items remain in your saves.")
+        }
         else if action == "mm8-minotaur-default-light" || action == "mm8-minotaur-default-dark" {
             preferences.set(action.hasSuffix("-dark"), forKey: "mods.mm8.minotaurDefaultDark")
             sendState(message: "The default path for native MM8 Minotaurs is saved. Existing chosen paths stay unchanged.")
@@ -466,6 +474,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm8FortunesTurn": fortunesTurnEnabled("mm8"),
             "mm8VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm8.vendorRefreshOnEntry"),
             "mm8HorseshoeSkillPoints": mm8HorseshoeSkillPointsEnabled(),
+            "mm8AllArtifacts": preferences.bool(forKey: "mods.mm8.allArtifacts"),
+            "mm8Storage": preferences.bool(forKey: "mods.mm8.storage"),
             "mm8EnhancedMinotaur": preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
             "mm8MinotaurDefaultDark": preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
             "minotaurCleric": preferences.bool(forKey: "mods.minotaurCleric"),
@@ -743,7 +753,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm8VendorRefresh: preferences.bool(forKey: "mods.mm8.vendorRefreshOnEntry"),
                                                     mm8HorseshoeSkillPoints: mm8HorseshoeSkillPointsEnabled(),
                                                     mm8EnhancedMinotaur: preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
-                                                    mm8MinotaurDefaultDark: preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"))
+                                                    mm8MinotaurDefaultDark: preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
+                                                    mm8AllArtifacts: preferences.bool(forKey: "mods.mm8.allArtifacts"),
+                                                    mm8Storage: preferences.bool(forKey: "mods.mm8.storage"))
             if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path

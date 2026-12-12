@@ -670,14 +670,30 @@ The title runtime owns the complete retained-roster, cursor and storage scan and
 Fortune Take uses the same selected policy as generation. In native mode an existing generated reservation refuses;
 in collection mode an uncollected reservation can be taken, while a second coincident preview refuses after the
 first physical acquisition. Preview, Reroll and refused Take do not record collection. The grouped generator and
-genuine-corpse controls declare their encounter, native-ledger and RNG fixtures. Their source is authored; central
+genuine-corpse controls declare their encounter, native-ledger and RNG fixtures. Their source is authored. Central
 execution and broader pickup, purchase, reward, storage and fresh-process combinations remain separate acceptance.
 
 ### Storage and other port-specific boundaries
 
-Do not assume MM8 has Harmondale-style storage. Verify a suitable native owner with durable chest/inventory behavior.
-If none exists, implement a mod-owned stash using the same item records and save transaction. Map refill must not
-delete stored items. Deposit and withdrawal update collection state without clearing a collected-artifact receipt.
+The MM8 source uses an explicit mod-owned stash, separate from map chests and their refill generations.
+`ENROTH_MM8_STORAGE=1` enables ordinary Session mods access. `ENROTH_MM8_ALL_ARTIFACTS=1` selects artifact policy
+independently. Atlas saves the two choices separately and clears their variables from sibling-title launches.
+Turning storage off hides its controls while preserving every stored item in subsequent saves.
+
+[MM8Storage](../src/Engine/MM8/MM8Storage.h) retains up to 4096 concrete native item records. Backpack deposits pin
+the retained character, physical record and exact raw item. Held deposits transfer the exact cursor owner.
+Withdrawals require an empty cursor, an acting selected character and backpack space. Each operation stages item
+checks and allocation before publication and fences the session and stash revision. Replayed or stale input refuses.
+Deposit, withdrawal, loss and map refill never clear artifact collection history. Raw owner, padding, charges, flags
+and expiration bytes remain item-owned through these transfers.
+
+The native generated ledger stays in native Party storage. Collection and stash state use version3 of `ec8fork.bin`.
+The producer schema declares collection and nonempty storage as independent required capabilities, bits6 and7.
+Older readers refuse those capabilities before publication. Neutral and Fortune-only owners retain versions1 and2.
+Detached restore validates every stored item against copied MM8 definitions before replacing the running world.
+Options may be disabled without discarding compatible state. Unsupported future capability readers refuse instead
+of selecting an older backup that loses collection or storage. Ordinary-input and fresh-process acceptance remain
+pending the combined ten-outcome boundary. No installed delivery is claimed.
 
 Vendor refresh covers each MM8 shop/guild service and its relevant school inventories, once per visit. Tab switching
 does not refresh again. Closed/banned houses remain refused. Normal deadlines apply again when the option is off.

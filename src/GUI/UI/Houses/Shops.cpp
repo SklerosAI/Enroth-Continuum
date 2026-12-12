@@ -1227,6 +1227,8 @@ void GUIWindow_Shop::houseScreenClick() {
                     _transactionPerformed = true;
                     pParty->TakeGold(uPriceItemService);
                 }
+                if (engine->gameTitle() == GameTitle::MM8)
+                    pParty->recordArtifactAcquisition(*entry);
                 boughtItem->Reset();
                 pParty->activeCharacter().playReaction(SPEECH_ITEM_BUY);
                 return;

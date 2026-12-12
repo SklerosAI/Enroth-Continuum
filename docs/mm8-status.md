@@ -94,7 +94,7 @@ The historical December 4 input-journey checkpoint records 55 of 444 active deli
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.
 These checkpoint counts are retained as historical accounting, not recalculated by this documentation cleanup.
 
-The fixed implementation inventory has 33 implemented baselines, 22 partial systems and three absent MM8
+The fixed implementation inventory has 33 implemented baselines, 23 partial systems and two absent MM8
 features. Enhanced Minotaur is partial because built-in forms and creation code exist but remain unaccepted. **I** means the named production baseline exists, **P** means substantial code has held or
 missing scope, and **A** means no delivered MM8 implementation for that feature. They do not certify every native
 branch, complete campaign, original import or installed acceptance. The former equal-weight breadth estimate
@@ -157,7 +157,7 @@ is not an estimate of remaining effort or time. Count integrated providers once 
 | SYS-51 | [Enhanced Minotaur requested package](mm8-mods-and-custom-characters.md), built-in creation/forms pending validation | P |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/Mods/PrivateMods.cpp) | A |
 | SYS-53 | [Fortune providers](../src/GUI/UI/MM8FortunesTurn.cpp), saved native receipts. Input, hidden UI and fresh-process rewards pass. Installed/combined-mod gates remain | P |
-| SYS-54 | [MM8 All Artifacts/Storage package](../src/Engine/Mods/PrivateMods.cpp) | A |
+| SYS-54 | [MM8 All Artifacts/Storage package](mm8-mods-and-custom-characters.md#storage-and-other-port-specific-boundaries), integrated source awaiting validation | P |
 | SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | I |
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |
 | SYS-57 | [Three Rings/Warlord reward port](../src/Engine/Mods/ArcomageArtifacts.cpp) | I |

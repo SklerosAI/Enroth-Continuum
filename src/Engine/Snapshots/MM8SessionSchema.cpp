@@ -85,12 +85,6 @@ MM8SessionFeatures readMM8SessionOwnerFeatures(const MM8SaveEnvelope &packet) {
         throw Exception("MM8 class owner and required producer capability must appear together");
     if (features.requiresAppearances != appearances)
         throw Exception("MM8 appearance owner and required producer capability must appear together");
-    if (fork) {
-        MM8ForkState state;
-        decodeMM8ForkState(packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &state);
-        if (features.requiresCollection != state.collection.initialized || features.requiresStorage != !state.storage.empty())
-            throw Exception("MM8 collection/storage owner and required capabilities must appear together");
-    }
     const bool activeCarrier = (readMM8PartyContinuation(MM8PartyRecord(packet.read("party.bin"))).partyFlags & 0x800) != 0;
     if (features.requiresSpriteCarrier != activeCarrier)
         throw Exception("MM8 active carrier and required current-map capability must appear together");

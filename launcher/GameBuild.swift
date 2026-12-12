@@ -103,10 +103,13 @@ enum GameBuild: String {
                      mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
                      minotaurCleric: Bool = false, mm8FortunesTurn: Bool = false,
                      mm8VendorRefresh: Bool = false, mm8HorseshoeSkillPoints: Bool = true,
-                     mm8EnhancedMinotaur: Bool = false, mm8MinotaurDefaultDark: Bool = false) -> [String: String] {
+                     mm8EnhancedMinotaur: Bool = false, mm8MinotaurDefaultDark: Bool = false,
+                     mm8AllArtifacts: Bool = false, mm8Storage: Bool = false) -> [String: String] {
         var environment = base
         // Only the current opt-in launch may arm recording; never inherit a previous session.
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
+        environment.removeValue(forKey: "ENROTH_MM8_ALL_ARTIFACTS")
+        environment.removeValue(forKey: "ENROTH_MM8_STORAGE")
         environment.removeValue(forKey: "ENROTH_MM8_CHEST_REROLL")
         environment.removeValue(forKey: "ENROTH_MM8_MONSTER_LOOT_REROLL")
         environment.removeValue(forKey: "ENROTH_MM8_MINOTAUR_DEFAULT_PATH")
@@ -117,6 +120,8 @@ enum GameBuild: String {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
                 environment.removeValue(forKey: key)
             }
+            environment["ENROTH_MM8_ALL_ARTIFACTS"] = mm8AllArtifacts ? "1" : "0"
+            environment["ENROTH_MM8_STORAGE"] = mm8Storage ? "1" : "0"
             environment["ENROTH_MM8_CHEST_REROLL"] = mm8FortunesTurn ? "1" : "0"
             environment["ENROTH_MM8_MONSTER_LOOT_REROLL"] = mm8FortunesTurn ? "1" : "0"
             environment["ENROTH_MM8_ENHANCED_MINOTAUR"] = mm8EnhancedMinotaur ? "1" : "0"

@@ -14,7 +14,7 @@ add_library(engine_mm8_executable STATIC
     MM8ItemUse.cpp MM8ItemUse.h
     MM8MapNotes.cpp MM8MapNotes.h
     MM8ArtifactCollection.cpp MM8ArtifactCollection.h
-    MM8Storage.h
+    MM8StorageState.cpp MM8Storage.h
     MM8Classes.h MM8Skills.h MM8Spells.h)
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm8_executable)
@@ -51,6 +51,7 @@ add_library(engine_mm8_roster STATIC
     MM8ClassForms.cpp MM8ClassForms.h
     MM8EnhancedMinotaur.cpp MM8EnhancedMinotaur.h
     MM8EnhancedMinotaurSettings.cpp MM8EnhancedMinotaurSettings.h
+    MM8EnhancedMinotaurAdoption.cpp MM8EnhancedMinotaurAdoption.h
     MM8ClassFormIdentity.h
     MM8ClassFormManifest.cpp MM8ClassFormManifest.h
     MM8NativeClassEvent.cpp MM8NativeClassEvent.h

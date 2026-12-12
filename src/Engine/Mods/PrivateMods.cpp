@@ -260,6 +260,14 @@ bool chestRerollEnabled(GameTitle title) {
 }  // namespace mm6::mods
 
 namespace mm8::mods {
+bool enhancedMinotaurEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
+}
+
+bool enhancedMinotaurEnabled(GameTitle title) {
+    return enhancedMinotaurEnabled(title, std::getenv("ENROTH_MM8_ENHANCED_MINOTAUR"));
+}
+
 bool vendorRefreshEnabled(GameTitle title, const char *flag) {
     return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
 }

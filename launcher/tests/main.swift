@@ -311,3 +311,17 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(clean["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"] == nil)
     precondition(clean["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == nil)
 }
+
+for enabled in [false, true] {
+    let setting = GameBuild.mm8.environment(base: ["ENROTH_MM8_ENHANCED_MINOTAUR": enabled ? "0" : "1"],
+                                           modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
+                                           chestReroll: false, monsterLootReroll: false, dragoonClass: false,
+                                           mm8EnhancedMinotaur: enabled)
+    precondition(setting["ENROTH_MM8_ENHANCED_MINOTAUR"] == (enabled ? "1" : "0"))
+}
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let setting = build.environment(base: ["ENROTH_MM8_ENHANCED_MINOTAUR": "1"], modRoot: nil,
+                                    vendorRefresh: false, allArtifactsStorage: false, chestReroll: false,
+                                    monsterLootReroll: false, dragoonClass: false, mm8EnhancedMinotaur: true)
+    precondition(setting["ENROTH_MM8_ENHANCED_MINOTAUR"] == nil)
+}

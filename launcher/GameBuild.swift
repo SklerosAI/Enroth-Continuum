@@ -92,6 +92,7 @@ enum GameBuild: String {
      * @param mm6AllArtifacts           Whether MM6's saved choice asks for the All Artifacts mod. Only MM6 reads it.
      * @param mm6ChestReroll            Legacy MM6 chest choice, merged into Fortune's Turn. Only MM6 reads it.
      * @param mm6MonsterLootReroll      MM6 Fortune's Turn choice, including chest reroll. Only MM6 reads it.
+     * @param mm8EnhancedMinotaur       Enables MM8's saved enhanced Minotaur class forms.
      * @param mm8VendorRefresh          MM8's independent vendor-entry refresh choice.
      * @param mm8HorseshoeSkillPoints    MM8's default-enabled horseshoe reward choice.
      * @return                          The environment to launch the helper with.
@@ -101,12 +102,14 @@ enum GameBuild: String {
                      dragoonClass: Bool, mm6AllArtifacts: Bool = false,
                      mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
                      minotaurCleric: Bool = false, mm8FortunesTurn: Bool = false,
-                     mm8VendorRefresh: Bool = false, mm8HorseshoeSkillPoints: Bool = true) -> [String: String] {
+                     mm8VendorRefresh: Bool = false, mm8HorseshoeSkillPoints: Bool = true,
+                     mm8EnhancedMinotaur: Bool = false) -> [String: String] {
         var environment = base
         // Only the current opt-in launch may arm recording; never inherit a previous session.
         environment.removeValue(forKey: "ENROTH_RECORDING_PATH")
         environment.removeValue(forKey: "ENROTH_MM8_CHEST_REROLL")
         environment.removeValue(forKey: "ENROTH_MM8_MONSTER_LOOT_REROLL")
+        environment.removeValue(forKey: "ENROTH_MM8_ENHANCED_MINOTAUR")
         environment.removeValue(forKey: "ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY")
         environment.removeValue(forKey: "ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE")
         if self == .mm8 {
@@ -115,6 +118,7 @@ enum GameBuild: String {
             }
             environment["ENROTH_MM8_CHEST_REROLL"] = mm8FortunesTurn ? "1" : "0"
             environment["ENROTH_MM8_MONSTER_LOOT_REROLL"] = mm8FortunesTurn ? "1" : "0"
+            environment["ENROTH_MM8_ENHANCED_MINOTAUR"] = mm8EnhancedMinotaur ? "1" : "0"
             environment["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"] = mm8VendorRefresh ? "1" : "0"
             environment["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] = mm8HorseshoeSkillPoints ? "1" : "0"
             return environment

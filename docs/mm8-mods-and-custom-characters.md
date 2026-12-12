@@ -574,6 +574,17 @@ A second matching bag ore is retained as a sentinel against paying twice. Restor
 callbacks, and transaction RNG comparisons stay inside paused house input. No conversation lease is serialized.
 These controls await the next guarded ten-item integration round. Their presence alone closes no acceptance row.
 
+MM8's open weapon-enchantment popup retains the queued session, character-instance and native-item fence.
+Each Reroll resolves that retained character, requires current active membership and the same physical record with
+the expected native payload, and refreshes the payload fence after its own accepted change. Temporary enchantment
+animation flags are excluded from this comparison. A changed same-ID record or session refuses before RNG.
+An exactly identical native payload at the same record index has no separate lifetime serial in this format.
+
+Enchantments and bounty rerolls are already applied to their native item or board. Keep and Escape retain that
+result and do not refund the original spell cost. They do not create paid-ore-style pending receipts. The isolated
+enchantment and bounty profile controls use those existing owners and await central guarded execution. Their
+declared skill/item/combat/RNG fixtures are not trainer, loot or naturally acquired campaign evidence.
+
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.
 MM7-specific diagnostic setup, such as its one-time dragon corpse, is not a portable MM8 world event.

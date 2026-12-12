@@ -243,9 +243,14 @@ inline void equipWand(EngineController &game, uint8_t tag) {
     ASSERT_NO_FATAL_FAILURE(lift(game, wanted.index()));
     game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
     game.tick();
+    ASSERT_EQ(tagged(0, tag).slot(), ITEM_SLOT_MAIN_HAND);
     if (pParty->pPickedItem.itemId != ITEM_NULL) {
-        game.pressAndReleaseButton(BUTTON_LEFT, from); // Ordinary swap returns the previous hand source to the freed cell.
+        const auto displaced = raw(pParty->pPickedItem);
+        const auto displacedTag = displaced.rawByte(MM8ItemByte::PADDING);
+        // Paperdoll swaps reset the cursor grab offset. Place at the freed cell's top-left+1, not its pickup center.
+        game.pressAndReleaseButton(BUTTON_LEFT, from - Pointi(15, 15));
         game.tick();
+        ASSERT_EQ(raw(*tagged(0, displacedTag)), displaced);
     }
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     ASSERT_EQ(tagged(0, tag).slot(), ITEM_SLOT_MAIN_HAND);

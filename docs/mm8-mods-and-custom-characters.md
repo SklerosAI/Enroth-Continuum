@@ -555,6 +555,14 @@ Completed receipt metadata compacts only with native authority: current Removed 
 generations can retire consumed rows. Repeated world and paid sources keep their latest numeric consumed serial
 plus every pending offer. Unknown receipt keys remain intact but acquire no authority to resume a native event.
 
+The paid-ore input controls use the original house doors, residents and displayed topics. Ore acquisition and
+native roster/storage setup are explicit fixtures, not campaign claims. Regular controls distinguish six native
+provider entries and six treasure tiers, held-versus-bag payment order, occupied-cursor refusal and a new paid serial.
+The separate four-process `MM8FortunePaidProfile` checks one provider's pending, disabled, resumed and claimed state.
+A second matching bag ore is retained as a sentinel against paying twice. Restore compares saved RNG before map
+callbacks, and transaction RNG comparisons stay inside paused house input. No conversation lease is serialized.
+These controls await the next guarded ten-item integration round. Their presence alone closes no acceptance row.
+
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.
 MM7-specific diagnostic setup, such as its one-time dragon corpse, is not a portable MM8 world event.

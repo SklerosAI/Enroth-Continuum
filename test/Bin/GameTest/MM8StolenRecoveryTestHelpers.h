@@ -38,13 +38,18 @@ inline void expectFixtureRecord(const Item &item) {
 }
 
 inline int create(EngineController &game) {
+    engine->config->debug.NoActors.setValue(false); // Load the complete original world before isolating combat.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
-    engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
     engine->config->debug.NoActors.setValue(false);
     engine->config->debug.NoDamage.setValue(false); // The ordinary hit path must actually deliver SPECIAL_ATTACK_STEAL.
-    ASSERT_TRUE(pActors.empty());
+    ASSERT_FALSE(pActors.empty());
+    const int originalActors = pActors.size();
+    game.runGameRoutine([] {
+        for (Actor &actor : pActors)
+            actor.aiState = Removed; // Declared combat isolation retains every original map record.
+    });
     Character &hero = pParty->pCharacters[0];
     hero.inventory.clear();
     hero.health = 30000;
@@ -65,7 +70,7 @@ inline int create(EngineController &game) {
         }
     ASSERT_NE(native, MONSTER_INVALID);
     Actor *actor = game.spawnMonster(pParty->pos + Vec3f(0, 150, 0), native, SPAWN_STATIONARY);
-    ASSERT_EQ(actor->id, 0);
+    ASSERT_EQ(actor->id, originalActors);
     // Native thief body/type and actual AI supply the action. Declared strength/proc fixtures make a real hit
     // reliably observable without killing the hero. No stolen slot, health delta, receipt or death is published here.
     actor->monsterInfo.level = 255;
@@ -153,7 +158,17 @@ inline MM8StagedSession staged(std::string_view file) {
     return MM8StagedSession(ufs->read(fmt::format("saves/{}", file)), engine->_mm8SessionResources->view());
 }
 
+inline int fixtureThief() {
+    ASSERT_GT(pActors.size(), 1);
+    const int id = pActors.size() - 1;
+    for (int i = 0; i < id; ++i)
+        EXPECT_EQ(pActors[i].aiState, Removed);
+    EXPECT_EQ(pActors[id].monsterInfo.specialAttackType, SPECIAL_ATTACK_STEAL);
+    return id;
+}
+
 inline void quicksave(EngineController &game) {
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     for (int frame = 0; frame < 32 && !ufs->exists("saves/quicksave0.mm8"); ++frame)
         game.tick();

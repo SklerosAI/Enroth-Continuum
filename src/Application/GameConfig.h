@@ -514,6 +514,16 @@ class GameConfig : public Config {
             "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
             "chest screen turns. In vanilla, an item that didn't fit was never shown."};
 
+        Bool FixMM8HeartDepartureRewards = {this, "fix_mm8_heart_departure_rewards", true,
+            "MM8 only. Recognized original Castle of Air/Fire departures award the native Heart experience once, "
+            "including magical departure. Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8GuardHostilityReload = {this, "fix_mm8_guard_hostility_reload", true,
+            "MM8 only. Apply independently identified guard reload/calm-bookkeeping corrections to recognized originals. "
+            "Separate two-month timer and recruit corrections are not included. Read at resource initialization."};
+        Bool FixMM8DragonHuntingTopic = {this, "fix_mm8_dragon_hunting_topic", true,
+            "MM8 only. Recognized original Dragon Hunter Camp departure binds the native Dragon Hunting topic. "
+            "Modified scripts remain as supplied. Read at resource initialization."};
+
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "
             "Modified data remains as supplied. Read at resource initialization."};

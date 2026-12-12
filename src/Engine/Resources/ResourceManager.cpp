@@ -11,6 +11,7 @@
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
 #include "Engine/MM8/MM8DataFixes.h"
+#include "Engine/MM8/MM8QuestDataFixes.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurItemArt.h"
 
@@ -157,7 +158,8 @@ ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerat
 ResourceManager::~ResourceManager() = default;
 
 void ResourceManager::open(float saturation, float lightness, GameTitle gameTitle, bool mm6DataFixes,
-                           bool mm8JuggernautRadius, bool mm8TrashPerception) {
+                           bool mm8JuggernautRadius, bool mm8TrashPerception,
+                           bool mm8HeartDepartureRewards, bool mm8GuardReload, bool mm8DragonTopic) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -165,6 +167,9 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm6DataFixes = mm6DataFixes;
     _mm8JuggernautRadius = mm8JuggernautRadius;
     _mm8TrashPerception = mm8TrashPerception;
+    _mm8HeartDepartureRewards = mm8HeartDepartureRewards;
+    _mm8GuardReload = mm8GuardReload;
+    _mm8DragonTopic = mm8DragonTopic;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
     _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
     if (gameTitle == GameTitle::MM8)
@@ -249,6 +254,9 @@ Blob ResourceManager::eventsData(std::string_view filename) {
             return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     }
     if (auto patched = mm8::patchedDataFile(_gameTitle, filename, original.str(), _mm8JuggernautRadius, _mm8TrashPerception))
+        return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
+    if (auto patched = mm8::patchedQuestDataFile(_gameTitle, filename, original.str(),
+                                                _mm8HeartDepartureRewards, _mm8GuardReload, _mm8DragonTopic))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     return original;
 }

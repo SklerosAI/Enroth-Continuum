@@ -47,7 +47,9 @@ inline mm8::ClassFormIdentity unbound() { return {4, mm8::ClassFormRef{"test.dar
 
 inline mm8::PromotionQuestScope scope(int event) {
     if (event == initialEvent)
-        return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, initialNpc, MM8NpcTopicSurface::STREET, 0, 0, 7, 1, "out07.odm"};
+        return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, initialNpc, MM8NpcTopicSurface::STREET, 0,
+            mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap).cauriRescueOrder ? 304 : 0,
+            7, 1, "out07.odm"};
     return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, followupNpc, MM8NpcTopicSurface::HOUSE, 304, 304, 3, 2, "out03.odm"};
 }
 
@@ -148,7 +150,8 @@ inline void rescue(EngineController &game, bool carriesItem = true) {
             if (current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == initialNpc) {
                 EXPECT_EQ(countItems(), 0);
                 EXPECT_TRUE(pParty->_questBits[completionQuest]);
-                EXPECT_TRUE(pParty->_questBits[rescueQuest]);
+                EXPECT_EQ(pParty->_questBits[rescueQuest],
+                    !mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap).cauriRescueOrder);
                 return;
             }
             if (current_screen_type != SCREEN_GAME)

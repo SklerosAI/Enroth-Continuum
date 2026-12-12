@@ -15,6 +15,7 @@
 namespace mm8 {
 
 namespace {
+const PromotionQuestFamilyProfile &selectedDarkElfProfile(const EvtProgram &program);
 
 bool matchesSite(const PromotionQuestScope &scope, int eventId, const PromotionQuestRouteSite &site) noexcept {
     return scope.title == GameTitle::MM8 && scope.source == EVT_SOURCE_GLOBAL && scope.eventId == eventId &&
@@ -25,7 +26,9 @@ bool matchesSite(const PromotionQuestScope &scope, int eventId, const PromotionQ
 
 } // namespace
 
-const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family) {
+const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family, const EvtProgram *program) {
+    if (family == PromotionQuestFamily::DARK_ELF && program)
+        return selectedDarkElfProfile(*program);
     static constexpr std::array knightSites = {
         PromotionQuestRouteSite{19, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv", 179, 58},
         PromotionQuestRouteSite{65, MM8NpcTopicSurface::HOUSE, 175, 175, 20, 2, "d09.blv", 0, 58},
@@ -220,16 +223,16 @@ std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) no
     }
 }
 
-const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId) {
+const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId, const EvtProgram *program) {
     const auto family = promotionQuestFamilyForEvent(eventId);
     if (!family)
         throw Exception("MM8 promotion route is unsupported");
-    const auto &profile = promotionQuestFamilyProfile(*family);
+    const auto &profile = promotionQuestFamilyProfile(*family, program);
     return profile.initial.eventId == eventId ? profile.initial : profile.followup;
 }
 
-const PromotionQuestRouteSite &promotionQuestRouteSite(const PromotionQuestScope &scope) {
-    const auto &route = promotionQuestRouteProfile(scope.eventId);
+const PromotionQuestRouteSite &promotionQuestRouteSite(const PromotionQuestScope &scope, const EvtProgram *program) {
+    const auto &route = promotionQuestRouteProfile(scope.eventId, program);
     const auto site = std::ranges::find_if(route.sites, [&](const auto &candidate) { return matchesSite(scope, route.eventId, candidate); });
     if (site == route.sites.end())
         throw Exception("MM8 promotion scope has no exact compiled site");
@@ -287,6 +290,9 @@ RouteSignature copySignature(const EvtProgram &program, int eventId, size_t coun
             break;
         case EVENT_SetNPCTopic:
             copied.operands = {ir.data.npc_topic_descr.npc_id, ir.data.npc_topic_descr.index, ir.data.npc_topic_descr.event_id};
+            break;
+        case EVENT_MoveNPC:
+            copied.operands = {ir.data.npc_move_descr.npc_id, std::to_underlying(ir.data.npc_move_descr.location_id), 0};
             break;
         case EVENT_SetCanShowDialogItem:
             copied.operands[0] = ir.data.can_show_npc_dialogue;
@@ -484,13 +490,29 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
                        std::array<int, 3>{write.address.nativeNpcId, write.address.topicSlot, write.eventId},
                        "initial continuation topic address and value");
     }
+    if (profile.cauriRescueOrder) {
+        opcode(initial, 45, EVENT_MoveNPC);
+        requireBinding(initial[45].operands == std::array<int, 3>{55, 0, 0}, "Cauri terminal relocation");
+        requireBinding(initial[0].operands[0] == 27, "Cauri initial native response");
+    }
     opcode(initial, profile.initialInstructionCount - 1, EVENT_Exit);
 
     const auto &followup = result[1];
     selector(followup, 0, CHOOSE_PLAYER1);
     variable(followup, 1, EVENT_Compare, VAR_Award, profile.promotionAward, 5);
     variable(followup, 2, EVENT_Compare, VAR_Award, profile.honoraryAward, 5);
-    message(followup, 3);
+    if (profile.cauriRescueOrder) {
+        jump(followup, 3, 32);
+        variable(followup, 32, EVENT_Compare, VAR_QBits_QuestsDone, 40, 35);
+        message(followup, 33);
+        opcode(followup, 34, EVENT_Exit);
+        message(followup, 35);
+        opcode(followup, 36, EVENT_Exit);
+        requireBinding(followup[33].operands[0] == 919 && followup[35].operands[0] == 920 &&
+                       followup[5].operands[0] == 920, "Cauri informational completion responses");
+    } else {
+        message(followup, 3);
+    }
     opcode(followup, 4, EVENT_Exit);
     message(followup, 5);
     if (profile.followupQuestSubtractStep >= 0)
@@ -519,7 +541,7 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         if (profile.recipientItem)
             variable(followup, start + 6, EVENT_Subtract, VAR_PlayerItemInHands, profile.recipientItem);
     }
-    opcode(followup, profile.followupInstructionCount - 1, EVENT_Exit);
+    opcode(followup, profile.cauriRescueOrder ? 31 : profile.followupInstructionCount - 1, EVENT_Exit);
     if (profile.bootstrapEvent) {
         result[2] = copySignature(program, profile.bootstrapEvent, profile.bootstrapInstructionCount);
         message(result[2], 0);
@@ -536,10 +558,30 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
     return result;
 }
 
-PromotionQuestFamily requireScope(const PromotionQuestScope &scope) {
+const PromotionQuestFamilyProfile &selectedDarkElfProfile(const EvtProgram &program) {
+    const auto &original = promotionQuestFamilyProfile(PromotionQuestFamily::DARK_ELF);
+    static constexpr std::array rescuedSites = {
+        PromotionQuestRouteSite{55, MM8NpcTopicSurface::STREET, 0, 304, 7, 1, "out07.odm", 0, 25}};
+    static const PromotionQuestFamilyProfile rescued = [&] {
+        auto result = original;
+        result.initial.sites = rescuedSites;
+        result.initialInstructionCount = 47;
+        result.followupInstructionCount = 37;
+        result.followupMissingReplyStep = 33;
+        result.cauriRescueOrder = true;
+        return result;
+    }();
+    // Count selects a candidate only. The entire finite grammar, including added operands and original reward
+    // blocks, must validate before a different scope or house mutation is admitted.
+    const auto &candidate = program.function(25).size() == 47 ? rescued : original;
+    (void)copyCheckedProgram(program, candidate);
+    return candidate;
+}
+
+PromotionQuestFamily requireScope(const PromotionQuestScope &scope, const EvtProgram &program) {
     const auto family = promotionQuestFamilyForEvent(scope.eventId);
     requireBinding(family.has_value(), "audited reward route");
-    (void)promotionQuestRouteSite(scope);
+    (void)promotionQuestRouteSite(scope, &program);
     return *family;
 }
 
@@ -575,9 +617,9 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
     }
     requireBinding(definitions.size() <= maximumDefinitions, "bounded compiled family site definitions");
     for (const auto &definition : definitions) {
-        const auto family = requireScope(definition.scope);
+        const auto family = requireScope(definition.scope, globalProgram);
         if (std::ranges::find(state->signatures, family, &State::FamilySignature::family) == state->signatures.end())
-            state->signatures.push_back({family, copyCheckedProgram(globalProgram, promotionQuestFamilyProfile(family))});
+            state->signatures.push_back({family, copyCheckedProgram(globalProgram, promotionQuestFamilyProfile(family, &globalProgram))});
         requireBinding(std::ranges::none_of(state->routes, [&](const auto &route) { return route.scope == definition.scope; }),
                        "duplicate route scope");
         requireBinding(!definition.participants.empty(), "explicit registered participant policies");
@@ -604,7 +646,7 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
         state->routes.push_back(std::move(route));
     }
     for (const auto &signature : state->signatures) {
-        const auto &profile = promotionQuestFamilyProfile(signature.family);
+        const auto &profile = promotionQuestFamilyProfile(signature.family, &globalProgram);
         const bool originalKnightOnly = signature.family == PromotionQuestFamily::KNIGHT &&
             std::ranges::none_of(state->routes, [&](const auto &route) {
                 return promotionQuestFamilyForEvent(route.scope.eventId) == PromotionQuestFamily::KNIGHT &&
@@ -628,12 +670,12 @@ bool PromotionQuestBindingCatalog::empty() const noexcept {
 
 const PromotionQuestParticipantBinding &PromotionQuestBindingCatalog::resolve(const PromotionQuestScope &scope,
     const EvtProgram &globalProgram, const ClassFormIdentity &source) const & {
-    requireScope(scope);
+    requireScope(scope, globalProgram);
     requireBinding(_state != nullptr, "unavailable catalog owner");
     const auto route = std::ranges::find(_state->routes, scope, &State::Route::scope);
     requireBinding(route != _state->routes.end(), "unbound route scope");
     for (const auto &signature : _state->signatures)
-        requireBinding(copyCheckedProgram(globalProgram, promotionQuestFamilyProfile(signature.family)) == signature.program,
+        requireBinding(copyCheckedProgram(globalProgram, promotionQuestFamilyProfile(signature.family, &globalProgram)) == signature.program,
                        "changed selected family program or bootstrap");
     const auto participant = std::ranges::find(route->participants, source, &PromotionQuestParticipantBinding::source);
     requireBinding(participant != route->participants.end(), "unbound registered source identity/version/shadow");

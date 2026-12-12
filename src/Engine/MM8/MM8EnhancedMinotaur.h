@@ -27,6 +27,6 @@ std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeCo
 
 /** Exact compiled quest sites. Matching base forms promote only in their native family, otherwise retain honorary roles. */
 std::vector<PromotionQuestBindingDefinition> enhancedMinotaurPromotionBindings(
-    std::span<const PromotionQuestBindingDefinition> authored = {});
+    std::span<const PromotionQuestBindingDefinition> authored = {}, const EvtProgram *selectedProgram = nullptr);
 
 } // namespace mm8

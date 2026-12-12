@@ -77,12 +77,12 @@ std::array<ClassFormDefinition, 4> enhancedMinotaurForms(const ClassFormNativeCo
 }
 
 std::vector<PromotionQuestBindingDefinition> enhancedMinotaurPromotionBindings(
-    std::span<const PromotionQuestBindingDefinition> authored) {
+    std::span<const PromotionQuestBindingDefinition> authored, const EvtProgram *selectedProgram) {
     std::vector<PromotionQuestBindingDefinition> result(authored.begin(), authored.end());
     for (const auto family : {PromotionQuestFamily::KNIGHT, PromotionQuestFamily::CLERIC, PromotionQuestFamily::TROLL,
          PromotionQuestFamily::MINOTAUR, PromotionQuestFamily::VAMPIRE, PromotionQuestFamily::DRAGON,
          PromotionQuestFamily::DARK_ELF, PromotionQuestFamily::LICH}) {
-        const auto &profile = promotionQuestFamilyProfile(family);
+        const auto &profile = promotionQuestFamilyProfile(family, selectedProgram);
         for (const auto &route : {profile.initial, profile.followup}) {
             for (const auto &site : route.sites) {
                 const PromotionQuestScope scope{GameTitle::MM8, EVT_SOURCE_GLOBAL, route.eventId, site.nativeNpcId,

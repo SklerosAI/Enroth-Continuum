@@ -537,6 +537,10 @@ class GameConfig : public Config {
         Bool FixMM8GuardHostilityReload = {this, "fix_mm8_guard_hostility_reload", true,
             "MM8 only. Apply independently identified guard reload/calm-bookkeeping corrections to recognized originals. "
             "Separate two-month timer and recruit corrections are not included. Read at resource initialization."};
+        Bool FixMM8CauriRescue = {this, "fix_mm8_cauri_rescue", true,
+            "Apply the recognized MM8 Cauri rescue, relocation and promotion-dialogue data repair."};
+        Bool FixMM8DysonRecruitment = {this, "fix_mm8_dyson_recruitment", true,
+            "Apply the recognized MM8 Dyson quest-eligibility recruitment data repair."};
         Bool FixMM8DragonHuntingTopic = {this, "fix_mm8_dragon_hunting_topic", true,
             "MM8 only. Recognized original Dragon Hunter Camp departure binds the native Dragon Hunting topic. "
             "Modified scripts remain as supplied. Read at resource initialization."};

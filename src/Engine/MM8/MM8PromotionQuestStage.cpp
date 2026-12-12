@@ -67,7 +67,11 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     validateSnapshot(snapshot);
     const auto family = promotionQuestFamilyForEvent(scope.eventId);
     requireStage(family.has_value() && snapshot.family == *family, "consistent audited family and reward route");
-    const auto &profile = promotionQuestFamilyProfile(*family);
+    const auto &profile = promotionQuestFamilyProfile(*family, &globalProgram);
+    requireStage(snapshot.cauriRescueOrder == profile.cauriRescueOrder &&
+                 (profile.cauriRescueOrder || snapshot.cauriHouse == 0), "selected Cauri house source domain");
+    if (profile.cauriRescueOrder && scope.eventId == profile.initial.eventId)
+        requireStage(snapshot.cauriHouse == 304, "rescued Cauri initial house");
     const PromotionQuestTopicAddress current{scope.nativeNpcId, scope.topicSlot};
     const auto observed = std::ranges::find(profile.observedTopics, current);
     requireStage(observed != profile.observedTopics.end() &&
@@ -297,6 +301,8 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
             if (removal.instructionStep > profile.initialQuestSubtractStep)
                 removeOne(removal.itemId, removal.instructionStep);
         }
+        if (profile.cauriRescueOrder)
+            result.cauriHouse = 0;
         result.npcTopics = working.npcTopics;
         for (size_t index = 0; index < profile.initialTopicWriteCount; ++index) {
             const auto &write = profile.initialTopicWrites[index];
@@ -310,7 +316,8 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         const auto &gate = working.recipients[*fixedRow(working, 0)].awards;
         if (!gate.promotion && !gate.honorary) {
             result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_AWARD;
-            result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupMissingReplyStep).data.text_id;
+            const int replyStep = profile.cauriRescueOrder && snapshot.completionQuest ? 35 : profile.followupMissingReplyStep;
+            result.replyTextId = globalProgram.instruction(profile.followup.eventId, replyStep).data.text_id;
             return result;
         }
         if (profile.recipientItem && !jarPreflight()) {

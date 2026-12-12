@@ -643,6 +643,43 @@ struct DarkElfQuestScripts {
     }
 };
 
+// Independent typed GF-D3 grammar; copied synthetic original blocks, not native script bytes or text.
+EvtProgram repairedDarkElfProgram() {
+    auto native = DarkElfQuestScripts();
+    EvtProgram result;
+    native.initial[0].data.text_id = 27;
+    for (size_t i = 0; i < 45; ++i)
+        result.add(25, native.initial[i]);
+    EvtInstruction move(EVENT_MoveNPC);
+    move.gameTitle = GameTitle::MM8;
+    move.step = 45;
+    move.data.npc_move_descr = {55, static_cast<HouseId>(0)};
+    result.add(25, move);
+    auto end = native.initial[45];
+    end.step = 46;
+    result.add(25, end);
+    native.followup[3].opcode = EVENT_Jmp;
+    native.followup[3].target_step = 32;
+    native.followup[5].data.text_id = 920;
+    for (const auto &ir : native.followup)
+        result.add(733, ir);
+    for (int step = 32; step <= 36; ++step) {
+        EvtInstruction ir(EVENT_Exit);
+        ir.gameTitle = GameTitle::MM8;
+        ir.step = step;
+        if (step == 32) {
+            ir.opcode = EVENT_Compare;
+            ir.data.variable_descr = {VAR_QBits_QuestsDone, 40};
+            ir.target_step = 35;
+        } else if (step == 33 || step == 35) {
+            ir.opcode = EVENT_ShowMessage;
+            ir.data.text_id = step == 33 ? 919 : 920;
+        }
+        result.add(733, ir);
+    }
+    return result;
+}
+
 // Independent typed Lich grammar. Synthetic reply IDs deliberately differ from the selected native resources.
 struct LichQuestScripts {
     std::array<EvtInstruction, 4> bootstrap;

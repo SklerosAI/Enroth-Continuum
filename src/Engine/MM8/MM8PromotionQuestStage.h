@@ -50,6 +50,8 @@ struct PromotionQuestSnapshot {
     bool questBookFlashing = false; // Only read for families with an explicit completion quest.
     bool visibleQuest = false; // Knight/Troll quest-bit visibility, false for item-based families.
     std::array<int, 3> npcTopics = {}; // Values ordered by profile.observedTopics; unused entries are zero.
+    bool cauriRescueOrder = false; // Selected finite program variant sealed with the source.
+    int cauriHouse = 0; // Read only by that variant, including follow-up refusal.
     bool promotionAwardHasText = false;
     bool honoraryAwardHasText = false;
 };
@@ -103,6 +105,7 @@ struct PromotionQuestStage {
     std::optional<bool> secondaryCompletionQuest;
     std::optional<bool> questBookFlashing;
     std::optional<std::array<int, 3>> npcTopics; // Terminal observed values; live publication writes ONLY initialTopicWrites.
+    std::optional<int> cauriHouse; // Only the compiled repaired initial route may publish house0.
     std::vector<PromotionQuestFeedback> feedback;
 };
 

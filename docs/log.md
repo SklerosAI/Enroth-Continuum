@@ -863,3 +863,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   token-free tier recolour. The 128 GB SSD budget is gone from the wiki, and the README reflects all three titles.
 - 2026-12-12: Reconciled Codex checkout documentation, separated historical MM8 foundation notes from current
   installed/source evidence, and recorded the owner's post-cleanup MM8 ten-item development rounds.
+- 2026-12-12: Claude reviewed the 900 MM6 re-renders and all MM7 reference-edit frames, labelling every frame, and
+  sent the failures to CRC one frame at a time with fresh seeds. Technical MM7 textures get a plain upscale instead.

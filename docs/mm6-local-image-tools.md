@@ -235,6 +235,17 @@ verdicts plus frames with no finished render. The command also writes `rerender-
 frame. `crc-sync.sh up|submit mm6 rerender` uploads and submits it as `refedit-mm6-rr`.
 `crc/crc-collect-rerender.sh mm6`, detached, imports the results over the earlier renders and refreshes the board.
 
+Later rounds work for any game. `review-sheets.py --game <g> --round <r>` writes sheets of every finished frame
+whose current image no earlier sheet recorded, to `claude-review-<r>/`, and its `index.json` stores the hash of each
+reviewed image. Subagents follow `reviewer-prompt.md` and write one line per cell, passes included, with a `label`
+saying what the original frame shows. A FAIL counts for `rerender` only while the image it judged is still current,
+so each round re-renders exactly the frames its own review failed. A repeat attempt also gets a new seed, and the
+label becomes the frame's description when it has none, as in MM7 and MM8. Technical images that a redraw cannot
+match, such as particles on black, masks, light maps and flat or animated water tiles, are listed in
+`rerender/upscale.txt` or flagged `"upscale": true` by the reviewer, and get the effects' plain 4x upscale instead.
+`mm6-sprite-batch.py labels --game <g>` writes `frame-labels.jsonl`, one line per frame with its identity, view,
+label and latest verdict, which is the starting point for later passes.
+
 MFLUX is a command-line tool on the SSD, so Claude Code, Codex and a person in a terminal can all run the runner or
 the command above with shell access. Neither agent needs an account or connector for it. The MCP adapter in the tool
 root is scoped to the finished nine-sample text comparison and does not expose the edit mode. Whoever renders must

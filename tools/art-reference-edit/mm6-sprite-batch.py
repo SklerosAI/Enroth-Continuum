@@ -120,11 +120,14 @@ def creature_view(asset):
     return None
 
 
-def prompt_for(asset, correction=None):
+def prompt_for(asset, correction=None, label=None):
+    """The render prompt. label is a reviewer's description of this exact frame, used when the frame has no
+    family description or the family description shows the wrong side."""
     head, tail = ((TEXTURE_HEAD, TEXTURE_TAIL) if asset['kind'] == 'texture' else
                   (EFFECT_HEAD, EFFECT_TAIL) if is_effect(asset) else (SHELL_HEAD, SHELL_TAIL))
     view = creature_view(asset)
     description = None if view in (3, 4) else asset.get('semantic_description')  # Descriptions list front details.
+    description = description or (label and f'The image shows {label}.')
     parts = [head, VIEW_PROMPTS.get(view), sentences(description, DESCRIPTION_LIMIT),
              sentences(asset.get('pose_description'), 400),
              f'{CORRECTION} {correction}' if correction else None, tail]
@@ -446,8 +449,8 @@ def import_renders(args):
         g = geometry(asset)
         meta = json.loads((BUNDLE / 'raw' / f'{sid}.json').read_text())
         rec = {'id': sid, 'kind': asset['kind'], 'name': asset['name'], 'family': asset['family'],
-               'method': 'flux2-klein-reference-edit', 'geometry': g, 'seed': SEED, 'steps': STEPS,
-               'model': meta['model'], 'render_host': meta['host'], 'gpu': meta['gpu'],
+               'method': 'flux2-klein-reference-edit', 'geometry': g, 'seed': manifest[sid].get('seed', SEED),
+               'steps': STEPS, 'model': meta['model'], 'render_host': meta['host'], 'gpu': meta['gpu'],
                'prompt': manifest[sid]['prompt'], 'prompt_sha256': hashlib.sha256(manifest[sid]['prompt'].encode()).hexdigest(),
                'native_reference': asset['native_reference'], 'cloud_rendering': False, 'started_utc': meta['started_utc']}
         try:
@@ -468,10 +471,47 @@ def receipt_prompt(sid):
     return json.loads(r.read_text()).get('prompt') if r.exists() else None
 
 
+def review_findings():
+    """Every review finding, oldest first, each with the hash of the image it judged (None for early sheets that
+    recorded no hash)."""
+    out = []
+    for findings in sorted(OUT.glob('*review*/findings*.jsonl'), key=lambda f: (f.parent.name.startswith('claude-review'), f.parent.name, f.name)):
+        index = findings.parent / 'index.json'
+        reviewed = {(sheet, sid): sha for sheet, cells in json.loads(index.read_text()).items()
+                    if isinstance(cells[0], list) for sid, sha in cells} if index.exists() else {}
+        for line in findings.read_text().splitlines():
+            f = json.loads(line)
+            out.append(dict(f, sha=reviewed.get((f.get('sheet'), f['id'])), source=findings.parent.name))
+    return out
+
+
+def labels(args):
+    """Writes frame-labels.jsonl, one line per frame with its identity, view, reviewer label and latest verdict."""
+    latest = {}
+    for f in review_findings():
+        keep = latest.get(f['id'], {})
+        latest[f['id']] = dict(f, label=f.get('label') or keep.get('label'))
+    lines = []
+    for asset in load_queue('all'):
+        f = latest.get(asset['id'], {})
+        lines.append({'id': asset['id'], 'name': asset['name'], 'family': asset['family'], 'kind': asset['kind'],
+                      'effect': is_effect(asset), 'view': creature_view(asset), 'pose': asset.get('pose_description'),
+                      'label': f.get('label'), 'verdict': f.get('verdict'), 'note': f.get('note'),
+                      'reviewed_sha': f.get('sha'), 'current_sha': file_sha(paths(asset['id'])['final']),
+                      'review': f.get('source')})
+    (OUT / 'frame-labels.jsonl').write_text(''.join(json.dumps(line) + '\n' for line in lines))
+    print(json.dumps({'frames': len(lines), 'labelled': sum(bool(line['label']) for line in lines),
+                      'verdicts': collections.Counter(line['verdict'] for line in lines)}))
+
+
+def file_sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
 def rerender(args):
     """Archives every frame that needs another render, with its reasons and its own corrected prompt, as a CRC bundle
-    of one task per frame. Sources are frames with no finished render, FAIL verdicts in the review findings that no
-    corrected render has answered yet, and the owner's queued redo requests on the frames' current images."""
+    of one task per frame. Sources are frames with no finished render, FAIL verdicts on the frames' current images
+    and the owner's queued redo requests on those images."""
     require_ssd()
     if (BUNDLE / 'manifest.jsonl').exists():
         previous = [json.loads(line) for line in (BUNDLE / 'manifest.jsonl').read_text().splitlines()]
@@ -485,38 +525,50 @@ def rerender(args):
     for sid, asset in assets.items():
         if not is_effect(asset) and not done(sid):
             reasons[sid].append({'reason': 'no finished render'})
-    for findings in sorted(OUT.glob('*review*/findings*.jsonl')):
-        for line in findings.read_text().splitlines():
-            f = json.loads(line)
-            if f.get('verdict') == 'FAIL' and f['id'] in assets and CORRECTION not in (receipt_prompt(f['id']) or ''):
-                reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
-                                         'source': findings.parent.name})
+    label = {}
+    for f in review_findings():
+        label[f['id']] = f.get('label') or label.get(f['id'])
+        current = (f['sha'] == file_sha(paths(f['id'])['final']) if f['sha'] else  # Early sheets recorded no hash.
+                   CORRECTION not in (receipt_prompt(f['id']) or ''))
+        if f.get('verdict') == 'FAIL' and f['id'] in assets and current:
+            reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
+                                     'source': f['source'], 'upscale': f.get('upscale', False)})
     state = REVIEW / 'reviews/review-state.json'
     for request in (json.loads(state.read_text())['rerenders'].values() if state.exists() else []):
         for sid in request['asset_ids'] if request['status'] == 'queued' else []:
             final = paths(sid)['final']
-            if sid in assets and final.exists() and hashlib.sha256(final.read_bytes()).hexdigest() == request['source_hashes'].get(sid):
+            if sid in assets and final.exists() and file_sha(final) == request['source_hashes'].get(sid):
                 reasons[sid].append({'reason': 'owner redo', 'note': request['note'],
                                      'fix': f"The reviewer asked for this change: {request['note']}"})
     archive = OUT / 'rerender'
     archive.mkdir(exist_ok=True)
+    listed = archive / 'upscale.txt'  # Curated ids of technical images, one per line, # starts a comment.
+    plain = {line.split('#')[0].strip() for line in listed.read_text().splitlines()} - {''} if listed.exists() else set()
+    plain |= {sid for sid, rs in reasons.items() if any(r.get('upscale') for r in rs)}
+    for sid in sorted(plain & set(reasons)):
+        upscale_effect(assets[sid], paths(sid))
+        del reasons[sid]
+    attempts = collections.Counter(json.loads(line)['id'] for done_round in archive.glob('round-*.jsonl')
+                                   for line in done_round.read_text().splitlines())
     (BUNDLE / 'inputs').mkdir(parents=True, exist_ok=True)
     entries, lines = [], []
     for sid in sorted(reasons):
         asset = assets[sid]
         correction = ' '.join(r['fix'] or f"Avoid this fault: {r['note']}." for r in reasons[sid] if 'note' in r) or None
-        prompt = prompt_for(asset, correction)
+        prompt = prompt_for(asset, correction, label.get(sid))
         g = geometry(asset)
         prepare(asset, g, {'inputs': BUNDLE / 'inputs' / f'{sid}.png'})
         entries.append({'id': sid, 'name': asset['name'], 'family': asset['family'], 'view': creature_view(asset),
-                        'reasons': reasons[sid], 'prompt': prompt})
-        lines.append({'id': sid, 'shard': 0, 'width': g['canvas'][0], 'height': g['canvas'][1], 'prompt': prompt})
+                        'reasons': reasons[sid], 'prompt': prompt, 'attempt': attempts[sid] + 1})
+        seed = SEED + 1000 * attempts[sid]  # A repeat attempt starts from fresh noise as well as a sharper prompt.
+        lines.append({'id': sid, 'shard': 0, 'width': g['canvas'][0], 'height': g['canvas'][1], 'prompt': prompt,
+                      'seed': seed})
     (archive / 'queue.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in entries))
     shutil.copy2(archive / 'queue.jsonl', archive / f'round-{datetime.datetime.now():%Y%m%d-%H%M%S}.jsonl')
     lines.sort(key=lambda m: -m['width'] * m['height'])
     (BUNDLE / 'manifest.jsonl').write_text(''.join(json.dumps(m) + '\n' for m in lines))
     (BUNDLE / 'boards.json').write_text(json.dumps([{'board': f"frame:{m['id']}", 'ids': [m['id']]} for m in lines]))
-    print(json.dumps({'rerenders': len(lines), 'archive': str(archive / 'queue.jsonl'), 'bundle': str(BUNDLE),
+    print(json.dumps({'rerenders': len(lines), 'upscaled': len(plain), 'archive': str(archive / 'queue.jsonl'), 'bundle': str(BUNDLE),
                       'by_reason': collections.Counter(r['reason'] for rs in reasons.values() for r in rs)}))
 
 
@@ -629,7 +681,7 @@ def sheet(args):
 if __name__ == '__main__':
     require_ssd()
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender'])
+    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender', 'labels'])
     parser.add_argument('--shards', type=int, default=128)
     parser.add_argument('--game', choices=['mm6', 'mm7', 'mm8'], default='mm6')
     parser.add_argument('--force', action='store_true')
@@ -642,4 +694,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     for sub in ['inputs', 'raw', 'final', 'receipts', 'sheets']:
         (OUT / sub).mkdir(parents=True, exist_ok=True)
-    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender}[args.action](args)
+    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender, 'labels': labels}[args.action](args)

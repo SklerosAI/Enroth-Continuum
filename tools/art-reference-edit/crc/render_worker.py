@@ -28,7 +28,7 @@ def main():
     raw = args.bundle / 'raw'
     raw.mkdir(exist_ok=True)
     lines = [json.loads(line) for line in (args.bundle / 'manifest.jsonl').read_text().splitlines()]
-    board = json.loads((args.bundle / 'boards.json').read_text())[args.task - 1]  # A sprite family or part of one, or up to ten textures.
+    board = json.loads((args.bundle / 'boards.json').read_text())[args.task - 1]  # One sprite family, or ten textures.
     wanted = {m['id']: m for m in lines}
     todo = [wanted[i] for i in board['ids'] if not (raw / f'{i}.json').exists()][:args.limit]
     print(json.dumps({'task': args.task, 'board': board['board'], 'pending': len(todo)}), flush=True)
@@ -50,7 +50,7 @@ def main():
         started, start = now(), time.monotonic()
         image = pipe(image=[Image.open(args.bundle / 'inputs' / f"{m['id']}.png").convert('RGB')], prompt=m['prompt'],
                      width=m['width'], height=m['height'], num_inference_steps=STEPS, guidance_scale=1.0,
-                     generator=torch.Generator(device).manual_seed(SEED)).images[0]
+                     generator=torch.Generator(device).manual_seed(m.get('seed', SEED))).images[0]
         partial = raw / f"{m['id']}.partial.png"
         image.save(partial)
         partial.rename(raw / f"{m['id']}.png")

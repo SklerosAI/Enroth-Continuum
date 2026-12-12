@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 #include "MM8ProfileTestHelpers.h"
@@ -92,6 +93,43 @@ inline void travel(EngineController &game, int eventId) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
     }
+}
+
+inline void travelToNativeMap(EngineController &game, int event, MapId destination) {
+    // The genuine corpse attacks leave recovery in the saved character. Let it expire normally before requiring
+    // an acting recipient for a native face interaction. Do not clear recovery or force the selected owner.
+    gameTimer->setPaused(false);
+    for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick(2);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    standAtEventFace(game, event);
+    pressSpace(game);
+    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+    }
+    // An immediate native exit can finish its loading surface in the input frame. Require the actual destination
+    // and settled input rather than waiting for a second loading screen that may never appear.
+    for (int frame = 0; frame < 120; ++frame) {
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_NPC_DIALOGUE)
+            game.goToGame();
+        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
+            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
+            return;
+        game.tick();
+    }
+    throw Exception("Native trip to {} stayed on {} screen {} with selected {}",
+        std::to_underlying(destination), std::to_underlying(engine->_currentLoadedMapId),
+        std::to_underlying(current_screen_type), pParty->hasActiveCharacter());
 }
 
 inline void enterAbandonedTemple(EngineController &game) {

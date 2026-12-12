@@ -460,7 +460,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8Storage.DISABLED_StorageScreenCapture" ||
+        return filter == "MM8Dragoon.DISABLED_CreationAndEquipmentCapture" ||
+               filter == "MM8Storage.DISABLED_StorageScreenCapture" ||
                filter == "MM8MapNotes.DISABLED_MapNoteEditorCapture" ||
                filter == "MM8FortunesTurn.NativeOreSmithTopicsReachAllSixProvidersAndEveryNativeTier" ||
                filter == "MM8Horseshoe.DISABLED_CaptureChoice" ||

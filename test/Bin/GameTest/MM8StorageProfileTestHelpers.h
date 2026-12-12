@@ -271,43 +271,6 @@ inline void refusePriorGeneration() {
     EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
 }
 
-inline void travelTo(EngineController &game, int event, MapId destination) {
-    // The genuine corpse attacks leave recovery in the saved character. Let it expire normally before requiring
-    // an acting recipient for a native face interaction. Do not clear recovery or force the selected owner.
-    gameTimer->setPaused(false);
-    for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
-        game.tick();
-    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
-    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
-        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-        game.tick(2);
-    }
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    ASSERT_TRUE(pParty->hasActiveCharacter());
-    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
-    standAtEventFace(game, event);
-    pressSpace(game);
-    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
-        game.pressGuiButton("Transition_Yes");
-        game.tick();
-    }
-    // An immediate native exit can finish its loading surface in the input frame. Require the actual destination
-    // and settled input rather than waiting for a second loading screen that may never appear.
-    for (int frame = 0; frame < 120; ++frame) {
-        if (pGameLoadingUI_ProgressBar->IsActive())
-            game.skipLoadingScreen();
-        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_NPC_DIALOGUE)
-            game.goToGame();
-        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
-            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
-            return;
-        game.tick();
-    }
-    throw Exception("Storage trip to {} stayed on {} screen {} with selected {}",
-        std::to_underlying(destination), std::to_underlying(engine->_currentLoadedMapId),
-        std::to_underlying(current_screen_type), pParty->hasActiveCharacter());
-}
-
 inline void visitParkedMap(EngineController &game) {
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     const auto stash = pParty->mm8Storage;
@@ -315,7 +278,7 @@ inline void visitParkedMap(EngineController &game) {
     const auto sources = artifact_test::sources(*pParty);
     const auto respawns = pOutdoor->ddm.respawnCount;
     ASSERT_GT(pOutdoor->ddm.lastRespawnDay, 0); // Require a real timed refill rather than an initial-map reset.
-    travelTo(game, 501, pMapTable->GetMapInfo("d05.blv")); // Authored face input, not a house visit.
+    travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")); // Authored face input, not a house visit.
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
     EXPECT_EQ(pParty->mm8Storage, stash);
     EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
@@ -323,7 +286,7 @@ inline void visitParkedMap(EngineController &game) {
         // Declared refill eligibility fixture, not natural waiting. The actual exit and native loader perform refill.
         const auto island = pMapTable->GetMapInfo("out01.odm");
         ScopedRollback interval(&pMapTable->pInfos[island].respawnIntervalDays, 0u);
-        travelTo(game, 501, island);
+        travelToNativeMap(game, 501, island);
         ASSERT_EQ(engine->_currentLoadedMapId, island);
         ASSERT_EQ(pOutdoor->ddm.respawnCount, respawns + 1);
     }

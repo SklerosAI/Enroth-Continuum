@@ -1,10 +1,13 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DragoonTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/Actor.h"
 #include "Utility/Math/TrigLut.h"
 
@@ -226,13 +229,33 @@ GAME_TEST(MM8Dragoon, CreatedSpearAndPlateSupportAttackInputAndAuthoredTempleRou
     const auto water = hero.getSkillValue(SKILL_WATER);
     ASSERT_TRUE(hero.knowsSpell(SPELL_WATER_PROTECTION_FROM_WATER));
     const auto island = engine->_currentLoadedMapId;
-    travel(game, 501); // Declared door placement, actual original map event and transition confirmation.
+    travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")); // Original authored face and confirmation.
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
-    travel(game, 501);
+    travelToNativeMap(game, 501, island);
     EXPECT_EQ(engine->_currentLoadedMapId, island);
     EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), mm8::dragoonClass(false));
     EXPECT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_WATER), water);
     EXPECT_TRUE(pParty->pCharacters[0].knowsSpell(SPELL_WATER_PROTECTION_FROM_WATER));
     EXPECT_EQ(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, spear);
     EXPECT_EQ(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_ARMOUR)->itemId, plate);
+}
+
+GAME_TEST(MM8Dragoon, DISABLED_CreationAndEquipmentCapture) {
+    ASSERT_TRUE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_DRAGOON_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    const auto capture = [&](const char *suffix) {
+        const auto path = fmt::format("{}-{}.png", stem, suffix);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    ASSERT_NO_FATAL_FAILURE(dt::begin(game));
+    capture("creation");
+    ASSERT_NO_FATAL_FAILURE(dt::finish(game, true));
+    ASSERT_NO_FATAL_FAILURE(dt::equipStartingSpearAndPlate(game));
+    game.goToInventory(0);
+    capture("equipment");
 }

@@ -117,6 +117,8 @@ GAME_TEST(MM8DragoonProfile, DISABLED_RefuseDisabledProfile) {
     const MM8StagedSession nativeBackup(nativeBytes, resources);
     EXPECT_FALSE(readMM8SessionOwnerFeatures(nativeBackup.originalPacket()).requiresClassForms);
     EXPECT_EQ(nativeBackup.party().pCharacters.rosterSize(), 50u);
+    // A real native world supplies the unchanged live-owner witness. Main Menu has no published MM8 characters.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(dragoon_profile::refuseFiles(resources));
     EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), nativeBytes.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));

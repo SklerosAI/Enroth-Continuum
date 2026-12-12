@@ -619,7 +619,9 @@ shared popup with native MM8 gameplay draws, item records and artifact availabil
 receipts include the native map respawn generation; pending transactions reopen without repeating native costs or
 event effects. Consumed world transactions return to the native prerequisites so an authored reset can admit a
 new reward. Ore trades use MM8's own complete payment/reward signatures. Bounties retain the current period and
-native NPC versus town-hall pools; killed, claimed and NPC-progress refusals cannot reroll. Successful weapon
+native NPC versus town-hall pools; killed, claimed and NPC-progress refusals cannot reroll. An open MM8 bounty
+popup retains its physical board key, complete native payload and session epoch. A changed board or session refuses
+before RNG; only that popup's successful reroll refreshes its payload fence. Successful weapon
 Enchant Item uses MM8's native weighted pool without repeating the cast's mana or recovery. Native by-ID shelf
 books retain their authored identified initialization; viewing a preview changes no item flags.
 Completed receipt metadata compacts only with native authority: current Removed corpses and proven retired map

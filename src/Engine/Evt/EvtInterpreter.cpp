@@ -2277,7 +2277,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         case EVENT_CheckItemsCount: {
             const auto &range = ir.data.items_count_descr;
-            if (mm8CountEventItems(pParty->pPickedItem.itemId, mm8PartyItems().members, range.min_item, range.max_item) >= range.count)
+            const bool fixed = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8CheckItemsCount.value();
+            if (mm8CountEventItems(pParty->pPickedItem.itemId, mm8PartyItems().members, range.min_item, range.max_item, fixed) >= range.count)
                 return {EVT_FLOW_JUMP, ir.target_step};
             break;
         }

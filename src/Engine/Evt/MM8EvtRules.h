@@ -142,8 +142,9 @@ struct MM8ItemLocation {
  * @return                              How many items CheckItemsCount counts. The held item and backpack items count
  *                                      when their id is in the range. An equipped item counts only when it isn't broken
  *                                      and its id equals `minItem`, a comparison MM8 makes for equipment only.
+ * @param includeBrokenEquipment        GrayFace counts occupied equipment slots even when the item is broken.
  */
-int mm8CountEventItems(ItemId heldItem, std::span<const MM8MemberItems> members, int minItem, int maxItem);
+int mm8CountEventItems(ItemId heldItem, std::span<const MM8MemberItems> members, int minItem, int maxItem, bool includeBrokenEquipment = false);
 
 /**
  * @param heldItem                      Item held on the mouse, or `ITEM_NULL`.

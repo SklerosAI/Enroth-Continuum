@@ -162,12 +162,13 @@ static bool inRange(ItemId itemId, int minItem, int maxItem) {
     return std::to_underlying(itemId) >= minItem && std::to_underlying(itemId) <= maxItem;
 }
 
-int mm8CountEventItems(ItemId heldItem, std::span<const MM8MemberItems> members, int minItem, int maxItem) {
+int mm8CountEventItems(ItemId heldItem, std::span<const MM8MemberItems> members, int minItem, int maxItem, bool includeBrokenEquipment) {
     int result = inRange(heldItem, minItem, maxItem);
     for (const MM8MemberItems &member : members) {
         result += std::ranges::count_if(member.inventory, [&](ItemId itemId) { return inRange(itemId, minItem, maxItem); });
         for (const MM8EquippedItem &item : member.equipped)
-            result += item.itemId != ITEM_NULL && !item.broken && std::to_underlying(item.itemId) == minItem && minItem <= maxItem;
+            result += item.itemId != ITEM_NULL && (includeBrokenEquipment || !item.broken) &&
+                std::to_underlying(item.itemId) == minItem && minItem <= maxItem;
     }
     return result;
 }

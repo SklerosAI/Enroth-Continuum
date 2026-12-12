@@ -127,6 +127,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp
         GameTests_MM8ChestBulk.cpp
+    GameTests_MM8CheckItems.cpp
         GameTests_MM8ChestBulkProfile.cpp
         GameTests_MM8TrainingProfile.cpp
         GameTests_MM8ChestProfile.cpp

@@ -996,6 +996,18 @@ The bounded actual route covers that heap and its feedback branches. Other audit
 controls, without a claim of every authored map route. Unknown, modified and already-patched files remain as
 supplied. The flags are captured when resources open. No original script or message text is redistributed.
 
+MM8's `CheckItemsCount` retains its native first-ID comparison for equipment. Default-on
+`gameplay.fix_mm8_check_items_count` counts a matching occupied equipment slot even when broken. Off retains the
+native functional-item predicate. GrayFace's 1.1 hook at `0x449884` replaces the functional-item call with the slot's
+physical index. The corresponding GOG sequence is `0x44AA06..0x44AA10`, followed by the first-ID comparison at
+`0x44AA1E..0x44AA26`. The patch does not turn that equality into a range comparison.
+
+The patch's other count repair skips zero and negative inventory-matrix cells before dereferencing them. This
+port already walks typed positive backpack anchors, so holes and continuation cells produce no duplicate item.
+The bounded mod-event fixture uses original clickable geometry with declared physical items and an explicitly
+supplied count script. Querying counts conserves held, equipped, backpack and inactive retained owners. It adds
+no save field or item-removal policy and does not establish naturally authored campaign requirements.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their

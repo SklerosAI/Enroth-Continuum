@@ -279,7 +279,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
-| H2 | `CheckItemsCount` compared the wrong value | script | mm8 | opcode 64 throws, `EvtInterpreter.cpp:2065` |
+| H2 | `CheckItemsCount` compared the wrong value | script | open | Typed anchors already avoid invalid matrix cells. Default-on broken-equipment correction is authored. Actual input awaits central validation. |
 | H3 | Artifact skill bonuses stacked | engine | unchecked | |
 | H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
 | H5 | Light Bolt didn't double damage on undead | engine | open | no undead check found |

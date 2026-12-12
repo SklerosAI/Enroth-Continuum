@@ -354,6 +354,10 @@ class GameConfig : public Config {
             "MM6/MM8. An item info box doesn't let an active character who can't act identify or repair the item with his "
             "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
 
+        Bool FixMM8CheckItemsCount = {this, "fix_mm8_check_items_count", true,
+            "MM8 only. CheckItemsCount counts occupied equipment even when broken, as the GrayFace patch does. "
+            "Off retains the native functional-equipment check. Its native first-ID comparison remains unchanged."};
+
         Bool FixMM8EventSkills = {this, "fix_mm8_event_skills", true,
             "MM8 only. Enable Compare, Set, Add and Subtract for Perception, Regeneration, Disarm Traps, Dodge, "
             "Unarmed and Identify Monster event selectors, as the GrayFace patch does. Disable to retain the "

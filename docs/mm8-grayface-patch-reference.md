@@ -119,18 +119,18 @@ Ours says where our engine stands today and what MM8 needs:
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | open | Poison Spray in 7 MM8 rows, E14 |
 | S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
-| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 default-on stronger-shorter policy. Actual MM8 Bless and Hour of Power plus MM6 Bless pass. |
+| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 personal and party stronger-shorter controls pass. |
 | S8 | Item spells misbehaved on the first inventory item | engine | unchecked | |
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | unchecked | |
-| S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | unchecked | |
+| S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | bounded accepted | Actual non-front MM8 melee/arrow zero-recovery selection passes. |
 | S11 | Quick Spell checked spell points with another school's mastery | engine | shared | `KeyboardInputHandler.cpp:260` |
 | S12 | The game failed when started from another folder | crash | n/a | |
-| S13 | Unconscious characters identified and repaired items in shops (`FixDeadPlayerIdentifyItem`) | engine | gated | MM6 only, `UIPopup.cpp:368` |
+| S13 | Unconscious characters identified and repaired items in shops (`FixDeadPlayerIdentifyItem`) | engine | bounded accepted | MM6/MM8 shop guard. Native inventory refusal remains independent. |
 | S14 | Crash on a facet without vertices | crash | unchecked | |
 | S15 | New Day effects skipped at month start after "Wait until Dawn" and Esc | engine | shared | 3 AM crossing, `Engine.cpp:1349` |
-| S16 | Full outdoor brightness for a minute at 5:00 AM | interface | gated | MM6 only, `Outdoor.cpp:358` |
+| S16 | Full outdoor brightness for a minute at 5:00 AM | interface | bounded accepted | MM8 fixed 5:00 versus native 5:01 after actual waiting passes. |
 | S17 | Random item generation favored the first candidate | engine | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. |
-| S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | gated | MM6 only, `GUIWindow.cpp:848` |
+| S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | bounded accepted | Actual MM8 duration popup pairs pass with native-off comparisons. |
 | S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
 | S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, `Engine.cpp:1623` |
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
@@ -141,8 +141,8 @@ Ours says where our engine stands today and what MM8 needs:
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
 | S27 | Dragons and some spells couldn't target rats | engine | unchecked | |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
-| S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | MM8 default-on portal recovery defers cost to commit. Real-time/settled-turn cancel, commit and file controls pass. |
-| S30 | Event commands couldn't operate on some skills | script | gated, partial | Six MM8 typed selectors pass actual Set/Add/Subtract and file continuation. Encoded mastery/level endpoints remain open. |
+| S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | Real-time/settled-turn cancel, commit and fresh files pass. |
+| S30 | Event commands couldn't operate on some skills | script | gated, partial | Six typed selectors and fresh files pass. Encoded endpoints remain open. |
 | S31 | Crash on exit | crash | n/a | |
 
 ## Shared by MM7 and MM8
@@ -156,26 +156,26 @@ Ours says where our engine stands today and what MM8 needs:
 | M5 | A script switching a static texture to an animated one crashed the next load | crash | unchecked | |
 | M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | unchecked | |
 | M7 | The Display Inventory screen did nothing with unconscious characters | interface | unchecked | |
-| M8 | Assassins' and Barbarians' enchantments added no damage | engine | bounded accepted | MM8 default-on composite damage reaches real impacts. Independent Disarm/AC bonuses and native-off controls pass. |
+| M8 | Assassins' and Barbarians' enchantments added no damage | engine | bounded accepted | Actual MM8 hits, independent Disarm/AC and native-off controls pass. |
 | M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | shared | `Monsters.cpp:96` |
 | M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | shared | exact names, `Monsters.cpp:55` |
 | M11 | `monsters.txt` Energy damage read as Earth | data | shared | `Monsters.cpp:119` |
 | M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
 | M13 | Souldrinker hit monsters beyond the party's range | engine | shared | `mass_spell_depth`, `GameConfig.h:208` |
 | M14 | Acid Burst did Physical damage | engine | bounded accepted | Default-on MM8 literal `none` uses Water, native-off uses Physical. Actual book impact and parser controls pass. |
-| M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | gated | MM8 default-on `fix_mm8_spear_replacement`; replacement and offhand input acceptance pending |
+| M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | bounded accepted | Actual MM8 replacement, offhand and native-off controls pass. |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
-| M17 | Walking on water dealt Fire damage | engine | verified | `fix_mm8_water_damage` defaults on; five occupied native-water/resistance controls pass with explicit native Fire comparison and Levitate protection. |
-| M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | bounded accepted | Native MM8 artifact Bow IDs reach actual legal equipment, displayed damage and Grandmaster arrow impact. |
+| M17 | Walking on water dealt Fire damage | engine | verified | MM8 default Water versus native Fire. Five-slot and Levitate controls pass. |
+| M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | bounded accepted | Native MM8 Bow IDs, GM stats and actual arrow impact pass. |
 | M19 | A monster's spell at another monster used the wrong spell for damage | engine | bounded accepted | Both actual MM8 monster spell slots use their own damage school against another monster. |
-| M20 | Berserk melee monsters hit the party from afar after their target died | engine | bounded accepted | Actual dead-target Berserk fallback refuses remote damage and retains the close positive hit. |
+| M20 | Berserk melee monsters hit the party from afar after their target died | engine | bounded accepted | Actual dead-target fallback refuses remote hits. Close control passes. |
 | M21 | Failed alchemy broke Hardened items | engine | unchecked | |
 | M22 | "of Acid" did Water damage instead of Body | engine | shared | `Item.cpp:129` |
-| M23 | Armageddon was unresistable, the patch makes it Dark | engine | differs | Magic resistance, `Spells.cpp:928` |
-| M24 | `OnMapLeave` didn't run for stable and boat trips | script | open | `Transport.cpp:196` changes map without it |
+| M23 | Armageddon was unresistable, the patch makes it Dark | engine | bounded accepted | MM8 default Dark versus native Magic, occupied party and actor controls pass. |
+| M24 | `OnMapLeave` didn't run for stable and boat trips | script | bounded accepted | Actual boat/stable callback order, ownership and fresh files pass. |
 | M25 | Summoning crashed at the monster limit | crash | unchecked | |
 | M26 | `monsters.txt` Body attack type read as Physical | data | shared | `Monsters.cpp:116` |
-| M27 | Decorations with an ID counted as interactive | interface | gated | MM8 default-on `fix_mm8_decoration_id_interaction`; original picker branch mapped, input acceptance pending |
+| M27 | Decorations with an ID counted as interactive | interface | bounded accepted | Actual MM8 keyboard targeting retains wells and barrels, skips ID-only fixtures. |
 | M28 | Grandmaster Axe didn't halve armor class | engine | shared | GrayFace's rate, `Actor.cpp:3157` |
 | M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | shared | `Character.cpp:1694` to `:1730` |
 | M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |
@@ -279,7 +279,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H2 | `CheckItemsCount` compared the wrong value | script | mm8 | opcode 64 throws, `EvtInterpreter.cpp:2065` |
 | H3 | Artifact skill bonuses stacked | engine | unchecked | |
 | H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
-| H5 | Light Bolt didn't double damage on undead | engine | open | no undead check found |
+| H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
 | H6 | Clubs swung without a sound | interface | open | MM6 only, `Character.cpp:4771` |
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
 | H8 | `OnMapLeave` didn't run on party death | script | unchecked | |

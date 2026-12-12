@@ -1024,6 +1024,13 @@ MM8's arrow and crosshair use title-owned palette-index masks rather than the MM
 are distinct from the crosshair's black foreground outline. The resource provider clears the background without
 erasing that outline. This applies to the native arrow and the rendered targeting cursor.
 
+MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
+cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior.
+MM7 is unchanged. Inventory has an earlier native incapacitated-owner refusal that remains active with the flag
+off. Direct shop info boxes retain the native-off personal-skill comparison. Paid shop services retain their own
+admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
+MM8 1.1 hook at `0x41CEF0`. The inventory and shop consumers have independent earlier admission paths.
+
 ## Source
 
 - [Shop acceptance and feedback](../src/Engine/MM8/MM8ShopRules.h),
@@ -1051,11 +1058,3 @@ erasing that outline. This applies to the native arrow and the rendered targetin
 - [GrayFace MM8 Patch 2.5.7](https://github.com/GrayFace/Misc/releases/tag/MM8Patch-2.5.7)
 
 See also: [Architecture](mm8-architecture.md), [Implementation plan](mm8-implementation-plan.md), [MM8 assets](mm8-assets.md), [MM6 port](mm6-port-architecture.md)
-
-
-MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
-cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
-MM7 is unchanged. Inventory has an earlier native incapacitated-owner refusal that remains active with the flag
-off. Direct shop info boxes retain the native-off personal-skill comparison. Paid shop services retain their own
-admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
-MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.

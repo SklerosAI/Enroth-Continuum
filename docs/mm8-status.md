@@ -96,8 +96,16 @@ monster identification, moving-door reversal, six event-skill selectors, portal 
 buff replacement. All 21 focused checks, nine fresh-process phases and scoped style pass. Four hidden stat/info
 frames are reviewed. Explicit setup distinguishes native disease percentages, unmodified AC clamping, settled turn
 readiness, original entrance dialogue and supported standing geometry from the asserted transactions. Encoded
-skill endpoints and broader catalogues remain open. The next minimum check boundary is outcome 60, with full
-regression deferred to outcome 100.
+skill endpoints and broader catalogues remain open.
+
+The sixth batch is accepted at `36c24d3f3`, bringing the new-task count to **60 of 100**. It covers spear replacement,
+decoration targeting, native zero-recovery input, age/Rejuvenation continuation, paid transport leave ownership,
+duration text, Armageddon and undead Light Bolt, sunrise and incapacitated shop skills. All 19 focused checks,
+five fresh-process phases and six reviewed duration frames pass. Transport fixtures retain complete snapshots on
+the heap. Inventory retains its separate native incapacitated refusal, while the shop comparison follows the
+flag. Learned Light-spell fee fixtures stay outside the native free-noon minute. Original same-map transport
+routes, broader catalogues and installed acceptance remain separate. The next minimum boundary is outcome 70,
+with full regression deferred to outcome 100.
 
 ## Local 0.2 release wrap
 

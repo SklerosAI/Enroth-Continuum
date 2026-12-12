@@ -19,6 +19,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8.cpp
         GameTests_MM8HourOfPower.cpp
         GameTests_MM8HourOfPowerProfile.cpp
+        GameTests_MM8ModStatus.cpp
         GameTests_MM8PrivateCosmetics.cpp
         GameTests_MM8PrivateCosmeticsProfile.cpp
         GameTests_MM8GrayFaceCombat.cpp

@@ -23,6 +23,7 @@
 #include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "Utility/Exception.h"

@@ -233,7 +233,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
 | O8 | Protection from Magic didn't stop Poison | engine | shared | `Conditions.cpp:43` |
-| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | shared | enchantment `Party.cpp:1150`, the wings are mm8 |
+| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | gated | MM8 native72/522 initial landing/speech, `fix_mm8_feather_fall` repairs outdoor collision omission |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
 | O12 | Haste failed with dead and weak members at once | engine | unchecked | |
@@ -241,9 +241,9 @@ Ours says where our engine stands today and what MM8 needs:
 | O14 | Temporary resistance bonuses didn't work | engine | unchecked | |
 | O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
 | O16 | Mok's delay before videos replaced | interface | n/a | |
-| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | shared | MM7 artifacts, `Item.cpp:57`, MM8 artifacts are mm8 |
-| O18 | Elderaxe dealt Fire instead of Water | engine | mm8 | MM8 artifact |
-| O19 | Herald's Boots swiftness didn't work | engine | mm8 | MM8 artifact |
+| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | gated | MM8 typed native rules, `fix_mm8_artifact_damage_ranges` |
+| O18 | Elderaxe dealt Fire instead of Water | engine | gated | MM8 native504, `fix_mm8_elderaxe_damage` |
+| O19 | Herald's Boots swiftness didn't work | engine | gated | MM8 native518 shares Swift20 bucket, `fix_mm8_herald_boots` |
 | O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | gated | MM6 only, `Chest.cpp:64` |
 | O21 | DirectDraw error reports | interface | n/a | |
 | O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |

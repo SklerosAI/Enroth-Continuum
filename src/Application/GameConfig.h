@@ -280,6 +280,21 @@ class GameConfig : public Config {
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
+        Bool FixMM8ArtifactDamageRanges = {this, "fix_mm8_artifact_damage_ranges", true,
+            "MM8 only. Include the intended upper endpoint of artifact bonus-damage rolls, as GrayFace does. "
+            "Disable to restore native 10..19, 6..11 and 4..9 ranges."};
+
+        Bool FixMM8ElderaxeDamage = {this, "fix_mm8_elderaxe_damage", true,
+            "MM8 only. Elderaxe deals Water bonus damage, as GrayFace does. Disable for native Fire damage."};
+
+        Bool FixMM8HeraldBoots = {this, "fix_mm8_herald_boots", true,
+            "MM8 only. Herald's Boots provide Swift attack recovery without stacking with Swift weapons, as GrayFace does. "
+            "Disable to restore the native omission for worn boots."};
+
+        Bool FixMM8FeatherFall = {this, "fix_mm8_feather_fall", true,
+            "MM8 only. Respect Feather Falling equipment after outdoor collision, as GrayFace does. "
+            "Disable to restore the native omission on that landing path. Native initial-landing and falling-speech protection remain."};
+
         Bool FixMM8AcidBurst = {this, "fix_mm8_acid_burst", true,
             "MM8 only. Load Acid Burst's original 'none' damage-school tag as Water, as the GrayFace patch does. "
             "Disable to retain native Physical damage. Other explicit damage-school tags are unchanged. "

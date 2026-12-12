@@ -1460,10 +1460,9 @@ PartyAction ActionQueue::Next() {
     return result;
 }
 
-void Party::giveFallDamage(int distance) {
+void Party::giveFallDamage(int distance, bool respectPersonalProtection) {
     for (Character &player : pParty->pCharacters) {  // receive falling damage
-        if (!player.wearsEnchantedItem(ITEM_ENCHANTMENT_OF_FEATHER_FALLING) &&
-            !player.wearsItem(ITEM_ARTIFACT_HERMES_SANDALS)) {
+        if (!respectPersonalProtection || !player.hasPersonalFeatherFall()) {
             player.receiveDamage((int)((distance) * (uint64_t)(player.GetMaxHealth() / 10)) / 256, DAMAGE_PHYSICAL);
             Duration bonus = Duration::fromTicks(20 - player.GetParameterBonus(player.GetActualEndurance()));
             player.SetRecoveryTime(bonus * debug_non_combat_recovery_mul * flt_debugrecmod3);

@@ -198,8 +198,9 @@ struct Party {
     /**
      * New function - applies fall damage with modifiers to all party members 
      * @param distance                    Fall distance
+     * @param respectPersonalProtection   False only for MM8 native outdoor post-collision landing.
      */
-    void giveFallDamage(int distance);
+    void giveFallDamage(int distance, bool respectPersonalProtection = true);
 
     inline bool wizardEyeActive() const {
         return pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Active();

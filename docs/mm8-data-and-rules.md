@@ -746,6 +746,38 @@ See [typed selector](../src/Engine/MM8/MM8TypedItemGeneration.h),
 [profile continuation](../test/Bin/GameTest/GameTests_MM8ChestProfile.cpp) and
 [legacy factory controls](../test/Bin/GameTest/GameTests_1500.cpp).
 
+## Artifact combat and falling effects
+
+MM8's on-hit artifact dispatch is distinct from MM7's named-item constants. The original GOG dispatcher at
+`0x438403..0x43849B` supplies Light, Dark, Fire, Body and Air damage, including fixed damage and health-drain
+cases. [MM8ArtifactEffects](../src/Engine/MM8/MM8ArtifactEffects.h) holds those typed rules. Unmatched IDs continue
+to the generic special-enchantment consumer. MM8 does not take MM7's hardcoded Iron Feather, Ghoul's Bane,
+Ullyses or Old Nick branches. This correction is unconditional in MM8.
+
+`gameplay.fix_mm8_artifact_damage_ranges` defaults on and includes the intended upper endpoints, changing native
+10..19, 6..11 and 4..9 rolls to 10..20, 6..12 and 4..10. The independent default-on
+`gameplay.fix_mm8_elderaxe_damage` changes native item504's additional damage from Fire to Water. Disabling either
+option restores only its original MM8 rule. Fixed-damage and drain-only cases consume no additional damage roll.
+These rules do not replace the separate native Bow skill bonuses or establish a complete artifact-stat catalog.
+
+Native selected-weapon Swift checks at `0x48F557..0x48F585` use MM8 item IDs. MM7's Puck500 alias does not confer
+Swift on an MM8 sword. `gameplay.fix_mm8_herald_boots` defaults on and lets functional boots518 select the same
+20-tick reduction bucket as a Swift weapon. The reductions do not stack. Disabled, the boots confer no recovery
+reduction. Backpack and broken items confer neither effect.
+
+Native MM8 initial landings (`0x4730F5`, `0x47419A`) and falling-speech checks (`0x4739BF`, `0x474E03`) recognize
+functional enchantment72 and cloak522. They remain protected with the correction disabled. The outdoor
+post-collision damage paths (`0x475959`, `0x475CCB`) omit those personal checks. Default-on
+`gameplay.fix_mm8_feather_fall` repairs that omission. It does not turn personal protection into a party-wide
+spell, disable the party's Feather Fall, change the damage formula or alter the sibling-title rules. MM7's
+Hermes529 and Lady's Escort536 identity aliases do not protect MM8 wearers or parties.
+
+The [rule controls](../src/Engine/MM8/Tests/MM8ArtifactEffects_ut.cpp) and
+[ordinary equipment, impact, attack and fall fixtures](../test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp)
+separate the source and options. Fixtures explicitly supply acquisition, native legal skills and fall-start
+geometry. They do not establish natural artifact acquisition, all fall physics, installed acceptance or a complete
+artifact catalog. Source authoring is separate from centrally executed validation.
+
 ## Merchant pricing
 
 MM8's native Merchant calculation at `0x491F98` multiplies learned ranks by mastery and adds effective-rank bonuses

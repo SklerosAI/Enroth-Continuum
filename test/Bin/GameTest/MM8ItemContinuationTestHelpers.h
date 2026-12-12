@@ -77,8 +77,15 @@ inline Pointi cell(InventoryConstEntry entry) {
         throw Exception("Native item continuation expects its declared pack source");
     return characterInventoryGridOrigin(GameTitle::MM8) + entry.geometry().topLeft() * 32 + Pointi(16, 16);
 }
-inline void lift(EngineController &game, int index) {
+inline void waitRecovery(EngineController &game) {
     game.goToGame();
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    for (int frame = 0; frame < 1600 && hero.timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+}
+inline void lift(EngineController &game, int index) {
+    ASSERT_NO_FATAL_FAILURE(waitRecovery(game));
     const auto owner = pParty->pCharacters.activeIndexForRoster(0);
     ASSERT_TRUE(owner);
     game.goToInventory(*owner);
@@ -99,15 +106,10 @@ inline void applyPotion(EngineController &game, int sourceIndex, int targetIndex
     ASSERT_NO_FATAL_FAILURE(lift(game, sourceIndex));
     const auto target = pParty->pCharacters.rosterAt(0).inventory.entry(targetIndex);
     ASSERT_TRUE(target);
-    game.pressAndReleaseButton(BUTTON_RIGHT, cell(target));
+    game.pressButton(BUTTON_RIGHT, cell(target));
+    game.tick(3); // Inventory actions dispatch while held; extra held frames must not replay the source.
+    game.releaseButton(BUTTON_RIGHT, cell(target));
     game.tick();
-}
-inline void waitRecovery(EngineController &game) {
-    game.goToGame();
-    auto &hero = pParty->pCharacters.rosterAt(0);
-    for (int frame = 0; frame < 1600 && hero.timeToRecovery > 0_ticks; ++frame)
-        game.tick();
-    ASSERT_EQ(hero.timeToRecovery, 0_ticks);
 }
 inline void harden(EngineController &game) {
     const auto armor = give(static_cast<ItemId>(84), hardenedTag);

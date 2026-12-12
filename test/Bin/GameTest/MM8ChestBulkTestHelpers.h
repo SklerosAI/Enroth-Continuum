@@ -200,6 +200,7 @@ inline void castAtTempleChest(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(waitForActor(game));
     standAtEventFace(game, 85);
     game.castSpell(0, SPELL_EARTH_TELEKINESIS); // Actual book school/icon/confirmation, then native target picker.
+    game.tick(); // Confirmation queues the targeted window for the next frame.
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     bool picked = false;
     for (size_t index = 0; index < pIndoor->faces.size(); ++index) {

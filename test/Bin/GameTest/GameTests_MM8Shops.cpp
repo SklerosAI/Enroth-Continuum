@@ -11,6 +11,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8VendorTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Image.h"
@@ -827,4 +828,84 @@ GAME_TEST(MM8ShopProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+GAME_TEST(MM8Shops, VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreservesPurchasesWithinTheVisit) {
+    MM8VendorRefreshFlags flags;
+    createClassProfileHero(game);
+    auto &hero = pParty->pCharacters[0];
+    for (int number : {1, 15, 29, 42}) {
+        SCOPED_TRACE(number);
+        flags.setEnabled(false);
+        const HouseId house = static_cast<HouseId>(number);
+        enterShop(game, house);
+        shop_stock_test::openShelf(game, false);
+        shop_stock_test::leaveShelf(game);
+        auto &standard = pParty->standartItemsInShops[house];
+        auto &special = pParty->specialItemsInShops[house];
+        const HouseType type = houseTable[house].uType;
+        const int count = shop_stock_test::slotCount(type);
+        constexpr int marker = 1234567;
+        for (int slot = 0; slot < 12; ++slot) {
+            if (slot >= count) {
+                standard[slot] = standard[0];
+                special[slot] = special[0];
+            }
+            standard[slot].numCharges = marker;
+            special[slot].numCharges = marker;
+        }
+        const auto standardBefore = shop_stock_test::bankBytes(standard);
+        const auto specialBefore = shop_stock_test::bankBytes(special);
+        const Time oldDeadline = pParty->GetPlayingTime() + Duration::fromDays(365);
+        pParty->PartyTimes.shopNextRefreshTime[house] = oldDeadline;
+        game.goToGame();
+        enterShop(game, house); // MM8 off, foreign MM7 flag on: neither bank may refresh.
+        EXPECT_EQ(shop_stock_test::bankBytes(standard), standardBefore);
+        EXPECT_EQ(shop_stock_test::bankBytes(special), specialBefore);
+        EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], oldDeadline);
+        game.goToGame();
+        flags.setEnabled(true);
+        enterShop(game, house);
+        const Time deadline = pParty->GetPlayingTime() + Duration::fromDays(houseTable[house].generation_interval_days);
+        EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
+        for (int slot = 0; slot < count; ++slot) {
+            EXPECT_NE(standard[slot].itemId, ITEM_NULL);
+            EXPECT_NE(special[slot].itemId, ITEM_NULL);
+            EXPECT_NE(standard[slot].numCharges, marker);
+            EXPECT_NE(special[slot].numCharges, marker);
+        }
+        const auto refreshedStandard = shop_stock_test::bankBytes(standard);
+        const auto refreshedSpecial = shop_stock_test::bankBytes(special);
+        for (int slot = count; slot < 12; ++slot) {
+            EXPECT_EQ(refreshedStandard[slot], standardBefore[slot]);
+            EXPECT_EQ(refreshedSpecial[slot], specialBefore[slot]);
+        }
+        for (bool tab : {true, false, true, false}) {
+            shop_stock_test::openShelf(game, tab);
+            EXPECT_EQ(shop_stock_test::bankBytes(standard), refreshedStandard);
+            EXPECT_EQ(shop_stock_test::bankBytes(special), refreshedSpecial);
+            EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
+            shop_stock_test::leaveShelf(game);
+        }
+        hero.inventory.clear(); // Explicit empty-pack/funds fixture, native stock remains generated.
+        pParty->SetGold(100000);
+        shop_stock_test::openShelf(game, false);
+        ASSERT_NE(shop_ui_items_in_store[0], nullptr);
+        const Pointi point = shop_stock_test::shelfPixel(type, 0, shop_ui_items_in_store[0]);
+        clickItem(game, point);
+        ASSERT_EQ(standard[0].itemId, ITEM_NULL);
+        const auto boughtInventory = shop_stock_test::inventoryBytes(hero);
+        const auto paid = pParty->GetGold();
+        ASSERT_LT(paid, 100000);
+        shop_stock_test::leaveShelf(game);
+        shop_stock_test::openShelf(game, true);
+        EXPECT_EQ(standard[0].itemId, ITEM_NULL);
+        EXPECT_EQ(shop_stock_test::bankBytes(special), refreshedSpecial);
+        EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
+        game.goToGame();
+        enterShop(game, house);
+        EXPECT_NE(standard[0].itemId, ITEM_NULL); // A new enabled visit replenishes the bought slot.
+        EXPECT_EQ(shop_stock_test::inventoryBytes(hero), boughtInventory);
+        EXPECT_EQ(pParty->GetGold(), paid);
+    }
 }

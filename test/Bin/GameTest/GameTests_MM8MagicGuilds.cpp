@@ -10,6 +10,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8MagicGuildTestHelpers.h"
+#include "MM8VendorTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
@@ -287,4 +288,70 @@ GAME_TEST(MM8MagicGuilds, DISABLED_NativeGuildTooltipCapture) {
     });
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+GAME_TEST(MM8MagicGuilds, VendorRefreshRegeneratesAllPhysicalGroupsOncePerNativeGuildVisitWithoutAddingMembership) {
+    MM8VendorRefreshFlags flags;
+    createNecromancer(game);
+    struct Guild {
+        std::string_view map;
+        int house;
+        std::vector<DialogueId> shelves;
+    };
+    const std::vector<DialogueId> elemental = {DIALOGUE_GUILD_BUY_FIRE_BOOKS, DIALOGUE_GUILD_BUY_AIR_BOOKS,
+        DIALOGUE_GUILD_BUY_EARTH_BOOKS, DIALOGUE_GUILD_BUY_WATER_BOOKS};
+    const std::vector<DialogueId> self = {DIALOGUE_GUILD_BUY_BODY_BOOKS, DIALOGUE_GUILD_BUY_MIND_BOOKS, DIALOGUE_GUILD_BUY_SPIRIT_BOOKS};
+    const std::vector<Guild> guilds = {
+        {"out01.odm", 139, elemental}, {"out02.odm", 140, elemental}, {"out02.odm", 148, self},
+        {"out03.odm", 141, self}, {"out03.odm", 147, elemental},
+        {"out06.odm", 143, {DIALOGUE_GUILD_BUY_DARK_BOOKS}}, {"out07.odm", 142, {DIALOGUE_GUILD_BUY_LIGHT_BOOKS}}
+    };
+    const auto signature = [](const auto &stock) {
+        std::vector<std::string> result;
+        for (const auto &group : stock)
+            for (const Item &item : group)
+                result.push_back(fmt::format("{}:{}:{}", std::to_underlying(item.itemId), item.numCharges, std::to_underlying(item.flags)));
+        return result;
+    };
+    for (const Guild &guild : guilds) {
+        SCOPED_TRACE(guild.house);
+        flags.setEnabled(false);
+        const HouseId house = static_cast<HouseId>(guild.house);
+        enterGuild(game, guild.map, house);
+        pressGuildOption(game, guild.shelves.front()); // Native initial generation, without membership grants.
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        auto &stock = pParty->mm8SpellBooksInGuilds.at(guild.house - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD));
+        constexpr int marker = 1234567;
+        for (auto &group : stock)
+            for (Item &item : group)
+                item.numCharges = marker;
+        const auto before = signature(stock);
+        const Time oldDeadline = pParty->GetPlayingTime() + Duration::fromDays(365);
+        pParty->mm8GuildNextRefreshTime[house] = oldDeadline;
+        enterGuild(game, guild.map, house); // MM8 off, foreign MM7 on must leave all groups untouched.
+        EXPECT_EQ(signature(stock), before);
+        EXPECT_EQ(pParty->mm8GuildNextRefreshTime[house], oldDeadline);
+        flags.setEnabled(true);
+        enterGuild(game, guild.map, house);
+        for (const auto &group : stock) {
+            for (const Item &item : group) {
+                EXPECT_NE(item.itemId, ITEM_NULL);
+                EXPECT_NE(item.numCharges, marker);
+            }
+        }
+        const auto refreshed = signature(stock);
+        const Time deadline = pParty->GetPlayingTime() + Duration::fromDays(houseTable[house].generation_interval_days);
+        EXPECT_EQ(pParty->mm8GuildNextRefreshTime[house], deadline);
+        for (DialogueId shelf : guild.shelves) {
+            pressGuildOption(game, shelf);
+            EXPECT_EQ(signature(stock), refreshed);
+            EXPECT_EQ(pParty->mm8GuildNextRefreshTime[house], deadline);
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+        stock[0][0].numCharges = marker;
+        enterGuild(game, guild.map, house);
+        EXPECT_NE(stock[0][0].numCharges, marker);
+    }
 }

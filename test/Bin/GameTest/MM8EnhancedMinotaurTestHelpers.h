@@ -9,6 +9,7 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Mods/PrivateMods.h"
 

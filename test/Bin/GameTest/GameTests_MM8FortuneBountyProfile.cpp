@@ -127,8 +127,16 @@ GAME_TEST(MM8FortuneBountyProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(mm8::currencyBits(pParty->uNumGold), mm8::addCurrency(mm8::currencyBits(gold), reward));
     EXPECT_EQ(mm8::currencyBits(pParty->uNumBountiesCollected), mm8::addCurrency(mm8::currencyBits(total), reward));
     const auto claimedGold = pParty->uNumGold;
+    const auto claimedTotal = pParty->uNumBountiesCollected;
+    const auto claimedBoards = pParty->mm8BountyBoards;
+    // The native bounty response has no scripted-topic button. Re-enter before asking for a duplicate claim.
+    ASSERT_NO_FATAL_FAILURE(bounty_test::enterProvider(game));
+    const auto claimRandom = application->component<EngineRandomComponent>()->captureGameplayState();
     ASSERT_NO_FATAL_FAILURE(bounty_test::request(game));
     EXPECT_EQ(pParty->uNumGold, claimedGold);
+    EXPECT_EQ(pParty->uNumBountiesCollected, claimedTotal);
+    EXPECT_EQ(pParty->mm8BountyBoards, claimedBoards);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), claimRandom);
     expectOtherBoards(before);
     game.goToGame();
     game.tick(8);

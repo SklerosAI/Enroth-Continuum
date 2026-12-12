@@ -315,6 +315,29 @@ by their first word, so "Day of the Gods" reads as Day of Protection, which is w
 `gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
 Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
 
+Default-on `gameplay.fix_half_height_spell_aim` includes native Dragon attack 137 as well as Acid Burst, Blades,
+Flying Fist, Toxic Cloud and Shrapmetal. The original GOG cast queue calls direction selection at `0x4269D1`
+(`0x4043DC`), using the shared height/3 origin; Dragon 137 instead launches from height/2 at `0x426E08..0x426E12`.
+GrayFace 2.5.7's MM8 `FixDragonTargeting` hook at MM8 1.1 `0x426145` explicitly includes 137 and temporarily scales party
+height before that direction call, then restores it. The fork uses the same scoped correction. Disabling the existing
+switch retains the original aim origin; neither launch height nor damage changes. Native Blaster 135, also listed in
+the hook, has no ordinary legal MM8 equipment route covered here. The authored `MM8MonsterImpacts` control uses real
+third-portrait Dragon A-input, a native 60-high Rat Form target and a 160-high Fire Lizard control under both settings.
+At default party height 192 the shared height-plus-radius collision cylinder can admit both rat trajectories; the
+discriminating miss/hit comparison therefore declares the existing party-height setting 960, preserving original
+target bounds. It does not claim a default-height native-off miss. Its impact and restored configured-height
+predicates await the central runtime gate.
+
+The existing monster spray consumer retains the selected spell ability on every projectile and passes it through
+party collision to that actor's corresponding spell row. This agrees with GrayFace's MMCommon `FixMonsterSpells`
+ability-byte hook and `FixShrapmetal` unsigned spread-angle hook (MM8 1.1 `0x404D8C`, `0x40531F`). The existing area
+consumer uses each occupied party slot exactly once. Original GOG `0x405EE0` instead pushes the retained ID from the
+occupied array; GrayFace's corresponding MM8 1.1 `0x40546F` patch pushes the loop slot. Reintroducing that unsafe original
+indexing for noncontiguous rosters is outside this boundary. The authored incoming spell 2 spray/fan and two/five-member
+area-impact controls distinguish these already-correct consumers from the earlier monster-to-monster spell-slot
+checks. Spell choices, survivable bodies and occupancy are declared fixtures; actual AI windup and collision/effect
+consumers supply the damage. No new provider or save owner is introduced, and runtime acceptance remains pending.
+
 MM8 Acid Burst's original `spells.txt` damage-school token is `none`, which the native parser treats as Physical.
 Default-on `gameplay.fix_mm8_acid_burst` applies GrayFace M14 when the spell table loads. It maps only native spell 29's
 literal case-insensitive `none` token to Water. Explicit custom school tags and other spells retain their parsed

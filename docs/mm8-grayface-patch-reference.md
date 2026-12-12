@@ -87,7 +87,10 @@ treated as wrong. The rest fail, some because the compiled code differs. Hook si
 | S15 | New Day at month start, the `jbe` | `0x49236F` | `0x49410F`, found by hand |
 | S17 | typed random item roll | `0x4540CF` | `0x4554CD` |
 
-Not located: E5 (`0x40546F`), H1 (`0x446BBA`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
+E5 was subsequently located by control flow at GOG `0x405EE0`: the native area loop pushes its retained ID, where
+the MM8 1.1 patch at `0x40546F` passes the loop slot.
+
+Not located: H1 (`0x446BBA`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
 
 ## How to read the tables
 
@@ -119,7 +122,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | unchecked | MM6 path fixed by design, MM6 W11 |
 | S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
 | S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
-| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | open | Poison Spray in 7 MM8 rows, E14 |
+| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | shared | `Actor.cpp` spray ability and fan retained through incoming collision; authored `MM8MonsterImpacts` acceptance pending |
 | S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
 | S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | gated | MM6/MM8 default-on `fix_stronger_shorter_buff`; MM8 personal and party owners, input acceptance pending |
@@ -142,7 +145,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | shared | MM6/MM8 `fix_map_timers`. MM8 native words and fresh-file continuation. |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
-| S27 | Dragons and some spells couldn't target rats | engine | unchecked | |
+| S27 | Dragons and some spells couldn't target rats | engine | gated | MM8 `fix_half_height_spell_aim` includes Dragon 137; authored native-rat/tall-target actual-input comparisons await runtime validation |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
 | S29 | Town Portal cost a turn when its dialog was cancelled | engine | gated | MM6 only, `CastSpellInfo.cpp:337` |
 | S30 | Event commands couldn't operate on some skills | script | unchecked | |
@@ -205,7 +208,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | mm8 | roster and save layout |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | |
-| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | open | E14, Spirit Lash in 1 MM8 row, the other two in none |
+| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | shared | occupied-slot area loop; authored noncontiguous two/five-party and inactive-owner impact acceptance pending |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | roster |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |

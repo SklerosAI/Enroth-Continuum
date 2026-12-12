@@ -530,8 +530,8 @@ class GameConfig : public Config {
             "MM8 only. Let Haste ignore a weak member who is dead or eradicated, as the GrayFace patch does. In vanilla "
             "such a member made Haste fail."};
         Bool FixHalfHeightSpellAim = {this, "fix_half_height_spell_aim", true,
-            "MM8 only. Aim Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, where they "
-            "fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
+            "MM8 only. Aim Dragon attacks, Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, "
+            "where they fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
 
         Bool FixMM8ArmageddonDamage = {this, "fix_mm8_armageddon_damage", true,
             "MM8 only. Armageddon deals Dark damage to monsters and the party, as the GrayFace patch does. "

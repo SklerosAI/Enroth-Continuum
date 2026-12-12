@@ -739,7 +739,7 @@ GAME_TEST(MM8Horseshoe, ChangedCursorAndRetiredSessionCannotSpendThePendingChoic
     const int points = pParty->pCharacters[0].uSkillPoints;
     useOnPortrait(game, 0);
     ASSERT_TRUE(monsterLootPopupOpen());
-    pParty->pPickedItem.flags ^= ITEM_IDENTIFIED; // Changed same-ID cursor owner is a declared stale-message fixture.
+    pParty->pPickedItem.flags &= ~ITEM_IDENTIFIED; // Changed same-ID cursor owner is a declared stale-message fixture.
     game.pressGuiButton("Horseshoe_Points6");
     game.tick();
     EXPECT_FALSE(monsterLootPopupOpen());

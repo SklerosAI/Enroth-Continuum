@@ -215,7 +215,7 @@ inline void buyShelfBook(EngineController &game, Skill skill, int slot) {
         if (i != slot)
             EXPECT_EQ(captureMM8WorldItem(stock[i], mm8::liveInventoryContext()),
                       captureMM8WorldItem(shelfBefore[i], mm8::liveInventoryContext())) << i;
-    const auto entries = hero.inventory.entries(book.itemId);
+    auto entries = hero.inventory.entries(book.itemId);
     const auto bought = std::ranges::find_if(entries, [&](auto entry) {
         return std::ranges::none_of(before, [&](const auto &old) { return old.first == entry.index(); });
     });

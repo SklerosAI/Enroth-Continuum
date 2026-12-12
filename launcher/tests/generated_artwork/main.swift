@@ -69,4 +69,26 @@ for (name, bytes) in originals {
     let actual = try Data(contentsOf: native.appendingPathComponent("Data/\(name.uppercased())"))
     precondition(actual == bytes)
 }
+let native7 = temp.appendingPathComponent("original7"), generated7 = temp.appendingPathComponent("generated7")
+try fm.createDirectory(at: native7.appendingPathComponent("DATA"), withIntermediateDirectories: true)
+try fm.createDirectory(at: generated7.appendingPathComponent("data"), withIntermediateDirectories: true)
+var archives7: [GeneratedArtworkPack.Archive] = []
+for name in ["bitmaps.lod", "sprites.lod", "events.lod"] {
+    let source = Data("original mm7 \(name)".utf8), replacement = Data("upscaled mm7 \(name)".utf8)
+    try source.write(to: native7.appendingPathComponent("DATA/\(name.uppercased())"))
+    try replacement.write(to: generated7.appendingPathComponent("data/\(name)"))
+    archives7.append(.init(path: "data/\(name)", byteCount: replacement.count, sha256: digest(replacement), sourceSHA256: digest(source)))
+}
+func writeManifest7(records: [GeneratedArtworkPack.Archive]) throws {
+    let value = GeneratedArtworkPack.Manifest(formatVersion: 1, game: "mm7", status: "complete", worldTextureScale: 4,
+                                              generatedAssetCount: 8, nativeUIUnchanged: true, archives: records)
+    try JSONEncoder().encode(value).write(to: generated7.appendingPathComponent("generated-art.json"))
+}
+try writeManifest7(records: archives7)
+let pack7 = try GeneratedArtworkPack.load(at: generated7, game: "mm7", nativeRoot: native7, verifyHashes: true)
+precondition(pack7.summary.hasPrefix("Upscaled artwork"))
+precondition(Array(GameBuild.fork.arguments(dataPath: pack7.root, profilePath: profile, worldTextureScale: 4).suffix(2)) == ["--world-texture-scale", "4"])
+rejected { _ = try GeneratedArtworkPack.load(at: generated7, game: "mm6", nativeRoot: native7) }
+try writeManifest7(records: [archives7[0], archives7[1], .init(path: "data/icons.lod", byteCount: 1, sha256: archives7[2].sha256, sourceSHA256: archives7[2].sourceSHA256)])
+rejected { _ = try GeneratedArtworkPack.load(at: generated7, game: "mm7", nativeRoot: native7) }
 print("Artwork pack checks passed: title separation, original/pack launch paths, unchanged save profile, missing/changed archives, source hashes, UI protection and no original overwrites.")

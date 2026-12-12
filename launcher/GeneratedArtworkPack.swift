@@ -29,8 +29,8 @@ struct GeneratedArtworkPack {
     let manifest: Manifest
 
     var summary: String {
-        let kind = manifest.status == "complete" ? "Generated artwork" : "Preview"
-        return "\(kind) · \(manifest.generatedAssetCount) generated assets"
+        let kind = manifest.status == "complete" ? "Upscaled artwork" : "Preview"
+        return "\(kind) · \(manifest.generatedAssetCount) replaced assets"
     }
 
     static func load(at root: URL, game: String, nativeRoot: URL, verifyHashes: Bool = false) throws -> GeneratedArtworkPack {
@@ -40,7 +40,8 @@ struct GeneratedArtworkPack {
         let data = try Data(contentsOf: selected.appendingPathComponent("generated-art.json"))
         guard data.count <= 65536 else { throw InvalidPack("The artwork pack manifest is invalid.") }
         let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-        let paths = Set(["data/bitmaps.lod", "data/sprites.lod", "data/icons.lod"])
+        let table = game == "mm6" ? "data/icons.lod" : "data/events.lod" // The archive holding the sprite frame table.
+        let paths = Set(["data/bitmaps.lod", "data/sprites.lod", table])
         guard manifest.formatVersion == 1, manifest.game == game,
               ["verified-preview", "complete"].contains(manifest.status),
               [1, 2, 4, 8].contains(manifest.worldTextureScale), manifest.generatedAssetCount > 0,

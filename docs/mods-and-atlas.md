@@ -5,9 +5,16 @@ can switch on.
 
 ## Renderer and generated artwork
 
-The improved renderer is part of the engine for MM6, MM7 and MM8. Artwork is independent: the **Generated artwork · MM6**
-switch selects a separate private pack for the next MM6 launch. Original artwork uses the same improved renderer.
-MM7 and MM8 artwork switches wait for their own packs. This choice does not depend on MM7's Private mods switch.
+The improved renderer is part of the engine for MM6, MM7 and MM8. Artwork is independent: the **Upscaled artwork · MM6**
+and **Upscaled artwork · MM7** switches each select a separate private pack for that title's next launch. Original
+artwork uses the same improved renderer. An MM8 switch waits for its own pack. This choice does not depend on MM7's
+Private mods switch.
+
+Owner decision of 2026-12-12: the pack is a plain 4x upscale of every sprite and world texture.
+`tools/art-reference-edit/upscale-pack.py --game <mm6|mm7> --out <dir>` builds it from the installed archives. It
+resamples each image with premultiplied Lanczos and maps every pixel back to a colour index the original already used,
+so monster ranks sharing a sprite keep their palettes. It scales each sprite frame whose views are all replaced. MM6
+keeps its frame table in `icons.lod`, MM7 in `events.lod`.
 
 Atlas keeps the original game-data selection and the existing MM6 save profile. A generated-art launch passes the
 pack's separate data root and a session-only texture scale. The engine restores the saved scale before writing its
@@ -21,8 +28,9 @@ count. It records each replacement archive's size and SHA-256 and the matching o
 checks the manifest and file sizes for display, then verifies hashes before launching. A verified preview is labeled
 as a preview and does not claim a complete generated pack.
 
-The MM6 artwork preference is off by default and takes effect only after choosing a verified pack. The source-only
-implementation does not install a pack or enable it in the owner's live preferences. See
+Each artwork preference is off by default and takes effect only after choosing a verified pack. The owner's own
+preferences select the upscale packs on the SSD, so MM6 and MM7 refuse to launch while the switch is on and the SSD is
+not mounted. See
 [Renderer settings](renderer-settings.md) for core renderer behavior and scaled-pack requirements.
 
 ## The Atlas at a glance

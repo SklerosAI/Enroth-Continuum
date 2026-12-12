@@ -55,10 +55,10 @@ const mm6 = document.getElementById('play-mm6');
 const artwork = document.getElementById('mm6-generated-art-toggle');
 window.Atlas.receive(state({}));
 assert.strictEqual(artwork.disabled, true);
-assert.strictEqual(artwork.textContent, 'Use generated artwork');
+assert.strictEqual(artwork.textContent, 'Use upscaled artwork');
 document.getElementById('mm6-generated-art-choose').click();
 assert.strictEqual(sent.at(-1), 'choose-mm6-generated-art');
-window.Atlas.receive(state({mm6GeneratedArtReady: true, mm6GeneratedArtSummary: 'Preview · 8 generated assets'}));
+window.Atlas.receive(state({mm6GeneratedArtReady: true, mm6GeneratedArtSummary: 'Preview · 8 replaced assets'}));
 assert.strictEqual(artwork.disabled, false);
 artwork.click();
 assert.strictEqual(sent.at(-1), 'mm6-generated-art-on');
@@ -72,6 +72,15 @@ assert.strictEqual(document.getElementById('mm6-generated-art-status').textConte
 window.Atlas.receive(state({running: true, mm6GeneratedArtReady: true}));
 assert.strictEqual(artwork.disabled, true);
 assert.strictEqual(document.getElementById('mm6-generated-art-choose').disabled, true);
+window.Atlas.receive(state({}));
+document.getElementById('mm7-generated-art-choose').click();
+assert.strictEqual(sent.at(-1), 'choose-mm7-generated-art');
+window.Atlas.receive(state({mm7GeneratedArtReady: true}));
+document.getElementById('mm7-generated-art-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm7-generated-art-on');
+window.Atlas.receive(state({mm7GeneratedArtReady: true, mm7GeneratedArtEnabled: true}));
+assert.strictEqual(document.getElementById('mm7-generated-art-status').textContent, 'Upscaled artwork');
+assert.strictEqual(document.getElementById('mm6-generated-art-status').textContent, 'Original artwork');
 
 // Official campaign cards expose only the three title-owned launch actions.
 assert.strictEqual(document.getElementById('play-openenroth'), null);

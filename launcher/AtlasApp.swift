@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 private let gameTitles = ["mm6", "mm7", "mm8"]
+private let artworkTitles = ["mm6", "mm7"]
 private let portraitMoods = ["normal", "talk", "smile", "sad", "hurt", "pain", "afraid", "cast",
                              "sleep", "unconscious", "weak", "cursed", "drunk", "insane", "sick",
                              "paralyzed", "stone", "zombie", "dead", "eradicated"]
@@ -403,16 +404,16 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "backup-saves" { backupSaves() }
         else if action == "mods-on" { preferences.set(true, forKey: "mods.mm7.enabled"); sendState(message: "MM7 private mods will apply at the next launch.") }
         else if action == "mods-off" { preferences.set(false, forKey: "mods.mm7.enabled"); sendState(message: "Vanilla MM7 will run at the next launch.") }
-        else if action == "choose-mm6-generated-art" { chooseMM6GeneratedArtwork() }
-        else if action == "mm6-generated-art-on" || action == "mm6-generated-art-off" {
+        else if let title = artworkTitles.first(where: { action == "choose-\($0)-generated-art" }) { chooseGeneratedArtwork(for: title) }
+        else if let title = artworkTitles.first(where: { action == "\($0)-generated-art-on" || action == "\($0)-generated-art-off" }) {
             guard game == nil, !recordingFinalizing else { return }
             let enabled = action.hasSuffix("-on")
-            if enabled, (try? mm6GeneratedArtworkPack()) == nil {
-                sendState(message: "Choose a verified MM6 artwork pack first.")
+            if enabled, (try? generatedArtworkPack(for: title)) == nil {
+                sendState(message: "Choose a verified \(title.uppercased()) artwork pack first.")
                 return
             }
-            preferences.set(enabled, forKey: "mods.mm6.generatedArtwork.enabled")
-            sendState(message: "\(enabled ? "Generated" : "Original") artwork will apply on the next MM6 launch. The improved renderer stays active.")
+            preferences.set(enabled, forKey: "mods.\(title).generatedArtwork.enabled")
+            sendState(message: "\(enabled ? "Upscaled" : "Original") artwork will apply on the next \(title.uppercased()) launch. The improved renderer stays active.")
         }
         else if action == "mm6-horseshoe-on" || action == "mm6-horseshoe-off" ||
                     action == "mm7-horseshoe-on" || action == "mm7-horseshoe-off" {
@@ -531,7 +532,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
     private func sendState(message: String? = nil) {
         guard webView != nil else { return }
-        let generatedArtwork = try? mm6GeneratedArtworkPack()
+        let generatedArtwork = try? generatedArtworkPack(for: "mm6")
+        let mm7Artwork = try? generatedArtworkPack(for: "mm7")
         var state: [String: Any] = [
             "data": Dictionary(uniqueKeysWithValues: gameTitles.map { ($0, dataReady($0)) }),
             "paths": Dictionary(uniqueKeysWithValues: gameTitles.map { ($0, dataPath(for: $0)?.path ?? "") }),
@@ -554,6 +556,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm6GeneratedArtEnabled": preferences.bool(forKey: "mods.mm6.generatedArtwork.enabled"),
             "mm6GeneratedArtReady": generatedArtwork != nil,
             "mm6GeneratedArtSummary": generatedArtwork?.summary ?? "Choose a verified artwork pack when it is ready.",
+            "mm7GeneratedArtEnabled": preferences.bool(forKey: "mods.mm7.generatedArtwork.enabled"),
+            "mm7GeneratedArtReady": mm7Artwork != nil,
+            "mm7GeneratedArtSummary": mm7Artwork?.summary ?? "Choose a verified artwork pack when it is ready.",
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
             "mm6VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm6.vendorRefreshOnEntry"),
             "allArtifactsStorage": preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
@@ -914,8 +919,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         do {
             var launchDataPath = dataPath
             var artworkScale: Int? = nil
-            if build == .mm6, preferences.bool(forKey: "mods.mm6.generatedArtwork.enabled") {
-                guard let pack = try mm6GeneratedArtworkPack(verifyHashes: true), dataReady("mm6", at: pack.root) else {
+            let title = build.dataTitle
+            if build != .upstream, artworkTitles.contains(title), preferences.bool(forKey: "mods.\(title).generatedArtwork.enabled") {
+                guard let pack = try generatedArtworkPack(for: title, verifyHashes: true), dataReady(title, at: pack.root) else {
                     throw GeneratedArtworkPack.InvalidPack("The selected artwork pack is unavailable. Choose another pack or use original artwork.")
                 }
                 launchDataPath = pack.root
@@ -1045,34 +1051,34 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         NSWorkspace.shared.open(profilePath.appendingPathComponent("saves", isDirectory: true))
     }
 
-    private func mm6GeneratedArtworkPack(verifyHashes: Bool = false) throws -> GeneratedArtworkPack? {
-        guard let path = preferences.string(forKey: "mods.mm6.generatedArtwork.path") else { return nil }
-        guard let nativeRoot = dataPath(for: "mm6") else {
-            throw GeneratedArtworkPack.InvalidPack("Choose the original MM6 game folder first.")
+    private func generatedArtworkPack(for title: String, verifyHashes: Bool = false) throws -> GeneratedArtworkPack? {
+        guard let path = preferences.string(forKey: "mods.\(title).generatedArtwork.path") else { return nil }
+        guard let nativeRoot = dataPath(for: title) else {
+            throw GeneratedArtworkPack.InvalidPack("Choose the original \(title.uppercased()) game folder first.")
         }
-        return try GeneratedArtworkPack.load(at: URL(fileURLWithPath: path, isDirectory: true), game: "mm6",
+        return try GeneratedArtworkPack.load(at: URL(fileURLWithPath: path, isDirectory: true), game: title,
                                              nativeRoot: nativeRoot, verifyHashes: verifyHashes)
     }
 
-    private func chooseMM6GeneratedArtwork() {
+    private func chooseGeneratedArtwork(for title: String) {
         guard game == nil, !recordingFinalizing else { return }
-        guard dataReady("mm6"), let nativeRoot = dataPath(for: "mm6") else {
-            sendState(message: "Choose the original MM6 game folder first.")
+        guard dataReady(title), let nativeRoot = dataPath(for: title) else {
+            sendState(message: "Choose the original \(title.uppercased()) game folder first.")
             return
         }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a verified MM6 generated artwork pack. Original game files stay unchanged."
+        panel.message = "Choose a verified \(title.uppercased()) artwork pack. Original game files stay unchanged."
         guard panel.runModal() == .OK, let root = panel.url else { return }
         do {
-            let pack = try GeneratedArtworkPack.load(at: root, game: "mm6", nativeRoot: nativeRoot, verifyHashes: true)
-            guard dataReady("mm6", at: pack.root) else {
-                throw GeneratedArtworkPack.InvalidPack("This artwork pack is missing required MM6 files.")
+            let pack = try GeneratedArtworkPack.load(at: root, game: title, nativeRoot: nativeRoot, verifyHashes: true)
+            guard dataReady(title, at: pack.root) else {
+                throw GeneratedArtworkPack.InvalidPack("This artwork pack is missing required \(title.uppercased()) files.")
             }
-            preferences.set(root.path, forKey: "mods.mm6.generatedArtwork.path")
-            sendState(message: "\(pack.summary) selected. Use the artwork switch to choose it for the next MM6 launch.")
+            preferences.set(root.path, forKey: "mods.\(title).generatedArtwork.path")
+            sendState(message: "\(pack.summary) selected. Use the artwork switch to choose it for the next \(title.uppercased()) launch.")
         } catch {
             sendState(message: "Could not select the artwork pack: \(error.localizedDescription)")
         }

@@ -9,10 +9,9 @@ permanent core behavior for MM6, MM7 and MM8, with the original commits retained
 renderer topic enables compact sprites, eligible world-texture compression, mipmaps and anisotropic filtering by
 default. Its [graphics settings](../src/Application/GameConfig.h) remain independently configurable.
 
-Generated artwork is a separate optional Atlas mod for each title, starting with MM6. The MM6 artwork switch defaults
-to off. Enabling it selects a separate verified private data root and a session-only world-texture scale, retaining
+Upscaled artwork is a separate optional Atlas mod for MM6 and MM7. Each artwork switch defaults to off. Enabling it selects a separate verified private data root and a session-only world-texture scale, retaining
 the same MM6 save profile. Original UI, portraits and source archives remain unchanged. Disabling it selects original
-artwork with the improved renderer. No full MM7 or MM8 generated-art pack or app installation is part of this stage.
+artwork with the improved renderer. MM8 has no artwork pack yet.
 See [mods and Atlas](mods-and-atlas.md) for pack validation and launch behavior.
 
 The production sprite style remains the first faithful detail reconstruction rather than the ornate redesign.

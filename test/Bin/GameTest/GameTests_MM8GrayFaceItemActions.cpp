@@ -171,22 +171,22 @@ GAME_TEST(MM8GrayFaceItemActions, ClubSwingRequestsMaceSoundOnlyWithFixAndKeepsO
         if (mm8::nativeSkill(skill)) hero.setSkillValue(skill, CombinedSkillValue(10, MASTERY_MASTER));
         for (bool fixed : {true, false}) {
             for (bool broken : {false, true}) {
-                SCOPED_TRACE(std::make_tuple(std::to_underlying(skill), fixed, broken));
+                SCOPED_TRACE(fmt::format("skill={} fixed={} broken={}", std::to_underlying(skill), fixed, broken));
                 engine->config->gameplay.FixMM8ClubSound.setValue(fixed);
                 ASSERT_NO_FATAL_FAILURE(settle(game));
                 hero.inventory.clear();
                 Item item = physical(id, 173);
                 if (broken) item.SetBroken();
-                ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item, {id, mm8::liveItemDefinition(id).footprint}));
+                ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item, {id, pItemTable->itemSizes[id]}));
                 auto sounds = tapes.sounds();
                 test.startTaping();
                 game.pressAndReleaseKey(PlatformKey::KEY_A); // Actual weapon action; these isolated swings have no target.
                 game.tick();
                 const SoundId expected = broken || skill == SKILL_STAFF ? SOUND_swing_with_blunt_weapon01 : SOUND_swing_with_blunt_weapon03;
                 if (!broken && skill == SKILL_CLUB && !fixed)
-                    EXPECT_FALSE(sounds.contains(expected));
+                    EXPECT_FALSE(sounds.flatten().contains(expected));
                 else
-                    EXPECT_CONTAINS(sounds, expected);
+                    EXPECT_CONTAINS(sounds.flatten(), expected);
                 EXPECT_GT(hero.timeToRecovery, 0_ticks); // Off silences only the request, not the action.
                 test.stopTaping();
             }
@@ -197,7 +197,7 @@ GAME_TEST(MM8GrayFaceItemActions, ClubSwingRequestsMaceSoundOnlyWithFixAndKeepsO
         ASSERT_NO_FATAL_FAILURE(settle(game));
         hero.inventory.clear();
         const Item item = physical(club, 173);
-        ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item, {club, mm8::liveItemDefinition(club).footprint}));
+        ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, item, {club, pItemTable->itemSizes[club]}));
         hero._stats[ATTRIBUTE_MIGHT] = 200;
         hero._stats[ATTRIBUTE_ACCURACY] = 200;
         const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
@@ -216,8 +216,8 @@ GAME_TEST(MM8GrayFaceItemActions, ClubSwingRequestsMaceSoundOnlyWithFixAndKeepsO
             game.tick();
         }
         EXPECT_LT(hp.back(), 1000); // The same sound policy reaches a real contact hit, not only an air swing.
-        if (fixed) EXPECT_CONTAINS(hitSounds, SOUND_swing_with_blunt_weapon03);
-        else EXPECT_FALSE(hitSounds.contains(SOUND_swing_with_blunt_weapon03));
+        if (fixed) EXPECT_CONTAINS(hitSounds.flatten(), SOUND_swing_with_blunt_weapon03);
+        else EXPECT_FALSE(hitSounds.flatten().contains(SOUND_swing_with_blunt_weapon03));
         test.stopTaping();
         pActors[id].aiState = Removed;
     }
@@ -227,7 +227,7 @@ GAME_TEST(MM8GrayFaceItemActions, ClubSwingRequestsMaceSoundOnlyWithFixAndKeepsO
     test.startTaping();
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
-    EXPECT_CONTAINS(sounds, SOUND_swing_with_blunt_weapon01); // Empty-hand fallback stays independent of the club option.
+    EXPECT_CONTAINS(sounds.flatten(), SOUND_swing_with_blunt_weapon01); // Empty-hand fallback stays independent of the club option.
     test.stopTaping();
 }
 

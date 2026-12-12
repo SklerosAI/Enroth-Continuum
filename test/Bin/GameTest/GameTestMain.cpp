@@ -895,7 +895,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
             filter == mm8TravelSpellProfileWriteFilter || filter == mm8HeldTownPortalProfileWriteFilter ||
             filter == mm8HourOfPowerProfileWriteFilter || filter == mm8PrivateCosmeticsProfileWriteFilter ||
-            filter == mm8LloydDepartureProfileWriteFilter || filter == mm8AgeProfileWriteFilter || filter == mm8TransportLeaveProfileWriteFilter || filter == mm8EventSkillsProfileWriteFilter || filter == mm8ChestBulkProfileWriteFilter ||
+            filter == mm8LloydDepartureProfileWriteFilter || filter == mm8AgeProfileWriteFilter ||
+            filter == mm8TransportLeaveProfileWriteFilter || filter == mm8EventSkillsProfileWriteFilter || filter == mm8ChestBulkProfileWriteFilter ||
             filter == mm8TrainingProfileWriteFilter ||
             filter == mm8ItemContinuationProfileWriteFilter ||
             filter == mm8WeaponEffectProfileWriteFilter ||

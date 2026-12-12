@@ -256,3 +256,12 @@ assert.strictEqual(sent.at(-1), 'mm8-enhanced-minotaur-on');
 window.Atlas.receive(state({mm8EnhancedMinotaur: true}));
 document.getElementById('mm8-enhanced-minotaur-toggle').click();
 assert.strictEqual(sent.at(-1), 'mm8-enhanced-minotaur-off');
+
+window.Atlas.receive(state({}));
+assert.strictEqual(document.getElementById('mm8-minotaur-default-status').textContent, 'Light');
+document.getElementById('mm8-minotaur-default-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-minotaur-default-dark');
+window.Atlas.receive(state({mm8MinotaurDefaultDark: true}));
+assert.strictEqual(document.getElementById('mm8-minotaur-default-status').textContent, 'Dark');
+document.getElementById('mm8-minotaur-default-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-minotaur-default-light');

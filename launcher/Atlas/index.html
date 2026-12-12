@@ -104,11 +104,16 @@
           <p>Refresh shops and accessible guilds once per visit. Applies on the next MM8 launch.</p>
           <span class="pill" id="mm8-vendor-refresh-status">Off</span></div>
           <button class="secondary" id="mm8-vendor-refresh-toggle">Turn on</button></div>
-        <div class="row"><div><strong>Enhanced Minotaur creation · MM8</strong>
-          <p>Create a Light or Dark Minotaur with Self magic and Cleric spell-point growth. New characters only.
+        <div class="row"><div><strong>Enhanced Minotaur · MM8</strong>
+          <p>Choose Light or Dark with Self magic and Cleric spell-point growth. Native Minotaurs use the default path below.
           Saves using this choice require it on later launches.</p>
           <span class="pill" id="mm8-enhanced-minotaur-status">Off</span></div>
           <button class="secondary" id="mm8-enhanced-minotaur-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Native Minotaur default path · MM8</strong>
+          <p>Applies when enhanced Minotaur is on and a native Minotaur has no saved choice.
+          Existing Light or Dark choices stay with their characters.</p>
+          <span class="pill" id="mm8-minotaur-default-status">Light</span></div>
+          <button class="secondary" id="mm8-minotaur-default-toggle">Use Dark</button></div>
         <div class="row"><div><strong>Horseshoe skill points · MM8</strong>
           <p>Choose 2–10 skill points when using a horseshoe. Cancel keeps it. Turning this off restores native 2-point use.</p>
           <span class="pill" id="mm8-horseshoe-choice-status">On</span></div>
@@ -243,6 +248,8 @@
     safeText('mm8-vendor-refresh-status',state.mm8VendorRefreshOnEntry?'On for next MM8 launch':'Off · normal refresh schedule');
     safeText('mm8-enhanced-minotaur-toggle',state.mm8EnhancedMinotaur?'Turn off':'Turn on');
     safeText('mm8-enhanced-minotaur-status',state.mm8EnhancedMinotaur?'On for next MM8 launch':'Off · original Minotaur');
+    safeText('mm8-minotaur-default-toggle',state.mm8MinotaurDefaultDark?'Use Light':'Use Dark');
+    safeText('mm8-minotaur-default-status',state.mm8MinotaurDefaultDark?'Dark':'Light');
     const mm8Horseshoe=state.mm8HorseshoeSkillPoints!==false;
     safeText('mm8-horseshoe-choice-toggle',mm8Horseshoe?'Turn off':'Turn on');
     safeText('mm8-horseshoe-choice-status',mm8Horseshoe?'On · choose 2–10 points':'Off · native 2 points');
@@ -320,6 +327,8 @@
   document.getElementById('mm6-monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('mm6-monster-loot-reroll-toggle').textContent==='Turn off'?'mm6-monster-loot-reroll-off':'mm6-monster-loot-reroll-on'));
   document.getElementById('mm8-vendor-refresh-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-vendor-refresh-toggle').textContent==='Turn off'?'mm8-vendor-refresh-off':'mm8-vendor-refresh-on'));
+  document.getElementById('mm8-minotaur-default-toggle').addEventListener('click',()=>send(
+    document.getElementById('mm8-minotaur-default-toggle').textContent==='Use Light'?'mm8-minotaur-default-light':'mm8-minotaur-default-dark'));
   document.getElementById('mm8-enhanced-minotaur-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-enhanced-minotaur-toggle').textContent==='Turn off'?'mm8-enhanced-minotaur-off':'mm8-enhanced-minotaur-on'));
   document.getElementById('mm8-horseshoe-choice-toggle').addEventListener('click',()=>send(

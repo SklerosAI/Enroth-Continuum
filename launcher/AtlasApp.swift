@@ -371,6 +371,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "mm6-monster-loot-reroll-off" || action == "mm6-chest-reroll-off" { setFortunesTurn(false, title: "mm6") }
         else if action == "mm8-fortunes-turn-on" { setFortunesTurn(true, title: "mm8") }
         else if action == "mm8-fortunes-turn-off" { setFortunesTurn(false, title: "mm8") }
+        else if action == "mm8-minotaur-default-light" || action == "mm8-minotaur-default-dark" {
+            preferences.set(action.hasSuffix("-dark"), forKey: "mods.mm8.minotaurDefaultDark")
+            sendState(message: "The default path for native MM8 Minotaurs is saved. Existing chosen paths stay unchanged.")
+        }
         else if action == "mm8-enhanced-minotaur-on" || action == "mm8-enhanced-minotaur-off" {
             preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.enhancedMinotaur")
             sendState(message: "MM8 enhanced Minotaur choice is saved for its next launch.")
@@ -463,6 +467,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm8VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm8.vendorRefreshOnEntry"),
             "mm8HorseshoeSkillPoints": mm8HorseshoeSkillPointsEnabled(),
             "mm8EnhancedMinotaur": preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
+            "mm8MinotaurDefaultDark": preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"),
             "minotaurCleric": preferences.bool(forKey: "mods.minotaurCleric"),
             "dragoonClass": preferences.bool(forKey: "mods.mm7.dragoonClass"),
             "portraits": (1...4).map { validPortraitURL($0, mood: "normal") != nil },
@@ -737,7 +742,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm8FortunesTurn: fortunesTurnEnabled("mm8"),
                                                     mm8VendorRefresh: preferences.bool(forKey: "mods.mm8.vendorRefreshOnEntry"),
                                                     mm8HorseshoeSkillPoints: mm8HorseshoeSkillPointsEnabled(),
-                                                    mm8EnhancedMinotaur: preferences.bool(forKey: "mods.mm8.enhancedMinotaur"))
+                                                    mm8EnhancedMinotaur: preferences.bool(forKey: "mods.mm8.enhancedMinotaur"),
+                                                    mm8MinotaurDefaultDark: preferences.bool(forKey: "mods.mm8.minotaurDefaultDark"))
             if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path

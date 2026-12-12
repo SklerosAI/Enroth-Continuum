@@ -168,3 +168,43 @@ GAME_TEST(MM8StorageProfile, DISABLED_VerifyDisabledProfile) {
     ASSERT_NO_FATAL_FAILURE(storage_profile::expectFiles(files));
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }
+
+GAME_TEST(MM8StorageProfile, DISABLED_ContinueDisabledProfile) {
+    ASSERT_FALSE(mm8::mods::allArtifactsEnabled(GameTitle::MM8));
+    ASSERT_FALSE(mm8::mods::storageEnabled(GameTitle::MM8));
+    const auto primaryBytes = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto quickBytes = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const auto quick = storage_profile::saved("quicksave0.mm8");
+    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "quicksave0.mm8", *quick));
+    const auto stash = pParty->mm8Storage;
+    const auto collection = pParty->mm8ArtifactCollection;
+    const auto generated = pParty->mm8GeneratedArtifacts;
+    const auto items = ore_test::ownedItems(*pParty);
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    const auto disabled = storage_profile::saved("save000.mm8");
+    EXPECT_EQ(disabled->party().mm8Storage, stash);
+    EXPECT_EQ(disabled->party().mm8ArtifactCollection, collection);
+    EXPECT_EQ(disabled->party().mm8GeneratedArtifacts, generated);
+    EXPECT_EQ(ore_test::ownedItems(disabled->party()), items);
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), primaryBytes.str());
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
+}
+
+GAME_TEST(MM8StorageProfile, DISABLED_VerifyReenabledProfile) {
+    ASSERT_TRUE(mm8::mods::allArtifactsEnabled(GameTitle::MM8));
+    ASSERT_TRUE(mm8::mods::storageEnabled(GameTitle::MM8));
+    const auto before = storage_profile::files(true);
+    const auto disabled = storage_profile::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *disabled));
+    ASSERT_NO_FATAL_FAILURE(storage_profile::expectState(*pParty));
+    const auto stash = pParty->mm8Storage;
+    const auto collection = pParty->mm8ArtifactCollection;
+    const auto generated = pParty->mm8GeneratedArtifacts;
+    ASSERT_NO_FATAL_FAILURE(storage_profile::withdraw(game, 0));
+    ASSERT_NO_FATAL_FAILURE(storage_profile::depositInventory(game, stash[0]));
+    EXPECT_EQ(pParty->mm8Storage, (std::vector<MM8ItemRecord>{stash[1], stash[0]}));
+    EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
+    ASSERT_NO_FATAL_FAILURE(storage_profile::refusePriorGeneration());
+    ASSERT_NO_FATAL_FAILURE(storage_profile::expectFiles(before));
+}

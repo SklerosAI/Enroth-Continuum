@@ -64,32 +64,66 @@ inline void settleNativeEntrance(EngineController &game) {
     ASSERT_EQ(bDialogueUI_InitializeActor_NPC_ID, 0);
 }
 
+inline bool movingFace(int faceId) {
+    return std::ranges::any_of(pIndoor->doors, [&](const BLVDoor &door) {
+        return door.numFaces && std::find(door.pFaceIDs, door.pFaceIDs + door.numFaces, faceId) != door.pFaceIDs + door.numFaces;
+    });
+}
+
 inline Host findHost(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(settleNativeEntrance(game));
     // Real native face geometry and picker, with explicit placement. Only the script payload is a mod fixture.
     for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
         const auto &face = pIndoor->faces[i];
         if (!face.Visible() || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !face.eventId ||
-            face.facePlane.normal.xy().length() < 0.5f)
+            face.facePlane.normal.xy().length() < 0.5f || movingFace(i))
             continue;
         const Vec3f center = face.boundingBox.center();
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        float floor = center.z;
+        float bottom = center.z;
         for (int vertex : face.vertexIds)
-            floor = std::min(floor, pIndoor->vertices[vertex].z);
-        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, floor + 1);
-        if (!pIndoor->GetSector(stand))
+            bottom = std::min(bottom, pIndoor->vertices[vertex].z);
+        Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, bottom + 1);
+        // A wall's lowest vertex is not necessarily the floor underneath the party. Use the same native
+        // feet+radius query as party physics, and reject vertical portals, ceilings and moving supports.
+        int sector = 0, floorFace = -1;
+        const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
+        if (!sector || floor <= -29000 || floorFace < 0 || movingFace(floorFace) ||
+            pIndoor->faces[floorFace].polygonType != POLYGON_Floor)
+            continue;
+        stand.z = floor + 1;
+        bool supported = true;
+        const float radius = pParty->radius;
+        for (Vec3f offset : {Vec3f(radius, 0, 0), Vec3f(-radius, 0, 0), Vec3f(0, radius, 0), Vec3f(0, -radius, 0)}) {
+            int edgeSector = 0, edgeFace = -1;
+            const float edgeFloor = GetIndoorFloorZ(stand + offset + Vec3f(0, 0, radius), &edgeSector, &edgeFace);
+            if (!edgeSector || edgeFace < 0 || std::abs(edgeFloor - floor) > 1 || movingFace(edgeFace)) {
+                supported = false;
+                break;
+            }
+        }
+        if (!supported)
             continue;
         pParty->velocity = {};
         game.teleportTo(engine->_currentLoadedMapId, stand, std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi));
+        game.tick(16); // Let ordinary collision/gravity settle; do not pin the pose or suppress world updates.
+        if ((pParty->pos - stand).length() > 2 || pParty->velocity.length() > 1 || pParty->isAirborne())
+            continue;
         try {
             game.pointMouseAtFace(i);
+            const Vec3f settled = pParty->pos;
+            game.tick(16);
+            game.pointMouseAtFace(i); // The eventual script/click path also advances real frames.
+            if ((pParty->pos - settled).length() > 1 || pParty->velocity.length() > 1 || pParty->isAirborne())
+                continue;
         } catch (const Exception &) {
             continue;
         }
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::face(i));
         return {static_cast<int>(i), face.eventId};
     }
-    throw Exception("MM8 mod-script fixture has no real clickable native face");
+    throw Exception("MM8 mod-script fixture has no stable supported native face input host");
 }
 
 inline void create(EngineController &game) {

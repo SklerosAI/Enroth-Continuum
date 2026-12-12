@@ -2,6 +2,8 @@
 #include <array>
 #include <cstdlib>
 #include <functional>
+#include <map>
+#include <vector>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -9,6 +11,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
@@ -19,6 +22,10 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/Snapshots/MM8BeaconResources.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -28,6 +35,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
 
 static constexpr SoundId MM8_SOUND_SPELL_FAIL = static_cast<SoundId>(142);
@@ -604,4 +612,295 @@ GAME_TEST(MM8TravelSpells, DISABLED_CaptureNativeTravel) {
     game.goToMainMenu();
     ASSERT_NO_FATAL_FAILURE(checkNativeBeaconExpiry(game, [&](std::string_view name) { capture(name); }));
     ASSERT_NO_FATAL_FAILURE(checkNativeBeaconRetainedOwner(game, [&](std::string_view name) { capture(name); }));
+}
+
+
+namespace native_travel_test {
+using Files = std::map<std::string, std::optional<std::string>>;
+
+static Files files(bool primaryOnly = false) {
+    Files result;
+    for (const char *name : {"save000.mm8", "save000.mm8.bak", "autosave.mm8", "autosave.mm8.bak",
+                            "quicksave0.mm8", "quicksave0.mm8.bak"}) {
+        if (primaryOnly && !std::string_view(name).starts_with("save000."))
+            continue;
+        const auto path = fmt::format("saves/{}", name);
+        result[path] = ufs->exists(path) ? std::optional<std::string>(ufs->read(path).str()) : std::nullopt;
+    }
+    return result;
+}
+
+static void unchanged(const Files &before) {
+    for (const auto &[path, bytes] : before) {
+        EXPECT_EQ(ufs->exists(path), bytes.has_value()) << path;
+        if (bytes)
+            EXPECT_EQ(ufs->read(path).str(), *bytes) << path;
+    }
+}
+
+static void expectSlots(int count) {
+    ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+    for (int slot = 0; slot < 5; ++slot) {
+        const auto button = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, fmt::format("LloydsBook_Slot{}", slot), &GUIButton::id);
+        EXPECT_EQ(button != pGUIWindow_CurrentMenu->vButtons.end(), slot < count) << slot;
+    }
+}
+
+static MM8ItemRecord holdLloyd(EngineController &game) {
+    MM8ItemRecord result;
+    game.runGameRoutine([&] {
+        ASSERT_EQ(mm8::spellForScroll(static_cast<ItemId>(343)), SPELL_WATER_LLOYDS_BEACON);
+        Item scroll;
+        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(343)); // Declared native scroll acquisition fixture.
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0x6D);
+        pParty->setHoldingItem(scroll);
+        result = ore_test::nativeItem(pParty->pPickedItem);
+    });
+    return result;
+}
+
+static void useHeld(EngineController &game) {
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
+    game.tick(3); // Real portrait input queues the held scroll, then opens its native book.
+}
+
+static void openHeldLloyd(EngineController &game, int slots) {
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(343));
+    ASSERT_NO_FATAL_FAILURE(useHeld(game));
+    ASSERT_NO_FATAL_FAILURE(expectSlots(slots));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // Accepted ordinary scroll queue, not an extra book charge.
+}
+
+static void closeLloyd(EngineController &game) {
+    game.pressGuiButton("LloydsBook_Close");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void settle(EngineController &game) {
+    for (int frame = 0; frame < 600 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+}
+
+static void expectBeacons(const Party &actual, const Party &expected) {
+    ASSERT_EQ(actual.pCharacters.rosterSize(), expected.pCharacters.rosterSize());
+    for (size_t roster = 0; roster < actual.pCharacters.rosterSize(); ++roster)
+        for (size_t slot = 0; slot < 5; ++slot) {
+            const auto &a = actual.pCharacters.rosterAt(roster).vBeacons[slot];
+            const auto &e = expected.pCharacters.rosterAt(roster).vBeacons[slot];
+            ASSERT_EQ(a.has_value(), e.has_value()) << roster << ':' << slot;
+            if (!e)
+                continue;
+            EXPECT_EQ(a->uBeaconTime, e->uBeaconTime);
+            EXPECT_EQ(a->_partyPos, e->_partyPos);
+            EXPECT_EQ(a->_partyViewYaw, e->_partyViewYaw);
+            EXPECT_EQ(a->_partyViewPitch, e->_partyViewPitch);
+            EXPECT_EQ(a->unknown, e->unknown);
+            EXPECT_EQ(a->mapId, e->mapId);
+            ASSERT_TRUE(a->image);
+            EXPECT_EQ(a->image->size(), Sizei(92, 68));
+        }
+}
+
+static void load(EngineController &game, std::string_view name, const MM8StagedSession &expected) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, name, expected));
+    ASSERT_NO_FATAL_FAILURE(expectBeacons(*pParty, expected.party()));
+}
+
+static void sameMapPortal(EngineController &game, const mm8::TownPortalTown &town) {
+    ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(town.map));
+    const auto before = files();
+    const auto beacons = beaconOwnerProbe();
+    const auto mana = pParty->pCharacters[0].mana;
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, town));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(town.map));
+    EXPECT_EQ(pParty->pos.xy(), town.pos.toFloat().xy());
+    EXPECT_EQ(pParty->_viewYaw, town.yaw);
+    EXPECT_EQ(pParty->pCharacters[0].mana, mana - 20); // Existing native learned-GM payment, not scroll policy.
+    EXPECT_EQ(beaconOwnerProbe(), beacons);
+    ASSERT_NO_FATAL_FAILURE(unchanged(before)); // In particular, no creation/replacement/backup of an autosave.
+    ASSERT_NO_FATAL_FAILURE(settle(game));
+}
+} // namespace native_travel_test
+
+GAME_TEST(MM8TravelSpells, HeldLloydSlotsReadLearnedWaterWhileSourceDurationAndCancelRefusalStayIndependent) {
+    constexpr std::array<Mastery, 5> mastery = {MASTERY_NONE, MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER};
+    constexpr std::array<int, 5> slots = {1, 1, 3, 5, 5}; // Independent native book0x4D4296, not scroll Master5slots.
+    for (size_t row = 0; row < mastery.size(); ++row) {
+        SCOPED_TRACE(row);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
+        engine->config->debug.AllMagic.setValue(false);
+        engine->config->debug.NoDamage.setValue(true);
+        auto &hero = pParty->pCharacters[0];
+        hero.setSkillValue(SKILL_WATER, mastery[row] == MASTERY_NONE ? CombinedSkillValue::none() : CombinedSkillValue(10, mastery[row]));
+        const auto before = beaconOwnerProbe();
+        const auto items = ore_test::ownedItems(*pParty);
+        const int mana = hero.mana;
+        const auto scroll = native_travel_test::holdLloyd(game);
+        hero.health = 0;
+        hero.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime()); // Explicit refusal fixture.
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::useHeld(game));
+        EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), scroll);
+        EXPECT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(hero.mana, mana);
+        EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        EXPECT_EQ(beaconOwnerProbe(), before);
+        hero.conditions.reset(CONDITION_UNCONSCIOUS);
+        hero.health = hero.GetMaxHealth();
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, slots[row]));
+        game.pressGuiButton("LloydsBook_RecallTab");
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, nativeBeaconCenters[0]); // Empty Recall has no result or second cost.
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+        EXPECT_EQ(hero.mana, mana);
+        EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        EXPECT_EQ(beaconOwnerProbe(), before);
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::closeLloyd(game));
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+        EXPECT_EQ(hero.mana, mana);
+        EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        EXPECT_EQ(beaconOwnerProbe(), before); // Closing an accepted scroll book creates no beacon or refund duplicate.
+
+        (void)native_travel_test::holdLloyd(game);
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, slots[row]));
+        if (slots[row] < 5) {
+            game.pressAndReleaseButton(BUTTON_LEFT, nativeBeaconCenters[slots[row]]); // No native button owns this slot.
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+            EXPECT_EQ(beaconOwnerProbe(), before);
+            EXPECT_EQ(hero.mana, mana);
+            EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        }
+        const Time installed = pParty->GetPlayingTime();
+        game.pressGuiButton(fmt::format("LloydsBook_Slot{}", slots[row] - 1));
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_TRUE(hero.vBeacons[slots[row] - 1]);
+        EXPECT_EQ(hero.vBeacons[slots[row] - 1]->uBeaconTime, installed + Duration::fromDays(35)); // Queued rank5 *7days.
+        EXPECT_EQ(hero.mana, mana);
+        EXPECT_GT(hero.timeToRecovery, 0_ticks);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+        EXPECT_EQ(hero.getSkillValue(SKILL_WATER), mastery[row] == MASTERY_NONE ? CombinedSkillValue::none() : CombinedSkillValue(10, mastery[row]));
+    }
+}
+
+GAME_TEST(MM8TravelSpellProfile, DISABLED_WriteProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
+    engine->config->debug.NoDamage.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_EXPERT)); // Declared learned-slot fixture.
+    (void)native_travel_test::holdLloyd(game);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, 3));
+    const Time installed = pParty->GetPlayingTime();
+    game.pressGuiButton("LloydsBook_Slot2");
+    game.tick(2);
+    ASSERT_TRUE(hero.vBeacons[2]);
+    EXPECT_EQ(hero.vBeacons[2]->uBeaconTime, installed + Duration::fromDays(35));
+    EXPECT_EQ(hero.mana, 100);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    hero.setSpellKnown(SPELL_WATER_TOWN_PORTAL);
+    pParty->_questBits.set(static_cast<QuestBit>(180));
+    pParty->_questBits.set(static_cast<QuestBit>(185)); // Explicit native fountain permissions, not walked acquisition.
+    const auto departure = pParty->pos;
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore));
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(2));
+    ASSERT_TRUE(ufs->exists("saves/autosave.mm8"));
+    const auto autosave = fortune_test::saved("autosave.mm8");
+    EXPECT_EQ(autosave->header().mapName(), "out01.odm");
+    EXPECT_EQ(autosave->party().pos.xy(), departure.xy());
+    EXPECT_EQ(autosave->party().pCharacters[0].mana, 100); // Preserve the existing pre-payment departure boundary.
+    EXPECT_EQ(hero.mana, 80);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_EXPERT));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const auto primary = fortune_test::saved("save000.mm8");
+    EXPECT_EQ(primary->header().mapName(), "out02.odm");
+    EXPECT_EQ(primary->party().pCharacters[0].getSkillValue(SKILL_WATER), CombinedSkillValue(10, MASTERY_EXPERT));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::expectBeacons(primary->party(), *pParty));
+}
+
+GAME_TEST(MM8TravelSpellProfile, DISABLED_ContinueProfile) {
+    const auto primaryFiles = native_travel_test::files(true);
+    const auto primaryBytes = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto incomingAutosave = Blob::copy(ufs->read("saves/autosave.mm8"));
+    const auto primary = fortune_test::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
+    engine->config->debug.NoDamage.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue(10, MASTERY_EXPERT));
+    const auto beacons = beaconOwnerProbe();
+    const auto mana = hero.mana;
+    (void)native_travel_test::holdLloyd(game); // Separate declared scroll source after this fresh ordinary Load.
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, 3));
+    game.pressGuiButton("LloydsBook_RecallTab");
+    game.tick();
+    game.pressGuiButton("LloydsBook_Slot0"); // Saved slot2 remains; empty slot0 cannot recall or pay again.
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::closeLloyd(game));
+    EXPECT_EQ(beaconOwnerProbe(), beacons);
+    EXPECT_EQ(hero.mana, mana);
+    EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER)); // Declared learned cast prerequisite.
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::sameMapPortal(game, nativeRavenshore));
+    EXPECT_EQ(ufs->read("saves/autosave.mm8").str(), incomingAutosave.str());
+    const auto departure = pParty->pos;
+    const auto departureMana = hero.mana;
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeDaggerWound));
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(1));
+    const auto autosave = fortune_test::saved("autosave.mm8");
+    EXPECT_EQ(autosave->header().mapName(), "out02.odm");
+    EXPECT_EQ(autosave->party().pos.xy(), departure.xy());
+    EXPECT_EQ(autosave->party().pCharacters[0].mana, departureMana);
+    EXPECT_EQ(hero.mana, departureMana - 20);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::expectBeacons(autosave->party(), primary->party()));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    ASSERT_NO_FATAL_FAILURE(fortune_test::quicksave(game));
+    const auto quick = fortune_test::saved("quicksave0.mm8");
+    EXPECT_EQ(quick->header().mapName(), "out01.odm");
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::expectBeacons(quick->party(), primary->party()));
+    const auto image = mm8NativeBeaconImageName(0, 2);
+    EXPECT_EQ(quick->originalPacket().read(image).str(), primary->originalPacket().read(image).str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primaryBytes.str());
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(primaryFiles));
+    ASSERT_TRUE(ufs->exists("saves/autosave.mm8.bak"));
+    EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), incomingAutosave.str());
+}
+
+GAME_TEST(MM8TravelSpellProfile, DISABLED_VerifyRetainedProfile) {
+    const auto files = native_travel_test::files();
+    const auto primary = fortune_test::saved("save000.mm8");
+    const auto departure = fortune_test::saved("autosave.mm8");
+    const auto arrival = fortune_test::saved("quicksave0.mm8");
+    ASSERT_EQ(primary->header().mapName(), "out02.odm");
+    ASSERT_EQ(departure->header().mapName(), "out02.odm");
+    ASSERT_EQ(arrival->header().mapName(), "out01.odm");
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "save000.mm8", *primary));
+    ASSERT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_WATER), CombinedSkillValue(10, MASTERY_EXPERT));
+    (void)native_travel_test::holdLloyd(game);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::openHeldLloyd(game, 3));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::closeLloyd(game));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "autosave.mm8", *departure));
+    EXPECT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(2));
+    EXPECT_EQ(pParty->pCharacters[0].mana, departure->party().pCharacters[0].mana);
+    EXPECT_EQ(pParty->pos.xy(), departure->party().pos.xy());
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::load(game, "quicksave0.mm8", *arrival));
+    EXPECT_EQ(pParty->pCharacters[0].mana, departure->party().pCharacters[0].mana - 20);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::sameMapPortal(game, nativeDaggerWound));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+    EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }

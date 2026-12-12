@@ -29,6 +29,7 @@ GALLERY_SOURCE = D / 'artifacts/mm6/full-graphics-8up-2026-12-09/project/gallery
 PROJECT = GALLERY_SOURCE.parent if GAME == 'mm6' else D / f'artifacts/{GAME}/reference-edit-batch/project'
 OUT = D / f'artifacts/{GAME}/reference-edit-batch'
 SEED = 610101
+MAX_REDRAWS = 3  # Review FAILs after this many redraws wait for the owner instead of another round.
 STEPS = 4
 BACKGROUND = (120, 120, 120)
 MAX_AREA = 1_050_000  # FLUX.2 Klein 4B in Q4 stays near 5.5 GB of MLX memory at this size on the M2.
@@ -545,11 +546,16 @@ def rerender(args):
     listed = archive / 'upscale.txt'  # Curated ids of technical images, one per line, # starts a comment.
     plain = {line.split('#')[0].strip() for line in listed.read_text().splitlines()} - {''} if listed.exists() else set()
     plain |= {sid for sid, rs in reasons.items() if any(r.get('upscale') for r in rs)}
-    for sid in sorted(plain & set(reasons)):
+    plain &= set(reasons)
+    for sid in sorted(plain):
         upscale_effect(assets[sid], paths(sid))
         del reasons[sid]
     attempts = collections.Counter(json.loads(line)['id'] for done_round in archive.glob('round-*.jsonl')
                                    for line in done_round.read_text().splitlines())
+    exhausted = {sid for sid, rs in reasons.items()
+                 if attempts[sid] >= MAX_REDRAWS and not any(r['reason'] == 'owner redo' for r in rs)}
+    for sid in exhausted:
+        del reasons[sid]
     (BUNDLE / 'inputs').mkdir(parents=True, exist_ok=True)
     entries, lines = [], []
     for sid in sorted(reasons):
@@ -568,7 +574,7 @@ def rerender(args):
     lines.sort(key=lambda m: -m['width'] * m['height'])
     (BUNDLE / 'manifest.jsonl').write_text(''.join(json.dumps(m) + '\n' for m in lines))
     (BUNDLE / 'boards.json').write_text(json.dumps([{'board': f"frame:{m['id']}", 'ids': [m['id']]} for m in lines]))
-    print(json.dumps({'rerenders': len(lines), 'upscaled': len(plain), 'archive': str(archive / 'queue.jsonl'), 'bundle': str(BUNDLE),
+    print(json.dumps({'rerenders': len(lines), 'upscaled': len(plain), 'left_for_owner': len(exhausted), 'archive': str(archive / 'queue.jsonl'), 'bundle': str(BUNDLE),
                       'by_reason': collections.Counter(r['reason'] for rs in reasons.values() for r in rs)}))
 
 

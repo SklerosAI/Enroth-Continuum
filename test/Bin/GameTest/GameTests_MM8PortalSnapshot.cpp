@@ -1,6 +1,6 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ReadyPortalTestHelpers.h"
-#include "Engine/MM8/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 
 namespace rt = ready_portal_test;
 namespace {

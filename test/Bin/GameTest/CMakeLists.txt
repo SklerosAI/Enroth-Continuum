@@ -162,6 +162,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemLifecycle.cpp
         GameTests_MM8GrayFaceItemActions.cpp
         GameTests_MM8ItemContinuation.cpp
+    GameTests_MM8MissileData.cpp
+    GameTests_MM8MissileDataProfile.cpp
         GameTests_MM8ItemContinuationProfile.cpp
         GameTests_MM8ItemProducers.cpp
         GameTests_MM8ItemUse.cpp

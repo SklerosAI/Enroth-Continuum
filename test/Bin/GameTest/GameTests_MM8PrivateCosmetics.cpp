@@ -61,6 +61,15 @@ GAME_TEST(MM8PrivateCosmetics, StartupArmorValuesReachOrdinaryEquipAndActualArmo
     ASSERT_EQ(pItemTable->items[armor].type, ITEM_TYPE_ARMOUR);
     ASSERT_EQ(pItemTable->items[armor].skill, SKILL_LEATHER);
     const auto report = pItemTable->mm8PrivateArmorReport();
+    auto expected = mm8::mods::armorOverridesEnabled(GameTitle::MM8) ?
+        mm8::mods::PrivateModStatus::LOADED : mm8::mods::PrivateModStatus::DISABLED;
+    if (const char *mode = std::getenv("ENROTH_MM8_PRIVATE_ARMOR_EXPECT")) {
+        const std::string_view value(mode);
+        ASSERT_TRUE(value == "loaded" || value == "ignored" || value == "disabled");
+        expected = value == "loaded" ? mm8::mods::PrivateModStatus::LOADED : value == "ignored" ?
+            mm8::mods::PrivateModStatus::IGNORED : mm8::mods::PrivateModStatus::DISABLED;
+    }
+    ASSERT_EQ(report.status, expected); // A broken enabled loader cannot pass by silently taking the native branch.
     const bool loaded = report.status == mm8::mods::PrivateModStatus::LOADED;
     if (loaded) {
         ASSERT_EQ(report.loaded, 1); // Dedicated startup fixture: armor.tsv contains84<TAB>17<TAB>23.

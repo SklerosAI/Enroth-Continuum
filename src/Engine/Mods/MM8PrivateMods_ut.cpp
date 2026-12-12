@@ -123,6 +123,8 @@ UNIT_TEST(MM8PrivateMods, ArmorPublishesAtomicallyWithinNativeItemAndArmorDomain
         native.items[static_cast<ItemId>(id)].damageDice = 3;
         native.items[static_cast<ItemId>(id)].damageMod = 4;
     }
+    EXPECT_EQ(mm8::mods::applyPrivateArmorOverrides(GameTitle::MM8, true, files.path(), &native).status,
+        mm8::mods::PrivateModStatus::MISSING);
     files.text("armor.tsv", "# bounded native IDs\r\n1\t17\t23\r\n802\t0\t100\n");
     ItemTable selected = native;
     auto report = mm8::mods::applyPrivateArmorOverrides(GameTitle::MM8, true, files.path(), &selected);

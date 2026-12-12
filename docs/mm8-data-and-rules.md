@@ -131,6 +131,10 @@ reads retained learned Water mastery independently for capacity: none/Novice1, E
 (`0x42A0B6`, `0x4D4296`). A scroll's source rank/mastery does not grant extra learned slots. The source controls
 declare their skill, scroll and placement fixtures; central runtime acceptance remains separate.
 
+MM8 Town Portal moves within the current map without a departure autosave (`0x431C0E..0x431C59`). Cross-map
+Town Portal retains the native save call before leaving the map (`0x45E3D2`). This correction does not change
+Town Portal source payment or establish the separately unresolved held-scroll cross-map payment rule.
+
 The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.
 

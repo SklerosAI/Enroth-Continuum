@@ -1,14 +1,18 @@
 #include "Engine/Evt/EvtVariables.h"
 
+
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <string_view>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8EventItemRemoval.h"
 #include "Engine/Evt/MM8ClassEventFeedback.h"
@@ -51,6 +55,17 @@ static void reportUnsupportedVariable(std::string_view action, EvtVariable varia
     if (engine->gameTitle() == GameTitle::MM8)
         throw Exception("{} MM8 evt variable {}, which isn't supported yet", action, std::to_underlying(variable));
     MM_ERROR("{} unsupported evt variable {}", action, std::to_underlying(variable));
+}
+
+static bool isMM8ExtendedEventSkill(EvtVariable variable) {
+    // GrayFace S30 redirects exactly native selectors0x61..0x66 to the existing skill handlers.
+    return variable == VAR_PerceptionSkill || variable == VAR_MM8_RegenerationSkill || variable == VAR_DisarmTrapSkill ||
+        variable == VAR_DodgeSkill || variable == VAR_UnarmedSkill || variable == VAR_IdentifyMonsterSkill;
+}
+
+static bool nativeMM8UnhandledSkill(EvtVariable variable) {
+    return engine->gameTitle() == GameTitle::MM8 && isMM8ExtendedEventSkill(variable) &&
+        !engine->config->gameplay.FixMM8EventSkills.value();
 }
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
@@ -117,7 +132,8 @@ bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
     if (engine && engine->gameTitle() == GameTitle::MM8 && var == VAR_RandomGold)
         return opcode == EVENT_Compare || opcode == EVENT_OnCanShowDialogItemCmp || opcode == EVENT_Add || value != 0;
 
-    if (var >= VAR_FIRST_SKILL && var <= VAR_LAST_SKILL) {
+    if ((var >= VAR_FIRST_SKILL && var <= VAR_LAST_SKILL) ||
+        (engine && engine->gameTitle() == GameTitle::MM8 && var == VAR_MM8_RegenerationSkill)) {
         if (opcode == EVENT_Subtract)
             return isInRange(value, 0, 63); // A subtract is a plain level count, mastery bits mean nothing there.
         if (!isInRange(value, 0, 0x1FF)) // Level in the low 6 bits, the three mastery flags above it.
@@ -176,6 +192,10 @@ static bool CmpSkillValue(int valToCompare, CombinedSkillValue skillValue) {
 //----- (00449BB4) --------------------------------------------------------
 bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bool knightPromotion, bool clericPromotion) {
     if (engine->gameTitle() == GameTitle::MM8) {
+        if (nativeMM8UnhandledSkill(VarNum))
+            return -1 >= pValue; // Original default branch, rather than a stored-skill comparison.
+        if (VarNum == VAR_MM8_RegenerationSkill)
+            return CmpSkillValue(pValue, character.getSkillValue(SKILL_REGENERATION));
         if (VarNum == VAR_Class)
             return !character.mm8ClassForm && pValue == std::to_underlying(character.classType);
         if (VarNum == VAR_RandomGold)
@@ -613,6 +633,13 @@ static void assignNativeMM8EventClass(Character &character, int destination, boo
 
 //----- (0044A5CB) --------------------------------------------------------
 void setEvtVariable(Character &character, EvtVariable var_type, int var_value, bool knightPromotion, bool clericPromotion) {
+    if (nativeMM8UnhandledSkill(var_type))
+        return;
+    if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_MM8_RegenerationSkill) {
+        character.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::fromJoined(var_value));
+        character.SetSkillReaction();
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_Class) {
         assignNativeMM8EventClass(character, var_value, true);
         return;
@@ -1213,6 +1240,19 @@ static void addJoinedSkillValue(Character &character, Skill skill, int joinedVal
 
 //----- (0044AFFB) --------------------------------------------------------
 void addEvtVariable(Character &character, EvtVariable var_type, signed int val) {
+    if (nativeMM8UnhandledSkill(var_type))
+        return;
+    if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_MM8_RegenerationSkill) {
+        const auto old = character.getSkillValue(SKILL_REGENERATION);
+        const auto [level, mastery] = CombinedSkillValue::fromJoinedUnchecked(val);
+        const int nextLevel = std::min(old.level() + level, mm8::kSkillLevelCap);
+        const Mastery nextMastery = std::max(old.mastery(), mastery);
+        if (!CombinedSkillValue::isValid(nextLevel, nextMastery))
+            throw Exception("MM8 Regeneration event addition cannot encode mastery without a rank");
+        character.setSkillValue(SKILL_REGENERATION, CombinedSkillValue(nextLevel, nextMastery));
+        character.PlayAwardSound_Anim97();
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_Class) {
         assignNativeMM8EventClass(character, val, false);
         return;
@@ -1785,6 +1825,15 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
 
 //----- (0044B9C4) --------------------------------------------------------
 bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pValue) {
+    if (nativeMM8UnhandledSkill(VarNum))
+        return true;
+    if (engine->gameTitle() == GameTitle::MM8 && VarNum == VAR_MM8_RegenerationSkill) {
+        const auto old = character.getSkillValue(SKILL_REGENERATION);
+        if (old)
+            character.setSkillValue(SKILL_REGENERATION, CombinedSkillValue(std::max(1, old.level() - pValue), old.mastery()));
+        character.PlayAwardSound_AnimSubtract();
+        return true;
+    }
     if (mutateMM8ResistanceEvent(character, EVENT_Subtract, VarNum, pValue))
         return true;
 

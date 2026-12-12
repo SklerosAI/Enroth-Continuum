@@ -327,8 +327,13 @@ class GameConfig : public Config {
             "MM6 only. An item info box doesn't let an active character who can't act identify or repair the item with his "
             "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
 
+        Bool FixMM8EventSkills = {this, "fix_mm8_event_skills", true,
+            "MM8 only. Enable Compare, Set, Add and Subtract for Perception, Regeneration, Disarm Traps, Dodge, "
+            "Unarmed and Identify Monster event selectors, as the GrayFace patch does. Disable to retain the "
+            "original unhandled-selector no-op and false comparison."};
+
         Bool FixDoorStateSwitch = {this, "fix_door_state_switch", true,
-            "MM6 only. Event scripts can pass door action 3 to switch a door even while it's moving, as the GrayFace patch does. "
+            "MM6 and MM8 only. Event scripts can pass door action 3 to switch a door even while it's moving, as the GrayFace patch does. "
             "In vanilla action 3 did nothing. No shipped script uses it, it is there for modded scripts."};
 
         Bool FixConditionSpells = {this, "fix_condition_spells", true,

@@ -452,6 +452,19 @@ Parsing alone never certifies the MM8 handlers. The [status page](mm8-status.md)
 admission remains closed. The title-locked source helper supports an explicitly selected isolated native profile,
 while the installed preview remains RAM-only.
 
+GrayFace S30 enables native event skill selectors `0x61..0x66`: Perception, Regeneration, Disarm Traps, Dodge,
+Unarmed and Identify Monster. Default-on `gameplay.fix_mm8_event_skills` admits their Compare, Set, Add and Subtract
+operations. Turning it off retains the native unhandled-selector no-op and default comparison. Regeneration uses
+its MM8 stored-skill owner, never MM7's skill array. Valid stored skill values continue to load with the option off.
+The bounded input controls use operands where native and shared typed arithmetic agree. Raw byte/bit arithmetic,
+mastery-only and endpoint differences remain separate from this selector/ownership contract.
+
+Default-on `gameplay.fix_door_state_switch` also applies to MM8. Door action 3 maps a closed/closing door to ordinary
+Open, and an open/opening door to ordinary Close, as GrayFace P15 does. Reversal preserves progress through the
+existing speed/time conversion. Turning the option off leaves action 3 without a direction effect. MM6 keeps its
+existing adapter and MM7 is unchanged. The MM8 controls use a declared replacement mod-script payload on real native
+face geometry. No shipped action 3 route or natural dungeon progression is claimed.
+
 MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
 Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75
 (`0x44F66C`). So the plus-two shift translates every map-block variable, decoration ones included.

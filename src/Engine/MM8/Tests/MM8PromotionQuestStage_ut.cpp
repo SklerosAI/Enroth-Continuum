@@ -1814,6 +1814,12 @@ UNIT_TEST(MM8PromotionQuestStage, RepairedCauriSealsRelocationAndKeepsCompletion
     const auto program = repairedDarkElfProgram();
     auto definitions = darkElfBindings();
     definitions[0].scope.npcHouseId = 304;
+    auto relocated = definitions[0];
+    relocated.scope.surface = MM8NpcTopicSurface::HOUSE;
+    relocated.scope.surfaceHouseId = 304;
+    relocated.scope.loadedMapId = 3;
+    relocated.scope.mapFilename = "out03.odm";
+    definitions.push_back(relocated);
     const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, definitions);
     mm8::PromotionQuestSnapshot input;
     input.family = mm8::PromotionQuestFamily::DARK_ELF;

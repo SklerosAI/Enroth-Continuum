@@ -69,14 +69,20 @@ inline std::unique_ptr<MM8SessionResourceBundle> provider() {
     mm8::ClassFormDefinition unknown{unbound(), native.classForms->resolve(4).rules};
     const std::array forms = {source, target, other, unknown};
     const mm8::ClassFormCatalog catalog(GameTitle::MM8, copyProfileNativeClasses(*native.classForms), forms);
-    std::array<mm8::PromotionQuestBindingDefinition, 2> bindings;
-    for (size_t index = 0; index < bindings.size(); ++index) {
-        bindings[index].scope = scope(index == 0 ? initialEvent : followupEvent);
-        bindings[index].participants = {
-            {base(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE, promoted()},
-            {promoted(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
-            {honorary(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
-        };
+    std::vector<mm8::PromotionQuestBindingDefinition> bindings;
+    const auto &profile = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap);
+    for (const auto &route : {profile.initial, profile.followup}) {
+        for (const auto &site : route.sites) {
+            mm8::PromotionQuestBindingDefinition binding;
+            binding.scope = {GameTitle::MM8, EVT_SOURCE_GLOBAL, route.eventId, site.nativeNpcId, site.surface,
+                site.surfaceHouseId, site.npcHouseId, site.loadedMapId, site.topicSlot, std::string(site.mapFilename)};
+            binding.participants = {
+                {base(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE, promoted()},
+                {promoted(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
+                {honorary(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
+            };
+            bindings.push_back(std::move(binding));
+        }
     }
     const Blob games = dfs->read("data/games.lod");
     MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,

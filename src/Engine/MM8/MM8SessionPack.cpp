@@ -128,7 +128,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     }
     const auto classes = loadClassFormCatalog(files, title, nativeClasses, builtins);
     const auto appearances = loadAppearanceCatalog(files, title, appearanceRequirements);
-    auto bindings = loadPromotionQuestBindings(files, title);
+    auto bindings = loadPromotionQuestBindings(files, title, &globalProgram);
     if (enhancedMinotaur)
         bindings = enhancedMinotaurPromotionBindings(bindings, &globalProgram);
     if (dragoon)

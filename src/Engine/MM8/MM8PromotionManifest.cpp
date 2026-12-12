@@ -64,7 +64,7 @@ ClassFormIdentity identity(const Json &value, bool registered) {
     return result;
 }
 
-PromotionQuestScope scope(const Json &value) {
+PromotionQuestScope scope(const Json &value, const EvtProgram *selectedProgram) {
     keys(value, {"source", "eventId", "nativeNpcId", "surface", "surfaceHouseId", "npcHouseId", "loadedMapId",
                  "topicSlot", "mapFilename"}, true);
     const auto surface = text(value.at("surface"));
@@ -79,13 +79,13 @@ PromotionQuestScope scope(const Json &value) {
     result.loadedMapId = static_cast<int>(number(value.at("loadedMapId"), 1, INT32_MAX));
     result.topicSlot = static_cast<int>(number(value.at("topicSlot"), 0, 5));
     result.mapFilename = text(value.at("mapFilename"));
-    (void)promotionQuestRouteSite(result); // Parsing a street name or zero house never admits a new compiled site.
+    (void)promotionQuestRouteSite(result, selectedProgram); // Parsing a street name or zero house never admits a new compiled site.
     return result;
 }
 
 } // namespace
 
-std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const Blob &manifest, GameTitle title) {
+std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const Blob &manifest, GameTitle title, const EvtProgram *selectedProgram) {
     requireTitle(title);
     if (manifest.size() > maximumManifestBytes)
         throw Exception("MM8 promotion manifest exceeds its1MiB bounded input size");
@@ -115,7 +115,7 @@ std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const B
         for (const auto &row : root.at("bindings")) {
             keys(row, {"scope", "participants"}, true);
             PromotionQuestBindingDefinition definition;
-            definition.scope = scope(row.at("scope"));
+            definition.scope = scope(row.at("scope"), selectedProgram);
             const auto family = promotionQuestFamilyForEvent(definition.scope.eventId);
             if (!family || (legacyKnight && (*family != PromotionQuestFamily::KNIGHT ||
                 definition.scope.nativeNpcId != promotionQuestFamilyProfile(PromotionQuestFamily::KNIGHT).initial.sites.front().nativeNpcId)))
@@ -145,14 +145,14 @@ std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const B
     }
 }
 
-std::vector<PromotionQuestBindingDefinition> loadPromotionQuestBindings(const FileSystem &files, GameTitle title) {
+std::vector<PromotionQuestBindingDefinition> loadPromotionQuestBindings(const FileSystem &files, GameTitle title, const EvtProgram *selectedProgram) {
     requireTitle(title);
     const auto stat = files.stat(promotionManifestPath);
     if (!stat)
         return {};
     if (stat.type != FILE_REGULAR || stat.size < 0 || uint64_t(stat.size) > maximumManifestBytes)
         throw Exception("MM8 promotion manifest must be a bounded regular file");
-    return parsePromotionQuestBindings(files.read(promotionManifestPath), title);
+    return parsePromotionQuestBindings(files.read(promotionManifestPath), title, selectedProgram);
 }
 
 } // namespace mm8

@@ -561,7 +561,8 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
 const PromotionQuestFamilyProfile &selectedDarkElfProfile(const EvtProgram &program) {
     const auto &original = promotionQuestFamilyProfile(PromotionQuestFamily::DARK_ELF);
     static constexpr std::array rescuedSites = {
-        PromotionQuestRouteSite{55, MM8NpcTopicSurface::STREET, 0, 304, 7, 1, "out07.odm", 0, 25}};
+        PromotionQuestRouteSite{55, MM8NpcTopicSurface::STREET, 0, 304, 7, 1, "out07.odm", 0, 25},
+        PromotionQuestRouteSite{55, MM8NpcTopicSurface::HOUSE, 304, 304, 3, 1, "out03.odm", 0, 25}};
     static const PromotionQuestFamilyProfile rescued = [&] {
         auto result = original;
         result.initial.sites = rescuedSites;
@@ -615,6 +616,9 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
         const auto &profile = promotionQuestFamilyProfile(family);
         maximumDefinitions += profile.initial.sites.size() + profile.followup.sites.size();
     }
+    // The repaired Cauri route adds its exact relocated house alongside the immediate rescue conversation.
+    if (globalProgram.hasEvent(25) && globalProgram.function(25).size() == 47)
+        maximumDefinitions++;
     requireBinding(definitions.size() <= maximumDefinitions, "bounded compiled family site definitions");
     for (const auto &definition : definitions) {
         const auto family = requireScope(definition.scope, globalProgram);

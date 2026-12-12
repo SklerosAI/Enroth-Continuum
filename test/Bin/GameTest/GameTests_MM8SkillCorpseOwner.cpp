@@ -379,6 +379,8 @@ GAME_TEST(MM8ProjectileOwner, NativeLastBodyKeepsImpactEquipmentThroughRealAirbo
     ASSERT_TRUE(flights.flatten().contains(*weak));
     ASSERT_EQ(pActors[target].hp, 10000);
     // Actual inventory input changes the native impact-time bow while the original weak-bow copy remains airborne.
+    auto displacedRaw = chest_bulk::raw(*departing.inventory.entry(ITEM_SLOT_BOW));
+    displacedRaw.setRawByte(MM8ItemByte::BODY_SLOT, 0); // Native paperdoll take clears only its equipment anchor.
     game.goToInventory(1);
     game.pressAndReleaseButton(BUTTON_LEFT, cell);
     game.tick();
@@ -386,10 +388,15 @@ GAME_TEST(MM8ProjectileOwner, NativeLastBodyKeepsImpactEquipmentThroughRealAirbo
     game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, *weak);
-    game.pressAndReleaseButton(BUTTON_LEFT, cell);
+    ASSERT_EQ(chest_bulk::raw(pParty->pPickedItem), displacedRaw);
+    ASSERT_EQ(departing.inventory.entry(ITEM_SLOT_BOW)->itemId, *strong);
+    // Paperdoll swapping resets the cursor grab offset. A pickup center can snap to the adjacent placement cell;
+    // top-left+1 stays inside the freed cell for every native icon offset in[-9,9].
+    game.pressAndReleaseButton(BUTTON_LEFT, cell - Pointi(15, 15));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     ASSERT_EQ(departing.inventory.entry(ITEM_SLOT_BOW)->itemId, *strong);
+    ASSERT_EQ(chest_bulk::raw(*departing.inventory.find(*weak)), displacedRaw);
     ASSERT_EQ(pActors[target].hp, 10000); // No impact before the membership boundary.
     const auto bowBeforeDismissal = chest_bulk::raw(*departing.inventory.entry(ITEM_SLOT_BOW));
     const auto weakBeforeDismissal = chest_bulk::raw(*departing.inventory.find(*weak));

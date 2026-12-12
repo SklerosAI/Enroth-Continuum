@@ -15,9 +15,10 @@
 namespace {
 std::vector<std::string> physicalOwners() {
     std::vector<std::string> result;
+    const auto context = mm8::liveInventoryContext();
     for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
         for (auto entry : pParty->pCharacters.rosterAt(roster).inventory.entries()) {
-            const auto raw = captureMM8WorldItem(*entry, mm8::liveInventoryContext());
+            const auto raw = captureMM8WorldItem(*entry, context);
             result.push_back(fmt::format("{}:{}:", roster, entry.index()) +
                 std::string(reinterpret_cast<const char *>(raw.bytes().data()), raw.bytes().size()));
         }
@@ -33,10 +34,12 @@ void preparePortraitMode(private_mm8_test::Files &files, std::string_view mode) 
         // Only this scope's synthetic temporary package is changed. Invalidate before its next enabled epoch.
         files.setEnabled(false);
         (void) optionalMM8Portrait(pParty->pCharacters.rosterAt(0));
+        const char *directory = std::getenv("ENROTH_MM8_MOD_DIR");
+        ASSERT_NE(directory, nullptr);
         for (size_t roster = 0; roster < 5; ++roster) {
             const auto &body = pParty->pCharacters.rosterAt(roster);
             const auto &binding = pParty->pCharacters.mm8BindingForRoster(roster);
-            const auto path = std::filesystem::path(std::getenv("ENROTH_MM8_MOD_DIR")) /
+            const auto path = std::filesystem::path(directory) /
                 mm8::mods::privatePortraitDirectory(binding.instanceId, body.uCurrentFace) / "normal.png";
             std::ofstream(path, std::ios::binary) << "invalid synthetic PNG";
         }

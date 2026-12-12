@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <unordered_map>
 #include <string>
@@ -53,6 +54,8 @@ std::unordered_map<std::string, Blob> captureMM8MapDeltas(Time visitTime);
 namespace mm8 {
 /** Native defeat parks the current map before time passes, except in the Arena. No durable slot is written. */
 void parkCurrentMapBeforeDeath();
+/** Refresh the source map's RAM delta after its transport leave callbacks, without rewriting the paid autosave. */
+void parkCurrentMapAfterTransportLeave(const Party &source, MapId sourceMap, uint64_t sourceGeneration);
 } // namespace mm8
 
 // Returns false when a save cannot be safely admitted without changing the live game state.

@@ -389,6 +389,14 @@ class GameConfig : public Config {
             "MM6 only. Show the two largest units of a buff's remaining time, as the GrayFace patch does. "
             "In vanilla, a buff with a day and some minutes left showed only the day."};
 
+        Bool FixMM8TransportLeaveEvent = {this, "fix_mm8_transport_leave_event", true,
+            "MM8 only. Run the source map's leave events after the paid cross-map transport autosave and before travel healing, "
+            "as the GrayFace patch does. Same-map travel does not leave the map. Disable to restore native omitted callbacks."};
+
+        Bool FixMM8BuffDurationText = {this, "fix_mm8_buff_duration_text", true,
+            "MM8 only. Show the two largest nonzero units of buff time, as the GrayFace patch does. "
+            "Disable to restore the native display, which omits minutes when days remain."};
+
         Bool FixMM8CompositeEnchantmentDamage = {this, "fix_mm8_composite_enchantment_damage", true,
             "MM8 only. Give Assassins' the Poison bonus and Barbarians' the Frost bonus damage, as the GrayFace patch does. "
             "Disable to restore native zero added damage; their Disarm and AC bonuses are unchanged."};

@@ -81,6 +81,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SpecialJump.cpp
         GameTests_MM8SpellsSF.cpp
         GameTests_MM8Resistance.cpp
+        GameTests_MM8GrayFaceOwners.cpp
+        GameTests_MM8EventOwnerProfile.cpp
+        GameTests_MM8DefeatLeaveProfile.cpp
         GameTests_MM8SessionResources.cpp
         GameTests_MM8SessionPersistence.cpp
         GameTests_MM8CustomRecruits.cpp

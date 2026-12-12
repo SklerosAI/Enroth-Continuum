@@ -1274,10 +1274,26 @@ callback compose atomically.
 
 Heart pickup retains the physical item and once-only quest/XP ownership across ordinary exits and Town Portal.
 The guard subset covers d07 reload1/leave6, d16 reload5/leave10, d17 reload5/leave8, d19 leave6 and d22 reload5.
-D19 reload1/recruit203 and d22 leave6/7/451 retain native behavior. The intertwined elapsed-month and recruit-policy
+The guard-only policy preserves D19 reload1/recruit203 and d22 leave6/7/451. The intertwined elapsed-month and recruit-policy
 changes remain outside this subset. Actual d07 aggression/reentry and fresh-file tests do not establish every map.
 The Dragon Hunting repair binds topic116 to the eligible relocated NPC. Its original message is informational,
 with no invented quest progress.
+
+Default-on `gameplay.fix_mm8_cauri_rescue` repairs selected original rescue and Dark Elf promotion records.
+The exact original and corrected program profiles have separate finite bindings. Required-provider preflight
+retains full signature checks. NPC house publication belongs to the sealed promotion transaction. Built-in
+Dragoon and enhanced Minotaur bindings select the admitted profile from the current global program.
+
+Default-on `gameplay.fix_mm8_dyson_recruitment` adds the native quest prerequisite to the selected d19 offer.
+Its later native completion, greeting and party-capacity flow remains independent. The original d19 guard repair
+and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
+trash-heap operand repair from one recognized original input. Neither accepts arbitrary modified scripts.
+
+MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
+cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
+MM7 is unchanged. This applies to the same info-box consumer in inventory and shop screens. Paid shop services
+retain their own admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
+MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.
 
 ## Source
 
@@ -1306,10 +1322,3 @@ with no invented quest progress.
 - [GrayFace MM8 Patch 2.5.7](https://github.com/GrayFace/Misc/releases/tag/MM8Patch-2.5.7)
 
 See also: [Architecture](mm8-architecture.md), [Implementation plan](mm8-implementation-plan.md), [MM8 assets](mm8-assets.md), [MM6 port](mm6-port-architecture.md)
-
-
-MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
-cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
-MM7 is unchanged. This applies to the same info-box consumer in inventory and shop screens. Paid shop services
-retain their own admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
-MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.

@@ -1,4 +1,5 @@
 #include <array>
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -8,6 +9,7 @@
 
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -315,7 +317,6 @@ GAME_TEST(MM8GrayFaceCombat, DeadBerserkMeleeTargetCannotRedirectDamageToRemoteP
         auto hp = charTapes.hp(0);
         auto states = actorTapes.aiState(attacker);
         auto targets = tapes.custom([attacker] { return ai_near_actors_targets_pid[attacker]; });
-        auto distances = tapes.custom([attacker] { return (pParty->pos - pActors[attacker].pos).length(); });
         test.startTaping();
         game.tick();
         const int manaBefore = hero.mana;
@@ -331,20 +332,59 @@ GAME_TEST(MM8GrayFaceCombat, DeadBerserkMeleeTargetCannotRedirectDamageToRemoteP
             game.tick();
         }
         ASSERT_TRUE(windingUpAgainstActor);
+        // Placement is a declared geometry fixture, before the target dies. Registered melee damage reaches
+        // RangedAttackDepth+32, while outdoor full AI reaches octagonal distance 5632 minus actor radius.
+        // Use their overlap: the remote party stays targetable (LONG hostility 10240) with live full AI and LoS,
+        // but outside the actual damage sphere. The original 1000-unit casting position is not a remote control.
+        // Close placement remains farther than the live 120-unit victim, preserving its selected windup.
+        const float offset = closeParty ? 300 : 5500;
+        const float damageRange = engine->config->gameplay.RangedAttackDepth.value() + 32;
+        Vec3f placement;
+        bool foundPlacement = false;
+        for (const Vec3f delta : {Vec3f(offset, 0, 0), Vec3f(-offset, 0, 0),
+                                 Vec3f(0, offset, 0), Vec3f(0, -offset, 0)}) {
+            Vec3f point = pActors[attacker].pos + delta;
+            bool water = false;
+            int face = -1;
+            point.z = ODM_GetFloorLevel(point, &water, &face) + 1;
+            if (water || !std::isfinite(point.z))
+                continue;
+            const Vec3f separation = point - pActors[attacker].pos;
+            if (separation.toInt().octagonalLength() - pActors[attacker].radius >= 5632 ||
+                separation.chebyshevLength() >= 10240)
+                continue;
+            const float hitDistance = (point + Vec3f(0, 0, pParty->height / 2) -
+                (pActors[attacker].pos + Vec3f(0, 0, pActors[attacker].height / 2))).length();
+            if (closeParty ? hitDistance >= damageRange : hitDistance <= damageRange)
+                continue;
+            if (!Check_LineOfSight(point + Vec3f(0, 0, pParty->eyeLevel),
+                pActors[attacker].pos + Vec3f(0, 0, pActors[attacker].height / 2)))
+                continue;
+            placement = point;
+            foundPlacement = true;
+            break;
+        }
+        ASSERT_TRUE(foundPlacement);
+        game.teleportTo(engine->_currentLoadedMapId, placement, pParty->_viewYaw * 90 / 512);
+        // Same-map teleport advances one normal frame. Prove it has not completed/replaced the original windup.
+        ASSERT_EQ(pActors[attacker].aiState, AttackingMelee);
+        ASSERT_EQ(ai_near_actors_targets_pid[attacker], Pid::actor(target));
+        ASSERT_TRUE(pActors[attacker].attributes & ACTOR_FULL_AI_STATE);
         const Duration actionTime = pActors[attacker].currentActionTime;
         ASSERT_LT(actionTime, pActors[attacker].currentActionLength);
+        ASSERT_TRUE(Check_LineOfSight(pParty->pos + Vec3f(0, 0, pParty->eyeLevel),
+            pActors[attacker].pos + Vec3f(0, 0, pActors[attacker].height / 2)));
+        // Only this tape starts at the new geometry; state/target/HP tapes retain the actual spell and first windup.
+        auto distances = tapes.custom([attacker] {
+            return (pParty->pos + Vec3f(0, 0, pParty->height / 2) -
+                (pActors[attacker].pos + Vec3f(0, 0, pActors[attacker].height / 2))).length();
+        });
         // Explicit target-death prerequisite at the observed original melee windup. This does not claim an earned
         // player kill: native Die handles the fixture death, then ordinary AI must finish/retarget/resolve its attack.
         const auto xp = hero.experience;
         pActors[target].hp = 0;
         Actor::Die(target);
         ASSERT_TRUE(pActors[target].IsNotAlive());
-        if (closeParty) {
-            const Vec3f point = pActors[attacker].pos + Vec3f(100, 0, 0);
-            game.teleportTo(engine->_currentLoadedMapId, point, pParty->_viewYaw);
-        }
-        ASSERT_TRUE(Check_LineOfSight(pParty->pos + Vec3f(0, 0, pParty->eyeLevel),
-            pActors[attacker].pos + Vec3f(0, 0, pActors[attacker].height / 2)));
         const auto manaAfterCast = hero.mana;
         const int hpBefore = hero.health;
         const auto source = mm8::worldCharacterSource(pParty->pCharacters, 0);

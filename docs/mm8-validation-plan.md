@@ -46,7 +46,7 @@ Absence of a located complete-domain proof also does not establish that its code
 | System or slice | Remaining prerequisite | Priority after authorization |
 |---|---|---|
 | SYS-49 deterministic trace replay | Title-tagged replay remains refused. Passive journals already work | Separate replay branch, not a logging or fresh-campaign prerequisite |
-| SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Generic class platform exists, requested packages do not | After class, spell, progression and saved-form contracts |
+| SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Minotaur creation foundation awaits Round 2 checks. Native adoption/promotion/equipment and Dragoon remain | After class, spell, progression and saved-form contracts |
 | SYS-53 Fortune's Turn | Bounded input, rendering, persistence and installed switches pass. Full source census and continuation remain | Owner priority. Artifact/storage follow their owners |
 | SYS-54 All Artifacts/Storage | MM8 package and its durable collected/storage owners are absent | Design the owner/schema boundary before Fortune combinations |
 | SYS-55 vendor-on-visit refresh | Native shops exist, requested optional MM8 behavior does not | After stock, deadlines and loot contracts |

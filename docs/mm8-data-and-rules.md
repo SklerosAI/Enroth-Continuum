@@ -347,11 +347,33 @@ read the base maps. They convert MM8 sectors and lights to their MM7 form so the
 keep the light groups and the tile table choice beside them. The runtime `BLVLight` carries the group.
 `IndoorDelta_MM8` and `OutdoorDelta_MM8` read the deltas the same way. An MM8 actor converts to its MM7 form: a
 resistance of 65000 becomes the 200 that means immune, and a value MM7 can't hold is refused. The eight extra buff
-slots are refused while active, since their effects aren't known, and every shipped actor has them empty. Map notes
-are read but have no runtime owner yet, so a save or a map change drops them. `Indoor.cpp` and `Outdoor.cpp` pick the
-MM8 readers when the title is MM8. MM7 saves carry map
-deltas in the same format as the shipped `.dlv` and `.ddm` files, so MM8 saves likely do too. That stays
-provisional until a native MM8 save is inspected.
+slots in the initial survey were not admitted while active. Later title-owned actor state retains supported native
+resistance/buff fields and explicitly refuses unsupported state. Current admission follows source and tests rather
+than that original reader limitation.
+
+Indoor/outdoor runtime owners already retain the complete raw map-note bank and independent trailing count.
+Current/parked map snapshots and ordinary MM8 session files preserve those bytes. Notes are not dropped merely
+because the map changes or the game saves. The typed editor below adds mutation and presentation to that existing
+owner. `Indoor.cpp` and `Outdoor.cpp` choose MM8 readers by title, and the title-owned session codec composes their
+native deltas. Genuine original-save import and continuation remain separate compatibility acceptance.
+
+### Native map-note editing
+
+The note bank has one hundred 306-byte records and a separately maintained count. Never normalize the count from
+active entries while reading. Native user insertion chooses the first inactive slot and preserves its padding and
+ID. Edit writes text through its NUL while retaining the untouched tail. Delete clears the record except padding,
+sets both coordinates to 32767 and decrements the independent count. Native authored IDs and user IDs select their
+respective map pins. The original editor limits new text to 297 bytes, leaving a NUL in the 298-byte field.
+
+The typed [map-note owner](../src/Engine/MM8/MM8MapNotes.cpp) operates over the existing raw bytes. The
+[map book](../src/GUI/UI/Books/MapBook.cpp) displays and picks native pins, with later overlapping slots winning.
+Save, Delete and Cancel are distinct. Draft publication checks the original map and raw owner before mutation.
+MM8 indoor scales 384 and 768 use the original effective values 350 and 680. Other titles retain their own scale.
+The current editor uses the existing native ASCII input mode. Untouched raw note bytes retain their original data.
+
+Independent owned-executable methods establish these rules. The new literal units and input/current/parked-file
+controls are authored for Round 2 acceptance. They do not establish natural dungeon access, every presentation
+scale or original-save compatibility. See [status](mm8-status.md) for executed results.
 
 ## Events and strings
 
@@ -876,7 +898,7 @@ Full campaign and long-lived save acceptance remain separate gates.
 ## Open data questions
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
-- The effects of the eight MM8-only actor buff slots, and a runtime owner for map notes.
+- Remaining unsupported MM8 actor buff meanings and complete map-note presentation/import acceptance.
 - Complete imported-native campaign continuation. Source native record/profile projection is implemented; see [MM8 status](mm8-status.md).
 - Outdoor terrain bank selection and native tile projection still need in-session and rendered acceptance.
 - Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.

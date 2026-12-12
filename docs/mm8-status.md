@@ -243,8 +243,8 @@ HUD portraits have source and fresh-process evidence. Creation/Inn/native invent
 Native body/arm and creation audits retain the explicit unavailable state for the two empty face-table entries.
 Full per-item fitting, all provider combinations, existing-character model changes and platform scales remain open.
 
-The enhanced Minotaur package and Dragoon remain unimplemented. Generic class/promotion providers are not those
-packages. Follow the [mod specification](mm8-mods-and-custom-characters.md), including chosen Light/Dark progression,
+The enhanced Minotaur creation foundation is authored for Round 2. Native recruit adoption, exact authored
+promotions and complete equipment acceptance remain open. Dragoon remains unimplemented. Follow the [mod specification](mm8-mods-and-custom-characters.md), including chosen Light/Dark progression,
 Cleric SP growth, equipment rules and safe existing/recruited-character continuation.
 
 ## Relocated Knight promotion packs

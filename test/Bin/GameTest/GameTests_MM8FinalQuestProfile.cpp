@@ -22,6 +22,9 @@ void expectPacket(const MM8StagedSession &saved, bool dyson) {
     EXPECT_TRUE(party.pCharacters.rosterAt(49).knowsSpell(SPELL_FIRE_FIRE_BOLT));
     EXPECT_EQ(party.pCharacters.rosterAt(49).getSkillValue(SKILL_FIRE), CombinedSkillValue(1, MASTERY_NOVICE));
     EXPECT_EQ(mm8::characterClassIdentity(party.pCharacters.rosterAt(0)), (mm8::ClassFormIdentity{11, std::nullopt}));
+    EXPECT_EQ(mm8::characterClassIdentity(party.pCharacters.rosterAt(7)), mm8::dragoonClass(false));
+    EXPECT_EQ(mm8::characterClassIdentity(party.pCharacters.rosterAt(11)),
+              mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false));
 }
 void assertBuiltinSourcesUnchanged(const MM8StagedSession &saved) {
     for (size_t roster : {size_t(7), size_t(11)})
@@ -38,6 +41,8 @@ GAME_TEST(MM8FinalQuestProfile, DISABLED_WriteProfile) {
     for (int slot = 0; slot < 5; ++slot)
         ASSERT_NO_FATAL_FAILURE(fq::aim(game, fq::order[slot], slot));
     ASSERT_NO_FATAL_FAILURE(fq::builtinHonorarySubjects());
+    ASSERT_TRUE(pParty->pCharacters.rosterAt(7).mm8ClassForm);
+    ASSERT_TRUE(pParty->pCharacters.rosterAt(11).mm8ClassForm);
     ASSERT_NO_FATAL_FAILURE(fq::rescue(game, false));
     ASSERT_NO_FATAL_FAILURE(fq::initialReward(game, false));
     ASSERT_NO_FATAL_FAILURE(fq::repeatCauri(game));

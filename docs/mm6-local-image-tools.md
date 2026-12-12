@@ -205,6 +205,22 @@ there are stored apart from the MM6 production review state. Open `review-projec
 for each game. The installed size after encoding is expected near 680 MB for MM6, extrapolated from the 476 MB that
 4,105 encoded production frames take.
 
+### Contact-sheet review and re-render
+
+Before owner review, Claude subagents compare every MM6 frame with its original on contact sheets of 16 side-by-side
+pairs and write FAIL and WARN verdicts to `full-review/findings-NN.jsonl`. Each FAIL carries a `fix` sentence that
+says what the original shows. The pilot sample is in `pilot-review/`. On 2026-12-11 this pass reviewed all 5,540
+finished non-effect MM6 frames for about 2 percent of the weekly allowance. It failed 844 and warned on 687.
+The most common faults were rear and side views of creatures turned to face the camera, lost eyes, glows and weapon
+heads, death frames redrawn as whole creatures, and wrong dirt colours on terrain transition tiles.
+
+Rear and side creature views now get a camera-angle sentence in their prompt, and rear views drop the front-facing
+family description that caused the turn. `mm6-sprite-batch.py rerender --game mm6 --rerender` archives every
+frame that needs another render in `rerender/queue.jsonl`, with its reasons and its own prompt. These are the FAIL
+verdicts plus frames with no finished render. The command also writes `rerender-bundle/` with one CRC task per
+frame. `crc-sync.sh up|submit mm6 rerender` uploads and submits it as `refedit-mm6-rr`.
+`crc/crc-collect-rerender.sh mm6`, detached, imports the results over the earlier renders and refreshes the board.
+
 MFLUX is a command-line tool on the SSD, so Claude Code, Codex and a person in a terminal can all run the runner or
 the command above with shell access. Neither agent needs an account or connector for it. The MCP adapter in the tool
 root is scoped to the finished nine-sample text comparison and does not expose the edit mode. Whoever renders must
@@ -217,7 +233,7 @@ this comparison: let a runnable render finish. Do not restore the earlier 25/40 
 RAM/VRAM limits. The adapter observes memory without cancelling a render for pressure. It uses an exclusive
 `gpu-render.lock` and renders serially. It does not terminate unrelated applications or alter macOS memory settings.
 
-The shared 128 GB SSD budget and at least 10 GB free disk remain. Use `tools/dev-on-ssd.py` from the repository for
+At least 10 GB of free disk on the SSD remains required. Use `tools/dev-on-ssd.py` from the repository for
 setup and controller commands. Stop if the expected SSD is absent rather than writing an internal fallback.
 This owner exception is specific to the local image comparison, not a change to unrelated capture or gameplay guards.
 

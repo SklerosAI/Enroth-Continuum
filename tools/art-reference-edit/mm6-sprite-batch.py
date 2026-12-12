@@ -100,11 +100,33 @@ def is_effect(asset):
     return asset['kind'] == 'sprite' and asset['family'].startswith(EFFECT_PREFIXES)
 
 
-def prompt_for(asset):
+VIEW_PROMPTS = {  # Without these the model turns rear and side views of creatures to face the camera.
+    1: 'Camera angle: front three-quarter view, turned about 45 degrees away from the camera. Keep this exact turn.',
+    2: 'Camera angle: side profile, facing sideways across the image and not toward the camera. Keep this exact '
+       'profile.',
+    3: 'Camera angle: rear three-quarter view, facing away from the camera at about 45 degrees. The face and chest '
+       'are hidden. Do not turn the figure toward the camera.',
+    4: 'Camera angle: seen from directly behind, facing away from the camera. Show only the back of the head, hair, '
+       'hood or cloak and the back of the body. No face, no chest and no front details are visible. Do not turn the '
+       'figure toward the camera.',
+}
+
+
+def creature_view(asset):
+    context = asset.get('native_context') or {}
+    if any(c.get('monster_contexts') for c in context.get('contexts', [])):
+        return context.get('logical_view')
+    return None
+
+
+def prompt_for(asset, correction=None):
     head, tail = ((TEXTURE_HEAD, TEXTURE_TAIL) if asset['kind'] == 'texture' else
                   (EFFECT_HEAD, EFFECT_TAIL) if is_effect(asset) else (SHELL_HEAD, SHELL_TAIL))
-    parts = [head, sentences(asset.get('semantic_description'), DESCRIPTION_LIMIT),
-             sentences(asset.get('pose_description'), 400), tail]
+    view = creature_view(asset)
+    description = None if view in (3, 4) else asset.get('semantic_description')  # Descriptions list front details.
+    parts = [head, VIEW_PROMPTS.get(view), sentences(description, DESCRIPTION_LIMIT),
+             sentences(asset.get('pose_description'), 400),
+             f'An earlier attempt went wrong, so take particular care: {correction}' if correction else None, tail]
     return ' '.join(p for p in parts if p)
 
 
@@ -349,7 +371,8 @@ def run(args):
         print(json.dumps({k: rec[k] for k in ['id', 'name', 'status', 'elapsed_seconds']}), flush=True)
 
 
-BUNDLE = OUT / 'crc-bundle'
+RERENDER = '--rerender' in sys.argv
+BUNDLE = OUT / ('rerender-bundle' if RERENDER else 'crc-bundle')
 
 
 def log_progress(rec):
@@ -414,7 +437,9 @@ def import_renders(args):
     count = 0
     for raw in sorted((BUNDLE / 'raw').glob('*.png')):
         sid = raw.stem
-        if sid not in manifest or (done(sid) and not args.force) or not (BUNDLE / 'raw' / f'{sid}.json').exists():
+        if RERENDER and receipt_prompt(sid) == manifest.get(sid, {}).get('prompt'):
+            continue
+        if sid not in manifest or (done(sid) and not args.force and not RERENDER) or not (BUNDLE / 'raw' / f'{sid}.json').exists():
             continue  # A PNG without its JSON is still being written on CRC.
         asset, p = assets[sid], paths(sid)
         g = geometry(asset)
@@ -435,6 +460,47 @@ def import_renders(args):
         log_progress(rec)
         count += 1
     print(json.dumps({'imported': count, 'missing': len([i for i in manifest if not done(i)])}))
+
+
+def receipt_prompt(sid):
+    r = paths(sid)['receipt']
+    return json.loads(r.read_text()).get('prompt') if r.exists() else None
+
+
+def rerender(args):
+    """Archives every frame that needs another render, with its reasons and its own corrected prompt, as a CRC bundle
+    of one task per frame. Sources are frames with no finished render and FAIL verdicts in the review findings."""
+    require_ssd()
+    assets = {a['id']: a for a in load_queue('all')}
+    reasons = collections.defaultdict(list)
+    for sid, asset in assets.items():
+        if not is_effect(asset) and not done(sid):
+            reasons[sid].append({'reason': 'no finished render'})
+    for findings in sorted(OUT.glob('*review*/findings*.jsonl')):
+        for line in findings.read_text().splitlines():
+            f = json.loads(line)
+            if f.get('verdict') == 'FAIL' and f['id'] in assets:
+                reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
+                                         'source': findings.parent.name})
+    archive = OUT / 'rerender'
+    archive.mkdir(exist_ok=True)
+    (BUNDLE / 'inputs').mkdir(parents=True, exist_ok=True)
+    entries, lines = [], []
+    for sid in sorted(reasons):
+        asset = assets[sid]
+        correction = ' '.join(r['fix'] or f"Avoid this fault: {r['note']}." for r in reasons[sid] if 'note' in r) or None
+        prompt = prompt_for(asset, correction)
+        g = geometry(asset)
+        prepare(asset, g, {'inputs': BUNDLE / 'inputs' / f'{sid}.png'})
+        entries.append({'id': sid, 'name': asset['name'], 'family': asset['family'], 'view': creature_view(asset),
+                        'reasons': reasons[sid], 'prompt': prompt})
+        lines.append({'id': sid, 'shard': 0, 'width': g['canvas'][0], 'height': g['canvas'][1], 'prompt': prompt})
+    (archive / 'queue.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in entries))
+    lines.sort(key=lambda m: -m['width'] * m['height'])
+    (BUNDLE / 'manifest.jsonl').write_text(''.join(json.dumps(m) + '\n' for m in lines))
+    (BUNDLE / 'boards.json').write_text(json.dumps([{'board': f"frame:{m['id']}", 'ids': [m['id']]} for m in lines]))
+    print(json.dumps({'rerenders': len(lines), 'archive': str(archive / 'queue.jsonl'), 'bundle': str(BUNDLE),
+                      'by_reason': collections.Counter(r['reason'] for rs in reasons.values() for r in rs)}))
 
 
 REVIEW = OUT / 'review-project'
@@ -531,7 +597,7 @@ def sheet(args):
 if __name__ == '__main__':
     require_ssd()
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review'])
+    parser.add_argument('action', choices=['plan', 'run', 'refinish', 'sheet', 'export', 'import', 'review', 'rerender'])
     parser.add_argument('--shards', type=int, default=128)
     parser.add_argument('--game', choices=['mm6', 'mm7', 'mm8'], default='mm6')
     parser.add_argument('--force', action='store_true')
@@ -540,7 +606,8 @@ if __name__ == '__main__':
     parser.add_argument('--limit', type=int)
     parser.add_argument('--ids')
     parser.add_argument('--family')
+    parser.add_argument('--rerender', action='store_true')
     args = parser.parse_args()
     for sub in ['inputs', 'raw', 'final', 'receipts', 'sheets']:
         (OUT / sub).mkdir(parents=True, exist_ok=True)
-    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review}[args.action](args)
+    {'plan': plan, 'run': run, 'refinish': refinish, 'sheet': sheet, 'export': export, 'import': import_renders, 'review': review, 'rerender': rerender}[args.action](args)

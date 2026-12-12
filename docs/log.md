@@ -856,3 +856,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   native masks, halo removal, colour matching and seamless texture wrapping. Effects keep a plain upscale.
 - 2026-12-11: Moved the trilogy reference-edit render to 16-core CPU job arrays on the Notre Dame CRC cluster, with
   token-free MM7 and MM8 inventories decoded from the game archives and one review board per game.
+- 2026-12-11: Reviewed every finished MM6 reference-edit frame against its original with Claude subagents, then
+  submitted the 900 failed or missing frames to CRC as single-frame tasks with view-aware, per-frame prompts.

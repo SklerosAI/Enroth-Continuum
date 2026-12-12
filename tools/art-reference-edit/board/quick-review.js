@@ -42,6 +42,7 @@
   const decisionText = group => {
     const units = unitsFor(group);
     if (!units.length) return 'No saved decision';
+    if (units.some(u => u.stale)) return 'Changed since your decision';
     if (units.some(u => u.decision === 'rejected')) return 'Redo requested';
     if (units.every(u => u.decision === 'approved' && !u.stale)) return 'Approved';
     return 'Pending';
@@ -284,13 +285,27 @@
   async function theatre(startGroupId) {
     mode = 'theatre';
     const view = shell('Animation theatre');
-    const creatures = groups.filter(g => (g.section === 'enemies' || g.section === 'npcs') && g.frames.length > 1);
+    const everyCreature = groups.filter(g => (g.section === 'enemies' || g.section === 'npcs') && g.frames.length > 1);
+    // An approval still hides a creature after its frames changed, because the board's own gate asks for a current
+    // approval before release anyway.
+    const approved = g => unitsFor(g).length > 0 &&
+      unitsFor(g).every(u => u.decision === 'approved' || (u.stale && u.previous === 'approved'));
     const picker = el('select', 'qr-picker');
-    creatures.forEach((g, i) => {
-      const o = el('option', '', `${g.title} (${g.frames.length} frames)`);
-      o.value = i;
-      picker.append(o);
-    });
+    const hideApproved = el('input');
+    hideApproved.type = 'checkbox';
+    hideApproved.checked = true;
+    let creatures = everyCreature;
+    function refresh() {
+      const current = creatures[at];
+      creatures = hideApproved.checked ? everyCreature.filter(g => !approved(g)) : everyCreature;
+      picker.replaceChildren(...creatures.map((g, i) => {
+        const o = el('option', '', `${g.title} (${g.frames.length} frames)`);
+        o.value = i;
+        return o;
+      }));
+      const kept = creatures.indexOf(current);
+      at = kept >= 0 ? kept : Math.min(at, Math.max(0, creatures.length - 1));
+    }
     const layout = el('select', 'qr-layout');
     for (const [value, label] of [['pair', 'Original beside generated'], ['generated', 'Generated only'],
                                   ['original', 'Original only']]) {
@@ -304,6 +319,9 @@
     layoutLabel.append(layout);
     view.bar.insertBefore(layoutLabel, view.bar.children[1]);
     view.bar.insertBefore(pickLabel, view.bar.children[1]);
+    const hideLabel = el('label', 'qr-field');
+    hideLabel.append(hideApproved, 'Hide approved');
+    view.bar.insertBefore(hideLabel, view.bar.children[1]);
     const nav = el('div', 'qr-actions');
     const mk = (label, cls, handler) => {
       const b = el('button', cls, label);
@@ -327,6 +345,12 @@
 
     function show() {
       const group = creatures[at];
+      if (!group) {
+        grid.replaceChildren(el('p', 'qr-empty', 'Every creature here is approved. Untick Hide approved to watch them again.'));
+        decision.textContent = '';
+        redo.disabled = approve.disabled = true;
+        return;
+      }
       picker.value = at;
       decision.textContent = config ? decisionText(group) : 'Read-only';
       redo.disabled = approve.disabled = !config || !reviewable(group);
@@ -359,7 +383,7 @@
       }
     }
     function move(delta) {
-      at = (at + delta + creatures.length) % creatures.length;
+      if (creatures.length) at = (at + delta + creatures.length) % creatures.length;
       show();
     }
     async function act(action, text) {
@@ -368,7 +392,10 @@
       try {
         await decide(group, action, text);
         setStatus(view, action === 'approve' ? `Approved ${group.title}.` : `Redo queued for ${group.title}: ${text}`);
-        move(1);
+        const before = creatures.length;
+        refresh();
+        if (creatures.length < before) show();  // The approved creature left the list and the next one took its place.
+        else move(1);
       } catch (error) {
         setStatus(view, `${group.title}: ${error.message} Nothing was saved.`, true);
         await loadState().catch(() => {});
@@ -376,6 +403,7 @@
       }
     }
     picker.addEventListener('change', () => { at = Number(picker.value); show(); });
+    hideApproved.addEventListener('change', () => { refresh(); show(); });
     layout.addEventListener('change', () => { grid.className = `qr-grid qr-show-${layout.value}`; });
     view.fps.addEventListener('change', () => startTimer(draw));
     overlay.onkeydown = event => {
@@ -388,6 +416,8 @@
     };
     if (!config) setStatus(view, 'Read-only: double-click Open Review Board.command to save decisions.', true);
     try { await loadState(); } catch (error) { setStatus(view, `Review service offline: ${error.message}`, true); }
+    refresh();
+    if (startGroupId) at = Math.max(0, creatures.findIndex(g => g.id === startGroupId));
     show();
     overlay.tabIndex = -1;
     overlay.focus();

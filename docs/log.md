@@ -872,3 +872,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   review.
 - 2026-12-12: After the owner rejected MM6 dead sprites, a strict review of every MM6 dying and dead frame replaced
   the whole death sequences of 41 of 59 monsters with plain upscales of the originals.
+- 2026-12-12: The 67 MM6 frames still failing after three redraws became plain upscales, and Animation theatre hides
+  creatures the owner already approved.

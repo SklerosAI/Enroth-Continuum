@@ -212,7 +212,10 @@ Each rebuilt board also carries two full-screen modes from `board/` in the tool 
 pending subject at a time, playing every frame of a creature. A or the Approve button approves it. R opens a note
 field, where Enter saves a written reason and 1 to 5 pick a common one. Either decision saves and moves to the next
 pending subject. **Animation theatre** plays every clip of one creature together, original beside render, with the
-same Approve and Redo. Redo requests reach the next re-render round with the owner's note as the correction.
+same Approve and Redo. Its Hide approved switch, on by default, leaves out creatures the owner approved, including
+ones whose frames changed afterwards, and a creature whose frames changed since a rejection shows as changed since the
+decision. Redo requests reach the next re-render round with the owner's note as the correction. One decision covers
+both the main frame and the animation set of a creature, so once either changes the whole request waits for the owner.
 
 Most monster frames serve two or three tiers through different palettes in all three games, and each frame was
 rendered once in its first tier's palette. Owner decision of 2026-12-12: after the owner reviews the single renders,

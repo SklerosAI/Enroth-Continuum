@@ -38,3 +38,4 @@ body.qr-open{overflow:hidden}
 .qr-show-generated .qr-original,.qr-show-original .qr-generated{display:none}
 .qr-cell-stage{aspect-ratio:1;border-radius:6px;overflow:hidden}
 .qr-cell-stage img{max-width:96%;max-height:96%;object-fit:contain}
+.qr-empty{color:var(--muted);font-size:15px;padding:40px;text-align:center}

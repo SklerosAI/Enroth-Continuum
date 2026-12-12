@@ -547,9 +547,12 @@ def rerender(args):
             reasons[f['id']].append({'reason': 'review FAIL', 'note': f['note'], 'fix': f.get('fix'),
                                      'source': f['source'], 'upscale': f.get('upscale', False)})
     state = REVIEW / 'reviews/review-state.json'
-    for request in (json.loads(state.read_text())['rerenders'].values() if state.exists() else []):
-        unchanged = all(paths(sid)['final'].exists() and file_sha(paths(sid)['final']) == sha
-                        for sid, sha in request['source_hashes'].items())  # A changed set needs the owner's look again.
+    requests = list(json.loads(state.read_text())['rerenders'].values()) if state.exists() else []
+    changed = {(r['group_id'], r['requested_utc']) for r in requests  # One decision covers every unit of a creature.
+               if any(not paths(sid)['final'].exists() or file_sha(paths(sid)['final']) != sha
+                      for sid, sha in r['source_hashes'].items())}
+    for request in requests:
+        unchanged = (request['group_id'], request['requested_utc']) not in changed  # A changed set needs a new look.
         for sid in request['asset_ids'] if request['status'] == 'queued' and unchanged else []:
             if sid in assets:
                 reasons[sid].append({'reason': 'owner redo', 'note': request['note'],
@@ -632,6 +635,8 @@ def review(args):
     patch(board / 'index.html', '<script src="review.js" defer></script>',
           '<script src="review.js" defer></script>\n  <link rel="stylesheet" href="quick-review.css">'
           '\n  <script src="quick-review.js" defer></script>')
+    patch(board / 'review_units.py', 'effective[uid]=dict(u,decision=value,stale=stale,',
+          "effective[uid]=dict(u,decision=value,stale=stale,previous=old['decision']if old else None,")  # Lets the theatre hide approvals of since-upscaled sets.
     patch(board / 'review_server.py', "'review-config.js']}", "'review-config.js'," + ','.join(f"'{n}'" for n in BOARD_EXTRAS) + ']}')
     patch(board / 'review_server.py', "server=http.server.ThreadingHTTPServer(('127.0.0.1',args.port),Handler)",
           "server=type('Server',(http.server.ThreadingHTTPServer,),{'request_queue_size':128})(('127.0.0.1',args.port),Handler)")

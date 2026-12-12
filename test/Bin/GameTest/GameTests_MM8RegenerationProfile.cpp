@@ -58,7 +58,7 @@ GAME_TEST(MM8RegenerationProfile, DISABLED_WriteProfile) {
 
 GAME_TEST(MM8RegenerationProfile, DISABLED_ContinueProfile) {
     ASSERT_NO_FATAL_FAILURE(load(game));
-    const std::string primary = ufs->read("saves/save000.mm8").str();
+    const std::string primary(ufs->read("saves/save000.mm8").str());
     EXPECT_EQ(pParty->pCharacters[0].health, 20);
     EXPECT_EQ(pParty->pCharacters[0].mana, 1);
     ASSERT_NO_FATAL_FAILURE(passive_test::nextPeriodicTick(game));
@@ -74,8 +74,8 @@ GAME_TEST(MM8RegenerationProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_NO_FATAL_FAILURE(load(game));
     EXPECT_EQ(pParty->pCharacters[0].health, 22);
     EXPECT_EQ(pParty->pCharacters[0].mana, 2);
-    const std::string primary = ufs->read("saves/save000.mm8").str();
-    const std::string backup = ufs->read("saves/save000.mm8.bak").str();
+    const std::string primary(ufs->read("saves/save000.mm8").str());
+    const std::string backup(ufs->read("saves/save000.mm8.bak").str());
     ASSERT_NO_FATAL_FAILURE(passive_test::nextPeriodicTick(game));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary);
     EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup);

@@ -826,7 +826,7 @@ Bless remains personal with zero overlay/caster/flags. Bless, Heroism, Stoneskin
 five as power; Shield stores zero. Weakness on any occupied member suppresses the entire Haste application while
 the other four effects still apply. The existing expiry replacement rules remain in force on reapplication.
 The owned native contract is `MM8-Rel.exe` `0x42C664..0x42C83E`, with the separate buff writer at `0x4571F2`.
-The source correction and actual-book/fresh-process controls are authored; central execution remains pending.
+Actual-book and fresh-process controls pass for noncontiguous retained casters, Weakness and paid weaker reapplication.
 
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits

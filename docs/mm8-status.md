@@ -71,8 +71,17 @@ loop rather than uninitialized gameplay HUD textures.
 
 Declared progression, quest-item/quest-bit, encounter and generic recruit fixtures do not establish natural campaign
 acquisition. DRAGOON-03 retains the unassigned story-candidate/availability policy. Generic manifest-driven Inn
-availability and ordinary starting-class input are accepted. The next minimum check boundary is outcome30.
-Full regression remains deferred until outcome100.
+availability and ordinary starting-class input are accepted. The third batch is accepted at `89b9fb53d`, bringing the new-task count to **30 of 100**. It covers native Hour of
+Power metadata, learned Water beacon capacity independent of held-source strength, same-map portal autosave
+conservation, optional retained portraits and atomic armor overrides, independent Atlas controls, native held
+Town Portal costs and default-on Water damage for drowning. All 28 focused checks and 15 fresh-process phases pass;
+launcher checks, scoped style and the reviewed five-position hidden frame pass. The portrait frame uses synthetic
+solid-color fixtures, not delivered character artwork.
+
+The native held-portal lifecycle is accepted; the separate GrayFace cancellation/recovery policy remains for a
+later batch. Complete buff/travel families, natural acquisition, optional-mod session-panel status and installed
+acceptance stay separate. The next minimum check boundary is outcome 40. Full regression remains deferred until
+outcome 100.
 
 ## Local 0.2 release wrap
 

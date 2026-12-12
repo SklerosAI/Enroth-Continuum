@@ -165,7 +165,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M14 | Acid Burst did Physical damage | engine | open | `spells.txt` school `none` falls to Physical, `Spells.cpp:541` |
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | unchecked | |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
-| M17 | Walking on water dealt Fire damage | engine | authored | `fix_mm8_water_damage`, five-member native-water control pending |
+| M17 | Walking on water dealt Fire damage | engine | verified | `fix_mm8_water_damage` defaults on; five occupied native-water/resistance controls pass with explicit native Fire comparison and Levitate protection. |
 | M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | unchecked | |
 | M19 | A monster's spell at another monster used the wrong spell for damage | engine | unchecked | |
 | M20 | Berserk melee monsters hit the party from afar after their target died | engine | unchecked | |

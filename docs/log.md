@@ -546,7 +546,11 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   checks at each round boundary and full regression only after the hundredth outcome. Carryover is counted separately.
 - 2026-12-12: Accepted outcomes1–10 of the new MM8 hundred-outcome task: native artifact ledgers and durable stash,
   with guarded focused controls, disabled-save/re-enable continuation and reviewed hidden UI. Full regression stays
-  deferred to outcome100. Earlier carryover receives no new-task credit.
+  deferred to outcome 100. Earlier carryover receives no new-task credit.
 - 2026-12-12: Accepted outcomes11–20: two-tier MM8 Dragoon source and fresh-file contracts plus complete bounty
   quote/session fencing. Focused checks and reviewed hidden class UI pass. Story-candidate policy and installed
-  acceptance remain open, with full regression deferred to outcome100.
+  acceptance remain open, with full regression deferred to outcome 100.
+- 2026-12-12: Accepted outcomes21–30: native composite/travel-scroll contracts, optional retained portraits and armor,
+  and default-on drowning resistance. All 28 focused checks and 15 fresh-process phases pass with reviewed hidden
+  portraits and launcher checks. Broader travel/buff families, effective session-panel status and installed acceptance
+  remain open; full regression stays deferred to outcome 100.

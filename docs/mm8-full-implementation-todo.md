@@ -1146,10 +1146,10 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 - [ ] **MOD-02** Cover standard/special banks, every relevant school inventory and all physical groups.
 - [ ] **MOD-03** Prevent repeated tab changes from refreshing again and preserve closed/banned/eligibility refusals.
 - [ ] **MOD-04** Restore ordinary deadline behavior when refresh is disabled.
-- [ ] **MOD-05** Provide validated custom portrait/mood assets with safe native fallback.
-- [ ] **MOD-06** Bind custom presentation to retained identity across every active position, inactivity, reorder and
+- [x] **MOD-05** Provide validated custom portrait/mood assets with safe native fallback.
+- [x] **MOD-06** Bind custom presentation to retained identity across every active position, inactivity, reorder and
   reload.
-- [ ] **MOD-07** Provide validated armor AC overrides using MM8 item identities without modifying original archives.
+- [x] **MOD-07** Provide validated armor AC overrides using MM8 item identities without modifying original archives.
 - [ ] **MOD-08** Keep native templates intact on invalid override input and report useful effective status.
 - [ ] **MOD-09** Make every requested feature independently selectable with explicit dependencies.
 - [ ] **MOD-10** Verify each mod alone and every combination sharing state or eligibility.
@@ -1348,7 +1348,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-M14** Close [M14](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M15** Close [M15](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M16** Close [M16](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M17** Close [M17](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M17** Close [M17](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M18** Close [M18](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M19** Close [M19](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M20** Close [M20](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.

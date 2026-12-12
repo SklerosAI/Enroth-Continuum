@@ -727,9 +727,26 @@ fresh re-enabled continuation. No installed delivery is claimed.
 Vendor refresh covers each MM8 shop/guild service and its relevant school inventories, once per visit. Tab switching
 does not refresh again. Closed/banned houses remain refused. Normal deadlines apply again when the option is off.
 
-Portrait and armor loaders reuse validation and fallback mechanisms with MM8 metadata. Four MM7 portrait slots,
-MM7 mood assumptions, raw MM7 item IDs and default MM7 launch flags are not valid MM8 contracts.
-Missing art falls back safely. Invalid override data leaves native templates intact and produces a useful status.
+Optional MM8 HUD portraits and armor overrides have independent Atlas controls and use `ENROTH_MM8_MOD_DIR`.
+Their flags are `ENROTH_MM8_PRIVATE_PORTRAITS` and `ENROTH_MM8_ARMOR_OVERRIDES`; only literal `1` enables each.
+The launcher clears foreign-title flags. These features add no required save capability; ordinary native profiles
+load with optional art absent or disabled.
+
+Portrait files use `portraits/<hex(namespace)>/<hex(key)>/face-<nativeFace>/<mood>.png`, keyed by retained instance
+and current native face. Normal art is required before mood art can activate. PNGs are bounded to 4 MiB and 32–512
+pixels per dimension, then sampled onto the native 59×79 HUD canvas. The cache is bounded to 64 identity/face pairs
+and 64 MiB of decoded source images, with resource and session generations. It uploads textures only when rendered.
+Native fallback handles absent or invalid art; missing death/eradication art preserves native condition presentation.
+Required registered appearances take precedence even when cosmetics are disabled and still refuse missing providers.
+All five occupied positions, inactive owners, reorder and fresh reload have bounded acceptance using synthetic art.
+This supplies no new illustrated pack, voice or paperdoll.
+
+Startup-only `armor.tsv` accepts at most 32 rows of native item ID, base AC and AC bonus separated by tabs. Each
+value is 0–100, IDs are 1–802 and must name body armor. Every row validates before any override publishes; invalid
+input leaves native templates intact. Original archives are unchanged. Status APIs expose disabled, missing,
+loaded or ignored with counts, and startup logs summarize loading. Wiring those effective results into the MM8
+session panel remains open. Valid, disabled and invalid startup processes all pass actual native armor equip/AC
+controls. Four MM7 portrait slots, raw MM7 item IDs and MM7 launch flags are not MM8 contracts.
 
 ## Shared implementation and save compatibility
 

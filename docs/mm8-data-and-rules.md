@@ -129,7 +129,7 @@ decoder reads there, and the icon positions are separate X and Y tables at `0x50
 size tables. Lloyd's Beacon keeps the queued source rank for its seven-days-per-rank duration. The native book
 reads retained learned Water mastery independently for capacity: none/Novice1, Expert3 and Master/Grandmaster5
 (`0x42A0B6`, `0x4D4296`). A scroll's source rank/mastery does not grant extra learned slots. The source controls
-declare their skill, scroll and placement fixtures; central runtime acceptance remains separate.
+declare their skill, scroll and placement fixtures. Focused actual-input and fresh-process controls pass.
 
 MM8 Town Portal moves within the current map without a departure autosave (`0x431C0E..0x431C59`). Cross-map
 Town Portal retains the native save call before leaving the map (`0x45E3D2`). A held Town Portal scroll is
@@ -138,8 +138,8 @@ spend no SP and set no recovery. Successful opening sets source-mastery recovery
 then closes the book. Closing does not refund the scroll or attempt the destination charge. Picking an unlocked
 town attempts 20 SP after the departure save and after publishing the hop, including for scrolls (`0x431CE7`).
 If fewer than 20 SP remain, the native payment helper leaves SP unchanged and the hop still commits (`0x42637D`).
-The source and ordinary-file controls declare scroll, RNG and fountain-permission fixtures; runtime acceptance
-remains separate. This held-source correction leaves learned-cast and MM7 payment paths unchanged.
+The passing actual-input and ordinary-file controls declare scroll, RNG and fountain-permission fixtures.
+Refused-caster controls retain a supplied conscious companion to isolate refusal from actual party defeat. This held-source correction leaves learned-cast and MM7 payment paths unchanged.
 
 The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.

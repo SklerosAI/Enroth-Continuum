@@ -96,8 +96,10 @@ GUIWindow_LloydsBook::GUIWindow_LloydsBook(Pid casterPid, SpellCastFlags castFla
         _spellLevel = 10;
     } else {
         CombinedSkillValue skill = pParty->pCharacters[casterId].getActualSkillValue(SKILL_WATER);
+        const Mastery learnedMastery = pParty->pCharacters[casterId].getSkillValue(SKILL_WATER).mastery();
         if (castFlags & ON_CAST_CastViaScroll) skill = SCROLL_OR_NPC_SPELL_SKILL_VALUE;
-        _maxBeacons = masteryToMaxBeacons[skill.mastery()];
+        // MM8-Rel.exe0x4D4296 reads the retained learned Water word for slots, not the queued source mastery.
+        _maxBeacons = masteryToMaxBeacons[engine->gameTitle() == GameTitle::MM8 ? learnedMastery : skill.mastery()];
         _waterMastery = skill.mastery();
         _spellLevel = skill.level();
     }

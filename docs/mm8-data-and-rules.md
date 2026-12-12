@@ -126,7 +126,12 @@ stables and 63 to 73 boats, and the departure sound follows the same split. The 
 table for an empty choice before checking for 255, so a consumer checks 255 first. Town Portal rows hold the arrival
 position, yaw, pitch and map. Each town's quest bit is an immediate in the click handler at `0x431BA4`, which the
 decoder reads there, and the icon positions are separate X and Y tables at `0x503B48` and `0x503B54`. MM8 has no icon
-size tables. The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
+size tables. Lloyd's Beacon keeps the queued source rank for its seven-days-per-rank duration. The native book
+reads retained learned Water mastery independently for capacity: none/Novice1, Expert3 and Master/Grandmaster5
+(`0x42A0B6`, `0x4D4296`). A scroll's source rank/mastery does not grant extra learned slots. The source controls
+declare their skill, scroll and placement fixtures; central runtime acceptance remains separate.
+
+The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.
 
 MM8's departure at `0x4B761B` pays before its platform-time delay. The cross-map autosave call at `0x4B77DF` follows

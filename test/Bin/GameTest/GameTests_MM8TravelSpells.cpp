@@ -682,6 +682,18 @@ static void closeLloyd(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static void retainConsciousCompanionForRefusal() {
+    // Declared occupancy and condition fixture: incapacitating the sole protagonist would trigger real party defeat.
+    auto &companion = pParty->pCharacters.rosterAt(7);
+    companion.conditions.resetAll();
+    companion.health = companion.GetMaxHealth();
+    companion.timeToRecovery = 0_ticks;
+    ASSERT_TRUE(companion.CanAct());
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 7});
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
+}
+
 static void settle(EngineController &game) {
     for (int frame = 0; frame < 600 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
@@ -743,6 +755,7 @@ GAME_TEST(MM8TravelSpells, HeldLloydSlotsReadLearnedWaterWhileSourceDurationAndC
         engine->config->debug.NoDamage.setValue(true);
         auto &hero = pParty->pCharacters[0];
         hero.setSkillValue(SKILL_WATER, mastery[row] == MASTERY_NONE ? CombinedSkillValue::none() : CombinedSkillValue(10, mastery[row]));
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::retainConsciousCompanionForRefusal());
         const auto before = beaconOwnerProbe();
         const auto items = ore_test::ownedItems(*pParty);
         const int mana = hero.mana;
@@ -1002,6 +1015,7 @@ GAME_TEST(MM8TravelSpells, HeldTownPortalPaysTwentyOnlyWhenFundedAfterCommitting
 
 GAME_TEST(MM8TravelSpells, HeldTownPortalRefusalFailedRollAndCloseKeepTheirDistinctSourceAndRecoveryCosts) {
     ASSERT_NO_FATAL_FAILURE(held_portal_test::prepare(game, 100));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::retainConsciousCompanionForRefusal());
     const auto items = ore_test::ownedItems(*pParty);
     const auto files = native_travel_test::files();
     const auto position = pParty->pos;

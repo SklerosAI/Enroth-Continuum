@@ -13,6 +13,8 @@
 
 #include "Application/GameConfig.h"
 #include "Engine/Localization.h"
+#include "Engine/Graphics/Vis.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/PriceCalculator.h"

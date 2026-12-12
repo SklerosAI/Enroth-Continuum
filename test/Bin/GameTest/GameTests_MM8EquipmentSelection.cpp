@@ -183,10 +183,13 @@ GAME_TEST(MM8EquipmentSelection, LowSpearMainHandReplacementUsesFixWithoutLosing
                 ASSERT_EQ(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->skill(), candidate);
                 EXPECT_EQ(pParty->pPickedItem.itemId, equipment_selection::weapon(SKILL_SPEAR));
                 EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), 0);
-                game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + Pointi(16, 16));
-                game.tick(); // Ordinary deposit into the spear's now-vacant native footprint.
-                EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-                EXPECT_EQ(hero.inventory.find(equipment_selection::weapon(SKILL_SPEAR)).zone(), INVENTORY_ZONE_GRID);
+                game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + Pointi(1, 1));
+                game.tick(); // Paperdoll swaps reset the grab offset: anchor inside the original top-left cell.
+                ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                const auto returned = hero.inventory.find(equipment_selection::weapon(SKILL_SPEAR));
+                ASSERT_TRUE(returned);
+                EXPECT_EQ(returned.zone(), INVENTORY_ZONE_GRID);
+                EXPECT_EQ(returned.geometry().topLeft(), Pointi(0, 0));
             } else {
                 EXPECT_EQ(equipment_selection::inventory(), before);
                 EXPECT_EQ(equipment_selection::raw(pParty->pPickedItem), cursor);

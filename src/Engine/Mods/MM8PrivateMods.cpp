@@ -17,6 +17,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/ImageLoader.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -31,6 +32,18 @@
 #include "Utility/System/Fs.h"
 
 namespace {
+class OptionalPortraitLoader final : public ImageLoader {
+ public:
+    explicit OptionalPortraitLoader(RgbaImage image)
+        : ImageLoader(nullptr, "mm8-optional-portrait"), _image(std::move(image)), _size(_image.size()) {}
+    RgbaImage loadRgba() override { return std::move(_image); }
+    Sizei loadSize() override { return _size; }
+
+ private:
+    RgbaImage _image;
+    Sizei _size;
+};
+
 constexpr size_t maxPngBytes = 4 * 1024 * 1024;
 constexpr size_t maxDecodedBytes = 64 * 1024 * 1024;
 constexpr size_t maxPortraitOwners = 64;
@@ -164,7 +177,7 @@ GraphicsImage *PrivatePortraits::get(GameTitle title, bool enabled, PathView dir
                     for (int x = 0; x < canvas.width(); ++x)
                         canvas[y][x] = decodedImage[(2 * y + 1) * size.h / (2 * canvas.height())]
                                                    [(2 * x + 1) * size.w / (2 * canvas.width())];
-                images[mood] = GraphicsImage::Create(std::move(canvas));
+                images[mood] = GraphicsImage::Create(std::make_unique<OptionalPortraitLoader>(std::move(canvas)));
                 _state->decodedBytes += decoded;
             } catch (const std::exception &) {
                 ++_state->report.ignored;

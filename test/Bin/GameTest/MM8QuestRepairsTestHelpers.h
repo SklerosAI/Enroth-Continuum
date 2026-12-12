@@ -115,6 +115,17 @@ inline void waitReady(EngineController &game) {
         game.tick();
     ASSERT_EQ(pParty->pCharacters.rosterAt(0).timeToRecovery, 0_ticks);
 }
+inline void selectReadyHero(EngineController &game) {
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(waitReady(game));
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick(2);
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
 inline void portalOut(EngineController &game) {
     game.goToGame();
     ASSERT_NO_FATAL_FAILURE(waitReady(game));
@@ -125,7 +136,7 @@ inline void portalOut(EngineController &game) {
     ASSERT_GE(mana, 20);
     game.castSpell(0, SPELL_WATER_TOWN_PORTAL);
     game.tick(2);
-    ASSERT_NE(dynamic_cast<GUIWindow_TownPortalBook *>(pGUIWindow_CurrentMenu), nullptr);
+    ASSERT_NE(dynamic_cast<GUIWindow_TownPortalBook *>(pGUIWindow_CurrentMenu.get()), nullptr);
     const auto &town = mm8::travelRules().townPortal[1];
     ASSERT_EQ(town.map, 2);
     const Pointi click = town.iconPos + Pointi(10, 10);
@@ -306,7 +317,7 @@ inline void hitGuard(EngineController &game) {
     const auto pos = actor.pos;
     game.teleportTo(engine->_currentLoadedMapId, pos + Vec3f(-180, 0, 1), 0, -25);
     ASSERT_NO_FATAL_FAILURE(waitReady(game));
-    game.activateCharacter(0); // Actual ready-caster input; a travel recovery can have selected a stronger companion.
+    ASSERT_NO_FATAL_FAILURE(selectReadyHero(game)); // A travel recovery can have selected a stronger companion.
     const int hp = actor.hp;
     const auto owned = ore_test::ownedItems(*pParty);
     const int gold = pParty->GetGold();
@@ -314,7 +325,7 @@ inline void hitGuard(EngineController &game) {
         const auto stand = pActors[id].pos + Vec3f(-180, 0, 1);
         ASSERT_NE(pIndoor->GetSector(stand), 0);
         game.teleportTo(engine->_currentLoadedMapId, stand, 0, -25);
-        game.activateCharacter(0);
+        ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
         game.pointMouseAtActor(id);
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick();

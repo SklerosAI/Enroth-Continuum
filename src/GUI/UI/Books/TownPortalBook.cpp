@@ -29,6 +29,7 @@
 #include "Io/Mouse.h"
 
 #include "Library/Geometry/Rect.h"
+#include "Utility/ScopedRollback.h"
 
 struct TownPortalData {
     Vec3f pos;
@@ -196,8 +197,16 @@ void GUIWindow_TownPortalBook::clickTown(int townId) {
     const TownPortalData destination = townPortalDestination(townId);
 
     // MM8-Rel.exe0x431C0E skips the departure save for an arrival on the current map.
-    if (engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId != destination.mapInfoID)
-        autoSave();
+    if (engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId != destination.mapInfoID) {
+        if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8TownPortalAutosave.value() &&
+            _casterPid.type() == OBJECT_Character && _casterPid.id() < pParty->pCharacters.size()) {
+            // GrayFace's save-only view zeroes the character recovery word, not SP or the turn queue. Live timing is restored.
+            ScopedRollback recovery(&pParty->pCharacters[_casterPid.id()].timeToRecovery, 0_ticks);
+            autoSave();
+        } else {
+            autoSave();
+        }
+    }
     // if in current map
     // TODO(Nik-RE-dev): need separate function for teleportation to other maps
     if (engine->_currentLoadedMapId == destination.mapInfoID) {

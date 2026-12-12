@@ -437,6 +437,18 @@ class GameConfig : public Config {
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
             "autosave was written after, so loading it lost the fare and the days without the trip."};
 
+        Bool FixMM8InactivePlayersActing = {this, "fix_mm8_inactive_players_acting", true,
+            "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
+            "Disable to retain the original recovering-portrait refusal and attack dispatch."};
+
+        Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
+            "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
+            "This does not change spell-point payment or the independent dialog-recovery option."};
+
+        Bool FixMM8AdditionalMonsterProjectiles = {this, "fix_mm8_additional_monster_projectiles", true,
+            "MM8 only. Let monsters cast Fire Spike, Deadly Swarm and Flying Fist through the projectile path, as the GrayFace patch does. "
+            "Disable to restore the native no-effect return after their ordinary casting windup."};
+
         Bool FixMM8TownPortalRecovery = {this, "fix_mm8_town_portal_recovery", true,
             "MM8 only. Set Town Portal recovery only after a destination is chosen, as the GrayFace patch does. "
             "Closing its book costs no turn. Disable to charge recovery when a successful cast opens the book, "

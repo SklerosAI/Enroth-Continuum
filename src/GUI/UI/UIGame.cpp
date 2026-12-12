@@ -913,7 +913,9 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
     if (current_screen_type == SCREEN_GAME) {
         if (pParty->hasActiveCharacter()) {
             if (pParty->activeCharacterIndex() != uPlayerID) {
-                if (player->timeToRecovery || !player->CanAct()) {
+                const bool selectRecovering = engine->gameTitle() == GameTitle::MM8 &&
+                    engine->config->gameplay.FixMM8InactivePlayersActing.value();
+                if (!player->CanAct() || (player->timeToRecovery && !selectRecovering)) {
                     return;
                 }
 
@@ -923,6 +925,8 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS);
             return;
         }
+        if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8InactivePlayersActing.value() && player->CanAct())
+            pParty->setActiveCharacterIndex(uPlayerID); // All members may be recovering; inspection does not grant an attack.
         return;
     }
 

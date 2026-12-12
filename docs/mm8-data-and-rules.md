@@ -937,6 +937,21 @@ night so the update at 5:00 AM cannot reuse an earlier daytime vector for its fi
 native cache behavior. These are source contracts with focused input controls; execution and rendered acceptance
 remain recorded separately in the title status.
 
+MM8 clubs request the mace swing sound under default-on `gameplay.fix_mm8_club_sound`; off retains the native
+silent club branch. This changes the request, not an assertion about audible playback or the club's recovery.
+
+Default-on `gameplay.fix_mm8_lloyd_departure_save` gives a cross-map Lloyd recall's departure save its pre-charge
+spell points and zero character recovery. The live character's charged mana and recovery are restored before
+map-leave callbacks. Native payment, turn-action and map-leave order stay unchanged. Off retains the native paid
+snapshot; same-map recall, beacon installation and cancellation do not acquire another autosave.
+
+Default-on `gameplay.fix_mm8_telepathy_loot` applies the patch's two linked inspection rules: cache gold without an
+early random-treasure draw, then clear the inspected flag after that gold is extracted at corpse looting. Random
+treasure is generated at the ordinary corpse transaction. Carried item IDs and the two stolen-item slots retain
+separate physical ownership. Off retains the native early treasure that inspection exposes but corpse looting
+skips. Item acquisition still passes through the ordinary party transfer and artifact-collection hooks. MM6/MM7
+retain their existing behavior. Runtime acceptance for these source contracts belongs to the title status.
+
 ## Native event cannon
 
 Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon

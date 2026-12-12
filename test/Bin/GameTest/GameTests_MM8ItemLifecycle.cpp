@@ -337,6 +337,9 @@ GAME_TEST(MM8ItemLifecycle, NativeWandMaximumWrapsButLateInvalidDefinitionAndRes
 }
 
 GAME_TEST(MM8ItemLifecycle, ActorGoldAndByIdSlotsPreserveCurrentNullBackingWithoutResettingDormantMetadata) {
+    const bool fixed = engine->config->gameplay.FixMM8TelepathyLoot.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TelepathyLoot.setValue(fixed));
+    engine->config->gameplay.FixMM8TelepathyLoot.setValue(false); // This existing raw-owner control selects the native early producer.
     game.runGameRoutine([&] {
         auto table = syntheticTable();
         table->items[static_cast<ItemId>(1)].type = ITEM_TYPE_SINGLE_HANDED;

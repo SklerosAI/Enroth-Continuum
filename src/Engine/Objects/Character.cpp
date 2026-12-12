@@ -5271,8 +5271,9 @@ void Character::_42ECB5_CharacterAttacksActor() {
             pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03);
             break;
         case SKILL_CLUB:
-            if (engine->gameTitle() == GameTitle::MM6)
-                pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03); // MM6.exe's jump table at 0x42A408 gives clubs the mace swing.
+            if (engine->gameTitle() == GameTitle::MM6 ||
+                (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8ClubSound.value()))
+                pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03); // MM6 native; MM8 GrayFace maps club to mace for sound.
             break;
         case SKILL_BLASTER:
             pAudioPlayer->playUISound(SOUND_shoot_blaster01);

@@ -514,6 +514,17 @@ class GameConfig : public Config {
             "MM8 only. Light Bolt doubles its rolled damage against undead before resistance, as the GrayFace patch does. "
             "In vanilla it dealt the same damage to undead as to other monsters."};
 
+        Bool FixMM8ClubSound = {this, "fix_mm8_club_sound", true,
+            "MM8 only. Clubs request the mace swing sound, as the GrayFace patch does. In vanilla they swung silently."};
+
+        Bool FixMM8LloydDepartureSave = {this, "fix_mm8_lloyd_departure_save", true,
+            "MM8 only. Cross-map Lloyd recalls save the departure before its spell-point charge and recovery, as the "
+            "GrayFace patch does. Live payment and action order stay unchanged; off saves their native paid values."};
+
+        Bool FixMM8TelepathyLoot = {this, "fix_mm8_telepathy_loot", true,
+            "MM8 only. Inspecting a monster defers random treasure until its corpse is looted, as the GrayFace patch does. "
+            "Cached gold is still paid once. In vanilla inspection generated treasure that corpse looting then skipped."};
+
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};
 

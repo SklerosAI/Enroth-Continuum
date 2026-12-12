@@ -31,8 +31,11 @@ GAME_TEST(MM8GFPresentation, CompositeEnchantmentsReachActualMeleeDamageWithoutL
         hero.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice());
         hero.setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue::novice());
         hero._stats[ATTRIBUTE_ACCURACY] = 30000; // Declared accurate combat fixture, not stat progression.
+        hero.sACModifier = 10; // Declared positive AC fixture keeps the native zero clamp outside this bonus comparison.
         const int disarm = hero.getActualSkillValue(SKILL_TRAP_DISARM).level();
         const int armor = hero.GetActualAC();
+        const int itemArmor = hero.GetItemsBonus(ATTRIBUTE_AC_BONUS);
+        ASSERT_GT(armor, 0);
         const int owner = gt::weapon(sample.enchantment);
         if (sample.state != 2)
             ASSERT_NO_FATAL_FAILURE(gt::equip(game, owner));
@@ -41,7 +44,9 @@ GAME_TEST(MM8GFPresentation, CompositeEnchantmentsReachActualMeleeDamageWithoutL
         const bool functional = sample.state == 0;
         EXPECT_EQ(hero.getActualSkillValue(SKILL_TRAP_DISARM).level(),
             disarm + (functional && sample.enchantment == ITEM_ENCHANTMENT_ASSASINS ? 2 : 0));
-        EXPECT_EQ(hero.GetActualAC(), armor + (functional && sample.enchantment == ITEM_ENCHANTMENT_BARBARIANS ? 5 : 0));
+        const int armorDelta = functional && sample.enchantment == ITEM_ENCHANTMENT_BARBARIANS ? 5 : 0;
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_AC_BONUS), itemArmor + armorDelta);
+        EXPECT_EQ(hero.GetActualAC(), armor + armorDelta);
         const auto weapon = ore_test::nativeItem(*hero.inventory.entry(owner));
         const int actor = gt::dummy(game, 150);
         pActors[actor].monsterInfo.resPhysical = 200; // Native 65000 immunity isolates the added damage packet.
@@ -88,7 +93,7 @@ GAME_TEST(MM8GFPresentation, StatsUseOneNativeConditionWhilePortraitPriorityRema
         ASSERT_NO_FATAL_FAILURE(gt::stats(game));
         EXPECT_EQ(pParty->pCharacters[0].GetMajorConditionIdx(), alternative ? CONDITION_WEAK : CONDITION_DISEASE_SEVERE);
         ASSERT_NO_FATAL_FAILURE(gt::expectStats(text.back()));
-        EXPECT_EQ(pParty->pCharacters[0].GetActualMight(), 25);
+        EXPECT_EQ(pParty->pCharacters[0].GetActualMight(), 10);
     }
 }
 

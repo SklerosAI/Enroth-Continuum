@@ -88,8 +88,8 @@ inline void stats(EngineController &game) {
     for (Condition condition : {CONDITION_WEAK, CONDITION_POISON_SEVERE, CONDITION_DISEASE_SEVERE})
         hero.conditions.set(condition, pParty->GetPlayingTime()); // Declared concurrent conditions, not sickness acquisition.
     ASSERT_EQ(mm8::characterStatCondition(hero), CONDITION_DISEASE_SEVERE);
-    ASSERT_EQ(mm8::characterConditionStatPercent(hero, ATTRIBUTE_MIGHT), 25);
-    ASSERT_EQ(hero.GetActualMight(), 25); // Two 25% conditions select one, never multiply into 6%.
+    ASSERT_EQ(mm8::characterConditionStatPercent(hero, ATTRIBUTE_MIGHT), 10);
+    ASSERT_EQ(hero.GetActualMight(), 10); // Severe Disease10% wins once over severe Poison25%, never multiplying to2%.
     game.goToInventory(0);
     game.pressGuiButton("CharacterWindow_Stats");
     game.tick();
@@ -107,7 +107,7 @@ inline void expectStats(const std::vector<DrawnText> &lines) {
     EXPECT_EQ(condition.find(localization->characterConditionName(CONDITION_WEAK)), std::string::npos);
     EXPECT_TRUE(std::ranges::any_of(lines, [](const DrawnText &line) {
         return line.position == Pointi(16, 68) && line.text.starts_with(localization->str(LSTR_MIGHT)) &&
-            line.text.find("\r42825") != std::string::npos;
+            line.text.find("\r42810") != std::string::npos;
     }));
 }
 inline int identificationScene(EngineController &game) {

@@ -15,6 +15,8 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/mm7_data.h"
+#include "GUI/UI/UIDialogue.h"
 #include "Utility/ScopedRollback.h"
 
 namespace event_fix_test {
@@ -42,7 +44,28 @@ inline std::string variable(int raw, int value, int target = -1) {
 }
 
 struct Host { int face; int event; };
+inline void settleNativeEntrance(EngineController &game) {
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+    // Original d05 event1 schedules SpeakNPC452 during map load. Normal message processing opens it on a
+    // later tick. A picker can still see native faces beneath the dialogue, but that is not viewport input.
+    // Fresh loads may already have satisfied the native greeting gate, so only acknowledge an actual offer.
+    if (bDialogueUI_InitializeActor_NPC_ID) {
+        ASSERT_EQ(bDialogueUI_InitializeActor_NPC_ID, 452);
+        for (int frame = 0; frame < 40 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
+            game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    }
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        ASSERT_EQ(speakingNpcId, 452);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(bDialogueUI_InitializeActor_NPC_ID, 0);
+}
+
 inline Host findHost(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(settleNativeEntrance(game));
     // Real native face geometry and picker, with explicit placement. Only the script payload is a mod fixture.
     for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
         const auto &face = pIndoor->faces[i];
@@ -79,6 +102,7 @@ inline void create(EngineController &game) {
         for (Actor &actor : pActors)
             actor.aiState = Removed; // Declared post-load isolation retains every original native actor record.
     });
+    ASSERT_NO_FATAL_FAILURE(settleNativeEntrance(game));
 }
 
 inline void bindEventScript(EngineController &game, const std::string &script) {
@@ -86,7 +110,10 @@ inline void bindEventScript(EngineController &game, const std::string &script) {
 }
 
 inline void click(EngineController &game, Host host) {
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(bDialogueUI_InitializeActor_NPC_ID, 0);
     game.pointMouseAtFace(host.face);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::face(host.face));
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();

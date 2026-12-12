@@ -7,6 +7,7 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Actor.h"
@@ -14,20 +15,12 @@
 #include "Engine/Random/Random.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
-#include "Library/Random/RandomEngine.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
 #include "Utility/ScopeGuard.h"
 
 namespace stolen_test {
-
-class MaximumRandom : public RandomEngine {
- public:
-    int random(int hi) override { return hi - 1; }
-    float randomFloat() override { return 0.5f; }
-    void seed(int) override {}
-    int peek(int hi) const override { return hi - 1; }
-};
 
 inline Item physical(int number) {
     Item result;
@@ -146,8 +139,11 @@ inline void take(EngineController &game, int id) {
     const bool paused = gameTimer->isPaused();
     MM_AT_SCOPE_EXIT(gameTimer->setPaused(paused));
     gameTimer->setPaused(true); // Existing ordinary corpse-input isolation, not a fabricated output/benefit.
-    MaximumRandom maximum; // Independently selects native99 removal branch, wherever drop/cursor consumers draw.
-    ScopedRollback<RandomEngine *> random(&grng, &maximum);
+    auto *random = application->component<EngineRandomComponent>();
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 97});
+    // Independent oracle: one failed drop-chance draw98; cursor/drop creation uses no gameplay RNG.
+    // Only the native-off itemFound path draws99 for corpse retention. Keep this real endpoint for file capture.
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick(2);
     ASSERT_FALSE(monsterLootPopupOpen()); // Stolen physical slots retain their ordinary path with Fortune enabled too.

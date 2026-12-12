@@ -56,8 +56,11 @@ GAME_TEST(MM8StolenRecovery, FullThiefKeepsNativeCandidateAndSaveDrawsButCorrect
 GAME_TEST(MM8StolenRecovery, EarnedStolenOnlyCorpseReportsFirstSlotAndCursorFallbackDoesNotEnableExtraLoot) {
     const bool oldFix = engine->config->gameplay.FixMM8StolenItemRecovery.value();
     const bool oldFortune = engine->config->gameplay.MM8MonsterLootRerollInGame.value();
+    auto *random = application->component<EngineRandomComponent>();
+    const auto original = random->captureGameplayState();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8StolenItemRecovery.setValue(oldFix);
-        engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(oldFortune));
+        engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(oldFortune);
+        random->setType(original.type); random->restoreGameplayState(original));
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);
         game.goToMainMenu();
@@ -83,6 +86,8 @@ GAME_TEST(MM8StolenRecovery, EarnedStolenOnlyCorpseReportsFirstSlotAndCursorFall
         test.startTaping();
         ASSERT_NO_FATAL_FAILURE(stolen_test::take(game, id));
         EXPECT_EQ(pActors[id].aiState, fixed ? Removed : Dead);
+        EXPECT_EQ(random->captureGameplayState().type, RANDOM_ENGINE_SEQUENTIAL);
+        EXPECT_EQ(random->captureGameplayState().sequentialState, fixed ? 98u : 99u);
         EXPECT_EQ(pActors[id].items[0].itemId, ITEM_NULL);
         EXPECT_EQ(pActors[id].items[1].itemId, ITEM_NULL);
         EXPECT_EQ(stolen_test::owned(first), 1);

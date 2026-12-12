@@ -75,8 +75,11 @@ GAME_TEST(MM8StolenRecoveryProfile, DISABLED_ContinueProfile) {
     test.stopTaping();
     expectTransferred(stolen);
     EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState().sequentialState, 98u);
     ASSERT_NO_FATAL_FAILURE(stolen_test::quicksave(game));
     const auto quick = stolen_test::staged("quicksave0.mm8");
+    EXPECT_EQ(quick.rng().type, RANDOM_ENGINE_SEQUENTIAL);
+    EXPECT_EQ(quick.rng().sequentialState, 98u);
     EXPECT_EQ(ore_test::nativeItem(quick.party().pPickedItem), stolen[1]);
     EXPECT_EQ(quick.party().GetGold(), gold);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
@@ -90,6 +93,8 @@ GAME_TEST(MM8StolenRecoveryProfile, DISABLED_VerifyRetainedProfile) {
     const auto stolen = fixtureStolenFromFile(game);
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "quicksave0.mm8"));
     expectTransferred(stolen);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState().type, RANDOM_ENGINE_SEQUENTIAL);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState().sequentialState, 98u);
     const auto gold = pParty->GetGold();
     const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
     game.runGameRoutine([] { pActors[0].LootActor(); }); // Explicit stale queued callback refusal, after genuine UI recovery.

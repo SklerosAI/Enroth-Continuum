@@ -278,7 +278,10 @@ inline void travelTo(EngineController &game, int event, MapId destination) {
     for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
-    game.activateCharacter(0);
+    game.pressAndReleaseKey(PlatformKey::KEY_1);
+    game.tick(2);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
     standAtEventFace(game, event);
     pressSpace(game);
     if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {

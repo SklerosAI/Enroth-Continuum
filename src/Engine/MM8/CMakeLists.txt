@@ -68,7 +68,7 @@ add_library(engine_mm8_roster STATIC
 target_link_libraries(engine_mm8_roster PUBLIC engine_objects engine_serialization engine_mm8_combat_rules library_json library_filesystem_interface utility)
 target_check_style(engine_mm8_roster)
 
-add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h MM8CannonRules.cpp MM8CannonRules.h)
+add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h MM8StatCondition.h MM8CannonRules.cpp MM8CannonRules.h)
 target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable library_geometry library_random)
 target_check_style(engine_mm8_combat_rules)
 
@@ -86,7 +86,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm8_roster)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)
 
-    add_library(test_engine_mm8_combat_rules OBJECT Tests/MM8CombatRules_ut.cpp Tests/MM8SpellPresentation_ut.cpp Tests/MM8CannonRules_ut.cpp)
+    add_library(test_engine_mm8_combat_rules OBJECT Tests/MM8CombatRules_ut.cpp Tests/MM8StatCondition_ut.cpp Tests/MM8SpellPresentation_ut.cpp Tests/MM8CannonRules_ut.cpp)
     target_link_libraries(test_engine_mm8_combat_rules PUBLIC testing_unit engine_mm8_combat_rules engine_spells)
     target_check_style(test_engine_mm8_combat_rules)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_combat_rules)

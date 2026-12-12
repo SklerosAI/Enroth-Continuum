@@ -1066,7 +1066,9 @@ int Character::GetActualStat(Attribute stat) const {
     }
 
     float uConditionMult = 100.0f;
-    if (engine->gameTitle() == GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        uConditionMult = mm8::characterConditionStatPercent(*this, stat);
+    } else if (engine->gameTitle() == GameTitle::MM6) {
         const Condition condition = mm6::actualStatCondition(GameTitle::MM6,
             [this](Condition candidate) { return conditions.has(candidate); });
         if (condition != CONDITION_GOOD)

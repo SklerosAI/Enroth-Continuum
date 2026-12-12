@@ -384,6 +384,10 @@ class GameConfig : public Config {
             "MM6 only. Show the two largest units of a buff's remaining time, as the GrayFace patch does. "
             "In vanilla, a buff with a day and some minutes left showed only the day."};
 
+        Bool FixMM8CompositeEnchantmentDamage = {this, "fix_mm8_composite_enchantment_damage", true,
+            "MM8 only. Give Assassins' the Poison bonus and Barbarians' the Frost bonus damage, as the GrayFace patch does. "
+            "Disable to restore native zero added damage; their Disarm and AC bonuses are unchanged."};
+
         Bool FixStatsScreenCondition = {this, "fix_stats_screen_condition", true,
             "MM6 only. Show the condition that sets the stats on the stats screen, as the GrayFace patch does. Without it the "
             "stats screen shows the most severe condition of alternative_condition_priorities, as the portraits do."};

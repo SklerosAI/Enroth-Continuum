@@ -21,6 +21,10 @@ const ResolvedClassForm &characterClassForm(const Character &character, const Cl
 /** Requires the live MM8 engine's owned selected catalog. Missing resources and foreign titles refuse. */
 const ResolvedClassForm &characterClassForm(const Character &character);
 
+/** Native/stat-priority condition and its single selected percentage, independent of portrait priority settings. */
+Condition characterStatCondition(const Character &character);
+int characterConditionStatPercent(const Character &character, Attribute stat);
+
 /** Native skill index0..38. Rank caps come from the resolved form, not the numeric shadow or global defaults. */
 int characterSkillRankCap(const Character &character, int nativeSkill, const ClassFormCatalog &catalog);
 int characterSkillRankCap(const Character &character, int nativeSkill);

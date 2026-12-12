@@ -66,7 +66,7 @@ inline void expectProvider() {
 }
 
 inline MM8ItemRecord itemBytes(const Item &item) {
-    auto result = mm8::captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+    auto result = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
     // The saved native body-slot byte represents the independently checked inventory slot below, not opaque data.
     result.setRawByte(MM8ItemByte::BODY_SLOT, 0);
     return result;

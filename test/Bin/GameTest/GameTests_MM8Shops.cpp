@@ -1031,7 +1031,7 @@ GAME_TEST(MM8ItemTint, DISABLED_RepairTintCapture) {
     const std::string raw = shopStockItemBytes(captureMM8WorldItem(*entry, context));
     const auto gold = pParty->GetGold();
     const Time time = pParty->playing_time;
-    game.moveMouse(itemPixel(entry));
+    game.moveMouse({460, 345}); // Keep the cursor away from the sampled opaque native-icon pixel.
     game.tick();
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);

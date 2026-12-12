@@ -21,6 +21,7 @@
 #include "Engine/Snapshots/MM8PartyServices.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIMonsterLoot.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
 
@@ -336,6 +337,96 @@ GAME_TEST(MM8Bounties, InvalidBoardRefusesBeforeRngGoldOrReceiptChanges) {
     EXPECT_EQ(pParty->mm8BountyBoards, before);
     EXPECT_EQ(pParty->GetGold(), gold);
     EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+}
+
+GAME_TEST(MM8Bounties, NativePopupRerollRetainsBoardQuoteAndRefusesReplacedBoardOrSession) {
+    const char *previous = std::getenv("ENROTH_MM8_MONSTER_LOOT_REROLL");
+    const bool hadFlag = previous != nullptr;
+    const std::string oldFlag = previous ? previous : "";
+    MM_AT_SCOPE_EXIT(closeMonsterLootPopup();
+        if (hadFlag) ::setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", oldFlag.c_str(), 1);
+        else ::unsetenv("ENROTH_MM8_MONSTER_LOOT_REROLL"));
+    ::setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", "1", 1);
+    createClassProfileHero(game);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(bounty_test::enterProvider(game));
+    ASSERT_NO_FATAL_FAILURE(bounty_test::request(game));
+    ASSERT_TRUE(monsterLootPopupOpen()); // Actual native provider entry, not a constructed popup or injected quote.
+    ASSERT_NE(pParty->mm8BountyBoards[0].target, MONSTER_INVALID);
+    ASSERT_EQ(pParty->mm8BountyBoards[0].progress, 0);
+    // Independent non-neutral physical-row fixtures make any mutation of another board observable.
+    for (size_t board = 1; board < pParty->mm8BountyBoards.size(); ++board)
+        pParty->mm8BountyBoards[board] = {pParty->mm8BountyBoards[0].nextGeneration + Duration::fromDays(board),
+            pParty->mm8BountyBoards[0].target, true, static_cast<uint16_t>(1000 + board)};
+    const auto gold = pParty->uNumGold;
+    const auto total = pParty->uNumBountiesCollected;
+    auto *random = application->component<EngineRandomComponent>();
+    const auto original = random->captureGameplayState();
+    MM_AT_SCOPE_EXIT(random->setType(original.type); random->restoreGameplayState(original));
+
+    const auto alternateTarget = [](MonsterId current) {
+        const auto &rules = mm8::bountyRules();
+        for (int target = 1; target <= rules.npcMonsterCount; ++target)
+            if ((target < rules.npcExcludedFirst || target > rules.npcExcludedLast) && static_cast<MonsterId>(target) != current)
+                return static_cast<MonsterId>(target);
+        throw Exception("Native bounty quote fixture requires two eligible targets");
+    };
+    const auto reroll = [&] {
+        const auto before = pParty->mm8BountyBoards;
+        const auto target = alternateTarget(before[0].target);
+        // Controlled native draw only. The ordinary Reroll button owns publication of the new board.
+        random->setType(RANDOM_ENGINE_SEQUENTIAL);
+        random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, uint32_t(std::to_underlying(target) - 2)});
+        const auto input = random->captureGameplayState();
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+        EXPECT_NE(random->captureGameplayState(), input);
+        EXPECT_EQ(pParty->mm8BountyBoards[0].target, target);
+        EXPECT_NE(pParty->mm8BountyBoards[0].target, before[0].target);
+        EXPECT_EQ(pParty->mm8BountyBoards[0].nextGeneration, before[0].nextGeneration);
+        EXPECT_EQ(pParty->mm8BountyBoards[0].progress, before[0].progress);
+        EXPECT_FALSE(pParty->mm8BountyBoards[0].killed);
+        for (size_t board = 1; board < before.size(); ++board)
+            EXPECT_EQ(pParty->mm8BountyBoards[board], before[board]);
+        EXPECT_EQ(pParty->uNumGold, gold);
+        EXPECT_EQ(pParty->uNumBountiesCollected, total);
+    };
+    const auto refuse = [&] {
+        const auto before = pParty->mm8BountyBoards;
+        const auto input = random->captureGameplayState();
+        const auto text = current_npc_text;
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+        EXPECT_EQ(pParty->mm8BountyBoards, before);
+        EXPECT_EQ(random->captureGameplayState(), input);
+        EXPECT_EQ(pParty->uNumGold, gold);
+        EXPECT_EQ(pParty->uNumBountiesCollected, total);
+        EXPECT_EQ(current_npc_text, text);
+        EXPECT_TRUE(monsterLootPopupOpen());
+    };
+
+    ASSERT_NO_FATAL_FAILURE(reroll());
+    ASSERT_NO_FATAL_FAILURE(reroll()); // Its own successful result must refresh the retained payload fence.
+    auto accepted = pParty->mm8BountyBoards[0];
+    pParty->mm8BountyBoards[0].target = alternateTarget(accepted.target); // Same-deadline external replacement fixture.
+    ASSERT_NE(pParty->mm8BountyBoards[0].target, accepted.target);
+    ASSERT_EQ(pParty->mm8BountyBoards[0].nextGeneration, accepted.nextGeneration);
+    ASSERT_NO_FATAL_FAILURE(refuse());
+    pParty->mm8BountyBoards[0] = accepted;
+    ASSERT_NO_FATAL_FAILURE(reroll()); // An unrelated replacement/refusal does not rewrite the popup's quote.
+    accepted = pParty->mm8BountyBoards[0];
+    pParty->mm8BountyBoards[0].progress = UINT16_MAX; // Independent native progress replacement; no forged payment.
+    ASSERT_EQ(pParty->mm8BountyBoards[0].nextGeneration, accepted.nextGeneration);
+    ASSERT_NO_FATAL_FAILURE(refuse());
+    pParty->mm8BountyBoards[0] = accepted;
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(refuse());
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(reroll());
+    const auto epoch = mm8SessionBackingGeneration();
+    clearMM8SessionBacking(); // Isolate a replaced session while keeping the exact same physical board payload.
+    ASSERT_NE(mm8SessionBackingGeneration(), epoch);
+    ASSERT_NO_FATAL_FAILURE(refuse());
 }
 
 GAME_TEST(MM8Bounties, DISABLED_AuthoredBountyCapture) {

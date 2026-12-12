@@ -49,6 +49,7 @@ add_library(engine_mm8_roster STATIC
     MM8RosterRules.cpp MM8RosterRules.h
     MM8MasteryTraining.cpp MM8MasteryTraining.h
     MM8ClassForms.cpp MM8ClassForms.h
+    MM8Dragoon.cpp MM8Dragoon.h
     MM8EnhancedMinotaur.cpp MM8EnhancedMinotaur.h
     MM8EnhancedMinotaurSettings.cpp MM8EnhancedMinotaurSettings.h
     MM8EnhancedMinotaurAdoption.cpp MM8EnhancedMinotaurAdoption.h
@@ -78,7 +79,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm8_executable)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_executable)
 
-    add_library(test_engine_mm8_roster OBJECT Tests/MM8EnhancedMinotaurSettings_ut.cpp Tests/MM8EnhancedMinotaur_ut.cpp Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp Tests/MM8WorldSource_ut.cpp
+    add_library(test_engine_mm8_roster OBJECT Tests/MM8Dragoon_ut.cpp Tests/MM8EnhancedMinotaurSettings_ut.cpp Tests/MM8EnhancedMinotaur_ut.cpp Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp Tests/MM8WorldSource_ut.cpp
         Tests/MM8CharacterState_ut.cpp Tests/MM8CustomRecruits_ut.cpp Tests/MM8MasteryTraining_ut.cpp Tests/MM8ClassForms_ut.cpp Tests/MM8ClassFormManifest_ut.cpp
         Tests/MM8NativeClassEvent_ut.cpp Tests/MM8EventItemRemoval_ut.cpp)
     target_link_libraries(test_engine_mm8_roster PUBLIC testing_unit engine_mm8_roster)

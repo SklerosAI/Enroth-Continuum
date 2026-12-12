@@ -17,6 +17,7 @@ inline constexpr std::string_view classFormManifestPath = "mods/mm8/classes.json
  * Strict version1/game:"mm8" authoring input. Native templates supply copied RULES, independently of wire shadows;
  * they never supply identity or promotion edges. Registered names are required; absent descriptions are empty.
  * With no template every rule/stat/skill field is explicit. With a template, supplied overrides may be sparse.
+ * minimumMana is an optional maximum-SP floor with default0, including in earlier complete version1 definitions.
  * All input is bounded to1MiB/depth32; duplicate/unknown keys and unsupported mechanics refuse.
  * Built-ins and authored forms validate as one copied graph. Authored definitions cannot replace reserved built-in IDs,
  * including when the corresponding built-in feature is disabled. Other namespaces retain their previous grammar.

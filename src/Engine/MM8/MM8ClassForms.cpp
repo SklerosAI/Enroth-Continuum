@@ -46,6 +46,9 @@ static void requireFormRules(const ClassFormRules &rules) {
     for (int value : {rules.hpBase, rules.hpPerLevel, rules.spBase, rules.spPerLevel})
         if (value < 0 || value > UINT8_MAX)
             throw Exception("MM8 class form vital growth is outside the supported native byte vocabulary");
+    if (rules.minimumMana < 0 || rules.minimumMana > UINT8_MAX ||
+        (rules.manaAttribute == ManaAttribute::None && rules.minimumMana))
+        throw Exception("MM8 class form needs a bounded mana floor and a matching mana attribute");
     switch (rules.manaAttribute) {
     case ManaAttribute::Intellect:
     case ManaAttribute::Personality:

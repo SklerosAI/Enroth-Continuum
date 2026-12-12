@@ -215,7 +215,8 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(HouseId bountyHall) :
 
 GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(size_t mm8Board, bool npc) :
     GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(-1), _kind(Kind::Bounty),
-    _mm8BountyBoard(mm8Board), _mm8BountyNpc(npc), _mm8BountyDeadline(pParty->mm8BountyBoards.at(mm8Board).nextGeneration) {
+    _mm8BountyBoard(mm8Board), _mm8BountyNpc(npc), _mm8BountyQuote(pParty->mm8BountyBoards.at(mm8Board)),
+    _mm8BountySession(mm8SessionBackingGeneration()) {
     initializeControls();
 }
 
@@ -436,11 +437,13 @@ void GUIWindow_MonsterLoot::reroll() {
         case Kind::Bounty:
             if (_mm8BountyBoard >= 0) {
                 const auto &board = pParty->mm8BountyBoards.at(_mm8BountyBoard);
-                if (!otherLootRerollSwitchedOn() || board.nextGeneration != _mm8BountyDeadline)
+                if (engine->gameTitle() != GameTitle::MM8 || !otherLootRerollSwitchedOn() ||
+                    _mm8BountySession != mm8SessionBackingGeneration() || !_mm8BountyQuote || board != *_mm8BountyQuote)
                     break;
                 auto reply = mm8::openBounty(pParty, _mm8BountyBoard, _mm8BountyNpc, true);
                 if (reply.text.empty())
                     break;
+                _mm8BountyQuote = pParty->mm8BountyBoards.at(_mm8BountyBoard);
                 if (_mm8BountyNpc)
                     current_npc_text = std::move(reply.text);
                 else if (auto *hall = dynamic_cast<GUIWindow_TownHall *>(window_SpeakInHouse.get()))

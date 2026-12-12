@@ -538,6 +538,29 @@ Dragoon uses an audited MM8 progression and promotion route. Do not copy MM7's f
 MM8's two-tier model. Its Inn candidate and any conditional starting-class rule use the generic registration and
 campaign receipts, rather than another hard-coded recruit path.
 
+### MM8 Dragoon source package
+
+The exact MM8 Dragoon opt-in supplies two version-1 registered forms: `enroth:dragoon` and `enroth:dragon-knight`.
+Native Knight/Champion numbers are serialization shadows. The package uses its own rules and exact promotion edges.
+Creation grants only Spear and Air. Water is an optional learned choice. Fire and Dark are unavailable, while the
+promoted form has Expert Light eligibility without granting it. Native Knight stat exchanges, species/artifact
+restrictions and native equipment rules remain in force.
+
+The two-tier mapping uses the established MM7 Dragoon base/final values: HP base40 with growth4/8, Intelligence SP
+base5 with growth2/5 and a five-point maximum-SP floor. This floor never refills a depleted saved current value.
+The typed rule applies consistently to live derived stats and fresh generic recruit bodies, including explicit
+zero-current-mana overrides. No separate current-mana codec or automatic migration is introduced.
+
+Startup combines selected built-in Minotaur and Dragoon forms with independent authored definitions before copied
+catalog validation. Exact compiled native Knight reward sites promote Dragoon to Dragon Knight. Other native
+promotion families preserve honorary participation, with their original prerequisites, rewards and repeat behavior.
+Arbitrary SetClass operations acquire no new permission. Disabled or missing form providers refuse required saves.
+The generic recruit manifest may select either registered form, with the normal Inn identity/availability contract.
+No hard-coded story candidate, new native ID, guessed quest condition or automatic starter loadout is introduced.
+
+Atlas stores the MM8 preference independently and clears it from sibling-title environments. This source package
+awaits the second ten-outcome build, ordinary input and fresh-process acceptance. Installed delivery remains open.
+
 ### MM8 vendor-on-entry refresh
 
 The December 12 source connects the independent `ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY=1` capability to native
@@ -596,7 +619,9 @@ shared popup with native MM8 gameplay draws, item records and artifact availabil
 receipts include the native map respawn generation; pending transactions reopen without repeating native costs or
 event effects. Consumed world transactions return to the native prerequisites so an authored reset can admit a
 new reward. Ore trades use MM8's own complete payment/reward signatures. Bounties retain the current period and
-native NPC versus town-hall pools; killed, claimed and NPC-progress refusals cannot reroll. Successful weapon
+native NPC versus town-hall pools; killed, claimed and NPC-progress refusals cannot reroll. An open MM8 bounty
+popup retains its physical board key, complete native payload and session epoch. A changed board or session refuses
+before RNG; only that popup's successful reroll refreshes its payload fence. Successful weapon
 Enchant Item uses MM8's native weighted pool without repeating the cast's mana or recovery. Native by-ID shelf
 books retain their authored identified initialization; viewing a preview changes no item flags.
 Completed receipt metadata compacts only with native authority: current Removed corpses and proven retired map

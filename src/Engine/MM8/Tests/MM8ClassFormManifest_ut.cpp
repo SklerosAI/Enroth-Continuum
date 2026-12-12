@@ -7,6 +7,7 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/MM8/MM8ClassFormManifest.h"
+#include "Engine/MM8/MM8Dragoon.h"
 #include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "MM8EnhancedMinotaurTestData.h"
 
@@ -362,4 +363,36 @@ UNIT_TEST(MM8ClassFormManifest, ReservedBuiltinDefinitionsCannotBeSpoofedWithThe
     EXPECT_THROW(mm8::ClassFormCatalog(GameTitle::MM8, context, duplicate), Exception);
     EXPECT_FALSE(mm8::isEnhancedMinotaurFormId("enroth:minotaur-light-extra"));
     EXPECT_FALSE(mm8::isEnhancedMinotaurFormId("enroth:unrelated-authored-form"));
+}
+
+UNIT_TEST(MM8ClassFormManifest, OptionalManaFloorIsBoundedExplicitAndBackwardCompatible) {
+    auto source = templateManifest();
+    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 0);
+    source["forms"][0]["rules"] = {{"minimumMana", 5}};
+    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 5);
+    for (const Json &bad : {Json(-1), Json(256), Json(1.5), Json("5"), Json(true)}) {
+        source["forms"][0]["rules"]["minimumMana"] = bad;
+        EXPECT_THROW(parseForms(source), Exception);
+    }
+    source["forms"][0]["rules"] = {{"minimumMana", 5}, {"manaAttribute", "none"}};
+    EXPECT_THROW(parseForms(source), Exception);
+    source["forms"][0].erase("nativeTemplate");
+    source["forms"][0]["rules"] = fullManifestRules();
+    // Version1 complete definitions written before the optional floor field retain their original zero floor.
+    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 0);
+    source["forms"][0]["rules"]["manaAttribute"] = "intellect";
+    source["forms"][0]["rules"]["minimumMana"] = 255;
+    EXPECT_EQ(parseForms(source).resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).rules.minimumMana, 255);
+}
+
+UNIT_TEST(MM8ClassFormManifest, BuiltinDragoonNamesStayReservedWithProviderDisabledOrEnabled) {
+    const auto context = manifestNativeContext();
+    const auto definitions = mm8::dragoonForms(context);
+    for (bool promoted : {false, true}) {
+        auto source = templateManifest();
+        source["forms"][0]["id"] = mm8::dragoonClass(promoted).form->id;
+        const auto manifest = Blob::fromString(source.dump());
+        EXPECT_THROW(mm8::parseClassFormCatalog(manifest, GameTitle::MM8, context), Exception);
+        EXPECT_THROW(mm8::parseClassFormCatalog(manifest, GameTitle::MM8, context, definitions), Exception);
+    }
 }

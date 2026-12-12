@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Engine/MM8/MM8EnhancedMinotaur.h"
+#include "Engine/MM8/MM8Dragoon.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Json/Json.h"
@@ -33,7 +34,8 @@ static void requireManifestTitle(GameTitle title) {
         throw Exception("MM8 class form manifest requires the MM8 title");
 }
 
-static void requireObjectKeys(const Json &object, std::initializer_list<std::string_view> allowed, bool complete = false) {
+static void requireObjectKeys(const Json &object, std::initializer_list<std::string_view> allowed, bool complete = false,
+                              std::initializer_list<std::string_view> optional = {}) {
     if (!object.is_object())
         throw Exception("MM8 class form manifest needs a JSON object");
     for (const auto &[key, value] : object.items())
@@ -41,7 +43,7 @@ static void requireObjectKeys(const Json &object, std::initializer_list<std::str
             throw Exception("Unknown MM8 class form manifest property '{}'", key);
     if (complete)
         for (std::string_view key : allowed)
-            if (!object.contains(key))
+            if (!object.contains(key) && std::ranges::find(optional, key) == optional.end())
                 throw Exception("MM8 class form manifest is missing required property '{}'", key);
 }
 
@@ -142,11 +144,13 @@ static void readResistanceSentinels(const Json &source, ClassFormRules *rules) {
 
 static void readRuleOverrides(const Json &source, bool complete, ClassFormRules *rules) {
     requireObjectKeys(source, {"hpBase", "hpPerLevel", "spBase", "spPerLevel", "manaAttribute", "startingStats", "skills",
-        "trainingFactor", "allowedRestrictedArtifacts", "resistanceAdditions", "resistance65000", "highResistance", "primaryAttack", "spellAccess"}, complete);
+        "trainingFactor", "allowedRestrictedArtifacts", "resistanceAdditions", "resistance65000", "highResistance", "primaryAttack", "spellAccess",
+        "minimumMana"}, complete, {"minimumMana"});
     readByteOverride(source, "hpBase", &rules->hpBase);
     readByteOverride(source, "hpPerLevel", &rules->hpPerLevel);
     readByteOverride(source, "spBase", &rules->spBase);
     readByteOverride(source, "spPerLevel", &rules->spPerLevel);
+    readByteOverride(source, "minimumMana", &rules->minimumMana);
     readByteOverride(source, "trainingFactor", &rules->trainingFactor, 1);
     if (source.contains("manaAttribute")) {
         const std::string name = manifestText(source.at("manaAttribute"));
@@ -239,6 +243,8 @@ ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, co
             ClassFormDefinition definition;
             definition.identity = {static_cast<int>(manifestNumber(value.at("nativeShadow"), 0, 15)),
                 ClassFormRef{manifestText(value.at("id")), manifestFormVersion(value.at("version"))}};
+            if (isDragoonFormId(definition.identity.form->id))
+                throw Exception("MM8 class manifest cannot define a reserved built-in Dragoon identity");
             if (isEnhancedMinotaurFormId(definition.identity.form->id))
                 throw Exception("MM8 class manifest cannot define a reserved built-in Minotaur identity");
             const bool complete = !value.contains("nativeTemplate");

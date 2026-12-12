@@ -71,6 +71,7 @@ UNIT_TEST(MM8ClassForms, AllSixteenNativeFormsKeepSelectedRulesAndExplicitPromot
         EXPECT_EQ(form.rules.hpPerLevel, context.classes.hpPerLevel[cls]);
         EXPECT_EQ(form.rules.spBase, context.classes.spBase[cls]);
         EXPECT_EQ(form.rules.spPerLevel, context.classes.spPerLevel[cls]);
+        EXPECT_EQ(form.rules.minimumMana, 0);
         EXPECT_EQ(form.rules.manaAttribute, context.classes.manaAttribute[cls]);
         EXPECT_EQ(form.rules.startingSkills, context.classes.startingSkills[cls / 2]);
         EXPECT_EQ(form.rules.masteryCaps, context.classes.masteryCaps[cls]);
@@ -231,6 +232,8 @@ UNIT_TEST(MM8ClassForms, UnsupportedRuleMechanicsAndLateNativeContextErrorsAreRe
         [](Rules &r) { r.description.assign(4096, 'x'); }, [](Rules &r) { r.hpBase = -1; },
         [](Rules &r) { r.hpPerLevel = 256; }, [](Rules &r) { r.spBase = -1; }, [](Rules &r) { r.spPerLevel = 256; },
         [](Rules &r) { r.manaAttribute = static_cast<mm8::ManaAttribute>(99); },
+        [](Rules &r) { r.minimumMana = -1; }, [](Rules &r) { r.minimumMana = 256; },
+        [](Rules &r) { r.minimumMana = 5; r.manaAttribute = mm8::ManaAttribute::None; },
         [](Rules &r) { r.startingStats[6].max = 9; }, [](Rules &r) { r.startingStats[6].base = 128; },
         [](Rules &r) { r.startingStats[6].cost = 0; }, [](Rules &r) { r.startingStats[6].gain = 128; },
         [](Rules &r) { r.startingSkills[38] = 3; }, [](Rules &r) { r.masteryCaps[38] = 5; },

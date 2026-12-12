@@ -27,7 +27,7 @@ struct MM8ForkCharacterState {
     bool operator==(const MM8ForkCharacterState &) const = default;
 };
 
-/** Fork-owned claims/traits only. Native progression, full custom characters and collection ledgers are separate owners. */
+/** Versioned fork claims, traits, Fortune receipts, collection history and physical storage. Native progression stays native. */
 struct MM8ForkState {
     bool architectRingClaimed = false;
     bool warlordRingClaimed = false;

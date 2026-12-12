@@ -48,6 +48,7 @@ struct ClassFormRules {
     int hpPerLevel = 0;
     int spBase = 0;
     int spPerLevel = 0;
+    int minimumMana = 0; // Maximum-SP floor only; never replenishes current mana. Native forms retain0.
     ManaAttribute manaAttribute = ManaAttribute::None;
     std::array<StartingStat, kStatCount> startingStats = {};
     std::array<int, kSkillCount> startingSkills = {}; // Native codes0 unavailable,1 optional,2 given.

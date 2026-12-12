@@ -2168,7 +2168,7 @@ int Character::GetMaxMana() const {
         case mm8::ManaAttribute::Personality: statBonus = GetParameterBonus(GetActualPersonality()); break;
         }
         const int perLevel = rules.spPerLevel * (GetActualLevel() + statBonus);
-        return std::max(0, rules.spBase + GetSkillBonus(ATTRIBUTE_MANA) + GetItemsBonus(ATTRIBUTE_MANA) + perLevel);
+        return std::max(rules.minimumMana, rules.spBase + GetSkillBonus(ATTRIBUTE_MANA) + GetItemsBonus(ATTRIBUTE_MANA) + perLevel);
     }
     if (engine->gameTitle() == GameTitle::MM6) {
         // The mana attribute dispatch is executable-backed. The remaining

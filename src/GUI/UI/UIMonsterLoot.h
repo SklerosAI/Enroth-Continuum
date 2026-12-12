@@ -8,6 +8,7 @@
 
 #include "Engine/Objects/Actor.h"
 #include "Engine/MM8/MM8ItemRecord.h"
+#include "Engine/MM8/MM8PartyServices.h"
 #include "GUI/GUIWindow.h"
 
 class GUIWindow_MonsterLoot : public GUIWindow {
@@ -48,7 +49,8 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     HouseId _bountyHall = HOUSE_INVALID;
     int _mm8BountyBoard = -1;
     bool _mm8BountyNpc = false;
-    Time _mm8BountyDeadline;
+    std::optional<MM8BountyBoard> _mm8BountyQuote;
+    uint64_t _mm8BountySession = 0;
     int _characterIndex = -1;
     int _inventoryIndex = -1;
     Mastery _mastery = MASTERY_NONE;

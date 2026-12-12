@@ -13,6 +13,8 @@
 #include "Engine/MM8/MM8ClassFormManifest.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8EnhancedMinotaur.h"
+#include "Engine/MM8/MM8Dragoon.h"
+#include "Engine/MM8/MM8DragoonPromotions.h"
 #include "Engine/MM8/MM8EnhancedMinotaurSettings.h"
 #include "Engine/MM8/MM8PromotionManifest.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -112,15 +114,23 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
                 !base.promotionQuestProgram && !base.appearances, "single startup definition source");
     const bool enhancedMinotaur = mods::enhancedMinotaurEnabled(title);
-    const auto builtins = enhancedMinotaur ? enhancedMinotaurForms(nativeClasses) :
-        std::array<ClassFormDefinition, 4>{};
-    const auto selectedBuiltins = enhancedMinotaur ? std::span<const ClassFormDefinition>(builtins) :
-        std::span<const ClassFormDefinition>();
-    const auto classes = loadClassFormCatalog(files, title, nativeClasses, selectedBuiltins);
+    const bool dragoon = mods::dragoonClassEnabled(title);
+    std::vector<ClassFormDefinition> builtins;
+    if (enhancedMinotaur) {
+        const auto forms = enhancedMinotaurForms(nativeClasses);
+        builtins.insert(builtins.end(), forms.begin(), forms.end());
+    }
+    if (dragoon) {
+        const auto forms = dragoonForms(nativeClasses);
+        builtins.insert(builtins.end(), forms.begin(), forms.end());
+    }
+    const auto classes = loadClassFormCatalog(files, title, nativeClasses, builtins);
     const auto appearances = loadAppearanceCatalog(files, title, appearanceRequirements);
     auto bindings = loadPromotionQuestBindings(files, title);
     if (enhancedMinotaur)
         bindings = enhancedMinotaurPromotionBindings(bindings);
+    if (dragoon)
+        bindings = dragoonPromotionBindings(bindings);
     if (!bindings.empty()) {
         // Validate the entire typed route/graph before resource indexing. The candidate constructs its own catalog
         // again against its own copied forms; this temporary preflight is never borrowed or published.

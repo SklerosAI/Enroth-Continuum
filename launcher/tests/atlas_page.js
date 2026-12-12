@@ -275,3 +275,10 @@ for (const feature of ['all-artifacts', 'storage']) {
   document.getElementById(`mm8-${feature}-toggle`).click();
   assert.strictEqual(sent.at(-1), `mm8-${feature}-off`);
 }
+
+window.Atlas.receive(state({mm8DragoonClass: false}));
+document.getElementById('mm8-dragoon-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-dragoon-on');
+window.Atlas.receive(state({mm8DragoonClass: true}));
+document.getElementById('mm8-dragoon-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-dragoon-off');

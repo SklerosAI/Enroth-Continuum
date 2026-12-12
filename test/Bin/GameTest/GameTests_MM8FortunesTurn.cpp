@@ -979,8 +979,14 @@ GAME_TEST(MM8FortunesTurn, EnchantRerollRetainsNativeOwnerAndRefusesStaleSameIdR
     game.runGameRoutine([&] {
         auto &inventory = pParty->pCharacters.rosterAt(0).inventory;
         Item replacement = inventory.take(inventory.entry(record));
-        ASSERT_TRUE(replacement.IsIdentified());
-        replacement.flags &= ~ITEM_IDENTIFIED;
+        // Native enchantment preserves identification. Change the actual prior state, whichever it was.
+        if (replacement.IsIdentified())
+            replacement.flags &= ~ITEM_IDENTIFIED;
+        else
+            replacement.flags |= ITEM_IDENTIFIED;
+        ASSERT_EQ(replacement.itemId, accepted.itemId);
+        ASSERT_NE(replacement.IsIdentified(), accepted.IsIdentified());
+        ASSERT_NE(ore_test::nativeItem(replacement), ore_test::nativeItem(accepted));
         ASSERT_TRUE(inventory.tryRestoreAt(record, Pointi(0, 0), replacement));
     });
     auto items = ore_test::ownedItems(*pParty);

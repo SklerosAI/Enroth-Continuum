@@ -62,12 +62,18 @@ GAME_TEST(MM8GuardReload, EarnedAggressionSurvivesActualCoveDepartureAndReentryW
         EXPECT_EQ(engine->_persistentVariables.mapVars[9], 0);
         EXPECT_EQ(pParty->PartyTimes.CounterEventValues[5], timer);
         const int victim = qr::guard();
+        const MonsterId nativeId = pActors[victim].monsterInfo.id;
+        const int nativeGroup = pActors[victim].group;
+        const int nativeMaxHp = pActors[victim].monsterInfo.hp;
         ASSERT_NO_FATAL_FAILURE(qr::hitGuard(game));
-        const int damagedHp = pActors[victim].hp;
+        ASSERT_LT(pActors[victim].hp, nativeMaxHp);
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         ASSERT_NO_FATAL_FAILURE(qr::guardMap(game));
         EXPECT_EQ(qr::guard(), victim);
-        EXPECT_EQ(pActors[victim].hp, damagedHp);
+        EXPECT_EQ(pActors[victim].monsterInfo.id, nativeId);
+        EXPECT_EQ(pActors[victim].group, nativeGroup);
+        EXPECT_EQ(pActors[victim].monsterInfo.hp, nativeMaxHp);
+        EXPECT_EQ(pActors[victim].hp, nativeMaxHp); // Ordinary entry initializes living native actors at full HP.
         ASSERT_NO_FATAL_FAILURE(qr::expectGuard(fixed));
         ASSERT_NO_FATAL_FAILURE(qr::observeGuardAI(game, fixed));
         EXPECT_EQ(pParty->PartyTimes.CounterEventValues[5], timer);

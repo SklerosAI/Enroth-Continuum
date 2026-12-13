@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Testing/Game/GameTest.h"
+#include "Engine/Graphics/Vis.h"
 #include "MM8RecoveryTestHelpers.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/MM8/MM8WorldSource.h"

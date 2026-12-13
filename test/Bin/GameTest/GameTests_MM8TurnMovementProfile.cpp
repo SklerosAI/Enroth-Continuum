@@ -37,12 +37,24 @@ GAME_TEST(MM8TurnMovementProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
     EXPECT_EQ(pParty->pCharacters[0].mana, mana);
     EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
+    // Saving a live movement queue is deliberately unsupported. Return uses the ordinary turn toggle to reach
+    // the settled save boundary. The bug concerns loading during movement, not serializing unfinished turn state.
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(2);
+    recovery::expectRealtime();
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_NONE);
+    ASSERT_TRUE(pTurnEngine->pQueue.empty());
+    EXPECT_EQ(pParty->pCharacters[0].mana, mana);
+    EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     expectFile("save000.mm8", 100, false);
+    ASSERT_NO_FATAL_FAILURE(recovery::enterMovement(game));
     ASSERT_TRUE(pParty->bTurnBasedModeOn);
     ASSERT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
-    // Same-process ordinary load must retire this actual old movement queue as well as restore the native file.
+    ASSERT_FALSE(pTurnEngine->pQueue.empty());
+    // Same-process ordinary load must retire this actual old movement queue as well as restore the settled file.
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
     recovery::expectRealtime();
     ASSERT_NO_FATAL_FAILURE(recovery::torch(game));

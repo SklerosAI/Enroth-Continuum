@@ -151,10 +151,22 @@ GAME_TEST(MM8Rest, TerminalMembersLoseBuffsWithoutBeingRevivedOrHealingInactiveR
     const std::array conditions = {CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED};
     for (int slot = 2; slot < 5; ++slot) {
         auto &member = pParty->pCharacters[slot];
+        // Petrified bodies still receive native periodic recovery. Declare no item/skill contribution and an
+        // active zero-power Body buff, so a periodic tick cannot hide the rest transaction's terminal HP policy.
+        member.inventory.clear();
+        member.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+        auto &regeneration = member.pCharacterBuffs[CHARACTER_BUFF_REGENERATION];
+        regeneration.Reset();
+        ASSERT_TRUE(regeneration.Apply(expiry, MASTERY_MASTER, 0, 0, 0));
         member.conditions.set(conditions[slot - 2], pParty->GetPlayingTime());
         member.health = 0;
         member.mana = 3;
         seedLongBuffs(member, expiry);
+        ASSERT_FALSE(member.getActualSkillValue(SKILL_REGENERATION));
+        ASSERT_TRUE(regeneration.Active());
+        EXPECT_EQ(regeneration.power, 0);
+        ASSERT_TRUE(member.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
+        expectNativeBuffs(member, true);
     }
     pParty->SetFood(foodRequiredToRest);
     game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
@@ -164,6 +176,8 @@ GAME_TEST(MM8Rest, TerminalMembersLoseBuffsWithoutBeingRevivedOrHealingInactiveR
         EXPECT_TRUE(member.conditions.has(conditions[slot - 2]));
         EXPECT_EQ(member.health, 0);
         EXPECT_EQ(member.mana, 3);
+        EXPECT_FALSE(member.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Active());
+        EXPECT_FALSE(member.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
         expectNativeBuffs(member, false);
     }
 }

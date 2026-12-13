@@ -42,12 +42,18 @@ now exercise their actual input boundaries. Hidden review finds and repairs loca
 The corrected editor shows Update, Delete and Dismiss without placeholders. Broader source-family, presentation,
 original-import and campaign acceptance remain separate. Carryover receives no credit toward the new 100 outcomes.
 
-At the December 13 round end, `codex/mm8` is the single continuing MM8 branch and checkout. Four temporary MM8
-checkouts and 169 integrated or equivalent temporary refs are retired after verified private Git-history and
-local-file preservation. Other-title, shared, artwork and renderer experiments remain unchanged.
+`codex/mm8` is the single continuing MM8 branch and checkout. The hundred-outcome round retires four temporary
+MM8 checkouts and 169 integrated or equivalent temporary refs. The owner's later archive cleanup retires four
+superseded shared-lane refs and two already-merged artwork/renderer snapshots. The continuing MM6/MM7 checkouts
+and the HD-artwork checkout with uncommitted work remain.
 
-The source checkout remains on the internal disk. Its build, toolchain, cache and capture/artifact paths resolve
-to the mounted SSD development image. Use `git worktree list` for the live checkout inventory.
+Supplemental history bundles and duplicate verification repositories are removed at the owner's request. Original
+game assets, unique artwork, owner saves, installed helpers and small acceptance records remain. Exact duplicate raw
+art exports have a private reconstruction manifest pointing to retained originals.
+
+The source checkout remains on the internal disk. Build, toolchain, cache and capture/artifact paths resolve to the
+mounted SSD development image. Reproducible compiled products and compiler caches are cleared. A fresh configure
+and rebuild is required before further engine checks or installation. Use `git worktree list` for the live inventory.
 
 ## New 100-outcome task
 
@@ -142,8 +148,9 @@ outcome credit. The original MM8 monster table has no STEAL row. Its AI fixture 
 explicitly declared attack program, separate from natural campaign exposure.
 
 The final guarded plan passes on runtime source `d1c79e47c`, including full unit and all three regular title suites,
-the enabled builtin/Cauri complement and all three startup armor modes. The development helper and test binaries
-are built for this source. The installed app is unchanged.
+the enabled builtin/Cauri complement and all three startup armor modes. The gate uses development helper and test
+binaries built for this source. Later owner-directed storage cleanup removes these reproducible compiled products.
+The installed app remains unchanged.
 
 | Final selection | Executed | Declared skips |
 | --- | ---: | ---: |

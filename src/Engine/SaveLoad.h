@@ -56,6 +56,9 @@ namespace mm8 {
 void parkCurrentMapBeforeDeath();
 /** Refresh the source map's RAM delta after its transport leave callbacks, without rewriting the paid autosave. */
 void parkCurrentMapAfterTransportLeave(const Party &source, MapId sourceMap, uint64_t sourceGeneration);
+
+/** Refresh a valid cross-map defeat callback's RAM delta without advancing the original pre-week visit timestamp. */
+void parkCurrentMapAfterDeathLeave(const Party &source, MapId sourceMap, uint64_t sourceGeneration, Time parkedVisitTime);
 } // namespace mm8
 
 // Returns false when a save cannot be safely admitted without changing the live game state.

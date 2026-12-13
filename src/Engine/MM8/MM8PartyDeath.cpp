@@ -1,12 +1,17 @@
 #include "MM8PartyDeath.h"
 
+
 #include <algorithm>
 #include <bit>
 #include <cstdint>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Objects/Actor.h"
@@ -116,6 +121,7 @@ void respawnDeadParty() {
     pMediaPlayer->PlayFullscreenMovie("losegame");
     if (pMovie_Track)
         pMediaPlayer->Unload();
+    const Time parkedVisitTime = pParty->GetPlayingTime();
     parkCurrentMapBeforeDeath(); // NativeSaveGame(0,0), before the skipped week. Never a named durable autosave.
     for (Character &member : pParty->pCharacters)
         member.giveAward(static_cast<AwardId>(43));
@@ -137,6 +143,17 @@ void respawnDeadParty() {
             }
         });
     if (engine->_currentLoadedMapId != map) {
+        if (engine->config->gameplay.FixMM8DefeatLeaveEvent.value()) {
+            const Party *source = pParty;
+            const MapId sourceMap = engine->_currentLoadedMapId;
+            const uint64_t sourceGeneration = mm8SessionBackingGeneration();
+            const GameState sourceState = uGameState;
+            onMapLeave(); // GrayFace native462C64 point: after revival/placement, before cross-map publication only.
+            if (pParty != source || engine->_currentLoadedMapId != sourceMap || mm8SessionBackingGeneration() != sourceGeneration ||
+                uGameState != sourceState || engine->_pendingTransition)
+                return; // A replacement callback owns its world/session/transition, including the revival/cleanup tail.
+            parkCurrentMapAfterDeathLeave(*source, sourceMap, sourceGeneration, parkedVisitTime);
+        }
         engine->_pendingTransition = MapDestination(map, PartyPlacement(pParty->pos, pParty->_viewYaw, pParty->_viewPitch, 0));
         PrepareWorld(1);
     }

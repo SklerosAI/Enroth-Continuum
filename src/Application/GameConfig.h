@@ -276,7 +276,7 @@ class GameConfig : public Config {
             "In vanilla, only recovered members could be selected by Tab."};
 
         Bool FixInactivePartyEvents = {this, "fix_inactive_party_events", true,
-            "MM6 only. With nobody active, run each event for one member who can act, picked once for the whole event. "
+            "MM6 and MM8 only. With nobody selected, run an uninterrupted event for one member who can act, picked once. "
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
@@ -294,6 +294,10 @@ class GameConfig : public Config {
         Bool FixMM8FeatherFall = {this, "fix_mm8_feather_fall", true,
             "MM8 only. Respect Feather Falling equipment after outdoor collision, as GrayFace does. "
             "Disable to restore the native omission on that landing path. Native initial-landing and falling-speech protection remain."};
+
+        Bool FixMM8ProtectionFromMagicPoison = {this, "fix_mm8_protection_from_magic_poison", true,
+            "MM8 only. Protection from Magic blocks poison after consuming its charge, as GrayFace does. "
+            "Disable for native charge consumption followed by equipment checks and possible poisoning."};
 
         Bool FixMM8AcidBurst = {this, "fix_mm8_acid_burst", true,
             "MM8 only. Load Acid Burst's original 'none' damage-school tag as Water, as the GrayFace patch does. "
@@ -498,6 +502,13 @@ class GameConfig : public Config {
             "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
             "chest screen turns. In vanilla, an item that didn't fit was never shown."};
 
+        Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
+            "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "
+            "Modified data remains as supplied. Read at resource initialization."};
+        Bool FixMM8TrashPerception = {this, "fix_mm8_trash_perception", true,
+            "MM8 only. Recognized original trash heaps check Perception and share the existing failure message. "
+            "Modified event data remains as supplied. Read at resource initialization."};
+
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "
             "Modified or unrecognized files are left as supplied."};
@@ -536,6 +547,14 @@ class GameConfig : public Config {
         Bool FixMM8TelepathyLoot = {this, "fix_mm8_telepathy_loot", true,
             "MM8 only. Inspecting a monster defers random treasure until its corpse is looted, as the GrayFace patch does. "
             "Cached gold is still paid once. In vanilla inspection generated treasure that corpse looting then skipped."};
+
+        Bool FixMM8TemporaryResistance = {this, "fix_mm8_temporary_resistance", true,
+            "MM8 only. Add the unsigned temporary resistance word once to the seven native combat resistance getters, "
+            "as the GrayFace patch does. Native racial immunity returns first. Off preserves the ignored temporary words."};
+
+        Bool FixMM8DefeatLeaveEvent = {this, "fix_mm8_defeat_leave_event", true,
+            "MM8 only. Run map-leave events on cross-map defeat after revival and placement, as the GrayFace patch does. "
+            "Keep their valid source-map changes with the original pre-week visit timestamp. Same-map defeat does not leave."};
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};

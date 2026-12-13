@@ -943,6 +943,15 @@ static EvtTargetCharacter mm6InactivePartyEventTarget(RandomEngine *rng) {
     return candidates.empty() ? CHOOSE_PLAYER1 : rng->randomSample(candidates);
 }
 
+/** MM8's five occupied bodies, regardless of recovery; native GF fallback is the first occupied position. */
+static EvtTargetCharacter mm8InactivePartyEventTarget(RandomEngine *rng) {
+    std::vector<EvtTargetCharacter> candidates;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        if (pParty->pCharacters[slot].CanAct())
+            candidates.push_back(slot == 4 ? CHOOSE_PLAYER5 : static_cast<EvtTargetCharacter>(slot));
+    return candidates.empty() ? CHOOSE_PLAYER1 : rng->randomSample(candidates);
+}
+
 /**
  * @param ir                            MoveToMap instruction.
  * @return                              Where it sends the party. An all-zero position means the script isn't placing
@@ -1153,8 +1162,11 @@ EvtTransition EvtInterpreter::execute(int startStep) {
 
     int step = startStep;
 
-    _pickActiveStandIn = engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixInactivePartyEvents.value();
+    _pickActiveStandIn = (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) &&
+        engine->config->gameplay.FixInactivePartyEvents.value();
     _activeStandIn.reset();
+    if (engine->gameTitle() == GameTitle::MM8 && _pickActiveStandIn && !pParty->hasActiveCharacter())
+        _activeStandIn = mm8InactivePartyEventTarget(grng); // GF entry hook chooses before the first event command.
     _who = resolveTarget(CHOOSE_ACTIVE);
     if (_who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && !_pickActiveStandIn)
         _who = CHOOSE_RANDOM;
@@ -2585,7 +2597,7 @@ int EvtInterpreter::activeMemberIndex() {
 
 EvtTargetCharacter EvtInterpreter::activeStandIn() {
     if (!_activeStandIn)
-        _activeStandIn = mm6InactivePartyEventTarget(grng);
+        _activeStandIn = engine->gameTitle() == GameTitle::MM8 ? mm8InactivePartyEventTarget(grng) : mm6InactivePartyEventTarget(grng);
     return *_activeStandIn;
 }
 

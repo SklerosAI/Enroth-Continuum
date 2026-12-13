@@ -778,6 +778,47 @@ separate the source and options. Fixtures explicitly supply acquisition, native 
 geometry. They do not establish natural artifact acquisition, all fall physics, installed acceptance or a complete
 artifact catalog. Source authoring is separate from centrally executed validation.
 
+## Native periodic recovery and condition protection
+
+MM8's periodic update treats equipment, the Body Regeneration spell and the Regeneration skill as independent
+sources. The original GOG equipment branch at `0x493CED..0x493D61` recognizes HP artifacts509/520 and SP artifact513.
+Only native equipment IDs through151 read ordinary regeneration enchantments. MM7's Ethric515, Hermes529,
+Mind's Eye532 and Hero's Belt535 identities do not supply MM8 drain or recovery effects.
+
+The native skill branch at `0x493E47..0x493E9F` adds1/2/3/4 HP according to Novice/Expert/Master/Grandmaster,
+independent of skill rank. The Body spell adds its own power. The HP checks at `0x493D76`, `0x493DE5` and
+`0x493E82` refuse dead and eradicated recipients, while the SP increment at `0x493EDE..0x493F0A` has no matching
+HP terminal-state gate. Only occupied bodies receive these updates. Positive HP can wake an unconscious recipient.
+
+The fork retains its existing elapsed-five-minute aggregation and saved last-regeneration timestamp. It also
+retains `regen_stacking` and `regen_keeps_overflow`. With stacking disabled, at most one equipped HP source and
+one SP source contribute. Skill and Body spell remain independent additions. With stacking enabled, every
+qualifying equipped item contributes. These options are fork extensions, separate from the original single-update
+control flow. New item, skill or timer state is not added to the save format.
+
+MM8's condition dispatch at `0x493735` gives equipped artifacts a separate protection table. Sleep checks518/534,
+Fear534/537, poison and disease511, paralysis511/534 and petrification534. Insanity has no artifact protection
+in this dispatch. Standard protection enchantments remain separate. Broken and backpack items are not worn
+protection. MM7's Yoruba505, Cloak530, Ghoul507 and Kelebrim520 aliases do not protect MM8 recipients.
+
+Protection from Magic's corrected poison behavior remains enabled by default. The MM8-only
+`gameplay.fix_mm8_protection_from_magic_poison` option controls the original difference. Native
+`0x4934E4..0x49351E` spends a charge, then checks equipment and can still apply poison. GrayFace2.5.7 replaces
+its1.1 branch at `0x4917C0` with a jump to the common consume-and-block path at `0x49193A`. Disabling the option
+restores that native charge-before-equipment behavior for all three poison severities. Other conditions retain
+the existing spell policy. Explicitly unblockable condition calls bypass the blocker in either setting.
+
+See [periodic rules](../src/Engine/MM8/MM8RegenerationRules.h),
+[condition rules](../src/Engine/MM8/MM8ConditionRules.h),
+[scheduler](../src/Engine/Engine.cpp), [blocker](../src/Engine/Conditions.cpp),
+[ordinary waits](../test/Bin/GameTest/GameTests_MM8Regeneration.cpp),
+[actual special attacks](../test/Bin/GameTest/GameTests_MM8ConditionEquipment.cpp) and
+[fresh-file continuation](../test/Bin/GameTest/GameTests_MM8RegenerationProfile.cpp).
+Fixtures declare legal equipment/skill/promotion prerequisites, survivable HP and repeated condition onsets.
+Original Sleep/Fear special-attack rows are absent, so those two equipment rules have table-level controls rather
+than invented natural monster exposure. Source authoring does not establish executed acceptance, full condition
+coverage, a complete artifact catalog or natural acquisition.
+
 ## Merchant pricing
 
 MM8's native Merchant calculation at `0x491F98` multiplies learned ranks by mastery and adds effective-rank bonuses
@@ -946,6 +987,31 @@ Fist projectiles. Their native-off dispatch returns without a projectile or soun
 branch does. Caller-owned casting windup and recovery remain. The actual AI fixture supplies these spell slots
 explicitly. It does not claim an original naturally occurring caster or heard audio acceptance.
 
+MM8 startup parses monster projectile names through the existing default-on `gameplay.fix_monster_missiles`.
+`FireAr` maps to the flaming-arrow projectile and `Rock` to the Earth projectile. Off mode leaves those two
+unrecognized, while canonical `ARROWF` and `EARTH` remain supported. This changes projectile selection, not the
+attack row's damage type. The actual attack-two AI acceptance fixture retains parsed projectile fields and
+supplies only selection, placement and target prerequisites. It does not establish naturally encountered combat
+or every monster projectile family.
+
+MM8 incoming missiles apply independent native halves for personal Shield, functional Shielding and Storm
+enchantments, and each functional hand shield with Grandmaster Shield. The original `0x438B7E..0x438BEF` path
+has no party-wide Shield test or MM7 artifact-ID cases. The corrected MM8 consumer leaves those sibling rules
+unchanged. Its actual-arrow fixtures supply legal skill, equipment and personal-buff prerequisites.
+
+Two independent default-on data options apply only to recognized original MM8 files with exact hash and
+structural guards. `gameplay.fix_mm8_juggernaut_radius` changes the three audited monster-description radii from
+175 to 166. The original indoor doorway fixture uses that actual geometry. Actor preparation already reloads its
+radius from the selected description table, including restored actors. Stored raw radius and current runtime
+radius are separate witnesses when the option changes. This adds no new saved-state owner.
+
+`gameplay.fix_mm8_trash_perception` changes the audited trash-heap skill selectors to Perception and unifies their
+failure message reference. Event 282 still grants its one native random reward and changes to repeat event 284.
+The skill check determines disease and failure feedback, not reward eligibility. Repeat rummaging adds no reward.
+The bounded actual route covers that heap and its feedback branches. Other audited operands have exact data
+controls, without a claim of every authored map route. Unknown, modified and already-patched files remain as
+supplied. The flags are captured when resources open. No original script or message text is redistributed.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
@@ -982,6 +1048,23 @@ treasure is generated at the ordinary corpse transaction. Carried item IDs and t
 separate physical ownership. Off retains the native early treasure that inspection exposes but corpse looting
 skips. Item acquisition still passes through the ordinary party transfer and artifact-collection hooks. MM6/MM7
 retain their existing behavior. Runtime acceptance for these source contracts belongs to the title status.
+
+MM8's default-on `gameplay.fix_mm8_temporary_resistance` adds the unsigned saved temporary resistance word once
+to each of its seven proven combat getters: Fire, Air, Water, Earth, Spirit, Mind and Body. The native racial
+65000 immunity exits before this addition. Off retains the native ignored bonus bank. This enables no Light,
+Dark, Magic or Physical party-damage resistance case and changes no stored-word EVT arithmetic.
+
+Default-on `gameplay.fix_mm8_defeat_leave_event` runs leave events only for a cross-map defeat, after the native
+week, revival and destination placement and before destination publication. Valid callback changes refresh the
+source map's RAM delta with its original pre-week visit time; they do not add a durable autosave or move the
+refill clock forward by a week. The original pre-week park and Arena exemption remain. Replacement sessions or
+callback transitions own their own continuation. Off and same-map defeat retain their native no-leave behavior.
+
+MM8 honors the existing default-on `gameplay.fix_inactive_party_events` for an uninterrupted event run. With no
+selected member, it picks one occupied body on entry, before the first command, that can act, ignoring recovery,
+and keeps that choice for the run; if none can act it uses the first occupied position. Off retains a new random occupied choice per command.
+Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
+All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.
 
 ## Native event cannon
 

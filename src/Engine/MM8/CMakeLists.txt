@@ -15,6 +15,9 @@ add_library(engine_mm8_executable STATIC
     MM8MapNotes.cpp MM8MapNotes.h
     MM8ArtifactCollection.cpp MM8ArtifactCollection.h
     MM8ArtifactEffects.cpp MM8ArtifactEffects.h
+
+    MM8RegenerationRules.cpp MM8RegenerationRules.h
+    MM8ConditionRules.cpp MM8ConditionRules.h
     MM8StorageState.cpp MM8Storage.h
     MM8Classes.h MM8Skills.h MM8Spells.h)
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
@@ -138,4 +141,20 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_artifact_effects PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_artifact_effects)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_artifact_effects)
+
+    add_library(test_engine_mm8_passive_rules OBJECT Tests/MM8RegenerationRules_ut.cpp Tests/MM8ConditionRules_ut.cpp)
+    target_link_libraries(test_engine_mm8_passive_rules PUBLIC testing_unit engine_mm8_executable)
+    target_check_style(test_engine_mm8_passive_rules)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_passive_rules)
+endif()
+
+add_library(engine_mm8_data_fixes STATIC MM8DataFixes.cpp MM8DataFixes.h)
+target_link_libraries(engine_mm8_data_fixes PUBLIC utility)
+target_check_style(engine_mm8_data_fixes)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_data_fixes OBJECT Tests/MM8DataFixes_ut.cpp)
+    target_link_libraries(test_engine_mm8_data_fixes PUBLIC testing_unit engine_mm8_data_fixes)
+    target_check_style(test_engine_mm8_data_fixes)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_data_fixes)
 endif()

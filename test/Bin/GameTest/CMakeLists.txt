@@ -81,6 +81,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SpecialJump.cpp
         GameTests_MM8SpellsSF.cpp
         GameTests_MM8Resistance.cpp
+        GameTests_MM8GrayFaceOwners.cpp
+        GameTests_MM8EventOwnerProfile.cpp
+        GameTests_MM8DefeatLeaveProfile.cpp
         GameTests_MM8SessionResources.cpp
         GameTests_MM8SessionPersistence.cpp
         GameTests_MM8CustomRecruits.cpp
@@ -153,9 +156,14 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8MapTimers.cpp
         GameTests_MM8ItemEffects.cpp
         GameTests_MM8ArtifactEffects.cpp
+        GameTests_MM8Regeneration.cpp
+        GameTests_MM8RegenerationProfile.cpp
+        GameTests_MM8ConditionEquipment.cpp
         GameTests_MM8ItemLifecycle.cpp
         GameTests_MM8GrayFaceItemActions.cpp
         GameTests_MM8ItemContinuation.cpp
+    GameTests_MM8MissileData.cpp
+    GameTests_MM8MissileDataProfile.cpp
         GameTests_MM8ItemContinuationProfile.cpp
         GameTests_MM8ItemProducers.cpp
         GameTests_MM8ItemUse.cpp
@@ -164,6 +172,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8MonsterSpells.cpp
         GameTests_MM8BooksAndNotes.cpp
         GameTests_MM8ActorAI.cpp
+    GameTests_MM8MissileAliases.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Bookshelves.cpp

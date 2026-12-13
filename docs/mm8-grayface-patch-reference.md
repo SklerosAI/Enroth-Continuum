@@ -235,7 +235,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
-| O8 | Protection from Magic didn't stop Poison | engine | shared | `Conditions.cpp:43` |
+| O8 | Protection from Magic didn't stop Poison | engine | gated | Corrected default retained. MM8 `fix_mm8_protection_from_magic_poison` supplies native charge-before-poison comparator |
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
@@ -287,7 +287,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
 | H8 | `OnMapLeave` didn't run on party death | script | unchecked | |
 | H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
-| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | `FireAr` `Monsters.cpp:159`, no `Rock` branch |
+| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | Both aliases exist in `Monsters.cpp` behind `FixMonsterMissiles`. Actual parsed-row AI acceptance awaits central validation. |
 | H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
 | H12 | Monsters attacked corpses | engine | unchecked | |
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |

@@ -16,6 +16,7 @@
 #include "Engine/Mods/MinotaurCleric.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -426,6 +427,19 @@ void mm8::parkCurrentMapAfterTransportLeave(const Party &source, MapId sourceMap
         (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
         throw std::runtime_error("MM8 post-transport parking requires the unchanged loaded source session");
     parkCurrentMap();
+}
+
+void mm8::parkCurrentMapAfterDeathLeave(const Party &source, MapId sourceMap, uint64_t sourceGeneration, Time parkedVisitTime) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || pParty != &source || !pMapTable ||
+        engine->_currentLoadedMapId != sourceMap || sourceMap < MAP_FIRST || sourceMap > MAP_LAST ||
+        mm8SessionBackingGeneration() != sourceGeneration || engine->_pendingTransition ||
+        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
+        throw std::runtime_error("MM8 post-defeat parking requires the unchanged loaded source session");
+    if (isCurrentMapArena())
+        return; // Preserve the native defeat parking exemption.
+    auto [name, bytes] = encodeCurrentMapDelta(parkedVisitTime);
+    pMapDeltas.insert_or_assign(std::move(name), std::move(bytes));
+    (uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->lastVisitTime : pOutdoor->lastVisitTime) = parkedVisitTime;
 }
 
 void mm8::parkCurrentMapBeforeDeath() {

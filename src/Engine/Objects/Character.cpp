@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -2418,9 +2419,16 @@ int Character::GetActualResistance(Attribute resistance) const {
             if (leather.mastery() == MASTERY_GRANDMASTER && armour && armour->skill() == SKILL_LEATHER)
                 bonus += leather.level();
         }
-        // Native48FB71 zero-extends the BASE bank. EVT bonus words are retained storage, not another combat term.
+        int temporaryBonus = 0;
+        if (engine->config->gameplay.FixMM8TemporaryResistance.value()) {
+            // GrayFace wraps native48FB6A and adds the unsigned BONUS word. Only the seven validated getters reach here.
+            const auto storage = mm8::resistanceStorageBindings();
+            const auto pair = std::ranges::find(storage, binding.base, &mm8::ResistanceStorageBinding::base);
+            assert(pair != storage.end());
+            temporaryBonus = mm8::resistanceWord(this->*pair->bonus);
+        }
         const int magicBonus = resistance == ATTRIBUTE_RESIST_SPIRIT ? 0 : GetMagicalBonus(resistance);
-        return mm8::resistanceWord(this->*binding.base) + bonus + GetItemsBonus(resistance) + magicBonus;
+        return mm8::resistanceWord(this->*binding.base) + bonus + GetItemsBonus(resistance) + magicBonus + temporaryBonus;
     }
 
     signed int v10 = 0;  // [sp+14h] [bp-4h]@1
@@ -4804,26 +4812,42 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 if (!actorPtr->ActorHitOrMiss(playerPtr))
                     return;
 
-                bool shielded = false;
-                if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active())
-                    shielded = true;
-                if (pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active())
-                    shielded = true;
-                if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
-                    shielded = true;
-                if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_STORM))
-                    shielded = true;
-                if (playerPtr->wearsItem(ITEM_ARTIFACT_GOVERNORS_ARMOR))
-                    shielded = true;
-                if (playerPtr->wearsItem(ITEM_RELIC_KELEBRIM))
-                    shielded = true;
-                if (playerPtr->wearsItem(ITEM_ARTIFACT_ELFBANE))
-                    shielded = true;
-                if (InventoryConstEntry offHandItem = playerPtr->inventory.functionalEntry(ITEM_SLOT_OFF_HAND);
-                    offHandItem && offHandItem->isShield() && playerPtr->getActualSkillValue(SKILL_SHIELD).mastery() == MASTERY_GRANDMASTER)
-                    shielded = true;
-                if (shielded)
-                    dmgToReceive >>= 1;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    // MM8-Rel.exe 0x438B7E..0x438BEF applies these independently, truncating at each step.
+                    if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active())
+                        dmgToReceive >>= 1;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
+                        dmgToReceive >>= 1;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_STORM))
+                        dmgToReceive >>= 1;
+                    if (playerPtr->pActiveSkills[SKILL_SHIELD].mastery() == MASTERY_GRANDMASTER) {
+                        for (ItemSlot hand : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND}) {
+                            if (InventoryConstEntry shield = playerPtr->inventory.functionalEntry(hand); shield && shield->isShield())
+                                dmgToReceive >>= 1;
+                        }
+                    }
+                } else {
+                    bool shielded = false;
+                    if (playerPtr->pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active())
+                        shielded = true;
+                    if (pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active())
+                        shielded = true;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_SHIELDING))
+                        shielded = true;
+                    if (playerPtr->wearsEnchantedItem(ITEM_ENCHANTMENT_OF_STORM))
+                        shielded = true;
+                    if (playerPtr->wearsItem(ITEM_ARTIFACT_GOVERNORS_ARMOR))
+                        shielded = true;
+                    if (playerPtr->wearsItem(ITEM_RELIC_KELEBRIM))
+                        shielded = true;
+                    if (playerPtr->wearsItem(ITEM_ARTIFACT_ELFBANE))
+                        shielded = true;
+                    if (InventoryConstEntry offHandItem = playerPtr->inventory.functionalEntry(ITEM_SLOT_OFF_HAND);
+                        offHandItem && offHandItem->isShield() && playerPtr->getActualSkillValue(SKILL_SHIELD).mastery() == MASTERY_GRANDMASTER)
+                        shielded = true;
+                    if (shielded)
+                        dmgToReceive >>= 1;
+                }
             }
 
             if (actorPtr->buffs[ACTOR_BUFF_SHRINK].Active()) {
@@ -5354,6 +5378,22 @@ void Character::tickRegeneration(int tick5, const RegenData &rData) {
         int result = std::min(limit, current + amount);
         return keepOverflow ? std::max(current, result) : result;
     };
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native items are boolean sources, while skill and Body spell are independent additions.
+        // Retain the fork's optional multiple-item stacking, overflow and elapsed-tick aggregation policies.
+        const int hp = rData.hpSkillRegen + rData.hpSpellRegen + (stacking ? rData.hpRegen : rData.hpRegen != 0);
+        const int sp = stacking ? rData.spRegen : rData.spRegen != 0;
+        const auto periodic = [keepOverflow, tick5](int current, int limit, int perTick) {
+            const int clamped = static_cast<int>(std::min<int64_t>(limit, static_cast<int64_t>(current) + static_cast<int64_t>(tick5) * perTick));
+            return keepOverflow ? std::max(current, clamped) : clamped;
+        };
+        if (hp)
+            health = periodic(health, GetMaxHealth(), hp);
+        if (sp)
+            mana = periodic(mana, GetMaxMana(), sp);
+        return;
+    }
 
     if (stacking) {
         if (rData.hpSpellRegen || rData.hpRegen)

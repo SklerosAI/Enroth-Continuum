@@ -104,8 +104,16 @@ duration text, Armageddon and undead Light Bolt, sunrise and incapacitated shop 
 five fresh-process phases and six reviewed duration frames pass. Transport fixtures retain complete snapshots on
 the heap. Inventory retains its separate native incapacitated refusal, while the shop comparison follows the
 flag. Learned Light-spell fee fixtures stay outside the native free-noon minute. Original same-map transport
-routes, broader catalogues and installed acceptance remain separate. The next minimum boundary is outcome 70,
-with full regression deferred to outcome 100.
+routes, broader catalogues and installed acceptance remain separate.
+
+The seventh batch is accepted at `17a3635da`, bringing the new-task count to **70 of 100**. It covers native artifact
+hit effects, Swift boots and Feather Fall, club sound requests, Lloyd departure saves, Telepathy/late corpse loot,
+recovering portrait selection, independent portal snapshots, additional monster projectiles and effective mod
+status. All 27 focused checks, six fresh-process phases and scoped style pass. Eight final hidden frames are
+reviewed. Fire Spike capture waits for real flight clear of its caster, with the unchanged AI/impact case rechecked.
+The projectile spell slots are supplied fixtures, not proof of naturally occurring casters. Heard audio, full
+catalogues and installed/campaign acceptance remain separate. The next minimum boundary is outcome 80, with full
+regression deferred to outcome 100.
 
 ## Local 0.2 release wrap
 

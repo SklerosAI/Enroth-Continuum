@@ -187,7 +187,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M33 | Rare crash on a facet without a vertex | crash | unchecked | |
 | M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | |
 | M35 | Broken unidentified items shown green instead of red at a repair shop | interface | unchecked | |
-| M36 | Telepathy or a theft left a corpse without its random items | engine | unchecked | |
+| M36 | Telepathy or a theft left a corpse without its random items | engine | bounded accepted | Actual Telepathy, earned corpse loot and late artifact conservation pass. |
 | M37 | Light gray blinking in full screen | interface | n/a | |
 | M38 | Loading a save in the turn-based movement phase blocked spells | engine | unchecked | |
 | M39 | Monsters summoned by monsters got the wrong ally | engine | unchecked | |
@@ -230,13 +230,13 @@ Ours says where our engine stands today and what MM8 needs:
 | --- | --- | --- | --- | --- |
 | O1 | Smacker animation glitches and crashes in houses | crash | n/a | |
 | O2 | Events ran incorrectly with every member inactive | engine | gated | MM6 only, `EvtInterpreter.cpp:1062` |
-| O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | unchecked | |
+| O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
 | O4 | Save and load slot not preserved | interface | unchecked | |
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
 | O8 | Protection from Magic didn't stop Poison | engine | shared | `Conditions.cpp:43` |
-| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | gated | MM8 native72/522 initial landing/speech, `fix_mm8_feather_fall` repairs outdoor collision omission |
+| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
 | O12 | Haste failed with dead and weak members at once | engine | unchecked | |
@@ -244,9 +244,9 @@ Ours says where our engine stands today and what MM8 needs:
 | O14 | Temporary resistance bonuses didn't work | engine | unchecked | |
 | O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
 | O16 | Mok's delay before videos replaced | interface | n/a | |
-| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | gated | MM8 typed native rules, `fix_mm8_artifact_damage_ranges` |
-| O18 | Elderaxe dealt Fire instead of Water | engine | gated | MM8 native504, `fix_mm8_elderaxe_damage` |
-| O19 | Herald's Boots swiftness didn't work | engine | gated | MM8 native518 shares Swift20 bucket, `fix_mm8_herald_boots` |
+| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | bounded accepted | Native and corrected MM8 artifact damage bounds pass typed and actual-hit controls. |
+| O18 | Elderaxe dealt Fire instead of Water | engine | bounded accepted | Actual native504 hits use Water by default and native Fire when disabled. |
+| O19 | Herald's Boots swiftness didn't work | engine | bounded accepted | Actual native518 equip/attack shares the nonstacking Swift bucket. |
 | O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | gated | MM6 only, `Chest.cpp:64` |
 | O21 | DirectDraw error reports | interface | n/a | |
 | O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |
@@ -261,8 +261,8 @@ Ours says where our engine stands today and what MM8 needs:
 | O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | unchecked | |
 | O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
 | O33 | A "negative/0" crash in the stats screen | crash | unchecked | |
-| O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | open | `LloydsBook.cpp:188`, autosave at `:198` |
-| O35 | Town Portal autosaved after setting recovery | engine | unchecked | autosave at `TownPortalBook.cpp:161` |
+| O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |
+| O35 | Town Portal autosaved after setting recovery | engine | bounded accepted | Independent portal snapshot policy and dialog cross-product/fresh files pass. |
 | O36 | A Prismatic Light beam that didn't disappear | interface | unchecked | |
 | O37 | Movement rounding made walking imprecise and jumps low | engine | unchecked | see S26 |
 | O38 | Save failures on some systems | crash | n/a | |
@@ -283,10 +283,10 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H3 | Artifact skill bonuses stacked | engine | unchecked | |
 | H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
 | H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
-| H6 | Clubs swung without a sound | interface | open | MM6 only, `Character.cpp:4771` |
+| H6 | Clubs swung without a sound | interface | bounded accepted | Actual club sound requests and native-off/other-hand controls pass. |
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
 | H8 | `OnMapLeave` didn't run on party death | script | unchecked | |
-| H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | open | `Actor.cpp:722`, no MM8 row uses them |
+| H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
 | H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | `FireAr` `Monsters.cpp:159`, no `Rock` branch |
 | H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
 | H12 | Monsters attacked corpses | engine | unchecked | |
@@ -343,7 +343,7 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | --- | --- | --- | --- |
 | P1 | Condition priorities show the worst condition (`FixConditionPriorities`) | shared | `alternative_condition_priorities`, `Conditions.cpp:140` |
 | P2 | Stats screen shows the condition that sets the stats | bounded accepted | MM8 first native stat condition controls arithmetic and displayed label independently of portrait priority. |
-| P3 | Inactive members selectable, the attack key picks an active one | unchecked | |
+| P3 | Inactive members selectable, the attack key picks an active one | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
 | P4 | House animation no longer restarts on a topic click (`FixHouseAnimationRestart`) | unchecked | |
 | P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | `destroy_discharged_wands`, `GameConfig.h:428` |
 | P6 | A Black Potion with no effect isn't used up | gated | MM6 only, `Character.cpp:3418` |

@@ -372,7 +372,8 @@ GAME_TEST(MM8ProjectileOwner, NativeLastBodyKeepsImpactEquipmentThroughRealAirbo
     pActors[target].currentActionTime = 0_ticks;
     pActors[target].currentActionLength = Duration::fromMinutes(5); // Declared stationary collision target; no AI RNG while airborne.
     const Pid source = mm8::worldCharacterSource(pParty->pCharacters, 1);
-    ASSERT_EQ(source, Pid::character(49));
+    // MM8 world provenance encodes the retained record, beyond the legacy occupied-character helper range.
+    ASSERT_EQ(source, Pid(OBJECT_Character, 49));
     auto hp = actorTapes.hp(target);
     auto flights = tapes.custom([source] {
         AccessibleVector<ItemId> result;

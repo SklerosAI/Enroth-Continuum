@@ -312,11 +312,15 @@ inline void enterCove(EngineController &game) {
     ASSERT_TRUE(std::ranges::any_of(entrance, [](const EvtInstruction &ir) {
         return ir.opcode == EVENT_MoveToMap && pMapTable->GetMapInfo(ir.str) == pMapTable->GetMapInfo("d07.blv");
     }));
+    int authored = 0, eligible = 0, waterApproaches = 0, pointFailures = 0, pidFailures = 0, clicks = 0;
+    std::string lastPointFailure, lastClick, otherScreens;
     for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
         const BLVFace face = pOutdoor->faces[faceId];
+        authored += face.eventId == 501;
         if (face.eventId != 501 || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
             face.facePlane.normal.xy().length() < 0.5f)
             continue;
+        ++eligible;
         const Vec3f center = face.boundingBox.center();
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
         for (int side : {1, -1}) {
@@ -326,8 +330,10 @@ inline void enterCove(EngineController &game) {
                 bool water = false;
                 int floorFace = -1;
                 stand.z = ODM_GetFloorLevel(stand, &water, &floorFace) + 1;
-                if (water)
+                if (water) {
+                    ++waterApproaches;
                     continue;
+                }
                 const Vec2f delta = center.xy() - stand.xy();
                 const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
                 const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel,
@@ -339,13 +345,30 @@ inline void enterCove(EngineController &game) {
                     game.tick(2); // Settle on the original terrain/model floor before picking the entrance.
                     try {
                         game.pointMouseAtFace(faceId);
-                    } catch (const Exception &) {
+                    } catch (const Exception &e) {
+                        ++pointFailures;
+                        lastPointFailure = e.what();
                         continue;
                     }
-                    if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
+                    const auto pick = engine->PickMouseForInteraction();
+                    if (pick.pid != Pid::face(faceId)) {
+                        ++pidFailures;
                         continue;
+                    }
+                    const auto before = fmt::format("face={} screen={} active={} recovery={} inputBlocked={} pid={}/{} depth={} pos={},{},{}",
+                        faceId, std::to_underlying(current_screen_type), pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
+                        pParty->pCharacters[0].timeToRecovery.ticks(), bool(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT), std::to_underlying(pick.pid.type()), pick.pid.id(), pick.depth,
+                        pParty->pos.x, pParty->pos.y, pParty->pos.z);
+                    ++clicks;
                     game.pressAndReleaseButton(BUTTON_LEFT);
-                    game.tick(2);
+                    game.tick();
+                    const auto firstScreen = current_screen_type;
+                    game.tick();
+                    if (firstScreen != SCREEN_GAME || current_screen_type != SCREEN_GAME)
+                        otherScreens += fmt::format("{}/{};", std::to_underlying(firstScreen), std::to_underlying(current_screen_type));
+                    lastClick = fmt::format("{} -> screen1={} screen2={} active={} map={} pos={},{},{}", before,
+                        std::to_underlying(firstScreen), std::to_underlying(current_screen_type), pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
+                        std::to_underlying(engine->_currentLoadedMapId), pParty->pos.x, pParty->pos.y, pParty->pos.z);
                     if (current_screen_type == SCREEN_INPUT_BLV)
                         return;
                     if (current_screen_type != SCREEN_GAME)
@@ -354,7 +377,8 @@ inline void enterCove(EngineController &game) {
             }
         }
     }
-    throw Exception("No original Cove entrance face opened its native transition from a supported floor");
+    throw Exception("No original Cove entrance transition: authored={} eligible={} water={} pointFailures={} pidFailures={} clicks={} otherScreens={} lastPoint={} lastClick={}",
+        authored, eligible, waterApproaches, pointFailures, pidFailures, clicks, otherScreens, lastPointFailure, lastClick);
 }
 inline void guardMap(EngineController &game) {
     pParty->_questBits.set(static_cast<QuestBit>(10)); // Declared native pre-crime story branch, not earned hostility.

@@ -54,6 +54,9 @@ void prepare(EngineController &game, const std::vector<size_t> &occupied) {
             body._stats[stat] = 13;
             body._statBonuses[stat] = 0;
         }
+        // Luck participates in every incoming-damage resistance roll, including Physical. Declare a nonpositive
+        // bonus independently of the cleared resistance words so these projectile/ownership cases are unmitigated.
+        body._stats[ATTRIBUTE_LUCK] = 1;
         body.sResFireBase = body.sResFireBonus = 0;
         body.sResAirBase = body.sResAirBonus = 0;
         body.sResWaterBase = body.sResWaterBonus = 0;
@@ -78,8 +81,14 @@ void prepare(EngineController &game, const std::vector<size_t> &occupied) {
     for (size_t slot = 0; slot < occupied.size(); ++slot)
         GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
     game.tick(2);
-    for (const Character &body : pParty->pCharacters.roster())
+    for (const Character &body : pParty->pCharacters.roster()) {
         ASSERT_EQ(body.health, initialHealth);
+        ASSERT_EQ(body.GetActualLuck(), 1);
+        ASSERT_EQ(body.GetParameterBonus(body.GetActualLuck()), -6);
+        for (Attribute resistance : {ATTRIBUTE_RESIST_FIRE, ATTRIBUTE_RESIST_AIR, ATTRIBUTE_RESIST_WATER,
+                                     ATTRIBUTE_RESIST_EARTH, ATTRIBUTE_RESIST_SPIRIT, ATTRIBUTE_RESIST_MIND, ATTRIBUTE_RESIST_BODY})
+            ASSERT_EQ(body.GetActualResistance(resistance), 0);
+    }
 }
 
 std::vector<int> healths() {
@@ -247,8 +256,12 @@ GAME_TEST(MM8MonsterImpacts, SpellTwoSpraysRetainFanAbilityAndIncomingDamage) {
             stopFurtherAttacks(caster);
             game.tick(120); // Real sprite/party collision resolves every surviving bolt; no damage call injection.
             const int lost = initialHealth - pParty->pCharacters[0].health;
-            const int minimum = spell == SPELL_WATER_POISON_SPRAY ? 3 : 7;
-            const int maximum = spell == SPELL_WATER_POISON_SPRAY ? 4 : 12;
+            // Owned MM8 spell table 0x4F6860: Poison Spray24 is base2 plus rank*d2, Shrapmetal93 is base0 plus rank*d6.
+            // MM7's Shrapmetal 6+d6 is not an MM8 oracle. Keep these literals independent of the damage calculator.
+            EXPECT_EQ(pSpellDatas[spell].baseDamage, spell == SPELL_WATER_POISON_SPRAY ? 2 : 0);
+            EXPECT_EQ(pSpellDatas[spell].bonusSkillDamage, spell == SPELL_WATER_POISON_SPRAY ? 2 : 6);
+            const int minimum = spell == SPELL_WATER_POISON_SPRAY ? 3 : 1;
+            const int maximum = spell == SPELL_WATER_POISON_SPRAY ? 4 : 6;
             EXPECT_GE(lost, minimum);
             EXPECT_LE(lost, maximum * pieces); // Wrong spell1 Inferno63=138 is outside either fan's complete bound.
             EXPECT_LT(lost, 138);
@@ -276,17 +289,25 @@ GAME_TEST(MM8MonsterImpacts, AreaSpellsHitEachOccupiedSlotOnceAcrossTwoAndFiveRe
             ASSERT_TRUE(states.contains(AttackingRanged4));
             EXPECT_MISSES(states, AttackingRanged3);
             ASSERT_NE(hp.front(), hp.back());
+            EXPECT_EQ(pActors[caster].monsterInfo.spell2Id, spell);
+            EXPECT_EQ(pActors[caster].monsterInfo.spell2SkillMastery, CombinedSkillValue(7, MASTERY_MASTER));
+            EXPECT_FALSE(pActors[caster].buffs[ACTOR_BUFF_SHRINK].Active());
             stopFurtherAttacks(caster);
             for (size_t slot = 0; slot < order.size(); ++slot) {
                 SCOPED_TRACE(slot);
                 EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), order[slot]);
-                const int lost = initialHealth - pParty->pCharacters[slot].health;
+                const Character &body = pParty->pCharacters[slot];
+                EXPECT_EQ(body.GetParameterBonus(body.GetActualLuck()), -6);
+                EXPECT_EQ(body.GetActualResistance(ATTRIBUTE_RESIST_SPIRIT), 0);
+                const int lost = initialHealth - body.health;
                 if (spell == SPELL_FIRE_INFERNO) {
                     EXPECT_EQ(lost, 26); // Native12+2*rank; exact delta rejects repeated first-member hits.
                 } else if (spell == SPELL_LIGHT_PRISMATIC_LIGHT) {
                     EXPECT_EQ(lost, 32); // Native25+rank.
                 } else {
-                    EXPECT_GE(lost, 24); // Native10+rank*d(2..8).
+                    EXPECT_EQ(pSpellDatas[spell].baseDamage, 10);
+                    EXPECT_EQ(pSpellDatas[spell].bonusSkillDamage, 8);
+                    EXPECT_GE(lost, 24); // Native10+rank*d(2..8), without resistance/Luck halving.
                     EXPECT_LE(lost, 66);
                 }
             }

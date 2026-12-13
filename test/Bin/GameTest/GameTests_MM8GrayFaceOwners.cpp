@@ -120,10 +120,11 @@ GAME_TEST(MM8GrayFaceEvents, AllRecoveringChooseOnceButNativeOffDrawsForEachComm
     const bool oldActors = engine->config->debug.NoActors.value();
     auto *random = application->component<EngineRandomComponent>();
     const auto oldRandom = random->captureGameplayState();
-    const bool oldTracing = random->isTracing();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix); engine->config->debug.NoActors.setValue(oldActors);
-        random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); random->setTracing(oldTracing));
+        random->setType(oldRandom.type); random->restoreGameplayState(oldRandom));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
+    // Complete native loading precedes declared AI isolation. NoActors alone does not stop original ambient AI draws.
+    ASSERT_NO_FATAL_FAILURE(owner::quiesceOriginalActors(game));
     engine->config->debug.NoActors.setValue(true);
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);
@@ -131,9 +132,8 @@ GAME_TEST(MM8GrayFaceEvents, AllRecoveringChooseOnceButNativeOffDrawsForEachComm
         ASSERT_NO_FATAL_FAILURE(owner::prepareRecipientFixture(game, false));
         random->setType(RANDOM_ENGINE_SEQUENTIAL);
         random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 0});
-        random->setTracing(!fixed); // Temporary diagnostic: native-off command and award draws retain stack traces.
         ASSERT_NO_FATAL_FAILURE(owner::recipientInput(game));
-        SCOPED_TRACE(random->captureGameplayState().sequentialState);
+        EXPECT_EQ(random->captureGameplayState().sequentialState, fixed ? 1u : 3u);
         if (fixed) {
             owner::expectRecipient(*pParty, 1); // One-based sequential draw1 among occupied five.
         } else {
@@ -145,6 +145,8 @@ GAME_TEST(MM8GrayFaceEvents, AllRecoveringChooseOnceButNativeOffDrawsForEachComm
                 EXPECT_EQ(pParty->pCharacters[slot]._stats[ATTRIBUTE_INTELLIGENCE], slot == 3 ? 22 : 20);
             }
         }
+        EXPECT_EQ(pParty->pCharacters.rosterAt(2)._stats[ATTRIBUTE_MIGHT], 77);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(2)._stats[ATTRIBUTE_INTELLIGENCE], 88);
         EXPECT_FALSE(pParty->hasActiveCharacter());
     }
 }
@@ -157,6 +159,8 @@ GAME_TEST(MM8GrayFaceEvents, EntryDrawPrecedesRandomGoToBeforeAnyCharacterComman
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix); engine->config->debug.NoActors.setValue(oldActors);
         random->setType(oldRandom.type); random->restoreGameplayState(oldRandom));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
+    // Complete native loading precedes declared AI isolation. NoActors alone does not stop original ambient AI draws.
+    ASSERT_NO_FATAL_FAILURE(owner::quiesceOriginalActors(game));
     engine->config->debug.NoActors.setValue(true);
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);

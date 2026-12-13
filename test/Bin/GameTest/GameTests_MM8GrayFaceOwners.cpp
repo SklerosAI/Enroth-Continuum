@@ -32,6 +32,7 @@ GAME_TEST(MM8GrayFaceResistance, EventWordsReachStatsAndActualFireDamageWithNati
     owner::clearBaseResistanceFixture(hero);
     ASSERT_NO_FATAL_FAILURE(owner::applyBonusInput(game));
     owner::expectBonusWords(hero);
+    auto text = tapes.drawnTexts(); // One observer registration spans both independent policy samples.
     for (bool fixed : {false, true}) {
         SCOPED_TRACE(fixed);
         engine->config->gameplay.FixMM8TemporaryResistance.setValue(fixed);
@@ -41,7 +42,6 @@ GAME_TEST(MM8GrayFaceResistance, EventWordsReachStatsAndActualFireDamageWithNati
             EXPECT_EQ(hero.GetBaseResistance(owner::schools[i]), innate);
         }
         // The native unused schools remain raw owners; this correction creates no new party damage consumers.
-        auto text = tapes.drawnTexts();
         test.startTaping();
         game.goToInventory(0);
         game.pressGuiButton("CharacterWindow_Stats");

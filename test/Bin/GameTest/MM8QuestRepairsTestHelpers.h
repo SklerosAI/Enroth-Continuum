@@ -16,6 +16,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8TravelRules.h"
@@ -23,6 +24,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/mm7_data.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "GUI/GUIButton.h"
@@ -166,7 +168,10 @@ inline void takeHeart(EngineController &game, const Heart &heart) {
     ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
     ASSERT_FALSE(pSpriteObjects.empty());
     ASSERT_EQ(pSpriteObjects[0].containing_item.itemId, static_cast<ItemId>(heart.item));
-    const auto source = ore_test::nativeItem(pSpriteObjects[0].containing_item);
+    auto source = ore_test::nativeItem(pSpriteObjects[0].containing_item);
+    // Ordinary party pickup identifies zero-difficulty native items before storing the same physical record.
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(heart.item)].identifyAndRepairDifficulty, 0);
+    source.setRawDword(MM8ItemDword::FLAGS, source.rawDword(MM8ItemDword::FLAGS) | std::to_underlying(ITEM_IDENTIFIED));
     const int gold = pParty->GetGold();
     const auto xp = pParty->pCharacters.rosterAt(0).experience;
     ASSERT_EQ(ore_test::countItem(*pParty, static_cast<ItemId>(heart.item)), 0);
@@ -300,13 +305,63 @@ inline int guard() {
             return actor.id;
     throw Exception("Native Smuggler's Cove has no living guard in its active native group");
 }
+inline void enterCove(EngineController &game) {
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out02.odm"));
+    ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
+    const auto &entrance = engine->_localEventMap.function(501);
+    ASSERT_TRUE(std::ranges::any_of(entrance, [](const EvtInstruction &ir) {
+        return ir.opcode == EVENT_MoveToMap && pMapTable->GetMapInfo(ir.str) == pMapTable->GetMapInfo("d07.blv");
+    }));
+    for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
+        const BLVFace face = pOutdoor->faces[faceId];
+        if (face.eventId != 501 || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
+            face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        for (int side : {1, -1}) {
+            for (int distance : {100, 180, 250, 320}) {
+                Vec3f stand(center.x + side * normal.x * distance, center.y + side * normal.y * distance,
+                    face.boundingBox.z1 + 1);
+                bool water = false;
+                int floorFace = -1;
+                stand.z = ODM_GetFloorLevel(stand, &water, &floorFace) + 1;
+                if (water)
+                    continue;
+                const Vec2f delta = center.xy() - stand.xy();
+                const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+                const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel,
+                    delta.length()) * 180 / std::numbers::pi), -40, 40);
+                for (int pitch : {aim, 0, -20, 20}) {
+                    pParty->velocity = {};
+                    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                    pParty->velocity = {};
+                    game.tick(2); // Settle on the original terrain/model floor before picking the entrance.
+                    try {
+                        game.pointMouseAtFace(faceId);
+                    } catch (const Exception &) {
+                        continue;
+                    }
+                    if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
+                        continue;
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick(2);
+                    if (current_screen_type == SCREEN_INPUT_BLV)
+                        return;
+                    if (current_screen_type != SCREEN_GAME)
+                        game.goToGame();
+                }
+            }
+        }
+    }
+    throw Exception("No original Cove entrance face opened its native transition from a supported floor");
+}
 inline void guardMap(EngineController &game) {
     pParty->_questBits.set(static_cast<QuestBit>(10)); // Declared native pre-crime story branch, not earned hostility.
     pParty->_questBits.reset(static_cast<QuestBit>(231));
     if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out02.odm"))
         ASSERT_NO_FATAL_FAILURE(portalOut(game));
-    ASSERT_NO_FATAL_FAILURE(selectReadyHero(game)); // Portal recovery must finish before MM8 admits a face event.
-    ASSERT_NO_FATAL_FAILURE(::clickEventFace(game, 501)); // Native Cove entrance, not a forced reinitialization.
+    ASSERT_NO_FATAL_FAILURE(enterCove(game)); // Native Cove entrance, not a forced reinitialization.
     ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
     game.pressGuiButton("Transition_Yes");
     game.tick();

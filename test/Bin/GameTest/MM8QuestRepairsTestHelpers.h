@@ -52,6 +52,7 @@ inline const std::array<Heart, 2> hearts = {{
 inline void policies(bool heart, bool guard, bool topic) {
     // Before creation/fresh load: native autosaves must initialize complete original actor material.
     engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDecorations.setValue(false);
     engine->config->debug.NoDamage.setValue(true); // Actor records stay present; unrelated combat cannot alter a transaction.
     auto &config = engine->config->gameplay;
     config.FixMM8HeartDepartureRewards.setValue(heart);
@@ -161,6 +162,8 @@ inline void heartMap(EngineController &game, const Heart &heart) {
 }
 inline void takeHeart(EngineController &game, const Heart &heart) {
     ASSERT_NO_FATAL_FAILURE(heartMap(game, heart));
+    // World pickup first tries the active body. Travel recovery may have selected a different companion.
+    ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
     ASSERT_FALSE(pSpriteObjects.empty());
     ASSERT_EQ(pSpriteObjects[0].containing_item.itemId, static_cast<ItemId>(heart.item));
     const auto source = ore_test::nativeItem(pSpriteObjects[0].containing_item);
@@ -182,6 +185,8 @@ inline void takeHeart(EngineController &game, const Heart &heart) {
     EXPECT_EQ(pParty->pCharacters.rosterAt(0).experience, xp);
 }
 inline void clickIndoorEvent(EngineController &game, int event) {
+    // MM8 refuses face events without a ready active body; the preceding Town Portal starts recovery.
+    ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
     for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
         const auto face = pIndoor->faces[i];
@@ -205,6 +210,8 @@ inline void clickIndoorEvent(EngineController &game, int event) {
             } catch (const Exception &) {
                 continue;
             }
+            if (engine->PickMouseForInteraction().pid != Pid::face(i))
+                continue; // Visibility alone does not prove that the original face is within interaction reach.
             game.pressAndReleaseButton(BUTTON_LEFT);
             game.tick();
             if (current_screen_type != SCREEN_GAME)
@@ -298,6 +305,7 @@ inline void guardMap(EngineController &game) {
     pParty->_questBits.reset(static_cast<QuestBit>(231));
     if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out02.odm"))
         ASSERT_NO_FATAL_FAILURE(portalOut(game));
+    ASSERT_NO_FATAL_FAILURE(selectReadyHero(game)); // Portal recovery must finish before MM8 admits a face event.
     ASSERT_NO_FATAL_FAILURE(::clickEventFace(game, 501)); // Native Cove entrance, not a forced reinitialization.
     ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
     game.pressGuiButton("Transition_Yes");

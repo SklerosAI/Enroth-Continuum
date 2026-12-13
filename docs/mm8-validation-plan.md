@@ -25,9 +25,10 @@ Source `a844a4f4a` closes SAVE-20 with native layout, real-save hidden rendering
 and image-free-save compatibility checks. The local 0.2 package includes that implementation in helper `821b393ee`.
 Final source checks and native installed acceptance pass with the SSD unmounted: all Atlas buttons, copied-profile
 load/quicksave/normal quit/fresh-process reload, and MM8's real save preview. `ECv0.2.0` was published on 2026-12-06.
-The later accepted round 1 covers actual native ore-provider input and paid file continuation. The current
-restart boundary is the unaccepted enchantment/bounty/creation/map-note batch on the continuing status page.
-Complete Fortune source families and final combinations remain open.
+The later accepted round 1 covers actual native ore-provider input and paid file continuation. Carryover
+enchantment/bounty/creation/map-note controls and the first seven new-task rounds are accepted at their named scope.
+The continuing status page owns the remaining ten-outcome boundaries. Authored or integrated source receives no
+credit before its affected checks pass. Complete Fortune source families and final combinations remain open.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 
@@ -47,14 +48,10 @@ Absence of a located complete-domain proof also does not establish that its code
 | System or slice | Remaining prerequisite | Priority after authorization |
 |---|---|---|
 | SYS-49 deterministic trace replay | Title-tagged replay remains refused. Passive journals already work | Separate replay branch, not a logging or fresh-campaign prerequisite |
-| SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Minotaur creation foundation awaits Round 2 checks. Native adoption/promotion/equipment and Dragoon remain | After class, spell, progression and saved-form contracts |
-| SYS-53 Fortune's Turn | Bounded input, rendering, persistence and installed switches pass. Full source census and continuation remain | Owner priority. Artifact/storage follow their owners |
-| SYS-54 All Artifacts/Storage | MM8 package and its durable collected/storage owners are absent | Design the owner/schema boundary before Fortune combinations |
-| SYS-55 vendor-on-visit refresh | Native shops exist, requested optional MM8 behavior does not | After stock, deadlines and loot contracts |
 | SYS-42 genuine original-save continuation corpus | Lawful original-game fixtures and supported-state policy | Independent compatibility branch, do not block fresh port-produced campaigns |
 | Current installed-candidate acceptance | Repair passes bounded installed checks. Full campaign and final capabilities remain | Compare provenance early, install and physical acceptance late |
 
-Sibling-title tests and refusal controls do not supply positive evidence for these requested MM8 features.
+Sibling-title tests and refusal controls do not supply positive evidence for these requested MM8 boundaries.
 Original imports already have parser/staging evidence. The missing original-game trajectory is a narrower claim.
 The repair's bounded installed evidence does not establish final whole-campaign or complete mod acceptance.
 
@@ -76,12 +73,16 @@ SYS identifiers refer to the fixed inventory in [MM8 status](mm8-status.md#fixed
 | SYS-44–46 custom recruits, classes, appearance/voice | Missing consumers/APIs and complete required provider combinations | Extend existing platform contracts after native owners settle |
 | SYS-47–48 media and rendering/input | Lifecycle, finite presentation gaps and actual platform behavior | Targeted captures first, physical acceptance last |
 | SYS-50 GrayFace | Row-level reachable consumer and default-policy dispositions | Attach each row to its owning bundle |
-| SYS-56 overrides and SYS-58 delivery | Specific armor/portrait settings and current helper acceptance | Small override contracts, then frozen delivery |
+| SYS-51–52 Minotaur and Dragoon | Complete package combinations, natural prerequisites and Dragoon story candidate | Extend accepted forms/services/files |
+| SYS-53 Fortune's Turn | Full source census, natural acquisition and final combinations | Extend accepted native providers |
+| SYS-54 All Artifacts/Storage | Broader reward owners, acquisition and mod combinations | Retain accepted collection/stash files |
+| SYS-55 vendor-on-visit refresh | Complete native physical groups and domain combinations | Extend accepted optional refresh |
+| SYS-56 overrides and SYS-58 delivery | Complete art/configuration combinations and current helper acceptance | Retain accepted overrides, then frozen delivery |
 
-Concrete holds deserve earlier attention than catalogue expansion: the held Lloyd scroll-mastery and same-map
-Town Portal autosave contracts, map-note ownership/writeback, remaining guild
-access/deadline paths and exact Hour of Power caster/power behavior. Determine independent native intent before fixing
-disputed behavior. Existing refusal of some turn/rest/queued/targeted save states is a policy/implementation boundary,
+Retain the accepted held Lloyd mastery, same-map Town Portal autosave, map-note ownership, Hour of Power metadata
+and named guild/service contracts. Extend their remaining source, route, presentation/import and access/deadline
+domains only where the next outcome requires them. Determine independent native intent before fixing disputed
+behavior. Existing refusal of some turn/rest/queued/targeted save states is a policy/implementation boundary,
 not a test-only task or permission to silently drop state.
 
 Date runtime already has executed live synthetic timer/input and bank continuation evidence. Do not schedule a

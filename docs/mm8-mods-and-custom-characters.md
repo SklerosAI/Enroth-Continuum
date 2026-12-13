@@ -469,8 +469,8 @@ native formulas and do not alter HP growth to implement magic access.
 
 MM7 supports either magic path through its native alignment and Cleric promotion route, reaching Grandmaster Light
 or Dark at the corresponding Lord promotion. Future transfer preserves that path in MM8. MM6 retains its Master
-ceiling. MM7's Minotaur Cleric implementation has priority over MM6's Cleric-with-Axe variant. The MM8 creation
-selector and procedural cross-game interpreter are future implementation, not current capability claims.
+ceiling. MM7's Minotaur Cleric implementation has priority over MM6's Cleric-with-Axe variant. MM8 has explicit
+Light/Dark creation choices through its built-in provider. A procedural cross-game interpreter remains future work.
 
 Trainer, guild, spellbook, casting and character-screen paths must all use the active definition. Test each school
 before and after promotion, valid training to every rank, pre-promotion GM refusal and all original class controls.
@@ -512,8 +512,9 @@ The built-in class forbids helmets, boots and shields independently of body appe
 ordinary learned-skill and mastery requirements. Save and restore preflight checks equipped owners across all
 retained bodies, including inactive/additional characters, before durable publication or world replacement.
 
-These source contracts have authored controls awaiting central acceptance. Native quest prerequisites, body/item
-setup and invalid-equipment witnesses in those controls are declared fixtures. Complete natural acquisition,
+These source contracts have bounded accepted creation, adoption, promotion, equipment, guild/mastery and
+fresh-process controls. Native quest prerequisites, body/item setup and invalid-equipment witnesses in those
+controls are declared fixtures. Complete natural acquisition,
 original-save compatibility, appearance/item combinations and installed delivery retain their separate gates.
 
 ## Existing mods required for MM8
@@ -635,7 +636,8 @@ provider entries and six treasure tiers, held-versus-bag payment order, occupied
 The separate four-process `MM8FortunePaidProfile` checks one provider's pending, disabled, resumed and claimed state.
 A second matching bag ore is retained as a sentinel against paying twice. Restore compares saved RNG before map
 callbacks, and transaction RNG comparisons stay inside paused house input. No conversation lease is serialized.
-These controls await the next guarded ten-item integration round. Their presence alone closes no acceptance row.
+These native-provider input and paid-file continuation controls have bounded source acceptance. Complete source
+families, natural acquisition and final combinations retain their separate acceptance rows.
 
 MM8's open weapon-enchantment popup retains the queued session, character-instance and native-item fence.
 Each Reroll resolves that retained character, requires current active membership and the same physical record with
@@ -744,8 +746,9 @@ This supplies no new illustrated pack, voice or paperdoll.
 Startup-only `armor.tsv` accepts at most 32 rows of native item ID, base AC and AC bonus separated by tabs. Each
 value is 0–100, IDs are 1–802 and must name body armor. Every row validates before any override publishes; invalid
 input leaves native templates intact. Original archives are unchanged. Status APIs expose disabled, missing,
-loaded or ignored with counts, and startup logs summarize loading. The MM8 session panel displays effective counts and native fallback
-status without changing items or launch options. Its new actual-input and hidden-frame controls await central validation. Valid, disabled and invalid startup processes all pass actual native armor equip/AC
+loaded or ignored with counts, and startup logs summarize loading. The MM8 session panel displays effective counts
+and native fallback status without changing items or launch options. Its actual-input and hidden-frame controls
+have bounded source acceptance. Valid, disabled and invalid startup processes all pass native armor equip/AC
 controls. Four MM7 portrait slots, raw MM7 item IDs and MM7 launch flags are not MM8 contracts.
 
 ## Shared implementation and save compatibility

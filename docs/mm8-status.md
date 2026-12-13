@@ -17,7 +17,8 @@ separate. Installed app replacement and owner-save changes are outside this task
 Before editing runtime code, reconcile relevant shared/tooling changes against this branch and select exact
 acceptance predicates from the [validation plan](mm8-validation-plan.md). The accepted first round covers actual
 native ore-provider input and paid continuation.
-Resolve the unaccepted batch and its failing checks before extending regional/dungeon progression.
+Finish the remaining ten-outcome rounds and their minimum affected checks before extending the task.
+Authored or integrated source alone receives no accepted-outcome credit. The full suite remains due at outcome 100.
 
 The [full checklist](mm8-full-implementation-todo.md) owns requirement IDs and checkbox closure. This cleanup
 changes no checklist row, runtime owner or execution result. The contracts below summarize earlier accepted
@@ -45,8 +46,8 @@ The corrected editor shows Update, Delete and Dismiss without placeholders. Broa
 original-import and campaign acceptance remain separate. Carryover receives no credit toward the new 100 outcomes.
 
 The continuing build and toolchain links resolve to the mounted development image. Temporary lanes retain
-committed source for the next Dragoon batch. Use `git worktree list` and each checkout's status to locate these
-lanes. Preserve their source and private files until verified integration, then reconcile the temporary refs.
+committed source for the remaining rounds. Use `git worktree list` and each checkout's status to locate these lanes.
+Preserve their source and private files until verified integration, then reconcile the temporary refs.
 
 ## New 100-outcome task
 
@@ -149,9 +150,10 @@ rows closed. Fifteen foundation rows and eleven explicitly deferred future rows 
 These checkpoint counts are retained as historical accounting, not recalculated by this documentation cleanup.
 
 The fixed implementation inventory has 33 implemented baselines, 24 partial systems and one absent MM8
-features. Enhanced Minotaur is partial because built-in forms and creation code exist but remain unaccepted. **I** means the named production baseline exists, **P** means substantial code has held or
-missing scope, and **A** means no delivered MM8 implementation for that feature. They do not certify every native
-branch, complete campaign, original import or installed acceptance. The former equal-weight breadth estimate
+feature. Enhanced Minotaur retains partial status despite accepted built-in forms, creation, adoption and promotion
+contracts because complete package and campaign scope remains open. **I** means the named production baseline exists,
+**P** means substantial code has held or missing scope, and **A** means no delivered MM8 implementation for that
+feature. They do not certify every native branch, complete campaign, original import or installed acceptance. The former equal-weight breadth estimate
 is not an estimate of remaining effort or time. Count integrated providers once and keep inventory revisions explicit.
 
 ### Fixed coded-system inventory
@@ -208,10 +210,10 @@ is not an estimate of remaining effort or time. Count integrated providers once 
 | SYS-48 | [Remaining screens/render/physical input](../src/GUI/MM8HudLayout.h) | P |
 | SYS-49 | [MM8 deterministic trace/replay admission](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) | A |
 | SYS-50 | [Complete GrayFace correction set](../src/Application/GameConfig.h) | P |
-| SYS-51 | [Enhanced Minotaur requested package](mm8-mods-and-custom-characters.md), built-in creation/forms pending validation | P |
+| SYS-51 | [Enhanced Minotaur requested package](mm8-mods-and-custom-characters.md), accepted built-in forms, broader package open | P |
 | SYS-52 | [MM8 Dragoon requested package](../src/Engine/MM8/MM8Dragoon.h), bounded source and file contracts | P |
 | SYS-53 | [Fortune providers](../src/GUI/UI/MM8FortunesTurn.cpp), saved native receipts. Input, hidden UI and fresh-process rewards pass. Installed/combined-mod gates remain | P |
-| SYS-54 | [MM8 All Artifacts/Storage package](mm8-mods-and-custom-characters.md#storage-and-other-port-specific-boundaries), integrated source awaiting validation | P |
+| SYS-54 | [MM8 All Artifacts/Storage package](mm8-mods-and-custom-characters.md#storage-and-other-port-specific-boundaries), accepted collected/storage owners, broader package open | P |
 | SYS-55 | [MM8 vendor-on-visit refresh mod](../src/Engine/Mods/PrivateMods.cpp) | I |
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |
 | SYS-57 | [Three Rings/Warlord reward port](../src/Engine/Mods/ArcomageArtifacts.cpp) | I |
@@ -268,7 +270,9 @@ catalogues remain separate from this closed input contract.
 BOOK-06 retains five native beacon slots for all fifty original characters, preview images, expiration and retained
 owners. Inn reorder/dismissal must preserve character identity. The native-compatible archive has its original
 directory capacity. Larger port-produced outputs declare their extended-directory capability and refuse unsupported
-readers before publication. Held Lloyd scroll mastery and separate same-map Town Portal autosave contracts remain open.
+readers before publication. Learned beacon capacity, held-source mastery, Lloyd departure saves, same-map Town
+Portal autosave conservation and independent portal snapshots have bounded accepted contracts. Complete source,
+route and lifecycle catalogues remain open.
 
 See [spellbook input](../test/Bin/GameTest/GameTests_MM8Spellbook.cpp) and
 [travel spell controls](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp).
@@ -351,9 +355,9 @@ evidence. Guild, level/mastery training, bank/temple, bounty/Arena, tavern/food/
 named source/fresh-process contracts. Travel uses MM8's dungeon confirmations, mainland borders and transport
 tables rather than MM7's graph. Native props, conditions, defeat and actor/spell consumers retain their own controls.
 
-Full service configuration, authored access/deadline paths, remaining map-note presentation/import cases, held travel
-spells, exact Hour of
-Power metadata, consumable acquisition, combat/spell catalogues and native-import/campaign acceptance remain open.
+Full service configuration, authored access/deadline paths, remaining map-note presentation/import cases, travel
+source/route catalogues, consumable acquisition, combat/spell catalogues and native-import/campaign acceptance remain
+open. Native Hour of Power metadata and the named held-travel contracts have bounded accepted evidence.
 Optional vendor-on-visit refresh has separate round-1 source acceptance and is absent from the installed helper.
 
 See [shop input](../test/Bin/GameTest/GameTests_MM8Shops.cpp), [rules](mm8-data-and-rules.md),

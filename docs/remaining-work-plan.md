@@ -47,8 +47,8 @@ or unusable interaction takes precedence over catalogue expansion in any title. 
 the next ordinary session. Native precision questions without a symptom receive a bounded oracle task before a repair.
 
 Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenance and remaining audit acceptance,
-and MM8 feature work in its existing dependency order. The owner's next instruction can select one of these lanes.
-This documentation pass prepares the MM8 restart. It starts no implementation or gameplay tests.
+and MM8 feature work in its existing dependency order. The owner selects the current MM8 100-outcome task.
+The status page records accepted outcomes. Remaining campaign and delivery work keeps the order below.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -133,8 +133,8 @@ and once-only benefit.
 
 R3 reuses the existing opening and regional service journeys. Native periodic timer owners and scheduling already
 exist. Exact S24 floating-point setup rounding remains a narrower reference question. Resolve only the unsupported
-state or timer boundary consumed by the chosen route before extending it. Keep held Lloyd/Town Portal, map-note
-writeback, guild/deadline and Hour of Power questions attached to their own contracts. Include an authored indoor-item
+state or timer boundary consumed by the chosen route before extending it. Preserve accepted Lloyd/Town Portal,
+map-note, guild/service and Hour of Power contracts while resolving their remaining domains. Include an authored indoor-item
 placement witness when the selected dungeon consumes that disputed path. Do not assume its native intent from a
 shared no-floor deletion branch. Malformed-format and inactive-zero compatibility policies retain separate reviews.
 
@@ -196,22 +196,27 @@ injection only at new boundaries and reopen the result in a separate process. An
 uncertainty and retain recovery paths. Do not simulate power loss on the owner's real filesystem or saved games.
 Declared fixture state, natural acquisition, port-save durability and original-save compatibility are separate claims.
 
-## Deferred MM8 Minotaur enhancement
+## MM8 Minotaur enhancement follow-through
 
-**Backlog only, confirmed 2026-12-11.** Implement the optional enhanced Minotaur family after explicit resumption.
+The resumed source has accepted built-in forms, explicit creation choices, retained-family adoption, native
+promotion, equipment, guild/mastery and fresh-process contracts. Complete package and campaign acceptance remains
+open.
+
 Follow the [MM8 Minotaur specification](mm8-mods-and-custom-characters.md#minotaur-and-minotaur-lord): Body, Mind
 and Spirit plus a chosen Light or Dark path, Master ceilings before promotion and Grandmaster ceilings at Lord,
 with ordinary learning and training requirements. Include the Light/Dark creation choice, Cleric-based spell
 points, the agreed equipment rules and safe continuation for existing and recruited Minotaurs.
-The enhancement remains unimplemented and belongs to the resumed MM8 backlog. MM6/MM7 owner play continues.
+Keep natural quest acquisition, original-save compatibility, complete appearance/item combinations and installed
+delivery separate from the accepted source foundation. MM6/MM7 owner play continues.
 
-## Deferred MM8 minimal test design
+## MM8 minimal test design
 
-**Backlog only, requested 2026-12-11.** Design future MM8 tests to minimize redundant execution from the outset.
-Group compatible scenarios into shared initializations, New Game states, map loads and save/load sessions.
+The December 11 requirement applies to resumed MM8 development. Design tests to minimize redundant execution
+from the outset. Group compatible scenarios into shared initializations, New Game states, map loads and save/load sessions.
 Choose the cheapest decisive test for each distinct behavior and reuse existing coverage rather than adding
 overlapping cases for every line or helper. Preserve independent isolation, persistence and failure boundaries.
-Measure elapsed time, CPU time and setup counts when this work resumes. Apply this requirement to the resumed MM8 development rounds without weakening independent failure boundaries.
+Measure elapsed time, CPU time and setup counts during resumed work. Apply this requirement without weakening
+independent failure boundaries.
 
 ## Cost, delivery and stopping rules
 
@@ -242,7 +247,8 @@ Use existing receipts to track open player blockers, time to decisive feedback, 
 remaining named acceptance predicates. Test count and checkbox percentage are not measures of player readiness.
 Record a deferred check with its trigger and stop when the selected milestone is accepted. Necessary builds and
 installations proceed within a resumed task's authorized scope without repeated confirmation. New feature scope or
-release publication follows the owner's instruction. This planning task ends here and leaves development paused.
+release publication follows the owner's instruction. The current MM8 task completes the named 100 outcomes and
+final regression, then reports comprehensive status. Complete campaign and installed delivery are separate gates.
 
 ## Source
 

@@ -8,6 +8,7 @@
 #include "MM8PassiveEffectsTestHelpers.h"
 
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8SkillItemBonuses.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Objects/Actor.h"
@@ -304,12 +305,25 @@ GAME_TEST(MM8ProjectileOwner, NativeLastBodyKeepsImpactEquipmentThroughRealAirbo
     create(game, CLASS_MM8_DARK_ELF);
     site(game);
     engine->config->gameplay.FixMM8InactivePlayersActing.setValue(true); // Existing recovering-portrait input prerequisite.
-    // Native retained49 is the last original body. Occupancy/admission and learned skills are explicit fixtures.
+    // Retained49 is the last native record, originally a Dragon whose body cannot wear a bow. This tests stable
+    // projectile ownership, not that authored career: class, legal native archer appearance and skills are fixtures.
+    const auto originalInstance = pParty->pCharacters.mm8BindingForRoster(49).instanceId;
+    EXPECT_EQ(pParty->pCharacters.rosterAt(49).classType, CLASS_MM8_DRAGON);
+    EXPECT_FALSE(mm8::canWearByAppearance(pParty->pCharacters.rosterAt(49).uCurrentFace, ITEM_TYPE_BOW));
+    const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+    const int voice = pParty->pCharacters.rosterAt(0).uVoiceID;
+    const Sex sex = pParty->pCharacters.rosterAt(0).uSex;
+    ASSERT_TRUE(mm8::canWearByAppearance(face, ITEM_TYPE_BOW));
     const std::array<size_t, 3> order = {0, 49, 7};
     for (size_t roster : order) {
         Character &body = pParty->pCharacters.rosterAt(roster);
         body.classType = CLASS_MM8_DARK_ELF;
         body.mm8ClassForm.reset();
+        body.uCurrentFace = body.uPrevFace = face;
+        body.uVoiceID = body.uPrevVoiceID = voice;
+        body.uSex = sex;
+        body.mm8Appearance.reset();
+        body.mm8PreviousAppearance.reset();
         body.inventory.clear();
         body.conditions.resetAll();
         body.pCharacterBuffs.fill(SpellBuff{});
@@ -321,6 +335,8 @@ GAME_TEST(MM8ProjectileOwner, NativeLastBodyKeepsImpactEquipmentThroughRealAirbo
         body.setSkillValue(SKILL_BOW, CombinedSkillValue(1, MASTERY_NOVICE));
         body.timeToRecovery = 0_ticks;
     }
+    EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(49).instanceId, originalInstance);
+    EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(49).rosterIndex, 49u);
     pParty->pCharacters.setActiveRosterIds(order);
     pParty->setActiveCharacterIndex(0);
     for (size_t slot = 0; slot < order.size(); ++slot)

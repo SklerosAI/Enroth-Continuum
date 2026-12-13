@@ -20,7 +20,18 @@ void expectSavedRadius(const MM8StagedSession &saved, int expected) {
     }
     ASSERT_TRUE(found);
 }
+void expectRestoredRadius(int expected) {
+    bool found = false;
+    for (const Actor &actor : pActors) {
+        if (std::to_underlying(actor.monsterInfo.id) < 157 || std::to_underlying(actor.monsterInfo.id) > 159)
+            continue;
+        EXPECT_EQ(actor.radius, expected);
+        found = true;
+    }
+    ASSERT_TRUE(found);
+}
 void expectParkedTrash(EngineController &game) {
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     const auto owned = ore_test::ownedItems(*pParty);
     const auto gold = pParty->GetGold();
     ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
@@ -49,11 +60,20 @@ GAME_TEST(MM8MissileDataProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(md::begin(game));
     ASSERT_NO_FATAL_FAILURE(md::mitigationGear(true, true, true, true));
     ASSERT_NO_FATAL_FAILURE(md::collectTrash(game, true)); // Preserve this actual native reward beside supplied gear.
+    // Test teleports do not park the map. Ordinary Save captures the spent heap, and Load publishes that captured
+    // map bank before relocating this fixture. A manual save alone does not replace the live parked-map cache.
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    {
+        const auto heap = fortune_test::saved("save000.mm8");
+        ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *heap));
+    }
+    ASSERT_EQ(md::trashEvent(), 284);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     ASSERT_NO_FATAL_FAILURE(md::arrow(game, 15));
     ASSERT_NO_FATAL_FAILURE(md::doorwayMap(game, true));
     ASSERT_NO_FATAL_FAILURE(md::chase(game, true));
     const auto owned = ore_test::ownedItems(*pParty);
-    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
     const auto saved = fortune_test::saved("save000.mm8");
     ASSERT_NO_FATAL_FAILURE(expectSavedRadius(*saved, 166));
     ASSERT_NO_FATAL_FAILURE(expectSavedGear(saved->party()));
@@ -68,11 +88,12 @@ GAME_TEST(MM8MissileDataProfile, DISABLED_ContinueProfile) {
     ASSERT_NO_FATAL_FAILURE(expectSavedRadius(*saved, 166)); // Raw durable owner is unchanged by selecting another policy.
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
     ASSERT_NO_FATAL_FAILURE(expectSavedGear(*pParty));
-    ASSERT_NO_FATAL_FAILURE(md::doorwayMap(game, false)); // Native PrepareSprites derives runtime radius175 from native data.
-    ASSERT_NO_FATAL_FAILURE(md::chase(game, false));
+    // Fresh restore preserves the captured actor owner verbatim. Ordinary map re-entry runs PrepareSprites.
+    ASSERT_NO_FATAL_FAILURE(expectRestoredRadius(166));
     ASSERT_NO_FATAL_FAILURE(expectParkedTrash(game));
     ASSERT_NO_FATAL_FAILURE(md::arrow(game, 15)); // Same actual learned/functional owners after the file boundary.
-    ASSERT_NO_FATAL_FAILURE(md::doorwayMap(game, false));
+    ASSERT_NO_FATAL_FAILURE(md::doorwayMap(game, false)); // Native re-entry derives radius175 from selected native data.
+    ASSERT_NO_FATAL_FAILURE(md::chase(game, false));
     const auto owned = ore_test::ownedItems(*pParty);
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
     const auto next = fortune_test::saved("save000.mm8");
@@ -87,8 +108,9 @@ GAME_TEST(MM8MissileDataProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_NO_FATAL_FAILURE(expectSavedRadius(*saved, 175));
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
     ASSERT_NO_FATAL_FAILURE(expectSavedGear(*pParty));
-    ASSERT_NO_FATAL_FAILURE(md::doorwayMap(game, true));
-    ASSERT_NO_FATAL_FAILURE(md::chase(game, true));
+    ASSERT_NO_FATAL_FAILURE(expectRestoredRadius(175));
     ASSERT_NO_FATAL_FAILURE(expectParkedTrash(game));
     ASSERT_NO_FATAL_FAILURE(md::arrow(game, 15));
+    ASSERT_NO_FATAL_FAILURE(md::doorwayMap(game, true));
+    ASSERT_NO_FATAL_FAILURE(md::chase(game, true));
 }

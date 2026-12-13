@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <optional>
@@ -153,12 +154,13 @@ GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
     createProtagonistThroughCreationScreen(game);
     game.moveMouse(0, 0);
     auto quads = tapes.hudQuads();
+    auto texts = tapes.allGUIWindowsText();
     test.startTaping();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);
     ASSERT_TRUE(gameTimer->isPaused());
-    ASSERT_EQ(pGUIWindow_CurrentMenu->vButtons.size(), 6u);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->vButtons.size(), 7u);
     const auto drawn = quads.flatten();
     for (const DrawnQuad &quad : {DrawnQuad{"options", {0, 0}}, DrawnQuad{"bt_newu", {71, 155}},
                                  DrawnQuad{"bu_saveu", {71, 249}}, DrawnQuad{"bu_loadu", {71, 342}},
@@ -166,10 +168,14 @@ GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
                                  DrawnQuad{"bu_rtrnu", {353, 342}}}) {
         EXPECT_TRUE(drawn.contains(quad)) << quad.texture;
     }
-    for (const GUIButton *button : pGUIWindow_CurrentMenu->vButtons) {
-        EXPECT_NE(button->id, "GameMenu_SessionMods");
+    for (const GUIButton *button : pGUIWindow_CurrentMenu->vButtons)
         EXPECT_FALSE(button->label.empty());
-    }
+    const auto mods = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "GameMenu_SessionMods", &GUIButton::id);
+    ASSERT_NE(mods, pGUIWindow_CurrentMenu->vButtons.end());
+    const Recti modsRect(213, 438, 213, 25);
+    EXPECT_EQ((*mods)->rect, modsRect);
+    EXPECT_EQ((*mods)->label, "Session mods");
+    EXPECT_CONTAINS(texts.back(), "Session mods");
     game.moveMouse(180, 280);
     game.tick(2);
     EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"bu_saveh", {71, 249}}));
@@ -185,6 +191,30 @@ GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    const auto paused = pParty->GetPlayingTime();
+    const int gold = pParty->GetGold();
+    const int selected = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+    const ItemId held = pParty->pPickedItem.itemId;
+    game.pressAndReleaseButton(BUTTON_LEFT, modsRect.center());
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MM7_SESSION_MODS);
+    EXPECT_TRUE(gameTimer->isPaused());
+    game.pressAndReleaseButton(BUTTON_LEFT, {100, 282}); // Displayed status rows are read-only.
+    game.tick(8);
+    EXPECT_EQ(pParty->GetPlayingTime(), paused);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, selected);
+    EXPECT_EQ(pParty->pPickedItem.itemId, held);
+    game.pressGuiButton("SessionMods_Back");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    EXPECT_TRUE(gameTimer->isPaused());
+    EXPECT_EQ(pParty->GetPlayingTime(), paused);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, selected);
+    EXPECT_EQ(pParty->pPickedItem.itemId, held);
     game.pressAndReleaseButton(BUTTON_LEFT, 460, 370);
     game.tick(2);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);

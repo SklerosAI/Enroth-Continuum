@@ -9,6 +9,7 @@
 #include "MM8FortuneTestHelpers.h"
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
+#include "Engine/mm7_data.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -31,7 +32,8 @@ namespace missile_data_test {
 inline constexpr int trashIndex = 549;
 inline constexpr int portalIndex = 690;
 inline constexpr Vec3f doorwaySource = {504, -2304, 1};
-inline constexpr Vec3f doorwayTarget = {504, -1504, 1};
+inline constexpr Vec3f doorwayTarget = {504, -1280, 1};
+inline constexpr float doorwayCrossingY = -1800;
 
 // Explicit startup-resource comparison fixture. Uses the production loader, never a replacement event provider.
 inline void policies(bool radius, bool trash) {
@@ -153,6 +155,16 @@ inline void chase(EngineController &game, bool fixed) {
     pParty->velocity = {};
     ASSERT_EQ(actor.sectorId, 11);
     ASSERT_EQ(pIndoor->GetSector(doorwayTarget), 2);
+    int floorSector = 0;
+    int floorFace = -1;
+    ASSERT_EQ(GetIndoorFloorZ(doorwaySource + Vec3f(0, 0, actor.radius), &floorSector, &floorFace), 0);
+    ASSERT_EQ(floorSector, 11);
+    ASSERT_EQ(GetIndoorFloorZ(doorwayTarget + Vec3f(0, 0, pParty->radius), &floorSector, &floorFace), 0);
+    ASSERT_EQ(floorSector, 2);
+    ASSERT_EQ(floorFace, 18);
+    // AI subtracts the actor radius before comparing meleeRange. The old -1504 target let even the corrected
+    // body stop before the portal at -1904. This supported native floor keeps pursuit active through the threshold.
+    ASSERT_GT(doorwayTarget.y - doorwayCrossingY - actor.radius, meleeRange);
     const auto owned = ore_test::ownedItems(*pParty);
     const auto gold = pParty->GetGold();
     bool approached = false;
@@ -160,12 +172,15 @@ inline void chase(EngineController &game, bool fixed) {
     for (int frame = 0; frame < 600; ++frame) {
         game.tick();
         approached |= pActors[id].pos.y > doorwaySource.y + 50;
-        crossed |= pActors[id].pos.y > -1800;
+        crossed |= pActors[id].pos.y > doorwayCrossingY;
         if (crossed)
             break;
     }
     EXPECT_TRUE(approached); // Distinguish a blocked aperture from an actor that never pursued the party.
-    EXPECT_EQ(crossed, fixed);
+    EXPECT_EQ(crossed, fixed) << "Actor position: " << pActors[id].pos.x << ", " << pActors[id].pos.y << ", " << pActors[id].pos.z;
+    EXPECT_EQ(pActors[id].radius, fixed ? 166 : 175);
+    if (crossed)
+        EXPECT_EQ(pActors[id].sectorId, 2);
     EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
     EXPECT_EQ(pParty->GetGold(), gold);
     pActors[id].aiState = Standing;

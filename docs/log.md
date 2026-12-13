@@ -317,8 +317,11 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Native-compatible additional characters pass focused roster/session/Inn controls and separate-process
   external-manifest continuation, including reordered definitions and custom-only parties. Added the illustrated
   Dragoon/artwork guide. New classes, model registration and admission of new definitions into existing sessions remain open.
-- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage; progress captures now use a rolling 250-image pool with a frame after each development update.
-- 2026-12-01: Native MM8 character presentation and SpecialJump continuation pass focused title controls and fresh-profile save/load/resave, including occupied-member falling reactions and frozen authored NPC residence bindings.
+- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage;
+  progress captures now use a rolling 250-image pool with a frame after each development update.
+- 2026-12-01: Native MM8 character presentation and SpecialJump continuation pass focused title controls and
+  fresh-profile save/load/resave, including occupied-member falling reactions and frozen authored NPC residence
+  bindings.
 - 2026-12-01: Added MM8-specific Arena routing, resource-checked atomic fight generation, native per-visit rewards
   and occupied-character awards, with focused native-route, combat, refusal and retained-identity controls.
 - 2026-12-01: Added MM8 full-word carried/bank currency through native operations, bank input, services, loot,
@@ -401,13 +404,15 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
   title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
   capture checks pass. Source only, installed apps unchanged.
-- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage; progress captures now use a rolling 250-image pool with a frame after each development update.
+- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage;
+  progress captures now use a rolling 250-image pool with a frame after each development update.
 - 2026-12-01: Shared wiki records the owner’s 3–4-step test cadence and six-checkout SSD ceiling. Local caches use
   an 80 GiB allowance within a provisional 256 GB total, pending the storage-capacity clarification.
 
 - 2026-12-02: Installed the MM6 interaction repairs and remappable scroll-flight controls, preserving protected saves and the MM7/MM8 helpers.
 - 2026-12-02: MM8 character tabs align with the native frame, with inspected hidden captures and passing input and shared-title controls. Source only, installed apps unchanged.
-- 2026-12-02: Detached MM8 registered-model scenes share native equipment roles and preserve physical item picking, with all native template contracts covered. Live custom-art integration remains open.
+- 2026-12-02: Detached MM8 registered-model scenes share native equipment roles and preserve physical item picking, with
+  all native template contracts covered. Live custom-art integration remains open.
 - 2026-12-02: MM8 registered paperdolls and HUD portraits gain projected rendering and owned pixel picking. Source checks pass, with profile activation and full registered-art acceptance open.
 - 2026-12-02: MM8 registered equipment input validates copied body/detail fits before item movement, preserves class artifact rules and uses projected ring targets. Source checks and captures pass.
 - 2026-12-02: MM8 packs load registered art. Creation stages independent class/model choices and preserves native voices. Inn artwork resolves registered busts and corrects native face indexing.
@@ -424,9 +429,13 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 bounty attack input and four-process travel-autosave/manual continuation pass with explicit combat and board fixtures. Native town-hall and full campaign acceptance remain open.
 - 2026-12-03: MM8 bounty dialogue passes deadline, missed-receipt and monthly-renewal checks. Original town-hall commands have no direct base-map bindings. Unmodified hunting remains open.
 - 2026-12-03: MM8 bounty input completes native quest recruitment, granted equipment, normal-stat combat and a one-time reward. All 447 regular MM8 checks and three hidden captures pass; source only.
-- 2026-12-03: MM8 temples select their native healing cue and refuse stale healthy-member actions without blanking the menu. Cure/revival, payment and tavern-aged controls, three hidden frames and shared-title checks pass; source only.
-- 2026-12-03: MM8 inns use their original room clock and native rest screen. Eleven authored doors, quoted charges, restoration, native hit regions, three hidden frames and shared-title controls pass; source only.
-- 2026-12-03: MM8 healing rest clears every occupied personal buff, including terminal members, and dawn waiting uses the native minute clock. Food/refusal/wait input, three hidden frames and shared-title controls pass with declared fixtures; source only.
+- 2026-12-03: MM8 temples select their native healing cue and refuse stale healthy-member actions without blanking the
+  menu. Cure/revival, payment and tavern-aged controls, three hidden frames and shared-title checks pass; source only.
+- 2026-12-03: MM8 inns use their original room clock and native rest screen. Eleven authored doors, quoted charges,
+  restoration, native hit regions, three hidden frames and shared-title controls pass; source only.
+- 2026-12-03: MM8 healing rest clears every occupied personal buff, including terminal members, and dawn waiting uses
+  the native minute clock. Food/refusal/wait input, three hidden frames and shared-title controls pass with declared
+  fixtures; source only.
 - 2026-12-03: MM8 rest encounters require eligible map actors, avoid water/model bounds and select their native warning
   cue. Interrupted/blocked rest input, a hidden frame and shared-title controls pass with declared fixtures. Exact
   placement/RNG parity and campaign encounter rates remain open.
@@ -441,7 +450,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 native foot borders, arrival markers, departure motion and stacked transition controls pass all declared edges, fresh-process autosave checks and shared-title controls.
 - 2026-12-03: MM8 dungeon dialogs use native text/still-image rules and preserve script placement, with visible-door input, rendered picture and fresh-profile continuation controls.
 - 2026-12-03: Local regression policy gains a guarded batch/checkpoint runner, required shared-title controls and data-free CI enforcement checks.
-- 2026-12-03: MM8 level training preserves the native minute clock and passes finite hall/refusal, shared-week and level-ten input checks, three hidden frames and focused sibling controls. Source only.
+- 2026-12-03: MM8 level training preserves the native minute clock and passes finite hall/refusal, shared-week and
+  level-ten input checks, three hidden frames and focused sibling controls. Source only.
 
 - 2026-12-03: MM8 native shop transactions and the switchable default-on artifact-service correction pass focused checks
   and ordinary-file continuation. The shared integration checkpoint, full service, campaign, import and installed acceptance remain open.
@@ -464,9 +474,11 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: Native MM8 chest input, ordinary-file continuation and original canvas alignment pass central acceptance, closing ITEM-19.
 - 2026-12-03: Native spent-decoration restore normalization passes four-state/RNG controls, three fresh processes and inspected full/spent barrel captures.
 - 2026-12-03: Native MM8 book pages, spell sources, guild descriptions and Mind Blast impact pass 71 focused controls and seventeen hidden captures; BOOK-02/03 close.
-- 2026-12-03: Remaining MM8 travel/actor providers pass the combined 4,085-execution checkpoint, fifteen fresh-process phases and native hidden views; conditional deferrals and wider acceptance remain explicit.
+- 2026-12-03: Remaining MM8 travel/actor providers pass the combined 4,085-execution checkpoint, fifteen fresh-process
+  phases and native hidden views; conditional deferrals and wider acceptance remain explicit.
 - 2026-12-03: MM8 complete numeric dialogue fallback passes bounded red/green and hidden-fixture controls, while CI now checks the HOWTO regression mandate alongside both agent entrypoints.
-- 2026-12-03: Actual learned Enslave, allied combat, mutual enslaved-aggressor alliance and strict expiry complete COMBAT-06 with 28 focused passes, four negative controls and an inspected hidden frame.
+- 2026-12-03: Actual learned Enslave, allied combat, mutual enslaved-aggressor alliance and strict expiry complete
+  COMBAT-06 with 28 focused passes, four negative controls and an inspected hidden frame.
 
 - 2026-12-03: MM8 BOOK-06 closes for all original retained beacon owners after focused, nine-view and three-process checks.
   Explicit larger port-session capacity preserves native output limits and declares its required reader capability.

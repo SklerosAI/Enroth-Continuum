@@ -646,7 +646,8 @@ and actual initial inventory. See [skill/grant units](../src/Engine/MM8/Tests/MM
 Dragon has no ordinary starting face or optional creation choices. Its legitimate initial owner is an authored
 roster record. Independent units bind all four nonempty authored Dragon/Great Wyrm records; blank placeholders
 are excluded. An original NPC offer and Join, reached through a declared actor-binding dialogue surface, preserve the base
-Dragon's authored skills, items, known Fear, identity and inventory fields. Natural dungeon access is not claimed. Opening C immediately shows its Dragon page and Fear without prior Inn inspection. The
+Dragon's authored skills, items, known Fear, identity and inventory fields. Natural dungeon access is not claimed.
+Opening C immediately shows its Dragon page and Fear without prior Inn inspection. The
 native roster initializer sets the first learned page across all twelve schools. The port now fills its MM8-owned
 page field and retains the legacy field's nine-school bound. This fixes the observed wrong Fire page and missing
 Fear button. It does not rewrite a previously saved remembered page or add a profile migration.

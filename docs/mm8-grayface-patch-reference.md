@@ -287,11 +287,14 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
 | H8 | `OnMapLeave` didn't run on party death | script | unchecked | |
 | H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
-| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | Both aliases exist in `Monsters.cpp` behind `FixMonsterMissiles`. Actual parsed-row AI acceptance awaits central validation. |
+| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | See H10 note below. |
 | H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
 | H12 | Monsters attacked corpses | engine | unchecked | |
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
 | H14 | A crash in the Adventurers' Inn | crash | mm8 | |
+
+**H10 note:** Both aliases exist in `Monsters.cpp` behind `FixMonsterMissiles`. Actual parsed-row AI acceptance awaits
+central validation.
 
 ## Data and script fixes
 

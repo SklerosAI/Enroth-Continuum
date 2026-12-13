@@ -124,7 +124,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | unchecked | MM6 path fixed by design, MM6 W11 |
 | S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
 | S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
-| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | shared | `Actor.cpp` incoming spray/fan. `MM8MonsterImpacts` acceptance pending. |
+| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | bounded accepted | See R9 acceptance note below. |
 | S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
 | S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 personal and party stronger-shorter controls pass. |
@@ -147,7 +147,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | shared | MM6/MM8 `fix_map_timers`. MM8 native words and fresh-file continuation. |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
-| S27 | Dragons and some spells couldn't target rats | engine | gated | MM8 `fix_half_height_spell_aim` includes Dragon137. Native-rat/tall-target input awaits validation. |
+| S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
 | S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | Real-time/settled-turn cancel, commit and fresh files pass. |
 | S30 | Event commands couldn't operate on some skills | script | gated, partial | Six typed selectors and fresh files pass. Encoded endpoints remain open. |
@@ -194,7 +194,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M35 | Broken unidentified items shown green instead of red at a repair shop | interface | unchecked | |
 | M36 | Telepathy or a theft left a corpse without its random items | engine | bounded accepted | Actual Telepathy, earned corpse loot and late artifact conservation pass. |
 | M37 | Light gray blinking in full screen | interface | n/a | |
-| M38 | Loading a save in the turn-based movement phase blocked spells | engine | unchecked | |
+| M38 | Loading a save in the turn-based movement phase blocked spells | engine | bounded accepted | See R9 acceptance note below. |
 | M39 | Monsters summoned by monsters got the wrong ally | engine | unchecked | |
 | M40 | Asynchronous mouse broke mouse look | interface | n/a | |
 | M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | unchecked | |
@@ -210,12 +210,12 @@ Ours says where our engine stands today and what MM8 needs:
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | mm8 | roster and save layout |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | |
-| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | shared | Occupied-slot impacts await acceptance. |
+| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | roster |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
-| E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | unchecked | |
+| E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
 | E11 | Enter pressed in the main menu reached the new game | interface | unchecked | |
 | E12 | Save screenshots shrunk horizontally | interface | n/a | |
 | E13 | Bumpy water shore in software rendering | interface | n/a | |
@@ -239,7 +239,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O4 | Save and load slot not preserved | interface | unchecked | |
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
-| O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
+| O7 | Item bonuses to weapon skills were ignored in recovery time | engine | bounded accepted | See R9 acceptance note below. |
 | O8 | Protection from Magic didn't stop Poison | engine | bounded accepted | Paid charges, original poison attacks and native-off equipment order pass. |
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
@@ -284,7 +284,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
-| H2 | `CheckItemsCount` compared the wrong value | script | open | Typed anchors avoid invalid matrix cells. Broken-equipment correction is authored. Actual input awaits validation. |
+| H2 | `CheckItemsCount` compared the wrong value | script | bounded accepted | See R9 acceptance note below. |
 | H3 | Artifact skill bonuses stacked | engine | unchecked | |
 | H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
 | H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
@@ -447,6 +447,21 @@ checkboxes live in the [MM8 checklist](mm8-full-implementation-todo.md), and acc
   They fix earlier patch versions, not the game, and have no vanilla counterpart.
 - **`UI.txt` items.** The flexible interface layout is a patch feature. Its two `[-]` lines fix that layout.
 - **MM7-only lines.** The Tatalia crash in "MM6 - MM8" 2.2 names MM7.
+
+### R9 acceptance
+
+- **S4** Native spell2 fan/impact controls pass with independent native operands and unmitigated prerequisites.
+- **S27** Dragon137 and native-rat/tall-target input pass with an explicit supported-height discriminator.
+- **M38** A settled file loads from an actual movement queue, retires that queue and permits paid casting. Live turn-based saving stays refused.
+- **E5** Real spell2 area impacts reach each occupied retained body once and leave inactive bodies unchanged.
+- **E10** Accepted encounters clear stale queued rest input. Native-off extra-hour input and refused-rest conservation pass.
+- **O7** Actual artifact Bow shots use effective rank by default and stored rank in the explicit native-off recovery comparator.
+- **H2** Actual native-face input verifies broken equipment counts, first-ID range semantics and unchanged raw physical owners.
+
+D4, D7 and D8 have actual native dialogue/pickup/departure and fresh-file acceptance. D11 remains partial: the
+selected script subset and actual Cove route do not cover all five maps or the independent elapsed-month policy.
+See [native quest controls](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp) and
+[quest continuation](../test/Bin/GameTest/GameTests_MM8QuestRepairsProfile.cpp).
 
 ## Source
 

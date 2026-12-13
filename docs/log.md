@@ -581,3 +581,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-12: MM8 outcomes 71–80 pass focused, fresh-process and hidden-world gates. Native passive effects,
   event recipients, defeat callbacks, missiles and bounded data repairs are accepted at their named scope.
+
+- 2026-12-12: MM8 outcomes 81–90 pass focused, fresh-file and hidden-frame gates, covering native combat/input,
+  settled loading during turn movement and bounded quest/data owners. Broader campaign and guard/month scope remain.

@@ -124,6 +124,14 @@ frames are reviewed. Event fixtures isolate fully loaded actors before pinning R
 exactly, while ordinary map re-entry applies the selected data policy. Broader catalogues, natural acquisition and
 installed/campaign acceptance remain separate. Full regression remains deferred to outcome 100.
 
+The ninth batch is accepted at `c66862d62`, bringing the new-task count to **90 of 100**. It covers Dragon aim,
+monster fans and area impacts, weapon recovery, accepted-rest input, loading during turn movement, Heart departure
+rewards, a bounded guard-script subset, Dragon Hunting dialogue and item-count ownership. All 22 focused checks,
+six applicable fresh-process phases and scoped style pass. Two hidden frames are reviewed. Native Knight Spirit
+resistance remains intact in damage fixtures. Ordinary entry restores living actors to native maximum HP. Settled
+files load during a real movement queue and retire it, while live turn-based capture remains refused. The full
+five-map guard/month domain, natural prerequisites, installed acceptance and campaign chains remain separate.
+
 ## Local 0.2 release wrap
 
 **MM8_RELEASE_WRAP_PAUSE = COMPLETED.** The December 6 offline release is delivered and its MM8 development pause

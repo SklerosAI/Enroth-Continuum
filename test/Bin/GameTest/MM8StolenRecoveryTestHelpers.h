@@ -22,6 +22,8 @@
 
 namespace stolen_test {
 
+inline constexpr MonsterId theftFixtureBody = static_cast<MonsterId>(12); // Original MM8 Regnan Brigadier melee model.
+
 inline Item physical(int number) {
     Item result;
     mm8::setItemIdIntoNull(&result, static_cast<ItemId>(number), std::to_underlying(ITEM_IDENTIFIED));
@@ -62,17 +64,20 @@ inline int create(EngineController &game) {
         ASSERT_TRUE(position);
         ASSERT_TRUE(hero.inventory.add(*position, item));
     }
-    MonsterId native = MONSTER_INVALID;
+    // The owned original MM8 monster table has no Steal special-attack row. Exercise its supported special-attack
+    // program on an original melee body as an explicit fixture, not as a naturally occurring native thief encounter.
     for (MonsterId id : pMonsterStats->infos.indices())
-        if (pMonsterStats->infos[id].specialAttackType == SPECIAL_ATTACK_STEAL) {
-            native = id;
-            break;
-        }
-    ASSERT_NE(native, MONSTER_INVALID);
-    Actor *actor = game.spawnMonster(pParty->pos + Vec3f(0, 150, 0), native, SPAWN_STATIONARY);
+        ASSERT_NE(pMonsterStats->infos[id].specialAttackType, SPECIAL_ATTACK_STEAL);
+    ASSERT_EQ(pMonsterStats->infos[theftFixtureBody].name, "Regnan Brigadier");
+    ASSERT_EQ(pMonsterStats->infos[theftFixtureBody].specialAttackType, SPECIAL_ATTACK_BREAK_WEAPON);
+    ASSERT_EQ(pMonsterStats->infos[theftFixtureBody].attack1Type, DAMAGE_PHYSICAL);
+    ASSERT_EQ(pMonsterStats->infos[theftFixtureBody].attack1MissileType, MONSTER_PROJECTILE_NONE);
+    Actor *actor = game.spawnMonster(pParty->pos + Vec3f(0, 150, 0), theftFixtureBody, SPAWN_STATIONARY);
     ASSERT_EQ(actor->id, originalActors);
-    // Native thief body/type and actual AI supply the action. Declared strength/proc fixtures make a real hit
-    // reliably observable without killing the hero. No stolen slot, health delta, receipt or death is published here.
+    ASSERT_EQ(actor->monsterInfo.id, theftFixtureBody);
+    // Original body/geometry and actual AI supply the action. Declared theft program, strength and proc fixtures
+    // make a real hit observable without killing the hero. No stolen slot, health delta, receipt or death is seeded.
+    actor->monsterInfo.specialAttackType = SPECIAL_ATTACK_STEAL;
     actor->monsterInfo.level = 255;
     actor->monsterInfo.specialAttackLevel = 255;
     actor->monsterInfo.attack1DamageDiceRolls = 1;
@@ -163,6 +168,7 @@ inline int fixtureThief() {
     const int id = pActors.size() - 1;
     for (int i = 0; i < id; ++i)
         EXPECT_EQ(pActors[i].aiState, Removed);
+    EXPECT_EQ(pActors[id].monsterInfo.id, theftFixtureBody);
     EXPECT_EQ(pActors[id].monsterInfo.specialAttackType, SPECIAL_ATTACK_STEAL);
     return id;
 }

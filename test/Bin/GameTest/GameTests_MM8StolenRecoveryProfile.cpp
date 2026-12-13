@@ -47,7 +47,7 @@ GAME_TEST(MM8StolenRecoveryProfile, DISABLED_WriteProfile) {
     const int id = stolen_test::create(game);
     ASSERT_EQ(id, stolen_test::fixtureThief());
     ASSERT_FALSE(engine->config->debug.NoActors.value());
-    ASSERT_NO_FATAL_FAILURE(stolen_test::stealTwo(game, id)); // Two actual native special-attack transfers, not seeded monster slots.
+    ASSERT_NO_FATAL_FAILURE(stolen_test::stealTwo(game, id)); // Two real AI transfers under the declared theft program, not seeded slots.
     const auto first = ore_test::nativeItem(pActors[id].items[0]);
     const auto second = ore_test::nativeItem(pActors[id].items[1]);
     ASSERT_FALSE(engine->config->debug.NoActors.value());

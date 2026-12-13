@@ -831,10 +831,11 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
 
     BLVDoor& door = *pos;
 
-    if ((door.attributes & DOOR_PAUSED) && engine->gameTitle() == GameTitle::MM8)
+    const bool mm8 = engine && engine->gameTitle() == GameTitle::MM8;
+    if ((door.attributes & DOOR_PAUSED) && mm8)
         door.attributes &= ~DOOR_PAUSED;
 
-    if (engine->gameTitle() == GameTitle::MM8 && action == DOOR_ACTION_SWITCH &&
+    if (mm8 && action == DOOR_ACTION_SWITCH &&
         engine->config->gameplay.FixDoorStateSwitch.value()) {
         // GrayFace P15 maps action3 to the opposite ordinary direction, including a moving door.
         action = door.state == DOOR_CLOSED || door.state == DOOR_CLOSING ? DOOR_ACTION_OPEN : DOOR_ACTION_CLOSE;

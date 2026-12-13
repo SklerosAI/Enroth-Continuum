@@ -578,3 +578,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: Accepted outcomes61–70: native artifact/action/travel/projectile and effective mod-status contracts.
   All 27 focused checks and six fresh-process phases pass with eight reviewed final hidden frames. Natural casters,
   heard audio, broader catalogues and installed acceptance remain open. Full regression remains deferred to outcome 100.
+
+- 2026-12-12: MM8 outcomes 71–80 pass focused, fresh-process and hidden-world gates. Native passive effects,
+  event recipients, defeat callbacks, missiles and bounded data repairs are accepted at their named scope.

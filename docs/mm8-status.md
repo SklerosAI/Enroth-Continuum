@@ -116,6 +116,14 @@ The projectile spell slots are supplied fixtures, not proof of naturally occurri
 catalogues and installed/campaign acceptance remain separate. The next minimum boundary is outcome 80, with full
 regression deferred to outcome 100.
 
+The eighth batch is accepted at `8a32a6c3d`, bringing the new-task count to **80 of 100**. It covers native
+Regeneration and condition equipment, Protection poison charges, unsigned resistance words, defeat leave callbacks,
+uninterrupted event recipients, layered missile mitigation, bounded original radius/trash data repairs and missile
+aliases. All 31 focused checks, twelve applicable fresh-process phases and scoped style pass. Three hidden world
+frames are reviewed. Event fixtures isolate fully loaded actors before pinning RNG. Files restore saved actor radii
+exactly, while ordinary map re-entry applies the selected data policy. Broader catalogues, natural acquisition and
+installed/campaign acceptance remain separate. Full regression remains deferred to outcome 100.
+
 ## Local 0.2 release wrap
 
 **MM8_RELEASE_WRAP_PAUSE = COMPLETED.** The December 6 offline release is delivered and its MM8 development pause

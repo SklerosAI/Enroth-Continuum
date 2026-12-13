@@ -16,7 +16,6 @@
 #include "Engine/Mods/MinotaurCleric.h"
 
 #include "Engine/Engine.h"
-#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Resources/EngineFileSystem.h"

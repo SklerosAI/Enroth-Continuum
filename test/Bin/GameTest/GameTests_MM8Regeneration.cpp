@@ -21,8 +21,10 @@ void bodyRegeneration(EngineController &game) {
     hero.setSkillValue(SKILL_BODY, CombinedSkillValue(4, MASTERY_EXPERT));
     hero.setSpellKnown(SPELL_BODY_REGENERATION); // Declared learned-book prerequisite, not a natural acquisition claim.
     ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    ASSERT_EQ(hero.getActualSkillValue(SKILL_BODY), CombinedSkillValue(4, MASTERY_EXPERT));
     hero.mana = hero.GetMaxMana();
     const int mana = hero.mana;
+    const Time before = pParty->GetPlayingTime();
     game.castSpell(0, SPELL_BODY_REGENERATION);
     game.tick();
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
@@ -30,7 +32,12 @@ void bodyRegeneration(EngineController &game) {
     game.tick(2);
     EXPECT_EQ(hero.mana, mana - pSpellDatas[SPELL_BODY_REGENERATION].mana_per_skill[MASTERY_EXPERT]);
     ASSERT_TRUE(hero.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Active());
-    EXPECT_EQ(hero.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].power, 1);
+    const auto &buff = hero.pCharacterBuffs[CHARACTER_BUFF_REGENERATION];
+    EXPECT_EQ(buff.skillMastery, MASTERY_EXPERT);
+    EXPECT_EQ(buff.power, 2); // MM8 Body Regeneration uses mastery1/2/3/4, independently of rank4.
+    EXPECT_GE(buff.expireTime, before + Duration::fromHours(4));
+    EXPECT_LE(buff.expireTime, pParty->GetPlayingTime() + Duration::fromHours(4));
+    EXPECT_GT(hero.timeToRecovery, 0_ticks);
     ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
 }
 } // namespace
@@ -56,7 +63,7 @@ GAME_TEST(MM8Regeneration, PaidNativeSkillAndOrdinaryEquipmentReachFiveMinuteRes
     ASSERT_NO_FATAL_FAILURE(bodyRegeneration(game));
     for (bool stacking : {false, true}) {
         engine->config->gameplay.RegenStacking.setValue(stacking);
-        ASSERT_NO_FATAL_FAILURE(expectWait(game, stacking ? 4 : 3, 1)); // Skill1 + spell1 + one/two equipment HP sources.
+        ASSERT_NO_FATAL_FAILURE(expectWait(game, stacking ? 5 : 4, 1)); // Skill1 + Expert spell2 + one/two equipment HP sources.
     }
 }
 
@@ -106,7 +113,7 @@ GAME_TEST(MM8Regeneration, TerminalHpAndSpHaveDistinctNativeGatesWhileInactiveAn
     hero.health = -1;
     hero.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
     ASSERT_NO_FATAL_FAILURE(passive_test::waitFiveMinutes(game));
-    EXPECT_EQ(hero.health, 2); // Item1 + skill1 + spell1.
+    EXPECT_EQ(hero.health, 3); // Starting-1 + item1 + skill1 + Expert spell2.
     EXPECT_FALSE(hero.conditions.has(CONDITION_UNCONSCIOUS));
     hero.health = hero.GetMaxHealth() + 20;
     hero.mana = hero.GetMaxMana() + 20;

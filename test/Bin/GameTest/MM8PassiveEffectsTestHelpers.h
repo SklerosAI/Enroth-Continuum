@@ -146,14 +146,17 @@ inline MonsterId nativeSpecial(MonsterSpecialAttack special) {
     for (MonsterId id : pMonsterStats->infos.indices()) {
         const auto &info = pMonsterStats->infos[id];
         const int score = info.level * info.specialAttackLevel;
-        if (info.specialAttackType == special && info.hostilityType != HOSTILITY_FRIENDLY &&
-            info.aiType == MONSTER_AI_AGGRESSIVE && info.attack1MissileType == MONSTER_PROJECTILE_NONE && score > chance) {
+        // MM8 leaves unnamed rows after its native roster uninitialized. Normal and never-flee AI also attack
+        // at full HP. Selecting only the 10%-flee Aggressive policy excludes valid original special-attack owners.
+        if (info.id == id && !info.name.empty() && info.specialAttackType == special &&
+            info.hostilityType != HOSTILITY_FRIENDLY && info.aiType != MONSTER_AI_WIMP &&
+            info.attack1MissileType == MONSTER_PROJECTILE_NONE && score > chance) {
             result = id;
             chance = score;
         }
     }
     if (result == MONSTER_INVALID)
-        throw Exception("No original aggressive melee monster owns special{}", std::to_underlying(special));
+        throw Exception("No original hostile melee monster owns special{}", std::to_underlying(special));
     return result;
 }
 
@@ -161,9 +164,15 @@ inline int spawnSpecial(EngineController &game, MonsterSpecialAttack special) {
     engine->config->debug.NoActors.setValue(false);
     engine->config->debug.NoDamage.setValue(false);
     const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
-    auto *actor = game.spawnMonster(pParty->pos + forward * 250, nativeSpecial(special), SPAWN_STATIONARY);
+    const MonsterId id = nativeSpecial(special);
+    const auto &original = pMonsterStats->infos[id];
+    auto *actor = game.spawnMonster(pParty->pos + forward * 250, id, SPAWN_STATIONARY);
     ASSERT_NE(actor, nullptr);
+    ASSERT_EQ(actor->monsterInfo.id, id);
     ASSERT_EQ(actor->monsterInfo.specialAttackType, special); // Original definition, not a substituted attack program.
+    ASSERT_EQ(actor->monsterInfo.specialAttackLevel, original.specialAttackLevel);
+    ASSERT_EQ(actor->monsterInfo.aiType, original.aiType);
+    ASSERT_EQ(actor->monsterInfo.attack1MissileType, MONSTER_PROJECTILE_NONE);
     return actor->id;
 }
 

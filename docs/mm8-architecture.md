@@ -272,6 +272,11 @@ creatures retain native roster identity, including after their caster leaves the
 retained record; HUD feedback resolves its current occupied slot, if any. MM6/MM7 world sources keep their existing
 slot meaning. This role-specific adapter does not redefine all character PIDs or put custom identities in native slots.
 
+`mm8::spellAimOrigin` accepts an occupied zero-based slot only at the MM8 actor-targeted caster boundary.
+Its native five-position direction table is independent of `SpriteObject::Create` launch offsets and retained
+projectile ownership. Generic Actor PID callers, actor-to-party targets and sibling-title PID semantics remain
+unchanged. The caller supplies its selected third/half-height policy before the native integer division.
+
 The save contract must cover this before the first public recruit feature is accepted. A five-character test party
 constructed by direct assignment is not evidence that recruitment works.
 

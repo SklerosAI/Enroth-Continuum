@@ -21,6 +21,7 @@
 #include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8ItemUse.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
+#include "Engine/MM8/MM8SkillItemBonuses.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -1957,6 +1958,10 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 break;
 
             case SPECIAL_ATTACK_STEAL: {
+                // GF48EF93 acts after the native candidate/saving-throw draws. It changes no physical hit/recovery.
+                if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8StolenItemRecovery.value() &&
+                    pActor->items[0].itemId != ITEM_NULL && pActor->items[1].itemId != ITEM_NULL)
+                    return 0;
                 playReaction(SPEECH_ITEM_BROKEN);
                 Item *actoritems = &pActor->items[0];
                 if (pActor->items[0].itemId != ITEM_NULL) {
@@ -2582,6 +2587,26 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
             }
         }
         return bonus;
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (const auto skill = mm8::standardSkillItemAttribute(attr)) {
+            if (!getSkillValue(*skill))
+                return 0;
+            mm8::SkillItemBonusPool pool;
+            int halfSkill = 0;
+            for (InventoryConstEntry entry : inventory.functionalEquipment()) {
+                if (entry->rarity() == RARITY_ARTIFACT || entry->rarity() == RARITY_RELIC) {
+                    pool.addArtifact(mm8::native517SkillBonus(entry->itemId, attr),
+                        engine->config->gameplay.FixMM8ArtifactSkillStacking.value());
+                } else if (entry->standardEnchantment == attr) {
+                    pool.addOrdinary(entry->standardEnchantmentStrength);
+                } else {
+                    entry->GetItemBonusSpecialEnchantment(this, attr, &pool.ordinary, &halfSkill);
+                }
+            }
+            return pool.total() + halfSkill;
+        }
     }
 
     int v5;                     // edi@1

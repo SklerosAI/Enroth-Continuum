@@ -11,7 +11,7 @@
 namespace mm8 {
 
 std::vector<PromotionQuestBindingDefinition> dragoonPromotionBindings(
-    std::span<const PromotionQuestBindingDefinition> authored) {
+    std::span<const PromotionQuestBindingDefinition> authored, const EvtProgram *selectedProgram) {
     // A disabled or stale authored provider must not impersonate a reserved source, even at a different scope,
     // version or shadow. Selected class/program/site validation remains the binding catalog's responsibility.
     for (const auto &binding : authored)
@@ -22,7 +22,7 @@ std::vector<PromotionQuestBindingDefinition> dragoonPromotionBindings(
     for (const auto family : {PromotionQuestFamily::KNIGHT, PromotionQuestFamily::CLERIC, PromotionQuestFamily::TROLL,
          PromotionQuestFamily::MINOTAUR, PromotionQuestFamily::VAMPIRE, PromotionQuestFamily::DRAGON,
          PromotionQuestFamily::DARK_ELF, PromotionQuestFamily::LICH}) {
-        const auto &profile = promotionQuestFamilyProfile(family);
+        const auto &profile = promotionQuestFamilyProfile(family, selectedProgram);
         for (const auto &route : {profile.initial, profile.followup}) {
             for (const auto &site : route.sites) {
                 const PromotionQuestScope scope{GameTitle::MM8, EVT_SOURCE_GLOBAL, route.eventId, site.nativeNpcId,

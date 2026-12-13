@@ -14,6 +14,6 @@ namespace mm8 {
  * This pure definition merge grants no live NPC, dialogue, quest execution or generic SetClass authority.
  */
 std::vector<PromotionQuestBindingDefinition> dragoonPromotionBindings(
-    std::span<const PromotionQuestBindingDefinition> authored = {});
+    std::span<const PromotionQuestBindingDefinition> authored = {}, const EvtProgram *selectedProgram = nullptr);
 
 } // namespace mm8

@@ -287,6 +287,15 @@ class GameConfig : public Config {
         Bool FixMM8ElderaxeDamage = {this, "fix_mm8_elderaxe_damage", true,
             "MM8 only. Elderaxe deals Water bonus damage, as GrayFace does. Disable for native Fire damage."};
 
+        Bool FixMM8ArtifactSkillStacking = {this, "fix_mm8_artifact_skill_stacking", true,
+            "MM8 only. Keep the native item517 Disarm and Armsmaster artifact delta independent of the largest ordinary skill bonus, "
+            "as GrayFace does. Disable for the native equipment-order fold into the ordinary maximum. Native ordinary skill "
+            "enchantments still use their maximum and native item517 still grants its own bonuses."};
+
+        Bool FixMM8MonsterCorpseAttack = {this, "fix_mm8_monster_corpse_attack", true,
+            "MM8 only. Leave one frame after completing a melee blow against another monster before making the next attack "
+            "decision, as GrayFace does. Disable for native same-frame decisions before deferred melee damage resolves."};
+
         Bool FixMM8HeraldBoots = {this, "fix_mm8_herald_boots", true,
             "MM8 only. Herald's Boots provide Swift attack recovery without stacking with Swift weapons, as GrayFace does. "
             "Disable to restore the native omission for worn boots."};
@@ -457,6 +466,14 @@ class GameConfig : public Config {
             "MM8 only. Clear already queued current-frame input after an accepted rest encounter before its one exit message, "
             "as the GrayFace patch does. Disable to retain native queued R/Escape input."};
 
+        Bool FixMM8StolenItemRecovery = {this, "fix_mm8_stolen_item_recovery", true,
+            "MM8 only. Suppress theft feedback when both monster slots are full, report its first recovered stolen item, "
+            "and prevent cursor recovery alone from enabling repeated corpse loot, as the GrayFace patch does."};
+
+        Bool FixMM8BrokenItemTint = {this, "fix_mm8_broken_item_tint", true,
+            "MM8 only. Show broken unidentified items in red in a house inventory, as the GrayFace patch does. "
+            "Disable to retain the native unidentified-green priority in that context only."};
+
         Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
             "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
             "This does not change spell-point payment or the independent dialog-recovery option."};
@@ -520,6 +537,10 @@ class GameConfig : public Config {
         Bool FixMM8GuardHostilityReload = {this, "fix_mm8_guard_hostility_reload", true,
             "MM8 only. Apply independently identified guard reload/calm-bookkeeping corrections to recognized originals. "
             "Separate two-month timer and recruit corrections are not included. Read at resource initialization."};
+        Bool FixMM8CauriRescue = {this, "fix_mm8_cauri_rescue", true,
+            "Apply the recognized MM8 Cauri rescue, relocation and promotion-dialogue data repair."};
+        Bool FixMM8DysonRecruitment = {this, "fix_mm8_dyson_recruitment", true,
+            "Apply the recognized MM8 Dyson quest-eligibility recruitment data repair."};
         Bool FixMM8DragonHuntingTopic = {this, "fix_mm8_dragon_hunting_topic", true,
             "MM8 only. Recognized original Dragon Hunter Camp departure binds the native Dragon Hunting topic. "
             "Modified scripts remain as supplied. Read at resource initialization."};

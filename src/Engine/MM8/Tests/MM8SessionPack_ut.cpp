@@ -914,3 +914,31 @@ UNIT_TEST(MM8SessionPack, MissingAppearanceFilesStayNativeAndBadOrDuplicateProvi
     EXPECT_EQ(accepted->generation(), generation);
     EXPECT_TRUE(accepted->view().appearances->registeredAppearances().empty());
 }
+
+UNIT_TEST(MM8PromotionManifest, RepairedCauriSitesRequireTheSelectedCanonicalProgramAndRemainUnavailableToLegacyParsing) {
+    const auto program = repairedDarkElfProgram();
+    auto manifest = promotionJson(false, false, false, false, false, true);
+    manifest["bindings"][0]["scope"]["npcHouseId"] = 304;
+    auto house = manifest["bindings"][0];
+    house["scope"]["surface"] = "house";
+    house["scope"]["surfaceHouseId"] = 304;
+    house["scope"]["loadedMapId"] = 3;
+    house["scope"]["mapFilename"] = "out03.odm";
+    manifest["bindings"].push_back(house);
+    const Blob bytes = Blob::fromString(manifest.dump());
+    const auto parsed = mm8::parsePromotionQuestBindings(bytes, GameTitle::MM8, &program);
+    ASSERT_EQ(parsed.size(), 3u);
+    EXPECT_EQ(parsed[0].scope.npcHouseId, 304);
+    EXPECT_EQ(parsed[2].scope.surface, MM8NpcTopicSurface::HOUSE);
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(bytes, GameTitle::MM8), Exception);
+    const auto original = DarkElfQuestScripts().program();
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(bytes, GameTitle::MM8, &original), Exception);
+    for (int fault = 0; fault < 4; ++fault) {
+        auto changed = manifest;
+        if (fault == 0) changed["bindings"][2]["scope"]["nativeNpcId"] = 52;
+        if (fault == 1) changed["bindings"][2]["scope"]["loadedMapId"] = 7;
+        if (fault == 2) changed["bindings"][2]["scope"]["npcHouseId"] = 0;
+        if (fault == 3) changed["bindings"][2]["scope"]["topicSlot"] = 2;
+        EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(changed.dump()), GameTitle::MM8, &program), Exception);
+    }
+}

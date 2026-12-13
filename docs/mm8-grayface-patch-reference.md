@@ -285,8 +285,8 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | --- | --- | --- | --- | --- |
 | H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
 | H2 | `CheckItemsCount` compared the wrong value | script | bounded accepted | See R9 acceptance note below. |
-| H3 | Artifact skill bonuses stacked | engine | unchecked | |
-| H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
+| H3 | Artifact skill bonus accumulation | engine | gated | bounded native517 Disarm/Armsmaster and ordinary maximum; independent artifact delta has native-off order comparison; authored impact acceptance pending, general catalog open |
+| H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | shared | typed retained-owner validation; authored body49 in-flight dismissal/compaction acceptance pending, no unsafe literal index50 port |
 | H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
 | H6 | Clubs swung without a sound | interface | bounded accepted | Actual club sound requests and native-off/other-hand controls pass. |
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
@@ -294,7 +294,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
 | H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | bounded accepted | Existing aliases reach attack-two AI, flight and impact. |
 | H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
-| H12 | Monsters attacked corpses | engine | unchecked | |
+| H12 | Monsters attacked corpses | engine | gated | MM8 `fix_mm8_monster_corpse_attack`, exact actor-target real-time state1/frame boundary with native-off comparison; authored actual AI kill and party control pending |
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
 | H14 | A crash in the Adventurers' Inn | crash | mm8 | |
 

@@ -99,3 +99,42 @@ UNIT_TEST(MM8QuestDataFixes, SharedOriginalD16CoalescesIndependentGuardAndTopicP
     }
     EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, "d16.evt", original, true, false, false));
 }
+
+UNIT_TEST(MM8QuestDataFixes, OwnedCauriAndDysonMatchSelectedOfficialRecordsAndCoalesceIndependentPolicies) {
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    for (const auto &[file, companion, hash] : {
+            std::tuple{"global.evt", false, "06a2edd6830a2048c9fe58ce536bb5e5e7225a23c271c9af09cd2b8d84409bac"},
+            std::tuple{"global.evt", true, "a3922eaf0ab852d82e8ccea80e76772d3f7a9572fa99c69c88bdb3d52732cdb2"},
+            std::tuple{"out07.evt", false, "1044b9c2c4ceb19bad1292d3a264e2247e0363b7291c914d7349561eddfec1eb"},
+            std::tuple{"d19.evt", false, "2ee3e11af961f048ac33e8683826c7c6bd0f2038e97f75a9541b44b431edf56c"},
+            std::tuple{"d19.evt", true, "b9349ca14f9654a5465e920ef91eb55b2f3feba5e4306a8f0ddbfd757815f3f0"}}) {
+        SCOPED_TRACE(file);
+        SCOPED_TRACE(companion);
+        const std::string original(data->textData(file).str());
+        const bool dyson = std::string_view(file) == "d19.evt";
+        const auto fixed = mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, dyson && companion, false,
+                                                    !dyson, dyson, !dyson && companion);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        if (dyson) {
+            EXPECT_EQ(outside(original, companion ? std::initializer_list<int>{6, 203} : std::initializer_list<int>{203}),
+                      outside(*fixed, companion ? std::initializer_list<int>{6, 203} : std::initializer_list<int>{203}));
+        } else if (std::string_view(file) == "out07.evt") {
+            EXPECT_EQ(outside(original, {132}), outside(*fixed, {132}));
+        } else {
+            EXPECT_EQ(outside(original, {23, 25, 733, 281, 282, 283, 284, 598}),
+                      outside(*fixed, {23, 25, 733, 281, 282, 283, 284, 598}));
+            if (!companion)
+                EXPECT_EQ(outside(original, {23, 25, 733}), outside(*fixed, {23, 25, 733}));
+        }
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, *fixed, false, false, false, true, true, true));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false));
+        std::string modified(original);
+        modified.back() ^= 1;
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified, false, true, true, true, true, true));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, original, false, true, true, true, true, true));
+    }
+}

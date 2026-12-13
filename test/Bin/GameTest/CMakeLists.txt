@@ -26,6 +26,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8PrivateCosmetics.cpp
         GameTests_MM8PrivateCosmeticsProfile.cpp
         GameTests_MM8GrayFaceCombat.cpp
+        GameTests_MM8SkillCorpseOwner.cpp
         GameTests_MM8StrongerBuffs.cpp
         GameTests_MM8GFPresentation.cpp
         GameTests_MM8Age.cpp
@@ -41,6 +42,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Houses.cpp
         GameTests_MM8Shops.cpp
         GameTests_MM8Rest.cpp
+    GameTests_MM8NewDay.cpp
         GameTests_MM8Taverns.cpp
         GameTests_MM8Temple.cpp
         GameTests_MM8BankTemple.cpp
@@ -167,6 +169,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemContinuation.cpp
     GameTests_MM8MissileData.cpp
     GameTests_MM8MissileDataProfile.cpp
+        GameTests_MM8FinalQuests.cpp
+        GameTests_MM8FinalQuestProfile.cpp
         GameTests_MM8QuestRepairs.cpp
         GameTests_MM8QuestRepairsProfile.cpp
         GameTests_MM8ItemContinuationProfile.cpp
@@ -176,6 +180,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Overlays.cpp
         GameTests_MM8MonsterSpells.cpp
         GameTests_MM8MonsterImpacts.cpp
+        GameTests_MM8StolenRecovery.cpp
+        GameTests_MM8StolenRecoveryProfile.cpp
         GameTests_MM8BooksAndNotes.cpp
         GameTests_MM8ActorAI.cpp
     GameTests_MM8MissileAliases.cpp

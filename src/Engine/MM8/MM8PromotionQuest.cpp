@@ -106,7 +106,7 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, 
     PromotionQuestSnapshot result;
     result.family = family;
     result.activeIndex = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
-    const auto &profile = promotionQuestFamilyProfile(family);
+    const auto &profile = promotionQuestFamilyProfile(family, &engine->_globalEventMap);
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
     for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
@@ -140,6 +140,8 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, 
         requireQuest(topic <= INT_MAX, "native promoter topic word");
         result.npcTopics[index] = static_cast<int>(topic);
     }
+    result.cauriRescueOrder = profile.cauriRescueOrder;
+    result.cauriHouse = profile.cauriRescueOrder ? std::to_underlying(pNPCStats->pNPCData[55].house) : 0;
     result.promotionAwardHasText = !pAwards[promotionAward].pText.empty();
     result.honoraryAwardHasText = !pAwards[honoraryAward].pText.empty();
     return result;
@@ -159,7 +161,7 @@ bool sameBindings(const std::vector<MM8ForkCharacterBinding> &before) {
 bool sameQuestSource(const PromotionQuestSnapshot &before) {
     if (!pNPCStats || pNPCStats->pNPCData.size() != MM8NpcBacking::npcCount)
         return false;
-    const auto &profile = promotionQuestFamilyProfile(before.family);
+    const auto &profile = promotionQuestFamilyProfile(before.family, &engine->_globalEventMap);
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
     const auto &characters = pParty->pCharacters;
@@ -183,7 +185,9 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
         if (promotionTopic(pNPCStats->pNPCData[address.nativeNpcId], address.topicSlot) != before.npcTopics[index])
             return false;
     }
-    return sameQuestItemSource(pParty->pPickedItem, before.heldItem) &&
+    return before.cauriRescueOrder == profile.cauriRescueOrder &&
+        (!profile.cauriRescueOrder || std::to_underlying(pNPCStats->pNPCData[55].house) == before.cauriHouse) &&
+        sameQuestItemSource(pParty->pPickedItem, before.heldItem) &&
         engine->config->gameplay.FixMM8EmptyEventTargets.value() == before.fixEmptyTargets &&
         (profile.initialStoryPolicy != PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21 ||
             pParty->_questBits[static_cast<QuestBit>(21)] == before.quest21) &&
@@ -206,7 +210,7 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
 
 PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
     auto result = stage.before;
-    const auto &profile = promotionQuestFamilyProfile(result.family);
+    const auto &profile = promotionQuestFamilyProfile(result.family, &engine->_globalEventMap);
     const auto applyQuestBit = [&](int bit, bool value) {
         requireQuest(bit > 0, "terminal quest bit identity");
         // Several projected roles can describe the same Party-owned bit. Keep every alias consistent.
@@ -249,6 +253,8 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
         result.questBookFlashing = *stage.questBookFlashing;
     if (stage.npcTopics)
         result.npcTopics = *stage.npcTopics;
+    if (stage.cauriHouse)
+        result.cauriHouse = *stage.cauriHouse;
     return result;
 }
 
@@ -311,6 +317,8 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
         if (patch.inventory)
             std::swap(character.inventory, *patch.inventory);
     }
+    if (stage.cauriHouse)
+        pNPCStats->pNPCData[55].house = static_cast<HouseId>(*stage.cauriHouse);
     if (stage.heldItem)
         std::swap(pParty->pPickedItem, *stage.heldItem);
     if (stage.activeQuest)
@@ -362,12 +370,14 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         PromotionQuestScope scope{GameTitle::MM8, context.source, context.eventId, provided.nativeNpcId, provided.surface,
             provided.surfaceHouseId, provided.npcHouseId, provided.loadedMapId, provided.topicSlot, ascii::toLower(rawMapName)};
         const auto family = *promotionQuestFamilyForEvent(context.eventId);
-        const auto &profile = promotionQuestFamilyProfile(family);
+        const auto &profile = promotionQuestFamilyProfile(family, &engine->_globalEventMap);
         const auto execution = mm8EventExecutionRevision();
         const auto source = captureQuestSource(view, family);
         auto stage = stagePromotionQuest(scope, *catalog, *view.classForms, engine->_globalEventMap, source);
         const auto terminal = terminalSource(stage);
         const auto topicWrites = prepareTopicWrites(stage, profile);
+        requireQuest(!stage.cauriHouse || (profile.cauriRescueOrder && context.eventId == 25 &&
+                     source.cauriHouse == 304 && *stage.cauriHouse == 0), "sealed Cauri relocation publication");
         for (const auto &row : terminal.recipients)
             validateInventory(row.inventory, view.inventory);
         validateHeldItem(terminal.heldItem, view.inventory);
@@ -404,6 +414,8 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         EvtContext post(EVT_SOURCE_GLOBAL, postEvent);
         post.mm8NpcTopic = provided;
         post.mm8NpcTopic->expectedEventId = post.eventId;
+        if (stage.cauriHouse && provided.nativeNpcId == 55)
+            post.mm8NpcTopic->npcHouseId = *stage.cauriHouse;
         MM8NpcTopicEventResult result{true, post}; // Value proof only: no private dispatch/continuation receipt is copied.
 
         auto sameOwner = [&] {

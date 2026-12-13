@@ -1,0 +1,178 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <vector>
+
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneArtifactTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Random/Random.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
+
+namespace stolen_test {
+
+inline Item physical(int number) {
+    Item result;
+    mm8::setItemIdIntoNull(&result, static_cast<ItemId>(number), std::to_underlying(ITEM_IDENTIFIED));
+    result.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 200 + number);
+    return result;
+}
+
+inline void expectFixtureRecord(const Item &item) {
+    const auto raw = ore_test::nativeItem(item);
+    const int padding = raw.rawByte(MM8ItemByte::PADDING);
+    ASSERT_GE(padding, 201);
+    ASSERT_LE(padding, 204);
+    EXPECT_EQ(raw, ore_test::nativeItem(physical(padding - 200)));
+}
+
+inline int create(EngineController &game) {
+    engine->config->debug.NoActors.setValue(false); // Load the complete original world before isolating combat.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(false); // The ordinary hit path must actually deliver SPECIAL_ATTACK_STEAL.
+    ASSERT_FALSE(pActors.empty());
+    const int originalActors = pActors.size();
+    game.runGameRoutine([] {
+        for (Actor &actor : pActors)
+            actor.aiState = Removed; // Declared combat isolation retains every original map record.
+    });
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.health = 30000;
+    hero._stats[ATTRIBUTE_LUCK] = 13;
+    hero._stats[ATTRIBUTE_ACCURACY] = 13;
+    hero._statBonuses.fill(0);
+    for (int number = 1; number <= 4; ++number) {
+        const Item item = physical(number); // Declared physical prerequisites, not natural item acquisition.
+        const auto position = hero.inventory.findSpace(item);
+        ASSERT_TRUE(position);
+        ASSERT_TRUE(hero.inventory.add(*position, item));
+    }
+    MonsterId native = MONSTER_INVALID;
+    for (MonsterId id : pMonsterStats->infos.indices())
+        if (pMonsterStats->infos[id].specialAttackType == SPECIAL_ATTACK_STEAL) {
+            native = id;
+            break;
+        }
+    ASSERT_NE(native, MONSTER_INVALID);
+    Actor *actor = game.spawnMonster(pParty->pos + Vec3f(0, 150, 0), native, SPAWN_STATIONARY);
+    ASSERT_EQ(actor->id, originalActors);
+    // Native thief body/type and actual AI supply the action. Declared strength/proc fixtures make a real hit
+    // reliably observable without killing the hero. No stolen slot, health delta, receipt or death is published here.
+    actor->monsterInfo.level = 255;
+    actor->monsterInfo.specialAttackLevel = 255;
+    actor->monsterInfo.attack1DamageDiceRolls = 1;
+    actor->monsterInfo.attack1DamageDiceSides = 1;
+    actor->monsterInfo.attack1DamageBonus = 0;
+    actor->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+    actor->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+    actor->monsterInfo.attack2Chance = 0;
+    actor->monsterInfo.spell1UseChance = actor->monsterInfo.spell2UseChance = 0;
+    actor->monsterInfo.aiType = MONSTER_AI_NORMAL;
+    actor->monsterInfo.recoveryTime = 16_ticks;
+    actor->hp = actor->monsterInfo.hp = 5;
+    actor->monsterInfo.ac = 0;
+    actor->monsterInfo.goldDiceRolls = actor->monsterInfo.goldDiceSides = 0;
+    actor->monsterInfo.treasureDropChance = 0;
+    actor->attributes &= ~ACTOR_HAS_ITEM;
+    return actor->id;
+}
+
+inline void stealTwo(EngineController &game, int id) {
+    for (int frame = 0; frame < 1800 && pActors[id].items[1].itemId == ITEM_NULL; ++frame)
+        game.tick();
+    ASSERT_NE(pActors[id].items[0].itemId, ITEM_NULL);
+    ASSERT_NE(pActors[id].items[1].itemId, ITEM_NULL);
+    expectFixtureRecord(pActors[id].items[0]);
+    expectFixtureRecord(pActors[id].items[1]);
+    EXPECT_EQ(std::ranges::distance(pParty->pCharacters[0].inventory.entries()), 2);
+}
+
+inline void kill(EngineController &game, int id) {
+    // Declared combat prerequisite only, after genuine theft. Actual unarmed attack input earns the corpse.
+    pParty->pCharacters[0]._stats[ATTRIBUTE_MIGHT] = 255;
+    pParty->pCharacters[0]._stats[ATTRIBUTE_ACCURACY] = 255;
+    game.pointMouseAtActor(id);
+    for (int frame = 0; frame < 2400 && pActors[id].aiState != Dead; ++frame) {
+        if (pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery)
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    ASSERT_EQ(pActors[id].aiState, Dead);
+    ASSERT_LE(pActors[id].hp, 0);
+}
+
+inline void fillBag() {
+    Item filler;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == ITEM_TYPE_REAGENT && pItemTable->itemSizes[id] == Sizei(1, 1)) {
+            mm8::setItemIdIntoNull(&filler, id, std::to_underlying(ITEM_IDENTIFIED));
+            break;
+        }
+    ASSERT_NE(filler.itemId, ITEM_NULL);
+    auto &bag = pParty->pCharacters[0].inventory;
+    while (const auto position = bag.findSpace(filler))
+        ASSERT_TRUE(bag.add(*position, filler));
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+}
+
+inline int owned(const MM8ItemRecord &wanted) {
+    int result = pParty->pPickedItem.itemId != ITEM_NULL && ore_test::nativeItem(pParty->pPickedItem) == wanted;
+    for (const auto &bag : ore_test::ownedItems(*pParty))
+        result += std::ranges::count(bag, wanted);
+    for (const auto &sprite : pSpriteObjects)
+        result += sprite.uObjectDescID && sprite.containing_item.itemId != ITEM_NULL && ore_test::nativeItem(sprite.containing_item) == wanted;
+    return result;
+}
+
+inline void take(EngineController &game, int id) {
+    ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
+    const bool paused = gameTimer->isPaused();
+    MM_AT_SCOPE_EXIT(gameTimer->setPaused(paused));
+    gameTimer->setPaused(true); // Existing ordinary corpse-input isolation, not a fabricated output/benefit.
+    auto *random = application->component<EngineRandomComponent>();
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 97});
+    // Independent oracle: one failed drop-chance draw98; cursor/drop creation uses no gameplay RNG.
+    // Only the native-off itemFound path draws99 for corpse retention. Keep this real endpoint for file capture.
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(2);
+    ASSERT_FALSE(monsterLootPopupOpen()); // Stolen physical slots retain their ordinary path with Fortune enabled too.
+}
+
+inline MM8StagedSession staged(std::string_view file) {
+    return MM8StagedSession(ufs->read(fmt::format("saves/{}", file)), engine->_mm8SessionResources->view());
+}
+
+inline int fixtureThief() {
+    ASSERT_GT(pActors.size(), 1);
+    const int id = pActors.size() - 1;
+    for (int i = 0; i < id; ++i)
+        EXPECT_EQ(pActors[i].aiState, Removed);
+    EXPECT_EQ(pActors[id].monsterInfo.specialAttackType, SPECIAL_ATTACK_STEAL);
+    return id;
+}
+
+inline void quicksave(EngineController &game) {
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    for (int frame = 0; frame < 32 && !ufs->exists("saves/quicksave0.mm8"); ++frame)
+        game.tick();
+    ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
+}
+
+} // namespace stolen_test

@@ -122,11 +122,12 @@ struct PromotionQuestFamilyProfile {
     int followupQuestSubtractStep = -1; // Dark Elf clears its active quest before the later-member reward blocks.
     int bootstrapInstructionCount;
     int bootstrapReplyStep; //-1 without a bootstrap.
+    bool cauriRescueOrder = false; // Exact independently audited GF variant, not an extensible script policy.
 };
 
-const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family);
+const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family, const EvtProgram *program = nullptr);
 /** Exact immutable scope for an adapted reward event; throws for unknown events including recruit offer612. */
-const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId);
+const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId, const EvtProgram *program = nullptr);
 /** Adapted reward routes only. Bootstraps remain native and are sealed through their family profiles. */
 std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) noexcept;
 
@@ -146,7 +147,7 @@ struct PromotionQuestScope {
 };
 
 /** Pure exact compiled-site lookup only; grants no live dispatch, continuation or conversation authority. */
-const PromotionQuestRouteSite &promotionQuestRouteSite(const PromotionQuestScope &scope);
+const PromotionQuestRouteSite &promotionQuestRouteSite(const PromotionQuestScope &scope, const EvtProgram *program = nullptr);
 
 enum class PromotionQuestRole {
     PROMOTION_QUEST_ROLE_UNSPECIFIED,

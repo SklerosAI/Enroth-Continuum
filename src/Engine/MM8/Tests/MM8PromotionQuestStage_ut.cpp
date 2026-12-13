@@ -1808,3 +1808,56 @@ UNIT_TEST(MM8PromotionQuestStage, KnightSubstituteFollowupOwnsItsFirstColumnAndI
     input.npcTopics[2] = 58;
     EXPECT_THROW((void)mm8::stagePromotionQuest(relocatedKnightScope(735, 3), catalog, classForms, program, input), Exception);
 }
+
+UNIT_TEST(MM8PromotionQuestStage, RepairedCauriSealsRelocationAndKeepsCompletionFallbackInformationalOnly) {
+    const auto classForms = forms();
+    const auto program = repairedDarkElfProgram();
+    auto definitions = darkElfBindings();
+    definitions[0].scope.npcHouseId = 304;
+    auto relocated = definitions[0];
+    relocated.scope.surface = MM8NpcTopicSurface::HOUSE;
+    relocated.scope.surfaceHouseId = 304;
+    relocated.scope.loadedMapId = 3;
+    relocated.scope.mapFilename = "out03.odm";
+    definitions.push_back(relocated);
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, definitions);
+    mm8::PromotionQuestSnapshot input;
+    input.family = mm8::PromotionQuestFamily::DARK_ELF;
+    input.recipients = {recipient(0, {10, std::nullopt}), recipient(50, source)};
+    input.occupiedRosterIds = {0, 50};
+    input.npcTopics = {25, 733};
+    input.completionQuest = true; // Rescued before receiving/finishing the promotion quest.
+    input.cauriRescueOrder = true;
+    input.cauriHouse = 304;
+    const auto stage = mm8::stagePromotionQuest(definitions[0].scope, catalog, classForms, program, input);
+    EXPECT_EQ(stage.cauriHouse, 0);
+    EXPECT_EQ(stage.secondaryCompletionQuest, true);
+    EXPECT_EQ(patchFor(stage, 50).identity, target);
+    EXPECT_EQ(patchFor(stage, 50).experience, 35000u);
+    for (bool completed : {false, true}) {
+        input.completionQuest = completed;
+        const auto refused = mm8::stagePromotionQuest(definitions[1].scope, catalog, classForms, program, input);
+        EXPECT_EQ(refused.outcome, mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_AWARD);
+        EXPECT_EQ(refused.replyTextId, completed ? 920 : 919);
+        EXPECT_TRUE(refused.recipients.empty());
+        EXPECT_FALSE(refused.cauriHouse);
+        EXPECT_FALSE(refused.activeQuest);
+    }
+    input.cauriHouse = 0;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(definitions[0].scope, catalog, classForms, program, input), Exception);
+    EXPECT_THROW((void)catalog.resolve(darkElfScope(), program, source), Exception);
+    for (int fault = 0; fault < 4; ++fault) {
+        auto changed = program;
+        // Rebuild by value: an arbitrary modified provider cannot borrow the canonical GF scope.
+        EvtProgram altered;
+        for (int event : {25, 733})
+            for (auto ir : changed.function(event)) {
+                if (fault == 0 && event == 25 && ir.step == 45) ir.data.npc_move_descr.location_id = static_cast<HouseId>(1);
+                if (fault == 1 && event == 733 && ir.step == 32) ir.data.variable_descr.value = 430;
+                if (fault == 2 && event == 733 && ir.step == 35) ir.data.text_id = 919;
+                if (fault == 3 && event == 25 && ir.step == 42) ir.data.variable_descr.value = 39;
+                altered.add(event, ir);
+            }
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, altered, definitions), Exception);
+    }
+}

@@ -43,7 +43,8 @@ class ResourceManager {
      */
     void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
               bool mm8JuggernautRadius = true, bool mm8TrashPerception = true,
-              bool mm8HeartDepartureRewards = true, bool mm8GuardReload = true, bool mm8DragonTopic = true);
+              bool mm8HeartDepartureRewards = true, bool mm8GuardReload = true, bool mm8DragonTopic = true,
+              bool mm8CauriRescue = true, bool mm8DysonRecruitment = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -175,5 +176,7 @@ class ResourceManager {
     bool _mm8HeartDepartureRewards = true;
     bool _mm8GuardReload = true;
     bool _mm8DragonTopic = true;
+    bool _mm8CauriRescue = true;
+    bool _mm8DysonRecruitment = true;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

@@ -6,6 +6,8 @@
 
 #include "Testing/Unit/UnitTest.h"
 #include "MM8PromotionQuestTestData.h"
+#include "MM8EnhancedMinotaurTestData.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 
 #include "Engine/MM8/MM8Dragoon.h"
 #include "Engine/MM8/MM8DragoonPromotions.h"
@@ -145,4 +147,38 @@ UNIT_TEST(MM8DragoonPromotions, AuthoredParticipantsAreCopiedAndReservedSourcesC
         EXPECT_THROW(mm8::dragoonPromotionBindings(std::span(&collision, 1)), Exception);
     }
     EXPECT_THROW(mm8::dragoonPromotionBindings(definitions), Exception); // Repeated composition never duplicates sources.
+}
+
+UNIT_TEST(MM8DragoonPromotions, BothBuiltinFamiliesSelectOnlyTheAuditedRescuedCauriScope) {
+    const auto context = enhancedMinotaurTestContext();
+    const auto minotaurs = mm8::enhancedMinotaurForms(context);
+    const auto dragoons = mm8::dragoonForms(context);
+    std::vector<mm8::ClassFormDefinition> definitions(minotaurs.begin(), minotaurs.end());
+    definitions.insert(definitions.end(), dragoons.begin(), dragoons.end());
+    const mm8::ClassFormCatalog forms(GameTitle::MM8, context, definitions);
+    for (bool rescued : {false, true}) {
+        auto program = QuestScripts().program();
+        ClericQuestScripts().appendTo(program);
+        TrollQuestScripts().appendTo(program);
+        MinotaurQuestScripts().appendTo(program);
+        VampireQuestScripts().appendTo(program);
+        DragonQuestScripts().appendTo(program);
+        LichQuestScripts().appendTo(program);
+        const auto darkElf = rescued ? repairedDarkElfProgram() : DarkElfQuestScripts().program();
+        for (int event : {25, 733})
+            for (const auto &ir : darkElf.function(event))
+                program.add(event, ir);
+        const auto bindings = mm8::dragoonPromotionBindings(mm8::enhancedMinotaurPromotionBindings({}, &program), &program);
+        const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, forms, program, bindings);
+        auto scope = darkElfScope();
+        scope.npcHouseId = rescued ? 304 : 0;
+        for (const auto &identity : {mm8::dragoonClass(false),
+             mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false),
+             mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK, false)}) {
+            EXPECT_EQ(catalog.resolve(scope, program, identity).role, mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY);
+            auto wrong = scope;
+            wrong.npcHouseId = rescued ? 0 : 304;
+            EXPECT_THROW((void)catalog.resolve(wrong, program, identity), Exception);
+        }
+    }
 }

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 
 add_library(engine_mm8_executable STATIC
     MM8Executable.cpp MM8Executable.h
-    MM8Resistance.cpp MM8Resistance.h
+    MM8Resistance.cpp MM8Resistance.h MM8ItemTint.h
     MM8ClassRules.cpp MM8ClassRules.h MM8CreationRules.h
     MM8ArenaRules.cpp MM8ArenaRules.h
     MM8SpellRules.cpp MM8SpellRules.h
@@ -14,7 +14,7 @@ add_library(engine_mm8_executable STATIC
     MM8ItemUse.cpp MM8ItemUse.h
     MM8MapNotes.cpp MM8MapNotes.h
     MM8ArtifactCollection.cpp MM8ArtifactCollection.h
-    MM8ArtifactEffects.cpp MM8ArtifactEffects.h
+    MM8ArtifactEffects.cpp MM8ArtifactEffects.h MM8SkillItemBonuses.h
 
     MM8RegenerationRules.cpp MM8RegenerationRules.h
     MM8ConditionRules.cpp MM8ConditionRules.h
@@ -72,12 +72,12 @@ add_library(engine_mm8_roster STATIC
 target_link_libraries(engine_mm8_roster PUBLIC engine_objects engine_serialization engine_mm8_combat_rules library_json library_filesystem_interface utility)
 target_check_style(engine_mm8_roster)
 
-add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h MM8StatCondition.h MM8AgeStats.h MM8CannonRules.cpp MM8CannonRules.h)
+add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h MM8StatCondition.h MM8AgeStats.h MM8CannonRules.cpp MM8CannonRules.h MM8SpellAim.cpp MM8SpellAim.h)
 target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable library_geometry library_random)
 target_check_style(engine_mm8_combat_rules)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_executable OBJECT Tests/MM8ArtifactCollection_ut.cpp Tests/MM8MapNotes_ut.cpp Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
+    add_library(test_engine_mm8_executable OBJECT Tests/MM8ItemTint_ut.cpp Tests/MM8ArtifactCollection_ut.cpp Tests/MM8MapNotes_ut.cpp Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
         Tests/MM8ArenaRules_ut.cpp Tests/MM8ItemUse_ut.cpp)
     target_link_libraries(test_engine_mm8_executable PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_executable)
@@ -90,7 +90,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm8_roster)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)
 
-    add_library(test_engine_mm8_combat_rules OBJECT Tests/MM8CombatRules_ut.cpp Tests/MM8StatCondition_ut.cpp Tests/MM8AgeStats_ut.cpp Tests/MM8SpellPresentation_ut.cpp Tests/MM8CannonRules_ut.cpp)
+    add_library(test_engine_mm8_combat_rules OBJECT Tests/MM8CombatRules_ut.cpp Tests/MM8StatCondition_ut.cpp Tests/MM8AgeStats_ut.cpp Tests/MM8SpellPresentation_ut.cpp Tests/MM8CannonRules_ut.cpp Tests/MM8SpellAim_ut.cpp)
     target_link_libraries(test_engine_mm8_combat_rules PUBLIC testing_unit engine_mm8_combat_rules engine_spells)
     target_check_style(test_engine_mm8_combat_rules)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_combat_rules)
@@ -137,7 +137,7 @@ if(OE_BUILD_TESTS)
 endif()
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_artifact_effects OBJECT Tests/MM8ArtifactEffects_ut.cpp)
+    add_library(test_engine_mm8_artifact_effects OBJECT Tests/MM8ArtifactEffects_ut.cpp Tests/MM8SkillItemBonuses_ut.cpp)
     target_link_libraries(test_engine_mm8_artifact_effects PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_artifact_effects)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_artifact_effects)

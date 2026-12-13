@@ -17,6 +17,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/MM8/MM8SpellAim.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
@@ -512,11 +513,18 @@ void CastSpellInfoHelpers::castSpell() {
 
         if (pSpellSprite.spriteId != SPRITE_NULL) {
             if (spell_targeted_at.type() == OBJECT_Actor) {
-                Pid player_pid = Pid(OBJECT_Character, pCastSpell->casterCharacterIndex + 1);
                 const bool aimFromHalfHeight = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixHalfHeightSpellAim.value() &&
                                                mm8::launchesFromHalfHeight(pCastSpell->uSpellID);
                 ScopedRollback<int> aimHeight(&pParty->height, aimFromHalfHeight ? pParty->height / 2 * 3 : pParty->height); // The aim starts at a third of it.
-                Actor::GetDirectionInfo(player_pid, spell_targeted_at, &target_direction, 0);  // target direciton
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    // Queue/remap owns an occupied zero-based index here. World/retained PIDs and Create's table differ.
+                    const auto origin = mm8::spellAimOrigin(pParty->pos, pParty->height, pParty->_viewYaw, pCastSpell->casterCharacterIndex);
+                    const auto &target = pActors[spell_targeted_at.id()];
+                    Actor::GetDirectionInfo(origin, target.pos + Vec3f(0, 0, target.height * 0.75f), &target_direction);
+                } else {
+                    const Pid player_pid(OBJECT_Character, pCastSpell->casterCharacterIndex + 1);
+                    Actor::GetDirectionInfo(player_pid, spell_targeted_at, &target_direction, 0);
+                }
             } else {
                 target_direction.uYawAngle = pParty->_viewYaw;  // spray infront of party
                 target_direction.uPitchAngle = pParty->_viewPitch;

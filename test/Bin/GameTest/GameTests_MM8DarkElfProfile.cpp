@@ -34,6 +34,20 @@ class Environment {
         game.goToMainMenu();
         ASSERT_TRUE(mm8::startupSessionProfile());
         ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+        // The disposable authored pack must match the selected original/GF grammar before any saved body is
+        // created or read. Default-on D3 requires both the immediate street and relocated native house sites.
+        // An older two-site authored manifest is incompatible; never substitute a native/global fallback.
+        const auto *bindings = engine->_mm8SessionResources->promotionQuestBindings();
+        ASSERT_NE(bindings, nullptr);
+        const auto &profile = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::DARK_ELF, &engine->_globalEventMap);
+        for (const auto &route : {profile.initial, profile.followup}) {
+            for (const auto &site : route.sites) {
+                const mm8::PromotionQuestScope selected{GameTitle::MM8, EVT_SOURCE_GLOBAL, route.eventId, site.nativeNpcId,
+                    site.surface, site.surfaceHouseId, site.npcHouseId, site.loadedMapId, site.topicSlot, std::string(site.mapFilename)};
+                EXPECT_EQ(bindings->resolve(selected, engine->_globalEventMap, pack_test::base()).role,
+                          mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE);
+            }
+        }
         engine->config->gameplay.FixMM8EmptyEventTargets.setValue(true);
         engine->config->debug.NoDamage.setValue(true); // Storage/input isolation, not late-map combat acceptance.
     }
@@ -42,6 +56,7 @@ class Environment {
         engine->config->gameplay.FixMM8EmptyEventTargets.setValue(_fix);
         engine->config->debug.NoDamage.setValue(_damage);
     }
+
  private:
     EngineController &_game;
     bool _fix;
@@ -168,7 +183,7 @@ GAME_TEST(MM8DarkElfProfile, DISABLED_WriteProfile) {
     });
     saveClassProfile(game, true);
     const auto before = Blob::copy(ufs->read("saves/save000.mm8"));
-    rescue(game); // Original statue input consumes the prepared item and opens the actual street owner.
+    rescue(game); // Selected native statue input consumes the prepared item and opens the actual street owner.
     game.runGameRoutine([] {
         ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
         mm8::setItemIdIntoNull(&pParty->pPickedItem, rescueItem);
@@ -176,7 +191,7 @@ GAME_TEST(MM8DarkElfProfile, DISABLED_WriteProfile) {
         pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 79);
         pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 89);
         pParty->pPickedItem.Reset(); // Explicit vacant-cursor metadata; the reward has no item-removal step.
-    }); // The original rescue is complete; these vacant bytes must survive the independent reward invocation.
+    }); // The rescue is complete; these vacant bytes must survive the independent reward invocation.
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     choose(game, initialEvent);
     assertState(false);

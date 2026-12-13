@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -8,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteEnums.h"
 #include "Engine/Party.h"
@@ -16,6 +18,7 @@
 #include "GUI/GUIWindow.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Format.h"
 
 static constexpr MonsterId MM8_MONSTER_PLANE_GUARDIAN = static_cast<MonsterId>(145);
@@ -101,5 +104,69 @@ GAME_TEST(MM8MonsterSpells, PlaneGuardianParalyze) {
         EXPECT_EQ(blessTape, tape(true));
         EXPECT_EQ(conditionTape, tape(CONDITION_GOOD));
         EXPECT_MISSES(spritesTape.flatten(), SPRITE_SPELL_LIGHT_PARALYZE);
+    }
+}
+
+
+GAME_TEST(MM8MonsterSpells, OriginalImplosionAndMassDistortionRowsFallBackOrLoseTheirNativeTurn) {
+    const bool oldFix = engine->config->gameplay.FixUnimplementedMonsterSpells.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixUnimplementedMonsterSpells.setValue(oldFix));
+    for (SpellId spell : {SPELL_AIR_IMPLOSION, SPELL_EARTH_MASS_DISTORTION}) {
+        for (bool fixed : {false, true}) {
+            SCOPED_TRACE(fmt::format("spell{} fixed{}", std::to_underlying(spell), fixed));
+            game.goToMainMenu();
+            test.prepareForNextTest();
+            createProtagonist(game);
+            dismissIntroductoryConversation(game);
+            engine->config->gameplay.FixUnimplementedMonsterSpells.setValue(fixed);
+            MonsterId native = MONSTER_INVALID;
+            int matches = 0;
+            for (MonsterId id : pMonsterStats->infos.indices())
+                if (pMonsterStats->infos[id].spell1Id == spell) {
+                    native = id;
+                    ++matches;
+                }
+            ASSERT_EQ(matches, 1); // Actual original MM8 rows, not substituted spell IDs or forged projectile outputs.
+            engine->config->debug.NoActors.setValue(true);
+            game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90);
+            engine->config->debug.NoActors.setValue(false);
+            engine->config->debug.NoDamage.setValue(true);
+            const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            Actor *caster = game.spawnMonster(pParty->pos + facing * 150, native, SPAWN_STATIONARY);
+            const int id = caster->id;
+            ASSERT_EQ(caster->monsterInfo.spell1Id, spell);
+            // Declared selection fixture only: the original row supplies spell, skill, native attacks and animation.
+            caster->monsterInfo.spell1UseChance = 100;
+            caster->monsterInfo.spell2UseChance = 0;
+            const int health = pParty->pCharacters[0].health;
+            const int mana = pParty->pCharacters[0].mana;
+            auto states = actorTapes.aiState(id);
+            auto effects = tapes.custom([id, spell] {
+                return std::ranges::count_if(pSpriteObjects, [id, spell](const SpriteObject &object) {
+                    return object.uObjectDescID && object.spell_caster_pid == Pid::actor(id) && object.uSpellID == spell;
+                });
+            });
+            test.startTaping();
+            for (int frame = 0; frame < 1000; ++frame) {
+                game.tick();
+                if (!fixed && castEnded(states))
+                    break;
+                if (fixed && (states.contains(AttackingMelee) || states.contains(AttackingRanged1) || states.contains(AttackingRanged2)))
+                    break;
+            }
+            if (fixed) {
+                EXPECT_FALSE(states.contains(AttackingRanged3));
+                EXPECT_TRUE(states.contains(AttackingMelee) || states.contains(AttackingRanged1) || states.contains(AttackingRanged2));
+            } else {
+                ASSERT_TRUE(castEnded(states));
+                EXPECT_FALSE(states.contains(AttackingMelee));
+                EXPECT_FALSE(states.contains(AttackingRanged1));
+                EXPECT_FALSE(states.contains(AttackingRanged2));
+            }
+            EXPECT_EQ(pParty->pCharacters[0].health, health); // Survival fixture, not an asserted damage implementation.
+            EXPECT_EQ(pParty->pCharacters[0].mana, mana);
+            EXPECT_EQ(effects.max(), 0);
+            test.stopTaping();
+        }
     }
 }

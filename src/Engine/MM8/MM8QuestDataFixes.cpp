@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/MM8/MM8DataFixes.h"
 #include "Utility/Sha256.h"
 #include "Utility/String/Ascii.h"
 
@@ -30,11 +31,13 @@ struct Script {
     int leave = -1;
     int calmJump = -1;
 };
-constexpr std::array<Script, 7> scripts = {{
+constexpr std::array<Script, 9> scripts = {{
+    {"global.evt", "ce9f2511a3ad2a1b442259df8e8e2d3e0e685987d02ef0e1dc6864159b353dac"},
+    {"out07.evt", "18aa1a08e4a24bd4ef87e653674d52baeafc2c16ffd1a62f36b0b5f1ad727328"},
     {"d07.evt", "6543a9b20a091a1ae13f4326399ada7ef9361d99317c794dd45c9c6a51cffb83", 1, 4, -1, 17, 6, 3},
     {"d16.evt", "285fccb6d970404ae9e62ff42ba1932155b7296126ed0345097ad27c2a98cfa1", 5, 3, 7, -1, 10, 8},
     {"d17.evt", "f2f38863fc3384a062552a8be42a8c6a415c3bf34f33839a82039c25270d27d2", 5, 3, 9, -1, 8, 3},
-    // D19's reload1 and recruit203 and D22's leave6/7/451 belong to other fixes and are deliberately untouched.
+    // D19 reload1 and D22 leave6/7/451 remain excluded; D6 recruit203 is independently selected below.
     {"d19.evt", "cc3b6da550a49f78953bb7113daed2d2148a061b7b9011f38df046db91e4a309", -1, -1, -1, -1, 6, 8},
     {"d22.evt", "d877e5131ffa01f44751b16c2fa617a9cdc62a8b6cf7a9bf69b9afa3a0886459", 5, 3, 12},
     {"d27.evt", "52bd79fe05df0484d10273eb673f7dfe953a765ca5788bcb08ca1120ae614681"},
@@ -109,7 +112,8 @@ std::string heartReward(bool air) {
 } // namespace
 
 std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::string_view filename, std::string_view original,
-                                                   bool heartDepartureRewards, bool guardReload, bool dragonTopic) {
+                                                   bool heartDepartureRewards, bool guardReload, bool dragonTopic,
+                                                   bool cauriRescue, bool dysonRecruitment, bool trashPerception) {
     if (title != GameTitle::MM8 || original.size() > 65536)
         return std::nullopt;
     const Script *script = nullptr;
@@ -121,14 +125,108 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool heart = heartDepartureRewards && (script->name == "d27.evt" || script->name == "d29.evt");
     const bool guard = guardReload && (script->reload >= 0 || script->leave >= 0);
     const bool dragon = dragonTopic && script->name == "d16.evt";
-    if ((!heart && !guard && !dragon) || sha256(original) != script->hash)
+    const bool cauri = cauriRescue && (script->name == "global.evt" || script->name == "out07.evt");
+    const bool dyson = dysonRecruitment && script->name == "d19.evt";
+    if ((!heart && !guard && !dragon && !cauri && !dyson) || sha256(original) != script->hash)
         return std::nullopt;
-    const auto records = parse(original);
+    // Both optional global transforms start from the same proven original, never from a partially patched provider.
+    const auto trash = cauri && script->name == "global.evt" && trashPerception
+        ? patchedDataFile(title, filename, original, false, true) : std::nullopt;
+    if (cauri && script->name == "global.evt" && trashPerception && !trash)
+        return std::nullopt;
+    const auto records = parse(trash ? std::string_view(*trash) : original);
     if (!records)
         return std::nullopt;
     std::string result;
-    int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0;
+    int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0;
     for (const Record &record : *records) {
+        if (cauri && script->name == "global.evt") {
+            if (record.event == 23) {
+                if (record.step == 0) {
+                    result += variable(23, 0, 14, 16, 40, 3);
+                    cauriEdits++;
+                    continue;
+                }
+                if (record.step == 1)
+                    continue;
+                const auto changed = remapped(record, [](int step) { return step - 1; });
+                if (!changed)
+                    return std::nullopt;
+                result += *changed;
+                continue;
+            }
+            if (record.event == 25 && record.step == 45) {
+                if (record.opcode != 1)
+                    return std::nullopt;
+                std::string operands;
+                appendUnsigned(&operands, 55, 4);
+                appendUnsigned(&operands, 0, 4);
+                result += instruction(25, 45, 40, operands);
+                result += exit(25, 46);
+                cauriEdits++;
+                continue;
+            }
+            if (record.event == 733 && record.step == 3) {
+                if (record.opcode != 30)
+                    return std::nullopt;
+                result += instruction(733, 3, 36, std::string(1, static_cast<char>(32)));
+                cauriEdits++;
+                continue;
+            }
+            if (record.event == 733 && record.step == 31) {
+                result += record.bytes;
+                result += variable(733, 32, 14, 16, 40, 35);
+                std::string text;
+                appendUnsigned(&text, 919, 4);
+                result += instruction(733, 33, 30, text);
+                result += exit(733, 34);
+                text.clear();
+                appendUnsigned(&text, 920, 4);
+                result += instruction(733, 35, 30, text);
+                result += exit(733, 36);
+                cauriEdits++;
+                continue;
+            }
+        }
+        if (cauri && script->name == "out07.evt" && record.event == 132) {
+            if (record.step == 6) { // The original premature rescue-completion write moves to the promotion owner.
+                if (record.opcode != 16)
+                    return std::nullopt;
+                cauriEdits++;
+                continue;
+            }
+            if (record.step == 7) {
+                if (record.opcode != 13)
+                    return std::nullopt;
+                auto sound = record.bytes;
+                sound[3] = 6;
+                result += sound;
+                std::string operands;
+                appendUnsigned(&operands, 55, 4);
+                appendUnsigned(&operands, 304, 4);
+                result += instruction(132, 7, 40, operands);
+                cauriEdits++;
+                continue;
+            }
+        }
+        if (dyson && record.event == 203) {
+            if (record.step == 1 || record.step == 2) {
+                if (record.opcode != 14)
+                    return std::nullopt;
+                result += variable(203, record.step, 14, 16, record.step == 1 ? 26 : 28, 17);
+                dysonEdits++;
+                continue;
+            }
+            if (record.step == 16) {
+                result += record.bytes;
+                result += variable(203, 17, 14, 16, 89, 19);
+                result += instruction(203, 18, 36, std::string(1, static_cast<char>(15)));
+                result += variable(203, 19, 14, 16, 90, 4);
+                result += instruction(203, 20, 36, std::string(1, static_cast<char>(15)));
+                dysonEdits++;
+                continue;
+            }
+        }
         if (heart && record.event == 6 && record.step == 1) {
             if (record.opcode != 1 || record.bytes.size() != 6)
                 return std::nullopt;
@@ -194,7 +292,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         }
         result += record.bytes;
     }
-    if (heartEdits != static_cast<int>(heart) || topicEdits != static_cast<int>(dragon) ||
+    if (cauriEdits != (cauri ? (script->name == "global.evt" ? 4 : 2) : 0) || dysonEdits != (dyson ? 3 : 0) ||
+        heartEdits != static_cast<int>(heart) || topicEdits != static_cast<int>(dragon) ||
         reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0))
         return std::nullopt;
     return result;

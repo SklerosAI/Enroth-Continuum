@@ -57,7 +57,7 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
         if (std::ranges::find(admitted, *family) != admitted.end())
             continue;
         admitted.push_back(*family);
-        const auto &profile = promotionQuestFamilyProfile(*family);
+        const auto &profile = promotionQuestFamilyProfile(*family, &program);
         // An authored NPC can start unplaced and later occupy several exact, independently admitted sites.
         for (const auto &route : {profile.initial, profile.followup}) {
             for (const auto &site : route.sites) {
@@ -88,6 +88,8 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
             for (size_t gate = 0; gate < profile.initialItemGateCount; ++gate)
                 responses.push_back({profile.initial.eventId, profile.initialItemGates[gate].missingReplyStep});
         }
+        if (profile.cauriRescueOrder)
+            responses.push_back({profile.followup.eventId, 35});
         if (profile.recipientItem) {
             responses.push_back({profile.initial.eventId, profile.initialRecipientItemMissingReplyStep});
             responses.push_back({profile.followup.eventId, profile.followupRecipientItemMissingReplyStep});
@@ -126,11 +128,11 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     }
     const auto classes = loadClassFormCatalog(files, title, nativeClasses, builtins);
     const auto appearances = loadAppearanceCatalog(files, title, appearanceRequirements);
-    auto bindings = loadPromotionQuestBindings(files, title);
+    auto bindings = loadPromotionQuestBindings(files, title, &globalProgram);
     if (enhancedMinotaur)
-        bindings = enhancedMinotaurPromotionBindings(bindings);
+        bindings = enhancedMinotaurPromotionBindings(bindings, &globalProgram);
     if (dragoon)
-        bindings = dragoonPromotionBindings(bindings);
+        bindings = dragoonPromotionBindings(bindings, &globalProgram);
     if (!bindings.empty()) {
         // Validate the entire typed route/graph before resource indexing. The candidate constructs its own catalog
         // again against its own copied forms; this temporary preflight is never borrowed or published.

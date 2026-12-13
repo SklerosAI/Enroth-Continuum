@@ -359,6 +359,44 @@ switch at `0x490954` selects the Bow attribute checks at `0x490343`, `0x4903C0` 
 items supply no bonus. These source rules feed the existing effective-rank Bow damage calculation; they do not
 establish other artifact effects or an original-bug comparison mode.
 
+MM8 native standard skill attributes 16..23 take the largest functional ordinary enchantment strength, rather than
+adding them (`MM8-Rel.exe` `0x490590..0x4905C1`). Native item 517 adds 8 to Disarm18 and Armsmaster21
+(`0x4903BB..0x4903D1`); its separately implemented Bow44 effect stays independent. The bounded
+`MM8SkillItemBonuses` lookup supplies these two missing native effects without importing MM7 artifact identities.
+Other native artifact stat and skill entries remain outside this lookup. An unlearned skill, broken equipment or a
+backpack item contributes none at the live consumer.
+
+Default-on `gameplay.fix_mm8_artifact_skill_stacking` keeps that artifact delta independent of the ordinary maximum.
+GrayFace's MM8 `FixArtifactBonuses1/2` hooks (1.1 `0x48E659` and `0x48EC2D`) save the accumulator before the artifact,
+then move its delta to a separate pool. Disabling the option restores the original ordered fold: for example, an
+artifact+8 followed by an ordinary+10 yields10 instead of18. Native ordinary maximum selection and the native517
+bonus itself remain active in either mode. Existing nonstandard skill-enchantment handling is preserved. Authored
+`MM8SkillItems` controls use legal native equipment input, the original Abandoned Temple trap, ordinary maximum
+checks and actual Champion/Grandmaster-Armsmaster melee with explicit progression prerequisites. They await central
+runtime validation; no complete artifact catalog or natural item/progression acquisition is claimed.
+
+Default-on `gameplay.fix_mm8_monster_corpse_attack` implements GrayFace H12 only for real-time actor-target melee.
+The original GOG routine queues the completed blow at `0x402244` and falls through `0x40224E` into another decision
+before deferred damage resolves. The next-actor loop starts at `0x40272A`. GrayFace's corresponding MM8 1.1 hook at
+`0x4021F0` redirects to next-actor `0x4026DD`, sets native state 1 (`Tethered`, not `Standing`) and action step to
+`max(0, length−1)`. The fork does those same writes and advances to the next actor, preserving the action length.
+Disabling the option retains same-frame decisions. Party-target melee and turn-based dispatch keep their existing
+paths. The authored `MM8MonsterCadence` gates require a real learned Berserk cast followed by an actual AI kill,
+the exact post-blow boundary, subsequent damage to another living actor and an ordinary party-melee control.
+These are distinct from the earlier remote-party check whose victim died through a declared windup fixture.
+
+H4's old compare patches are not a safe source-identity policy for the fork. Original GOG `0x43794A..0x437970`
+constructs a native retained-body pointer for 0..49 but has an ineffective invalid-source error condition. The MM8 1.1
+patches at `0x436E8B` and `0x436EA5` change the upper compare and error branching. The existing typed world-source
+resolver instead validates against the actual retained owner count, independently of occupied-party positions.
+The authored `MM8ProjectileOwner` witness launches a real last-native-body49 arrow, swaps its bow through normal
+inventory input, dismisses it with the actual two-click character-record control and lets the projectile hit after
+compaction. Bow physical damage uses the retained body's impact-time equipment; the projectile's launch-time item
+copy still owns its separate secondary-hit payload. The acceptance fixture declares a stationary target action
+window, a native signed-byte hit reserve and a sequential hit draw; launch, inventory swap, dismissal, flight and
+impact still use ordinary input and consumers. This is new acceptance for existing source resolution, not a
+literal unsafe index50 route, a new save owner or fresh-file acceptance. Runtime validation remains pending.
+
 MM8 enchanting potions clean an expired temporary payload before checking target eligibility. Native item IDs 64
 and 65 are ordinary crossbows and are eligible. Unbroken weapon equip types 0 to 2 below item 500 accept a potion only
 when no standard or special enchantment remains (`0x4167A1..0x41680D`). The native route consumes a potion even on an
@@ -1050,6 +1088,13 @@ The bounded mod-event fixture uses original clickable geometry with declared phy
 supplied count script. Querying counts conserves held, equipped, backpack and inactive retained owners. It adds
 no save field or item-removal policy and does not establish naturally authored campaign requirements.
 
+MM8's existing daily update uses an absolute 3 AM crossing, including a month boundary and a remaining
+Wait until Dawn completed with Escape. It advances the occupied party's unrested-day state, spends its daily
+ration when required and resets Divine Intervention and Armageddon daily counters. Inactive retained bodies do
+not participate. The dedicated acceptance fixture supplies late-night date, party and exhausted-counter
+prerequisites. It checks ordinary wait input and fresh file continuation without adding a new runtime fix or
+save field. Natural elapsed campaign play and every starvation or spell-limit branch remain separate.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
@@ -1118,6 +1163,23 @@ the native queued-input behavior. Neither correction changes MM6 or MM7.
 Port-produced MM8 saves already rebase their native session clock to paused real time. Loading ends an old active
 turn queue and restores real-time mode; it does not restore an in-progress turn scheduler. Acceptance from actual
 turn-based movement through ordinary files and subsequent spell input is tracked separately from that source fact.
+
+Default-on `gameplay.fix_mm8_stolen_item_recovery` suppresses false theft feedback only when both native monster
+slots are full, after the ordinary item-candidate and saving-throw RNG. It reports the first native stolen slot
+when no ordinary item has already been reported. Transferring stolen items to the held cursor does not itself
+qualify a corpse for another random-loot opportunity. Ordinary gold, carried-item and random-treasure ownership
+and the native random-loot removal policy remain independent. Off retains the original feedback and fallback
+behavior. Actual theft, earned recovery and native-file continuation have separate acceptance gates.
+
+Default-on `gameplay.fix_mm8_broken_item_tint` keeps broken unidentified items red in an MM8 house inventory.
+The native-off comparison gives unidentified green priority only in that house context. Unidentified unbroken
+items in the native house remain green, including physical record zero. Other titles, non-house highlighting,
+aura animation and item state are independent. The default broken-red priority was already correct; this exposes
+the original comparison. Pixel and whole-frame acceptance use actual repair-service input and native icon pixels.
+
+The existing default-on `gameplay.fix_unimplemented_monster_spells` rejects native monster Implosion and Mass
+Distortion selections, allowing another native action. Disabling it retains the wasted casting turn with no spell
+effect. These spells are not newly implemented. Actual original-row AI admission/fallback acceptance is separate.
 
 ## Native event cannon
 
@@ -1238,10 +1300,26 @@ callback compose atomically.
 
 Heart pickup retains the physical item and once-only quest/XP ownership across ordinary exits and Town Portal.
 The guard subset covers d07 reload1/leave6, d16 reload5/leave10, d17 reload5/leave8, d19 leave6 and d22 reload5.
-D19 reload1/recruit203 and d22 leave6/7/451 retain native behavior. The intertwined elapsed-month and recruit-policy
+The guard-only policy preserves D19 reload1/recruit203 and d22 leave6/7/451. The intertwined elapsed-month and recruit-policy
 changes remain outside this subset. Actual d07 aggression/reentry and fresh-file tests do not establish every map.
 The Dragon Hunting repair binds topic116 to the eligible relocated NPC. Its original message is informational,
 with no invented quest progress.
+
+Default-on `gameplay.fix_mm8_cauri_rescue` repairs selected original rescue and Dark Elf promotion records.
+The exact original and corrected program profiles have separate finite bindings. Required-provider preflight
+retains full signature checks. NPC house publication belongs to the sealed promotion transaction. Built-in
+Dragoon and enhanced Minotaur bindings select the admitted profile from the current global program.
+
+Default-on `gameplay.fix_mm8_dyson_recruitment` adds the native quest prerequisite to the selected d19 offer.
+The corrected entry checks either quest-start alternative and both later quest gates. Original offer, greeting
+and party-capacity steps remain intact. The original d19 guard repair and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
+trash-heap operand repair from one recognized original input. Neither accepts arbitrary modified scripts.
+
+MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
+cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
+MM7 is unchanged. This applies to the same info-box consumer in inventory and shop screens. Paid shop services
+retain their own admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
+MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.
 
 ## Source
 

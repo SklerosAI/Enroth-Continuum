@@ -9,7 +9,7 @@ Dated checkpoint paragraphs below are historical. Current installed scope belong
 The 2026-12-07 planning revision authorizes no execution. The December 12 owner-directed development rounds
 supersede that pause and close only requirements with their named evidence, without changing fixed IDs.
 
-Historical accounting checkpoint: December 4, 2026. Current scope and restart gates live on the MM8 status page. This checklist records the complete delivery
+Historical accounting checkpoint: December 4, 2026. Current scope and remaining gates live on the MM8 status page. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word
@@ -1310,7 +1310,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-S12** Close [S12](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S13** Close [S13](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S14** Close [S14](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S15** Close [S15](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S15** Close [S15](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S16** Close [S16](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S17** Close [S17](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
   The typed positive-total correction defaults on through `fix_item_generation`. Explicit off-mode and zero-total
@@ -1366,7 +1366,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-M32** Close [M32](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M33** Close [M33](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M34** Close [M34](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M35** Close [M35](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M35** Close [M35](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M36** Close [M36](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M37** Close [M37](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M38** Close [M38](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1393,7 +1393,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-E11** Close [E11](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E12** Close [E12](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E13** Close [E13](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E14** Close [E14](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E14** Close [E14](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E15** Close [E15](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E16** Close [E16](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E17** Close [E17](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
@@ -1459,16 +1459,16 @@ file-level aliases accounted for without counting them as additional fixes.
 
 - [ ] **GF-H1** Close [H1](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H2** Close [H2](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H3** Close [H3](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H4** Close [H4](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H3** Close [H3](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H4** Close [H4](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H5** Close [H5](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H6** Close [H6](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-H7** Close [H7](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H8** Close [H8](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H9** Close [H9](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H10** Close [H10](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H11** Close [H11](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H12** Close [H12](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H11** Close [H11](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H12** Close [H12](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-H13** Close [H13](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-H14** Close [H14](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 
@@ -1476,10 +1476,10 @@ file-level aliases accounted for without counting them as additional fixes.
 
 - [ ] **GF-D1** Close [D1](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D2** Close [D2](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D3** Close [D3](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D3** Close [D3](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D4** Close [D4](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D5** Close [D5](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D6** Close [D6](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D6** Close [D6](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D7** Close [D7](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D8** Close [D8](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D9** Close [D9](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.

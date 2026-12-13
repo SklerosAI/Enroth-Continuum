@@ -135,7 +135,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S12 | The game failed when started from another folder | crash | n/a | |
 | S13 | Unconscious characters identified and repaired items in shops (`FixDeadPlayerIdentifyItem`) | engine | bounded accepted | MM6/MM8 shop guard. Native inventory refusal remains independent. |
 | S14 | Crash on a facet without vertices | crash | unchecked | |
-| S15 | New Day effects skipped at month start after "Wait until Dawn" and Esc | engine | shared | 3 AM crossing, `Engine.cpp:1349` |
+| S15 | Month-start New Day effects after dawn wait and Escape | engine | bounded accepted | Existing absolute3AM day transaction passes input and fresh continuation. |
 | S16 | Full outdoor brightness for a minute at 5:00 AM | interface | bounded accepted | MM8 fixed 5:00 versus native 5:01 after actual waiting passes. |
 | S17 | Random item generation favored the first candidate | engine | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. |
 | S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | bounded accepted | Actual MM8 duration popup pairs pass with native-off comparisons. |
@@ -191,7 +191,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | unchecked | |
 | M33 | Rare crash on a facet without a vertex | crash | unchecked | |
 | M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | |
-| M35 | Broken unidentified items shown green instead of red at a repair shop | interface | unchecked | |
+| M35 | Broken unidentified items used the wrong repair-shop tint | interface | bounded accepted | Actual repair UI distinguishes corrected red from native green without item mutation. |
 | M36 | Telepathy or a theft left a corpse without its random items | engine | bounded accepted | Actual Telepathy, earned corpse loot and late artifact conservation pass. |
 | M37 | Light gray blinking in full screen | interface | n/a | |
 | M38 | Loading a save in the turn-based movement phase blocked spells | engine | bounded accepted | See R9 acceptance note below. |
@@ -219,7 +219,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E11 | Enter pressed in the main menu reached the new game | interface | unchecked | |
 | E12 | Save screenshots shrunk horizontally | interface | n/a | |
 | E13 | Bumpy water shore in software rendering | interface | n/a | |
-| E14 | Monster Mass Distortion and Implosion wasted the turn and did nothing | engine | open | 1 MM8 row each, `assert(false)`, `Actor.cpp:722` |
+| E14 | Monster Mass Distortion and Implosion wasted the turn | engine | bounded accepted | Existing substitution passes. Native-off completes its lost turn. No new spell implementation. |
 | E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | |
 | E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
 | E17 | Party not centered on the minimap | interface | unchecked | |
@@ -285,16 +285,16 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | --- | --- | --- | --- | --- |
 | H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
 | H2 | `CheckItemsCount` compared the wrong value | script | bounded accepted | See R9 acceptance note below. |
-| H3 | Artifact skill bonus accumulation | engine | gated | bounded native517 Disarm/Armsmaster and ordinary maximum; independent artifact delta has native-off order comparison; authored impact acceptance pending, general catalog open |
-| H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | shared | typed retained-owner validation; authored body49 in-flight dismissal/compaction acceptance pending, no unsafe literal index50 port |
+| H3 | Artifact skill bonus accumulation | engine | bounded accepted | Native517/ordinary maxima and independent artifact delta pass. Full catalogue remains open. |
+| H4 | Unsafe comparisons in the party-hits-monster routine | engine | bounded accepted | Retained roster49 fixture keeps impact equipment after airborne dismissal and slot compaction. |
 | H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
 | H6 | Clubs swung without a sound | interface | bounded accepted | Actual club sound requests and native-off/other-hand controls pass. |
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
 | H8 | `OnMapLeave` didn't run on party death | script | bounded accepted | Cross-map defeat retains callback changes with pre-week visit time. |
 | H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
 | H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | bounded accepted | Existing aliases reach attack-two AI, flight and impact. |
-| H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
-| H12 | Monsters attacked corpses | engine | gated | MM8 `fix_mm8_monster_corpse_attack`, exact actor-target real-time state1/frame boundary with native-off comparison; authored actual AI kill and party control pending |
+| H11 | Empty theft feedback and duplicate corpse recovery | engine | bounded accepted | Declared STEAL program reaches real AI and fresh-file loot. No original table caller exists. |
+| H12 | Monsters attacked corpses | engine | bounded accepted | Actor-target real-time decision pause passes. Party cadence stays separate. |
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
 | H14 | A crash in the Adventurers' Inn | crash | mm8 | |
 
@@ -462,6 +462,31 @@ D4, D7 and D8 have actual native dialogue/pickup/departure and fresh-file accept
 selected script subset and actual Cove route do not cover all five maps or the independent elapsed-month policy.
 See [native quest controls](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp) and
 [quest continuation](../test/Bin/GameTest/GameTests_MM8QuestRepairsProfile.cpp).
+
+### R10 acceptance
+
+H3 retains a bounded native517/ordinary-skill maximum and independent artifact-delta contract, not a complete artifact
+catalogue. H4 uses typed retained roster49 ownership with an explicitly supplied legal native Dark Elf archer
+appearance through airborne dismissal and occupied-slot compaction. The original Dragon bow refusal is retained.
+This does not establish the original recruit's authored career or port an unsafe literal index50. H12's decision
+pause is actor-target, real-time only. The party-target control retains its own cadence. See [native skill, cadence and owner controls](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp).
+
+E14 accepts the existing unsupported-monster-spell substitution and native-off completed lost turn. It adds no new
+monster spell implementation. H11 uses original body12 with an explicitly declared STEAL attack program. The
+original MM8 monster table has no STEAL row. Actual AI theft, full-slot feedback, cursor/corpse recovery, RNG, raw
+items and fresh-file continuation retain bounded acceptance without a natural original-caller claim. M35's actual
+repair tint also has bounded source acceptance. S15 retains the existing absolute3AM day transaction through
+month-start input and fresh files. It does not settle every S24 calendar precision question. See
+[New Day input and continuation](../test/Bin/GameTest/GameTests_MM8NewDay.cpp).
+
+D3 and D6 have bounded actual native input and fresh-file acceptance. D3 accepts only the selected exact rescue
+bindings and canonical builtin or external Dark Elf base, promotion and honorary chains. Synthetic scope manifests
+and a renamed Alpha factory have fresh-process admission evidence. This does not certify arbitrary class packs or
+migrate an already rescued/unpromoted legacy world. D6 retains
+native quest eligibility, confirmation, decline, full-party refusal and once-only retained recruitment. The complete
+five-map guard and independent elapsed-month domain remains open. See
+[native Cauri and Dyson input](../test/Bin/GameTest/GameTests_MM8FinalQuests.cpp) and
+[fresh-file continuation](../test/Bin/GameTest/GameTests_MM8FinalQuestProfile.cpp).
 
 ## Source
 

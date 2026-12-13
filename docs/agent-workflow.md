@@ -18,10 +18,9 @@ The overall order of work is in the [project overview](project-overview.md). Cod
 `codex/mm8`. Claude retains MM6 ownership and may take explicitly assigned MM8 lanes. The installed MM8 helper
 supports an opening-area playtest with durable port-produced saves. The continuing MM8 branch owns its detailed
 status, validation plan and acceptance checklist. Read [MM8 status](mm8-status.md) before using older foundation notes.
-The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
-persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
-each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
-separate. Installed app replacement and owner-save changes are outside this task.
+The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
+scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
+Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
 
 Code that both titles run is shared core. The owner released shared MM6 and MM7 code to Claude while Codex is idle,
 so an MM6 fix may change a shared file when it has to. Check the live mailbox for Codex activity before relying on
@@ -48,11 +47,6 @@ Worktree folder names are not a contract. A finished worktree is reused for the 
 branch in it, so a folder name often doesn't match its branch. `git worktree list` shows what is where.
 
 ### Implementation and test cadence
-
-The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
-persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
-each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
-separate. Installed app replacement and owner-save changes are outside this task.
 
 The mandatory [regression policy](testing.md#required-regression-cadence) applies to Codex, Claude and subagents.
 Use [the regular-suite guard](../tools/test_policy.py) with a source-based plan. Batch 3–4 coherent steps before
@@ -240,6 +234,4 @@ go back to the lane owner, and fixes land as new commits on the lane.
 - [AGENTS.md](../AGENTS.md)
 - [test/Bin/GameTest/GameTestOptions.cpp](../test/Bin/GameTest/GameTestOptions.cpp)
 
-See also: [Project overview](project-overview.md), [MM6 campaign status](mm6-campaign-status.md),
-[Open questions](open-questions.md), [Testing](testing.md), [Build and dev setup](build-and-dev-setup.md),
-[Source and privacy](source-and-privacy.md)
+See also: [Project overview](project-overview.md), [Testing](testing.md), [Source and privacy](source-and-privacy.md)

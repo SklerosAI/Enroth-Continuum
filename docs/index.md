@@ -10,7 +10,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Project overview](project-overview.md): what Enroth Continuum is, title boundaries for MM6, MM7 and MM8,
   priorities and ownership.
 - [Remaining trilogy work](remaining-work-plan.md): research-informed title slices, early playtests, acceptance
-  criteria and the explicit development pause.
+  criteria and current execution boundaries.
 
 ## Status
 
@@ -99,3 +99,5 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Upstream relationship](upstream.md): the OpenEnroth upstream, attribution and how upstream changes come in.
 - [Source and privacy](source-and-privacy.md): what never goes in git, `local-game-data/`, and how tools find
   private data.
+
+See also: [README](README.md), [Schema](SCHEMA.md), [Agent workflow](agent-workflow.md)

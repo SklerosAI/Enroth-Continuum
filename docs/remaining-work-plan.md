@@ -4,12 +4,11 @@ The research-informed order, acceptance boundaries and feedback loop for remaini
 
 ## Authorization and baseline
 
-**MM8_DEVELOPMENT = ACTIVE.** The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
-persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
-each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
-separate. Installed app replacement and owner-save changes are outside this task.
+The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
+scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
+Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
 
-The installed MM8 helper retains `821b393ee`. MM6/MM7 have a later grouped-test replacement at `7863bd8f1`.
+The installed MM8 helper retains `821b393ee`. The separately verified installed MM6/MM7 helpers use `747a70b70`.
 Their current status and installed acceptance live on their continuing title branches. The published `ECv0.2.0`
 tag is unchanged. Planning creates no new execution evidence and closes no checklist rows.
 
@@ -47,8 +46,8 @@ or unusable interaction takes precedence over catalogue expansion in any title. 
 the next ordinary session. Native precision questions without a symptom receive a bounded oracle task before a repair.
 
 Proposed title allocation is MM6 feedback and campaign acceptance, MM7 maintenance and remaining audit acceptance,
-and MM8 feature work in its existing dependency order. The owner selects the current MM8 100-outcome task.
-The status page records accepted outcomes. Remaining campaign and delivery work keeps the order below.
+and MM8 feature work in its existing dependency order. The completed 100-outcome source milestone is recorded
+on the status page. Remaining campaign and delivery work keeps the order below.
 
 For each selected batch record the player outcome, source owner, existing evidence, missing predicate, independent
 oracle, dependencies, expected failure/refusal behavior, focused checks and the next broader-check trigger.
@@ -247,8 +246,8 @@ Use existing receipts to track open player blockers, time to decisive feedback, 
 remaining named acceptance predicates. Test count and checkbox percentage are not measures of player readiness.
 Record a deferred check with its trigger and stop when the selected milestone is accepted. Necessary builds and
 installations proceed within a resumed task's authorized scope without repeated confirmation. New feature scope or
-release publication follows the owner's instruction. The current MM8 task completes the named 100 outcomes and
-final regression, then reports comprehensive status. Complete campaign and installed delivery are separate gates.
+release publication follows the owner's instruction. The named 100-outcome source milestone and its final
+regression are complete. Further campaign and installed-delivery milestones keep their separate acceptance gates.
 
 ## Source
 

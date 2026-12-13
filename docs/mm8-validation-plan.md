@@ -6,10 +6,9 @@ Dependency-ordered planning for remaining MM8 evidence, implementation gaps and 
 
 This plan retains the 2026-12-04 source/test/evidence audit at `5c5464017` and its later accepted milestones.
 The 2026-12-07 online research revision adds the [shared remaining-work plan](remaining-work-plan.md).
-**MM8_DEVELOPMENT = ACTIVE.** The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
-persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
-each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
-separate. Installed app replacement and owner-save changes are outside this task.
+The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
+scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
+Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
 The [status page](mm8-status.md) owns progress accounting and
 the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
 Use this page for the next execution order rather than replaying the older implementation milestones.
@@ -19,16 +18,16 @@ ordinary opening playtest and resumed development. Repair delivery `a2dad4d1a` p
 installed acceptance, including normal creation, copied owner saves, new manual-save fresh-process continuation,
 Inn transactions, spellbook navigation and three-title recording-on/off. The owner subsequently redirects the
 batch to the local 0.2 MM6 alpha and SSD-independent installation. The release wrap is complete on the [status page](mm8-status.md#local-02-release-wrap). Current development
-scope and the restart boundary are recorded at the top of that page.
+scope and remaining acceptance boundaries are recorded at the top of that page.
 
 Source `a844a4f4a` closes SAVE-20 with native layout, real-save hidden rendering, fresh-process image persistence
 and image-free-save compatibility checks. The local 0.2 package includes that implementation in helper `821b393ee`.
 Final source checks and native installed acceptance pass with the SSD unmounted: all Atlas buttons, copied-profile
 load/quicksave/normal quit/fresh-process reload, and MM8's real save preview. `ECv0.2.0` was published on 2026-12-06.
-The later accepted round 1 covers actual native ore-provider input and paid file continuation. Carryover
-enchantment/bounty/creation/map-note controls and the first seven new-task rounds are accepted at their named scope.
-The continuing status page owns the remaining ten-outcome boundaries. Authored or integrated source receives no
-credit before its affected checks pass. Complete Fortune source families and final combinations remain open.
+The earlier ore-provider round covers actual native input and paid file continuation. Carryover
+enchantment/bounty/creation/map-note controls and all ten new-task rounds are accepted at their named scope.
+The status page owns the completed source milestone and final regression. Complete Fortune source families, natural
+acquisition and final combinations remain open.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 
@@ -125,10 +124,12 @@ Original imports and deterministic replay do not gate the fresh port-produced jo
 contracts and supported save states it consumes, not every GrayFace row or every legitimate save state first.
 The final candidate converges the separate required delivery axes.
 
-### Next bounded batch after explicit resumption
+### Next remaining gameplay slice
 
-The owner's next-feature priority remains native Fortune provider entry and paid-service continuation.
-This is MM8-R2 in the shared plan, not a new instruction to execute it. Choose one eligible native provider first.
+Retain accepted native ore-provider input and paid-service continuation. Extend an opening/regional journey through
+an authored dungeon, return and progression route, or select a distinct missing Fortune source family. Reuse each
+accepted owner and identify the missing natural acquisition or transaction boundary before adding code.
+This remaining-work order starts no additional implementation after the completed 100-outcome task.
 
 | Step | Planning predicate | Exit evidence |
 |---|---|---|
@@ -207,18 +208,18 @@ unrelated service changes. A presentation audit must still include every require
 
 ### P4: attach required mods to proven native owners
 
-Class packages depend on class/spell/progression/saved-form contracts. Define collected/storage ownership separately
-from native generated-artifact flags before Fortune combinations. Refresh-on-visit depends on stable native stock,
-clock and RNG. Split portrait and armor override contracts before checking their combination.
+Class packages retain their accepted class/spell/progression/saved-form foundations. Keep collected/storage
+ownership separate from native generated-artifact flags when extending Fortune combinations. Preserve native stock,
+clock and RNG across refresh-on-visit combinations, and retain independent portrait and armor override contracts.
 
 Use pairwise interactions, identified high-risk triples and one all-required-mod configuration. Record additional
 combinations when dependency analysis requires them. Do not run every possible flag combination by default.
 Acquire Arcomage rewards through the played venue route and reuse its existing durable claim protocol.
 
 The owner additionally requests the [horseshoe skill-point choice](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice)
-for MM8 on 2026-12-06. Attach its default-enabled 2–10-point popup to native horseshoe use and retained recipient
-identity after that item-consumption path is verified. Keep cancellation, one-time consumption, native-off behavior
-and save/reload in the same bounded mod batch. This remains planned implementation within the resumed MM8 backlog.
+for MM8 on 2026-12-06. Its default-enabled 2–10-point popup, retained-recipient cancellation, once-only consumption,
+native-off behavior and continuation have bounded acceptance. Extend only remaining natural acquisition,
+configuration and combined-mod domains, rather than reimplementing that owner.
 
 ### P5: complete campaign and compatibility branches
 

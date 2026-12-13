@@ -4,9 +4,9 @@ A source-linked roadmap from the verified local MM8 installation to a complete, 
 
 ## Scope and reading map
 
-The foundation authorization dates to 2026-11-27. The current documentation pass prepares a later MM8 restart.
-It starts no implementation or gameplay tests. Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order)
-for the current proposed slices and acceptance boundaries. The foundation design below is not a request to repeat it.
+The foundation authorization dates to 2026-11-27. The December 12–13 100-outcome source milestone is complete on
+[MM8 status](mm8-status.md). Use the [remaining-work plan](remaining-work-plan.md#mm8-remaining-order) for remaining
+slices and acceptance boundaries. The foundation design below is not a request to repeat accepted work.
 The historical inspected baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.
 
@@ -348,8 +348,9 @@ Its mapping/balance policies can be agreed per party and later generalized proce
 Current unresolved questions belong to the selected route and evidence class, rather than the original foundation
 schedule. The continuing MM8 validation plan and open questions retain the detailed native references.
 
-- **Rule and source contracts.** Settle the named held travel-spell, Hour of Power and S24 setup-rounding boundaries
-  before changing their production rules. Existing timer/date owners are not missing implementation.
+- **Rule and source contracts.** Preserve the accepted held-travel, Hour of Power and map-note contracts.
+  Extend remaining source/route/import domains. Exact S24 setup rounding remains a native precision question.
+  Existing timer/date owners are not missing implementation.
 - **Membership and pending actions.** Preserve retained identities through inactive state, reorder, dismiss/rehire,
   registered forms and delayed transactions. Keep inactive-zero compatibility policy separate from native intent.
 - **Authored content.** Extend actual dungeon, parked-map, promotion and campaign routes. Disputed indoor item
@@ -364,7 +365,7 @@ schedule. The continuing MM8 validation plan and open questions retain the detai
   hit areas and cancellation as well as appearance. Heard media and ordinary long play stay separate.
 
 An unresolved item blocks the slice that consumes it. Do not substitute MM7 behavior, silently discard state or
-invent a new compatibility flag merely to get a test to pass. The current planning revision starts none of this work.
+invent a new compatibility flag merely to get a test to pass. The roadmap retains the remaining scope after the source milestone.
 
 ## Completion criteria
 

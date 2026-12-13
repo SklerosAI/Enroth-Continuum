@@ -6,8 +6,8 @@ Each item names a source file or test where one exists. Remove an item when its 
 The open GrayFace MM6 backlog is tracked in [MM6 GrayFace patch reference](mm6-grayface-patch-reference.md) and
 summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeated here.
 The [remaining-work plan](remaining-work-plan.md) orders research, player feedback and acceptance after authorization.
-The December 12 owner instruction resumes MM8 for 100 additional bounded outcomes. The
-[MM8 status](mm8-status.md) owns accepted progress and the remaining scope.
+The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
+scope and the remaining campaign, compatibility and delivery gates.
 
 ## MM6: high priority
 
@@ -142,8 +142,8 @@ mandatory headless acceptance gates.
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
   COMPLETED. The owner finished the ordinary opening playtest and resumed development on December 5. Installed
   repair source `a2dad4d1a` replaces the playtested `2a2ba10e8` package after full regression and bounded installed
-  acceptance. The 0.2 release acceptance is complete and the tag is published. The December 12 instruction resumes
-  MM8 for 100 additional bounded outcomes. Installed replacement and owner-save changes remain outside that task.
+  acceptance. The 0.2 release acceptance is complete and the tag is published. The later December 12–13 100-outcome
+  source milestone also completes, with installed replacement and owner-save changes outside its scope.
 
 - **Opening UI playtest repairs.** The installed repair restores original MM8 chest composition and Close, native
   Inn roster/full equipped paperdolls, Arcomage cards and repeated-match input, held creation skill limits and

@@ -9,25 +9,21 @@ MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary sa
 opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling
 work but does not contain all of these MM8 owners. Do not restart from an old renderer or artwork experiment.
 
-The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
-persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
-each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
-separate. Installed app replacement and owner-save changes are outside this task.
+The December 12–13 MM8 100-outcome source milestone is complete. Its accepted scope and final regression appear
+below. Complete campaign, original-save compatibility, required-mod combinations and physical
+Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
 
-Before editing runtime code, reconcile relevant shared/tooling changes against this branch and select exact
-acceptance predicates from the [validation plan](mm8-validation-plan.md). The accepted first round covers actual
-native ore-provider input and paid continuation.
-Finish the remaining ten-outcome rounds and their minimum affected checks before extending the task.
-Authored or integrated source alone receives no accepted-outcome credit. The full suite remains due at outcome 100.
+Further runtime work selects an exact remaining predicate from the [validation plan](mm8-validation-plan.md)
+and follows the required regression cadence. Accepted transactions remain backstops for affected changes.
+Authored source alone does not establish a new campaign, original-import or installed result.
 
-The [full checklist](mm8-full-implementation-todo.md) owns requirement IDs and checkbox closure. This cleanup
-changes no checklist row, runtime owner or execution result. The contracts below summarize earlier accepted
-source-bound evidence. They are not new runs or complete campaign acceptance.
+The [full checklist](mm8-full-implementation-todo.md) owns requirement IDs and checkbox closure. The contracts
+below summarize source-bound evidence at their named scope. They do not establish complete campaign acceptance.
 
-## December 12 development rounds
+## Earlier December 12 work outside the 100-outcome task
 
-Round 1 completes ten bounded contracts at source `a62024b14`: actual native ore-provider input and paid-offer
-continuation, default-enabled horseshoe choices with retained-recipient/cancel safety, optional native shop/guild
+The earlier ore-provider round completes ten bounded contracts at source `a62024b14`: actual native ore-provider
+input and paid-offer continuation, default-enabled horseshoe choices with retained-recipient/cancel safety, optional native shop/guild
 refresh, and independent Atlas controls. The guarded focused round passes 72 checks without skips. Ten separate
 fresh-process phases pass. Changed-line static analysis, scoped style, launcher checks/type-checking and reviewed
 hidden horseshoe/ore frames pass. The installed app and owner profiles are unchanged.
@@ -35,7 +31,8 @@ hidden horseshoe/ore frames pass. The installed app and owner profiles are uncha
 Ore acquisition, body/storage setup and map placement in these transaction tests are declared fixtures. Native
 ore comparison uses the selected character's bag or the held cursor. The duplicate-payment sentinel is deliberately
 in that selected bag. Complete Fortune source families, natural acquisition, installed acceptance and full campaign
-remain separate from these ten contracts. Later ten-item rounds use the same source/evidence separation.
+remain separate from these ten contracts. This earlier work predates `a913ba9e7` and receives no credit toward
+the separate 100-outcome task below.
 
 ## Carryover boundary
 
@@ -45,9 +42,9 @@ now exercise their actual input boundaries. Hidden review finds and repairs loca
 The corrected editor shows Update, Delete and Dismiss without placeholders. Broader source-family, presentation,
 original-import and campaign acceptance remain separate. Carryover receives no credit toward the new 100 outcomes.
 
-The continuing build and toolchain links resolve to the mounted development image. Temporary lanes retain
-committed source for the remaining rounds. Use `git worktree list` and each checkout's status to locate these lanes.
-Preserve their source and private files until verified integration, then reconcile the temporary refs.
+The continuing build and toolchain links resolve to the mounted development image. Use `git worktree list`
+and each checkout's status to locate temporary lanes. Preserve their source and private files until verified
+integration and equivalence review, then reconcile temporary refs.
 
 ## New 100-outcome task
 
@@ -79,9 +76,9 @@ Town Portal costs and default-on Water damage for drowning. All 28 focused check
 launcher checks, scoped style and the reviewed five-position hidden frame pass. The portrait frame uses synthetic
 solid-color fixtures, not delivered character artwork.
 
-The native held-portal lifecycle is accepted; the separate GrayFace cancellation/recovery policy remains for a
-later batch. Complete buff/travel families, natural acquisition, optional-mod session-panel status and installed
-acceptance stay separate.
+The native held-portal lifecycle is accepted. Later accepted batches below add the distinct cancellation and
+recovery policies and effective optional-mod session-panel status. Complete buff/travel families, natural acquisition
+and installed acceptance stay separate.
 
 The fourth batch is accepted at `d79fe55fc`, bringing the new-task count to **40 of 100**. It covers bulk chest
 ownership and native Telekinesis traps, paid training continuation, hardening, potion/book recharge, seven permanent
@@ -113,8 +110,7 @@ recovering portrait selection, independent portal snapshots, additional monster 
 status. All 27 focused checks, six fresh-process phases and scoped style pass. Eight final hidden frames are
 reviewed. Fire Spike capture waits for real flight clear of its caster, with the unchanged AI/impact case rechecked.
 The projectile spell slots are supplied fixtures, not proof of naturally occurring casters. Heard audio, full
-catalogues and installed/campaign acceptance remain separate. The next minimum boundary is outcome 80, with full
-regression deferred to outcome 100.
+catalogues and installed/campaign acceptance remain separate.
 
 The eighth batch is accepted at `8a32a6c3d`, bringing the new-task count to **80 of 100**. It covers native
 Regeneration and condition equipment, Protection poison charges, unsigned resistance words, defeat leave callbacks,
@@ -122,7 +118,7 @@ uninterrupted event recipients, layered missile mitigation, bounded original rad
 aliases. All 31 focused checks, twelve applicable fresh-process phases and scoped style pass. Three hidden world
 frames are reviewed. Event fixtures isolate fully loaded actors before pinning RNG. Files restore saved actor radii
 exactly, while ordinary map re-entry applies the selected data policy. Broader catalogues, natural acquisition and
-installed/campaign acceptance remain separate. Full regression remains deferred to outcome 100.
+installed/campaign acceptance remain separate.
 
 The ninth batch is accepted at `c66862d62`, bringing the new-task count to **90 of 100**. It covers Dragon aim,
 monster fans and area impacts, weapon recovery, accepted-rest input, loading during turn movement, Heart departure
@@ -132,14 +128,60 @@ resistance remains intact in damage fixtures. Ordinary entry restores living act
 files load during a real movement queue and retire it, while live turn-based capture remains refused. The full
 five-map guard/month domain, natural prerequisites, installed acceptance and campaign chains remain separate.
 
+## Final 100-outcome source milestone
+
+All **100 bounded outcomes** from task base `a913ba9e7` are accepted on 2026-12-13.
+The tenth batch is accepted at `d1c79e47c`.
+It covers native skill/artifact composition, actor-target melee cadence, retained projectile owners, existing
+unsupported-spell substitution, declared STEAL input and cursor continuation, repair tint, month-start day
+transactions, occupied-caster aim, Cauri rescue and the scoped Dyson offer. Repairs and earlier carryover add no
+outcome credit. The original MM8 monster table has no STEAL row. Its AI fixture uses original body12 with an
+explicitly declared attack program, separate from natural campaign exposure.
+
+The final guarded plan passes on runtime source `d1c79e47c`, including full unit and all three regular title suites,
+the enabled builtin/Cauri complement and all three startup armor modes. The development helper and test binaries
+are built for this source. The installed app is unchanged.
+
+| Final selection | Executed | Declared skips |
+| --- | ---: | ---: |
+| Full unit | 2098 | 3 |
+| Full MM8 | 824 | 0 |
+| Full MM7 | 843 | 42 |
+| Full MM6 | 674 | 11 |
+| MM8 builtin/Cauri positive | 11 | 0 |
+| MM8 armor loaded | 2 | 0 |
+| MM8 armor ignored | 2 | 0 |
+| MM8 armor disabled | 2 | 0 |
+
+Counts distinguish executed cases from named conditional skips. They are not feature totals.
+The enabled MM8 builtin/Cauri and armor complements have no skips. Unconfigured optional/reference cases in sibling
+selections retain their declared triggers. They do not supply unexecuted positive evidence.
+
+| Checklist group | Checked | Requirements |
+| --- | ---: | ---: |
+| Foundations | 15 | 15 |
+| Main delivery | 78 | 445 |
+| GrayFace entries | 61 | 189 |
+| Deferred future | 0 | 11 |
+
+Foundations and deferred future work use separate denominators. Checked requirements and the 100 bounded outcomes
+are different accounting systems. Neither is a project-completion percentage.
+
+The next substantial gates remain a finite campaign/content ledger and natural early/mid/late/endgame journeys,
+independent original-save import and continuation, complete native resource/item/spell/source domains, required-mod
+acquisition and combinations, and physical Mac input/scales, heard media and long play. Final protected-save
+installation and matching helper acceptance remain separate. Deterministic trace replay is still unimplemented.
+Cauri's selected canonical builtin/external provider bindings do not migrate a rescued/unpromoted legacy world.
+The bounded Dyson offer does not close the separate five-map guard/month domain.
+
 ## Local 0.2 release wrap
 
 **MM8_RELEASE_WRAP_PAUSE = COMPLETED.** The December 6 offline release is delivered and its MM8 development pause
 is superseded by the December 12 instruction. The published `ECv0.2.0` tag remains `7859346b0`.
 
 The installed MM8 helper remains `821b393ee`, including the repaired save preview. Its build record is separate
-from MM6/MM7's later grouped-test helper source `7863bd8f1`. Current MM6/MM7 release records live on their continuing
-branches, not in this older source snapshot. The installed MM8 helper has not acquired the newer shared renderer
+from the separately verified installed MM6/MM7 helpers at `747a70b70`. Their current release records live on
+their continuing branches. The installed MM8 helper has not acquired the newer shared renderer
 merely because MM6/MM7 were rebuilt.
 
 The December 6 delivery passes three-title Atlas menu launch, copied-profile load/quicksave/normal quit/fresh-process
@@ -163,7 +205,7 @@ state is required. A new crash, lost save, blocked quest or unusable surface tak
 
 The historical December 4 input-journey checkpoint records 55 of 444 active delivery rows and 4 of 189 GrayFace
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.
-These checkpoint counts are retained as historical accounting, not recalculated by this documentation cleanup.
+These checkpoint counts remain historical accounting, separate from the current checklist census.
 
 The fixed implementation inventory has 33 implemented baselines, 24 partial systems and one absent MM8
 feature. Enhanced Minotaur retains partial status despite accepted built-in forms, creation, adoption and promotion
@@ -387,7 +429,7 @@ round 1. Complete source census, final combinations, natural acquisition and ins
 
 All Artifacts/Storage, vendor refresh, enhanced Minotaur, Dragoon, default-enabled 2–10-point horseshoes and remaining
 overrides follow their owning native mechanisms and explicit capability policy. Passive diagnostics already work.
-Deterministic MM8 replay remains separate. See [the next batch](mm8-validation-plan.md#next-bounded-batch-after-explicit-resumption).
+Deterministic MM8 replay remains separate. See [remaining gameplay slices](mm8-validation-plan.md#next-remaining-gameplay-slice).
 
 ## Evidence history
 

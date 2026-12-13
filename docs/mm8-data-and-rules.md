@@ -142,8 +142,8 @@ The passing actual-input and ordinary-file controls declare scroll, RNG and foun
 Refused-caster controls retain a supplied conscious companion to isolate refusal from actual party defeat.
 The default-on `fix_mm8_town_portal_recovery` defers recovery until a destination commits, so cancellation costs no
 action. Disabling it retains native opening recovery and skips a second destination recovery. Scroll consumption
-and the native destination payment order remain unchanged. Focused native/GF action and fresh-file validation for
-this independent recovery policy is pending.
+and the native destination payment order remain unchanged. Native/GF cancellation and committed recovery have
+bounded actual-input and ordinary-file acceptance, separate from complete travel-source catalogues.
 
 The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
 the house's price multiplier before Merchant discount and the one-third floor.
@@ -326,7 +326,7 @@ third-portrait Dragon A-input, a native 60-high Rat Form target and a 160-high F
 At default party height 192 the shared height-plus-radius collision cylinder can admit both rat trajectories; the
 discriminating miss/hit comparison therefore declares the existing party-height setting 960, preserving original
 target bounds. It does not claim a default-height native-off miss. Its impact and restored configured-height
-predicates await the central runtime gate.
+predicates have bounded actual-input and ordinary-file acceptance, separate from full aiming/collision catalogues.
 
 The existing monster spray consumer retains the selected spell ability on every projectile and passes it through
 party collision to that actor's corresponding spell row. This agrees with GrayFace's MMCommon `FixMonsterSpells`
@@ -336,7 +336,8 @@ occupied array; GrayFace's corresponding MM8 1.1 `0x40546F` patch pushes the loo
 indexing for noncontiguous rosters is outside this boundary. The authored incoming spell 2 spray/fan and two/five-member
 area-impact controls distinguish these already-correct consumers from the earlier monster-to-monster spell-slot
 checks. Spell choices, survivable bodies and occupancy are declared fixtures; actual AI windup and collision/effect
-consumers supply the damage. No new provider or save owner is introduced, and runtime acceptance remains pending.
+consumers supply the damage. These bounded incoming-impact controls pass. They introduce no new provider or save
+owner and do not establish complete spell/source or natural encounter catalogues.
 
 MM8 Acid Burst's original `spells.txt` damage-school token is `none`, which the native parser treats as Physical.
 Default-on `gameplay.fix_mm8_acid_burst` applies GrayFace M14 when the spell table loads. It maps only native spell 29's
@@ -372,8 +373,8 @@ then move its delta to a separate pool. Disabling the option restores the origin
 artifact+8 followed by an ordinary+10 yields10 instead of18. Native ordinary maximum selection and the native517
 bonus itself remain active in either mode. Existing nonstandard skill-enchantment handling is preserved. Authored
 `MM8SkillItems` controls use legal native equipment input, the original Abandoned Temple trap, ordinary maximum
-checks and actual Champion/Grandmaster-Armsmaster melee with explicit progression prerequisites. They await central
-runtime validation; no complete artifact catalog or natural item/progression acquisition is claimed.
+checks and actual Champion/Grandmaster-Armsmaster melee with explicit progression prerequisites. These bounded
+controls pass. Complete artifact catalogues and natural item/progression acquisition remain separate.
 
 Default-on `gameplay.fix_mm8_monster_corpse_attack` implements GrayFace H12 only for real-time actor-target melee.
 The original GOG routine queues the completed blow at `0x402244` and falls through `0x40224E` into another decision
@@ -389,13 +390,15 @@ H4's old compare patches are not a safe source-identity policy for the fork. Ori
 constructs a native retained-body pointer for 0..49 but has an ineffective invalid-source error condition. The MM8 1.1
 patches at `0x436E8B` and `0x436EA5` change the upper compare and error branching. The existing typed world-source
 resolver instead validates against the actual retained owner count, independently of occupied-party positions.
-The authored `MM8ProjectileOwner` witness launches a real last-native-body49 arrow, swaps its bow through normal
+The `MM8ProjectileOwner` witness retains roster49 with an explicitly supplied legal native Dark Elf appearance,
+preserves the original Dragon bow-refusal control, launches a real arrow and swaps its bow through normal
 inventory input, dismisses it with the actual two-click character-record control and lets the projectile hit after
 compaction. Bow physical damage uses the retained body's impact-time equipment; the projectile's launch-time item
 copy still owns its separate secondary-hit payload. The acceptance fixture declares a stationary target action
 window, a native signed-byte hit reserve and a sequential hit draw; launch, inventory swap, dismissal, flight and
 impact still use ordinary input and consumers. This is new acceptance for existing source resolution, not a
-literal unsafe index50 route, a new save owner or fresh-file acceptance. Runtime validation remains pending.
+literal unsafe index50 route, a new save owner or fresh-file acceptance. Its actual-input and impact controls pass.
+It does not establish the original Dragon recruit's authored career.
 
 MM8 enchanting potions clean an expired temporary payload before checking target eligibility. Native item IDs 64
 and 65 are ordinary crossbows and are eligible. Unbroken weapon equip types 0 to 2 below item 500 accept a potion only
@@ -1162,14 +1165,17 @@ the native queued-input behavior. Neither correction changes MM6 or MM7.
 
 Port-produced MM8 saves already rebase their native session clock to paused real time. Loading ends an old active
 turn queue and restores real-time mode; it does not restore an in-progress turn scheduler. Acceptance from actual
-turn-based movement through ordinary files and subsequent spell input is tracked separately from that source fact.
+turn-based movement through ordinary files and subsequent spell input has bounded acceptance. Capturing an active
+turn scheduler remains deliberately refused.
 
 Default-on `gameplay.fix_mm8_stolen_item_recovery` suppresses false theft feedback only when both native monster
 slots are full, after the ordinary item-candidate and saving-throw RNG. It reports the first native stolen slot
 when no ordinary item has already been reported. Transferring stolen items to the held cursor does not itself
 qualify a corpse for another random-loot opportunity. Ordinary gold, carried-item and random-treasure ownership
 and the native random-loot removal policy remain independent. Off retains the original feedback and fallback
-behavior. Actual theft, earned recovery and native-file continuation have separate acceptance gates.
+behavior. Actual AI theft, earned corpse/cursor recovery and fresh-file continuation pass with an explicitly
+declared STEAL program on an original native actor body. The original monster table has no STEAL program, so these
+controls do not establish a naturally occurring thief encounter.
 
 Default-on `gameplay.fix_mm8_broken_item_tint` keeps broken unidentified items red in an MM8 house inventory.
 The native-off comparison gives unidentified green priority only in that house context. Unidentified unbroken
@@ -1179,7 +1185,8 @@ the original comparison. Pixel and whole-frame acceptance use actual repair-serv
 
 The existing default-on `gameplay.fix_unimplemented_monster_spells` rejects native monster Implosion and Mass
 Distortion selections, allowing another native action. Disabling it retains the wasted casting turn with no spell
-effect. These spells are not newly implemented. Actual original-row AI admission/fallback acceptance is separate.
+effect. These spells are not newly implemented. Actual original-row AI fallback and native-off lost-turn controls
+have bounded acceptance, separate from a complete monster-spell catalogue.
 
 ## Native event cannon
 
@@ -1272,11 +1279,11 @@ Full campaign and long-lived save acceptance remain separate gates.
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
 - Remaining unsupported MM8 actor buff meanings and complete map-note presentation/import acceptance.
 - Complete imported-native campaign continuation. Source native record/profile projection is implemented; see [MM8 status](mm8-status.md).
-- Outdoor terrain bank selection and native tile projection still need in-session and rendered acceptance.
-- Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.
-- Regeneration, racial ability effects and other rules found in code rather than tables.
+- Complete terrain-bank and native tile-projection catalogues beyond bounded world captures.
+- Complete interface bindings, positions and frame states beyond accepted screen/input fixtures.
+- Complete racial-ability and periodic-effect catalogues beyond the accepted Regeneration and equipment sources.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
-- The inn and dismissal screens, and how a recruit's starting equipment is placed when its skills don't allow it.
+- Remaining original recruit equipment/appearance combinations, including authored gear outside current skill eligibility.
 
 ## Cursor transparency
 
@@ -1289,7 +1296,8 @@ cannot act from identifying or repairing items with personal skills. Explicit of
 MM7 is unchanged. Inventory has an earlier native incapacitated-owner refusal that remains active with the flag
 off. Direct shop info boxes retain the native-off personal-skill comparison. Paid shop services retain their own
 admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
-MM8 1.1 hook at `0x41CEF0`. The inventory and shop consumers have independent earlier admission paths.
+MM8 1.1 hook at `0x41CEF0`. Bounded fifth-owner inventory and shop input controls pass while preserving those
+independent earlier admission paths.
 
 ## Guarded original quest-script repairs
 
@@ -1315,13 +1323,18 @@ The corrected entry checks either quest-start alternative and both later quest g
 and party-capacity steps remain intact. The original d19 guard repair and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
 trash-heap operand repair from one recognized original input. Neither accepts arbitrary modified scripts.
 
-MM8 item-info inspection uses `fix_incapacitated_skill_identify` (default on) to prevent a selected character who
-cannot act from identifying or repairing items with personal skills. Explicit off preserves the native behavior;
-MM7 is unchanged. This applies to the same info-box consumer in inventory and shop screens. Paid shop services
-retain their own admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
-MM8 1.1 hook at `0x41CEF0`; bounded fifth-owner input acceptance remains pending.
-
 ## Source
+
+- [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),
+  [incoming monster impacts](../test/Bin/GameTest/GameTests_MM8MonsterImpacts.cpp)
+- [Travel source and cancellation controls](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp),
+  [portal snapshots](../test/Bin/GameTest/GameTests_MM8PortalSnapshot.cpp)
+- [Stolen-item input](../test/Bin/GameTest/GameTests_MM8StolenRecovery.cpp),
+  [fresh-file continuation](../test/Bin/GameTest/GameTests_MM8StolenRecoveryProfile.cpp)
+- [Retained item-info owners](../test/Bin/GameTest/GameTests_MM8GrayFaceOwners.cpp),
+  [turn movement continuation](../test/Bin/GameTest/GameTests_MM8TurnMovementProfile.cpp)
+- [Native Cauri and Dyson input](../test/Bin/GameTest/GameTests_MM8FinalQuests.cpp),
+  [quest file continuation](../test/Bin/GameTest/GameTests_MM8FinalQuestProfile.cpp)
 
 - [Shop acceptance and feedback](../src/Engine/MM8/MM8ShopRules.h),
   [shop input and ordinary-file continuation](../test/Bin/GameTest/GameTests_MM8Shops.cpp),

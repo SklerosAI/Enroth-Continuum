@@ -19,10 +19,9 @@ git show codex/mm8:docs/mm8-status.md
 git show codex/mm8:docs/mm8-validation-plan.md
 ```
 
-The owner resumes MM8 for 100 additional completed outcomes in ten rounds of ten. Count completed player or
-persistence contracts, not edits, attempts or already-authored carryover. Run only minimum affected checks after
-each ten completed outcomes and reserve the full suite for the end of 100. Existing unfinished work remains
-separate. Installed app replacement and owner-save changes are outside this task.
+The December 12–13 MM8 100-outcome source milestone is complete. [MM8 status](mm8-status.md) owns its accepted
+scope and final regression. Complete campaign, original-save compatibility, required-mod combinations and physical
+Mac delivery remain separate. The installed app and owner saves are unchanged by this source milestone.
 
 ## Reading order
 

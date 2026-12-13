@@ -585,4 +585,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: MM8 outcomes 81–90 pass focused, fresh-file and hidden-frame gates, covering native combat/input,
   settled loading during turn movement and bounded quest/data owners. Broader campaign and guard/month scope remain.
 - 2026-12-13: MM8 100 bounded outcomes complete at runtime source `d1c79e47c` with final guarded full-title/unit
-  regression and enabled builtin/armor complements. Campaign, original imports and installed delivery remain separate.
+  regression and enabled builtin/armor complements. Temporary MM8 lanes are archived and reconciled. Campaign,
+  original imports and installed delivery remain separate.

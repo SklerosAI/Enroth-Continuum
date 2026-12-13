@@ -42,9 +42,12 @@ now exercise their actual input boundaries. Hidden review finds and repairs loca
 The corrected editor shows Update, Delete and Dismiss without placeholders. Broader source-family, presentation,
 original-import and campaign acceptance remain separate. Carryover receives no credit toward the new 100 outcomes.
 
-The continuing build and toolchain links resolve to the mounted development image. Use `git worktree list`
-and each checkout's status to locate temporary lanes. Preserve their source and private files until verified
-integration and equivalence review, then reconcile temporary refs.
+At the December 13 round end, `codex/mm8` is the single continuing MM8 branch and checkout. Four temporary MM8
+checkouts and 169 integrated or equivalent temporary refs are retired after verified private Git-history and
+local-file preservation. Other-title, shared, artwork and renderer experiments remain unchanged.
+
+The source checkout remains on the internal disk. Its build, toolchain, cache and capture/artifact paths resolve
+to the mounted SSD development image. Use `git worktree list` for the live checkout inventory.
 
 ## New 100-outcome task
 

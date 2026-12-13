@@ -11,6 +11,9 @@
 #include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Graphics/Camera.h"
+#include "Engine/Graphics/Viewport.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Actor.h"
@@ -170,15 +173,54 @@ inline int owned(const MM8ItemRecord &wanted) {
     return result;
 }
 
-inline void take(EngineController &game, int id) {
-    try {
-        ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
-    } catch (const Exception &error) {
-        throw Exception("Earned theft corpse recovery pick failed: {} ({})", error.what(), pickingState(id));
+inline void pointAtEarnedCorpse(EngineController &game, int id) {
+    ASSERT_EQ(pActors.at(id).aiState, Dead);
+    // Outdoor corpse knockback decays in ordinary physics. Observe three stable frames instead of pinning its pose.
+    int stable = 0;
+    for (int frame = 0; frame < 120 && stable < 3; ++frame) {
+        const Vec3f before = pActors[id].pos;
+        game.tick();
+        ASSERT_EQ(pActors[id].aiState, Dead);
+        stable = pActors[id].velocity.xy().lengthSqr() == 0 && (pActors[id].pos - before).lengthSqr() < 0.0001f ? stable + 1 : 0;
     }
+    ASSERT_EQ(stable, 3) << pickingState(id);
+    gameTimer->setPaused(true); // Pause only after native motion settles, before camera/picker setup can advance it.
+    Vec3f target = pActors[id].pos + Vec3f(0, 0, pActors[id].height / 8);
+    const Vec3f stand = pActors[id].pos - Vec3f(300, 0, 0);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(target.z - stand.z - pParty->eyeLevel, 300) *
+        180 / std::numbers::pi), -40, 40);
+    game.teleportTo(engine->_currentLoadedMapId, stand, 0, pitch);
+    // A collapsed human's opaque pixels need not intersect the generic standing-height/2 picker's narrow cross.
+    // Sample the actual projected lower-body area, accepting only the real native sprite PID within interaction depth.
+    const Pointi center = pCamera3D->Project(pCamera3D->ViewTransform(&target)).toInt();
+    const int depth = engine->config->gameplay.MouseInteractionDepth.value();
+    for (int radius = 0; radius <= 128; radius += 4) {
+        for (int offset = -radius; offset <= radius; offset += 4) {
+            for (Pointi point : {center + Pointi(offset, radius), center + Pointi(offset, -radius),
+                                 center + Pointi(radius, offset), center + Pointi(-radius, offset)}) {
+                if (!pViewport.contains(point))
+                    continue;
+                const auto pick = engine->PickMouse(depth, point.x, point.y, &vis_anything_filter, &vis_face_filter);
+                if (pick.pid != Pid::actor(id) || pick.depth >= depth)
+                    continue;
+                game.moveMouse(point);
+                game.tick();
+                const auto actual = engine->PickMouseForTargeting();
+                if (actual.pid == Pid::actor(id) && actual.depth < depth)
+                    return;
+            }
+        }
+    }
+    throw Exception("Earned theft corpse has no reachable opaque pick near projected lower body {},{} ({})",
+        center.x, center.y, pickingState(id));
+}
+
+inline void take(EngineController &game, int id) {
+    game.goToGame();
     const bool paused = gameTimer->isPaused();
     MM_AT_SCOPE_EXIT(gameTimer->setPaused(paused));
-    gameTimer->setPaused(true); // Existing ordinary corpse-input isolation, not a fabricated output/benefit.
+    gameTimer->setPaused(false);
+    ASSERT_NO_FATAL_FAILURE(pointAtEarnedCorpse(game, id));
     auto *random = application->component<EngineRandomComponent>();
     random->setType(RANDOM_ENGINE_SEQUENTIAL);
     random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 97});

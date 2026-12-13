@@ -63,7 +63,7 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
     if (itemId == ITEM_NULL) return 0;
 
     UpdateTempBonus(pParty->GetPlayingTime());
-    if (engine->gameTitle() == GameTitle::MM8) {
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
         if (const auto rule = mm8::artifactDamageRule(itemId,
                 engine->config->gameplay.FixMM8ArtifactDamageRanges.value(),
                 engine->config->gameplay.FixMM8ElderaxeDamage.value())) {

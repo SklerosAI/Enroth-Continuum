@@ -557,7 +557,7 @@ int Character::GetConditionDaysPassed(Condition condition) const {
 
 //----- (004160CA) --------------------------------------------------------
 void Character::ItemsPotionDmgBreak(int count) {
-    if (engine->gameTitle() == GameTitle::MM8) {
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
         std::vector<InventoryEntry> candidates;
         for (InventoryEntry item : inventory.entries())
             if (std::to_underlying(item->itemId) >= 1 && std::to_underlying(item->itemId) <= 151)
@@ -1489,7 +1489,7 @@ bool Character::wearsEnchantedItem(ItemEnchantment enchantment) const {
 
 bool Character::hasPersonalFeatherFall() const {
     return wearsEnchantedItem(ITEM_ENCHANTMENT_OF_FEATHER_FALLING) ||
-        wearsItem(engine->gameTitle() == GameTitle::MM8 ? static_cast<ItemId>(522) : ITEM_ARTIFACT_HERMES_SANDALS);
+        wearsItem(engine && engine->gameTitle() == GameTitle::MM8 ? static_cast<ItemId>(522) : ITEM_ARTIFACT_HERMES_SANDALS);
 }
 
 //----- (0048D709) --------------------------------------------------------
@@ -2572,7 +2572,7 @@ int Character::GetSpecialItemBonus(ItemEnchantment enchantment) const {
 
 //----- (0048EAAE) --------------------------------------------------------
 int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/) const {
-    if (engine->gameTitle() == GameTitle::MM8 && attr == ATTRIBUTE_SKILL_BOW) {
+    if (engine && engine->gameTitle() == GameTitle::MM8 && attr == ATTRIBUTE_SKILL_BOW) {
         if (!getSkillValue(SKILL_BOW))
             return 0;
         int bonus = 0;
@@ -2589,7 +2589,7 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
         return bonus;
     }
 
-    if (engine->gameTitle() == GameTitle::MM8) {
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
         if (const auto skill = mm8::standardSkillItemAttribute(attr)) {
             if (!getSkillValue(*skill))
                 return 0;

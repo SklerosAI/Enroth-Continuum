@@ -154,6 +154,17 @@ inline void repeatCauri(EngineController &game) {
 }
 inline void aim(EngineController &game, size_t roster, int slot) {
     game.goToGame();
+    const MapId map = pMapTable->GetMapInfo("out01.odm");
+    // Named arrivals resolve against the currently loaded map's original decorations. Load that material first,
+    // including fresh continuations from a different map. This transit coordinate does not define cast geometry.
+    if (engine->_currentLoadedMapId != map)
+        game.teleportTo(map, {0, 0, 1000}, 0);
+    ASSERT_EQ(engine->_currentLoadedMapId, map);
+    const auto placement = MapDestination(map, MAP_START_POINT_PARTY).resolvePlacement();
+    ASSERT_TRUE(placement);
+    game.teleportTo(map, placement->pos, 0);
+    quest_repairs_test::isolate();
+    // Resolve the retained caster and wait only after the destination map and its actor isolation are established.
     auto &body = pParty->pCharacters.rosterAt(roster);
     ASSERT_EQ(pParty->pCharacters.rosterIdAt(slot), roster);
     for (int i = 0; i < 1200 && body.timeToRecovery > 0_ticks; ++i)
@@ -161,11 +172,6 @@ inline void aim(EngineController &game, size_t roster, int slot) {
     ASSERT_EQ(body.timeToRecovery, 0_ticks);
     ASSERT_TRUE(body.knowsSpell(SPELL_FIRE_FIRE_BOLT));
     ASSERT_GE(body.mana, pSpellDatas[SPELL_FIRE_FIRE_BOLT].mana_per_skill[MASTERY_NOVICE]);
-    const MapId map = pMapTable->GetMapInfo("out01.odm");
-    const auto placement = MapDestination(map, MAP_START_POINT_PARTY).resolvePlacement();
-    ASSERT_TRUE(placement);
-    game.teleportTo(map, placement->pos, 0);
-    quest_repairs_test::isolate();
     for (auto &sprite : pSpriteObjects)
         if (sprite.uObjectDescID && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT)
             SpriteObject::Remove(&sprite - pSpriteObjects.data()); // Only the preceding controlled test projectile.

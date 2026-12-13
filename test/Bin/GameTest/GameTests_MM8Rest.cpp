@@ -44,6 +44,16 @@ static void prepareRest(EngineController &game, int count) {
     ASSERT_EQ(currentRestType, REST_NONE);
 }
 
+static void removePeriodicRecoverySources(Character &character) {
+    // Native five-minute recovery is independent of rest: skill, Body buff and functional gear can restore HP/SP.
+    // Exact no-healing fixtures declare all three absent; active extension buffs are seeded separately below.
+    character.inventory.clear();
+    character.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+    character.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Reset();
+    ASSERT_FALSE(character.getActualSkillValue(SKILL_REGENERATION));
+    ASSERT_FALSE(character.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Active());
+}
+
 static void seedLongBuffs(Character &character, Time expiry) {
     // Long-lived buff fixtures prevent natural expiry from hiding an omitted rest reset.
     ASSERT_TRUE(character.pCharacterBuffs[CHARACTER_BUFF_BLESS].Apply(expiry, MASTERY_MASTER, 7, 0, 0));
@@ -76,6 +86,7 @@ static void checkOrdinaryRest(EngineController &game, int count, const std::func
     const Time before = pParty->GetPlayingTime();
     const Time expiry = before + Duration::fromDays(20);
     for (auto &member : pParty->pCharacters) {
+        ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(member));
         member.health = 1;
         member.mana = 0;
         seedLongBuffs(member, expiry);
@@ -153,10 +164,8 @@ GAME_TEST(MM8Rest, TerminalMembersLoseBuffsWithoutBeingRevivedOrHealingInactiveR
         auto &member = pParty->pCharacters[slot];
         // Petrified bodies still receive native periodic recovery. Declare no item/skill contribution and an
         // active zero-power Body buff, so a periodic tick cannot hide the rest transaction's terminal HP policy.
-        member.inventory.clear();
-        member.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+        ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(member));
         auto &regeneration = member.pCharacterBuffs[CHARACTER_BUFF_REGENERATION];
-        regeneration.Reset();
         ASSERT_TRUE(regeneration.Apply(expiry, MASTERY_MASTER, 0, 0, 0));
         member.conditions.set(conditions[slot - 2], pParty->GetPlayingTime());
         member.health = 0;
@@ -188,6 +197,7 @@ GAME_TEST(MM8Rest, WaitButtonsKeepBuffsAndUseNativeMinuteDawnWithoutRestHealing)
     ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
     engine->config->debug.NoActors.setValue(true);
     auto &hero = pParty->pCharacters[0];
+    ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(hero));
     hero.health = 1;
     seedLongBuffs(hero, pParty->GetPlayingTime() + Duration::fromDays(20));
     for (const auto &[point, duration] : std::array{std::pair{Pointi(190, 319), Duration::fromMinutes(5)},
@@ -233,6 +243,7 @@ static void checkRestEncounter(EngineController &game, TestController &test, Com
     const auto before = pParty->GetPlayingTime();
     const auto expiry = before + Duration::fromDays(20);
     for (auto &member : pParty->pCharacters) {
+        ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(member));
         member.health = 1;
         member.mana = 0;
         seedLongBuffs(member, expiry);
@@ -526,11 +537,7 @@ GAME_TEST(MM8Rest, RapidRestThenEscapeDropsOldInputOnlyAfterAnAcceptedEncounter)
         engine->config->debug.NoDamage.setValue(true);
         ASSERT_FALSE(engine->config->debug.NoActors.value());
         for (Character &member : pParty->pCharacters) {
-            // Declared absence of periodic recovery isolates encounter interruption from native five-minute ticks.
-            member.inventory.clear();
-            member.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
-            member.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Reset();
-            ASSERT_FALSE(member.getActualSkillValue(SKILL_REGENERATION));
+            ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(member));
             member.health = 1;
             member.mana = 0;
             seedLongBuffs(member, pParty->playing_time + Duration::fromDays(20));

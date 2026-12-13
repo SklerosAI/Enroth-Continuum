@@ -1338,6 +1338,8 @@ void Game::processQueuedMessages() {
                             remainingRestTime = Duration();
                             currentRestType = REST_NONE;
 
+                            if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8RestEncounterInput.value())
+                                engine->_messageQueue->clear(); // GF4324D9: accepted encounter, current native input queue only.
                             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                             engine->_statusBar->setEvent(LSTR_ENCOUNTER);
                             pAudioPlayer->playUISound(engine->gameTitle() == GameTitle::MM8 ? mm8::kRestEncounterSound : SOUND_encounter);

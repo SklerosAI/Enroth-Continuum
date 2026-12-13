@@ -315,6 +315,29 @@ by their first word, so "Day of the Gods" reads as Day of Protection, which is w
 `gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
 Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
 
+Default-on `gameplay.fix_half_height_spell_aim` includes native Dragon attack 137 as well as Acid Burst, Blades,
+Flying Fist, Toxic Cloud and Shrapmetal. The original GOG cast queue calls direction selection at `0x4269D1`
+(`0x4043DC`), using the shared height/3 origin; Dragon 137 instead launches from height/2 at `0x426E08..0x426E12`.
+GrayFace 2.5.7's MM8 `FixDragonTargeting` hook at MM8 1.1 `0x426145` explicitly includes 137 and temporarily scales party
+height before that direction call, then restores it. The fork uses the same scoped correction. Disabling the existing
+switch retains the original aim origin; neither launch height nor damage changes. Native Blaster 135, also listed in
+the hook, has no ordinary legal MM8 equipment route covered here. The authored `MM8MonsterImpacts` control uses real
+third-portrait Dragon A-input, a native 60-high Rat Form target and a 160-high Fire Lizard control under both settings.
+At default party height 192 the shared height-plus-radius collision cylinder can admit both rat trajectories; the
+discriminating miss/hit comparison therefore declares the existing party-height setting 960, preserving original
+target bounds. It does not claim a default-height native-off miss. Its impact and restored configured-height
+predicates await the central runtime gate.
+
+The existing monster spray consumer retains the selected spell ability on every projectile and passes it through
+party collision to that actor's corresponding spell row. This agrees with GrayFace's MMCommon `FixMonsterSpells`
+ability-byte hook and `FixShrapmetal` unsigned spread-angle hook (MM8 1.1 `0x404D8C`, `0x40531F`). The existing area
+consumer uses each occupied party slot exactly once. Original GOG `0x405EE0` instead pushes the retained ID from the
+occupied array; GrayFace's corresponding MM8 1.1 `0x40546F` patch pushes the loop slot. Reintroducing that unsafe original
+indexing for noncontiguous rosters is outside this boundary. The authored incoming spell 2 spray/fan and two/five-member
+area-impact controls distinguish these already-correct consumers from the earlier monster-to-monster spell-slot
+checks. Spell choices, survivable bodies and occupancy are declared fixtures; actual AI windup and collision/effect
+consumers supply the damage. No new provider or save owner is introduced, and runtime acceptance remains pending.
+
 MM8 Acid Burst's original `spells.txt` damage-school token is `none`, which the native parser treats as Physical.
 Default-on `gameplay.fix_mm8_acid_burst` applies GrayFace M14 when the spell table loads. It maps only native spell 29's
 literal case-insensitive `none` token to Water. Explicit custom school tags and other spells retain their parsed
@@ -1013,6 +1036,18 @@ The bounded actual route covers that heap and its feedback branches. Other audit
 controls, without a claim of every authored map route. Unknown, modified and already-patched files remain as
 supplied. The flags are captured when resources open. No original script or message text is redistributed.
 
+MM8's `CheckItemsCount` retains its native first-ID comparison for equipment. Default-on
+`gameplay.fix_mm8_check_items_count` counts a matching occupied equipment slot even when broken. Off retains the
+native functional-item predicate. GrayFace's 1.1 hook at `0x449884` replaces the functional-item call with the slot's
+physical index. The corresponding GOG sequence is `0x44AA06..0x44AA10`, followed by the first-ID comparison at
+`0x44AA1E..0x44AA26`. The patch does not turn that equality into a range comparison.
+
+The patch's other count repair skips zero and negative inventory-matrix cells before dereferencing them. This
+port already walks typed positive backpack anchors, so holes and continuation cells produce no duplicate item.
+The bounded mod-event fixture uses original clickable geometry with declared physical items and an explicitly
+supplied count script. Querying counts conserves held, equipped, backpack and inactive retained owners. It adds
+no save field or item-removal policy and does not establish naturally authored campaign requirements.
+
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
@@ -1066,6 +1101,21 @@ selected member, it picks one occupied body on entry, before the first command, 
 and keeps that choice for the run; if none can act it uses the first occupied position. Off retains a new random occupied choice per command.
 Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
 All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.
+
+Default-on `gameplay.fix_mm8_weapon_skill_recovery` keeps the existing effective-rank recovery reduction for
+Expert-or-better Sword, Axe and Bow. Disabling it restores the native stored-rank reduction for that term only;
+item contributions to damage and the separate Armsmaster, speed, armor and Swift terms do not change. The original
+MM8 recovery path computes an effective rank, then replaces it with the stored low-six-bit rank. GrayFace keeps
+the effective result. The default was already correct; the independent native comparison is newly explicit.
+
+Default-on `gameplay.fix_mm8_rest_encounter_input` drops already queued current-frame input only after a real rest
+encounter is accepted, before scheduling its one exit. It preserves food, elapsed encounter time, spawned actors
+and the one awakened occupied body. Refused encounters and later-frame input are outside this cleanup. Off keeps
+the native queued-input behavior. Neither correction changes MM6 or MM7.
+
+Port-produced MM8 saves already rebase their native session clock to paused real time. Loading ends an old active
+turn queue and restores real-time mode; it does not restore an in-progress turn scheduler. Acceptance from actual
+turn-based movement through ordinary files and subsequent spell input is tracked separately from that source fact.
 
 ## Native event cannon
 
@@ -1176,6 +1226,20 @@ MM7 is unchanged. Inventory has an earlier native incapacitated-owner refusal th
 off. Direct shop info boxes retain the native-off personal-skill comparison. Paid shop services retain their own
 admission and prices. The source rule follows GrayFace 2.5.7 `FixDeadIdentifyItemProc` and its
 MM8 1.1 hook at `0x41CEF0`. The inventory and shop consumers have independent earlier admission paths.
+
+## Guarded original quest-script repairs
+
+`MM8QuestDataFixes` recognizes exact original script hashes. Three independent default-on policies repair Heart
+of Air/Fire departure rewards, selected guard-hostility reload callbacks and the relocated Dragon Hunting topic.
+Unknown, modified, foreign and already-patched scripts remain unchanged. Shared edits to the original d16 departure
+callback compose atomically.
+
+Heart pickup retains the physical item and once-only quest/XP ownership across ordinary exits and Town Portal.
+The guard subset covers d07 reload1/leave6, d16 reload5/leave10, d17 reload5/leave8, d19 leave6 and d22 reload5.
+D19 reload1/recruit203 and d22 leave6/7/451 retain native behavior. The intertwined elapsed-month and recruit-policy
+changes remain outside this subset. Actual d07 aggression/reentry and fresh-file tests do not establish every map.
+The Dragon Hunting repair binds topic116 to the eligible relocated NPC. Its original message is informational,
+with no invented quest progress.
 
 ## Source
 

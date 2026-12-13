@@ -2084,7 +2084,8 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
 
     Duration sword_axe_bow_recovery_reduction;
     if (weapon) {
-        CombinedSkillValue weaponSkill = getActualSkillValue(weapon->skill());
+        const CombinedSkillValue weaponSkill = engine->gameTitle() == GameTitle::MM8 &&
+            !engine->config->gameplay.FixMM8WeaponSkillRecovery.value() ? getSkillValue(weapon->skill()) : getActualSkillValue(weapon->skill());
         if (weaponSkill.level() > 0 &&
             (weapon->skill() == SKILL_SWORD ||
              weapon->skill() == SKILL_AXE ||

@@ -32,11 +32,11 @@ constexpr bool isUndeadMonster(MonsterId id) {
 /**
  * @param spell                         Engine spell.
  * @return                              Whether MM8 launches the spell from half the party's height rather than a third.
- * @offset 0x427606, 0x42CC51
+ * @offset 0x426E08, 0x427606, 0x42CC51
  */
 constexpr bool launchesFromHalfHeight(SpellId spell) {
-    return spell == SPELL_WATER_ACID_BURST || spell == SPELL_EARTH_BLADES || spell == SPELL_BODY_FLYING_FIST ||
-           spell == SPELL_DARK_TOXIC_CLOUD || spell == SPELL_DARK_SHARPMETAL;
+    return spell == SPELL_DRAGON_RANGED_ATTACK || spell == SPELL_WATER_ACID_BURST || spell == SPELL_EARTH_BLADES ||
+           spell == SPELL_BODY_FLYING_FIST || spell == SPELL_DARK_TOXIC_CLOUD || spell == SPELL_DARK_SHARPMETAL;
 }
 
 /**

@@ -354,6 +354,10 @@ class GameConfig : public Config {
             "MM6/MM8. An item info box doesn't let an active character who can't act identify or repair the item with his "
             "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
 
+        Bool FixMM8CheckItemsCount = {this, "fix_mm8_check_items_count", true,
+            "MM8 only. CheckItemsCount counts occupied equipment even when broken, as the GrayFace patch does. "
+            "Off retains the native functional-equipment check. Its native first-ID comparison remains unchanged."};
+
         Bool FixMM8EventSkills = {this, "fix_mm8_event_skills", true,
             "MM8 only. Enable Compare, Set, Add and Subtract for Perception, Regeneration, Disarm Traps, Dodge, "
             "Unarmed and Identify Monster event selectors, as the GrayFace patch does. Disable to retain the "
@@ -445,6 +449,14 @@ class GameConfig : public Config {
             "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
             "Disable to retain the original recovering-portrait refusal and attack dispatch."};
 
+        Bool FixMM8WeaponSkillRecovery = {this, "fix_mm8_weapon_skill_recovery", true,
+            "MM8 only. Include equipped skill bonuses in Expert-or-better Sword, Axe and Bow recovery, as the GrayFace patch does. "
+            "Disable to use the native stored weapon rank for this recovery term only; damage still uses effective skill."};
+
+        Bool FixMM8RestEncounterInput = {this, "fix_mm8_rest_encounter_input", true,
+            "MM8 only. Clear already queued current-frame input after an accepted rest encounter before its one exit message, "
+            "as the GrayFace patch does. Disable to retain native queued R/Escape input."};
+
         Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
             "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
             "This does not change spell-point payment or the independent dialog-recovery option."};
@@ -502,6 +514,16 @@ class GameConfig : public Config {
             "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
             "chest screen turns. In vanilla, an item that didn't fit was never shown."};
 
+        Bool FixMM8HeartDepartureRewards = {this, "fix_mm8_heart_departure_rewards", true,
+            "MM8 only. Recognized original Castle of Air/Fire departures award the native Heart experience once, "
+            "including magical departure. Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8GuardHostilityReload = {this, "fix_mm8_guard_hostility_reload", true,
+            "MM8 only. Apply independently identified guard reload/calm-bookkeeping corrections to recognized originals. "
+            "Separate two-month timer and recruit corrections are not included. Read at resource initialization."};
+        Bool FixMM8DragonHuntingTopic = {this, "fix_mm8_dragon_hunting_topic", true,
+            "MM8 only. Recognized original Dragon Hunter Camp departure binds the native Dragon Hunting topic. "
+            "Modified scripts remain as supplied. Read at resource initialization."};
+
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "
             "Modified data remains as supplied. Read at resource initialization."};
@@ -526,8 +548,8 @@ class GameConfig : public Config {
             "MM8 only. Let Haste ignore a weak member who is dead or eradicated, as the GrayFace patch does. In vanilla "
             "such a member made Haste fail."};
         Bool FixHalfHeightSpellAim = {this, "fix_half_height_spell_aim", true,
-            "MM8 only. Aim Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, where they "
-            "fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
+            "MM8 only. Aim Dragon attacks, Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, "
+            "where they fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
 
         Bool FixMM8ArmageddonDamage = {this, "fix_mm8_armageddon_damage", true,
             "MM8 only. Armageddon deals Dark damage to monsters and the party, as the GrayFace patch does. "

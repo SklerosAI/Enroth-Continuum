@@ -1,0 +1,101 @@
+#include <array>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+
+#include "Testing/Unit/MM8TestData.h"
+#include "Testing/Unit/UnitTest.h"
+
+#include "Engine/MM8/MM8QuestDataFixes.h"
+#include "Utility/Memory/Blob.h"
+#include "Utility/Sha256.h"
+
+namespace {
+std::string outside(std::string_view bytes, std::initializer_list<int> events) {
+    std::string result;
+    for (size_t pos = 0; pos < bytes.size();) {
+        const size_t size = static_cast<unsigned char>(bytes[pos]) + 1;
+        if (size < 5 || size > bytes.size() - pos)
+            return "invalid record framing";
+        const int event = static_cast<unsigned char>(bytes[pos + 1]) | (static_cast<unsigned char>(bytes[pos + 2]) << 8);
+        bool selected = false;
+        for (int allowed : events)
+            selected |= event == allowed;
+        if (!selected)
+            result += bytes.substr(pos, size);
+        pos += size;
+    }
+    return result;
+}
+} // namespace
+
+UNIT_TEST(MM8QuestDataFixes, ForeignUnknownTruncatedAndDisabledDataAreUntouched) {
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7, GameTitle::MM8}) {
+        for (std::string_view file : {"d07.evt", "d16.evt", "d17.evt", "d19.evt", "d22.evt", "d27.evt", "d29.evt"}) {
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, std::string(65537, 'x'), true, true, true));
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, std::string(6, '\0'), true, true, true));
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, {}, false, false, false));
+        }
+    }
+}
+
+UNIT_TEST(MM8QuestDataFixes, OwnedSelectedOutputsMatchIndependentOfficialCallbacksAndPreserveEveryExcludedRecord) {
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    struct Expected {
+        std::string_view name;
+        std::string_view hash;
+        std::initializer_list<int> selected;
+    };
+    const std::array<Expected, 7> expected = {{
+        {"d07.evt", "0420d41404d8577ceb756f31813b2300cf432a87ae03b0047049031fff86eb8c", {1, 6}},
+        {"d16.evt", "e0ee0c81e57d1b00274ff3b6c04a88dd7bbbc20dc2861d4bd91763e868c5f64b", {5, 10}},
+        {"d17.evt", "37810c5bade334711e65e819445f838694f48641ef601fb32514ec4b6b11cf47", {5, 8}},
+        {"d19.evt", "435b2814f905a419c411ec1f5b98b524d8ffe5c99bedf01c22a157b7756f3a2f", {6}},
+        {"d22.evt", "0d58cd933c9eed5963d1a8ec6773ed33099b63a27358c8ac7d6475fa4c0db70c", {5}},
+        {"d27.evt", "0d1cda651dee04df823dcc35de7664df6f4fcebed68be23a800f5113d4efa999", {6}},
+        {"d29.evt", "985f34a10eb07ac6d2c5cf7e040f21fbe19969a12aad976b3b1cd05868d8a055", {6}},
+    }};
+    for (const auto &entry : expected) {
+        SCOPED_TRACE(entry.name);
+        const std::string original(data->textData(entry.name).str());
+        const auto fixed = mm8::patchedQuestDataFile(GameTitle::MM8, entry.name, original, true, true, true);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), entry.hash);
+        // In particular: D19reload1/recruit203 and D22leave6/7/451 stay entirely native, including their timers/quests.
+        EXPECT_EQ(outside(original, entry.selected), outside(*fixed, entry.selected));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, entry.name, original, false, false, false));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, entry.name, *fixed, true, true, true));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, "unrecognized.evt", original, true, true, true));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, entry.name, original, true, true, true));
+        std::string modified(original);
+        modified.back() ^= 1;
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, entry.name, modified, true, true, true));
+    }
+}
+
+UNIT_TEST(MM8QuestDataFixes, SharedOriginalD16CoalescesIndependentGuardAndTopicPolicies) {
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("d16.evt").str());
+    // Independent official callbacks, with each optional insertion reversed in the private comparison oracle.
+    for (const auto &[guard, topic, hash] : {
+            std::tuple{true, false, "cd909bc94ca5afab926a933169655d204fa938754cbe24eaeb48ec609b90f423"},
+            std::tuple{false, true, "7d467e3a2c393e46dcabb17acb40db1a1e4b6b7adf0f220be9ed4e836660720b"},
+            std::tuple{true, true, "e0ee0c81e57d1b00274ff3b6c04a88dd7bbbc20dc2861d4bd91763e868c5f64b"}}) {
+        SCOPED_TRACE(guard);
+        SCOPED_TRACE(topic);
+        const auto fixed = mm8::patchedQuestDataFile(GameTitle::MM8, "d16.evt", original, false, guard, topic);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        EXPECT_EQ(outside(original, {5, 10}), outside(*fixed, {5, 10}));
+        if (!guard)
+            EXPECT_EQ(outside(original, {10}), outside(*fixed, {10}));
+    }
+    EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, "d16.evt", original, true, false, false));
+}

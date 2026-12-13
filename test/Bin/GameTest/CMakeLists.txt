@@ -65,6 +65,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Spellbook.cpp
         GameTests_MM8SpellSources.cpp
         GameTests_MM8TurnBased.cpp
+        GameTests_MM8WeaponRecovery.cpp
+        GameTests_MM8TurnMovementProfile.cpp
         GameTests_MM8Recruitment.cpp
         GameTests_MM8Inn.cpp
         GameTests_MM8CharacterUI.cpp
@@ -127,6 +129,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp
         GameTests_MM8ChestBulk.cpp
+    GameTests_MM8CheckItems.cpp
         GameTests_MM8ChestBulkProfile.cpp
         GameTests_MM8TrainingProfile.cpp
         GameTests_MM8ChestProfile.cpp
@@ -164,12 +167,15 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemContinuation.cpp
     GameTests_MM8MissileData.cpp
     GameTests_MM8MissileDataProfile.cpp
+        GameTests_MM8QuestRepairs.cpp
+        GameTests_MM8QuestRepairsProfile.cpp
         GameTests_MM8ItemContinuationProfile.cpp
         GameTests_MM8ItemProducers.cpp
         GameTests_MM8ItemUse.cpp
         GameTests_MM8PartyStores.cpp
         GameTests_MM8Overlays.cpp
         GameTests_MM8MonsterSpells.cpp
+        GameTests_MM8MonsterImpacts.cpp
         GameTests_MM8BooksAndNotes.cpp
         GameTests_MM8ActorAI.cpp
     GameTests_MM8MissileAliases.cpp

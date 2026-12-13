@@ -942,7 +942,8 @@ void FinalInitialization() {
 void MM7_LoadLods() {
     engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), engine->gameTitle(),
                               engine->config->gameplay.FixDataFiles.value(), engine->config->gameplay.FixMM8JuggernautRadius.value(),
-                              engine->config->gameplay.FixMM8TrashPerception.value());
+                              engine->config->gameplay.FixMM8TrashPerception.value(), engine->config->gameplay.FixMM8HeartDepartureRewards.value(),
+                              engine->config->gameplay.FixMM8GuardHostilityReload.value(), engine->config->gameplay.FixMM8DragonHuntingTopic.value());
 
     // TODO(captainurist):
     // on error in `open` we had this:

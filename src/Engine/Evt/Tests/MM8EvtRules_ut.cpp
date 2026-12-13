@@ -341,6 +341,18 @@ UNIT_TEST(MM8EvtRules, CheckItemsCountMatchesEquipmentByFirstId) {
     EXPECT_EQ(mm8CountEventItems(ITEM_NULL, {}, 200, 204), 0);
 }
 
+UNIT_TEST(MM8EvtRules, FixedItemCountIncludesBrokenEquipmentButRetainsTheNativeFirstIdComparison) {
+    const std::vector<MM8MemberItems> members = {
+        makeMember({static_cast<ItemId>(200), static_cast<ItemId>(204)},
+                   {{ITEM_SLOT_RING1, {static_cast<ItemId>(200), true}},
+                    {ITEM_SLOT_RING2, {static_cast<ItemId>(201), false}},
+                    {ITEM_SLOT_RING3, {ITEM_NULL, false}}})};
+    EXPECT_EQ(mm8CountEventItems(static_cast<ItemId>(203), members, 200, 204, false), 3);
+    EXPECT_EQ(mm8CountEventItems(static_cast<ItemId>(203), members, 200, 204, true), 4);
+    EXPECT_EQ(mm8CountEventItems(ITEM_NULL, members, 201, 204, true), 2);
+    EXPECT_EQ(mm8CountEventItems(ITEM_NULL, members, 204, 200, true), 0);
+}
+
 UNIT_TEST(MM8EvtRules, RemoveItemsTakesInScanOrder) {
     // RemoveItems takes the held item, then each member's backpack and unbroken equipment, and stops at the count.
     std::vector<MM8MemberItems> members;

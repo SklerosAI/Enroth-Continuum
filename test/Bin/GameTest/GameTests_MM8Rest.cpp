@@ -492,3 +492,101 @@ GAME_TEST(MM8Rest, DISABLED_OrdinaryRestCapture) {
         writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
     });
 }
+
+
+GAME_TEST(MM8Rest, RapidRestThenEscapeDropsOldInputOnlyAfterAnAcceptedEncounter) {
+    const bool oldFix = engine->config->gameplay.FixMM8RestEncounterInput.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8RestEncounterInput.setValue(oldFix));
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        game.goToMainMenu();
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(prepareRest(game, 5)); // Actual R opens the native rest window.
+        engine->config->gameplay.FixMM8RestEncounterInput.setValue(fixed);
+        auto &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+        const int oldChance = map.encounterChance;
+        const bool oldDamage = engine->config->debug.NoDamage.value();
+        ScopeGuard restore([&] { map.encounterChance = oldChance; engine->config->debug.NoDamage.setValue(oldDamage); });
+        map.encounterChance = 100; // Declared encounter-roll prerequisite; native eligibility and placement still run.
+        engine->config->debug.NoDamage.setValue(true);
+        ASSERT_FALSE(engine->config->debug.NoActors.value());
+        for (Character &member : pParty->pCharacters) {
+            member.health = 1;
+            member.mana = 0;
+            seedLongBuffs(member, pParty->playing_time + Duration::fromDays(20));
+        }
+        pParty->SetFood(foodRequiredToRest);
+        const auto food = pParty->GetFood();
+        const auto before = pParty->playing_time;
+        const size_t actors = pActors.size();
+        auto sounds = tapes.sounds();
+        test.startTaping();
+        // Both physical keys enter the same current input frame after the first R has opened the window.
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+        EXPECT_EQ(current_screen_type, fixed ? SCREEN_GAME : SCREEN_MENU);
+        EXPECT_EQ(currentRestType, REST_NONE);
+        EXPECT_EQ(pParty->GetFood(), food);
+        EXPECT_GE(pParty->playing_time - before, Duration::fromMinutes(60));
+        EXPECT_LT(pParty->playing_time - before, Duration::fromMinutes(66));
+        EXPECT_GT(pActors.size(), actors);
+        EXPECT_EQ(std::ranges::count(sounds.flatten(), mm8::kRestEncounterSound), 1);
+        EXPECT_EQ(std::ranges::count_if(pParty->pCharacters, [](const Character &member) {
+            return member.conditions.has(CONDITION_SLEEP);
+        }), 4);
+        for (const Character &member : pParty->pCharacters) {
+            EXPECT_EQ(member.health, 1);
+            EXPECT_EQ(member.mana, 0);
+            expectNativeBuffs(member, true);
+        }
+        test.stopTaping();
+        if (fixed) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // A later ordinary input remains usable.
+            game.tick();
+            EXPECT_EQ(current_screen_type, SCREEN_MENU);
+        }
+    }
+}
+
+GAME_TEST(MM8Rest, RefusedRapidRestKeepsItsQueuedEscapeAndDoesNotClaimAnEncounter) {
+    const bool oldFix = engine->config->gameplay.FixMM8RestEncounterInput.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8RestEncounterInput.setValue(oldFix));
+    for (bool eligible : {false, true}) {
+        SCOPED_TRACE(eligible);
+        game.goToMainMenu();
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(prepareRest(game, 5));
+        engine->config->gameplay.FixMM8RestEncounterInput.setValue(true);
+        auto &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+        const int oldChance = map.encounterChance;
+        ScopeGuard restore([&] { map.encounterChance = oldChance; });
+        map.encounterChance = 100;
+        // Two independent non-acceptance predicates: native spawning has no eligible actor, or food refuses first.
+        if (!eligible)
+            pActors.clear();
+        pParty->SetFood(eligible ? foodRequiredToRest - 1 : foodRequiredToRest);
+        const auto food = pParty->GetFood();
+        const auto before = pParty->playing_time;
+        const auto actors = pActors.size();
+        auto sounds = tapes.sounds();
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+        EXPECT_EQ(current_screen_type, SCREEN_GAME); // Its pending Escape was not dropped by the enabled cleanup.
+        EXPECT_EQ(currentRestType, REST_NONE);
+        EXPECT_EQ(pActors.size(), actors);
+        EXPECT_MISSES(sounds.flatten(), mm8::kRestEncounterSound);
+        if (eligible) {
+            EXPECT_EQ(pParty->GetFood(), food);
+            EXPECT_LT(pParty->playing_time - before, Duration::fromMinutes(1));
+        } else {
+            // No eligible encounter proceeds through ordinary paid full healing; Escape finishes its remaining time.
+            EXPECT_EQ(pParty->GetFood(), 0);
+            EXPECT_GE(pParty->playing_time - before, Duration::fromHours(8));
+            EXPECT_LT(pParty->playing_time - before, Duration::fromHours(8) + Duration::fromMinutes(1));
+        }
+        test.stopTaping();
+    }
+}

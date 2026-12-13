@@ -37,9 +37,13 @@ class ResourceManager {
      * @param mm6DataFixes               Whether recognized original MM6 event data receives the title's fixes.
      * @param mm8JuggernautRadius        Apply the recognized MM8 Juggernaut radius correction.
      * @param mm8TrashPerception         Apply recognized MM8 trash-heap Perception/message corrections.
+     * @param mm8HeartDepartureRewards   Apply recognized native Heart departure rewards.
+     * @param mm8GuardReload             Apply only the independently identified guard reload/calm corrections.
+     * @param mm8DragonTopic             Restore the recognized native Dragon Hunting topic binding.
      */
     void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
-              bool mm8JuggernautRadius = true, bool mm8TrashPerception = true);
+              bool mm8JuggernautRadius = true, bool mm8TrashPerception = true,
+              bool mm8HeartDepartureRewards = true, bool mm8GuardReload = true, bool mm8DragonTopic = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -168,5 +172,8 @@ class ResourceManager {
     bool _mm6DataFixes = true;
     bool _mm8JuggernautRadius = true;
     bool _mm8TrashPerception = true;
+    bool _mm8HeartDepartureRewards = true;
+    bool _mm8GuardReload = true;
+    bool _mm8DragonTopic = true;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

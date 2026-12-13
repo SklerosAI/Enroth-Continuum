@@ -1,0 +1,311 @@
+#include <algorithm>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Application/GameConfig.h"
+#include "Engine/Engine.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/MapTable.h"
+#include "GUI/UI/UIGame.h"
+#include "Utility/Math/TrigLut.h"
+
+namespace {
+constexpr int initialHealth = 10000;
+constexpr int spraySpan = TrigTableLookup::uIntegerPi / 3;
+constexpr MonsterId rat = static_cast<MonsterId>(40); // Native Bestial Animalist: Rat Form A, height/radius60.
+constexpr MonsterId tallControl = static_cast<MonsterId>(128); // Native Fire Lizard, height160.
+constexpr MonsterId casterModel = static_cast<MonsterId>(12); // Native Regnan Brigadier; supplied spell choices below.
+
+Vec3f ahead(float distance) {
+    return pParty->pos + Vec3f(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0) * distance;
+}
+
+void prepare(EngineController &game, const std::vector<size_t> &occupied) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    // A known native outdoor arrival supplies the real floor. Suppress authored encounters only during map setup.
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90);
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(false);
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    ASSERT_GE(pParty->pCharacters.rosterSize(), 50u);
+    // Declared survivable native-compatible bodies, not a recruitment or natural progression claim. Remove all
+    // mitigation, regeneration and preexisting spells so a single real AI effect has an independently bounded delta.
+    for (Character &body : pParty->pCharacters.roster()) {
+        body.classType = CLASS_MM8_KNIGHT;
+        body.mm8ClassForm.reset();
+        body.inventory.clear();
+        body.conditions.resetAll();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        for (Attribute stat : allStatAttributes()) {
+            body._stats[stat] = 13;
+            body._statBonuses[stat] = 0;
+        }
+        body.sResFireBase = body.sResFireBonus = 0;
+        body.sResAirBase = body.sResAirBonus = 0;
+        body.sResWaterBase = body.sResWaterBonus = 0;
+        body.sResEarthBase = body.sResEarthBonus = 0;
+        body.sResSpiritBase = body.sResSpiritBonus = 0;
+        body.sResMindBase = body.sResMindBonus = 0;
+        body.sResBodyBase = body.sResBodyBonus = 0;
+        body.sResLightBase = body.sResLightBonus = 0;
+        body.sResDarkBase = body.sResDarkBonus = 0;
+        body.sResPhysicalBase = body.sResPhysicalBonus = 0;
+        body.sResMagicBase = body.sResMagicBonus = 0;
+        body.uBirthYear = 1160;
+        body.sAgeModifier = 0;
+        body.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+        body.health = initialHealth;
+        body.mana = 17;
+        body.timeToRecovery = 0_ticks;
+    }
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    pParty->pCharacters.setActiveRosterIds(occupied); // Explicit noncontiguous occupancy prerequisite.
+    pParty->setActiveCharacterIndex(0);
+    for (size_t slot = 0; slot < occupied.size(); ++slot)
+        GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    game.tick(2);
+    for (const Character &body : pParty->pCharacters.roster())
+        ASSERT_EQ(body.health, initialHealth);
+}
+
+std::vector<int> healths() {
+    std::vector<int> result;
+    for (const Character &body : pParty->pCharacters.roster())
+        result.push_back(body.health);
+    return result;
+}
+
+void assertInactiveUnchanged(const std::vector<int> &before) {
+    for (size_t roster = 0; roster < before.size(); ++roster) {
+        SCOPED_TRACE(roster);
+        const Character &body = pParty->pCharacters.rosterAt(roster);
+        if (!pParty->pCharacters.activeIndexForRoster(roster))
+            EXPECT_EQ(body.health, before[roster]);
+        EXPECT_EQ(body.mana, 17);
+        EXPECT_TRUE(body.conditions.hasNone({CONDITION_DEAD, CONDITION_ERADICATED, CONDITION_UNCONSCIOUS}));
+    }
+}
+
+int spawnCaster(EngineController &game, SpellId spell, CombinedSkillValue skill, float distance) {
+    const int id = game.spawnMonster(ahead(distance), casterModel, SPAWN_STATIONARY)->id;
+    Actor &actor = pActors[id];
+    // Explicit spell-selection fixture on a genuine native model. Spell1 is a deliberately disjoint high-damage
+    // decoy (Inferno63=138); it must never be selected or used to calculate the supplied spell2's incoming damage.
+    actor.monsterInfo.spell1Id = SPELL_FIRE_INFERNO;
+    actor.monsterInfo.spell1SkillMastery = CombinedSkillValue(63, MASTERY_GRANDMASTER);
+    actor.monsterInfo.spell1UseChance = 0;
+    actor.monsterInfo.spell2Id = spell;
+    actor.monsterInfo.spell2SkillMastery = skill;
+    actor.monsterInfo.spell2UseChance = 100;
+    actor.monsterInfo.attack1DamageDiceRolls = 0;
+    actor.monsterInfo.attack1DamageDiceSides = 0;
+    actor.monsterInfo.attack1DamageBonus = 0;
+    actor.monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+    actor.monsterInfo.attack2Chance = 0;
+    actor.monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+    actor.aiState = Standing; // Discard the setup tick's possible native windup before the supplied fixture begins.
+    actor.currentActionTime = 0_ticks;
+    actor.currentActionLength = 0_ticks;
+    return id;
+}
+
+std::vector<SpriteObject> projectiles(int actor, SpellId spell) {
+    std::vector<SpriteObject> result;
+    for (const SpriteObject &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.spell_caster_pid == Pid(OBJECT_Actor, actor) && sprite.uSpellID == spell &&
+            sprite.spriteId == SpellSpriteMapping[spell])
+            result.push_back(sprite);
+    return result;
+}
+
+void stopFurtherAttacks(int actor) {
+    // Quiesce only AFTER observing the first genuine AI launch/effect. Its already-launched projectiles retain the
+    // original source and spell rows for collision damage. No direct spell, AI attack or damage call substitutes input.
+    pActors[actor].aiState = Disabled;
+}
+
+void dragonAttack(EngineController &game, TestController &test, CharacterTapeRecorder &charTapes,
+                  ActorTapeRecorder &actorTapes, CommonTapeRecorder &tapes, bool fix, MonsterId model, int configuredHeight) {
+    engine->config->gameplay.PartyHeight.setValue(configuredHeight);
+    engine->config->gameplay.FixHalfHeightSpellAim.setValue(fix);
+    prepare(game, {7, 28, 49});
+    Character &dragon = pParty->pCharacters[2];
+    dragon.classType = CLASS_MM8_DRAGON; // Native class/learned ability fixture, not a creation/promotion claim.
+    dragon.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
+    ASSERT_FALSE(dragon.mm8ClassForm);
+    engine->config->debug.NoDamage.setValue(true); // Isolate this party-to-monster attack from retaliation.
+    const int target = game.spawnMonster(ahead(1200), model, SPAWN_DUMMY)->id;
+    ASSERT_EQ(pActors[target].height, model == rat ? 60 : 160);
+    ASSERT_EQ(pActors[target].radius, model == rat ? 60 : 120);
+    const int initialTargetHp = pActors[target].hp;
+    const int height = pParty->height;
+    ASSERT_EQ(height, configuredHeight);
+    game.goToGame();
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 2) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3); // Ordinary third-portrait selection, native retained49 source.
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 2);
+    game.pointMouseAtActor(target); // Must pick the real native billboard, not inject a target PID.
+    const auto before = healths();
+    auto hp = actorTapes.hp(target);
+    auto mana = charTapes.mp(2);
+    auto recovery = charTapes.isRecovering(2);
+    const Pid source = mm8::worldCharacterSource(pParty->pCharacters, 2);
+    auto bolts = tapes.custom([source] {
+        AccessibleVector<Pid> result;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID && sprite.uSpellID == SPELL_DRAGON_RANGED_ATTACK)
+                result.push_back(sprite.spell_caster_pid);
+        return result;
+    });
+    test.startTaping();
+    game.tick(); // Record the pre-input state.
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(100); // Actual launch and full flight. Configured-height native-off flight clears the small cylinder.
+    EXPECT_CONTAINS(bolts.flatten(), source);
+    EXPECT_EQ(mana, tape(17));
+    EXPECT_CONTAINS(recovery, true);
+    EXPECT_EQ(pParty->height, height); // Temporary aim-height correction must not publish altered party geometry.
+    if (fix || configuredHeight == 192 || model == tallControl) {
+        EXPECT_GE(initialTargetHp - hp.back(), 11);
+        EXPECT_LE(initialTargetHp - hp.back(), 20);
+    } else {
+        EXPECT_EQ(hp, tape(initialTargetHp));
+    }
+    for (size_t roster = 0; roster < before.size(); ++roster)
+        EXPECT_EQ(pParty->pCharacters.rosterAt(roster).health, before[roster]);
+    assertInactiveUnchanged(before);
+}
+} // namespace
+
+GAME_TEST(MM8MonsterImpacts, DragonAttackCorrectionHitsNativeSmallRatWithoutChangingTallTarget) {
+    // GOG4269D1 obtains direction from height/3, but native Dragon137 launches at height/2 (426D8D).
+    // GF1.1 hook426145 includes137. Shared collision cylinders extend through height+radius, so both default-height
+    // shots may hit the native rat. The supported PartyHeight960 setting gives a discriminating real miss/hit without
+    // shrinking its native bounds or rewriting collision. Default192 remains a separate positive regression control.
+    for (auto [model, height] : {std::pair(rat, 192), std::pair(tallControl, 192), std::pair(rat, 960)}) {
+        for (bool fix : {false, true}) {
+            SCOPED_TRACE(fmt::format("monster={} height={} fix={}", std::to_underlying(model), height, fix));
+            test.prepareForNextTest();
+            dragonAttack(game, test, charTapes, actorTapes, tapes, fix, model, height);
+        }
+    }
+}
+
+GAME_TEST(MM8MonsterImpacts, SpellTwoSpraysRetainFanAbilityAndIncomingDamage) {
+    // Existing-correct behavior under GF-S4, not a new native bug comparator. Original Poison Spray uses1/3/5/7,
+    // Shrapmetal3/5/7/9. Declare spell choices because MM8 has no authored monster Shrapmetal row.
+    for (SpellId spell : {SPELL_WATER_POISON_SPRAY, SPELL_DARK_SHARPMETAL}) {
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_GRANDMASTER}) {
+            SCOPED_TRACE(fmt::format("spell={} mastery={}", std::to_underlying(spell), std::to_underlying(mastery)));
+            test.prepareForNextTest();
+            prepare(game, {49}); // Native retained49 in occupied slot0; all other bodies are inactive controls.
+            const auto before = healths();
+            const int caster = spawnCaster(game, spell, CombinedSkillValue(1, mastery), 1400);
+            auto states = actorTapes.aiState(caster);
+            test.startTaping();
+            game.tick(); // Record the first real AI windup before inspecting flight.
+            std::vector<SpriteObject> fan;
+            for (int frame = 0; frame < 600 && fan.empty(); ++frame) {
+                game.tick();
+                fan = projectiles(caster, spell);
+            }
+            ASSERT_TRUE(states.contains(AttackingRanged4));
+            EXPECT_MISSES(states, AttackingRanged3);
+            const int pieces = spell == SPELL_WATER_POISON_SPRAY ? (mastery == MASTERY_NOVICE ? 1 : 7) :
+                (mastery == MASTERY_NOVICE ? 3 : 9);
+            ASSERT_EQ(fan.size(), pieces);
+            std::set<int> facings;
+            for (const SpriteObject &sprite : fan) {
+                EXPECT_EQ(sprite.spellCasterAbility, ABILITY_SPELL2);
+                EXPECT_EQ(sprite.spell_caster_pid, Pid(OBJECT_Actor, caster));
+                EXPECT_EQ(sprite.spell_level, 1);
+                facings.insert(sprite.uFacing);
+            }
+            EXPECT_EQ(facings.size(), pieces);
+            if (pieces > 1) {
+                EXPECT_GE(*facings.rbegin() - *facings.begin(), spraySpan - 8);
+                EXPECT_LE(*facings.rbegin() - *facings.begin(), spraySpan);
+            }
+            ASSERT_EQ(pParty->pCharacters[0].health, initialHealth); // Observe flight before contact.
+            stopFurtherAttacks(caster);
+            game.tick(120); // Real sprite/party collision resolves every surviving bolt; no damage call injection.
+            const int lost = initialHealth - pParty->pCharacters[0].health;
+            const int minimum = spell == SPELL_WATER_POISON_SPRAY ? 3 : 7;
+            const int maximum = spell == SPELL_WATER_POISON_SPRAY ? 4 : 12;
+            EXPECT_GE(lost, minimum);
+            EXPECT_LE(lost, maximum * pieces); // Wrong spell1 Inferno63=138 is outside either fan's complete bound.
+            EXPECT_LT(lost, 138);
+            assertInactiveUnchanged(before);
+        }
+    }
+}
+
+GAME_TEST(MM8MonsterImpacts, AreaSpellsHitEachOccupiedSlotOnceAcrossTwoAndFiveRetainedBodies) {
+    // Existing-correct GF-E5 acceptance. GOG405EE0 passes retained IDs; GF1.1 40546F passes loop slots instead.
+    // Never reinsert the unsafe original indexing as a native-off path for noncontiguous retained bodies.
+    for (const auto &order : {std::vector<size_t>{49, 7}, std::vector<size_t>{28, 49, 7, 3, 11}}) {
+        for (SpellId spell : {SPELL_SPIRIT_SPIRIT_LASH, SPELL_FIRE_INFERNO, SPELL_LIGHT_PRISMATIC_LIGHT}) {
+            SCOPED_TRACE(fmt::format("count={} spell={}", order.size(), std::to_underlying(spell)));
+            test.prepareForNextTest();
+            prepare(game, order);
+            const auto before = healths();
+            const int caster = spawnCaster(game, spell, CombinedSkillValue(7, MASTERY_MASTER), 300);
+            auto states = actorTapes.aiState(caster);
+            auto hp = charTapes.hps();
+            test.startTaping();
+            game.tick(); // Initialize tapes during the genuine windup, before the area effect.
+            for (int frame = 0; frame < 600 && hp.back() == hp.front(); ++frame)
+                game.tick(); // Actual spell2 AI windup finishes and invokes the area consumer once.
+            ASSERT_TRUE(states.contains(AttackingRanged4));
+            EXPECT_MISSES(states, AttackingRanged3);
+            ASSERT_NE(hp.front(), hp.back());
+            stopFurtherAttacks(caster);
+            for (size_t slot = 0; slot < order.size(); ++slot) {
+                SCOPED_TRACE(slot);
+                EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), order[slot]);
+                const int lost = initialHealth - pParty->pCharacters[slot].health;
+                if (spell == SPELL_FIRE_INFERNO) {
+                    EXPECT_EQ(lost, 26); // Native12+2*rank; exact delta rejects repeated first-member hits.
+                } else if (spell == SPELL_LIGHT_PRISMATIC_LIGHT) {
+                    EXPECT_EQ(lost, 32); // Native25+rank.
+                } else {
+                    EXPECT_GE(lost, 24); // Native10+rank*d(2..8).
+                    EXPECT_LE(lost, 66);
+                }
+            }
+            const auto after = healths();
+            game.tick(20);
+            EXPECT_EQ(healths(), after); // No delayed duplicate area application.
+            assertInactiveUnchanged(before);
+        }
+    }
+}
+
+GAME_TEST(MM8MonsterImpacts, MonsterSpiritLashRetainsNativeCloseRangeAdmission) {
+    prepare(game, {49, 7});
+    const auto before = healths();
+    const int caster = spawnCaster(game, SPELL_SPIRIT_SPIRIT_LASH, CombinedSkillValue(7, MASTERY_MASTER), 1400);
+    auto states = actorTapes.aiState(caster);
+    test.startTaping();
+    game.tick(300);
+    EXPECT_MISSES(states, AttackingRanged4);
+    EXPECT_EQ(healths(), before);
+    assertInactiveUnchanged(before);
+}

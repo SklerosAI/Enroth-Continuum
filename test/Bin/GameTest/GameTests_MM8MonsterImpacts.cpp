@@ -55,7 +55,8 @@ void prepare(EngineController &game, const std::vector<size_t> &occupied) {
             body._statBonuses[stat] = 0;
         }
         // Luck participates in every incoming-damage resistance roll, including Physical. Declare a nonpositive
-        // bonus independently of the cleared resistance words so these projectile/ownership cases are unmitigated.
+        // bonus independently of the cleared resistance words. Native Knights retain +5 Spirit resistance, so
+        // Luck1's -6 offsets that class bonus and keeps these projectile/ownership cases unmitigated.
         body._stats[ATTRIBUTE_LUCK] = 1;
         body.sResFireBase = body.sResFireBonus = 0;
         body.sResAirBase = body.sResAirBonus = 0;
@@ -86,8 +87,10 @@ void prepare(EngineController &game, const std::vector<size_t> &occupied) {
         ASSERT_EQ(body.GetActualLuck(), 1);
         ASSERT_EQ(body.GetParameterBonus(body.GetActualLuck()), -6);
         for (Attribute resistance : {ATTRIBUTE_RESIST_FIRE, ATTRIBUTE_RESIST_AIR, ATTRIBUTE_RESIST_WATER,
-                                     ATTRIBUTE_RESIST_EARTH, ATTRIBUTE_RESIST_SPIRIT, ATTRIBUTE_RESIST_MIND, ATTRIBUTE_RESIST_BODY})
-            ASSERT_EQ(body.GetActualResistance(resistance), 0);
+                                     ATTRIBUTE_RESIST_EARTH, ATTRIBUTE_RESIST_SPIRIT, ATTRIBUTE_RESIST_MIND, ATTRIBUTE_RESIST_BODY}) {
+            ASSERT_EQ(body.GetActualResistance(resistance), resistance == ATTRIBUTE_RESIST_SPIRIT ? 5 : 0);
+            ASSERT_LE(body.GetParameterBonus(body.GetActualLuck()) + body.GetActualResistance(resistance), 0);
+        }
     }
 }
 
@@ -298,7 +301,8 @@ GAME_TEST(MM8MonsterImpacts, AreaSpellsHitEachOccupiedSlotOnceAcrossTwoAndFiveRe
                 EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), order[slot]);
                 const Character &body = pParty->pCharacters[slot];
                 EXPECT_EQ(body.GetParameterBonus(body.GetActualLuck()), -6);
-                EXPECT_EQ(body.GetActualResistance(ATTRIBUTE_RESIST_SPIRIT), 0);
+                EXPECT_EQ(body.GetActualResistance(ATTRIBUTE_RESIST_SPIRIT), 5);
+                EXPECT_LE(body.GetParameterBonus(body.GetActualLuck()) + body.GetActualResistance(ATTRIBUTE_RESIST_SPIRIT), 0);
                 const int lost = initialHealth - body.health;
                 if (spell == SPELL_FIRE_INFERNO) {
                     EXPECT_EQ(lost, 26); // Native12+2*rank; exact delta rejects repeated first-member hits.

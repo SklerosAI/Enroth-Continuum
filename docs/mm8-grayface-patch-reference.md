@@ -114,6 +114,8 @@ Ours says where our engine stands today and what MM8 needs:
 - **n/a**: the original's renderers and platform layer, DirectDraw, Direct3D 7, software rendering, Smack, MSS, the
   registry, its error log or its own file loaders, which our engine replaces.
 - **unchecked**: nobody has read our path yet.
+- **bounded accepted**: the named MM8 source contract passes its affected controls. This does not certify the full
+  native catalogue, natural acquisition, campaign or installed delivery.
 
 ## Shared by MM6 to MM8
 
@@ -122,7 +124,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | unchecked | MM6 path fixed by design, MM6 W11 |
 | S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
 | S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
-| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | shared | `Actor.cpp` spray ability and fan retained through incoming collision; authored `MM8MonsterImpacts` acceptance pending |
+| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | shared | `Actor.cpp` incoming spray/fan. `MM8MonsterImpacts` acceptance pending. |
 | S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
 | S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 personal and party stronger-shorter controls pass. |
@@ -145,7 +147,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | shared | MM6/MM8 `fix_map_timers`. MM8 native words and fresh-file continuation. |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
-| S27 | Dragons and some spells couldn't target rats | engine | gated | MM8 `fix_half_height_spell_aim` includes Dragon 137; authored native-rat/tall-target actual-input comparisons await runtime validation |
+| S27 | Dragons and some spells couldn't target rats | engine | gated | MM8 `fix_half_height_spell_aim` includes Dragon137. Native-rat/tall-target input awaits validation. |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
 | S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | Real-time/settled-turn cancel, commit and fresh files pass. |
 | S30 | Event commands couldn't operate on some skills | script | gated, partial | Six typed selectors and fresh files pass. Encoded endpoints remain open. |
@@ -208,7 +210,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | mm8 | roster and save layout |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | |
-| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | shared | occupied-slot area loop; authored noncontiguous two/five-party and inactive-owner impact acceptance pending |
+| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | shared | Occupied-slot impacts await acceptance. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | roster |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
@@ -232,19 +234,19 @@ Ours says where our engine stands today and what MM8 needs:
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Smacker animation glitches and crashes in houses | crash | n/a | |
-| O2 | Events ran incorrectly with every member inactive | engine | gated | MM6 only, `EvtInterpreter.cpp:1062` |
+| O2 | Events ran incorrectly with every member inactive | engine | bounded accepted | MM8 entry picks one implicit recipient. Native-off redraws per command. |
 | O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
 | O4 | Save and load slot not preserved | interface | unchecked | |
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
 | O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
-| O8 | Protection from Magic didn't stop Poison | engine | gated | Corrected default retained. MM8 `fix_mm8_protection_from_magic_poison` supplies native charge-before-poison comparator |
+| O8 | Protection from Magic didn't stop Poison | engine | bounded accepted | Paid charges, original poison attacks and native-off equipment order pass. |
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
 | O12 | Haste failed with dead and weak members at once | engine | unchecked | |
 | O13 | Buggy autosave and quicksave name localization | interface | n/a | |
-| O14 | Temporary resistance bonuses didn't work | engine | unchecked | |
+| O14 | Temporary resistance bonuses didn't work | engine | bounded accepted | Unsigned stored bonuses reach native stats and actual Fire damage. |
 | O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
 | O16 | Mok's delay before videos replaced | interface | n/a | |
 | O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | bounded accepted | Native and corrected MM8 artifact damage bounds pass typed and actual-hit controls. |
@@ -282,22 +284,61 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
-| H2 | `CheckItemsCount` compared the wrong value | script | open | Typed anchors already avoid invalid matrix cells. Default-on broken-equipment correction is authored. Actual input awaits central validation. |
+| H2 | `CheckItemsCount` compared the wrong value | script | open | Typed anchors avoid invalid matrix cells. Broken-equipment correction is authored. Actual input awaits validation. |
 | H3 | Artifact skill bonuses stacked | engine | unchecked | |
 | H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
 | H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
 | H6 | Clubs swung without a sound | interface | bounded accepted | Actual club sound requests and native-off/other-hand controls pass. |
 | H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
-| H8 | `OnMapLeave` didn't run on party death | script | unchecked | |
+| H8 | `OnMapLeave` didn't run on party death | script | bounded accepted | Cross-map defeat retains callback changes with pre-week visit time. |
 | H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
-| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | See H10 note below. |
+| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | bounded accepted | Existing aliases reach attack-two AI, flight and impact. |
 | H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
 | H12 | Monsters attacked corpses | engine | unchecked | |
 | H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
 | H14 | A crash in the Adventurers' Inn | crash | mm8 | |
 
-**H10 note:** Both aliases exist in `Monsters.cpp` behind `FixMonsterMissiles`. Actual parsed-row AI acceptance awaits
-central validation.
+### Accepted MM8 correction boundaries
+
+O2's default-on `gameplay.fix_inactive_party_events` picks one occupied member who can act at uninterrupted event
+entry, before the first command. Recovery alone does not remove a candidate. With no candidate, it falls back to
+the first occupied body. The selection is reused for Compare and both rewards without selecting a HUD member.
+Native-off mode retains a separate random recipient for each command. Declared noncontiguous roster, incapacity
+and pressure-face fixtures establish these policies, including the fifth occupied position and untouched inactive
+owners. They do not establish a naturally authored campaign reward. See
+[the interpreter](../src/Engine/Evt/EvtInterpreter.cpp) and
+[actual event input](../test/Bin/GameTest/GameTests_MM8GrayFaceOwners.cpp).
+
+O8's default-on `gameplay.fix_mm8_protection_from_magic_poison` stops poison after consuming a Protection from
+Magic charge. Native-off mode still consumes the charge, then checks equipped protection before allowing poison.
+Actual paid spellbook casts, original enemy special attacks, all poison severities, charge exhaustion, worn/broken/
+backpack gear and unprotected onset have bounded source acceptance. Acquisition, legal skill and durable target
+setup are declared fixtures. See [condition input](../test/Bin/GameTest/GameTests_MM8ConditionEquipment.cpp) and
+[the native condition consumer](../src/Engine/Conditions.cpp).
+
+O14's default-on `gameplay.fix_mm8_temporary_resistance` adds the unsigned stored bonus once to the seven native
+combat resistance getters. Racial immunity returns first. Event-written words, stats display, actual Fire damage
+and native-off comparison have bounded acceptance. Unused Light/Dark/Magic words retain their raw owners without
+new damage consumers. See [resistance input](../test/Bin/GameTest/GameTests_MM8GrayFaceOwners.cpp),
+[the getters](../src/Engine/Objects/Character.cpp) and
+[fresh-file words and real-rest cleanup](../test/Bin/GameTest/GameTests_MM8EventOwnerProfile.cpp).
+
+H8's default-on `gameplay.fix_mm8_defeat_leave_event` runs the source map's leave callback after revival and
+placement on cross-map defeat. Its changes are parked with the original pre-week visit timestamp. Same-map defeat
+does not leave, and a nested valid transition owns its destination. The declared callback fixtures establish that
+boundary and ordinary-file continuation, without proving every authored death route. See
+[party death](../src/Engine/MM8/MM8PartyDeath.cpp),
+[actual defeat controls](../test/Bin/GameTest/GameTests_MM8GrayFaceOwners.cpp) and
+[fresh-file continuation](../test/Bin/GameTest/GameTests_MM8DefeatLeaveProfile.cpp).
+
+H10's alias implementation already exists in [Monsters.cpp](../src/Engine/Objects/Monsters.cpp) behind the default-on
+`gameplay.fix_monster_missiles`. `FireAr` selects the flaming-arrow projectile and `Rock` the Earth projectile.
+Native-off mode leaves those aliases unrecognized. Canonical `ARROWF` and `EARTH` still work in either mode, and the
+visual projectile does not replace the row's damage school. The accepted
+[parsed-row control](../test/Bin/GameTest/GameTests_MM8MissileAliases.cpp) extends evidence through actual attack-two
+windup, moving sprites and contact. Attack selection, stationary placement and durable targets are declared
+fixtures. This is acceptance of the existing parser aliases, not a new missile implementation or a claim about
+naturally encountered combat and the full projectile catalogue.
 
 ## Data and script fixes
 
@@ -338,8 +379,30 @@ replaces three, plus water, lava and oil animation frames. The optional "Improve
 versions of those 31 palettes and replaces 13 more, and redraws the 125 frames of sprite group `m552` in
 `01 roc.sprites.lod`.
 
+D5 has bounded source acceptance behind default-on `gameplay.fix_mm8_juggernaut_radius`. Exact original-file hash
+and structural checks change only the three audited radii from 175 to 166. Modified data remains as supplied. An
+original Druid Circle portal admits the corrected radius and blocks the native one under declared actor placement
+and hostility. Fresh ordinary-file restore preserves the serialized actor radius verbatim even under the opposite
+startup option. Ordinary map re-entry runs actor preparation and derives the radius from the currently selected
+description table. These are separate boundaries, with no new save owner. See
+[the correction](../src/Engine/MM8/MM8DataFixes.cpp),
+[doorway input](../test/Bin/GameTest/GameTests_MM8MissileData.cpp) and
+[file continuation](../test/Bin/GameTest/GameTests_MM8MissileDataProfile.cpp).
+
+D13 has bounded source acceptance behind default-on `gameplay.fix_mm8_trash_perception`. It changes only the
+audited skill and failure-message operands in the exact recognized original `global.evt`. It does not substitute
+the official patch's entire global script. The actual heap route checks Perception by default and Repair when
+disabled. The skill determines disease and feedback, while either policy grants one native reward and enters its
+spent repeat state. Repeat rummaging and ordinary-file continuation preserve that once-only result. Other audited
+operands retain data controls without a claim that every authored route is played. See
+[the correction](../src/Engine/MM8/MM8DataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8DataFixes_ut.cpp),
+[heap input](../test/Bin/GameTest/GameTests_MM8MissileData.cpp) and
+[file continuation](../test/Bin/GameTest/GameTests_MM8MissileDataProfile.cpp).
+
 Script fixes D2, D11 and D12 clear their state in `OnMapLeave`, so they rely on map leave running on every exit,
-M24 and H8.
+M24 and H8. H8's bounded callback acceptance does not close D11's full five-map runtime requirements or the separate
+elapsed-month behavior. Their complete campaign scope remains open.
 
 ## Patch features
 
@@ -374,19 +437,9 @@ describes. They aren't repeated here.
 The tables hold 172 bug fixes, the S, M, E, O, K and H rows and D1 to D18, and 17 patch features. D19 and D20 are
 the files of E6 and M31 and aren't counted twice.
 
-| Class | shared | gated | open | mm8 | differs | port | n/a | unchecked | Total |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| engine | 18 | 8 | 8 | 9 | 2 | 0 | 0 | 31 | 76 |
-| interface | 0 | 2 | 1 | 2 | 0 | 0 | 19 | 16 | 40 |
-| data | 4 | 0 | 1 | 1 | 0 | 7 | 2 | 1 | 16 |
-| script | 0 | 0 | 1 | 1 | 0 | 13 | 0 | 2 | 17 |
-| crash | 0 | 0 | 0 | 1 | 0 | 0 | 11 | 11 | 23 |
-| feature | 3 | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 17 |
-| Total | 25 | 15 | 11 | 14 | 2 | 20 | 32 | 70 | 189 |
-
-Every gated, open, mm8, differs and port item is work for MM8. Gated items need a title check widened and a test,
-open and differs items a shared-code change gated to MM8, mm8 items land with the MM8 feature they belong to, and port
-items with an MM8 data-fix table.
+This is the reference catalogue size, not an implementation or acceptance percentage. Current requirement
+checkboxes live in the [MM8 checklist](mm8-full-implementation-todo.md), and accepted progress lives on the
+[MM8 status page](mm8-status.md). A bounded accepted row retains the scope and limits named beside it.
 
 ## Left out
 
@@ -399,6 +452,7 @@ items with an MM8 data-fix table.
 
 - [GameConfig.h](../src/Application/GameConfig.h), the `gameplay.fix_*` flags
 - [MM6DataFixes.h](../src/Engine/MM6/MM6DataFixes.h), the recognized-file data fix pattern
+- [MM8DataFixes.cpp](../src/Engine/MM8/MM8DataFixes.cpp), exact-original Juggernaut and trash-heap corrections
 - [Monsters.cpp](../src/Engine/Objects/Monsters.cpp), `monsters.txt` parsing
 - [Actor.cpp](../src/Engine/Objects/Actor.cpp), monster spells and the paralyze substitution
 - [Item.cpp](../src/Engine/Objects/Item.cpp), enchantment damage

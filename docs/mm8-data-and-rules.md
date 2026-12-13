@@ -1025,9 +1025,11 @@ unchanged. Its actual-arrow fixtures supply legal skill, equipment and personal-
 
 Two independent default-on data options apply only to recognized original MM8 files with exact hash and
 structural guards. `gameplay.fix_mm8_juggernaut_radius` changes the three audited monster-description radii from
-175 to 166. The original indoor doorway fixture uses that actual geometry. Actor preparation already reloads its
-radius from the selected description table, including restored actors. Stored raw radius and current runtime
-radius are separate witnesses when the option changes. This adds no new saved-state owner.
+175 to 166. The original indoor doorway fixture uses that actual geometry. Fresh ordinary-file restore preserves
+the serialized actor radius verbatim, even under the opposite startup option. Ordinary map re-entry runs actor
+preparation and derives the radius from the currently selected description table. Stored radius, fresh restore and
+ordinary re-entry are separate witnesses when the option changes. This adds no new saved-state owner. See
+[the file-boundary controls](../test/Bin/GameTest/GameTests_MM8MissileDataProfile.cpp).
 
 `gameplay.fix_mm8_trash_perception` changes the audited trash-heap skill selectors to Perception and unifies their
 failure message reference. Event 282 still grants its one native random reward and changes to repeat event 284.

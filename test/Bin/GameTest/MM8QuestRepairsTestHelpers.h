@@ -385,7 +385,8 @@ inline void hitGuard(EngineController &game) {
         game.teleportTo(engine->_currentLoadedMapId, stand, 0, -25);
         ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
         game.pointMouseAtActor(id);
-        game.pressAndReleaseButton(BUTTON_LEFT);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(id));
+        game.pressAndReleaseKey(PlatformKey::KEY_A); // A calm native guard's ordinary left click talks instead.
         game.tick();
         ASSERT_NO_FATAL_FAILURE(waitReady(game));
     }

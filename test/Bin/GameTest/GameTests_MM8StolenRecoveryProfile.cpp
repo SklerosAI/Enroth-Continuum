@@ -1,5 +1,6 @@
 #include <array>
 #include <string>
+#include <string_view>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8StolenRecoveryTestHelpers.h"
@@ -32,8 +33,20 @@ void expectTransferred(const std::array<MM8ItemRecord, 2> &stolen) {
     }));
 }
 
+void loadWithRecordedEngine(EngineController &game, std::string_view file, RandomEngineType expected) {
+    const auto packet = stolen_test::staged(file);
+    ASSERT_EQ(packet.rng().type, expected);
+    if (expected == RANDOM_ENGINE_SEQUENTIAL)
+        ASSERT_EQ(packet.rng().sequentialState, 98u);
+    game.goToMainMenu();
+    // Production restore requires the selected engine to match the file. Select only its type here, never its
+    // saved state. Ordinary Load must restore the MT payload or exact sequential 98 endpoint through the real owner.
+    application->component<EngineRandomComponent>()->setType(packet.rng().type);
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, file));
+}
+
 std::array<MM8ItemRecord, 2> fixtureStolenFromFile(EngineController &game) {
-    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(loadWithRecordedEngine(game, "save000.mm8", RANDOM_ENGINE_MERSENNE_TWISTER));
     expectPending();
     return {ore_test::nativeItem(pActors[stolen_test::fixtureThief()].items[0]), ore_test::nativeItem(pActors[stolen_test::fixtureThief()].items[1])};
 }
@@ -53,7 +66,7 @@ GAME_TEST(MM8StolenRecoveryProfile, DISABLED_WriteProfile) {
     ASSERT_FALSE(engine->config->debug.NoActors.value());
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
-    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(loadWithRecordedEngine(game, "save000.mm8", RANDOM_ENGINE_MERSENNE_TWISTER));
     expectPending();
     EXPECT_EQ(ore_test::nativeItem(pActors[stolen_test::fixtureThief()].items[0]), first);
     EXPECT_EQ(ore_test::nativeItem(pActors[stolen_test::fixtureThief()].items[1]), second);
@@ -96,7 +109,7 @@ GAME_TEST(MM8StolenRecoveryProfile, DISABLED_VerifyRetainedProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     const auto stolen = fixtureStolenFromFile(game);
-    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "quicksave0.mm8"));
+    ASSERT_NO_FATAL_FAILURE(loadWithRecordedEngine(game, "quicksave0.mm8", RANDOM_ENGINE_SEQUENTIAL));
     expectTransferred(stolen);
     EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState().type, RANDOM_ENGINE_SEQUENTIAL);
     EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState().sequentialState, 98u);

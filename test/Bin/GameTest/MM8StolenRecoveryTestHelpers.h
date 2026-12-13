@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <numbers>
+#include <string>
 #include <vector>
 
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -107,11 +110,34 @@ inline void stealTwo(EngineController &game, int id) {
     EXPECT_EQ(std::ranges::distance(pParty->pCharacters[0].inventory.entries()), 2);
 }
 
+inline std::string pickingState(int id) {
+    const auto &actor = pActors.at(id);
+    const auto pick = engine->PickMouseForTargeting();
+    return fmt::format("actor={} state={} hp={} pos={},{},{} radius={} height={} party={},{},{} eye={} yaw={} pitch={} picked={}/{} depth={}",
+        id, std::to_underlying(actor.aiState), actor.hp, actor.pos.x, actor.pos.y, actor.pos.z, actor.radius, actor.height,
+        pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->eyeLevel, pParty->_viewYaw, pParty->_viewPitch,
+        std::to_underlying(pick.pid.type()), pick.pid.id(), pick.depth);
+}
+
 inline void kill(EngineController &game, int id) {
     // Declared combat prerequisite only, after genuine theft. Actual unarmed attack input earns the corpse.
     pParty->pCharacters[0]._stats[ATTRIBUTE_MIGHT] = 255;
     pParty->pCharacters[0]._stats[ATTRIBUTE_ACCURACY] = 255;
-    game.pointMouseAtActor(id);
+    // The saved body is only 150 units away. Its native center is below the restored level camera, so aim downward
+    // before asking the ordinary picker for an opaque native billboard pixel. Actor pose and bounds stay unchanged.
+    game.goToGame();
+    const Vec3f center = pActors[id].pos + Vec3f(0, 0, pActors[id].height / 2);
+    const Vec2f delta = center.xy() - pParty->pos.xy();
+    const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - pParty->pos.z - pParty->eyeLevel, delta.length()) *
+        180 / std::numbers::pi), -40, 40);
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, yaw, pitch);
+    try {
+        game.pointMouseAtActor(id);
+    } catch (const Exception &error) {
+        throw Exception("Live theft fixture attack pick failed: {} ({})", error.what(), pickingState(id));
+    }
+    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(id));
     for (int frame = 0; frame < 2400 && pActors[id].aiState != Dead; ++frame) {
         if (pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery)
             game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -145,7 +171,11 @@ inline int owned(const MM8ItemRecord &wanted) {
 }
 
 inline void take(EngineController &game, int id) {
-    ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
+    try {
+        ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
+    } catch (const Exception &error) {
+        throw Exception("Earned theft corpse recovery pick failed: {} ({})", error.what(), pickingState(id));
+    }
     const bool paused = gameTimer->isPaused();
     MM_AT_SCOPE_EXIT(gameTimer->setPaused(paused));
     gameTimer->setPaused(true); // Existing ordinary corpse-input isolation, not a fabricated output/benefit.

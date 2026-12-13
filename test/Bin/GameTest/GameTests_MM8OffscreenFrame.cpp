@@ -172,7 +172,8 @@ GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
         EXPECT_FALSE(button->label.empty());
     const auto mods = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "GameMenu_SessionMods", &GUIButton::id);
     ASSERT_NE(mods, pGUIWindow_CurrentMenu->vButtons.end());
-    const Recti modsRect(213, 438, 213, 25);
+    // CreateButton converts the legacy inclusive dimensions to the same half-open rectangle that is drawn.
+    const Recti modsRect(213, 438, 214, 26);
     EXPECT_EQ((*mods)->rect, modsRect);
     EXPECT_EQ((*mods)->label, "Session mods");
     EXPECT_CONTAINS(texts.back(), "Session mods");

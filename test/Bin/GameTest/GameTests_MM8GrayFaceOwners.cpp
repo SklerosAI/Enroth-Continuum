@@ -120,8 +120,9 @@ GAME_TEST(MM8GrayFaceEvents, AllRecoveringChooseOnceButNativeOffDrawsForEachComm
     const bool oldActors = engine->config->debug.NoActors.value();
     auto *random = application->component<EngineRandomComponent>();
     const auto oldRandom = random->captureGameplayState();
+    const bool oldTracing = random->isTracing();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix); engine->config->debug.NoActors.setValue(oldActors);
-        random->setType(oldRandom.type); random->restoreGameplayState(oldRandom));
+        random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); random->setTracing(oldTracing));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
     for (bool fixed : {false, true}) {
@@ -130,13 +131,16 @@ GAME_TEST(MM8GrayFaceEvents, AllRecoveringChooseOnceButNativeOffDrawsForEachComm
         ASSERT_NO_FATAL_FAILURE(owner::prepareRecipientFixture(game, false));
         random->setType(RANDOM_ENGINE_SEQUENTIAL);
         random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 0});
+        random->setTracing(!fixed); // Temporary diagnostic: native-off command and award draws retain stack traces.
         ASSERT_NO_FATAL_FAILURE(owner::recipientInput(game));
+        SCOPED_TRACE(random->captureGameplayState().sequentialState);
         if (fixed) {
             owner::expectRecipient(*pParty, 1); // One-based sequential draw1 among occupied five.
         } else {
             // Independent sequential oracle: Compare->slot1, Might->slot2, Intellect->slot3. The owner split is the
             // original behavior, deliberately retained by vanilla-off. There is no selected-member mutation.
             for (int slot = 0; slot < 5; ++slot) {
+                SCOPED_TRACE(slot);
                 EXPECT_EQ(pParty->pCharacters[slot]._stats[ATTRIBUTE_MIGHT], slot == 2 ? 21 : 20);
                 EXPECT_EQ(pParty->pCharacters[slot]._stats[ATTRIBUTE_INTELLIGENCE], slot == 3 ? 22 : 20);
             }

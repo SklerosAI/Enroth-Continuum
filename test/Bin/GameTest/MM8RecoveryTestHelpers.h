@@ -72,6 +72,10 @@ inline void equip(EngineController &game, ItemId id) {
 }
 
 inline void waitReady(EngineController &game) {
+    game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_FALSE(gameTimer->isPaused());
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
     for (int frame = 0; frame < 1200 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
         game.tick();
     ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);

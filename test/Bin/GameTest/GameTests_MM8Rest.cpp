@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <functional>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
@@ -511,6 +512,11 @@ GAME_TEST(MM8Rest, RapidRestThenEscapeDropsOldInputOnlyAfterAnAcceptedEncounter)
         engine->config->debug.NoDamage.setValue(true);
         ASSERT_FALSE(engine->config->debug.NoActors.value());
         for (Character &member : pParty->pCharacters) {
+            // Declared absence of periodic recovery isolates encounter interruption from native five-minute ticks.
+            member.inventory.clear();
+            member.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+            member.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Reset();
+            ASSERT_FALSE(member.getActualSkillValue(SKILL_REGENERATION));
             member.health = 1;
             member.mana = 0;
             seedLongBuffs(member, pParty->playing_time + Duration::fromDays(20));
@@ -521,31 +527,32 @@ GAME_TEST(MM8Rest, RapidRestThenEscapeDropsOldInputOnlyAfterAnAcceptedEncounter)
         const size_t actors = pActors.size();
         auto sounds = tapes.sounds();
         test.startTaping();
-        // Both physical keys enter the same current input frame after the first R has opened the window.
+        // All physical keys enter one frame after the first R opens the window. R/Escape alone cannot distinguish
+        // the policies: Escape itself clears the queue. Stale H executes a real extra hour only in native-off mode.
         game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.pressAndReleaseKey(PlatformKey::KEY_H);
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick(2);
-        EXPECT_EQ(current_screen_type, fixed ? SCREEN_GAME : SCREEN_MENU);
+        EXPECT_EQ(current_screen_type, SCREEN_GAME);
         EXPECT_EQ(currentRestType, REST_NONE);
         EXPECT_EQ(pParty->GetFood(), food);
-        EXPECT_GE(pParty->playing_time - before, Duration::fromMinutes(60));
-        EXPECT_LT(pParty->playing_time - before, Duration::fromMinutes(66));
+        const auto encounterAndQueuedWait = Duration::fromMinutes(fixed ? 60 : 120);
+        EXPECT_GE(pParty->playing_time - before, encounterAndQueuedWait);
+        EXPECT_LT(pParty->playing_time - before, encounterAndQueuedWait + Duration::fromMinutes(6));
         EXPECT_GT(pActors.size(), actors);
         EXPECT_EQ(std::ranges::count(sounds.flatten(), mm8::kRestEncounterSound), 1);
         EXPECT_EQ(std::ranges::count_if(pParty->pCharacters, [](const Character &member) {
             return member.conditions.has(CONDITION_SLEEP);
-        }), 4);
+        }), fixed ? 4 : 0); // Finishing native-off's stale Wait also clears Sleep through ordinary Escape.
         for (const Character &member : pParty->pCharacters) {
             EXPECT_EQ(member.health, 1);
             EXPECT_EQ(member.mana, 0);
             expectNativeBuffs(member, true);
         }
         test.stopTaping();
-        if (fixed) {
-            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // A later ordinary input remains usable.
-            game.tick();
-            EXPECT_EQ(current_screen_type, SCREEN_MENU);
-        }
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // A later ordinary input remains usable in both settings.
+        game.tick();
+        EXPECT_EQ(current_screen_type, SCREEN_MENU);
     }
 }
 
@@ -564,11 +571,14 @@ GAME_TEST(MM8Rest, RefusedRapidRestKeepsItsQueuedEscapeAndDoesNotClaimAnEncounte
         map.encounterChance = 100;
         // Two independent non-acceptance predicates: native spawning has no eligible actor, or food refuses first.
         if (!eligible)
-            pActors.clear();
+            for (Actor &actor : pActors)
+                actor.aiState = Removed; // Complete original records remain. Removed bodies fail native CanAct.
+        std::vector<MonsterId> originalActors;
+        for (const Actor &actor : pActors)
+            originalActors.push_back(actor.monsterInfo.id);
         pParty->SetFood(eligible ? foodRequiredToRest - 1 : foodRequiredToRest);
         const auto food = pParty->GetFood();
         const auto before = pParty->playing_time;
-        const auto actors = pActors.size();
         auto sounds = tapes.sounds();
         test.startTaping();
         game.pressAndReleaseKey(PlatformKey::KEY_R);
@@ -576,7 +586,13 @@ GAME_TEST(MM8Rest, RefusedRapidRestKeepsItsQueuedEscapeAndDoesNotClaimAnEncounte
         game.tick(2);
         EXPECT_EQ(current_screen_type, SCREEN_GAME); // Its pending Escape was not dropped by the enabled cleanup.
         EXPECT_EQ(currentRestType, REST_NONE);
-        EXPECT_EQ(pActors.size(), actors);
+        // Long ordinary rest may run authored map timers. Preserve the original bank rather than clearing it or
+        // treating unrelated timer actors as an accepted encounter. Food refusal advances no such world time.
+        ASSERT_GE(pActors.size(), originalActors.size());
+        for (size_t index = 0; index < originalActors.size(); ++index)
+            EXPECT_EQ(pActors[index].monsterInfo.id, originalActors[index]);
+        if (eligible)
+            EXPECT_EQ(pActors.size(), originalActors.size());
         EXPECT_MISSES(sounds.flatten(), mm8::kRestEncounterSound);
         if (eligible) {
             EXPECT_EQ(pParty->GetFood(), food);

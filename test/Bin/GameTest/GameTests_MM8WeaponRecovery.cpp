@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -10,6 +11,7 @@
 #include "Engine/mm7_data.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/Math/TrigLut.h"
 
 namespace recovery = mm8_recovery_test;
 
@@ -22,7 +24,11 @@ GAME_TEST(MM8WeaponRecovery, ActualArtifactBowShotsUseEffectiveRankByDefaultAndS
         random->setType(oldRandom.type); random->restoreGameplayState(oldRandom));
     ASSERT_NO_FATAL_FAILURE(recovery::create(game));
     // Declared neutral combat placement, legal skills/equipment and durable paralyzed target. No acquisition claim.
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
     game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    // NoDamage still allows incoming hit recovery. Quiesce loaded original actors before adding the sole target.
+    for (Actor &original : pActors)
+        original.aiState = Removed;
     engine->config->debug.NoDamage.setValue(true);
     Character &hero = pParty->pCharacters[0];
     hero.inventory.clear();
@@ -46,9 +52,12 @@ GAME_TEST(MM8WeaponRecovery, ActualArtifactBowShotsUseEffectiveRankByDefaultAndS
     EXPECT_EQ(hero.getActualSkillValue(SKILL_BOW).level(), 12);
     const int minimum = hero.GetRangedDamageMin();
     const int maximum = hero.GetRangedDamageMax();
-    Actor *actor = game.spawnMonster(pParty->pos + Vec3f(0, 600, 0), static_cast<MonsterId>(4), SPAWN_DUMMY);
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *actor = game.spawnMonster(pParty->pos + facing * 1200, static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
     const int target = actor->id;
     actor->hp = actor->monsterInfo.hp = 10000;
+    actor->monsterInfo.ac = 0; // Declared durable, unarmored target makes the independent hit-roll bound explicit.
+    ASSERT_GT((actor->pos - pParty->pos).length() - actor->radius, 407.2f); // A uses the bow, never nearby melee.
     ASSERT_TRUE(actor->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->playing_time + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
     std::array<Duration, 2> base, applied, peak;
     std::array<int, 2> damage;
@@ -63,17 +72,31 @@ GAME_TEST(MM8WeaponRecovery, ActualArtifactBowShotsUseEffectiveRankByDefaultAndS
         base[branch] = hero.GetAttackRecoveryTime(true);
         applied[branch] = debug_combat_recovery_mul * flt_debugrecmod3 * base[branch];
         auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+        auto arrows = tapes.custom([] {
+            return std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+                return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid.type() == OBJECT_Character;
+            });
+        });
         const int hp = pActors[target].hp;
-        random->setType(RANDOM_ENGINE_SEQUENTIAL);
-        random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 10});
-        test.startTaping();
         game.pointMouseAtActor(target);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
+        // CalculateRangedDamageTo draws once per native bow die, followed by characterHitOrMiss. Its maximum roll
+        // exceeds even the far-range AC0 threshold30. No observed seed or hit/miss bypass supplies the result.
+        const int hitRange = 2 * hero.GetRangedAttack() + 30;
+        const int dice = pItemTable->items[bow].damageDice;
+        ASSERT_GT(pItemTable->items[bow].damageRoll, 0);
+        ASSERT_GT(hitRange - 1, 30);
+        ASSERT_GT(hitRange, dice + 2);
+        random->setType(RANDOM_ENGINE_SEQUENTIAL);
+        random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, static_cast<uint32_t>(hitRange - dice - 2)});
+        test.startTaping();
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(2);
         ASSERT_GT(timer.max(), 0_ticks);
         peak[branch] = timer.max();
         for (int frame = 0; frame < 150 && pActors[target].hp == hp; ++frame)
             game.tick();
+        EXPECT_CONTAINS(arrows, true);
         damage[branch] = hp - pActors[target].hp;
         EXPECT_GT(damage[branch], 0);
         test.stopTaping();

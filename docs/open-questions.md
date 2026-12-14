@@ -14,8 +14,8 @@ confirmed defect. The 2026-12-07 revision is planning only and leaves developmen
 ## MM6: high priority
 
 The source repairs for the 2026-12-06 Arena, horseshoe and two-handed hand-layering reports are included in the
-installed `7863bd8f1` helper replacement. December 10 headless copied-owner save checks pass, with generated
-artwork off. Native save/relaunch evidence remains historical December 6 evidence; the owner will do visual testing later.
+installed `e9cf8928e` helper replacement. December 14 headless copied-owner save and hidden graphics checks pass,
+with the local plain-upscale pack enabled. New visible Atlas launch and audible playback remain owner acceptance.
 See [MM6 campaign status](mm6-campaign-status.md#december-6-owner-repair-installation). MM6 and MM7 horseshoe choices
 are enabled by default, with the original immediate 2-point behavior when disabled.
 [MM8 support](mm8-mods-and-custom-characters.md) remains planned only. Broader ordinary owner acceptance stays open. Development remains paused for owner play.
@@ -59,10 +59,9 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
 
 ## MM6: media and UI
 
-- **Generated artwork awaits owner review.** Every MM6 sprite and texture has a reference-edit render or, for effects, a plain upscale. The frames
-  Claude's review failed were re-rendered once. Owner review, the tier recolour, pack building and Atlas integration
-  remain open. MM7 and MM8 renders used the earlier prompts without the rear-view fix and have had no review. The
-  [artwork state](mm6-campaign-status.md#artwork-state) owns the current step. Raw renders do not imply game use.
+- **Generated reconstruction experiments.** The active MM6 pack uses approved plain upscales and is installed locally.
+  Earlier redraws remain private experiments with their separate review boundary. They are outside the installed pack.
+  The [artwork state](mm6-campaign-status.md#artwork-state) owns the distinction.
 
 - **Interaction latency.** The owner notes a pause when opening chests, doors and dungeons during concurrent
   development work. No independent performance defect is isolated. Recheck normal play without active builds before

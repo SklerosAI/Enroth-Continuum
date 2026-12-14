@@ -882,3 +882,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-12: Plain upscales are approved automatically on all three boards, and Quick review shows only rendered frames.
 - 2026-12-12: The monster right-click portrait and chest trap spell spawns size 4x Upscale sprites correctly, and the
   installed Atlas carries MM6 and MM7 helpers with that fix.
+- 2026-12-14: Installed the verified local MM6 plain-upscale pack, Atlas artwork fallback and self-explaining diagnostics,
+  after headless regression, hidden-render, copied-save and size checks. Original profiles and sibling helpers are preserved.

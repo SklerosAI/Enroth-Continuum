@@ -290,6 +290,23 @@ session. For MM8 record the actual child PID, executable path under the installe
 argument and main-menu result. For MM6 and MM7 confirm the same points against the previous Atlas baseline and
 quit each title normally. Check the actual game process if diagnostics interposes a supervisor. Keep owner data
 comparisons and process evidence in the private release ledger.
+## December 14 offline MM6 artwork and diagnostics replacement
+
+The local replacement uses MM6 and Atlas source `e9cf8928e`. Release tags stay fixed. MM6's approved plain 4x pack
+is enabled from local Application Support, with no link to the development SSD. Atlas recovers from an unavailable
+or invalid optional artwork selection by using original artwork with the same title profile.
+
+Full guarded unit and title checks pass, including every separately enabled conditional case. Hidden native/upscaled
+renders, copied-owner save continuation, launcher checks, recorder tests and changed-line static analysis pass.
+Installed MM6 executable code matches the tested build after accounting for signing metadata. MM7/MM8 helpers and
+notices are preserved byte-for-byte. Original profiles are unchanged and verified MM6 snapshots remain local and on TB.
+The requested current/candidate size comparison precedes superseded-app deletion, and duplicate staging is removed.
+
+New recordings carry an interpretation guide. Expected empty sound slots, silent movies and no-action HUD clicks
+are distinguished from actual failures. The retained earlier MM6 session has an added retrospective guide without
+changes to its journals. See [gameplay diagnostics](gameplay-diagnostics.md#interpreting-a-session).
+This installation has headless and hidden-render evidence. Visible launch, heard sound and extended play are not
+newly claimed. The [MM6 status](mm6-campaign-status.md#december-14-offline-artwork-and-diagnostics-repair) owns that boundary.
 
 ## Packaging follow-ups
 

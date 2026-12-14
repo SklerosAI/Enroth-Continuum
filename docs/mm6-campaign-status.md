@@ -1,14 +1,14 @@
 # MM6 campaign status
 
-Installed campaign and renderer evidence through 2026-12-10, and the state of the reference-edit artwork pass.
+Installed MM6 repair and offline artwork evidence through 2026-12-14, with the campaign acceptance boundary.
 
 ## Summary
 
 The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) owns the proposed next slices.
 The December 7 roadmap update was planning only. The owner separately resumed renderer review, repairs and
-replacement on December 10.
+replacement on December 10, then the offline artwork and diagnostics repair on December 14.
 
-MM6 is installed from test-consolidation source `7863bd8f1`, including the prior owner repairs. The published
+MM6 is installed from source `e9cf8928e`, including the prior owner repairs and grouped tests. The published
 `ECv0.2.0` alpha tag remains at `7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
 with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
 
@@ -26,9 +26,30 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## December 14 offline artwork and diagnostics repair
+
+The approved plain 4x MM6 pack is enabled under the local Atlas support folder's `Mods/MM6/Upscale`.
+Its referenced original files are local too. The development SSD is unnecessary for this configuration.
+Native UI and palettes are preserved, and the save profile remains `Profiles/MM6-Atlas`.
+Atlas falls back to original artwork if an optional pack becomes unavailable or fails verification.
+
+The full guarded default matrix passes, and every declared conditional mod case passes in its enabled selection.
+Changed-line static analysis, launcher checks, recorder tests, original/upscaled hidden outdoor, indoor and missile
+captures, and a copied-owner save/menu-reload check pass. The inspected captures keep the sprite scale consistent
+and have identical HUD and button pixels. The signed installed MM6 code matches the tested build. MM7/MM8 helpers,
+notices and original profile payloads are unchanged. Fresh local and external MM6 safety snapshots are verified.
+
+Expected silent sound slots, optional movie audio and no-action clicks no longer warn. New recordings include a
+self-contained interpretation guide, and the retained December 13 session has a retrospective guide without changes
+to its original journals. See [diagnostics interpretation](gameplay-diagnostics.md#interpreting-a-session).
+
+Superseded installed and staged bundles are removed after the requested size comparison and installation checks.
+This is headless acceptance with hidden GPU captures. Visible Atlas launch, audible playback and a new ordinary
+owner playtest remain separate. No campaign-complete claim follows from these checks.
+
 ## December 10 grouped test replacement
 
-The installed `MM6` helper is source `7863bd8f1`, retaining the improved core renderer with generated artwork off.
+The earlier `MM6` replacement used source `7863bd8f1`, with the improved core renderer and generated artwork off.
 Opus 5.5 consolidates tests while preserving the distinct contracts. MM6 removes 23 repeated New Game setups.
 The final matrix passes 1,321 unit, 675 MM6 and 824 MM7 cases, plus every enabled conditional check.
 Whole-file static analysis, fresh hidden GPU checks and copied-save checks pass. All four static findings are fixed.
@@ -58,22 +79,18 @@ physical-input, native save/quit/relaunch, heard-media or long-campaign acceptan
 The owner separately authorized [MM6 HD rendering work](mm6-hd-rendering.md) on 2026-12-08 and later released the
 shared renderer integration. The continuing `codex/mm7` source contains the renderer and default-off MM6 artwork
 selector through history-preserving merge `3d73e9d5e`. The original experiment checkouts remain retained.
-Generated artwork is a separate private pack. Artwork work makes no native-archive, profile or save changes. The
-separate December 10 renderer installation is recorded above and preserves the campaign acceptance boundary.
+Artwork remains a separate private pack and makes no native-archive, profile or save changes.
+The December 14 local plain-upscale installation is recorded above and preserves the campaign acceptance boundary.
 
 ### Artwork state
 
-On 2026-12-11 the owner chose the token-free [reference edit](mm6-local-image-tools.md#reference-conditioned-edit)
-for every MM6 sprite and texture, and then for MM7 and MM8. FLUX.2 Klein 4B redraws each frame conditioned on its
-original, on CPU job arrays on the Notre Dame CRC cluster, and the Mac restores the native mask and colours.
-Every canonical MM6 sprite and texture is finished, with effects as plain upscales. Claude compared every MM6 frame with its original, and the
-failures were re-rendered once with view-aware per-frame prompts. Those re-renders have not been reviewed yet.
+The owner's December 12 decision supersedes the reference-edit production with plain 4x upscales from the original
+palette indices. These need no additional owner art review. The complete MM6 game-use pack is validated and locally
+installed on December 14. The improved renderer stays active with original or upscaled artwork.
 
-The next step is the owner's review on the MM6 board, with its Quick review and Animation theatre modes. Redo notes
-feed the next re-render round. After that review, Claude recolours approved monster frames into their other tiers'
-palettes without rendering. A game-use pack and Atlas integration follow owner approval of each creature's main
-image and complete animation set. [Local image tools](mm6-local-image-tools.md) records the pipeline, paths, boards
-and commands.
+Earlier FLUX reference-edit outputs remain private experiments. Any resumption of generated reconstructions keeps
+its separate owner-review boundary and is outside the installed plain-upscale pack.
+[Local image tools](mm6-local-image-tools.md) records the historical pipeline and boards.
 
 The earlier production, with Claude-authored prompts rendered by the built-in OpenAI image service, is superseded
 and is not resumed. Its private project stays unchanged on the SSD at
@@ -82,7 +99,7 @@ reference-edit pass still reads that project's inventory and copies its review b
 and procedural-code drawings were rejected as cartoon-like. The nine-sample local GPU comparison is complete and
 should not be relaunched.
 
-No installation, app replacement or save migration is part of the artwork work.
+The December 14 owner-authorized installation adds the optional local pack without a save migration.
 
 ## December 6 owner repair installation
 

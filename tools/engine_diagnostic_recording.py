@@ -26,6 +26,29 @@ READ_BYTES = 16 * 1024
 QUEUE_RECORDS = 128
 
 
+def interpretation_guide(build):
+    return {
+        'schema': 'enroth-diagnostic-interpretation-v1',
+        'build': build,
+        'read_first': ['process.json', 'status.json', 'engine-diagnostics/status.json'],
+        'source_reference': 'docs/gameplay-diagnostics.md',
+        'limits': 'A complete recording means no reported recording gaps, not bug-free gameplay or valid saves. '
+                  'Only the last two completed minute blocks and the current block are retained. No pixels or audible output.',
+        'expected_cases': [
+            {'case': 'empty-native-sound-slot', 'interpretation': 'An empty native sound-table filename means no sample. '
+             'MM6 sound IDs 1403, 1443 and 1453 are verified empty villager idle slots. '
+             'Older builds warn "failed to load sound <id> ()". A nonempty missing filename is a real failure.'},
+            {'case': 'movie-without-audio', 'interpretation': 'A movie may intentionally have no audio track. '
+             'MM6 Bank is verified silent. Older builds warn "ffmpeg: unable to find audio stream". '
+             'Confirm the clip has no audio before dismissing that legacy warning. Codec and required video failures remain actionable.'},
+            {'case': 'hover-only-button-click', 'interpretation': 'UI message type 0 has no click action, for example on HP/MP hover areas. '
+             'Older builds warn "Unhandled message type: 0". Other unhandled message types still require investigation.'}],
+        'actionable': ['Nonempty sound filename missing or failing to decode', 'Required video or codec failure',
+                       'Unhandled UI message other than type 0', 'Save/load refusal, exception, crash or nonzero exit',
+                       'Recording incomplete, reported sequence gap, dropped records or accepted/written sequence mismatch'],
+    }
+
+
 def canonical(path, directory=True):
     if not path.is_absolute() or path != path.resolve(strict=True) or path.is_symlink():
         raise ValueError('Expected canonical ordinary endpoint: ' + str(path))
@@ -81,7 +104,7 @@ class Destination:
             if stream.read(256) != MARKER:
                 raise ValueError('Unknown recording marker')
         self.check()
-        for name in ('process.json', 'status.json', 'supervisor-diagnostics'):
+        for name in ('process.json', 'status.json', 'diagnostic-guide.json', 'supervisor-diagnostics'):
             try:
                 os.stat(name, dir_fd=self.fd, follow_symlinks=False)
             except FileNotFoundError:
@@ -333,6 +356,10 @@ def run(args):
     destination = Destination(session, args.min_free_mib, args.expected_volume_id)
     collector = Collector(destination, time.monotonic_ns())
     collector.start()
+    try:
+        destination.atomic('diagnostic-guide.json', interpretation_guide(args.build))
+    except Exception as error:
+        collector.fail('Cannot publish diagnostic interpretation guide: ' + str(error))
     arguments = args.arguments[1:] if args.arguments[:1] == ['--'] else args.arguments
     environment = dict(os.environ, ENROTH_RECORDING_PATH=str(session))
     # The handler cannot acquire emit_lock: a signal can interrupt that same main-thread lock.
@@ -356,7 +383,8 @@ def run(args):
                     startidentity=dict(pid=child.pid, lstart=None, owned_child=True, launch_monotonic_ns=started),
                     started_monotonic_ns=started,
                     executable=str(helper), executable_sha256=helper_sha, build=args.build,
-                    buildsource=source, profile=str(profile), session=str(session), argv=[str(helper)] + arguments)
+                    buildsource=source, profile=str(profile), session=str(session), argv=[str(helper)] + arguments,
+                    interpretation='diagnostic-guide.json')
     try:
         destination.atomic('process.json', metadata)
     except Exception as error:

@@ -91,8 +91,13 @@ class AVStreamWrapper {
     virtual bool open(AVFormatContext *format_ctx, AVMediaType type_) {
         stream_idx = av_find_best_stream(format_ctx, type_, -1, -1, &dec, 0);
         if (stream_idx < 0) {
+            const int error = stream_idx;
             close();
-            MM_WARNING("ffmpeg: unable to find audio stream");
+            if (type_ == AVMEDIA_TYPE_AUDIO && error == AVERROR_STREAM_NOT_FOUND) {
+                MM_TRACE("ffmpeg: movie has no optional audio stream");
+            } else {
+                MM_WARNING("ffmpeg: unable to open {} stream (error {})", av_get_media_type_string(type_), error);
+            }
             return false;
         }
 

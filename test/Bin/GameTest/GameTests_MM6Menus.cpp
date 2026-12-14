@@ -1,6 +1,8 @@
 #include <cstdlib>
+#include <algorithm>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -16,8 +18,16 @@
 #include "Engine/Party.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM6HudLayout.h"
 
 #include "Library/Image/Png.h"
+#include "Library/Logger/Logger.h"
+#include "Library/Logger/LogSink.h"
+
+#include "Media/Audio/AudioPlayer.h"
+#include "Media/Audio/SoundList.h"
+#include "Media/MediaPlayer.h"
+#include "Media/Movie.h"
 
 #include "Utility/ScopeGuard.h"
 #include "Utility/Streams/FileOutputStream.h"
@@ -53,6 +63,54 @@ static void startNewGameThroughInput(EngineController &game) {
 
 static bool isMainMenuButtonArt(const DrawnQuad &quad) {
     return quad.texture.starts_with("start") || quad.texture.starts_with("mm");
+}
+
+GAME_TEST(MM6Diagnostics, OptionalMediaAndHoverOnlyButtons) {
+    // Owner-session warnings came from empty villager idle slots, silent house movies and clicks on HP/MP bars.
+    // Expected silence must stay quiet, while a named missing sample must still report a real failure.
+    startNewGameThroughInput(game);
+    class WarningSink : public LogSink {
+     public:
+        virtual void write(const LogCategory &, LogLevel level, std::string_view message) override {
+            if (level >= LOG_WARNING)
+                warnings.emplace_back(message);
+        }
+        std::vector<std::string> warnings;
+    } sink;
+    LogSink *previous = detail::logger->sink();
+    detail::logger->setSink(&sink);
+    MM_AT_SCOPE_EXIT(detail::logger->setSink(previous));
+
+    game.runGameRoutine([&] {
+        for (int id : {1403, 1443, 1453}) {
+            SoundInfo *sound = pSoundList->soundInfo(static_cast<SoundId>(id));
+            ASSERT_NE(sound, nullptr);
+            EXPECT_TRUE(sound->name.empty());
+            EXPECT_FALSE(pAudioPlayer->loadSoundDataSource(sound));
+        }
+        auto movie = pMediaPlayer->loadFullScreenMovie("Bank"); // The shipped Smacker clip has no audio tracks.
+        ASSERT_NE(movie, nullptr);
+        EXPECT_GT(movie->GetWidth(), 0u);
+        EXPECT_GT(movie->GetHeight(), 0u);
+        movie->Play();
+        EXPECT_TRUE(movie->IsPlaying());
+        EXPECT_GE(movie->GetFrame().size(), static_cast<size_t>(movie->GetWidth()) * movie->GetHeight() * 4);
+        movie->Stop();
+    });
+    const Recti &vitals = mm6HudVitalsHoverRects[1];
+    game.pressAndReleaseButton(BUTTON_LEFT, vitals.x + 2, vitals.y + 2);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_TRUE(sink.warnings.empty()) << (sink.warnings.empty() ? "" : sink.warnings.front());
+
+    game.runGameRoutine([&] {
+        SoundInfo missing;
+        missing.name = "__missing_regression_sample__";
+        EXPECT_FALSE(pAudioPlayer->loadSoundDataSource(&missing));
+    });
+    EXPECT_TRUE(std::ranges::any_of(sink.warnings, [](const std::string &message) {
+        return message.find("__missing_regression_sample__ can't load sound header") != std::string::npos;
+    }));
 }
 
 GAME_TEST(MM6MainMenu, ButtonArtAndMusic) {

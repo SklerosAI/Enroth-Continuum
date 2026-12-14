@@ -399,14 +399,10 @@ void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
 
 bool AudioPlayer::loadSoundDataSource(SoundInfo* si) {
     if (!si->dataSource) {
-        Blob buffer;
-
-        if (si->name == "") {  // enable this for bonus sound effects
-            //logger->Info("AudioPlayer: trying to load bonus sound {}", eSoundID);
-            //buffer = LoadSound(int(eSoundID));
-        } else {
-            buffer = LoadSound(si->name);
-        }
+        // Native sound tables contain intentionally silent slots, including MM6's villager idle sounds.
+        if (si->name.empty())
+            return false;
+        Blob buffer = LoadSound(si->name);
 
         if (!buffer) {
             MM_WARNING("AudioPlayer: failed to load sound {} ({})", std::to_underlying(si->soundId), si->name);

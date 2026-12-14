@@ -376,6 +376,8 @@ void Game::processQueuedMessages() {
         if (handleMM8InspectionMessage(uMessage, uMessageParam))
             continue;
         switch (uMessage) {
+            case UIMSG_0: // Hover-only HUD controls have no click action.
+                continue;
             case UIMSG_ChangeGameState:
                 uGameState = GAME_FINISHED;
                 continue;

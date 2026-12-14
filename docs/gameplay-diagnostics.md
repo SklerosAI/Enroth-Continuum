@@ -36,6 +36,25 @@ or a deterministic replay. Sound records describe requests rather than proof of 
 save snapshots or copy macOS crash reports. Proprietary text and local paths can appear in private journals, so
 recordings stay outside Git and public documentation.
 
+## Interpreting a session
+
+Start with `diagnostic-guide.json`, then read `process.json` for the exact helper/source identity and both status files
+for recording integrity. New Atlas sessions include the guide before the child starts. It travels with a copied
+session and explains the legacy warning patterns below. Older sessions may lack the guide or use the older wording.
+
+| Observation | Meaning and next check |
+|---|---|
+| MM6 sound IDs `1403`, `1443` or `1453`, with empty filename `()` | Verified empty villager idle slots. Expected silence. Other empty native slots also have no sample. |
+| `ffmpeg: unable to find audio stream` in older builds | Check the movie. MM6 Bank is silent. Optional missing audio is expected. Codec errors and missing required video remain failures. |
+| `Unhandled message type: 0` in older builds | A button with no click action, such as an HP/MP hover area. Other unhandled message IDs require investigation. |
+| Nonempty missing sound filename, decoder failure, save/load refusal or exception | Investigate the named resource or operation. Do not classify it as expected from the patterns above. |
+| Clean exit, complete recording, matching sequences and no gaps | Recording integrity passed. Gameplay, saves, audible playback and visual correctness still need their own checks. |
+
+Current source skips empty sound slots, traces optional missing movie audio and ignores no-action clicks.
+Warnings remain enabled for named missing sound files, real decoder failures and other unhandled UI messages.
+The regression `MM6Diagnostics.OptionalMediaAndHoverOnlyButtons` exercises the expected cases and checks that a
+named missing sample still warns. The rolling window cannot establish what happened earlier in a long session.
+
 ## Bounds and failure handling
 
 The engine writer uses an asynchronous bounded queue and three blocks capped at 32 MiB each. The supervisor keeps

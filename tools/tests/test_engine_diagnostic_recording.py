@@ -85,6 +85,7 @@ class SupervisorTest(unittest.TestCase):
         result = self.run_helper("""import os, pathlib, json
 p=pathlib.Path(os.environ['ENROTH_RECORDING_PATH'])
 assert json.loads((p/'status.json').read_text())['state']=='active'
+assert json.loads((p/'diagnostic-guide.json').read_text())['build']=='mm6'
 os.write(1,b'first\\x00\\xffstdout')
 os.write(2,b'first stderr')
 e=p/'engine-diagnostics';e.mkdir()
@@ -100,6 +101,11 @@ e=p/'engine-diagnostics';e.mkdir()
         self.assertNotEqual(process['realgame_pid'], os.getpid())
         self.assertEqual(process['argv'][-1], 'literal argument')
         self.assertEqual(process['executable_sha256'], recording.digest(self.helper))
+        guide = json.loads((self.session / process['interpretation']).read_text())
+        self.assertEqual(guide['schema'], 'enroth-diagnostic-interpretation-v1')
+        self.assertEqual({case['case'] for case in guide['expected_cases']},
+                         {'empty-native-sound-slot', 'movie-without-audio', 'hover-only-button-click'})
+        self.assertIn('not bug-free gameplay', guide['limits'])
         status = json.loads((self.session / 'status.json').read_text())
         self.assertEqual((status['state'], status['recording_state'], status['gaps']), ('final', 'complete', []))
         for path in self.session.rglob('*'):

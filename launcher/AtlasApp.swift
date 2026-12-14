@@ -917,22 +917,26 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         do {
-            var launchDataPath = dataPath
-            var artworkScale: Int? = nil
+            var artworkWarning = ""
             let title = build.dataTitle
-            if build != .upstream, artworkTitles.contains(title), preferences.bool(forKey: "mods.\(title).generatedArtwork.enabled") {
+            let wantsArtwork = build != .upstream && artworkTitles.contains(title) &&
+                preferences.bool(forKey: "mods.\(title).generatedArtwork.enabled")
+            let artwork = GeneratedArtworkPack.forLaunch(nativeRoot: dataPath, enabled: wantsArtwork) {
                 guard let pack = try generatedArtworkPack(for: title, verifyHashes: true), dataReady(title, at: pack.root) else {
-                    throw GeneratedArtworkPack.InvalidPack("The selected artwork pack is unavailable. Choose another pack or use original artwork.")
+                    throw GeneratedArtworkPack.InvalidPack("The selected artwork pack is unavailable.")
                 }
-                launchDataPath = pack.root
-                artworkScale = pack.manifest.worldTextureScale
+                return pack
+            }
+            if artwork.fellBackToOriginal {
+                preferences.set(false, forKey: "mods.\(title).generatedArtwork.enabled")
+                artworkWarning = " Upscaled artwork is unavailable; using original artwork. Choose a verified pack in Mods to enable it again."
             }
             try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true)
             if build == .mm6 { try seedMM6Profile(profilePath) }
             if build == .mm8 { try writeMM8GameplayConfig(profilePath) }
             let process = Process()
             process.executableURL = engine
-            let gameArguments = build.arguments(dataPath: launchDataPath, profilePath: profilePath, worldTextureScale: artworkScale)
+            let gameArguments = build.arguments(dataPath: artwork.root, profilePath: profilePath, worldTextureScale: artwork.worldTextureScale)
             process.arguments = gameArguments
             let modsEnabled = build == .fork && preferences.bool(forKey: "mods.mm7.enabled")
             if modsEnabled {
@@ -1029,8 +1033,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                     self?.checkRecordingHealth()
                 }
             }
-            sendState(message: shouldRecord ? "Opening \(name) with rolling non-visual diagnostics…"
-                                           : "Opening \(name)…")
+            sendState(message: (shouldRecord ? "Opening \(name) with rolling non-visual diagnostics…"
+                                            : "Opening \(name)…") + artworkWarning)
             window.orderOut(nil)
             activateLaunchedGame(process, attempts: 12)
         } catch {

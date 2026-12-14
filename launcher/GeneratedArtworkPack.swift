@@ -28,6 +28,26 @@ struct GeneratedArtworkPack {
     let root: URL
     let manifest: Manifest
 
+    struct LaunchSelection {
+        let root: URL
+        let worldTextureScale: Int?
+        let fellBackToOriginal: Bool
+    }
+
+    /** Invalid optional artwork must not block the original game or select another save profile. */
+    static func forLaunch(nativeRoot: URL, enabled: Bool,
+                          load: () throws -> GeneratedArtworkPack?) -> LaunchSelection {
+        if enabled {
+            do {
+                if let pack = try load() {
+                    return LaunchSelection(root: pack.root, worldTextureScale: pack.manifest.worldTextureScale,
+                                           fellBackToOriginal: false)
+                }
+            } catch {}
+        }
+        return LaunchSelection(root: nativeRoot, worldTextureScale: nil, fellBackToOriginal: enabled)
+    }
+
     var summary: String {
         let kind = manifest.status == "complete" ? "Upscaled artwork" : "Preview"
         return "\(kind) · \(manifest.generatedAssetCount) replaced assets"

@@ -9,13 +9,15 @@ permanent core behavior for MM6, MM7 and MM8, with the original commits retained
 renderer topic enables compact sprites, eligible world-texture compression, mipmaps and anisotropic filtering by
 default. Its [graphics settings](../src/Application/GameConfig.h) remain independently configurable.
 
-Upscaled artwork is a separate optional Atlas mod for MM6 and MM7. Each artwork switch defaults to off. Enabling it selects a separate verified private data root and a session-only world-texture scale, retaining
+Upscaled artwork is a separate optional Atlas mod for MM6 and MM7. Each artwork switch defaults to off.
+Enabling it selects a separate verified private data root and a session-only world-texture scale, retaining
 the same MM6 save profile. Original UI, portraits and source archives remain unchanged. Disabling it selects original
 artwork with the improved renderer. MM8 has no artwork pack yet. The monster portrait and chest trap spell spawns
 divide sprite sizes by the world-texture scale, so a 4x pack keeps their original on-screen size and height.
 See [mods and Atlas](mods-and-atlas.md) for pack validation and launch behavior.
 
-The production sprite style remains the first faithful detail reconstruction rather than the ornate redesign.
+The owner's December 12 decision selects plain 4x upscaling from original palette indices for the game-use pack.
+Earlier generated reconstructions remain private experiments. The active pack preserves the native UI and rank palettes.
 Environmental artwork retains original colors, brightness, saturation, accent placement and motif layout.
 The owner also permits distinct enemy rank recolors when multiple class levels share one sprite family. Reuse the
 shared animation geometry and keep each rank's palette consistent across all directions and actions. Preserve native
@@ -37,9 +39,9 @@ saves and credentials remain local. Neither exception authorizes public redistri
 For the reference-edit pass the owner also approved Claude's review of original and rendered frames side by side
 on private contact sheets.
 
-The nine-image local GPU comparison of 2026-12-11 is complete. Raw coverage does not grant game-use approval. The
-private review board still requires owner approval of the main image and complete animation set before a creature
-enters a game-use pack. [Local image tools](mm6-local-image-tools.md) owns the method and the
+The nine-image local GPU comparison of 2026-12-11 is complete. The earlier generated-art review gate does not apply
+to the subsequently approved plain-upscale pack. Generated reconstructions retain their separate review boundary.
+[Local image tools](mm6-local-image-tools.md) owns the method and the
 [artwork state](mm6-campaign-status.md#artwork-state) owns progress.
 
 The sections below retain the earlier experiment's authorization and findings in their historical context.

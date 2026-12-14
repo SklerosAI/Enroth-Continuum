@@ -73,7 +73,8 @@ rows each select a verified private pack and switch between it and original artw
 are off by default. UI artwork stays original, and both choices retain the improved renderer. The MM8 control is
 deferred to its own pack. Atlas preserves the selected original data folder and the title's save profile. It passes a separate pack data root
 and a session-only scale when enabled, and does not copy replacement archives over the originals. Missing or changed
-enabled packs refuse launch until the owner chooses a valid pack or switches back to original artwork.
+enabled packs fall back to original artwork and disable that title's artwork switch, with an explanation. The save
+profile stays the same. Choose a verified pack to enable it again. Keep active packs on local storage for offline play.
 See [renderer and generated artwork](../docs/mods-and-atlas.md#renderer-and-generated-artwork) for the private pack contract.
 
 Game data, saves, backups, and mod files stay in the user's home folder.

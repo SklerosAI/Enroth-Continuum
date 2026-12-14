@@ -19,7 +19,8 @@ keeps its frame table in `icons.lod`, MM7 in `events.lod`.
 Atlas keeps the original game-data selection and the existing MM6 save profile. A generated-art launch passes the
 pack's separate data root and a session-only texture scale. The engine restores the saved scale before writing its
 configuration, so switching the artwork off returns to the original data on the next launch. Atlas never writes game
-archives. A missing or changed enabled pack refuses launch with an explanation and can be switched off.
+archives. If an enabled pack is missing or changed, Atlas switches that title to original artwork, explains the
+fallback and launches with the same save profile. Choose a verified pack in Mods to enable upscaled artwork again.
 
 A private pack contains `generated-art.json` and a runnable data tree. It retains the native UI and original map
 files. Replacement bitmap, sprite and icon archives are separate files. Untouched files may reference the original
@@ -28,9 +29,9 @@ count. It records each replacement archive's size and SHA-256 and the matching o
 checks the manifest and file sizes for display, then verifies hashes before launching. A verified preview is labeled
 as a preview and does not claim a complete generated pack.
 
-Each artwork preference is off by default and takes effect only after choosing a verified pack. The owner's own
-preferences select the upscale packs on the SSD, so MM6 and MM7 refuse to launch while the switch is on and the SSD is
-not mounted. See
+Each artwork preference is off by default and takes effect only after choosing a verified pack. Keep an active pack
+and all its referenced original files on local storage for offline play. The owner's MM6 pack lives under the Atlas
+support folder's `Mods/MM6/Upscale`, independently of the development SSD. See
 [Renderer settings](renderer-settings.md) for core renderer behavior and scaled-pack requirements.
 
 ## The Atlas at a glance

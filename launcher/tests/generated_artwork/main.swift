@@ -32,6 +32,22 @@ func rejected(_ body: () throws -> Void) {
 try writeManifest()
 let pack = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true)
 precondition(pack.manifest.worldTextureScale == 4 && pack.summary.hasPrefix("Preview"))
+let originalLaunch = GeneratedArtworkPack.forLaunch(nativeRoot: native, enabled: false) {
+    preconditionFailure("Disabled artwork must not read a pack")
+}
+precondition(originalLaunch.root == native && originalLaunch.worldTextureScale == nil && !originalLaunch.fellBackToOriginal)
+let packLaunch = GeneratedArtworkPack.forLaunch(nativeRoot: native, enabled: true) { pack }
+precondition(packLaunch.root == pack.root && packLaunch.worldTextureScale == 4 && !packLaunch.fellBackToOriginal)
+let missingLaunch = GeneratedArtworkPack.forLaunch(nativeRoot: native, enabled: true) {
+    try GeneratedArtworkPack.load(at: temp.appendingPathComponent("disconnected-drive"), game: "mm6", nativeRoot: native)
+}
+let unselectedLaunch = GeneratedArtworkPack.forLaunch(nativeRoot: native, enabled: true) { nil }
+for launch in [missingLaunch, unselectedLaunch] {
+    precondition(launch.root == native && launch.worldTextureScale == nil && launch.fellBackToOriginal)
+    let arguments = GameBuild.mm6.arguments(dataPath: launch.root, profilePath: profile, worldTextureScale: launch.worldTextureScale)
+    precondition(arguments[arguments.firstIndex(of: "--user-path")! + 1] == profile.path)
+    precondition(!arguments.contains("--world-texture-scale"))
+}
 let off = GameBuild.mm6.arguments(dataPath: native, profilePath: profile)
 let on = GameBuild.mm6.arguments(dataPath: pack.root, profilePath: profile, worldTextureScale: 4)
 precondition(!off.contains("--world-texture-scale"))
@@ -54,6 +70,10 @@ var changed = saved
 changed[0] ^= 1
 try changed.write(to: replacement)
 rejected { _ = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true) }
+let changedLaunch = GeneratedArtworkPack.forLaunch(nativeRoot: native, enabled: true) {
+    try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true)
+}
+precondition(changedLaunch.root == native && changedLaunch.worldTextureScale == nil && changedLaunch.fellBackToOriginal)
 try saved.write(to: replacement)
 let source = native.appendingPathComponent("Data/BITMAPS.LOD")
 var changedSource = originals["bitmaps.lod"]!

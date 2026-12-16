@@ -499,6 +499,21 @@ GAME_TEST(MM6Dungeons, SteepRockBesideTheSecretDoorStillBlocksWalking) {
     EXPECT_LE(pParty->pos.z, before + 5);
 }
 
+GAME_TEST(MM6Dungeons, WallBesideTheSecretDoorStillBlocksWalking) {
+    // Fixture: no actors, below the solid wall immediately beside the secret door, facing that wall.
+    engine->config->debug.NoActors.setValue(true);
+    startNewGameThroughInput(game);
+    game.teleportTo(pMapTable->GetMapInfo("d02.blv"), Vec3f(3100, 7380, -850), 90);
+    game.tick(8);
+    ASSERT_LT(pParty->pos.y, 7462);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(12);
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick();
+    EXPECT_LT(pParty->pos.y, 7462);
+    EXPECT_GT(pParty->pos.z, -1000); // Reaches the raised threshold, but cannot pass the wall beside it.
+}
+
 GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
     // The Abandoned Temple's monsters never noticed the party, and the party could rest next to them. Now the bats of
     // the entrance hall bite and the party can't rest there. In the cage room, far from every monster, it rests and

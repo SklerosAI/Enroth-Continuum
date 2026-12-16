@@ -953,12 +953,15 @@ static Vec3f decorationSlideDirection() {
 void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *faceId, int *wallPlateEvent) {
     collision_state.total_move_distance = 0;
     collision_state.radius_lo = pParty->radius;
-    collision_state.radius_hi = pParty->radius;
+    // MM6.exe 0x4644AE..0x464554: upper radius is half the lower radius, centered at party height minus 32.
+    // The inherited full upper sphere prevents entry through native narrow doorways despite an open door.
+    const bool mm6 = engine->gameTitle() == GameTitle::MM6;
+    collision_state.radius_hi = mm6 ? pParty->radius / 2 : pParty->radius;
     collision_state.check_hi = true;
     collision_state.uSectorID = sectorId;
     for (unsigned i = 0; i < 5; i++) {
         collision_state.position_lo = pParty->pos + Vec3f(0, 0, collision_state.radius_lo);
-        collision_state.position_hi = pParty->pos + Vec3f(0, 0, pParty->height - collision_state.radius_lo);  // TODO(pskelton): check this
+        collision_state.position_hi = pParty->pos + Vec3f(0, 0, pParty->height - (mm6 ? 32 : collision_state.radius_lo));
         collision_state.velocity = pParty->velocity;
 
         Duration dt; // zero means use actual dt

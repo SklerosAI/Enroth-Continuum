@@ -181,13 +181,25 @@ static void enterBookAlcove(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "native-book-alcove-door", std::array<Vec2f, 1>{{{-120, 1792}}}));
 }
 
+static void pointAtBookChest(EngineController &game) {
+    const Vec3f target = pIndoor->faces[1790].boundingBox.center();
+    ASSERT_EQ(pIndoor->faces[1790].eventId, 81);
+    ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, target.xy()));
+    journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
+    const int pitch = std::clamp<int>(std::lround(std::atan2(target.z - pParty->pos.z - pParty->eyeLevel,
+        (target - pParty->pos).xy().length()) * 1024 / std::numbers::pi), -200, 200);
+    for (int look = 0; look < 20 && std::abs(pParty->_viewPitch - pitch) > 32; ++look)
+        journey_test::tap(game, keyboardActionMapping->keyFor(pParty->_viewPitch < pitch ? INPUT_ACTION_LOOK_UP : INPUT_ACTION_LOOK_DOWN));
+    game.pointMouseAtFace(1790); // The visible top owns the same native chest event as the occluded sloping side.
+}
+
 static void acquireBook(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     ASSERT_EQ(count(book), 0);
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-book-route", templeInterior));
     ASSERT_NO_FATAL_FAILURE(enterBookAlcove(game));
-    ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
-    journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
-    journey_test::tap(game, PlatformKey::KEY_SPACE);
+    ASSERT_NO_FATAL_FAILURE(pointAtBookChest(game));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(2);
     if (current_screen_type == SCREEN_GAME && !vChests[0].Trapped()) {
         // Native failed disarm fires the live trap and refuses the first open. Wait for its real effect, then retry.
         const auto traps = [] {
@@ -199,7 +211,9 @@ static void acquireBook(EngineController &game, TestController &test, CommonTape
             game.tick();
         ASSERT_FALSE(traps());
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-        journey_test::tap(game, PlatformKey::KEY_SPACE);
+        ASSERT_NO_FATAL_FAILURE(pointAtBookChest(game));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
     }
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     ASSERT_NE(pGUIWindow_CurrentChest, nullptr);
@@ -469,8 +483,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_InspectRetainedStairs) {
     }
     ASSERT_NO_FATAL_FAILURE(dj::enterBookAlcove(game));
     EXPECT_GE(pParty->pos.z, 160);
-    ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
-    journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
-    game.pointMouseAtFace(1745); // Verify that the native book chest is visible through the alcove opening.
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-book-platform-save"));
+    ASSERT_NO_FATAL_FAILURE(dj::pointAtBookChest(game));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-stair-probe-save"));
 }

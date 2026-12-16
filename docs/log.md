@@ -888,3 +888,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-16: Prepare independent MM8 optional artwork controls with title-owned manifest validation and an actual
   helper-capability gate. Retain generated artwork and verify local MM6/MM7 upscale packs. MM8 pack production
   and compatible-helper delivery remain separate.
+
+- 2026-12-16: Prepare independent optional UI-pack validation and render-scale helper gating in Atlas, retaining
+  legacy sprite/world pack launches. Runtime and hidden-render acceptance remain required before installed delivery.

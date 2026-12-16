@@ -940,7 +940,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             if build == .mm8 { try writeMM8GameplayConfig(profilePath) }
             let process = Process()
             process.executableURL = engine
-            let gameArguments = build.arguments(dataPath: artwork.root, profilePath: profilePath, worldTextureScale: artwork.worldTextureScale, spriteScale: artwork.spriteScale)
+            let gameArguments = build.arguments(dataPath: artwork.root, profilePath: profilePath, worldTextureScale: artwork.worldTextureScale, spriteScale: artwork.spriteScale, renderScale: artwork.renderScale)
             process.arguments = gameArguments
             let modsEnabled = build == .fork && preferences.bool(forKey: "mods.mm7.enabled")
             if modsEnabled {
@@ -1064,6 +1064,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         title != "mm8" || (Bundle.main.object(forInfoDictionaryKey: "ECArtworkScaleSupportedTitles") as? [String] ?? []).contains(title)
     }
 
+    private func requireArtworkHelper(_ pack: GeneratedArtworkPack, title: String) throws {
+        try pack.requireHelper(
+            independentSpriteScale: (Bundle.main.object(forInfoDictionaryKey: "ECIndependentSpriteScaleSupportedTitles") as? [String] ?? []).contains(title),
+            scaledUI: (Bundle.main.object(forInfoDictionaryKey: "ECUIScaleSupportedTitles") as? [String] ?? []).contains(title))
+    }
+
     private func generatedArtworkPack(for title: String, verifyHashes: Bool = false) throws -> GeneratedArtworkPack? {
         guard artworkHelperReady(title) else {
             throw GeneratedArtworkPack.InvalidPack("An updated MM8 helper is required for upscaled artwork.")
@@ -1074,10 +1080,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         }
         let pack = try GeneratedArtworkPack.load(at: URL(fileURLWithPath: path, isDirectory: true), game: title,
                                                 nativeRoot: nativeRoot, verifyHashes: verifyHashes)
-        if pack.spriteScale != pack.manifest.worldTextureScale,
-           !(Bundle.main.object(forInfoDictionaryKey: "ECIndependentSpriteScaleSupportedTitles") as? [String] ?? []).contains(title) {
-            throw GeneratedArtworkPack.InvalidPack("An updated \(title.uppercased()) helper is required for independent sprite scaling.")
-        }
+        try requireArtworkHelper(pack, title: title)
         return pack
     }
 
@@ -1099,6 +1102,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         guard panel.runModal() == .OK, let root = panel.url else { return }
         do {
             let pack = try GeneratedArtworkPack.load(at: root, game: title, nativeRoot: nativeRoot, verifyHashes: true)
+            try requireArtworkHelper(pack, title: title)
             guard dataReady(title, at: pack.root) else {
                 throw GeneratedArtworkPack.InvalidPack("This artwork pack is missing required \(title.uppercased()) files.")
             }

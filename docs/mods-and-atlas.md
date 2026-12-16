@@ -53,6 +53,26 @@ support folder's `Mods/MM6/Upscale` and `Mods/MM7/Upscale`, independently of the
 Copying the MM7 pack locally preserves its verified archive bytes and leaves the current artwork selection unchanged. See
 [Renderer settings](renderer-settings.md) for core renderer behavior and scaled-pack requirements.
 
+## Optional upscaled UI packs
+
+UI packs are separate choices from the existing sprite/world packs. They declare `nativeUIUnchanged: false` and
+an explicit `uiScale` of 2, 4 or 8. Native-UI packs retain their existing contract, with absent or 1 UI scale.
+Contradictory UI flags, unsupported scales and mismatched archive sets refuse selection.
+
+MM6 UI packs replace bitmaps, sprites and icons. MM7 adds icons to its bitmap, sprite and event replacements.
+MM8 adds icons to its sprite and English-table replacements, retaining the selected native world bitmaps.
+Every changed archive keeps its own size, output hash and matching original hash. Existing packs stay selectable.
+
+A UI pack needs a verified helper with session `--render-scale` support in addition to its world/sprite capabilities.
+Assembly records this separately as `ECUIScaleSupportedTitles`. Selection and launch both check helper support.
+UI packs default to a session render scale of 2. An explicit pack `renderScale` must be 1 through 4. Stored icon
+`uiScale` is independent of framebuffer scale. Legacy packs omit the new launch flag and preserve saved choices.
+
+These source controls do not accept Claude's renderer implementation for delivery. Logical layout and hit testing,
+real framebuffer allocation/readback, native/upscaled comparisons, config restoration and copied-profile continuation
+remain required before enabling UI packs in an installed candidate. The known framebuffer size/allocation review
+item belongs to the renderer lane. No UI pack, app, profile or preference is replaced by these source changes.
+
 ## The Atlas at a glance
 
 Atlas also records a [planned trilogy agent interface](trilogy-agent-interface.md) after MM8 delivery. This covers

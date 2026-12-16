@@ -19,6 +19,8 @@ struct GeneratedArtworkPack {
         let nativeUIUnchanged: Bool
         let archives: [Archive]
         var spriteScale: Int? = nil // Legacy combined packs infer the world scale.
+        var uiScale: Int? = nil // Missing means the legacy native-UI contract.
+        var renderScale: Int? = nil // UI packs default to a conservative session-only 2x framebuffer.
     }
 
     struct InvalidPack: LocalizedError {
@@ -33,6 +35,7 @@ struct GeneratedArtworkPack {
         let root: URL
         let worldTextureScale: Int?
         let spriteScale: Int?
+        let renderScale: Int?
         let fellBackToOriginal: Bool
     }
 
@@ -42,19 +45,31 @@ struct GeneratedArtworkPack {
         if enabled {
             do {
                 if let pack = try load() {
-                    return LaunchSelection(root: pack.root, worldTextureScale: pack.manifest.worldTextureScale, spriteScale: pack.spriteScale,
+                    return LaunchSelection(root: pack.root, worldTextureScale: pack.manifest.worldTextureScale, spriteScale: pack.spriteScale, renderScale: pack.renderScale,
                                            fellBackToOriginal: false)
                 }
             } catch {}
         }
-        return LaunchSelection(root: nativeRoot, worldTextureScale: nil, spriteScale: nil, fellBackToOriginal: enabled)
+        return LaunchSelection(root: nativeRoot, worldTextureScale: nil, spriteScale: nil, renderScale: nil, fellBackToOriginal: enabled)
     }
 
     var spriteScale: Int { manifest.spriteScale ?? manifest.worldTextureScale }
 
+    var hasUpscaledUI: Bool { !manifest.nativeUIUnchanged }
+    var renderScale: Int? { hasUpscaledUI ? (manifest.renderScale ?? 2) : nil }
+
+    func requireHelper(independentSpriteScale: Bool, scaledUI: Bool) throws {
+        if spriteScale != manifest.worldTextureScale && !independentSpriteScale {
+            throw InvalidPack("An updated \(manifest.game.uppercased()) helper is required for independent sprite scaling.")
+        }
+        if hasUpscaledUI && !scaledUI {
+            throw InvalidPack("An updated \(manifest.game.uppercased()) helper is required for upscaled interface artwork.")
+        }
+    }
+
     var summary: String {
         let kind = manifest.status == "complete" ? "Upscaled artwork" : "Preview"
-        return "\(kind) · \(manifest.generatedAssetCount) replaced assets"
+        return "\(kind)\(hasUpscaledUI ? " + UI" : "") · \(manifest.generatedAssetCount) replaced assets"
     }
 
     static func load(at root: URL, game: String, nativeRoot: URL, verifyHashes: Bool = false) throws -> GeneratedArtworkPack {
@@ -66,14 +81,18 @@ struct GeneratedArtworkPack {
         let manifest = try JSONDecoder().decode(Manifest.self, from: data)
         let tables = ["mm6": "data/icons.lod", "mm7": "data/events.lod", "mm8": "data/englisht.lod"]
         guard let table = tables[game] else { throw InvalidPack("Unsupported artwork title.") }
-        let paths = game == "mm8" ? Set(["data/sprites.lod", table]) : Set(["data/bitmaps.lod", "data/sprites.lod", table])
+        let scaledUI = !manifest.nativeUIUnchanged
+        let validUI = scaledUI ? ([2, 4, 8].contains(manifest.uiScale ?? 0) && (1...4).contains(manifest.renderScale ?? 2)) :
+            ((manifest.uiScale ?? 1) == 1 && (manifest.renderScale ?? 1) == 1)
+        var paths = game == "mm8" ? Set(["data/sprites.lod", table]) : Set(["data/bitmaps.lod", "data/sprites.lod", table])
+        if scaledUI { paths.insert("data/icons.lod") }
         guard manifest.formatVersion == 1, manifest.game == game,
               ["verified-preview", "complete"].contains(manifest.status),
               [1, 2, 4, 8].contains(manifest.worldTextureScale),
               [1, 2, 4, 8].contains(manifest.spriteScale ?? manifest.worldTextureScale), manifest.generatedAssetCount > 0,
-              manifest.nativeUIUnchanged, manifest.archives.count == paths.count,
+              validUI, manifest.archives.count == paths.count,
               Set(manifest.archives.map { $0.path.lowercased() }) == paths else {
-            throw InvalidPack("Choose a verified \(game.uppercased()) artwork pack with the original UI preserved.")
+            throw InvalidPack("Choose a verified \(game.uppercased()) artwork pack with matching sprite and UI metadata.")
         }
         let originalData = try child(named: "data", in: original)
         if game == "mm8" {

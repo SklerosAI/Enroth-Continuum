@@ -159,3 +159,68 @@ try fm.removeItem(at: selectedBitmaps8)
 try Data("unverified replacement world bitmaps".utf8).write(to: selectedBitmaps8)
 rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "mm8", nativeRoot: native8) }
 print("MM8 two-archive sprite pack preserves its selected native world bitmap owner.")
+
+// UI packs remain distinct, exact title-owned archive sets. Every legacy launch above omits render-scale.
+precondition(pack.renderScale == nil && pack7.renderScale == nil && pack8.renderScale == nil)
+try pack.requireHelper(independentSpriteScale: false, scaledUI: false)
+rejected { try pack8.requireHelper(independentSpriteScale: false, scaledUI: true) }
+for title in ["mm6", "mm7", "mm8"] {
+    let original = temp.appendingPathComponent("ui-original-\(title)")
+    let replacement = temp.appendingPathComponent("ui-pack-\(title)")
+    try fm.createDirectory(at: original.appendingPathComponent("Data"), withIntermediateDirectories: true)
+    try fm.createDirectory(at: replacement.appendingPathComponent("data"), withIntermediateDirectories: true)
+    let names = title == "mm6" ? ["bitmaps.lod", "sprites.lod", "icons.lod"] :
+        title == "mm7" ? ["bitmaps.lod", "sprites.lod", "events.lod", "icons.lod"] :
+        ["sprites.lod", "englisht.lod", "icons.lod"]
+    var records: [GeneratedArtworkPack.Archive] = []
+    for name in names {
+        let nativeBytes = Data("native ui fixture \(title) \(name)".utf8)
+        let packBytes = Data("upscaled ui fixture \(title) \(name)".utf8)
+        try nativeBytes.write(to: original.appendingPathComponent("Data/\(name)"))
+        try packBytes.write(to: replacement.appendingPathComponent("data/\(name)"))
+        records.append(.init(path: "data/\(name)", byteCount: packBytes.count,
+                             sha256: digest(packBytes), sourceSHA256: digest(nativeBytes)))
+    }
+    if title == "mm8" {
+        let nativeWorld = original.appendingPathComponent("Data/bitmaps.lod")
+        try Data("unchanged native world".utf8).write(to: nativeWorld)
+        try fm.createSymbolicLink(at: replacement.appendingPathComponent("data/bitmaps.lod"), withDestinationURL: nativeWorld)
+    }
+    func writeUI(nativeUI: Bool = false, ui: Int? = 4, render: Int? = nil,
+                 archives: [GeneratedArtworkPack.Archive]? = nil) throws {
+        let manifest = GeneratedArtworkPack.Manifest(formatVersion: 1, game: title, status: "complete",
+            worldTextureScale: title == "mm8" ? 1 : 4, generatedAssetCount: 8, nativeUIUnchanged: nativeUI,
+            archives: archives ?? records, spriteScale: title == "mm8" ? 4 : nil, uiScale: ui, renderScale: render)
+        try JSONEncoder().encode(manifest).write(to: replacement.appendingPathComponent("generated-art.json"))
+    }
+    try writeUI()
+    let uiPack = try GeneratedArtworkPack.load(at: replacement, game: title, nativeRoot: original, verifyHashes: true)
+    precondition(uiPack.hasUpscaledUI && uiPack.renderScale == 2 && uiPack.summary.contains("+ UI"))
+    rejected { try uiPack.requireHelper(independentSpriteScale: true, scaledUI: false) }
+    try uiPack.requireHelper(independentSpriteScale: true, scaledUI: true)
+    let launch = GeneratedArtworkPack.forLaunch(nativeRoot: original, enabled: true) { uiPack }
+    let build: GameBuild = title == "mm6" ? .mm6 : title == "mm7" ? .fork : .mm8
+    let args = build.arguments(dataPath: launch.root, profilePath: profile, worldTextureScale: launch.worldTextureScale,
+                               spriteScale: launch.spriteScale, renderScale: launch.renderScale)
+    precondition(Array(args.suffix(2)) == ["--render-scale", "2"])
+    precondition(args[args.firstIndex(of: "--user-path")! + 1] == profile.path)
+    let unsupported = GeneratedArtworkPack.forLaunch(nativeRoot: original, enabled: true) {
+        try uiPack.requireHelper(independentSpriteScale: true, scaledUI: false)
+        return uiPack
+    }
+    precondition(unsupported.root == original && unsupported.renderScale == nil && unsupported.fellBackToOriginal)
+    for (nativeUI, ui, render) in [(false, nil, nil), (false, 1, nil), (false, 3, nil),
+                                   (false, 4, 0), (false, 4, 5), (true, 4, nil), (true, 1, 2)] as [(Bool, Int?, Int?)] {
+        try writeUI(nativeUI: nativeUI, ui: ui, render: render)
+        rejected { _ = try GeneratedArtworkPack.load(at: replacement, game: title, nativeRoot: original) }
+    }
+    try writeUI(archives: Array(records.dropLast()))
+    rejected { _ = try GeneratedArtworkPack.load(at: replacement, game: title, nativeRoot: original) }
+    try writeUI(archives: records + [records.last!])
+    rejected { _ = try GeneratedArtworkPack.load(at: replacement, game: title, nativeRoot: original) }
+    try writeUI(render: 4)
+    let explicitUI = try GeneratedArtworkPack.load(at: replacement, game: title, nativeRoot: original)
+    precondition(explicitUI.renderScale == 4)
+    print("\(title) UI contract, helper refusal, legacy separation and launch/profile checks passed")
+}
+precondition(!GameBuild.upstream.arguments(dataPath: native, profilePath: profile, renderScale: 2).contains("--render-scale"))

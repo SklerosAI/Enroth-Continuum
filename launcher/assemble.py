@@ -77,7 +77,7 @@ def verify_helper(path: Path, title: str) -> None:
 
 def artwork_capabilities(helpers: dict[str, Path]) -> dict[str, list[str]]:
     """Probe the exact title helpers without starting gameplay. Old MM8 must keep original artwork."""
-    supported, independent = [], []
+    supported, independent, scaled_ui = [], [], []
     for title, path in helpers.items():
         if title not in {"MM6", "MM7", "MM8"}:
             continue
@@ -92,7 +92,9 @@ def artwork_capabilities(helpers: dict[str, Path]) -> dict[str, list[str]]:
                 independent.append(title.lower())
             if title != "MM8" or "--sprite-scale" in text:
                 supported.append(title.lower())
-    return {"world": sorted(supported), "sprites": sorted(independent)}
+                if "--render-scale" in text:
+                    scaled_ui.append(title.lower())
+    return {"world": sorted(supported), "sprites": sorted(independent), "ui": sorted(scaled_ui)}
 
 
 def sha256(path: Path) -> str:
@@ -242,6 +244,7 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
         atlas_info = plistlib.loads((ROOT / "launcher/Info.plist").read_bytes())
         atlas_info["ECArtworkScaleSupportedTitles"] = scale_capabilities["world"]
         atlas_info["ECIndependentSpriteScaleSupportedTitles"] = scale_capabilities["sprites"]
+        atlas_info["ECUIScaleSupportedTitles"] = scale_capabilities["ui"]
         (contents / "Info.plist").write_bytes(plistlib.dumps(atlas_info))
         shutil.copy2(ROOT / "launcher/Atlas/index.html", contents / "Resources/Atlas/index.html")
         for title, source in artwork.items():

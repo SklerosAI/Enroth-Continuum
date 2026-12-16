@@ -77,8 +77,13 @@ inline void defendParty(EngineController &game) {
             const float distance = (actor.pos - pParty->pos).length();
             const bool targetingParty = actor.id >= 0 && static_cast<size_t>(actor.id) < ai_near_actors_targets_pid.size() &&
                 ai_near_actors_targets_pid[actor.id].type() == OBJECT_Character;
-            if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && targetingParty && distance < 700)
-                candidates.emplace_back(distance, actor.id);
+            if (!actor.CanAct() || actor.GetActorsRelation(nullptr) == HOSTILITY_FRIENDLY || !targetingParty || distance >= 700)
+                continue;
+            const Vec3f target = actor.pos + Vec3f(0, 0, actor.height / 2);
+            const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
+            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR && Check_LOS_Obscurred_Indoors(target, eye))
+                continue;
+            candidates.emplace_back(distance, actor.id);
         }
         std::ranges::sort(candidates);
         if (candidates.empty())

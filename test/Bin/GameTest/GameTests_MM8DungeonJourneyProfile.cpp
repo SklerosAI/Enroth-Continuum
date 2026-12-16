@@ -1,0 +1,229 @@
+#include <array>
+#include <cstring>
+#include <tuple>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8DungeonJourneyTestHelpers.h"
+#include "Engine/Snapshots/MM8ChestSnapshot.h"
+
+namespace dungeon_journey_test {
+
+static constexpr std::array<Vec2f, 36> coast = {{
+    {2816, 11520}, {2816, 6912}, {768, 6912}, {768, 6400}, {-256, 6400}, {-256, 5888},
+    {-1280, 5888}, {-1280, 5376}, {-2304, 5376}, {-2304, 4864}, {-3840, 4864}, {-3840, 4352},
+    {-4864, 4352}, {-4864, 3840}, {-6400, 3840}, {-6400, 3328}, {-6912, 3328}, {-6912, 2816},
+    {-7424, 2816}, {-7424, 2304}, {-7936, 2304}, {-7936, 1792}, {-8448, 1792}, {-8448, 768},
+    {-9472, 768}, {-9472, 256}, {-10496, 256}, {-10496, -256}, {-11008, -256}, {-11008, -768},
+    {-11520, -768}, {-11520, -6400}, {-12032, -6400}, {-12032, -6912}, {-12544, -6912}, {-12544, -9472},
+}};
+
+static constexpr std::array<Vec2f, 11> secondIsland = {{
+    {-21760, -1280}, {-21760, 5888}, {-21248, 5888}, {-21248, 6400}, {-20736, 6400}, {-20736, 6912},
+    {-20224, 6912}, {-20224, 7936}, {-19200, 7936}, {-19200, 8448}, {-18688, 8448},
+}};
+
+static constexpr std::array<Vec2f, 8> templeApproach = {{
+    {-14080, 14080}, {-14080, 15104}, {-13568, 15104}, {-13568, 16128}, {-12544, 16128},
+    {-12800, 16000}, {-12800, 17400}, {-12800, 18564},
+}};
+
+// Native floor geometry supplies steering coordinates. Movement, stairs, doors, actors and traps remain live.
+static constexpr std::array<Vec2f, 17> templeInterior = {{
+    {-3008, -1536}, {-2800, -1536}, {-2800, -1088}, {-3264, -1088}, {-3264, -1536},
+    {-2800, -1536}, {-2800, -224}, {-4080, -224}, {-4080, -1900}, {-2460, -1900},
+    {-2460, -1344}, {-1664, -1344}, {-1664, -1728}, {-768, -1728}, {64, -768},
+    {64, 1536}, {-120, 1792},
+}};
+
+template<size_t N>
+static void reverseLeg(EngineController &game, std::string_view name, const std::array<Vec2f, N> &points) {
+    auto reverse = points;
+    std::ranges::reverse(reverse);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, name, reverse));
+}
+
+static void acceptQuest(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    ASSERT_EQ(count(book), 0);
+    ASSERT_FALSE(pParty->_questBits[acceptedQuest]);
+    openQuestHouse(game);
+    auto quest = tapes.custom([] { return bool(pParty->_questBits[acceptedQuest]); });
+    auto gold = tapes.custom([] { return pParty->GetGold(); });
+    auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
+    const int64_t initialGold = pParty->GetGold();
+    const auto initialExperience = pParty->pCharacters[0].experience;
+    test.startTaping();
+    journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
+    journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
+    EXPECT_EQ(quest, tape(false, true));
+    EXPECT_EQ(gold, tape(initialGold));
+    EXPECT_EQ(experience, tape(initialExperience));
+    test.stopTaping();
+    ASSERT_EQ(pNPCStats->pNPCData[34].dialogue_2_evt_id, 19);
+    journey_test::closeToGame(game);
+}
+
+static void outbound(EngineController &game) {
+    const std::array<Vec2f, 4> bankToTavern = {{{4352, 13056}, {2816, 13056}, {2816, 11520}, {2628, 11264}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "bank-to-tavern", bankToTavern));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "town-to-first-gate", coast));
+    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 453, {-21528, -1384}));
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(1)]);
+    ASSERT_EQ(count(static_cast<ItemId>(617)), 0);
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-gate-save"));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "second-island", secondIsland));
+    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 466, {-13912, 14096}));
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(2)]);
+    ASSERT_EQ(count(static_cast<ItemId>(618)), 0);
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-save"));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-approach", templeApproach));
+    ASSERT_NO_FATAL_FAILURE(templeDoor(game, true));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-entry-save"));
+}
+
+static void acquireBook(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    ASSERT_EQ(count(book), 0);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-book-route", templeInterior));
+    ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
+    journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
+    journey_test::tap(game, PlatformKey::KEY_SPACE);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    ASSERT_NE(pGUIWindow_CurrentChest, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentChest->chestId(), 0);
+    const auto entries = vChests[0].inventory.entries();
+    const auto found = std::ranges::find_if(entries, [](auto entry) { return entry->itemId == book; });
+    ASSERT_NE(found, entries.end());
+    const auto entry = *found;
+    const auto expected = captureMM8WorldItem(*entry, mm8::liveInventoryContext());
+    auto owners = tapes.custom([] { return count(book); });
+    const Pointi point = chestTable[vChests[0].chestTypeId].inventoryOffset + entry.geometry().topLeft() * 32 + Pointi(16, 16);
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, mm8ChestScreenPoint(point));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, book);
+    const auto held = captureMM8WorldItem(pParty->pPickedItem, mm8::liveInventoryContext());
+    EXPECT_EQ(std::memcmp(held.bytes().data(), expected.bytes().data(), MM8ItemRecord::byteSize), 0);
+    journey_test::tap(game, PlatformKey::KEY_DIGIT_1);
+    EXPECT_EQ(owners, tape(0, 1));
+    test.stopTaping();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(count(book), 1);
+    EXPECT_TRUE(vChests[0].inventory.entries(book).empty());
+    journey_test::closeToGame(game);
+    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "book-acquired-save"));
+}
+
+static void returnToTown(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-temple-island", templeApproach));
+    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 467, {-18952, 8608}));
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-second-island", secondIsland));
+    ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-town", coast));
+    const std::array<Vec2f, 4> toBank = {{{2816, 11520}, {2816, 13056}, {4352, 13056}, {4384, 13788}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-bank", toBank));
+}
+
+static void claim(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    ASSERT_EQ(count(book), 1);
+    ASSERT_TRUE(pParty->_questBits[acquiredQuest]);
+    openQuestHouse(game);
+    auto owners = tapes.custom([] { return count(book); });
+    auto quest = tapes.custom([] { return bool(pParty->_questBits[acceptedQuest]); });
+    auto gold = tapes.custom([] { return pParty->GetGold(); });
+    auto experience = tapes.custom([] {
+        return std::pair(pParty->pCharacters[0].experience, pParty->pCharacters[1].experience);
+    });
+    const int64_t initialGold = pParty->GetGold();
+    const auto a = pParty->pCharacters[0].experience;
+    const auto b = pParty->pCharacters[1].experience;
+    test.startTaping();
+    journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
+    EXPECT_EQ(owners, tape(1, 0));
+    EXPECT_EQ(quest, tape(false)); // Native map leave already cleared the accepted bit when the book was acquired.
+    EXPECT_EQ(gold, tape(initialGold, initialGold + 500));
+    EXPECT_EQ(experience, tape(std::pair(a, b), std::pair(a + 750, b + 750)));
+    test.stopTaping();
+    EXPECT_EQ(pNPCStats->pNPCData[34].dialogue_2_evt_id, 0);
+    journey_test::closeToGame(game);
+}
+
+} // namespace dungeon_journey_test
+
+GAME_TEST(MM8DungeonJourney, MissingBookQuestOfferHasNoPaymentOrExperienceReward) {
+    journey_test::createJourneyHero(game);
+    ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::acceptQuest(game, test, tapes));
+}
+
+GAME_TEST(MM8DungeonJourneyProfile, DISABLED_BeginDungeon) {
+    using namespace dungeon_journey_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto regional = journey_test::saved("quicksave0.mm8");
+    loadClassProfile(game, "quicksave0.mm8");
+    ASSERT_NO_FATAL_FAILURE(expectLoaded(*regional));
+    ASSERT_EQ(pParty->GetBankGold(), 9);
+    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(acceptQuest(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "quest-accepted-save"));
+    ASSERT_NO_FATAL_FAILURE(outbound(game));
+    ASSERT_NO_FATAL_FAILURE(acquireBook(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "temple-return-to-entrance", templeInterior));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, {-3008, -1696}, 45));
+    ASSERT_NO_FATAL_FAILURE(templeDoor(game, false));
+    ASSERT_TRUE(pParty->_questBits[acquiredQuest]);
+    ASSERT_FALSE(pParty->_questBits[acceptedQuest]);
+    ASSERT_EQ(count(book), 1);
+    const auto inside = Blob::copy(ufs->read("saves/save000.mm8"));
+    journey_test::tap(game, PlatformKey::KEY_F5);
+    for (int frame = 0; frame < 24 && !ufs->exists("saves/quicksave0.mm8.bak"); ++frame)
+        game.tick();
+    const auto outside = journey_test::saved("quicksave0.mm8");
+    ASSERT_FALSE(outside->indoors());
+    ASSERT_NO_FATAL_FAILURE(expectLoaded(*outside));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), inside.str());
+}
+
+GAME_TEST(MM8DungeonJourneyProfile, DISABLED_ContinueDungeon) {
+    using namespace dungeon_journey_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto outside = journey_test::saved("quicksave0.mm8");
+    const auto retained = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    loadClassProfile(game, "quicksave0.mm8");
+    ASSERT_NO_FATAL_FAILURE(expectLoaded(*outside));
+    ASSERT_EQ(count(book), 1);
+    ASSERT_NO_FATAL_FAILURE(returnToTown(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "returned-quest-item-save"));
+    ASSERT_NO_FATAL_FAILURE(claim(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "quest-reward-save"));
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), retained.str());
+    const auto completed = journey_test::saved("save000.mm8");
+    EXPECT_TRUE(completed->mapDeltas().contains("d05.dlv"));
+    EXPECT_TRUE(completed->mapDeltas().contains("out01.ddm"));
+}
+
+GAME_TEST(MM8DungeonJourneyProfile, DISABLED_VerifyDungeon) {
+    using namespace dungeon_journey_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto finalBytes = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto quickBytes = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const auto completed = journey_test::saved("save000.mm8");
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(expectLoaded(*completed));
+    ASSERT_EQ(count(book), 0);
+    ASSERT_TRUE(pParty->_questBits[acquiredQuest]);
+    ASSERT_FALSE(pParty->_questBits[acceptedQuest]);
+    openQuestHouse(game);
+    ASSERT_EQ(pNPCStats->pNPCData[34].dialogue_2_evt_id, 0);
+    auto gold = tapes.custom([] { return pParty->GetGold(); });
+    auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
+    const auto initialGold = pParty->GetGold();
+    const auto initialExperience = pParty->pCharacters[0].experience;
+    test.startTaping();
+    journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1);
+    EXPECT_EQ(gold, tape(initialGold));
+    EXPECT_EQ(experience, tape(initialExperience));
+    test.stopTaping();
+    journey_test::closeToGame(game);
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), finalBytes.str());
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
+    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+}

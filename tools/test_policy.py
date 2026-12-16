@@ -617,6 +617,21 @@ def reuse(donors, check, binary_digest, identity, data, root, known=frozenset())
 
 
 def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
+    previous = {}
+
+    def interrupted(signum, frame):
+        raise InterruptedError(f'test coordinator interrupted by {signal.Signals(signum).name}')
+
+    try:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            previous[signum] = signal.signal(signum, interrupted)
+        return run_checks_serial_internal(root, plan, args, before, paths, donor_paths)
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
+def run_checks_serial_internal(root, plan, args, before, paths=(), donor_paths=()):
     root = root.resolve()
     receipt = args.receipt.resolve()
     try:
@@ -629,7 +644,8 @@ def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
         raise ValueError('choose a new receipt path instead of overwriting previous evidence')
     receipt.parent.mkdir(parents=True, exist_ok=True)
     report = {'receipt_format': RECEIPT_FORMAT, 'source_head': git(root, 'rev-parse', 'HEAD').decode().strip(),
-              'source_fingerprint': before, 'runtime_identity': runtime_identity(root), 'plan': plan, 'checks': [], 'passed': False}
+              'source_fingerprint': before, 'runtime_identity': runtime_identity(root), 'plan': plan, 'checks': [],
+              'passed': False, 'status': 'running'}
     try:
         donors = load_donors(donor_paths)
         binaries = {(args.game_binary if c['kind'] == 'game' else args.unit_binary).resolve() for c in plan['checks']}
@@ -647,6 +663,7 @@ def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
                 raise ValueError('source, test binary or data changed during the run. Evidence is not accepted')
 
         fence()
+        atomic_report(receipt, report)
         for i, check in enumerate(plan['checks']):
             binary = (args.game_binary if check['kind'] == 'game' else args.unit_binary).resolve()
             digest = hashes[binary]
@@ -659,6 +676,7 @@ def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
             if reused:
                 fence()
                 entry.update(reused, passed=True)
+                atomic_report(receipt, report)
                 print(f'check {i + 1}: {entry["counts"]["tests"]} passed, reused from {Path(reused["reused_from"]["receipt"]).name}')
                 continue
             xml = receipt.parent / f'{receipt.stem}-{i + 1}.xml'
@@ -683,6 +701,7 @@ def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
             require_named(check, entry['counts']['executed'])
             fence()
             entry['passed'] = True
+            atomic_report(receipt, report)
             print(f'check {i + 1}: {entry["counts"]["tests"]} passed, {len(entry["counts"]["skipped"])} declared skips')
         passed = {name for entry in report['checks'] for name in entry['counts']['executed']}
         changed = set(paths)
@@ -711,7 +730,8 @@ def run_checks_serial(root, plan, args, before, paths=(), donor_paths=()):
         report['error'] = str(error)
         raise
     finally:
-        receipt.write_text(json.dumps(report, indent=2) + '\n')
+        report['status'] = 'passed' if report['passed'] else 'failed'
+        atomic_report(receipt, report)
 
 
 def parallel_resources(root):

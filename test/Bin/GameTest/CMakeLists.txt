@@ -156,6 +156,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8MapNotes.cpp
         GameTests_MM8MapNotesProfile.cpp
         GameTests_MM8JourneyProfile.cpp
+        GameTests_MM8DungeonJourneyProfile.cpp
         GameTests_MM8MapTimersProfile.cpp
         GameTests_MM8RegionalJourneyProfile.cpp
         GameTests_MM8MapTimers.cpp

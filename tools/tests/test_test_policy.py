@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -244,7 +245,8 @@ class EvidenceTests(unittest.TestCase):
             if seen is not None:
                 seen.append(kwargs['env'])
             path = next(arg.split('xml:', 1)[1] for arg in command if arg.startswith('--gtest_output='))
-            Path(path).write_text(queue.pop(0))
+            text = queue.pop(0)
+            Path(path).write_text(text() if callable(text) else text)
             return subprocess.CompletedProcess(command, 0)
         return patch.object(policy.subprocess, 'run', side_effect=run)
 
@@ -509,6 +511,34 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(launches, 0)
         self.assertTrue(receipt['passed'])
         self.assertEqual(receipt['checks'][0]['reused_from']['receipt'], str(donor.resolve()))
+
+    def test_serial_interrupt_preserves_completed_selection_for_safe_resume(self):
+        args = self.args()
+        value = plan()
+        value['checks'] = [game('mm8', 'MM8Menus.Input'), game('mm8', 'MM8Menus.Second')]
+        previous = signal.getsignal(signal.SIGTERM)
+
+        def interrupt():
+            checkpoint = json.loads(args.receipt.read_text())
+            self.assertEqual(checkpoint['status'], 'running')
+            self.assertFalse(checkpoint['passed'])
+            self.assertTrue(checkpoint['checks'][0]['passed'])
+            with self.assertRaisesRegex(ValueError, 'still running'):
+                policy.load_donors([args.receipt])
+            signal.raise_signal(signal.SIGTERM)
+
+        with self.fake([self.xml_text(), interrupt]):
+            with self.assertRaisesRegex(InterruptedError, 'SIGTERM'):
+                policy.run_checks(self.root, value, args, policy.fingerprint(self.root, 'HEAD'))
+        self.assertEqual(signal.getsignal(signal.SIGTERM), previous)
+        interrupted = json.loads(args.receipt.read_text())
+        self.assertEqual(interrupted['status'], 'failed')
+        self.assertFalse(interrupted['checks'][1]['passed'])
+        resumed, launches = self.resume(args.receipt, value, [self.xml_text().replace('name="Input"', 'name="Second"')])
+        self.assertTrue(resumed['passed'])
+        self.assertEqual(launches, 1)
+        self.assertIn('reused_from', resumed['checks'][0])
+        self.assertNotIn('reused_from', resumed['checks'][1])
 
     def test_commits_and_documentation_keep_evidence_but_source_changes_do_not(self):
         donor = self.donor()

@@ -32,12 +32,13 @@ static constexpr std::array<Vec2f, 8> templeApproach = {{
 }};
 
 // Native floor geometry supplies steering coordinates. Movement, stairs, doors, actors and traps remain live.
-static constexpr std::array<Vec2f, 26> templeInterior = {{
+static constexpr std::array<Vec2f, 30> templeInterior = {{
     {-3008, -1536}, {-2800, -1536}, {-2800, -1088}, {-3264, -1088}, {-3264, -1536},
     {-2800, -1536}, {-2800, -224}, {-4080, -224}, {-4080, -1900}, {-2460, -1900},
     {-2460, -1344}, {-1792, -1344}, {-1664, -1344}, {-1536, -1408}, {-1408, -1536},
     {-1280, -1664}, {-1088, -1728}, {-896, -1728}, {-768, -1728}, {-400, -1440}, {64, -768},
-    {-448, 1152}, {-448, 1344}, {64, 1344}, {64, 1536}, {-120, 1792},
+    {-448, 1152}, {-448, 1344}, {-352, 1344}, {-288, 1344}, {-224, 1344}, {-160, 1344},
+    {64, 1344}, {64, 1536}, {-120, 1792},
 }};
 
 template<size_t N>

@@ -155,7 +155,9 @@ inline void defendParty(EngineController &game, bool spendCloseRangeMagic = fals
                     const bool inMeleeReach = meleeDistance <= 407.2f;
                     bool cast = false;
                     const bool preferLearnedSpell = spendCloseRangeMagic && member.GetMeleeDamageMaximal() <= 8;
-                    for (SpellId spell : {SPELL_FIRE_FIRE_BOLT, SPELL_MIND_MIND_BLAST}) {
+                    for (SpellId spell : {SPELL_DARK_TOXIC_CLOUD, SPELL_FIRE_FIRE_BOLT, SPELL_MIND_MIND_BLAST}) {
+                        if (spell == SPELL_DARK_TOXIC_CLOUD && !spendCloseRangeMagic)
+                            continue; // Reserve the stronger learned spell for the authored return encounter.
                         if ((inMeleeReach && !preferLearnedSpell) || !member.knowsSpell(spell))
                             continue;
                         const auto skill = member.getActualSkillValue(skillForSpell(spell));
@@ -294,6 +296,8 @@ inline void camp(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_REST);
     const auto before = pParty->GetPlayingTime();
     const auto food = pParty->GetFood();
+    const int meal = foodRequiredToRest;
+    ASSERT_GE(food, meal);
     game.pressGuiButton("Rest_RestAndHeal");
     game.tick();
     for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
@@ -301,12 +305,22 @@ inline void camp(EngineController &game) {
     ASSERT_EQ(remainingRestTime, 0_ticks);
     journey_test::closeToGame(game);
     ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-    EXPECT_GE(pParty->GetPlayingTime(), before + Duration::fromHours(8));
-    EXPECT_LE(pParty->GetFood(), food);
+    ASSERT_GE(pParty->GetPlayingTime(), before + Duration::fromHours(8)); // An interrupted rest cannot donate recovery.
+    EXPECT_EQ(pParty->GetFood(), food - meal);
     for (const Character &member : pParty->pCharacters) {
-        EXPECT_EQ(member.health, member.GetMaxHealth());
-        EXPECT_EQ(member.mana, member.GetMaxMana());
-        EXPECT_TRUE(member.CanAct());
+        const bool ailing = member.conditions.hasAny({CONDITION_ZOMBIE, CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM,
+            CONDITION_POISON_SEVERE, CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE});
+        if (ailing) {
+            // Native rest retains these ailments and can restore only part of max HP/MP. It does not cure poison.
+            EXPECT_GT(member.health, 0);
+            EXPECT_LE(member.health, member.GetMaxHealth());
+            EXPECT_GE(member.mana, 0);
+            EXPECT_LE(member.mana, member.GetMaxMana());
+        } else {
+            EXPECT_EQ(member.health, member.GetMaxHealth());
+            EXPECT_EQ(member.mana, member.conditions.has(CONDITION_INSANE) ? 0 : member.GetMaxMana());
+        }
+        ASSERT_TRUE(member.CanAct());
     }
 }
 

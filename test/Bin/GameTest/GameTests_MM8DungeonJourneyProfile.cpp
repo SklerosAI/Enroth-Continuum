@@ -67,6 +67,11 @@ static void acceptQuest(EngineController &game, TestController &test, CommonTape
 }
 
 static void outbound(EngineController &game) {
+    const std::array<Vec2f, 4> toMarket = {{{12508, 6240}, {9470, 6240}, {6000, 6240}, {5800, 7600}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-market", toMarket));
+    const std::array<Vec2f, 8> toBank = {{{5800, 8800}, {8400, 9450}, {8000, 10300}, {6400, 10300},
+        {5888, 12032}, {4352, 12544}, {4352, 13056}, {4384, 13788}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "market-to-bank", toBank));
     const std::array<Vec2f, 4> bankToTavern = {{{4352, 13056}, {2816, 13056}, {2816, 11520}, {2628, 11264}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "bank-to-tavern", bankToTavern));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "town-to-first-gate", coast));

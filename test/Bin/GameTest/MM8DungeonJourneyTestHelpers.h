@@ -104,6 +104,20 @@ inline void expectLoaded(const MM8StagedSession &expected) {
 }
 
 inline void openQuestHouse(EngineController &game) {
+    // The market and northern bank streets have existing ordinary-input regional witnesses. A direct diagonal
+    // from either starting point crosses house walls before reaching this eastern residence.
+    if (pParty->pos.x < 10000) {
+        if (pParty->pos.y > 10000) {
+            const std::array<Vec2f, 9> fromBank = {{{4352, 13056}, {4352, 12544}, {5888, 12032},
+                {6400, 10300}, {8000, 10300}, {8400, 9450}, {5800, 8800}, {5800, 7600}, {5800, 6240}}};
+            ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-bank-to-market", fromBank));
+        } else {
+            const std::array<Vec2f, 2> fromStart = {{{5800, 7600}, {5800, 6240}}};
+            ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-start-to-market", fromStart));
+        }
+        const std::array<Vec2f, 2> east = {{{9470, 6240}, {12508, 6240}}};
+        ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-eastern-street", east));
+    }
     ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, questHouse));
     ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, 34));
 }

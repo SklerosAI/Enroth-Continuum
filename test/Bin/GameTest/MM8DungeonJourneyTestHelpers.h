@@ -376,21 +376,8 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
     const Vec2f center = found->boundingBox.center().xy();
     const Vec2f delta = pParty->pos.xy() - center;
     ASSERT_GT(delta.length(), 0);
-    const Vec2f approach = center + delta / delta.length() * 300;
-    bool arrived = false;
-    const MapId map = engine->_currentLoadedMapId;
-    for (int frame = 0; frame < 180 && (pParty->pos.xy() - approach).length() > 55 && !arrived; ++frame) {
-        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-        ASSERT_EQ(engine->_currentLoadedMapId, map);
-        const int error = journey_test::headingError(approach);
-        if (std::abs(error) > 60) {
-            journey_test::tap(game, error > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
-        } else {
-            journey_test::tap(game, PlatformKey::KEY_UP, 3);
-        }
-        arrived = (pParty->pos.xy() - arrival).length() < 180;
-    }
-    ASSERT_TRUE(arrived || (pParty->pos.xy() - approach).length() <= 55);
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, center + delta / delta.length() * 300, 55, arrival));
+    bool arrived = (pParty->pos.xy() - arrival).length() < 180;
     if (!arrived)
         ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, center));
     std::printf("Plate %d center=(%.0f,%.0f) height=(%.0f,%.0f) approach=(%.0f,%.0f,%.0f)\n",

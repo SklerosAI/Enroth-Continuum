@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -138,12 +139,13 @@ inline void facePoint(EngineController &game, Vec2f target) {
     ASSERT_LE(std::abs(headingError(target)), 55);
 }
 
-inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100) {
+inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, std::optional<Vec2f> nativeArrival = std::nullopt) {
+    const auto arrived = [&] { return nativeArrival && (pParty->pos.xy() - *nativeArrival).length() < 180; };
     const MapId source = engine->_currentLoadedMapId;
     const int deaths = pParty->uNumDeaths;
     float bestDistance = (target - pParty->pos.xy()).length();
     int stalled = 0;
-    for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > tolerance; ++step) {
+    for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > tolerance && !arrived(); ++step) {
         ASSERT_NO_FATAL_FAILURE(alive());
         ASSERT_EQ(pParty->uNumDeaths, deaths) << "A route must not silently continue after party defeat";
         if (current_screen_type == SCREEN_NPC_DIALOGUE)
@@ -157,6 +159,8 @@ inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100) 
             continue;
         }
         tap(game, PlatformKey::KEY_UP, 3);
+        if (arrived())
+            break; // A real same-map plate can transport the party before reaching its approach waypoint.
         const float distance = (target - pParty->pos.xy()).length();
         if (distance + 8 < bestDistance) {
             bestDistance = distance;
@@ -170,12 +174,12 @@ inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100) 
             const InputAction side = (stalled / 12) % 2 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
             tap(game, keyboardActionMapping->keyFor(side), 10 + stalled / 4);
         }
-        if (stalled >= 120)
+        if (stalled >= 120 && !arrived())
             throw Exception("Journey walking blocked: map={} party=({},{},{}) target=({},{}) distance={} before=({},{})",
                 std::to_underlying(source), pParty->pos.x, pParty->pos.y, pParty->pos.z,
                 target.x, target.y, distance, before.x, before.y);
     }
-    ASSERT_LE((target - pParty->pos.xy()).length(), tolerance);
+    ASSERT_TRUE(arrived() || (target - pParty->pos.xy()).length() <= tolerance);
 }
 
 inline void enterHouse(EngineController &game, HouseId house) {

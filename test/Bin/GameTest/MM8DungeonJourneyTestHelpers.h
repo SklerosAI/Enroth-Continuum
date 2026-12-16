@@ -12,6 +12,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Tables/ChestTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 #include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UITransition.h"
@@ -38,12 +39,103 @@ inline void requireOrdinaryWorld() {
     ASSERT_NO_FATAL_FAILURE(journey_test::alive());
 }
 
+inline bool healActingCleric(EngineController &game) {
+    if (pParty->pCharacters.size() < 2 || !pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1)
+        return false;
+    const Character &cleric = pParty->pCharacters[1];
+    if (!cleric.CanAct() || cleric.timeToRecovery || cleric.mana < 4)
+        return false;
+    int injured = -1;
+    for (size_t active = 0; active < pParty->pCharacters.size(); ++active)
+        if (pParty->pCharacters[active].health < pParty->pCharacters[active].GetMaxHealth() * 2 / 3 &&
+            (injured < 0 || pParty->pCharacters[active].health < pParty->pCharacters[injured].health))
+            injured = active;
+    if (injured < 0)
+        return false;
+    const int before = pParty->pCharacters[injured].health;
+    game.castSpell(1, SPELL_BODY_FIRST_AID);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    journey_test::tap(game, static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + injured));
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_GT(pParty->pCharacters[injured].health, before);
+    return true;
+}
+
+inline void defendParty(EngineController &game) {
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    bool fought = false;
+    for (int encounter = 0; encounter < 24; ++encounter) {
+        std::vector<std::pair<float, int>> candidates;
+        for (const Actor &actor : pActors) {
+            const float distance = (actor.pos - pParty->pos).length();
+            if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < 1400)
+                candidates.emplace_back(distance, actor.id);
+        }
+        std::ranges::sort(candidates);
+        if (candidates.empty())
+            break;
+        if (!pParty->bTurnBasedModeOn) {
+            journey_test::tap(game, PlatformKey::KEY_RETURN);
+            ASSERT_TRUE(pParty->bTurnBasedModeOn);
+        }
+        int target = -1;
+        for (const auto &[distance, id] : candidates) {
+            try {
+                journey_test::aimAtActor(game, id);
+                target = id;
+                break;
+            } catch (const Exception &) {
+                // The original geometry can occlude a nearby actor. Never move it or replace the target.
+            }
+        }
+        if (target < 0)
+            break;
+        fought = true;
+        std::printf("Native encounter actor=%d hp=%d distance=%.0f\n", target, pActors[target].hp,
+            (pActors[target].pos - pParty->pos).length());
+        std::fflush(stdout);
+        for (int frame = 0; frame < 2000 && pActors[target].CanAct(); ++frame) {
+            ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+            if (pTurnEngine->turn_stage == TE_MOVEMENT) {
+                journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
+            } else if (pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() &&
+                       !pParty->activeCharacter().timeToRecovery) {
+                if (healActingCleric(game))
+                    continue;
+                try {
+                    journey_test::aimAtActor(game, target);
+                    journey_test::tap(game, PlatformKey::KEY_A);
+                } catch (const Exception &) {
+                    journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
+                }
+            } else {
+                game.tick();
+            }
+        }
+        ASSERT_FALSE(pActors[target].CanAct()) << "Native encounter did not settle through bounded attack input";
+    }
+    for (int frame = 0; frame < 600 && pParty->bTurnBasedModeOn; ++frame) {
+        if (pTurnEngine->turn_stage == TE_MOVEMENT ||
+            (!pTurnEngine->pQueue.empty() && pTurnEngine->pQueue.front().uPackedID.type() == OBJECT_Character))
+            journey_test::tap(game, PlatformKey::KEY_RETURN);
+        else
+            game.tick();
+    }
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+    if (fought)
+        journey_test::phase("native-encounters-settled");
+}
+
 inline void walkToWaypoint(EngineController &game, Vec2f target) {
     const MapId map = engine->_currentLoadedMapId;
     float best = (target - pParty->pos.xy()).length();
     int stalled = 0;
     for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > 70; ++step) {
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        if (step % 8 == 0)
+            ASSERT_NO_FATAL_FAILURE(defendParty(game));
         ASSERT_EQ(engine->_currentLoadedMapId, map);
         if (current_screen_type == SCREEN_NPC_DIALOGUE)
             journey_test::closeToGame(game);
@@ -54,7 +146,11 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
             continue;
         }
         const float distance = (target - pParty->pos.xy()).length();
+        SCOPED_TRACE(fmt::format("walking from ({},{},{}) health={} water={}", pParty->pos.x, pParty->pos.y,
+            pParty->pos.z, pParty->pCharacters[0].health,
+            uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && pOutdoor->pTerrain.isWaterByPos(pParty->pos)));
         journey_test::tap(game, PlatformKey::KEY_UP, distance < 200 ? 1 : 3);
+        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         const float remaining = (target - pParty->pos.xy()).length();
         if (remaining + 8 < best) {
             best = remaining;
@@ -67,7 +163,7 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
         if (stalled >= 24)
             throw Exception("Dungeon waypoint blocked: map={} party=({},{},{}) target=({},{}) remaining={} health={}/{}",
                 std::to_underlying(map), pParty->pos.x, pParty->pos.y, pParty->pos.z, target.x, target.y,
-                remaining, pParty->pCharacters[0].health, pParty->pCharacters[1].health);
+                remaining, pParty->pCharacters[0].health, pParty->pCharacters.back().health);
     }
     ASSERT_LE((target - pParty->pos.xy()).length(), 70);
 }

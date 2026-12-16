@@ -1,8 +1,10 @@
 #include <array>
 #include <charconv>
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonJourneyTestHelpers.h"

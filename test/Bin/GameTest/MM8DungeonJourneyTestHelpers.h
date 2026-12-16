@@ -184,9 +184,11 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
         } else {
             ++stalled;
         }
-        if (stalled == 8 || stalled == 16)
-            journey_test::tap(game, keyboardActionMapping->keyFor(stalled == 8 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT), 4);
-        if (stalled >= 24)
+        if (stalled == 8)
+            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
+        if (stalled && stalled % 16 == 0)
+            journey_test::tap(game, keyboardActionMapping->keyFor(stalled % 32 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT), 8);
+        if (stalled >= 64)
             throw Exception("Dungeon waypoint blocked: map={} party=({},{},{}) target=({},{}) remaining={} health={}/{}",
                 std::to_underlying(map), pParty->pos.x, pParty->pos.y, pParty->pos.z, target.x, target.y,
                 remaining, pParty->pCharacters[0].health, pParty->pCharacters.back().health);

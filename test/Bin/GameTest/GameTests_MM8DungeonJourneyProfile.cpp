@@ -15,12 +15,11 @@
 
 namespace dungeon_journey_test {
 
-static constexpr std::array<Vec2f, 29> coast = {{
-    {-1280, 5376}, {-2304, 5376}, {-2304, 4864}, {-3840, 4864}, {-3840, 4352},
-    {-4864, 4352}, {-4864, 3840}, {-6400, 3840}, {-6400, 3328}, {-6912, 3328}, {-6912, 2816},
-    {-7424, 2816}, {-7424, 2304}, {-7936, 2304}, {-7936, 1792}, {-8448, 1792}, {-8448, 768},
-    {-9472, 768}, {-9472, 256}, {-10496, 256}, {-10496, -256}, {-11008, -256}, {-11008, -768},
-    {-11520, -768}, {-11520, -6400}, {-12032, -6400}, {-12032, -6912}, {-12544, -6912}, {-12544, -9472},
+static constexpr std::array<Vec2f, 21> firstIslandRoute = {{
+    {-256, 5376}, {256, 5376}, {256, 4352}, {768, 4352}, {768, 3840}, {256, 3840}, {256, 2816},
+    {-256, 2816}, {-256, 2304}, {-768, 2304}, {-768, 1792}, {-8960, 1792}, {-8960, 768}, {-9472, 768},
+    {-9472, -1280}, {-9984, -1280}, {-9984, -2816}, {-11520, -2816}, {-11520, -4864},
+    {-12544, -4864}, {-12544, -9472},
 }};
 
 static constexpr std::array<Vec2f, 11> secondIsland = {{
@@ -96,11 +95,11 @@ static void recruitAvailableCompanions(EngineController &game) {
 }
 
 static void outbound(EngineController &game) {
-    const std::array<Vec2f, 5> toMarket = {{{12508, 5800}, {12000, 5800}, {10528, 5500}, {10528, 4488}, {10112, 4488}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-market", toMarket));
+    const std::array<Vec2f, 5> toPortal = {{{12508, 5800}, {12000, 5800}, {10528, 5500}, {10528, 4488}, {10112, 4488}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-opening-portal", toPortal));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "town-to-first-gate", coast));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 453, {-21528, -1384}));
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(1)]);
     ASSERT_EQ(count(static_cast<ItemId>(617)), 0);
@@ -167,7 +166,7 @@ static void returnToTown(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 467, {-18952, 8608}));
     ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-second-island", secondIsland));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
-    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-town", coast));
+    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-first-island", firstIslandRoute));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
     const std::array<Vec2f, 5> toQuest = {{{10528, 4488}, {10528, 5500}, {12000, 5800}, {12508, 5800}, {12508, 6240}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-quest-street", toQuest));

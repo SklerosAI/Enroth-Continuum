@@ -22,9 +22,8 @@ static constexpr std::array<Vec2f, 21> firstIslandRoute = {{
     {-12544, -4864}, {-12544, -9472},
 }};
 
-static constexpr std::array<Vec2f, 11> secondIsland = {{
-    {-21760, -1280}, {-21760, 5888}, {-21248, 5888}, {-21248, 6400}, {-20736, 6400}, {-20736, 6912},
-    {-20224, 6912}, {-20224, 7936}, {-19200, 7936}, {-19200, 8448}, {-18688, 8448},
+static constexpr std::array<Vec2f, 5> secondIsland = {{
+    {-21760, -1280}, {-21760, 6912}, {-20736, 6912}, {-20736, 8448}, {-18688, 8448},
 }};
 
 static constexpr std::array<Vec2f, 8> templeApproach = {{

@@ -152,7 +152,7 @@ enum GameBuild: String {
     }
 
     /** Upstream OpenEnroth plays MM7 only and has no `--game` option. */
-    func arguments(dataPath: URL, profilePath: URL, worldTextureScale: Int? = nil) -> [String] {
+    func arguments(dataPath: URL, profilePath: URL, worldTextureScale: Int? = nil, spriteScale: Int? = nil) -> [String] {
         var arguments: [String]
         switch self {
         case .mm6: arguments = ["--game", "mm6", "--data-path", dataPath.path, "--user-path", profilePath.path]
@@ -161,6 +161,10 @@ enum GameBuild: String {
         case .upstream: arguments = ["--data-path", dataPath.path, "--user-path", profilePath.path]
         }
         if self != .upstream, let worldTextureScale { arguments += ["--world-texture-scale", String(worldTextureScale)] }
+        // Legacy helpers already infer the same sprite scale as world scale and need no new option.
+        if self != .upstream, let spriteScale, spriteScale != worldTextureScale {
+            arguments += ["--sprite-scale", String(spriteScale)]
+        }
         return arguments
     }
 

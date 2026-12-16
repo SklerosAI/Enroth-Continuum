@@ -940,7 +940,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             if build == .mm8 { try writeMM8GameplayConfig(profilePath) }
             let process = Process()
             process.executableURL = engine
-            let gameArguments = build.arguments(dataPath: artwork.root, profilePath: profilePath, worldTextureScale: artwork.worldTextureScale)
+            let gameArguments = build.arguments(dataPath: artwork.root, profilePath: profilePath, worldTextureScale: artwork.worldTextureScale, spriteScale: artwork.spriteScale)
             process.arguments = gameArguments
             let modsEnabled = build == .fork && preferences.bool(forKey: "mods.mm7.enabled")
             if modsEnabled {
@@ -1072,8 +1072,13 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         guard let nativeRoot = dataPath(for: title) else {
             throw GeneratedArtworkPack.InvalidPack("Choose the original \(title.uppercased()) game folder first.")
         }
-        return try GeneratedArtworkPack.load(at: URL(fileURLWithPath: path, isDirectory: true), game: title,
-                                             nativeRoot: nativeRoot, verifyHashes: verifyHashes)
+        let pack = try GeneratedArtworkPack.load(at: URL(fileURLWithPath: path, isDirectory: true), game: title,
+                                                nativeRoot: nativeRoot, verifyHashes: verifyHashes)
+        if pack.spriteScale != pack.manifest.worldTextureScale,
+           !(Bundle.main.object(forInfoDictionaryKey: "ECIndependentSpriteScaleSupportedTitles") as? [String] ?? []).contains(title) {
+            throw GeneratedArtworkPack.InvalidPack("An updated \(title.uppercased()) helper is required for independent sprite scaling.")
+        }
+        return pack
     }
 
     private func chooseGeneratedArtwork(for title: String) {

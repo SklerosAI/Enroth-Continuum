@@ -18,6 +18,7 @@ struct GeneratedArtworkPack {
         let generatedAssetCount: Int
         let nativeUIUnchanged: Bool
         let archives: [Archive]
+        var spriteScale: Int? = nil // Legacy combined packs infer the world scale.
     }
 
     struct InvalidPack: LocalizedError {
@@ -31,6 +32,7 @@ struct GeneratedArtworkPack {
     struct LaunchSelection {
         let root: URL
         let worldTextureScale: Int?
+        let spriteScale: Int?
         let fellBackToOriginal: Bool
     }
 
@@ -40,13 +42,15 @@ struct GeneratedArtworkPack {
         if enabled {
             do {
                 if let pack = try load() {
-                    return LaunchSelection(root: pack.root, worldTextureScale: pack.manifest.worldTextureScale,
+                    return LaunchSelection(root: pack.root, worldTextureScale: pack.manifest.worldTextureScale, spriteScale: pack.spriteScale,
                                            fellBackToOriginal: false)
                 }
             } catch {}
         }
-        return LaunchSelection(root: nativeRoot, worldTextureScale: nil, fellBackToOriginal: enabled)
+        return LaunchSelection(root: nativeRoot, worldTextureScale: nil, spriteScale: nil, fellBackToOriginal: enabled)
     }
+
+    var spriteScale: Int { manifest.spriteScale ?? manifest.worldTextureScale }
 
     var summary: String {
         let kind = manifest.status == "complete" ? "Upscaled artwork" : "Preview"
@@ -65,7 +69,8 @@ struct GeneratedArtworkPack {
         let paths = Set(["data/bitmaps.lod", "data/sprites.lod", table])
         guard manifest.formatVersion == 1, manifest.game == game,
               ["verified-preview", "complete"].contains(manifest.status),
-              [1, 2, 4, 8].contains(manifest.worldTextureScale), manifest.generatedAssetCount > 0,
+              [1, 2, 4, 8].contains(manifest.worldTextureScale),
+              [1, 2, 4, 8].contains(manifest.spriteScale ?? manifest.worldTextureScale), manifest.generatedAssetCount > 0,
               manifest.nativeUIUnchanged, manifest.archives.count == paths.count,
               Set(manifest.archives.map { $0.path.lowercased() }) == paths else {
             throw InvalidPack("Choose a verified \(game.uppercased()) artwork pack with the original UI preserved.")

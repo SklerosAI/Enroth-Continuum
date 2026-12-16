@@ -75,9 +75,9 @@ def verify_helper(path: Path, title: str) -> None:
         raise ValueError(f"{title} helper did not prove its title lock: {binary}")
 
 
-def artwork_capabilities(helpers: dict[str, Path]) -> list[str]:
+def artwork_capabilities(helpers: dict[str, Path]) -> dict[str, list[str]]:
     """Probe the exact title helpers without starting gameplay. Old MM8 must keep original artwork."""
-    supported = []
+    supported, independent = [], []
     for title, path in helpers.items():
         if title not in {"MM6", "MM7", "MM8"}:
             continue
@@ -86,9 +86,13 @@ def artwork_capabilities(helpers: dict[str, Path]) -> list[str]:
             result = subprocess.run([str(executable), "--help"], text=True, capture_output=True, timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             continue
-        if result.returncode == 0 and "--world-texture-scale" in result.stdout + result.stderr:
-            supported.append(title.lower())
-    return sorted(supported)
+        text = result.stdout + result.stderr
+        if result.returncode == 0 and "--world-texture-scale" in text:
+            if "--sprite-scale" in text:
+                independent.append(title.lower())
+            if title != "MM8" or "--sprite-scale" in text:
+                supported.append(title.lower())
+    return {"world": sorted(supported), "sprites": sorted(independent)}
 
 
 def sha256(path: Path) -> str:
@@ -236,7 +240,8 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
             ROOT / "launcher/GameBuild.swift", ROOT / "launcher/GeneratedArtworkPack.swift", ROOT / "launcher/AtlasLifecyclePolicy.swift", ROOT / "launcher/SaveQuarantine.swift", ROOT / "launcher/SaveRepair.swift",
             "-o", contents / "MacOS/EnrothContinuum")
         atlas_info = plistlib.loads((ROOT / "launcher/Info.plist").read_bytes())
-        atlas_info["ECArtworkScaleSupportedTitles"] = scale_capabilities
+        atlas_info["ECArtworkScaleSupportedTitles"] = scale_capabilities["world"]
+        atlas_info["ECIndependentSpriteScaleSupportedTitles"] = scale_capabilities["sprites"]
         (contents / "Info.plist").write_bytes(plistlib.dumps(atlas_info))
         shutil.copy2(ROOT / "launcher/Atlas/index.html", contents / "Resources/Atlas/index.html")
         for title, source in artwork.items():

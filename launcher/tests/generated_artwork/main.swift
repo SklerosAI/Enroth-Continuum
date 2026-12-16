@@ -31,7 +31,7 @@ func rejected(_ body: () throws -> Void) {
 }
 try writeManifest()
 let pack = try GeneratedArtworkPack.load(at: generated, game: "mm6", nativeRoot: native, verifyHashes: true)
-precondition(pack.manifest.worldTextureScale == 4 && pack.summary.hasPrefix("Preview"))
+precondition(pack.manifest.worldTextureScale == 4 && pack.spriteScale == 4 && pack.summary.hasPrefix("Preview"))
 let originalLaunch = GeneratedArtworkPack.forLaunch(nativeRoot: native, enabled: false) {
     preconditionFailure("Disabled artwork must not read a pack")
 }
@@ -125,15 +125,27 @@ for name in ["bitmaps.lod", "sprites.lod", "englisht.lod"] {
     archives8.append(.init(path: "data/\(name)", byteCount: replacement.count,
                            sha256: digest(replacement), sourceSHA256: digest(source)))
 }
-let manifest8 = GeneratedArtworkPack.Manifest(formatVersion: 1, game: "mm8", status: "complete", worldTextureScale: 4,
-                                             generatedAssetCount: 8, nativeUIUnchanged: true, archives: archives8)
+let manifest8 = GeneratedArtworkPack.Manifest(formatVersion: 1, game: "mm8", status: "complete", worldTextureScale: 1,
+                                             generatedAssetCount: 8, nativeUIUnchanged: true, archives: archives8, spriteScale: 4)
 try JSONEncoder().encode(manifest8).write(to: generated8.appendingPathComponent("generated-art.json"))
 let pack8 = try GeneratedArtworkPack.load(at: generated8, game: "mm8", nativeRoot: native8, verifyHashes: true)
 let profile8 = temp.appendingPathComponent("Profiles/MM8-Atlas")
-let args8 = GameBuild.mm8.arguments(dataPath: pack8.root, profilePath: profile8, worldTextureScale: 4)
-precondition(Array(args8.suffix(2)) == ["--world-texture-scale", "4"])
+precondition(pack8.manifest.worldTextureScale == 1 && pack8.spriteScale == 4)
+let args8 = GameBuild.mm8.arguments(dataPath: pack8.root, profilePath: profile8,
+                                  worldTextureScale: pack8.manifest.worldTextureScale, spriteScale: pack8.spriteScale)
+precondition(Array(args8.suffix(4)) == ["--world-texture-scale", "1", "--sprite-scale", "4"])
+let legacy7 = GameBuild.fork.arguments(dataPath: pack7.root, profilePath: profile,
+                                     worldTextureScale: pack7.manifest.worldTextureScale, spriteScale: pack7.spriteScale)
+precondition(pack7.spriteScale == 4 && !legacy7.contains("--sprite-scale"))
+precondition(!GameBuild.upstream.arguments(dataPath: native, profilePath: profile,
+                                         worldTextureScale: 1, spriteScale: 4).contains("--sprite-scale"))
 precondition(args8[args8.firstIndex(of: "--user-path")! + 1] == profile8.path)
 rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "mm7", nativeRoot: native8) }
 rejected { _ = try GeneratedArtworkPack.load(at: generated7, game: "mm8", nativeRoot: native7) }
 rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "unknown", nativeRoot: native8) }
 print("MM8 artwork checks passed: English table ownership and separate save profile.")
+
+var invalid8 = manifest8
+invalid8.spriteScale = 3
+try JSONEncoder().encode(invalid8).write(to: generated8.appendingPathComponent("generated-art.json"))
+rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "mm8", nativeRoot: native8) }

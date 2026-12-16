@@ -275,7 +275,8 @@ inline void openQuestHouse(EngineController &game) {
             const std::array<Vec2f, 2> fromStart = {{{5800, 7600}, {5800, 6240}}};
             ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-start-to-market", fromStart));
         }
-        const std::array<Vec2f, 2> east = {{{9470, 6240}, {12508, 6240}}};
+        const std::array<Vec2f, 6> east = {{{8000, 6240}, {8000, 5500}, {10528, 5500},
+            {12000, 5800}, {12508, 5800}, {12508, 6240}}};
         ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-eastern-street", east));
     }
     ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, questHouse));

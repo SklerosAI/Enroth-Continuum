@@ -93,7 +93,7 @@ static void recruitAvailableCompanions(EngineController &game) {
 }
 
 static void outbound(EngineController &game) {
-    const std::array<Vec2f, 2> toMarket = {{{12508, 6240}, {9470, 6240}}};
+    const std::array<Vec2f, 5> toMarket = {{{12508, 5800}, {12000, 5800}, {10528, 5500}, {10528, 4488}, {10112, 4488}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-market", toMarket));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
@@ -166,7 +166,7 @@ static void returnToTown(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
     ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-town", coast));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
-    const std::array<Vec2f, 2> toQuest = {{{9470, 6240}, {12508, 6240}}};
+    const std::array<Vec2f, 5> toQuest = {{{10528, 4488}, {10528, 5500}, {12000, 5800}, {12508, 5800}, {12508, 6240}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-quest-street", toQuest));
 }
 

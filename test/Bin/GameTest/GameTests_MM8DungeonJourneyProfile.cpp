@@ -100,19 +100,17 @@ static void outbound(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "inland-to-first-gate", firstIslandRoute));
+    ASSERT_NO_FATAL_FAILURE(camp(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-island-rested-save"));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 453, {-21528, -1384}));
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(1)]);
     ASSERT_EQ(count(static_cast<ItemId>(617)), 0);
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-gate-save"));
-    ASSERT_NO_FATAL_FAILURE(camp(game));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-gate-rested-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "second-island", secondIsland));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 466, {-13912, 14096}));
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(2)]);
     ASSERT_EQ(count(static_cast<ItemId>(618)), 0);
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-save"));
-    ASSERT_NO_FATAL_FAILURE(camp(game));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-rested-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-approach", templeApproach));
     ASSERT_NO_FATAL_FAILURE(templeDoor(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-entry-save"));
@@ -369,6 +367,10 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_CaptureRetainedJourney) {
     };
     capture("world");
     for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {
+        if (!pParty->pCharacters[active].CanAct()) {
+            ::testing::Test::RecordProperty(fmt::format("inventory_omitted_{}", active), "native incapacitated inventory refusal");
+            continue;
+        }
         game.goToInventory(active);
         game.moveMouse({620, 460});
         game.tick();

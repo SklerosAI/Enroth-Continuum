@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Installed MM6 repair and offline artwork evidence through 2026-12-14, with the campaign acceptance boundary.
+Installed MM6 evidence through 2026-12-14 and the December 16 source movement repair, with the campaign acceptance boundary.
 
 ## Summary
 
@@ -25,6 +25,19 @@ conditions are on [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
+
+## December 16 Abandoned Temple movement repair
+
+The owner's reported secret-door approach behind the rescued girl is reproduced on the real temple geometry.
+Both walking and jumping stop below its ramp with the inherited shared collision rules. The MM6-only correction
+restores the native walkable floor-normal range and upper collision-sphere dimensions. Both approaches then climb
+and enter through the actual opened secret door. Closed doors, the neighboring solid wall and steeper rock still
+block movement. Existing dungeon/fall cases and the three MM7 baseline controls pass without skips. Scoped style
+and changed-line static analysis pass.
+
+The regression disables actors and positions the party below the ramp to isolate this movement boundary. It does
+not establish natural dungeon completion. MM7/MM8 keep their prior collision rules. Owner profiles and the
+installed app are unchanged. Full candidate checks and delivery are pending the combined app replacement.
 
 ## December 14 offline artwork and diagnostics repair
 

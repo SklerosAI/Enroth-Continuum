@@ -901,3 +901,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   local MM7 artwork-path migration preserves all other effective settings and protected saves/recordings.
 - 2026-12-21: Owner-authorized runtime assets, recordings and generated-art exports move to verified SSD storage.
   Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.
+- 2026-12-16: Repair MM6 Abandoned Temple secret-door ramp and doorway clearance using native MM6 collision rules.
+  Real-map walking/jump, blocking, dungeon/fall and MM7 controls pass. Combined installed delivery remains pending.

@@ -404,6 +404,18 @@ they can be rolled again. Event opcode 69 does the same for one chest.
 Open: GrayFace's map data fixes (W29, the Free Haven Smuggler's Guild door, is in GrayFace's patched `Outc2.odm`).
 The full list is on the [GrayFace patch reference](mm6-grayface-patch-reference.md).
 
+## Indoor slope and doorway clearance
+
+MM6 keeps indoor floors with an upward normal of at least 0.5 stable. The original fixed-point comparison is
+`0x8000` at `MM6.exe 0x464456`. The Abandoned Temple's secret-door ramp lies within that range. Applying the shared
+MM7 threshold prevents ordinary walking and jumping from reaching the door.
+
+MM6's upper collision sphere has half the lower radius, using integer division, and its center is 32 units below
+party height. Original setup is at `0x4644AE` through `0x464554`. This allows the native narrow secret doorway to be
+entered with ordinary party height. MM7/MM8 retain their existing dimensions and slope threshold. The real-map
+regressions in [GameTests_MM6Dungeons.cpp](../test/Bin/GameTest/GameTests_MM6Dungeons.cpp) cover both approach modes,
+closed-door and solid-wall blocking, and rejection of steeper neighboring rock.
+
 ## Source
 
 - [MM6MapTransition.h](../src/Engine/MM6/MM6MapTransition.h), [MM6MapVisit.h](../src/Engine/MM6/MM6MapVisit.h),

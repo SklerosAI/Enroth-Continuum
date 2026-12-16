@@ -22,7 +22,8 @@ configuration, so switching the artwork off returns to the original data on the 
 archives. If an enabled pack is missing or changed, Atlas switches that title to original artwork, explains the
 fallback and launches with the same save profile. Choose a verified pack in Mods to enable upscaled artwork again.
 
-A private pack contains `generated-art.json` and a runnable data tree. It retains the native UI and original map
+A private pack contains `generated-art.json` and a runnable data tree. The MM8 sprite-only pack replaces only
+sprites and the English frame-table archive, and must reference the selected original world bitmap archive. It retains the native UI and original map
 files. Replacement bitmap, sprite and icon archives are separate files. Untouched files may reference the original
 data. The pack builder atomically replaces pack-local manifest and README entries, including native-file aliases,
 so writing pack documentation leaves the original files unchanged. The manifest identifies its title, format version,

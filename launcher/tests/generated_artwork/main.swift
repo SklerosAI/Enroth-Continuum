@@ -118,13 +118,17 @@ let native8 = temp.appendingPathComponent("original8"), generated8 = temp.append
 try fm.createDirectory(at: native8.appendingPathComponent("Data"), withIntermediateDirectories: true)
 try fm.createDirectory(at: generated8.appendingPathComponent("data"), withIntermediateDirectories: true)
 var archives8: [GeneratedArtworkPack.Archive] = []
-for name in ["bitmaps.lod", "sprites.lod", "englisht.lod"] {
+for name in ["sprites.lod", "englisht.lod"] {
     let source = Data("original mm8 \(name)".utf8), replacement = Data("upscaled mm8 \(name)".utf8)
     try source.write(to: native8.appendingPathComponent("Data/\(name.uppercased())"))
     try replacement.write(to: generated8.appendingPathComponent("data/\(name)"))
     archives8.append(.init(path: "data/\(name)", byteCount: replacement.count,
                            sha256: digest(replacement), sourceSHA256: digest(source)))
 }
+let nativeBitmaps8 = native8.appendingPathComponent("Data/BITMAPS.LOD")
+let selectedBitmaps8 = generated8.appendingPathComponent("data/bitmaps.lod")
+try Data("native mm8 world bitmaps".utf8).write(to: nativeBitmaps8)
+try fm.createSymbolicLink(at: selectedBitmaps8, withDestinationURL: nativeBitmaps8)
 let manifest8 = GeneratedArtworkPack.Manifest(formatVersion: 1, game: "mm8", status: "complete", worldTextureScale: 1,
                                              generatedAssetCount: 8, nativeUIUnchanged: true, archives: archives8, spriteScale: 4)
 try JSONEncoder().encode(manifest8).write(to: generated8.appendingPathComponent("generated-art.json"))
@@ -149,3 +153,9 @@ var invalid8 = manifest8
 invalid8.spriteScale = 3
 try JSONEncoder().encode(invalid8).write(to: generated8.appendingPathComponent("generated-art.json"))
 rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "mm8", nativeRoot: native8) }
+
+try JSONEncoder().encode(manifest8).write(to: generated8.appendingPathComponent("generated-art.json"))
+try fm.removeItem(at: selectedBitmaps8)
+try Data("unverified replacement world bitmaps".utf8).write(to: selectedBitmaps8)
+rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "mm8", nativeRoot: native8) }
+print("MM8 two-archive sprite pack preserves its selected native world bitmap owner.")

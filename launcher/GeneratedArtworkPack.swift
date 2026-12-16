@@ -66,7 +66,7 @@ struct GeneratedArtworkPack {
         let manifest = try JSONDecoder().decode(Manifest.self, from: data)
         let tables = ["mm6": "data/icons.lod", "mm7": "data/events.lod", "mm8": "data/englisht.lod"]
         guard let table = tables[game] else { throw InvalidPack("Unsupported artwork title.") }
-        let paths = Set(["data/bitmaps.lod", "data/sprites.lod", table])
+        let paths = game == "mm8" ? Set(["data/sprites.lod", table]) : Set(["data/bitmaps.lod", "data/sprites.lod", table])
         guard manifest.formatVersion == 1, manifest.game == game,
               ["verified-preview", "complete"].contains(manifest.status),
               [1, 2, 4, 8].contains(manifest.worldTextureScale),
@@ -76,6 +76,17 @@ struct GeneratedArtworkPack {
             throw InvalidPack("Choose a verified \(game.uppercased()) artwork pack with the original UI preserved.")
         }
         let originalData = try child(named: "data", in: original)
+        if game == "mm8" {
+            guard manifest.worldTextureScale == 1 else {
+                throw InvalidPack("The MM8 sprite-only pack must retain native world bitmap sizing.")
+            }
+            let selectedData = try child(named: "data", in: selected)
+            let selectedBitmaps = try child(named: "bitmaps.lod", in: selectedData).resolvingSymlinksInPath()
+            let originalBitmaps = try child(named: "bitmaps.lod", in: originalData).resolvingSymlinksInPath()
+            guard selectedBitmaps == originalBitmaps else {
+                throw InvalidPack("The MM8 sprite-only pack must reference the selected original world bitmaps.")
+            }
+        }
         for archive in manifest.archives {
             guard archive.byteCount > 0, validSHA256(archive.sha256), validSHA256(archive.sourceSHA256) else {
                 throw InvalidPack("The artwork pack verification record is invalid.")

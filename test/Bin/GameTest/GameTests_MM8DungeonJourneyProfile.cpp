@@ -123,7 +123,7 @@ static void outbound(EngineController &game) {
 }
 
 static void raiseBookStairs(EngineController &game) {
-    auto &counter = engine->_persistentVariables.mapVars[31];
+    auto &counter = engine->_persistentVariables.mapVars[29];
     ASSERT_LE(counter, 4);
     if (pParty->pos.y > 1200) {
         const std::array<Vec2f, 2> toHall = {{{-448, 1152}, {64, 1152}}};

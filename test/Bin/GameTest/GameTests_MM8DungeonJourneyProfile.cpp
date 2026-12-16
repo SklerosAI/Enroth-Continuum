@@ -436,19 +436,25 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_VerifyDungeon) {
     ASSERT_EQ(dj::count(dj::book), 0);
     ASSERT_TRUE(pParty->_questBits[dj::acquiredQuest]);
     ASSERT_FALSE(pParty->_questBits[dj::acceptedQuest]);
+    auto gold = tapes.custom([] { return pParty->GetGold(); });
+    const auto experienceValues = [] {
+        std::vector<uint64_t> result;
+        for (const Character &member : pParty->pCharacters)
+            result.push_back(member.experience);
+        return result;
+    };
+    auto experience = tapes.custom(experienceValues);
+    const auto initialGold = pParty->GetGold();
+    const auto initialExperience = experienceValues();
+    test.startTaping();
+    game.tick(); // Include house entry, the remaining information topic and exit in the no-repeat check.
     dj::openQuestHouse(game);
     ASSERT_EQ(pNPCStats->pNPCData[34].dialogue_2_evt_id, 0);
-    auto gold = tapes.custom([] { return pParty->GetGold(); });
-    auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
-    const auto initialGold = pParty->GetGold();
-    const auto initialExperience = pParty->pCharacters[0].experience;
-    test.startTaping();
-    game.tick(); // Record the retained reward before visiting the remaining information topic.
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1);
+    journey_test::closeToGame(game);
     EXPECT_EQ(gold, tape(initialGold));
     EXPECT_EQ(experience, tape(initialExperience));
     test.stopTaping();
-    journey_test::closeToGame(game);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), finalBytes.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
     ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());

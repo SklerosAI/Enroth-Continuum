@@ -50,6 +50,7 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISpell.h"
@@ -206,6 +207,12 @@ inline void enterHouse(EngineController &game, HouseId house) {
     ASSERT_NO_FATAL_FAILURE(facePoint(game, center.xy()));
     tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
     tap(game, PlatformKey::KEY_SPACE);
+    if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG && pGUIWindow_BranchlessDialogue &&
+        pGUIWindow_BranchlessDialogue->opcode() == EVENT_Invalid &&
+        !pGUIWindow_BranchlessDialogue->continuation() && !pGUIWindow_BranchlessDialogue->mm8Question()) {
+        // A nearby NPC catchphrase can intercept Space. Acknowledge it before targeting the actual door.
+        tap(game, PlatformKey::KEY_ESCAPE);
+    }
     if (current_screen_type == SCREEN_GAME) {
         game.pointMouseAtFace(index);
         game.pressAndReleaseButton(BUTTON_LEFT);

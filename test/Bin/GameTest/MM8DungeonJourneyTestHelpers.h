@@ -74,7 +74,7 @@ inline bool healActingCleric(EngineController &game) {
     return true;
 }
 
-inline void defendParty(EngineController &game) {
+inline void defendParty(EngineController &game, bool spendCloseRangeMagic = false) {
     ASSERT_FALSE(pParty->bTurnBasedModeOn);
     bool fought = false;
     for (int encounter = 0; encounter < 24; ++encounter) {
@@ -154,7 +154,7 @@ inline void defendParty(EngineController &game) {
                     const float meleeDistance = (pActors[target].pos - pParty->pos).length() - pActors[target].radius;
                     const bool inMeleeReach = meleeDistance <= 407.2f;
                     bool cast = false;
-                    const bool preferLearnedSpell = member.GetMeleeDamageMaximal() <= 8;
+                    const bool preferLearnedSpell = spendCloseRangeMagic && member.GetMeleeDamageMaximal() <= 8;
                     for (SpellId spell : {SPELL_FIRE_FIRE_BOLT, SPELL_MIND_MIND_BLAST}) {
                         if ((inMeleeReach && !preferLearnedSpell) || !member.knowsSpell(spell))
                             continue;
@@ -210,14 +210,14 @@ inline void defendParty(EngineController &game) {
         journey_test::phase("native-encounters-settled");
 }
 
-inline void walkToWaypoint(EngineController &game, Vec2f target, float tolerance = 70) {
+inline void walkToWaypoint(EngineController &game, Vec2f target, float tolerance = 70, bool spendCloseRangeMagic = false) {
     const MapId map = engine->_currentLoadedMapId;
     float best = (target - pParty->pos.xy()).length();
     int stalled = 0;
     for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > tolerance; ++step) {
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         if (step % 8 == 0)
-            ASSERT_NO_FATAL_FAILURE(defendParty(game));
+            ASSERT_NO_FATAL_FAILURE(defendParty(game, spendCloseRangeMagic));
         ASSERT_EQ(engine->_currentLoadedMapId, map);
         if (current_screen_type == SCREEN_NPC_DIALOGUE)
             journey_test::closeToGame(game);
@@ -261,7 +261,7 @@ inline void walkToWaypoint(EngineController &game, Vec2f target, float tolerance
     ASSERT_LE((target - pParty->pos.xy()).length(), tolerance);
 }
 
-inline void walkLeg(EngineController &game, std::string_view label, std::span<const Vec2f> points, float tolerance = 70) {
+inline void walkLeg(EngineController &game, std::string_view label, std::span<const Vec2f> points, float tolerance = 70, bool spendCloseRangeMagic = false) {
     journey_test::phase(label);
     for (size_t index = 0; index < points.size(); ++index) {
         std::printf("Dungeon waypoint %zu/%zu target=(%.0f,%.0f)\n", index + 1, points.size(), points[index].x, points[index].y);
@@ -270,7 +270,7 @@ inline void walkLeg(EngineController &game, std::string_view label, std::span<co
                 member.GetMeleeDamageMinimal(), member.GetMeleeDamageMaximal());
         std::fflush(stdout);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-        ASSERT_NO_FATAL_FAILURE(walkToWaypoint(game, points[index], tolerance));
+        ASSERT_NO_FATAL_FAILURE(walkToWaypoint(game, points[index], tolerance, spendCloseRangeMagic));
     }
 }
 

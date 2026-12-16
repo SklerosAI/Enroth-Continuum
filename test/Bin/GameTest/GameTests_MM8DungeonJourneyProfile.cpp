@@ -266,7 +266,10 @@ static void returnToTown(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 467, {-18952, 8608}));
     ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-second-island", secondIsland));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
-    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-first-island", firstIslandRoute));
+    auto returnIsland = firstIslandRoute;
+    std::ranges::reverse(returnIsland);
+    // Spend the naturally replenished spell reserve on the return's stronger pirate group.
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-first-island", returnIsland, 70, true));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
     const std::array<Vec2f, 5> toQuest = {{{10528, 4488}, {10528, 5500}, {12000, 5800}, {12508, 5800}, {12508, 6240}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-quest-street", toQuest));

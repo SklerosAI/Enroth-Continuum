@@ -16,6 +16,7 @@
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
+#include "Engine/mm7_data.h"
 #include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UITransition.h"
@@ -72,7 +73,9 @@ inline void defendParty(EngineController &game) {
         std::vector<std::pair<float, int>> candidates;
         for (Actor &actor : pActors) {
             const float distance = (actor.pos - pParty->pos).length();
-            if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < 1400)
+            const bool targetingParty = actor.id >= 0 && static_cast<size_t>(actor.id) < ai_near_actors_targets_pid.size() &&
+                ai_near_actors_targets_pid[actor.id].type() == OBJECT_Character;
+            if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && targetingParty && distance < 700)
                 candidates.emplace_back(distance, actor.id);
         }
         std::ranges::sort(candidates);
@@ -95,14 +98,24 @@ inline void defendParty(EngineController &game) {
         if (target < 0)
             break;
         fought = true;
-        std::printf("Native encounter actor=%d hp=%d distance=%.0f\n", target, pActors[target].hp,
-            (pActors[target].pos - pParty->pos).length());
+        std::printf("Native encounter actor=%d monster=%d family=%d aggressor=%d hp=%d distance=%.0f\n",
+            target, std::to_underlying(pActors[target].monsterInfo.id), std::to_underlying(pActors[target].hostilityGroup),
+            pActors[target].ActorEnemy(), pActors[target].hp, (pActors[target].pos - pParty->pos).length());
         std::fflush(stdout);
         for (int frame = 0; frame < 2000 && pActors[target].CanAct(); ++frame) {
             ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+            if (frame % 64 == 0) {
+                std::printf("Combat frame=%d stage=%d active=%d target-hp=%d", frame, std::to_underlying(pTurnEngine->turn_stage),
+                    pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, pActors[target].hp);
+                for (const Character &member : pParty->pCharacters)
+                    std::printf(" member=%d/%d", member.health, member.mana);
+                std::printf("\n");
+                std::fflush(stdout);
+            }
             if (pTurnEngine->turn_stage == TE_MOVEMENT) {
                 journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
-            } else if (pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() &&
+            } else if (pTurnEngine->turn_stage == TE_ATTACK && !pTurnEngine->pQueue.empty() &&
+                       pTurnEngine->pQueue.front().uPackedID.type() == OBJECT_Character && pParty->hasActiveCharacter() &&
                        !pParty->activeCharacter().timeToRecovery) {
                 if (healActingCleric(game))
                     continue;

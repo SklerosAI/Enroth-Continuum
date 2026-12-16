@@ -12,6 +12,7 @@
 
 #include "MM8JourneyTestHelpers.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Tables/ChestTable.h"
@@ -202,10 +203,18 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
         if (stalled && stalled % 16 == 0)
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_STRAFE_LEFT), 8);
-        if (stalled >= 64)
+        if (stalled >= 64) {
+            for (const LevelDecoration &decoration : pLevelDecorations)
+                if ((decoration.vPosition.xy() - pParty->pos.xy()).length() < 600)
+                    std::printf("Nearby native decoration %d at (%.0f,%.0f,%.0f)\n",
+                        std::to_underlying(decoration.uDecorationDescID), decoration.vPosition.x,
+                        decoration.vPosition.y, decoration.vPosition.z);
+            ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+            std::fflush(stdout);
             throw Exception("Dungeon waypoint blocked: map={} party=({},{},{}) target=({},{}) remaining={} health={}/{}",
                 std::to_underlying(map), pParty->pos.x, pParty->pos.y, pParty->pos.z, target.x, target.y,
                 remaining, pParty->pCharacters[0].health, pParty->pCharacters.back().health);
+        }
     }
     ASSERT_LE((target - pParty->pos.xy()).length(), 70);
 }

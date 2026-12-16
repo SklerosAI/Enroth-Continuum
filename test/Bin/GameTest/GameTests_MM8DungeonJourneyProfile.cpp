@@ -182,15 +182,16 @@ static void enterBookAlcove(EngineController &game) {
 }
 
 static void pointAtBookChest(EngineController &game) {
-    const Vec3f target = pIndoor->faces[1790].boundingBox.center();
-    ASSERT_EQ(pIndoor->faces[1790].eventId, 81);
+    const Vec3f target = pIndoor->faces[1784].boundingBox.center();
+    ASSERT_EQ(pIndoor->faces[1784].eventId, 81);
+    ASSERT_FALSE(pIndoor->faces[1784].attributes & FACE_IsInvisible);
     ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, target.xy()));
     journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
     const int pitch = std::clamp<int>(std::lround(std::atan2(target.z - pParty->pos.z - pParty->eyeLevel,
         (target - pParty->pos).xy().length()) * 1024 / std::numbers::pi), -200, 200);
     for (int look = 0; look < 20 && std::abs(pParty->_viewPitch - pitch) > 32; ++look)
         journey_test::tap(game, keyboardActionMapping->keyFor(pParty->_viewPitch < pitch ? INPUT_ACTION_LOOK_UP : INPUT_ACTION_LOOK_DOWN));
-    game.pointMouseAtFace(1790); // The visible top owns the same native chest event as the occluded sloping side.
+    game.pointMouseAtFace(1784); // Visible rim. The central face 1790 is explicitly invisible in the original map.
 }
 
 static void acquireBook(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {

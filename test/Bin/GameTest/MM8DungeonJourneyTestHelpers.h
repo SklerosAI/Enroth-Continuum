@@ -220,7 +220,7 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
         SCOPED_TRACE(fmt::format("walking from ({},{},{}) health={} water={}", pParty->pos.x, pParty->pos.y,
             pParty->pos.z, pParty->pCharacters[0].health,
             uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && pOutdoor->pTerrain.isWaterByPos(pParty->pos)));
-        journey_test::tap(game, PlatformKey::KEY_UP, distance < 200 ? (uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 2 : 1) : 3);
+        journey_test::tap(game, PlatformKey::KEY_UP, distance < 200 ? 1 : 3);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         const float remaining = (target - pParty->pos.xy()).length();
         if (remaining + 8 < best) {
@@ -230,7 +230,7 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
             ++stalled;
         }
         if (stalled == 8)
-            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP), uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 2 : 1);
+            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
         if (stalled && stalled % 16 == 0)
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_STRAFE_LEFT), 8);
         if (stalled >= 64) {
@@ -379,7 +379,7 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
         pParty->pos.x, pParty->pos.y, pParty->pos.z);
     for (int frame = 0; frame < 180; ++frame) {
         if (frame == 20)
-            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP), uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 2 : 1);
+            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
         journey_test::tap(game, PlatformKey::KEY_UP, 3);
         if (frame % 30 == 0)
             std::printf("Plate frame %d position=(%.0f,%.0f,%.0f) radius=%d jump=%d water=%d\n",

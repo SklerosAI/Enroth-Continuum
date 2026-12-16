@@ -469,6 +469,13 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_CaptureRetainedJourney) {
     ASSERT_NE(stem, nullptr);
     const auto before = Blob::copy(ufs->read("saves/save000.mm8"));
     loadClassProfile(game, "save000.mm8");
+    const auto expectLaunchScales = [&] {
+        if (const char *value = std::getenv("MM8_DUNGEON_EXPECT_WORLD_SCALE"))
+            EXPECT_EQ(engine->config->graphics.WorldTextureScale.value(), std::atoi(value));
+        if (const char *value = std::getenv("MM8_DUNGEON_EXPECT_SPRITE_SCALE"))
+            EXPECT_EQ(engine->config->graphics.SpriteScale.value(), std::atoi(value));
+    };
+    expectLaunchScales();
     const auto capture = [&](std::string_view suffix) {
         const std::string path = fmt::format("{}-{}.png", stem, suffix);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
@@ -486,6 +493,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_CaptureRetainedJourney) {
         capture(fmt::format("member-{}", active + 1));
         journey_test::closeToGame(game);
     }
+    expectLaunchScales(); // Loading and drawing must retain the session override until normal shutdown.
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str());
 }
 

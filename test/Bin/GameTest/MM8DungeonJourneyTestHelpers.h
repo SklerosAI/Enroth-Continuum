@@ -343,7 +343,12 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
     ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, center + delta / delta.length() * 300, 55));
     ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, center));
     bool arrived = false;
+    std::printf("Plate %d center=(%.0f,%.0f) height=(%.0f,%.0f) approach=(%.0f,%.0f,%.0f)\n",
+        event, center.x, center.y, found->boundingBox.z1, found->boundingBox.z2,
+        pParty->pos.x, pParty->pos.y, pParty->pos.z);
     for (int frame = 0; frame < 180; ++frame) {
+        if (frame == 20)
+            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
         journey_test::tap(game, PlatformKey::KEY_UP);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         if ((pParty->pos.xy() - arrival).length() < 180) {
@@ -351,7 +356,13 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
             break;
         }
     }
-    ASSERT_TRUE(arrived) << "Authored plate " << event << " did not reach its native arrival";
+    if (!arrived) {
+        journey_test::phase("blocked-plate-save");
+        ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    }
+    ASSERT_TRUE(arrived) << "Authored plate " << event << " did not reach its native arrival. Party "
+        << pParty->pos.x << "," << pParty->pos.y << "," << pParty->pos.z;
+
     journey_test::phase(fmt::format("crossed-plate-{}", event));
 }
 

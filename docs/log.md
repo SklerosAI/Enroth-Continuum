@@ -587,3 +587,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-13: MM8 100 bounded outcomes complete at runtime source `d1c79e47c` with final guarded full-title/unit
   regression and enabled builtin/armor complements. Temporary MM8 lanes are archived and reconciled. Campaign,
   original imports and installed delivery remain separate.
+
+- 2026-12-16: Move all four active checkouts and shared Git data onto the SSD, preserving original-path links, local branches, private files and unfinished HD work. Verify copied content and Git integrity. Installed app and local supporting data remain unchanged.

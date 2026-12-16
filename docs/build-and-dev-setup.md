@@ -48,15 +48,22 @@ colliding names require an explicit transfer choice with both originals preserve
 
 ## External development storage
 
-On the owner's Mac, development tools, auxiliary MM8 worktrees, build outputs and private evidence live on
+On the owner's Mac, all active source checkouts, their shared Git database, development tools, build outputs and private evidence live on
 `/Volumes/EnrothDev/Enroth-Continuum`. The APFS volume is a sparse image stored at
 `/Volumes/TB/EnrothDevelopment.sparseimage`. Verify the mounted image and backing drive rather than assuming the backing filesystem format.
-The main title source checkouts and installed game data, profiles and save backups remain local.
+Installed app, ordinary game data, profiles and save backups remain local and independent of the source checkouts.
 Retained playtest recordings join the external capture artifacts, with their original paths preserved.
-Compatibility symlinks preserve existing toolchain, build and private-evidence paths. Git worktrees retain their
-registered logical paths through these links, so their branches and local changes remain available.
+Compatibility symlinks preserve existing toolchain, build and private-evidence paths. Git worktrees are registered at their physical SSD paths under `checkouts/`, with `mm7`, `mm8`, `mm6` and
+`mm6-hd-rendering` directories. The original checkout paths remain compatibility links for existing build caches and commands.
+Local branches, ignored files and uncommitted changes are preserved. Nested submodule Git paths are repaired too.
 
-From the local MM8 checkout, mount the image and run development commands with external temporary storage:
+After connecting TB, mount the image before opening a linked checkout. The mount command works without source access:
+
+```sh
+hdiutil attach -nobrowse /Volumes/TB/EnrothDevelopment.sparseimage
+```
+
+From the SSD MM8 checkout or its original-path link, run development commands with external temporary storage:
 
 ```sh
 python3 /Users/tburton2/Desktop/Repos/Enroth-Continuum/tools/dev-on-ssd.py -- python3 /path/to/private-runner.py
@@ -80,8 +87,8 @@ starting work. It does not resize the image. Compiler-cache allocations share th
 reproducible cache entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation
 steps before routine test rounds.
 
-Keep the drive connected during development. After a restart, run the wrapper before opening an external worktree
-or sourcing the linked toolchain environment. Quit development processes before unmounting the image or ejecting TB.
+Keep the drive connected during development. After a restart, mount the image before opening a checkout
+or sourcing the linked toolchain environment. Then use the wrapper for development commands. Quit development processes before unmounting the image or ejecting TB.
 
 ## Shared compiler cache and allocation
 
@@ -128,10 +135,11 @@ and [external-storage access permissions](https://support.apple.com/en-sg/guide/
 
 ## MM8 checkout and SSD preparation
 
-The earlier December 12 MM8 implementation task used ten-item rounds. That task is paused during this
-documentation pass. A restart instruction must select the next work and its applicable regression cadence.
+The owner resumes MM8 on 2026-12-16 for the dungeon, return and progression journey. Execution stays headless
+with hidden progress captures and durable SSD checkpoints. The required regression cadence applies.
 
-The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
+The continuing MM8 source is registered at `/Volumes/EnrothDev/Enroth-Continuum/checkouts/mm8/Enroth-Continuum`
+on `codex/mm8`. Its former `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` path remains a compatibility link.
 Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
 its registered source checkout. Build products, compiler caches, captures and disposable profiles use the SSD.
 The installed app and ordinary title profiles remain independent of development storage.

@@ -61,9 +61,13 @@ Supplemental history bundles and duplicate verification repositories are removed
 game assets, unique artwork, owner saves, installed helpers and small acceptance records remain. Exact duplicate raw
 art exports have a private reconstruction manifest pointing to retained originals.
 
-The source checkout remains on the internal disk. Build, toolchain, cache and capture/artifact paths resolve to the
-mounted SSD development image. Reproducible compiled products and compiler caches are cleared. A fresh configure
-and rebuild is required before further engine checks or installation. Use `git worktree list` for the live inventory.
+All four active source checkouts and their shared Git database now reside on the mounted SSD development image.
+The continuing MM8 source is `/Volumes/EnrothDev/Enroth-Continuum/checkouts/mm8/Enroth-Continuum`.
+Original checkout paths remain compatibility links. Copy verification preserves private files, local branches and
+the HD checkout's uncommitted changes. Shared and nested Git integrity checks pass. Installed app, ordinary title
+data, profiles and backups remain local and unchanged. The MM8 headless test target has been rebuilt for the
+current dungeon journey. Use `git worktree list` for the live inventory and
+[external storage](build-and-dev-setup.md#external-development-storage) for mounting before development.
 
 ## New 100-outcome task
 

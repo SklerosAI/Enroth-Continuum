@@ -10,11 +10,11 @@ and **Upscaled artwork · MM7** switches each select a separate private pack for
 also provides an independent **Upscaled artwork · MM8** control. MM8 requires its own verified pack and a compatible
 helper. Original artwork uses the same renderer. This choice does not depend on MM7's Private mods switch.
 
-Owner decision of 2026-12-12: the pack is a plain 4x upscale of every sprite and world texture.
-`tools/art-reference-edit/upscale-pack.py --game <mm6|mm7> --out <dir>` builds it from the installed archives. It
-resamples each image with premultiplied Lanczos and maps every pixel back to a colour index the original already used,
-so monster ranks sharing a sprite keep their palettes. It scales each sprite frame whose views are all replaced. MM6
-keeps its frame table in `icons.lod`, MM7 in `events.lod`.
+`tools/art-reference-edit/upscale-pack.py --game <mm6|mm7|mm8> --out <dir>` builds a private plain 4x upscale
+from the installed archives. MM6/MM7 packs include sprites and world textures; MM8 keeps native world textures and
+upscales sprites only. It resamples each image with premultiplied Lanczos and maps every pixel back to a colour index
+the original already used, so monster ranks sharing a sprite keep their palettes. It scales each sprite frame whose
+views are all replaced. MM6 keeps its frame table in `icons.lod`, MM7 in `events.lod`, MM8 in `EnglishT.lod`.
 
 Atlas keeps the original game-data selection and the existing MM6 save profile. A generated-art launch passes the
 pack's separate data root and a session-only texture scale. The engine restores the saved scale before writing its
@@ -28,14 +28,15 @@ files. Replacement bitmap, sprite and icon archives are separate files. Untouche
 data. The pack builder atomically replaces pack-local manifest and README entries, including native-file aliases,
 so writing pack documentation leaves the original files unchanged. The manifest identifies its title, format version,
 verification status, resolution multiple and generated-asset count. It records each replacement archive's size and
-SHA-256 and the matching original archive's SHA-256. Atlas
-checks the manifest and file sizes for display, then verifies hashes before launching. A verified preview is labeled
+SHA-256 and the matching original archive's SHA-256. Atlas checks the manifest and file sizes for display, then
+verifies hashes before launching. A verified preview is labeled
 as a preview and does not claim a complete generated pack.
 
 The owner's 2026-12-16 decision keeps plain upscaled original sprites for all three optional game-use packs.
 All generated reconstructions remain retained private experiments, including the selected single-frame favorites.
-MM8 pack production is assigned separately to Claude and is not established by the source controls.
-The continuing MM8 branch also needs its own bounded scale/loader reconciliation. Shared MM6/MM7 renderer source
+Claude's MM8 sprite-only producer is retained separately from Atlas controls. Pack validation establishes the
+manifest and archive contract; helper/rendered acceptance remains separate. The continuing MM8 branch also needs
+its own bounded scale/loader reconciliation. Shared MM6/MM7 renderer source
 does not establish that the older installed or continuing MM8 helper can use a scaled artwork pack.
 
 The assembler probes each bundled helper's `--help` and records support for `--world-texture-scale` and independent `--sprite-scale` in Atlas metadata.

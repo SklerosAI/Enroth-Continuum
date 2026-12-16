@@ -105,7 +105,7 @@ static void acquireBook(EngineController &game, TestController &test, CommonTape
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     ASSERT_NE(pGUIWindow_CurrentChest, nullptr);
     ASSERT_EQ(pGUIWindow_CurrentChest->chestId(), 0);
-    const auto entries = vChests[0].inventory.entries();
+    auto entries = vChests[0].inventory.entries();
     const auto found = std::ranges::find_if(entries, [](auto entry) { return entry->itemId == book; });
     ASSERT_NE(found, entries.end());
     const auto entry = *found;
@@ -185,7 +185,7 @@ static void trainEarnedLevel(EngineController &game, TestController &test, Commo
     ASSERT_EQ(parsed.ec, std::errc());
     ASSERT_GT(price, 0);
     ASSERT_GE(pParty->GetGold(), price);
-    const auto level = pParty->pCharacters[0].uLevel;
+    const int level = pParty->pCharacters[0].uLevel;
     const auto points = pParty->pCharacters[0].uSkillPoints;
     const auto xp = pParty->pCharacters[0].experience;
     const auto initialGold = pParty->GetGold();
@@ -193,7 +193,7 @@ static void trainEarnedLevel(EngineController &game, TestController &test, Commo
     const auto civil = before.toCivilTime();
     const int minutes = (civil.hour < 5 ? 5 - civil.hour : 29 - civil.hour) * 60 - civil.minute;
     const auto expectedTime = before + Duration::fromMinutes(minutes + 4 * 60 + 7 * 24 * 60);
-    auto levels = tapes.custom([] { return pParty->pCharacters[0].uLevel; });
+    auto levels = tapes.custom([] { return int(pParty->pCharacters[0].uLevel); });
     auto gold = tapes.custom([] { return pParty->GetGold(); });
     auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
     test.startTaping();

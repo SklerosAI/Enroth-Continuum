@@ -8,7 +8,11 @@ The owner resumes MM8 development on 2026-12-16 for an authored dungeon, return 
 Execution stays headless, with frequent source and disposable-profile checkpoints. Ordinary owner profiles and
 the installed app remain outside this source-development task. The next gate extends natural prerequisites and
 actual input through dungeon objectives, return rewards and fresh-process continuation. Route selection and
-validation are in progress. The completed 100-outcome milestone below remains the last accepted source checkpoint.
+validation are in progress. The selected route takes the existing natural regional party through a native temple
+book quest, return reward and paid training with earned experience. The journey saves at the quest, portal,
+temple-entry, acquisition, return and progression boundaries. Three isolated headless processes cover acquisition,
+return/progression and retained-file verification. These new route checks are implemented but not yet accepted.
+The completed 100-outcome milestone below remains the last accepted runtime checkpoint.
 
 `codex/mm8` is the continuing development branch, registered in the `mm8-recruitment` checkout. It contains the
 MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and

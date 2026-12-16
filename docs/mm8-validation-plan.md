@@ -129,7 +129,8 @@ The final candidate converges the separate required delivery axes.
 Retain accepted native ore-provider input and paid-service continuation. Extend an opening/regional journey through
 an authored dungeon, return and progression route, or select a distinct missing Fortune source family. Reuse each
 accepted owner and identify the missing natural acquisition or transaction boundary before adding code.
-This remaining-work order starts no additional implementation after the completed 100-outcome task.
+The owner resumes this dungeon/return/progression slice on 2026-12-16, headless with frequent source and disposable
+save checkpoints. The selected temple book route and its pending acceptance are recorded on the status page.
 
 | Step | Planning predicate | Exit evidence |
 |---|---|---|

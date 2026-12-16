@@ -421,8 +421,22 @@ inline void templeDoor(EngineController &game, bool entering) {
     for (int frame = 0; frame < 120; ++frame) {
         if (pGameLoadingUI_ProgressBar->IsActive())
             game.skipLoadingScreen();
-        if (current_screen_type == SCREEN_NPC_DIALOGUE)
+        if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+            if (entering && speakingNpcId == 452 && !pParty->_questBits[static_cast<QuestBit>(403)]) {
+                const size_t before = pParty->pCharacters.size();
+                ASSERT_EQ(before, 4);
+                const auto inventory = journey_test::inventoryReceipt(pParty->pCharacters.rosterAt(3));
+                journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1);
+                ASSERT_EQ(static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType(), DIALOGUE_MM8_RECRUIT_OFFER);
+                journey_test::topic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+                game.tick();
+                ASSERT_EQ(pParty->pCharacters.size(), before + 1);
+                EXPECT_EQ(pParty->pCharacters.rosterIdAt(before), 3);
+                EXPECT_EQ(journey_test::inventoryReceipt(pParty->pCharacters[before]), inventory);
+                EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(403)]);
+            }
             journey_test::closeToGame(game);
+        }
         if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
             !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT) && !bDialogueUI_InitializeActor_NPC_ID)
             break;

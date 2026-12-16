@@ -16,9 +16,9 @@ The completed 100-outcome milestone below remains the last accepted runtime chec
 
 The owner resumes the saved plans on December 16, starting with retained-save stair and journey checks.
 The retained stair probe passes native controls, stair climbing, secret-door opening and visible chest targeting.
-The full dungeon, return and progression journey is unaccepted. Its latest full route reaches the temple but loses
-the party in combat. The requested high-Perception falling-room check now has authored mechanics and hidden-capture
-tests, pending execution. It preserves the native ceiling markings and third-fall floor-hint event. Source, private runners, retained disposable saves and plans remain on the development SSD.
+The full dungeon, return and progression journey is unaccepted. Its latest natural route acquires and saves the
+quest book, with the return path still under validation. The requested high-Perception falling-room mechanics
+check passes its native ceiling markings and third-fall floor-hint event. Hidden flash captures remain under review. Source, private runners, retained disposable saves and plans remain on the development SSD.
 
 `codex/mm8` is the continuing development branch, registered in the `mm8-recruitment` checkout. It contains the
 MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and

@@ -239,7 +239,8 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
                     std::printf("Nearby native decoration %d at (%.0f,%.0f,%.0f)\n",
                         std::to_underlying(decoration.uDecorationDescID), decoration.vPosition.x,
                         decoration.vPosition.y, decoration.vPosition.z);
-            ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+            if (mm8::startupSessionProfile())
+                ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
             std::fflush(stdout);
             throw Exception("Dungeon waypoint blocked: map={} party=({},{},{}) target=({},{}) remaining={} health={}/{}",
                 std::to_underlying(map), pParty->pos.x, pParty->pos.y, pParty->pos.z, target.x, target.y,
@@ -346,10 +347,10 @@ inline void openQuestHouse(EngineController &game) {
     if (pParty->pos.x < 10000) {
         if (pParty->pos.y > 10000) {
             const std::array<Vec2f, 9> fromBank = {{{4352, 13056}, {4352, 12544}, {5888, 12032},
-                {6400, 10300}, {8000, 10300}, {8400, 9450}, {5800, 8800}, {5800, 7600}, {5800, 6240}}};
+                {6400, 10300}, {8000, 10300}, {8400, 9450}, {5800, 8800}, {5800, 7600}, {6000, 6240}}};
             ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-bank-to-market", fromBank));
         } else {
-            const std::array<Vec2f, 2> fromStart = {{{5800, 7600}, {5800, 6240}}};
+            const std::array<Vec2f, 2> fromStart = {{{5800, 7600}, {6000, 6240}}};
             ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-start-to-market", fromStart));
         }
         const std::array<Vec2f, 6> east = {{{8000, 6240}, {8000, 5500}, {10528, 5500},

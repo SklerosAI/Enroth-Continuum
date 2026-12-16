@@ -244,6 +244,19 @@ static void acquireBook(EngineController &game, TestController &test, CommonTape
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "book-acquired-save"));
 }
 
+static void returnToEntrance(EngineController &game) {
+    // The hall's center platform has a 160-unit north edge. Ascend its real western side ramp first.
+    const std::array<Vec2f, 5> hallRamp = {{{-448, -256}, {-448, -512}, {-256, -512}, {-64, -512}, {64, -512}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-hall-side-ramp", hallRamp));
+    const std::array<Vec2f, 8> curve = {{{64, -768}, {64, -896}, {0, -1024}, {-128, -1152},
+        {-288, -1280}, {-400, -1440}, {-576, -1600}, {-768, -1728}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-winding-ramp", curve));
+    auto reverse = templeInterior;
+    std::ranges::reverse(reverse);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-return-to-entrance", std::span(reverse).subspan(2)));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, {-3008, -1696}, 45));
+}
+
 static void returnToTown(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-temple-island", templeApproach));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 467, {-18952, 8608}));
@@ -354,8 +367,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_BeginDungeon) {
     ASSERT_NO_FATAL_FAILURE(dj::outbound(game));
     ASSERT_NO_FATAL_FAILURE(dj::acquireBook(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::reverseLeg(game, "leave-book-alcove", dj::bookAlcoveRoute));
-    ASSERT_NO_FATAL_FAILURE(dj::reverseLeg(game, "temple-return-to-entrance", dj::templeInterior));
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, {-3008, -1696}, 45));
+    ASSERT_NO_FATAL_FAILURE(dj::returnToEntrance(game));
     ASSERT_NO_FATAL_FAILURE(dj::templeDoor(game, false));
     ASSERT_TRUE(pParty->_questBits[dj::acquiredQuest]);
     ASSERT_FALSE(pParty->_questBits[dj::acceptedQuest]);
@@ -487,4 +499,20 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_InspectRetainedStairs) {
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-book-platform-save"));
     ASSERT_NO_FATAL_FAILURE(dj::pointAtBookChest(game));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-stair-probe-save"));
+}
+
+GAME_TEST(MM8DungeonJourneyProfile, DISABLED_InspectRetainedReturn) {
+    namespace dj = dungeon_journey_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+    ASSERT_EQ(dj::count(dj::book), 1);
+    ASSERT_EQ(pParty->pCharacters.size(), 5);
+    ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(dj::returnToEntrance(game));
+    ASSERT_NO_FATAL_FAILURE(dj::templeDoor(game, false));
+    ASSERT_TRUE(pParty->_questBits[dj::acquiredQuest]);
+    ASSERT_FALSE(pParty->_questBits[dj::acceptedQuest]);
+    ASSERT_EQ(dj::count(dj::book), 1);
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-return-probe-save"));
 }

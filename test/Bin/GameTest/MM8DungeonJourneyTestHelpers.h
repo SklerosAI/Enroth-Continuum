@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 #include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "MM8JourneyTestHelpers.h"
 #include "Engine/Objects/Chest.h"
@@ -67,7 +70,7 @@ inline void defendParty(EngineController &game) {
     bool fought = false;
     for (int encounter = 0; encounter < 24; ++encounter) {
         std::vector<std::pair<float, int>> candidates;
-        for (const Actor &actor : pActors) {
+        for (Actor &actor : pActors) {
             const float distance = (actor.pos - pParty->pos).length();
             if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < 1400)
                 candidates.emplace_back(distance, actor.id);
@@ -105,7 +108,30 @@ inline void defendParty(EngineController &game) {
                     continue;
                 try {
                     journey_test::aimAtActor(game, target);
-                    journey_test::tap(game, PlatformKey::KEY_A);
+                    const int active = pParty->activeCharacterIndex();
+                    Character &member = pParty->pCharacters[active];
+                    bool cast = false;
+                    for (SpellId spell : {SPELL_FIRE_FIRE_BOLT, SPELL_MIND_MIND_BLAST}) {
+                        if (!member.knowsSpell(spell) || member.mana < 4)
+                            continue;
+                        const int mana = member.mana;
+                        game.castSpell(active, spell);
+                        game.tick();
+                        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                        game.pointMouseAtActor(target);
+                        game.pressAndReleaseButton(BUTTON_LEFT);
+                        game.tick(2); // Target publication precedes the actual learned cast by one input frame.
+                        ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                        EXPECT_LT(member.mana, mana);
+                        cast = true;
+                        break;
+                    }
+                    if (!cast) {
+                        if ((pActors[target].pos - pParty->pos).length() > 512 && !member.inventory.entry(ITEM_SLOT_BOW))
+                            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
+                        else
+                            journey_test::tap(game, PlatformKey::KEY_A);
+                    }
                 } catch (const Exception &) {
                     journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
                 }

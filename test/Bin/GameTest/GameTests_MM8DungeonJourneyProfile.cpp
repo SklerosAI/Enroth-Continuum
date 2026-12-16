@@ -65,6 +65,31 @@ static void acceptQuest(EngineController &game, TestController &test, CommonTape
     journey_test::closeToGame(game);
 }
 
+static void recruitAvailableCompanions(EngineController &game) {
+    journey_test::phase("native-inn-companions");
+    ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, static_cast<HouseId>(185)));
+    for (int roster : {1, 7}) {
+        ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(400 + roster)]);
+        const auto &member = pParty->pCharacters.rosterAt(roster);
+        const auto offer = std::ranges::find_if(window_SpeakInHouse->vButtons, [&](const GUIButton *button) {
+            return button->id.starts_with("MM8Inn_Offer") && button->label == member.name;
+        });
+        ASSERT_NE(offer, window_SpeakInHouse->vButtons.end());
+        const std::string button = (*offer)->id;
+        const size_t count = pParty->pCharacters.size();
+        const auto inventory = journey_test::inventoryReceipt(member);
+        game.pressGuiButton(button);
+        game.tick();
+        game.pressGuiButton("MM8Inn_Hire");
+        game.tick();
+        ASSERT_EQ(pParty->pCharacters.size(), count + 1);
+        EXPECT_EQ(pParty->pCharacters.rosterIdAt(count), roster);
+        EXPECT_EQ(journey_test::inventoryReceipt(pParty->pCharacters[count]), inventory);
+    }
+    journey_test::closeToGame(game);
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "native-companions-save"));
+}
+
 static void outbound(EngineController &game) {
     const std::array<Vec2f, 2> toMarket = {{{12508, 6240}, {9470, 6240}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-market", toMarket));
@@ -150,19 +175,25 @@ static void claim(EngineController &game, TestController &test, CommonTapeRecord
     auto owners = tapes.custom([] { return count(book); });
     auto quest = tapes.custom([] { return bool(pParty->_questBits[acceptedQuest]); });
     auto gold = tapes.custom([] { return pParty->GetGold(); });
-    auto experience = tapes.custom([] {
-        return std::pair(pParty->pCharacters[0].experience, pParty->pCharacters[1].experience);
-    });
+    const auto experienceValues = [] {
+        std::vector<uint64_t> result;
+        for (const Character &member : pParty->pCharacters)
+            result.push_back(member.experience);
+        return result;
+    };
+    auto experience = tapes.custom(experienceValues);
     const int64_t initialGold = pParty->GetGold();
-    const auto a = pParty->pCharacters[0].experience;
-    const auto b = pParty->pCharacters[1].experience;
+    const auto initialExperience = experienceValues();
+    auto rewardedExperience = initialExperience;
+    for (auto &value : rewardedExperience)
+        value += 750;
     test.startTaping();
     game.tick(); // Record the unclaimed balances before the native reward transaction.
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
     EXPECT_EQ(owners, tape(1, 0));
     EXPECT_EQ(quest, tape(false)); // Native map leave already cleared the accepted bit when the book was acquired.
     EXPECT_EQ(gold, tape(initialGold, initialGold + 500));
-    EXPECT_EQ(experience, tape(std::pair(a, b), std::pair(a + 750, b + 750)));
+    EXPECT_EQ(experience, tape(initialExperience, rewardedExperience));
     test.stopTaping();
     EXPECT_EQ(pNPCStats->pNPCData[34].dialogue_2_evt_id, 0);
     journey_test::closeToGame(game);
@@ -230,6 +261,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_BeginDungeon) {
     ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*regional));
     ASSERT_EQ(pParty->GetBankGold(), 9);
     ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(dj::recruitAvailableCompanions(game));
     ASSERT_NO_FATAL_FAILURE(dj::acceptQuest(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "quest-accepted-save"));
     ASSERT_NO_FATAL_FAILURE(dj::outbound(game));

@@ -408,6 +408,8 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_ContinueDungeon) {
     EXPECT_TRUE(vChests[0].inventory.entries(dj::book).empty());
     ASSERT_EQ(dj::count(dj::book), 1);
     ASSERT_NO_FATAL_FAILURE(dj::templeDoor(game, false));
+    ASSERT_NO_FATAL_FAILURE(dj::camp(game)); // Recover naturally after the live dungeon before the outdoor return.
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "rested-for-return-save"));
     ASSERT_NO_FATAL_FAILURE(dj::returnToTown(game));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "returned-quest-item-save"));
     ASSERT_NO_FATAL_FAILURE(dj::claim(game, test, tapes));

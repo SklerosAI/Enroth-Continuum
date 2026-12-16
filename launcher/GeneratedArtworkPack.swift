@@ -142,7 +142,13 @@ struct GeneratedArtworkPack {
         let stream = try FileHandle(forReadingFrom: file)
         defer { try? stream.close() }
         var hash = SHA256()
-        while let block = try stream.read(upToCount: 1024 * 1024), !block.isEmpty { hash.update(data: block) }
+        // Darwin FileHandle reads can autorelease their backing buffers. Release each chunk before the next
+        // read, so hashing several large optional packs stays bounded rather than retaining every chunk.
+        while try autoreleasepool(invoking: { () throws -> Bool in
+            guard let block = try stream.read(upToCount: 1024 * 1024), !block.isEmpty else { return false }
+            hash.update(data: block)
+            return true
+        }) {}
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

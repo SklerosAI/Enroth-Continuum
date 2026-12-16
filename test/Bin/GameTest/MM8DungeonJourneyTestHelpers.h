@@ -49,7 +49,11 @@ inline bool healActingCleric(EngineController &game) {
     if (pParty->pCharacters.size() < 2 || !pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1)
         return false;
     const Character &cleric = pParty->pCharacters[1];
-    if (!cleric.CanAct() || cleric.timeToRecovery || cleric.mana < 4)
+    const auto body = cleric.getActualSkillValue(SKILL_BODY);
+    if (!cleric.CanAct() || cleric.timeToRecovery || !cleric.knowsSpell(SPELL_BODY_FIRST_AID) || !body)
+        return false;
+    const int cost = pSpellDatas[SPELL_BODY_FIRST_AID].mana_per_skill[body.mastery()];
+    if (cleric.mana < cost)
         return false;
     int injured = -1;
     for (size_t active = 0; active < pParty->pCharacters.size(); ++active)

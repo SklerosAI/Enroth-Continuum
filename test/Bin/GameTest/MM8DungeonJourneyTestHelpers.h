@@ -12,6 +12,7 @@
 
 #include "MM8JourneyTestHelpers.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -41,6 +42,7 @@ inline void requireOrdinaryWorld() {
     ASSERT_FALSE(engine->config->debug.NoDamage.value());
     ASSERT_FALSE(engine->config->debug.NoActors.value());
     ASSERT_FALSE(engine->config->debug.InfiniteGold.value());
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
     ASSERT_EQ(pParty->uNumDeaths, 0);
     ASSERT_NO_FATAL_FAILURE(journey_test::alive());
 }
@@ -152,10 +154,19 @@ inline void defendParty(EngineController &game) {
                     const float meleeDistance = (pActors[target].pos - pParty->pos).length() - pActors[target].radius;
                     const bool inMeleeReach = meleeDistance <= 407.2f;
                     bool cast = false;
+                    const bool preferLearnedSpell = member.GetMeleeDamageMaximal() <= 8;
                     for (SpellId spell : {SPELL_FIRE_FIRE_BOLT, SPELL_MIND_MIND_BLAST}) {
-                        if (inMeleeReach || !member.knowsSpell(spell) || member.mana < 4)
+                        if ((inMeleeReach && !preferLearnedSpell) || !member.knowsSpell(spell))
+                            continue;
+                        const auto skill = member.getActualSkillValue(skillForSpell(spell));
+                        if (!skill)
+                            continue;
+                        const int cost = pSpellDatas[spell].mana_per_skill[skill.mastery()];
+                        if (member.mana < cost)
                             continue;
                         const int mana = member.mana;
+                        std::printf("Native learned attack active=%d spell=%d cost=%d mana=%d\n", active,
+                            std::to_underlying(spell), cost, mana);
                         game.castSpell(active, spell);
                         game.tick();
                         ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);

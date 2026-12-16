@@ -442,6 +442,63 @@ GAME_TEST(MM6Dungeons, LairOfTheWolfCorridorWallBlocksWalking) {
     EXPECT_EQ(stops[0], stops[1]);
 }
 
+GAME_TEST(MM6Dungeons, WalkAndJumpUpTheSecretDoorRamp) {
+    // Fixture: remove actors to isolate movement, then start below the real ramp behind Angela. The former dungeon
+    // checks teleported directly to door faces and never crossed this 53-degree approach.
+    for (bool jump : {false, true}) {
+        SCOPED_TRACE(jump);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        startNewGameThroughInput(game);
+        game.teleportTo(pMapTable->GetMapInfo("d02.blv"), Vec3f(3330, 7100, -1100), 90);
+        game.tick(4);
+        ASSERT_LT(pParty->pos.y, 7277);
+        auto height = tapes.custom([] { return pParty->pos.z; });
+        auto position = tapes.custom([] { return pParty->pos.y; });
+        test.startTaping();
+        game.pressKey(PlatformKey::KEY_UP);
+        if (jump)
+            game.pressAndReleaseKey(PlatformKey::KEY_X);
+        for (int frame = 0; frame < 80 && pParty->pos.y < 7370; ++frame)
+            game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        EXPECT_GT(pParty->pos.y, 7370);
+        EXPECT_GT(pParty->pos.z, -1020);
+        game.tick(4);
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(4);
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        EXPECT_LT(pParty->pos.y, 7462); // The closed door still blocks ordinary forward input.
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick(30); // The actual secret door opens, without moving the party to the interaction point.
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(12);
+        game.releaseKey(PlatformKey::KEY_UP);
+        EXPECT_GT(pParty->pos.y, 7550);
+        EXPECT_GT(pParty->pos.z, -900);
+        EXPECT_GT(position.back(), position.front());
+        EXPECT_GT(height.back(), height.front());
+    }
+}
+
+GAME_TEST(MM6Dungeons, SteepRockBesideTheSecretDoorStillBlocksWalking) {
+    // Fixture: no actors, on the actual steeper rock beside the secret-door ramp, facing uphill.
+    engine->config->debug.NoActors.setValue(true);
+    startNewGameThroughInput(game);
+    game.teleportTo(pMapTable->GetMapInfo("d02.blv"), Vec3f(3837, 7095, -978), 45);
+    game.tick(2);
+    ASSERT_EQ(pParty->floor_face_id, 1848);
+    ASSERT_LT(pIndoor->faces[1848].facePlane.normal.z, 0.5f);
+    const float before = pParty->pos.z;
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(2);
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick();
+    EXPECT_LE(pParty->pos.z, before + 5);
+}
+
 GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
     // The Abandoned Temple's monsters never noticed the party, and the party could rest next to them. Now the bats of
     // the entrance hall bite and the party can't rest there. In the cage room, far from every monster, it rests and

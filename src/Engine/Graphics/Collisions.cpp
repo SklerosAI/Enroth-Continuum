@@ -1016,7 +1016,10 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
 
         if (collision_state.pid.type() == OBJECT_Face) {
             BLVFace *pFace = &pIndoor->faces[collision_state.pid.id()];
-            bool bFaceSlopeTooSteep = pFace->facePlane.normal.z > 0.0f && pFace->facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint
+            // MM6.exe 0x464456 keeps indoor floor normals >= 0x8000 stable. Its authored secret-door ramps
+            // include slopes above 45 degrees. MM7/MM8 retain their existing walkability cutoff.
+            const float slopeLimit = engine->gameTitle() == GameTitle::MM6 ? 0.5f : 0.70767211914f;
+            bool bFaceSlopeTooSteep = pFace->facePlane.normal.z > 0.0f && pFace->facePlane.normal.z < slopeLimit;
 
             // TODO(pskelton): Better way to do this? Maybe add a climbable attribute
             if (engine->gameTitle() == GameTitle::MM7 && engine->_currentLoadedMapId == MAP_TIDEWATER_CAVERNS) {  // Special case for steep staircase in tidewater

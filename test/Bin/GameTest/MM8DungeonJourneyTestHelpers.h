@@ -42,6 +42,8 @@ inline void walkLeg(EngineController &game, std::string_view label, std::span<co
     journey_test::phase(label);
     for (size_t index = 0; index < points.size(); ++index) {
         std::printf("Dungeon waypoint %zu/%zu target=(%.0f,%.0f)\n", index + 1, points.size(), points[index].x, points[index].y);
+        for (const Character &member : pParty->pCharacters)
+            std::printf("  retained member health=%d mana=%d\n", member.health, member.mana);
         std::fflush(stdout);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, points[index], 70));

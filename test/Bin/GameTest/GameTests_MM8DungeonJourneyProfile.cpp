@@ -10,9 +10,8 @@
 
 namespace dungeon_journey_test {
 
-static constexpr std::array<Vec2f, 36> coast = {{
-    {2816, 11520}, {2816, 6912}, {768, 6912}, {768, 6400}, {-256, 6400}, {-256, 5888},
-    {-1280, 5888}, {-1280, 5376}, {-2304, 5376}, {-2304, 4864}, {-3840, 4864}, {-3840, 4352},
+static constexpr std::array<Vec2f, 29> coast = {{
+    {-1280, 5376}, {-2304, 5376}, {-2304, 4864}, {-3840, 4864}, {-3840, 4352},
     {-4864, 4352}, {-4864, 3840}, {-6400, 3840}, {-6400, 3328}, {-6912, 3328}, {-6912, 2816},
     {-7424, 2816}, {-7424, 2304}, {-7936, 2304}, {-7936, 1792}, {-8448, 1792}, {-8448, 768},
     {-9472, 768}, {-9472, 256}, {-10496, 256}, {-10496, -256}, {-11008, -256}, {-11008, -768},
@@ -67,13 +66,10 @@ static void acceptQuest(EngineController &game, TestController &test, CommonTape
 }
 
 static void outbound(EngineController &game) {
-    const std::array<Vec2f, 4> toMarket = {{{12508, 6240}, {9470, 6240}, {6000, 6240}, {5800, 7600}}};
+    const std::array<Vec2f, 2> toMarket = {{{12508, 6240}, {9470, 6240}}};
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "quest-to-market", toMarket));
-    const std::array<Vec2f, 8> toBank = {{{5800, 8800}, {8400, 9450}, {8000, 10300}, {6400, 10300},
-        {5888, 12032}, {4352, 12544}, {4352, 13056}, {4384, 13788}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "market-to-bank", toBank));
-    const std::array<Vec2f, 4> bankToTavern = {{{4352, 13056}, {2816, 13056}, {2816, 11520}, {2628, 11264}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "bank-to-tavern", bankToTavern));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "opening-portal-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "town-to-first-gate", coast));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 453, {-21528, -1384}));
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(1)]);
@@ -142,8 +138,9 @@ static void returnToTown(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-second-island", secondIsland));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 465, {-12496, -9728}));
     ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "return-town", coast));
-    const std::array<Vec2f, 4> toBank = {{{2816, 11520}, {2816, 13056}, {4352, 13056}, {4384, 13788}}};
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-bank", toBank));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+    const std::array<Vec2f, 2> toQuest = {{{9470, 6240}, {12508, 6240}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-quest-street", toQuest));
 }
 
 static void claim(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {

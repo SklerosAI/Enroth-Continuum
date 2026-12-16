@@ -363,6 +363,10 @@ inline void openQuestHouse(EngineController &game) {
 
 inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    if ((pParty->pos.xy() - arrival).length() < 180) {
+        journey_test::phase(fmt::format("crossed-plate-{}", event));
+        return; // The preceding native route leg may already have stepped onto the active return plate.
+    }
     const auto found = std::ranges::min_element(pOutdoor->faces, {}, [event](const BLVFace &face) {
         return face.eventId == event && (face.attributes & FACE_PRESSURE_PLATE) ?
             (face.boundingBox.center().xy() - pParty->pos.xy()).length() : std::numeric_limits<float>::max();
@@ -372,13 +376,27 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
     const Vec2f center = found->boundingBox.center().xy();
     const Vec2f delta = pParty->pos.xy() - center;
     ASSERT_GT(delta.length(), 0);
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, center + delta / delta.length() * 300, 55));
-    ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, center));
+    const Vec2f approach = center + delta / delta.length() * 300;
     bool arrived = false;
+    const MapId map = engine->_currentLoadedMapId;
+    for (int frame = 0; frame < 180 && (pParty->pos.xy() - approach).length() > 55 && !arrived; ++frame) {
+        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        ASSERT_EQ(engine->_currentLoadedMapId, map);
+        const int error = journey_test::headingError(approach);
+        if (std::abs(error) > 60) {
+            journey_test::tap(game, error > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
+        } else {
+            journey_test::tap(game, PlatformKey::KEY_UP, 3);
+        }
+        arrived = (pParty->pos.xy() - arrival).length() < 180;
+    }
+    ASSERT_TRUE(arrived || (pParty->pos.xy() - approach).length() <= 55);
+    if (!arrived)
+        ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, center));
     std::printf("Plate %d center=(%.0f,%.0f) height=(%.0f,%.0f) approach=(%.0f,%.0f,%.0f)\n",
         event, center.x, center.y, found->boundingBox.z1, found->boundingBox.z2,
         pParty->pos.x, pParty->pos.y, pParty->pos.z);
-    for (int frame = 0; frame < 180; ++frame) {
+    for (int frame = 0; frame < 180 && !arrived; ++frame) {
         if (frame == 20)
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
         journey_test::tap(game, PlatformKey::KEY_UP, 3);

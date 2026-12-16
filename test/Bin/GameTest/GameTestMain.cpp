@@ -321,9 +321,10 @@ static constexpr std::array<std::string_view, 3> mm8RegionalJourneyProfileFilter
     "MM8RegionalJourneyProfile.DISABLED_BeginRegional", "MM8RegionalJourneyProfile.DISABLED_ContinueRegional",
     "MM8RegionalJourneyProfile.DISABLED_VerifyRegional",
 };
-static constexpr std::array<std::string_view, 3> mm8DungeonJourneyProfileFilters = {
+static constexpr std::array<std::string_view, 4> mm8DungeonJourneyProfileFilters = {
     "MM8DungeonJourneyProfile.DISABLED_BeginDungeon", "MM8DungeonJourneyProfile.DISABLED_ContinueDungeon",
     "MM8DungeonJourneyProfile.DISABLED_VerifyDungeon",
+    "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney",
 };
 static constexpr std::string_view mm8EnvironmentProfileWriteFilter = "MM8EnvironmentEventsProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8EnvironmentProfileCaptureFilter = "MM8EnvironmentEventsProfile.DISABLED_CaptureRetainedProfile";
@@ -596,6 +597,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8JourneyProfile.DISABLED_CaptureRecruitedInventory" ||
                filter == "MM8JourneyProfile.DISABLED_CaptureOpeningChest" ||
                filter == "MM8RegionalJourneyProfile.DISABLED_CaptureRegionalServices" ||
+               filter == "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney" ||
                filter == mm8PartyDeathProfileCaptureFilter ||
                filter == mm8MagicGuildProfileCaptureFilter ||
                filter == mm8EnvironmentProfileCaptureFilter ||
@@ -932,7 +934,7 @@ int platformMain(int argc, char **argv) {
         const bool profileCapture = filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
             filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||
-            filter == mm8EnvironmentProfileCaptureFilter;
+            filter == mm8EnvironmentProfileCaptureFilter || filter == "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney";
         const bool dragoonCustomMm8Profile = std::ranges::find(mm8DragoonProfileFilters, filter) != mm8DragoonProfileFilters.end() &&
             filter != mm8DragoonProfileWriteFilter && filter != "MM8DragoonProfile.DISABLED_RefuseDisabledProfile";
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||

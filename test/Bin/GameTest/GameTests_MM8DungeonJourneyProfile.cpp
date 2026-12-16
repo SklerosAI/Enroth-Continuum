@@ -1,6 +1,7 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -8,6 +9,8 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonJourneyTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 
 namespace dungeon_journey_test {
@@ -345,4 +348,29 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_VerifyDungeon) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), finalBytes.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
     ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());
+}
+
+GAME_TEST(MM8DungeonJourneyProfile, DISABLED_CaptureRetainedJourney) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_DUNGEON_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    const auto before = Blob::copy(ufs->read("saves/save000.mm8"));
+    loadClassProfile(game, "save000.mm8");
+    const auto capture = [&](std::string_view suffix) {
+        const std::string path = fmt::format("{}-{}.png", stem, suffix);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    capture("world");
+    for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {
+        game.goToInventory(active);
+        game.moveMouse({620, 460});
+        game.tick();
+        capture(fmt::format("member-{}", active + 1));
+        journey_test::closeToGame(game);
+    }
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str());
 }

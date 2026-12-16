@@ -54,6 +54,9 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         "--user-path", result.userPath,
         "User data folder. Defaults to the selected game's separate profile.")->check(CLI::ExistingDirectory)->option_text("PATH");
     app->add_option(
+        "--sprite-scale", result.spriteScale,
+        "Sprite artwork resolution multiple for this launch only: 1, 2, 4 or 8.")->check(CLI::IsMember({1, 2, 4, 8}));
+    app->add_option(
         "--world-texture-scale", result.worldTextureScale,
         "Artwork pack resolution multiple for this launch only: 1, 2, 4 or 8.")->check(CLI::IsMember({1, 2, 4, 8}));
     app->add_flag(

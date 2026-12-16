@@ -469,7 +469,7 @@ bool Chest::open(int uChestID, Pid objectPid) {
 
             // adjust height to account for different sprite sizes and offset
             SpriteFrame *frame = pSpellObject.spriteFrame();
-            const int height = frame->sprites[0]->height() / engine->config->graphics.WorldTextureScale.value();
+            const int height = frame->sprites[0]->height() / engine->config->graphics.SpriteScale.value();
             if (frame->flags & SPRITE_FRAME_CENTER) {
                 // centering
                 pOut += Vec3f(0, 0, height / 4);

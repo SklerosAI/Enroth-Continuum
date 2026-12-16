@@ -111,6 +111,9 @@ void validateGameStarterOptions(const GameStarterOptions &options) {
     if (options.worldTextureScale && *options.worldTextureScale != 1 && *options.worldTextureScale != 2 &&
         *options.worldTextureScale != 4 && *options.worldTextureScale != 8)
         throw Exception("Artwork pack texture scale must be 1, 2, 4 or 8.");
+    if (options.spriteScale && *options.spriteScale != 1 && *options.spriteScale != 2 &&
+        *options.spriteScale != 4 && *options.spriteScale != 8)
+        throw Exception("Artwork pack sprite scale must be 1, 2, 4 or 8.");
     const GameTitleStartupInfo info = gameTitleStartupInfo(options.gameTitle);
     if (options.mm8SessionPreview && (options.gameTitle != GameTitle::MM8 || options.mm8FoundationTest ||
                                       options.dataPath.isEmpty() || (options.ramFsUserData ? !options.userPath.isEmpty() : options.userPath.isEmpty())))
@@ -213,7 +216,11 @@ void GameStarter::initialize() {
 #endif
     MM_INFO("Built in resource override is {}.", _config->debug.OverrideBuiltInResources.value() ? "enabled" : "disabled");
 
-    // Patch config.
+    // Patch config. Legacy combined packs specify only world scale and infer the same sprite scale.
+    if (_options.spriteScale || _options.worldTextureScale) {
+        _savedSpriteScale = _config->graphics.SpriteScale.value();
+        _config->graphics.SpriteScale.setValue(_options.spriteScale.value_or(_options.worldTextureScale.value_or(1)));
+    }
     if (_options.worldTextureScale) {
         _savedWorldTextureScale = _config->graphics.WorldTextureScale.value();
         _config->graphics.WorldTextureScale.setValue(*_options.worldTextureScale);
@@ -463,6 +470,8 @@ void GameStarter::run() {
         const std::string_view configName = gameTitleStartupInfo(_options.gameTitle).configName;
         if (_options.gameTitle == GameTitle::MM8 && !_options.ramFsUserData && !mm8::startupSessionProfile())
             throw Exception("MM8 profile changed before configuration could be saved");
+        if (_savedSpriteScale)
+            _config->graphics.SpriteScale.setValue(*_savedSpriteScale);
         if (_savedWorldTextureScale)
             _config->graphics.WorldTextureScale.setValue(*_savedWorldTextureScale);
         _config->save(ufs->openForWriting(configName).get());

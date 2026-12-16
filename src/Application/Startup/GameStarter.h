@@ -61,6 +61,7 @@ class GameStarter {
     std::unique_ptr<Environment> _environment;
     std::shared_ptr<GameConfig> _config;
     std::optional<int> _savedWorldTextureScale;
+    std::optional<int> _savedSpriteScale;
     std::unique_ptr<Platform> _platform;
     std::unique_ptr<PlatformApplication> _application;
     std::unique_ptr<Renderer> _renderer;

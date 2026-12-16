@@ -841,6 +841,9 @@ class GameConfig : public Config {
         Int WorldTextureScale = {this, "world_texture_scale", 1, &world_texture::validateScale,
             "Resolution multiple 1, 2, 4 or 8 of a complete replacement world artwork pack. 1 for original artwork."};
 
+        Int SpriteScale = {this, "sprite_scale", 1, &world_texture::validateScale,
+            "Resolution multiple 1, 2, 4 or 8 of replacement sprites. Independent of world bitmap resolution."};
+
         Float Saturation = {this, "saturation", 0.65f, "Colour saturation multiplier for textures and palettes"};
         Float Lightness = {this, "lightness", 1.1f, "Colour lightness multiplier for textures and palettes"};
 

@@ -786,9 +786,11 @@ Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign 
 
 The owner's 2026-12-16 selection uses plain upscaled original sprites for the optional MM8 game-use pack.
 Generated reconstructions remain retained private experiments. Claude owns MM8 pack production.
-The source scale adapter accepts resolution multiples 1, 2, 4 and 8 for a separate data root. It keeps original
-map UV repetition and logical monster-portrait and trap-sprite sizes. A launch-only scale restores the prior
-configuration value before writing settings. Original artwork uses scale 1. Existing MM8 session/profile and
+The source scale adapter accepts independent bitmap and sprite resolution multiples 1, 2, 4 and 8 for a separate
+data root. The sprite-only MM8 pack uses world bitmap scale 1 and sprite scale 4, retaining original world textures.
+It keeps original map UV repetition and logical monster-portrait and trap-sprite sizes. Launch-only scales restore
+the prior configuration values before writing settings. Original artwork uses both scales at 1. Legacy combined
+packs specifying only world scale infer the same sprite scale. Existing MM8 session/profile and
 provider admission remains in force.
 
 Source implementation alone does not validate a full pack or a replacement helper. The preserved December 6

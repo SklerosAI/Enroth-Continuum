@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the private Upscale artwork pack for MM6 or MM7 from the installed archives.
+"""Builds the private Upscale artwork pack for MM6, MM7 or MM8 from the installed archives.
 
-Every reference-edit sprite and world texture is a 4x Lanczos upscale of its original, taken straight from the native
+Every reference-edit sprite, and for MM6 and MM7 every world texture, is a 4x Lanczos upscale of its original, taken straight from the native
 palette indices. Each opaque pixel maps back to a colour index the original image already used, so monster ranks
 that share one sprite with different palettes keep their colours. Native UI stays byte-identical. The pack is a data
 root for Atlas: generated-art.json, replacement archives, and links to every other installed file.
@@ -17,11 +17,16 @@ CODEC = D / 'artifacts/mm6/full-graphics-8up-2026-12-09/project/scripts/mm6-pack
 MASKS = Path('/Users/tburton2/Desktop/Repos/Enroth-Continuum/resources/data/resource_mask_table.json')
 GAMES = Path.home() / 'Library/Application Support/Enroth Continuum/Game Data'
 SCALE = 4
-LAYOUT = {  # Installed root, data folder, the three replaced archives and the frame-table archive and record size.
+LAYOUT = {  # Installed root, data folder, archives, the frame-table archive and record size, and the replaced archives.
     'mm6': {'root': GAMES / 'MM6/app', 'data': 'data', 'bitmaps': 'BITMAPS.LOD', 'sprites': 'SPRITES.LOD',
-            'tables': 'icons.lod', 'record': 56, 'manifest': ['data/bitmaps.lod', 'data/sprites.lod', 'data/icons.lod']},
+            'tables': 'icons.lod', 'record': 56, 'replaced': ('bitmaps', 'sprites', 'tables'),
+            'manifest': ['data/bitmaps.lod', 'data/sprites.lod', 'data/icons.lod']},
     'mm7': {'root': GAMES / 'MM7', 'data': 'DATA', 'bitmaps': 'BITMAPS.LOD', 'sprites': 'SPRITES.LOD',
-            'tables': 'Events.lod', 'record': 60, 'manifest': ['data/bitmaps.lod', 'data/sprites.lod', 'data/events.lod']},
+            'tables': 'Events.lod', 'record': 60, 'replaced': ('bitmaps', 'sprites', 'tables'),
+            'manifest': ['data/bitmaps.lod', 'data/sprites.lod', 'data/events.lod']},
+    'mm8': {'root': GAMES / 'MM8', 'data': 'Data', 'bitmaps': 'bitmaps.lod', 'sprites': 'sprites.lod',
+            'tables': 'EnglishT.lod', 'record': 60, 'replaced': ('sprites', 'tables'),
+            'manifest': ['data/sprites.lod', 'data/englisht.lod']},
 }
 IMAGE1, FIDGET, IMAGES3 = 0x10, 0x40, 0x10000
 
@@ -152,6 +157,55 @@ def make_texture(job):
     return name, out
 
 
+class Mm8Lod:
+    """An MMVIII archive, whose directory entries are a 64-byte name, offset, size and a zero word."""
+
+    def __init__(self, path):
+        self.data = Path(path).read_bytes()
+        assert self.data[:4] == b'LOD\0' and self.data[4:10] == b'MMVIII'
+        self.base, = struct.unpack_from('<I', self.data, 272)
+        count, = struct.unpack_from('<H', self.data, 284)
+        self.entries = {}
+        for i in range(count):
+            name, offset, size, zero = struct.unpack_from('<64sIII', self.data, self.base + 76 * i)
+            assert zero == 0 and self.base + offset + size <= len(self.data)
+            self.entries[name.split(b'\0')[0].decode('latin-1').lower()] = (i, offset, size)
+
+    def raw(self, name):
+        _, offset, size = self.entries[name]
+        return self.data[self.base + offset:self.base + offset + size]
+
+    def entry(self, name):
+        """A payload in the MM6/MM7 form, its 64-byte name field cut to the 16 bytes of the shared image header."""
+        raw = self.raw(name)
+        assert not any(raw[16:64])
+        return raw[:16] + raw[64:]
+
+    def native(self, name, entry):
+        """The inverse of entry(): the MM6/MM7 form payload with this archive's 64-byte name field restored."""
+        return self.raw(name)[:64] + entry[16:]
+
+    def write(self, out, replacements):
+        """Writes a copy with the named payloads replaced, every other byte of every other payload unchanged."""
+        count = len(self.entries)
+        directory, payloads, offset = bytearray(self.data[self.base:self.base + 76 * count]), [], 76 * count
+        for name, (i, _, _) in sorted(self.entries.items(), key=lambda e: e[1][1]):  # Payloads keep their on-disk order.
+            payload = replacements.get(name, self.raw(name))
+            struct.pack_into('<II', directory, 76 * i + 64, offset, len(payload))
+            payloads.append(payload)
+            offset += len(payload)
+        prefix = bytearray(self.data[:self.base])
+        struct.pack_into('<I', prefix, 276, offset)
+        Path(out).write_bytes(bytes(prefix) + directory + b''.join(payloads))
+        check = Mm8Lod(out)
+        assert list(check.entries) == list(self.entries)
+        assert all(check.raw(n) == replacements.get(n, self.raw(n)) for n in self.entries)
+
+
+def table_archive(path):
+    return Mm8Lod(path) if Path(path).read_bytes()[4:10] == b'MMVIII' else codec.LodReader(path)
+
+
 def unwrap(raw):
     if raw[4:8] == b'mvii':
         packed, unpacked = struct.unpack_from('<II', raw, 8)
@@ -205,6 +259,8 @@ def build(args):
     masks = {k.lower(): v for k, v in masks.items()} if isinstance(masks, dict) else {}
     sprites = sorted({a['name'].lower() for a in inventory if a['kind'] == 'sprite'} - keep_sprites)
     textures = sorted({a['name'].lower() for a in inventory if a['kind'] == 'texture'} - keep_bitmaps)
+    if 'bitmaps' not in layout['replaced']:
+        textures = []
     for kind in ('sprites', 'bitmaps'):
         (work / kind).mkdir(parents=True)
     with multiprocessing.Pool(args.jobs, setup, (game, masks)) as pool:
@@ -214,11 +270,12 @@ def build(args):
                       'textures': len(done_textures), 'skipped_textures': len(textures) - len(done_textures)}), flush=True)
 
     data_in = source / layout['data']
-    tables = codec.LodReader(data_in / layout['tables'])
-    original = tables.raw('dsft.bin')
+    tables = table_archive(data_in / layout['tables'])
+    original = tables.entry('dsft.bin') if isinstance(tables, Mm8Lod) else tables.raw('dsft.bin')
     existing = set(codec.LodReader(data_in / layout['sprites']).entries)
     table, count = scaled_frames(unwrap(original), layout['record'], set(done_sprites), existing,
                                  set(protection.get('protected_frame_indices', [])))
+    frames, = struct.unpack_from('<I', table)
     wrapped = work / 'dsft.bin'
     wrapped.write_bytes(wrap_table(bytes(original), table))
     assert unwrap(wrapped.read_bytes()) == table
@@ -226,13 +283,17 @@ def build(args):
     data_out = out / layout['data']
     data_out.mkdir(parents=True)
     archives = []
-    for key, replacements in (('bitmaps', done_textures), ('sprites', done_sprites), ('tables', {'dsft.bin': str(wrapped)})):
+    replacements = {'bitmaps': done_textures, 'sprites': done_sprites, 'tables': {'dsft.bin': str(wrapped)}}
+    for key in layout['replaced']:
         name = layout[key]
-        codec.stream_lod(data_in / name, data_out / name, replacements)
+        if isinstance(tables, Mm8Lod) and key == 'tables':
+            tables.write(data_out / name, {'dsft.bin': tables.native('dsft.bin', wrapped.read_bytes())})
+        else:
+            codec.stream_lod(data_in / name, data_out / name, replacements[key])
         archives.append({'path': f'data/{name.lower()}',
                          'byteCount': (data_out / name).stat().st_size, 'sha256': sha(data_out / name),
                          'sourceSHA256': sha(data_in / name)})
-    replaced = {layout[k].lower() for k in ('bitmaps', 'sprites', 'tables')}
+    replaced = {layout[k].lower() for k in layout['replaced']}
     for item in data_in.iterdir():
         if item.name.lower() not in replaced:
             (data_out / item.name).symlink_to(item, target_is_directory=item.is_dir())
@@ -240,14 +301,16 @@ def build(args):
         if item.name.lower() not in {'data', 'saves', 'profiles'}:
             (out / item.name).symlink_to(item, target_is_directory=item.is_dir())
     assert [a['path'] for a in archives] == layout['manifest']
-    manifest = {'formatVersion': 1, 'game': game, 'status': 'complete', 'worldTextureScale': SCALE,
+    manifest = {'formatVersion': 1, 'game': game, 'status': 'complete',
+                'worldTextureScale': SCALE if done_textures else 1, 'spriteScale': SCALE,
                 'generatedAssetCount': len(done_sprites) + len(done_textures), 'nativeUIUnchanged': True,
                 'archives': archives}
     (out / 'generated-art.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    (out / 'README.txt').write_text('Upscale artwork pack: every sprite and world texture is a 4x Lanczos upscale of the '
-                                    'original, mapped back to the original palette indices. Native UI is unchanged.\n')
+    what = 'every sprite and world texture' if done_textures else 'every sprite'
+    (out / 'README.txt').write_text(f'Upscale artwork pack: {what} is a 4x Lanczos upscale of the original, mapped back '
+                                    'to the original palette indices. Native UI is unchanged.\n')
     shutil.rmtree(work)
-    print(json.dumps({'pack': str(out), 'scaled_frames': count, 'archives': archives}), flush=True)
+    print(json.dumps({'pack': str(out), 'frames': frames, 'scaled_frames': count, 'archives': archives}), flush=True)
 
 
 def wrap_table(original, payload):

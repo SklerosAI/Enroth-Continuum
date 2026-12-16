@@ -349,7 +349,11 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
     for (int frame = 0; frame < 180; ++frame) {
         if (frame == 20)
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
-        journey_test::tap(game, PlatformKey::KEY_UP);
+        journey_test::tap(game, PlatformKey::KEY_UP, 3);
+        if (frame % 30 == 0)
+            std::printf("Plate frame %d position=(%.0f,%.0f,%.0f) radius=%d jump=%d water=%d\n",
+                frame, pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->radius, pParty->jump_strength,
+                pOutdoor->pTerrain.isWaterByPos(pParty->pos));
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         if ((pParty->pos.xy() - arrival).length() < 180) {
             arrived = true;

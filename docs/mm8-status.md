@@ -4,6 +4,12 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The owner resumes MM8 development on 2026-12-16 for an authored dungeon, return and progression journey.
+Execution stays headless, with frequent source and disposable-profile checkpoints. Ordinary owner profiles and
+the installed app remain outside this source-development task. The next gate extends natural prerequisites and
+actual input through dungeon objectives, return rewards and fresh-process continuation. Route selection and
+validation are in progress. The completed 100-outcome milestone below remains the last accepted source checkpoint.
+
 `codex/mm8` is the continuing development branch, registered in the `mm8-recruitment` checkout. It contains the
 MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and
 opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling

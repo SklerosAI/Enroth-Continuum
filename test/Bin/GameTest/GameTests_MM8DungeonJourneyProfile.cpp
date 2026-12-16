@@ -55,6 +55,7 @@ static void acceptQuest(EngineController &game, TestController &test, CommonTape
     const int64_t initialGold = pParty->GetGold();
     const auto initialExperience = pParty->pCharacters[0].experience;
     test.startTaping();
+    game.tick(); // Record the initial owners before submitting the native transaction.
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
     EXPECT_EQ(quest, tape(false, true));
@@ -113,6 +114,7 @@ static void acquireBook(EngineController &game, TestController &test, CommonTape
     auto owners = tapes.custom([] { return count(book); });
     const Pointi point = chestTable[vChests[0].chestTypeId].inventoryOffset + entry.geometry().topLeft() * 32 + Pointi(16, 16);
     test.startTaping();
+    game.tick(); // Record the book in the chest before transferring its owner.
     game.pressAndReleaseButton(BUTTON_LEFT, mm8ChestScreenPoint(point));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, book);
@@ -153,6 +155,7 @@ static void claim(EngineController &game, TestController &test, CommonTapeRecord
     const auto a = pParty->pCharacters[0].experience;
     const auto b = pParty->pCharacters[1].experience;
     test.startTaping();
+    game.tick(); // Record the unclaimed balances before the native reward transaction.
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
     EXPECT_EQ(owners, tape(1, 0));
     EXPECT_EQ(quest, tape(false)); // Native map leave already cleared the accepted bit when the book was acquired.
@@ -197,6 +200,7 @@ static void trainEarnedLevel(EngineController &game, TestController &test, Commo
     auto gold = tapes.custom([] { return pParty->GetGold(); });
     auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
     test.startTaping();
+    game.tick(); // Record the earned level and quoted balance before paying for training.
     game.pressGuiButton("HouseDialogue_Option0");
     game.tick(2); // Native training consumes a queued Escape before returning its next offer.
     EXPECT_EQ(levels, tape(level, level + 1));
@@ -252,6 +256,20 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_ContinueDungeon) {
     loadClassProfile(game, "quicksave0.mm8");
     ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*outside));
     ASSERT_EQ(dj::count(dj::book), 1);
+    const auto inside = journey_test::saved("save000.mm8");
+    ASSERT_TRUE(inside->indoors());
+    ASSERT_NE(inside->indoorDelta(), nullptr);
+    ASSERT_NO_FATAL_FAILURE(dj::templeDoor(game, true));
+    ASSERT_EQ(vChests.size(), inside->indoorDelta()->chests.size());
+    for (size_t chest = 0; chest < vChests.size(); ++chest) {
+        SCOPED_TRACE(chest);
+        Chest_MM7 restored;
+        captureMM8Chest(vChests[chest], mm8::liveInventoryContext(), &restored);
+        EXPECT_EQ(std::memcmp(&restored, &inside->indoorDelta()->chests[chest], sizeof(restored)), 0);
+    }
+    EXPECT_TRUE(vChests[0].inventory.entries(dj::book).empty());
+    ASSERT_EQ(dj::count(dj::book), 1);
+    ASSERT_NO_FATAL_FAILURE(dj::templeDoor(game, false));
     ASSERT_NO_FATAL_FAILURE(dj::returnToTown(game));
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "returned-quest-item-save"));
     ASSERT_NO_FATAL_FAILURE(dj::claim(game, test, tapes));
@@ -282,6 +300,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_VerifyDungeon) {
     const auto initialGold = pParty->GetGold();
     const auto initialExperience = pParty->pCharacters[0].experience;
     test.startTaping();
+    game.tick(); // Record the retained reward before visiting the remaining information topic.
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1);
     EXPECT_EQ(gold, tape(initialGold));
     EXPECT_EQ(experience, tape(initialExperience));

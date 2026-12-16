@@ -73,6 +73,10 @@ inline void expectLoaded(const MM8StagedSession &expected) {
     ASSERT_EQ(pParty->pCharacters.rosterSize(), expected.party().pCharacters.rosterSize());
     for (size_t active = 0; active < pParty->pCharacters.size(); ++active)
         EXPECT_EQ(pParty->pCharacters.rosterIdAt(active), expected.party().pCharacters.rosterIdAt(active));
+    for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {
+        EXPECT_EQ(pParty->pCharacters[active].health, expected.party().pCharacters[active].health);
+        EXPECT_EQ(pParty->pCharacters[active].mana, expected.party().pCharacters[active].mana);
+    }
     for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
         const auto &actual = pParty->pCharacters.rosterAt(roster);
         const auto &saved = expected.party().pCharacters.rosterAt(roster);
@@ -82,8 +86,13 @@ inline void expectLoaded(const MM8StagedSession &expected) {
         EXPECT_EQ(actual.classType, saved.classType);
         EXPECT_EQ(actual.uLevel, saved.uLevel);
         EXPECT_EQ(actual.experience, saved.experience);
+        EXPECT_EQ(actual.uSkillPoints, saved.uSkillPoints);
         EXPECT_EQ(actual._stats, saved._stats);
+        EXPECT_EQ(actual.uCurrentFace, saved.uCurrentFace);
+        EXPECT_EQ(actual.uVoiceID, saved.uVoiceID);
         EXPECT_EQ(actual._achievedAwardsBits, saved._achievedAwardsBits);
+        for (Condition condition : allConditions())
+            EXPECT_EQ(actual.conditions.get(condition), saved.conditions.get(condition));
         EXPECT_EQ(journey_test::inventoryReceipt(actual), journey_test::inventoryReceipt(saved));
         for (int native = 0; native < mm8::kSkillCount; ++native)
             EXPECT_EQ(actual.getSkillValue(*mm8::engineSkill(native)), saved.getSkillValue(*mm8::engineSkill(native)));

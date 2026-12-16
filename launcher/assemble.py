@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -86,13 +87,23 @@ def artwork_capabilities(helpers: dict[str, Path]) -> dict[str, list[str]]:
             result = subprocess.run([str(executable), "--help"], text=True, capture_output=True, timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             continue
-        text = result.stdout + result.stderr
-        if result.returncode == 0 and "--world-texture-scale" in text:
-            if "--sprite-scale" in text:
+        # openEnrothMain deliberately returns 1 for --help. Accept that clean help result, but never infer
+        # support from error messages, compiled strings, a foreign executable's banner or a timed-out probe.
+        lines = result.stdout.splitlines()
+        usage = f"Usage: {executable} [OPTIONS] [SUBCOMMAND]"
+        if result.returncode not in (0, 1) or result.stderr.strip() or not lines or lines[0] != usage or "Options:" not in lines:
+            continue
+        option_rows = lines[lines.index("Options:") + 1:]
+        if "Subcommands:" in option_rows:
+            option_rows = option_rows[:option_rows.index("Subcommands:")]
+        options = {match[1] for line in option_rows if (match := re.match(
+            r"^\s{2,}(--(?:world-texture-scale|sprite-scale|render-scale))\s+(?:INT|SCALE)\b", line))}
+        if "--world-texture-scale" in options:
+            if "--sprite-scale" in options:
                 independent.append(title.lower())
-            if title != "MM8" or "--sprite-scale" in text:
+            if title != "MM8" or "--sprite-scale" in options:
                 supported.append(title.lower())
-                if "--render-scale" in text:
+                if "--render-scale" in options:
                     scaled_ui.append(title.lower())
     return {"world": sorted(supported), "sprites": sorted(independent), "ui": sorted(scaled_ui)}
 

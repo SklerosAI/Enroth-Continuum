@@ -40,6 +40,8 @@ its own bounded scale/loader reconciliation. Shared MM6/MM7 renderer source
 does not establish that the older installed or continuing MM8 helper can use a scaled artwork pack.
 
 The assembler probes each bundled helper's `--help` and records support for `--world-texture-scale` and independent `--sprite-scale` in Atlas metadata.
+The helpers' normal help exit code 1 is accepted alongside 0 only with the matching executable's usage banner,
+structured option rows and no stderr. Errors, timeouts and isolated flag strings do not advertise support.
 The preserved December 6 MM8 helper lacks this option. Its MM8 artwork control refuses selection and explains that
 an updated helper is required. Ordinary MM8 launch continues with original artwork and its existing profile.
 A compatible helper and the actual MM8 pack still require their own validation before MM8 artwork can be enabled.

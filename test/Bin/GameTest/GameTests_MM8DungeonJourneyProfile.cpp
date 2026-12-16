@@ -111,6 +111,8 @@ static void outbound(EngineController &game) {
     ASSERT_EQ(count(static_cast<ItemId>(618)), 0);
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-approach", templeApproach));
+    ASSERT_NO_FATAL_FAILURE(camp(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-approach-rested-save"));
     ASSERT_NO_FATAL_FAILURE(templeDoor(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-entry-save"));
 }

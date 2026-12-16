@@ -145,9 +145,11 @@ inline void defendParty(EngineController &game) {
                     journey_test::aimAtActor(game, target);
                     const int active = pParty->activeCharacterIndex();
                     Character &member = pParty->pCharacters[active];
+                    const float meleeDistance = (pActors[target].pos - pParty->pos).length() - pActors[target].radius;
+                    const bool inMeleeReach = meleeDistance <= 407.2f;
                     bool cast = false;
                     for (SpellId spell : {SPELL_FIRE_FIRE_BOLT, SPELL_MIND_MIND_BLAST}) {
-                        if (!member.knowsSpell(spell) || member.mana < 4)
+                        if (inMeleeReach || !member.knowsSpell(spell) || member.mana < 4)
                             continue;
                         const int mana = member.mana;
                         game.castSpell(active, spell);
@@ -162,10 +164,10 @@ inline void defendParty(EngineController &game) {
                         break;
                     }
                     if (!cast) {
-                        if ((pActors[target].pos - pParty->pos).length() > 512 && !member.inventory.entry(ITEM_SLOT_BOW))
+                        if (!inMeleeReach && !member.inventory.entry(ITEM_SLOT_BOW))
                             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
                         else
-                            journey_test::tap(game, PlatformKey::KEY_A);
+                            journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_ATTACK), 3);
                     }
                 } catch (const Exception &) {
                     journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_PASS));
@@ -248,7 +250,8 @@ inline void walkLeg(EngineController &game, std::string_view label, std::span<co
     for (size_t index = 0; index < points.size(); ++index) {
         std::printf("Dungeon waypoint %zu/%zu target=(%.0f,%.0f)\n", index + 1, points.size(), points[index].x, points[index].y);
         for (const Character &member : pParty->pCharacters)
-            std::printf("  retained member health=%d mana=%d\n", member.health, member.mana);
+            std::printf("  retained member health=%d mana=%d melee=%d..%d\n", member.health, member.mana,
+                member.GetMeleeDamageMinimal(), member.GetMeleeDamageMaximal());
         std::fflush(stdout);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         ASSERT_NO_FATAL_FAILURE(walkToWaypoint(game, points[index]));

@@ -381,3 +381,30 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_CaptureRetainedJourney) {
     }
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str());
 }
+
+GAME_TEST(MM8DungeonJourneyProfile, DISABLED_InspectRetainedStairs) {
+    namespace dj = dungeon_journey_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+    ASSERT_EQ(pParty->pCharacters.size(), 5);
+    ASSERT_EQ(dj::count(dj::book), 0);
+    ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());
+    for (int x : {-448, -352, -288, -224, -160, 64}) {
+        int sector = 1;
+        int face = -1;
+        const float floor = GetIndoorFloorZ(Vec3f(x, 1344, pParty->radius), &sector, &face);
+        std::printf("Retained stair floor x=%d floor=%.1f face=%d sector=%d\n", x, floor, face, sector);
+    }
+    for (int face : {3544, 3543, 3542, 3541}) {
+        const BLVFace &floor = pIndoor->faces[face];
+        std::printf("Retained stair face=%d height=%.1f sector=%d listed=%d\n", face,
+            pIndoor->vertices[floor.vertexIds[0]].z, floor.sectorId,
+            std::ranges::find(pIndoor->sectors[1].floorIds, face) != pIndoor->sectors[1].floorIds.end());
+    }
+    const std::array<Vec2f, 9> approach = {{{-448, 1152}, {-448, 1344}, {-352, 1344}, {-288, 1344},
+        {-224, 1344}, {-160, 1344}, {64, 1344}, {64, 1536}, {-120, 1792}}};
+    ASSERT_NO_FATAL_FAILURE(dj::walkLeg(game, "retained-side-stair-probe", approach));
+    EXPECT_GE(pParty->pos.z, 160);
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-stair-probe-save"));
+}

@@ -321,10 +321,10 @@ static constexpr std::array<std::string_view, 3> mm8RegionalJourneyProfileFilter
     "MM8RegionalJourneyProfile.DISABLED_BeginRegional", "MM8RegionalJourneyProfile.DISABLED_ContinueRegional",
     "MM8RegionalJourneyProfile.DISABLED_VerifyRegional",
 };
-static constexpr std::array<std::string_view, 4> mm8DungeonJourneyProfileFilters = {
+static constexpr std::array<std::string_view, 5> mm8DungeonJourneyProfileFilters = {
     "MM8DungeonJourneyProfile.DISABLED_BeginDungeon", "MM8DungeonJourneyProfile.DISABLED_ContinueDungeon",
     "MM8DungeonJourneyProfile.DISABLED_VerifyDungeon",
-    "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney",
+    "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney", "MM8DungeonJourneyProfile.DISABLED_InspectRetainedStairs",
 };
 static constexpr std::string_view mm8EnvironmentProfileWriteFilter = "MM8EnvironmentEventsProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8EnvironmentProfileCaptureFilter = "MM8EnvironmentEventsProfile.DISABLED_CaptureRetainedProfile";

@@ -19,6 +19,7 @@
 #include "Engine/mm7_data.h"
 #include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/UIRest.h"
 #include "GUI/UI/UITransition.h"
 
 namespace dungeon_journey_test {
@@ -232,6 +233,29 @@ inline void checkpoint(EngineController &game, std::string_view label) {
     EXPECT_EQ(saved->party()._questBits, pParty->_questBits);
     EXPECT_EQ(saved->party().GetGold(), pParty->GetGold());
     EXPECT_EQ(saved->party().uNumDeaths, 0);
+}
+
+inline void camp(EngineController &game) {
+    journey_test::phase("ordinary-camp");
+    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+    journey_test::tap(game, PlatformKey::KEY_R);
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    const auto before = pParty->GetPlayingTime();
+    const auto food = pParty->GetFood();
+    game.pressGuiButton("Rest_RestAndHeal");
+    game.tick();
+    for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+        game.tick();
+    ASSERT_EQ(remainingRestTime, 0_ticks);
+    journey_test::closeToGame(game);
+    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+    EXPECT_GE(pParty->GetPlayingTime(), before + Duration::fromHours(8));
+    EXPECT_LE(pParty->GetFood(), food);
+    for (const Character &member : pParty->pCharacters) {
+        EXPECT_EQ(member.health, member.GetMaxHealth());
+        EXPECT_EQ(member.mana, member.GetMaxMana());
+        EXPECT_TRUE(member.CanAct());
+    }
 }
 
 inline void expectLoaded(const MM8StagedSession &expected) {

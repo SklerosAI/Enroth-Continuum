@@ -104,11 +104,15 @@ static void outbound(EngineController &game) {
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(1)]);
     ASSERT_EQ(count(static_cast<ItemId>(617)), 0);
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-gate-save"));
+    ASSERT_NO_FATAL_FAILURE(camp(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "first-gate-rested-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "second-island", secondIsland));
     ASSERT_NO_FATAL_FAILURE(crossPlate(game, 466, {-13912, 14096}));
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(2)]);
     ASSERT_EQ(count(static_cast<ItemId>(618)), 0);
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-save"));
+    ASSERT_NO_FATAL_FAILURE(camp(game));
+    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "second-gate-rested-save"));
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-approach", templeApproach));
     ASSERT_NO_FATAL_FAILURE(templeDoor(game, true));
     ASSERT_NO_FATAL_FAILURE(checkpoint(game, "temple-entry-save"));

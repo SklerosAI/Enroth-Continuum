@@ -199,11 +199,11 @@ inline void defendParty(EngineController &game) {
         journey_test::phase("native-encounters-settled");
 }
 
-inline void walkToWaypoint(EngineController &game, Vec2f target) {
+inline void walkToWaypoint(EngineController &game, Vec2f target, float tolerance = 70) {
     const MapId map = engine->_currentLoadedMapId;
     float best = (target - pParty->pos.xy()).length();
     int stalled = 0;
-    for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > 70; ++step) {
+    for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > tolerance; ++step) {
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
         if (step % 8 == 0)
             ASSERT_NO_FATAL_FAILURE(defendParty(game));
@@ -247,10 +247,10 @@ inline void walkToWaypoint(EngineController &game, Vec2f target) {
                 remaining, pParty->pCharacters[0].health, pParty->pCharacters.back().health);
         }
     }
-    ASSERT_LE((target - pParty->pos.xy()).length(), 70);
+    ASSERT_LE((target - pParty->pos.xy()).length(), tolerance);
 }
 
-inline void walkLeg(EngineController &game, std::string_view label, std::span<const Vec2f> points) {
+inline void walkLeg(EngineController &game, std::string_view label, std::span<const Vec2f> points, float tolerance = 70) {
     journey_test::phase(label);
     for (size_t index = 0; index < points.size(); ++index) {
         std::printf("Dungeon waypoint %zu/%zu target=(%.0f,%.0f)\n", index + 1, points.size(), points[index].x, points[index].y);
@@ -259,7 +259,7 @@ inline void walkLeg(EngineController &game, std::string_view label, std::span<co
                 member.GetMeleeDamageMinimal(), member.GetMeleeDamageMaximal());
         std::fflush(stdout);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-        ASSERT_NO_FATAL_FAILURE(walkToWaypoint(game, points[index]));
+        ASSERT_NO_FATAL_FAILURE(walkToWaypoint(game, points[index], tolerance));
     }
 }
 

@@ -253,8 +253,12 @@ static void returnToEntrance(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-winding-ramp", curve));
     auto reverse = templeInterior;
     std::ranges::reverse(reverse);
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-return-to-entrance", std::span(reverse).subspan(2)));
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, {-3008, -1696}, 45));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-stair-approach", std::span(reverse).subspan(2, 8)));
+    // Reach each landing before turning. The descent permits drops that a reversed centerline cannot climb.
+    const std::array<Vec2f, 12> tower = {{{-2752, -1344}, {-2752, -1900}, {-4080, -1900}, {-4080, -224},
+        {-2800, -224}, {-2800, -1536}, {-3264, -1536}, {-3264, -1088}, {-2752, -1088},
+        {-2752, -1536}, {-3008, -1536}, {-3008, -1696}}};
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "return-ascending-tower", tower, 25));
 }
 
 static void returnToTown(EngineController &game) {

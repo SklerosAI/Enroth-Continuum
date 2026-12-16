@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
+#include <limits>
 #include <span>
 #include <string>
 
 #include "MM8JourneyTestHelpers.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Tables/ChestTable.h"
 #include "GUI/UI/MM8ChestLayout.h"

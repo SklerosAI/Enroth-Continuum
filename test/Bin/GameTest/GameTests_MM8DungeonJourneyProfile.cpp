@@ -1,6 +1,8 @@
 #include <array>
+#include <charconv>
 #include <cstring>
-#include <tuple>
+#include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonJourneyTestHelpers.h"
@@ -28,10 +30,11 @@ static constexpr std::array<Vec2f, 8> templeApproach = {{
 }};
 
 // Native floor geometry supplies steering coordinates. Movement, stairs, doors, actors and traps remain live.
-static constexpr std::array<Vec2f, 17> templeInterior = {{
+static constexpr std::array<Vec2f, 23> templeInterior = {{
     {-3008, -1536}, {-2800, -1536}, {-2800, -1088}, {-3264, -1088}, {-3264, -1536},
     {-2800, -1536}, {-2800, -224}, {-4080, -224}, {-4080, -1900}, {-2460, -1900},
-    {-2460, -1344}, {-1664, -1344}, {-1664, -1728}, {-768, -1728}, {64, -768},
+    {-2460, -1344}, {-1792, -1344}, {-1664, -1344}, {-1536, -1408}, {-1408, -1536},
+    {-1280, -1664}, {-1088, -1728}, {-896, -1728}, {-768, -1728}, {-400, -1440}, {64, -768},
     {64, 1536}, {-120, 1792},
 }};
 
@@ -86,6 +89,19 @@ static void acquireBook(EngineController &game, TestController &test, CommonTape
     ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
     journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
     journey_test::tap(game, PlatformKey::KEY_SPACE);
+    if (current_screen_type == SCREEN_GAME && !vChests[0].Trapped()) {
+        // Native failed disarm fires the live trap and refuses the first open. Wait for its real effect, then retry.
+        const auto traps = [] {
+            return std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+                return sprite.uObjectDescID && sprite.spriteId >= SPRITE_TRAP_FIRE && sprite.spriteId <= SPRITE_TRAP_BODY;
+            });
+        };
+        for (int frame = 0; frame < 256 && traps(); ++frame)
+            game.tick();
+        ASSERT_FALSE(traps());
+        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        journey_test::tap(game, PlatformKey::KEY_SPACE);
+    }
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     ASSERT_NE(pGUIWindow_CurrentChest, nullptr);
     ASSERT_EQ(pGUIWindow_CurrentChest->chestId(), 0);
@@ -147,6 +163,52 @@ static void claim(EngineController &game, TestController &test, CommonTapeRecord
     journey_test::closeToGame(game);
 }
 
+static void trainEarnedLevel(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    journey_test::tap(game, PlatformKey::KEY_DIGIT_1);
+    ASSERT_NO_FATAL_FAILURE(journey_test::enterHouse(game, static_cast<HouseId>(89)));
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    const auto button = std::ranges::find(pDialogueWindow->vButtons, "HouseDialogue_Option0", &GUIButton::id);
+    ASSERT_NE(button, pDialogueWindow->vButtons.end());
+    const std::string offer = (*button)->label;
+    const auto end = offer.find_last_of("0123456789");
+    ASSERT_NE(end, std::string::npos);
+    const auto delimiter = offer.find_last_not_of("0123456789", end);
+    ASSERT_NE(delimiter, std::string::npos);
+    int price = 0;
+    const auto parsed = std::from_chars(offer.data() + delimiter + 1, offer.data() + end + 1, price);
+    ASSERT_EQ(parsed.ec, std::errc());
+    ASSERT_GT(price, 0);
+    ASSERT_GE(pParty->GetGold(), price);
+    const auto level = pParty->pCharacters[0].uLevel;
+    const auto points = pParty->pCharacters[0].uSkillPoints;
+    const auto xp = pParty->pCharacters[0].experience;
+    const auto initialGold = pParty->GetGold();
+    const auto before = pParty->GetPlayingTime();
+    const auto civil = before.toCivilTime();
+    const int minutes = (civil.hour < 5 ? 5 - civil.hour : 29 - civil.hour) * 60 - civil.minute;
+    const auto expectedTime = before + Duration::fromMinutes(minutes + 4 * 60 + 7 * 24 * 60);
+    auto levels = tapes.custom([] { return pParty->pCharacters[0].uLevel; });
+    auto gold = tapes.custom([] { return pParty->GetGold(); });
+    auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
+    test.startTaping();
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick(2); // Native training consumes a queued Escape before returning its next offer.
+    EXPECT_EQ(levels, tape(level, level + 1));
+    EXPECT_EQ(gold, tape(initialGold, initialGold - price));
+    EXPECT_EQ(experience, tape(xp));
+    test.stopTaping();
+    EXPECT_EQ(pParty->pCharacters[0].uSkillPoints, points + (level + 1) / 10 + 5);
+    EXPECT_EQ(pParty->GetPlayingTime(), expectedTime);
+    EXPECT_EQ(pParty->pCharacters[0].health, pParty->pCharacters[0].GetMaxHealth());
+    journey_test::closeToGame(game);
+}
+
 } // namespace dungeon_journey_test
 
 GAME_TEST(MM8DungeonJourney, MissingBookQuestOfferHasNoPaymentOrExperienceReward) {
@@ -155,45 +217,47 @@ GAME_TEST(MM8DungeonJourney, MissingBookQuestOfferHasNoPaymentOrExperienceReward
 }
 
 GAME_TEST(MM8DungeonJourneyProfile, DISABLED_BeginDungeon) {
-    using namespace dungeon_journey_test;
+    namespace dj = dungeon_journey_test;
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto regional = journey_test::saved("quicksave0.mm8");
     loadClassProfile(game, "quicksave0.mm8");
-    ASSERT_NO_FATAL_FAILURE(expectLoaded(*regional));
+    ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*regional));
     ASSERT_EQ(pParty->GetBankGold(), 9);
-    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-    ASSERT_NO_FATAL_FAILURE(acceptQuest(game, test, tapes));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "quest-accepted-save"));
-    ASSERT_NO_FATAL_FAILURE(outbound(game));
-    ASSERT_NO_FATAL_FAILURE(acquireBook(game, test, tapes));
-    ASSERT_NO_FATAL_FAILURE(reverseLeg(game, "temple-return-to-entrance", templeInterior));
+    ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(dj::acceptQuest(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "quest-accepted-save"));
+    ASSERT_NO_FATAL_FAILURE(dj::outbound(game));
+    ASSERT_NO_FATAL_FAILURE(dj::acquireBook(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(dj::reverseLeg(game, "temple-return-to-entrance", dj::templeInterior));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, {-3008, -1696}, 45));
-    ASSERT_NO_FATAL_FAILURE(templeDoor(game, false));
-    ASSERT_TRUE(pParty->_questBits[acquiredQuest]);
-    ASSERT_FALSE(pParty->_questBits[acceptedQuest]);
-    ASSERT_EQ(count(book), 1);
+    ASSERT_NO_FATAL_FAILURE(dj::templeDoor(game, false));
+    ASSERT_TRUE(pParty->_questBits[dj::acquiredQuest]);
+    ASSERT_FALSE(pParty->_questBits[dj::acceptedQuest]);
+    ASSERT_EQ(dj::count(dj::book), 1);
     const auto inside = Blob::copy(ufs->read("saves/save000.mm8"));
     journey_test::tap(game, PlatformKey::KEY_F5);
     for (int frame = 0; frame < 24 && !ufs->exists("saves/quicksave0.mm8.bak"); ++frame)
         game.tick();
     const auto outside = journey_test::saved("quicksave0.mm8");
     ASSERT_FALSE(outside->indoors());
-    ASSERT_NO_FATAL_FAILURE(expectLoaded(*outside));
+    ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*outside));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), inside.str());
 }
 
 GAME_TEST(MM8DungeonJourneyProfile, DISABLED_ContinueDungeon) {
-    using namespace dungeon_journey_test;
+    namespace dj = dungeon_journey_test;
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto outside = journey_test::saved("quicksave0.mm8");
     const auto retained = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     loadClassProfile(game, "quicksave0.mm8");
-    ASSERT_NO_FATAL_FAILURE(expectLoaded(*outside));
-    ASSERT_EQ(count(book), 1);
-    ASSERT_NO_FATAL_FAILURE(returnToTown(game));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "returned-quest-item-save"));
-    ASSERT_NO_FATAL_FAILURE(claim(game, test, tapes));
-    ASSERT_NO_FATAL_FAILURE(checkpoint(game, "quest-reward-save"));
+    ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*outside));
+    ASSERT_EQ(dj::count(dj::book), 1);
+    ASSERT_NO_FATAL_FAILURE(dj::returnToTown(game));
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "returned-quest-item-save"));
+    ASSERT_NO_FATAL_FAILURE(dj::claim(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "quest-reward-save"));
+    ASSERT_NO_FATAL_FAILURE(dj::trainEarnedLevel(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "earned-training-save"));
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), retained.str());
     const auto completed = journey_test::saved("save000.mm8");
     EXPECT_TRUE(completed->mapDeltas().contains("d05.dlv"));
@@ -201,17 +265,17 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_ContinueDungeon) {
 }
 
 GAME_TEST(MM8DungeonJourneyProfile, DISABLED_VerifyDungeon) {
-    using namespace dungeon_journey_test;
+    namespace dj = dungeon_journey_test;
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto finalBytes = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto quickBytes = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     const auto completed = journey_test::saved("save000.mm8");
     loadClassProfile(game, "save000.mm8");
-    ASSERT_NO_FATAL_FAILURE(expectLoaded(*completed));
-    ASSERT_EQ(count(book), 0);
-    ASSERT_TRUE(pParty->_questBits[acquiredQuest]);
-    ASSERT_FALSE(pParty->_questBits[acceptedQuest]);
-    openQuestHouse(game);
+    ASSERT_NO_FATAL_FAILURE(dj::expectLoaded(*completed));
+    ASSERT_EQ(dj::count(dj::book), 0);
+    ASSERT_TRUE(pParty->_questBits[dj::acquiredQuest]);
+    ASSERT_FALSE(pParty->_questBits[dj::acceptedQuest]);
+    dj::openQuestHouse(game);
     ASSERT_EQ(pNPCStats->pNPCData[34].dialogue_2_evt_id, 0);
     auto gold = tapes.custom([] { return pParty->GetGold(); });
     auto experience = tapes.custom([] { return pParty->pCharacters[0].experience; });
@@ -225,5 +289,5 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_VerifyDungeon) {
     journey_test::closeToGame(game);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), finalBytes.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
-    ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(dj::requireOrdinaryWorld());
 }

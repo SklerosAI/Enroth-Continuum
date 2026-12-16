@@ -16,9 +16,10 @@ static void scene(EngineController &game) {
     // Spatial/skill fixture only. Native geometry, falling and hint events remain live.
     ASSERT_NO_FATAL_FAILURE(gf_mm8_test::create(game, CLASS_MM8_DARK_ELF));
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
-    game.teleportTo(temple, {2080, 2304, -351}, 0, 25); // Controller angles are degrees, not engine yaw units.
+    game.teleportTo(temple, {2304, 2304, -351}, 0, 25); // Controller angles are degrees, not engine yaw units.
     journey_test::closeToGame(game);
     ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    ASSERT_EQ(pIndoor->GetSector(pParty->pos + Vec3f(0, 0, pParty->eyeLevel)), 8);
     ASSERT_EQ(pMapTable->pInfos[temple].perceptionDifficulty, 0);
     ASSERT_EQ(pParty->pCharacters.size(), 1);
     ASSERT_TRUE(pIndoor->faces[1811].attributes & FACE_IsSecret); // Original ceiling marks the falling-room path.
@@ -126,7 +127,7 @@ GAME_TEST(MM8Perception, DISABLED_NativeFallingFloorCapture) {
     const int brightCeiling = capture("high-ceiling-bright");
     EXPECT_GT(redCeiling, brightCeiling + 100);
     ASSERT_NO_FATAL_FAILURE(perception_path_test::revealFloorHintByFalling(game));
-    game.teleportTo(engine->_currentLoadedMapId, {2080, 2304, -351}, 0, -25);
+    game.teleportTo(engine->_currentLoadedMapId, {2304, 2304, -351}, 0, -25);
     ASSERT_NO_FATAL_FAILURE(perception_path_test::waitPulse(game, true));
     const int redFloor = capture("high-floor-red");
     ASSERT_NO_FATAL_FAILURE(perception_path_test::waitPulse(game, false));

@@ -9,6 +9,8 @@ root for Atlas: generated-art.json, replacement archives, and links to every oth
 import argparse, hashlib, importlib.util, json, multiprocessing, os, shutil, struct, zlib
 from pathlib import Path
 
+from pack_files import write_pack_text
+
 import numpy as np
 from PIL import Image
 
@@ -305,9 +307,9 @@ def build(args):
                 'worldTextureScale': SCALE if done_textures else 1, 'spriteScale': SCALE,
                 'generatedAssetCount': len(done_sprites) + len(done_textures), 'nativeUIUnchanged': True,
                 'archives': archives}
-    (out / 'generated-art.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    write_pack_text(out, 'generated-art.json', json.dumps(manifest, indent=2) + '\n')
     what = 'every sprite and world texture' if done_textures else 'every sprite'
-    (out / 'README.txt').write_text(f'Upscale artwork pack: {what} is a 4x Lanczos upscale of the original, mapped back '
+    write_pack_text(out, 'README.txt', f'Upscale artwork pack: {what} is a 4x Lanczos upscale of the original, mapped back '
                                     'to the original palette indices. Native UI is unchanged.\n')
     shutil.rmtree(work)
     print(json.dumps({'pack': str(out), 'frames': frames, 'scaled_frames': count, 'archives': archives}), flush=True)

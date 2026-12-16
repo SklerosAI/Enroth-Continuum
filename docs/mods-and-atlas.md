@@ -24,8 +24,10 @@ fallback and launches with the same save profile. Choose a verified pack in Mods
 
 A private pack contains `generated-art.json` and a runnable data tree. It retains the native UI and original map
 files. Replacement bitmap, sprite and icon archives are separate files. Untouched files may reference the original
-data. The manifest identifies its title, format version, verification status, resolution multiple and generated-asset
-count. It records each replacement archive's size and SHA-256 and the matching original archive's SHA-256. Atlas
+data. The pack builder atomically replaces pack-local manifest and README entries, including native-file aliases,
+so writing pack documentation leaves the original files unchanged. The manifest identifies its title, format version,
+verification status, resolution multiple and generated-asset count. It records each replacement archive's size and
+SHA-256 and the matching original archive's SHA-256. Atlas
 checks the manifest and file sizes for display, then verifies hashes before launching. A verified preview is labeled
 as a preview and does not claim a complete generated pack.
 

@@ -591,3 +591,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-16: Move all four active checkouts and shared Git data onto the SSD, preserving original-path links,
   local branches, private files and unfinished HD work. Verify copied content and Git integrity. Installed app
   and local supporting data remain unchanged.
+
+- 2026-12-16: The natural MM8 temple-book journey passes three fresh processes through puzzle/chest acquisition,
+  retained return, one quest reward, earned paid training and final no-repeat reload. Native falling-room Perception
+  mechanics and reviewed hidden highlight phases pass. Frozen-candidate regression and installed delivery remain.

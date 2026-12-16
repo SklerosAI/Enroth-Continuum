@@ -389,6 +389,8 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   refusals and any supported deposits without duplication or loss.
 - [ ] **ITEM-22** Preserve chest contents, lock/trap/open state and consumed loot across dungeon exit/re-entry,
   travel, fresh reload and native refill rules.
+  The natural temple-book journey passes consumed-chest retention through exit, fresh outside reload and re-entry.
+  Native refill and other chest families remain open.
 - [ ] **ITEM-23** Verify bookshelf-produced books and other items use the correct native item pool, prerequisites,
   delivery route and full-inventory behavior independently of Fortune's Turn.
 
@@ -526,6 +528,8 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   boundaries, including a failed save or destination load.
 - [ ] **WORLD-21** Verify indoor/outdoor exploration reveal, line of sight, lighting, secrets and automap continuity
   through dungeon return and fresh reload.
+  The native temple falling room passes high-Perception ceiling marking and third-fall floor-hint checks, including
+  reviewed hidden red/bright frames. Broader exploration, automap and cross-map continuity remain open.
 - [ ] **WORLD-22** Verify reachable object targeting, interaction distance, obstruction, hover labels and Use/click
   dispatch for doors, chests, bookshelves, switches and decorations.
 

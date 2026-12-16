@@ -4,22 +4,21 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
-The owner resumes MM8 development on 2026-12-16 for an authored dungeon, return and progression journey.
-Execution stays headless, with frequent source and disposable-profile checkpoints. Ordinary owner profiles and
-the installed app remain outside this source-development task. The next gate extends natural prerequisites and
-actual input through dungeon objectives, return rewards and fresh-process continuation. Route selection and
-validation are in progress. The selected route takes the existing natural regional party through a native temple
-book quest, return reward and paid training with earned experience. The journey saves at the quest, portal,
-temple-entry, acquisition, return and progression boundaries. Three isolated headless processes cover acquisition,
-return/progression and retained-file verification. These new route checks are implemented but not yet accepted.
-The completed 100-outcome milestone below remains the last accepted runtime checkpoint.
+The December 16 headless dungeon, return and progression journey passes at source `de5f77144`.
+Three fresh processes extend the existing natural regional party through the native temple puzzle, trapped quest
+chest, book acquisition, indoor save and ascending exit. Continuation reloads outside, re-enters to compare retained
+chest records, returns through native portals and combat, claims the reward once and pays for earned training.
+The final process reloads the trained save and revisits the quest resident. Gold and every occupied member's
+experience remain unchanged throughout that revisit, and the retained primary and quicksave bytes remain unchanged.
+The focused quest, trap, retention, training, question and Perception controls and shared MM7 baseline pass.
+Changed-line static analysis and reviewed hidden retained-state frames pass. This accepts the named natural route,
+not complete campaign or installed delivery. The broader frozen-candidate regression remains due before delivery.
 
-The owner resumes the saved plans on December 16, starting with retained-save stair and journey checks.
-The retained stair probe passes native controls, stair climbing, secret-door opening and visible chest targeting.
-The full dungeon, return and progression journey is unaccepted. Its latest natural route acquires and saves the
-quest book and exits the temple. Fresh-process chest retention passes, with the return-to-town route still under
-validation. High-Perception falling-room mechanics and reviewed hidden red/bright captures pass for the native
-ceiling markings and third-fall floor hint. The full reward/training continuation remains pending. Source, private runners, retained disposable saves and plans remain on the development SSD.
+The retained stair probe passes the actual native controls, stair climbing, secret-door opening and visible chest
+targeting. High-Perception falling-room mechanics and reviewed hidden red/bright captures pass for the native
+ceiling markings and third-fall floor hint. The Perception check declares its spatial and skill fixture separately
+from the natural journey. Source, private runners, disposable saves, captures and plans remain on the development
+SSD. The installed app and ordinary owner profiles remain unchanged.
 
 `codex/mm8` is the continuing development branch, registered in the `mm8-recruitment` checkout. It contains the
 MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and

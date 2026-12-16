@@ -130,7 +130,8 @@ Retain accepted native ore-provider input and paid-service continuation. Extend 
 an authored dungeon, return and progression route, or select a distinct missing Fortune source family. Reuse each
 accepted owner and identify the missing natural acquisition or transaction boundary before adding code.
 The owner resumes this dungeon/return/progression slice on 2026-12-16, headless with frequent source and disposable
-save checkpoints. The selected temple book route and its pending acceptance are recorded on the status page.
+save checkpoints. The selected temple book route passes acquisition, return, earned training and final no-repeat reload checks.
+Its bounded acceptance and remaining frozen-candidate/delivery gates are recorded on the status page.
 
 | Step | Planning predicate | Exit evidence |
 |---|---|---|

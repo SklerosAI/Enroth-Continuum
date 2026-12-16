@@ -6,9 +6,9 @@ can switch on.
 ## Renderer and generated artwork
 
 The improved renderer is part of the engine for MM6, MM7 and MM8. Artwork is independent: the **Upscaled artwork · MM6**
-and **Upscaled artwork · MM7** switches each select a separate private pack for that title's next launch. Original
-artwork uses the same improved renderer. An MM8 switch waits for its own pack. This choice does not depend on MM7's
-Private mods switch.
+and **Upscaled artwork · MM7** switches each select a separate private pack for that title's next launch. The source
+also provides an independent **Upscaled artwork · MM8** control. MM8 requires its own verified pack and a compatible
+helper. Original artwork uses the same renderer. This choice does not depend on MM7's Private mods switch.
 
 Owner decision of 2026-12-12: the pack is a plain 4x upscale of every sprite and world texture.
 `tools/art-reference-edit/upscale-pack.py --game <mm6|mm7> --out <dir>` builds it from the installed archives. It
@@ -31,9 +31,22 @@ SHA-256 and the matching original archive's SHA-256. Atlas
 checks the manifest and file sizes for display, then verifies hashes before launching. A verified preview is labeled
 as a preview and does not claim a complete generated pack.
 
+The owner's 2026-12-16 decision keeps plain upscaled original sprites for all three optional game-use packs.
+All generated reconstructions remain retained private experiments, including the selected single-frame favorites.
+MM8 pack production is assigned separately to Claude and is not established by the source controls.
+The continuing MM8 branch also needs its own bounded scale/loader reconciliation. Shared MM6/MM7 renderer source
+does not establish that the older installed or continuing MM8 helper can use a scaled artwork pack.
+
+The assembler probes each bundled helper's `--help` and records support for `--world-texture-scale` in Atlas metadata.
+The preserved December 6 MM8 helper lacks this option. Its MM8 artwork control refuses selection and explains that
+an updated helper is required. Ordinary MM8 launch continues with original artwork and its existing profile.
+A compatible helper and the actual MM8 pack still require their own validation before MM8 artwork can be enabled.
+MM8 manifests name `data/englisht.lod` for frame metadata, distinct from MM7's `data/events.lod`.
+
 Each artwork preference is off by default and takes effect only after choosing a verified pack. Keep an active pack
-and all its referenced original files on local storage for offline play. The owner's MM6 pack lives under the Atlas
-support folder's `Mods/MM6/Upscale`, independently of the development SSD. See
+and all its referenced original files on local storage for offline play. The owner's MM6 and MM7 packs live under the Atlas
+support folder's `Mods/MM6/Upscale` and `Mods/MM7/Upscale`, independently of the development SSD.
+Copying the MM7 pack locally preserves its verified archive bytes and leaves the current artwork selection unchanged. See
 [Renderer settings](renderer-settings.md) for core renderer behavior and scaled-pack requirements.
 
 ## The Atlas at a glance

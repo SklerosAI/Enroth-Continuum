@@ -75,6 +75,22 @@ def verify_helper(path: Path, title: str) -> None:
         raise ValueError(f"{title} helper did not prove its title lock: {binary}")
 
 
+def artwork_capabilities(helpers: dict[str, Path]) -> list[str]:
+    """Probe the exact title helpers without starting gameplay. Old MM8 must keep original artwork."""
+    supported = []
+    for title, path in helpers.items():
+        if title not in {"MM6", "MM7", "MM8"}:
+            continue
+        executable = path / "Contents/MacOS" / IDENTITIES[title][1]
+        try:
+            result = subprocess.run([str(executable), "--help"], text=True, capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode == 0 and "--world-texture-scale" in result.stdout + result.stderr:
+            supported.append(title.lower())
+    return sorted(supported)
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -195,6 +211,7 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
         raise ValueError("Build into a staging location; install only after launch and save checks")
     for title, path in helpers.items():
         verify_helper(path, title)
+    scale_capabilities = artwork_capabilities(helpers)
     verify_atlas_icon()
     notice_source = verify_mm7_dependency_notices(mm7_deps_build_root) if mm7_deps_build_root else None
     if notice_source is None and reuse_from is not None:
@@ -218,7 +235,9 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
             ROOT / "launcher/AtlasApp.swift", ROOT / "launcher/MM7ProfilePath.swift", ROOT / "launcher/DiagnosticRecording.swift",
             ROOT / "launcher/GameBuild.swift", ROOT / "launcher/GeneratedArtworkPack.swift", ROOT / "launcher/AtlasLifecyclePolicy.swift", ROOT / "launcher/SaveQuarantine.swift", ROOT / "launcher/SaveRepair.swift",
             "-o", contents / "MacOS/EnrothContinuum")
-        shutil.copy2(ROOT / "launcher/Info.plist", contents / "Info.plist")
+        atlas_info = plistlib.loads((ROOT / "launcher/Info.plist").read_bytes())
+        atlas_info["ECArtworkScaleSupportedTitles"] = scale_capabilities
+        (contents / "Info.plist").write_bytes(plistlib.dumps(atlas_info))
         shutil.copy2(ROOT / "launcher/Atlas/index.html", contents / "Resources/Atlas/index.html")
         for title, source in artwork.items():
             shutil.copy2(source, contents / "Resources/Atlas" / f"{title}.png")

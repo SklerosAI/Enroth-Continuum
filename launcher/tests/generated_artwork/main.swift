@@ -112,3 +112,28 @@ rejected { _ = try GeneratedArtworkPack.load(at: generated7, game: "mm6", native
 try writeManifest7(records: [archives7[0], archives7[1], .init(path: "data/icons.lod", byteCount: 1, sha256: archives7[2].sha256, sourceSHA256: archives7[2].sourceSHA256)])
 rejected { _ = try GeneratedArtworkPack.load(at: generated7, game: "mm7", nativeRoot: native7) }
 print("Artwork pack checks passed: title separation, original/pack launch paths, unchanged save profile, missing/changed archives, source hashes, UI protection and no original overwrites.")
+
+// MM8 owns its English language-table archive rather than MM7's events.lod.
+let native8 = temp.appendingPathComponent("original8"), generated8 = temp.appendingPathComponent("generated8")
+try fm.createDirectory(at: native8.appendingPathComponent("Data"), withIntermediateDirectories: true)
+try fm.createDirectory(at: generated8.appendingPathComponent("data"), withIntermediateDirectories: true)
+var archives8: [GeneratedArtworkPack.Archive] = []
+for name in ["bitmaps.lod", "sprites.lod", "englisht.lod"] {
+    let source = Data("original mm8 \(name)".utf8), replacement = Data("upscaled mm8 \(name)".utf8)
+    try source.write(to: native8.appendingPathComponent("Data/\(name.uppercased())"))
+    try replacement.write(to: generated8.appendingPathComponent("data/\(name)"))
+    archives8.append(.init(path: "data/\(name)", byteCount: replacement.count,
+                           sha256: digest(replacement), sourceSHA256: digest(source)))
+}
+let manifest8 = GeneratedArtworkPack.Manifest(formatVersion: 1, game: "mm8", status: "complete", worldTextureScale: 4,
+                                             generatedAssetCount: 8, nativeUIUnchanged: true, archives: archives8)
+try JSONEncoder().encode(manifest8).write(to: generated8.appendingPathComponent("generated-art.json"))
+let pack8 = try GeneratedArtworkPack.load(at: generated8, game: "mm8", nativeRoot: native8, verifyHashes: true)
+let profile8 = temp.appendingPathComponent("Profiles/MM8-Atlas")
+let args8 = GameBuild.mm8.arguments(dataPath: pack8.root, profilePath: profile8, worldTextureScale: 4)
+precondition(Array(args8.suffix(2)) == ["--world-texture-scale", "4"])
+precondition(args8[args8.firstIndex(of: "--user-path")! + 1] == profile8.path)
+rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "mm7", nativeRoot: native8) }
+rejected { _ = try GeneratedArtworkPack.load(at: generated7, game: "mm8", nativeRoot: native7) }
+rejected { _ = try GeneratedArtworkPack.load(at: generated8, game: "unknown", nativeRoot: native8) }
+print("MM8 artwork checks passed: English table ownership and separate save profile.")

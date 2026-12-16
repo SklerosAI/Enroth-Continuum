@@ -82,6 +82,21 @@ window.Atlas.receive(state({mm7GeneratedArtReady: true, mm7GeneratedArtEnabled: 
 assert.strictEqual(document.getElementById('mm7-generated-art-status').textContent, 'Upscaled artwork');
 assert.strictEqual(document.getElementById('mm6-generated-art-status').textContent, 'Original artwork');
 
+// MM8 artwork has an independent selection and leaves sibling title preferences alone.
+window.Atlas.receive(state({mm8GeneratedArtReady: true}));
+document.getElementById('mm8-generated-art-choose').click();
+assert.strictEqual(sent.at(-1), 'choose-mm8-generated-art');
+document.getElementById('mm8-generated-art-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm8-generated-art-on');
+window.Atlas.receive(state({mm8GeneratedArtReady: true, mm8GeneratedArtEnabled: true}));
+assert.strictEqual(document.getElementById('mm8-generated-art-status').textContent, 'Upscaled artwork');
+assert.strictEqual(document.getElementById('mm7-generated-art-status').textContent, 'Original artwork');
+window.Atlas.receive(state({mm8GeneratedArtReady: false, mm8GeneratedArtSummary: 'An updated MM8 helper is required.'}));
+assert.strictEqual(document.getElementById('mm8-generated-art-toggle').disabled, true);
+assert.match(document.getElementById('mm8-generated-art-summary').textContent, /updated MM8 helper/);
+window.Atlas.receive(state({running: true, mm8GeneratedArtReady: true}));
+assert.strictEqual(document.getElementById('mm8-generated-art-toggle').disabled, true);
+
 // Official campaign cards expose only the three title-owned launch actions.
 assert.strictEqual(document.getElementById('play-openenroth'), null);
 assert.strictEqual(document.getElementById('openenroth-note'), null);

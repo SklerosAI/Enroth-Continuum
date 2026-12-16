@@ -60,7 +60,8 @@ struct GeneratedArtworkPack {
         let data = try Data(contentsOf: selected.appendingPathComponent("generated-art.json"))
         guard data.count <= 65536 else { throw InvalidPack("The artwork pack manifest is invalid.") }
         let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-        let table = game == "mm6" ? "data/icons.lod" : "data/events.lod" // The archive holding the sprite frame table.
+        let tables = ["mm6": "data/icons.lod", "mm7": "data/events.lod", "mm8": "data/englisht.lod"]
+        guard let table = tables[game] else { throw InvalidPack("Unsupported artwork title.") }
         let paths = Set(["data/bitmaps.lod", "data/sprites.lod", table])
         guard manifest.formatVersion == 1, manifest.game == game,
               ["verified-preview", "complete"].contains(manifest.status),

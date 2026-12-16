@@ -128,6 +128,16 @@
           <button class="secondary" id="mm7-generated-art-toggle" disabled>Use upscaled artwork</button>
         </div></div>
       </div>
+      <div class="panel"><h3>Upscaled artwork · MM8</h3>
+        <p>Choose 4x upscaled world textures and sprites or the original artwork. The improved renderer stays active with either choice. UI art stays original.</p>
+        <div class="row"><div><strong>Artwork for the next MM8 launch</strong>
+          <span class="pill" id="mm8-generated-art-status">Original artwork</span>
+          <p id="mm8-generated-art-summary">Choose a verified artwork pack when it is ready.</p>
+        </div><div class="artwork-actions">
+          <button class="secondary" id="mm8-generated-art-choose">Choose pack…</button>
+          <button class="secondary" id="mm8-generated-art-toggle" disabled>Use upscaled artwork</button>
+        </div></div>
+      </div>
       <div class="panel"><span class="pill good" id="mod-mode">Current play mode · Vanilla</span><h3>MM7 mod profile</h3><p>Portraits, armor AC and gameplay preferences are read from this Mac when MM7 starts. Your GOG archives and existing saves are left intact.</p>
         <div class="row"><div><strong>Active profile</strong><p>Switch between your local changes and the original game values for the next launch.</p></div><button class="secondary" id="mod-toggle">Use private mods</button></div>
         <div class="row"><div><strong>Local MM7 mods folder</strong><p>Open local files in Finder. Portrait moods use portraits/&lt;slot&gt;/&lt;mood&gt;.png; legacy portrait-1.png through portrait-4.png and armor.tsv still work.</p></div><button class="secondary" id="open-mm7-mods">Open mods folder</button></div>
@@ -311,7 +321,7 @@
     for(const save of state.saves){const li=document.createElement('li'),name=document.createElement('span'),date=document.createElement('time');name.textContent=save.name;date.textContent=save.date;li.append(name,date);saves.append(li)}
     safeText('mod-mode',state.modsEnabled?'Current play mode · Private mods':'Current play mode · Vanilla');
     safeText('mod-toggle',state.modsEnabled?'Play Vanilla':'Use private mods');
-    for(const t of ['mm6','mm7']){
+    for(const t of ['mm6','mm7','mm8']){
       const artEnabled=!!state[t+'GeneratedArtEnabled'], artReady=!!state[t+'GeneratedArtReady'];
       safeText(t+'-generated-art-status',artEnabled?(artReady?'Upscaled artwork':'Pack unavailable'):'Original artwork');
       safeText(t+'-generated-art-summary',artEnabled&&!artReady?'Choose an available pack or switch back to original artwork.':state[t+'GeneratedArtSummary']||'Choose a verified artwork pack when it is ready.');
@@ -429,7 +439,7 @@
   document.getElementById('record-folder').addEventListener('click',()=>send('choose-record-folder'));
   document.getElementById('open-record-folder').addEventListener('click',()=>send('open-record-folder'));
   document.getElementById('mod-toggle').addEventListener('click',()=>send(document.getElementById('mod-toggle').textContent==='Play Vanilla'?'mods-off':'mods-on'));
-  for(const t of ['mm6','mm7']){
+  for(const t of ['mm6','mm7','mm8']){
     document.getElementById(t+'-generated-art-choose').addEventListener('click',()=>send('choose-'+t+'-generated-art'));
     document.getElementById(t+'-generated-art-toggle').addEventListener('click',()=>send(document.getElementById(t+'-generated-art-toggle').textContent==='Use original artwork'?t+'-generated-art-off':t+'-generated-art-on'));
   }

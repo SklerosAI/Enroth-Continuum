@@ -884,3 +884,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   installed Atlas carries MM6 and MM7 helpers with that fix.
 - 2026-12-14: Installed the verified local MM6 plain-upscale pack, Atlas artwork fallback and self-explaining diagnostics,
   after headless regression, hidden-render, copied-save and size checks. Original profiles and sibling helpers are preserved.
+
+- 2026-12-16: Prepare independent MM8 optional artwork controls with title-owned manifest validation and an actual
+  helper-capability gate. Retain generated artwork and verify local MM6/MM7 upscale packs. MM8 pack production
+  and compatible-helper delivery remain separate.

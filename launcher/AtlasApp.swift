@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import WebKit
 
 private let gameTitles = ["mm6", "mm7", "mm8"]
-private let artworkTitles = ["mm6", "mm7"]
+private let artworkTitles = ["mm6", "mm7", "mm8"]
 private let portraitMoods = ["normal", "talk", "smile", "sad", "hurt", "pain", "afraid", "cast",
                              "sleep", "unconscious", "weak", "cursed", "drunk", "insane", "sick",
                              "paralyzed", "stone", "zombie", "dead", "eradicated"]
@@ -534,6 +534,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         guard webView != nil else { return }
         let generatedArtwork = try? generatedArtworkPack(for: "mm6")
         let mm7Artwork = try? generatedArtworkPack(for: "mm7")
+        let mm8Artwork = try? generatedArtworkPack(for: "mm8")
         var state: [String: Any] = [
             "data": Dictionary(uniqueKeysWithValues: gameTitles.map { ($0, dataReady($0)) }),
             "paths": Dictionary(uniqueKeysWithValues: gameTitles.map { ($0, dataPath(for: $0)?.path ?? "") }),
@@ -559,6 +560,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm7GeneratedArtEnabled": preferences.bool(forKey: "mods.mm7.generatedArtwork.enabled"),
             "mm7GeneratedArtReady": mm7Artwork != nil,
             "mm7GeneratedArtSummary": mm7Artwork?.summary ?? "Choose a verified artwork pack when it is ready.",
+            "mm8GeneratedArtEnabled": preferences.bool(forKey: "mods.mm8.generatedArtwork.enabled"),
+            "mm8GeneratedArtReady": mm8Artwork != nil,
+            "mm8GeneratedArtSummary": artworkHelperReady("mm8") ? (mm8Artwork?.summary ?? "Choose a verified artwork pack when it is ready.") : "An updated MM8 helper is required for upscaled artwork. Original artwork remains available.",
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
             "mm6VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm6.vendorRefreshOnEntry"),
             "allArtifactsStorage": preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
@@ -1055,7 +1059,15 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         NSWorkspace.shared.open(profilePath.appendingPathComponent("saves", isDirectory: true))
     }
 
+    private func artworkHelperReady(_ title: String) -> Bool {
+        // Older MM8 helpers predate the session-only scale option. Assembly probes the actual bundled executable.
+        title != "mm8" || (Bundle.main.object(forInfoDictionaryKey: "ECArtworkScaleSupportedTitles") as? [String] ?? []).contains(title)
+    }
+
     private func generatedArtworkPack(for title: String, verifyHashes: Bool = false) throws -> GeneratedArtworkPack? {
+        guard artworkHelperReady(title) else {
+            throw GeneratedArtworkPack.InvalidPack("An updated MM8 helper is required for upscaled artwork.")
+        }
         guard let path = preferences.string(forKey: "mods.\(title).generatedArtwork.path") else { return nil }
         guard let nativeRoot = dataPath(for: title) else {
             throw GeneratedArtworkPack.InvalidPack("Choose the original \(title.uppercased()) game folder first.")
@@ -1066,6 +1078,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
 
     private func chooseGeneratedArtwork(for title: String) {
         guard game == nil, !recordingFinalizing else { return }
+        guard artworkHelperReady(title) else {
+            sendState(message: "An updated MM8 helper is required for upscaled artwork. Original artwork remains available.")
+            return
+        }
         guard dataReady(title), let nativeRoot = dataPath(for: title) else {
             sendState(message: "Choose the original \(title.uppercased()) game folder first.")
             return

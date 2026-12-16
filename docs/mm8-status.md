@@ -14,6 +14,12 @@ temple-entry, acquisition, return and progression boundaries. Three isolated hea
 return/progression and retained-file verification. These new route checks are implemented but not yet accepted.
 The completed 100-outcome milestone below remains the last accepted runtime checkpoint.
 
+The owner paused development at the end of December 16, with testing deferred until the next session.
+The journey remains unaccepted: the native four-control stair sequence is implemented, and its translated
+map-variable counter correction is built but awaits a retained-save probe. The requested high-Perception
+red flashing fall-floor check is researched and drafted; it has no accepted gameplay or capture result yet.
+Source, private runners, retained disposable saves and the next-session plan are saved on the development SSD.
+
 `codex/mm8` is the continuing development branch, registered in the `mm8-recruitment` checkout. It contains the
 MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and
 opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling

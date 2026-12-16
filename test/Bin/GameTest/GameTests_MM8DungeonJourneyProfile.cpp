@@ -40,9 +40,9 @@ static constexpr std::array<Vec2f, 21> templeInterior = {{
     {-1280, -1664}, {-1088, -1728}, {-896, -1728}, {-768, -1728}, {-400, -1440}, {64, -768},
 }};
 
-static constexpr std::array<Vec2f, 10> bookAlcoveRoute = {{
+static constexpr std::array<Vec2f, 9> bookAlcoveRoute = {{
     {-448, 1152}, {-448, 1344}, {-352, 1344}, {-288, 1344}, {-224, 1344}, {-160, 1344},
-    {64, 1344}, {64, 1536}, {64, 1792}, {-120, 1792},
+    {64, 1344}, {64, 1536}, {64, 1792},
 }};
 
 template<size_t N>
@@ -161,11 +161,30 @@ static void raiseBookStairs(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
 }
 
+static void enterBookAlcove(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(raiseBookStairs(game));
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "raised-book-stairs", bookAlcoveRoute));
+    const auto door = std::ranges::find(pIndoor->doors, 3, &BLVDoor::doorId);
+    ASSERT_NE(door, pIndoor->doors.end());
+    if (door->state == DOOR_CLOSED) {
+        ASSERT_EQ(pIndoor->faces[1756].eventId, 13);
+        ASSERT_TRUE(pIndoor->faces[1756].Clickable());
+        ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-64, 1792}));
+        journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
+        game.pointMouseAtFace(1756);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+    }
+    for (int frame = 0; frame < 120 && door->state != DOOR_OPEN; ++frame)
+        game.tick();
+    ASSERT_EQ(door->state, DOOR_OPEN);
+    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "native-book-alcove-door", std::array<Vec2f, 1>{{{-120, 1792}}}));
+}
+
 static void acquireBook(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     ASSERT_EQ(count(book), 0);
     ASSERT_NO_FATAL_FAILURE(walkLeg(game, "temple-book-route", templeInterior));
-    ASSERT_NO_FATAL_FAILURE(raiseBookStairs(game));
-    ASSERT_NO_FATAL_FAILURE(walkLeg(game, "raised-book-stairs", bookAlcoveRoute));
+    ASSERT_NO_FATAL_FAILURE(enterBookAlcove(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
     journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
     journey_test::tap(game, PlatformKey::KEY_SPACE);
@@ -448,8 +467,7 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_InspectRetainedStairs) {
             pIndoor->vertices[floor.vertexIds[0]].z, floor.sectorId,
             std::ranges::find(pIndoor->sectors[1].floorIds, face) != pIndoor->sectors[1].floorIds.end());
     }
-    ASSERT_NO_FATAL_FAILURE(dj::raiseBookStairs(game));
-    ASSERT_NO_FATAL_FAILURE(dj::walkLeg(game, "retained-side-stair-probe", dj::bookAlcoveRoute));
+    ASSERT_NO_FATAL_FAILURE(dj::enterBookAlcove(game));
     EXPECT_GE(pParty->pos.z, 160);
     ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
     journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));

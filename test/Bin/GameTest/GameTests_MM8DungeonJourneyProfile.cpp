@@ -40,9 +40,9 @@ static constexpr std::array<Vec2f, 21> templeInterior = {{
     {-1280, -1664}, {-1088, -1728}, {-896, -1728}, {-768, -1728}, {-400, -1440}, {64, -768},
 }};
 
-static constexpr std::array<Vec2f, 9> bookAlcoveRoute = {{
+static constexpr std::array<Vec2f, 10> bookAlcoveRoute = {{
     {-448, 1152}, {-448, 1344}, {-352, 1344}, {-288, 1344}, {-224, 1344}, {-160, 1344},
-    {64, 1344}, {64, 1536}, {-120, 1792},
+    {64, 1344}, {64, 1536}, {64, 1792}, {-120, 1792},
 }};
 
 template<size_t N>
@@ -451,5 +451,8 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_InspectRetainedStairs) {
     ASSERT_NO_FATAL_FAILURE(dj::raiseBookStairs(game));
     ASSERT_NO_FATAL_FAILURE(dj::walkLeg(game, "retained-side-stair-probe", dj::bookAlcoveRoute));
     EXPECT_GE(pParty->pos.z, 160);
+    ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, {-320, 1792}));
+    journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
+    game.pointMouseAtFace(1745); // Verify that the native book chest is visible through the alcove opening.
     ASSERT_NO_FATAL_FAILURE(dj::checkpoint(game, "retained-stair-probe-save"));
 }

@@ -38,6 +38,40 @@ inline void requireOrdinaryWorld() {
     ASSERT_NO_FATAL_FAILURE(journey_test::alive());
 }
 
+inline void walkToWaypoint(EngineController &game, Vec2f target) {
+    const MapId map = engine->_currentLoadedMapId;
+    float best = (target - pParty->pos.xy()).length();
+    int stalled = 0;
+    for (int step = 0; step < 2400 && (target - pParty->pos.xy()).length() > 70; ++step) {
+        ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
+        ASSERT_EQ(engine->_currentLoadedMapId, map);
+        if (current_screen_type == SCREEN_NPC_DIALOGUE)
+            journey_test::closeToGame(game);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        const int error = journey_test::headingError(target);
+        if (std::abs(error) > 60) {
+            journey_test::tap(game, error > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
+            continue;
+        }
+        const float distance = (target - pParty->pos.xy()).length();
+        journey_test::tap(game, PlatformKey::KEY_UP, distance < 200 ? 1 : 3);
+        const float remaining = (target - pParty->pos.xy()).length();
+        if (remaining + 8 < best) {
+            best = remaining;
+            stalled = 0;
+        } else {
+            ++stalled;
+        }
+        if (stalled == 8 || stalled == 16)
+            journey_test::tap(game, keyboardActionMapping->keyFor(stalled == 8 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT), 4);
+        if (stalled >= 24)
+            throw Exception("Dungeon waypoint blocked: map={} party=({},{},{}) target=({},{}) remaining={} health={}/{}",
+                std::to_underlying(map), pParty->pos.x, pParty->pos.y, pParty->pos.z, target.x, target.y,
+                remaining, pParty->pCharacters[0].health, pParty->pCharacters[1].health);
+    }
+    ASSERT_LE((target - pParty->pos.xy()).length(), 70);
+}
+
 inline void walkLeg(EngineController &game, std::string_view label, std::span<const Vec2f> points) {
     journey_test::phase(label);
     for (size_t index = 0; index < points.size(); ++index) {
@@ -46,7 +80,7 @@ inline void walkLeg(EngineController &game, std::string_view label, std::span<co
             std::printf("  retained member health=%d mana=%d\n", member.health, member.mana);
         std::fflush(stdout);
         ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
-        ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, points[index], 70));
+        ASSERT_NO_FATAL_FAILURE(walkToWaypoint(game, points[index]));
     }
 }
 

@@ -804,13 +804,13 @@ void BLV_UpdateDoorGeometry(BLVDoor* door, int distance) {
         if (face->attributes & FACE_TexAlignLeft) {
             face->textureDeltaU -= minU;
         } else if (face->attributes & FACE_TexAlignRight) {
-            face->textureDeltaU -= maxU + face->GetTexture()->width();
+            face->textureDeltaU -= maxU + world_texture::logicalExtent(face->GetTexture()->width(), engine->config->graphics.WorldTextureScale.value());
         }
 
         if (face->attributes & FACE_TexAlignDown) {
             face->textureDeltaV -= minV;
         } else if (face->attributes & FACE_TexAlignBottom) {
-            face->textureDeltaV -= maxV + face->GetTexture()->height();
+            face->textureDeltaV -= maxV + world_texture::logicalExtent(face->GetTexture()->height(), engine->config->graphics.WorldTextureScale.value());
         }
 
         if (face->attributes & FACE_TexMoveByDoor) {

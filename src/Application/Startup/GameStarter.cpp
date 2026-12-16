@@ -108,6 +108,9 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
 };
 
 void validateGameStarterOptions(const GameStarterOptions &options) {
+    if (options.worldTextureScale && *options.worldTextureScale != 1 && *options.worldTextureScale != 2 &&
+        *options.worldTextureScale != 4 && *options.worldTextureScale != 8)
+        throw Exception("Artwork pack texture scale must be 1, 2, 4 or 8.");
     const GameTitleStartupInfo info = gameTitleStartupInfo(options.gameTitle);
     if (options.mm8SessionPreview && (options.gameTitle != GameTitle::MM8 || options.mm8FoundationTest ||
                                       options.dataPath.isEmpty() || (options.ramFsUserData ? !options.userPath.isEmpty() : options.userPath.isEmpty())))
@@ -211,6 +214,10 @@ void GameStarter::initialize() {
     MM_INFO("Built in resource override is {}.", _config->debug.OverrideBuiltInResources.value() ? "enabled" : "disabled");
 
     // Patch config.
+    if (_options.worldTextureScale) {
+        _savedWorldTextureScale = _config->graphics.WorldTextureScale.value();
+        _config->graphics.WorldTextureScale.setValue(*_options.worldTextureScale);
+    }
     if (_options.quickStart) {
         _config->graphics.GenerateTiles.setValue(false);
         _config->graphics.Saturation.setValue(1.0f);
@@ -456,6 +463,8 @@ void GameStarter::run() {
         const std::string_view configName = gameTitleStartupInfo(_options.gameTitle).configName;
         if (_options.gameTitle == GameTitle::MM8 && !_options.ramFsUserData && !mm8::startupSessionProfile())
             throw Exception("MM8 profile changed before configuration could be saved");
+        if (_savedWorldTextureScale)
+            _config->graphics.WorldTextureScale.setValue(*_savedWorldTextureScale);
         _config->save(ufs->openForWriting(configName).get());
         MM_INFO("Configuration file '{}' saved!", ufs->displayPath(configName));
     } catch (const std::exception &e) {

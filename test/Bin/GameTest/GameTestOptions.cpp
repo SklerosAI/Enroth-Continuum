@@ -44,6 +44,10 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
         "--offscreen-gl", result.offscreenCapture,
         "Run an isolated MM6, MM7 or MM8 frame-capture test using a hidden SDL OpenGL window.")->group(otherOptions);
     app->add_option(
+        "--world-texture-scale", result.worldTextureScale,
+        "Session-only world texture scale for an isolated offscreen asset-pack capture.")
+        ->check(CLI::IsMember({1, 2, 4, 8}))->option_text("SCALE")->group(otherOptions);
+    app->add_option(
         "--speed", result.speed,
         "Playback speed, default is infinite, use '1.0' for realtime playback.")->option_text("SPEED");
     app->add_flag(
@@ -62,6 +66,9 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
     app->allow_extras();
 
     app->parse(argc, argv, result.helpPrinted);
+
+    if (result.worldTextureScale && !result.offscreenCapture && !result.helpPrinted && !result.listRequested)
+        throw Exception("--world-texture-scale requires --offscreen-gl for game tests.");
 
     if (!result.userPath.isEmpty()) {
         if (game != "mm7" || !result.headless || result.offscreenCapture || result.dataPath.isEmpty())

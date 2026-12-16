@@ -13,6 +13,7 @@ struct GameStarterOptions {
     bool mm7AppIdentity = false; // Mac title-locked MM7 helper's startup identity; other executables retain upstream diagnostics.
     Path dataPath; // Path to game data.
     Path userPath; // Path to user data.
+    std::optional<int> worldTextureScale; // Session-only resolution multiple for a selected artwork pack.
     std::optional<LogLevel> logLevel; // Override log level.
     bool ramFsUserData = false; // Use in-memory file system for user data, don't read/write config & saves
                                 // from/to disk. This also means that default config will be used.

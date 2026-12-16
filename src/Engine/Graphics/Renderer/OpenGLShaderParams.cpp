@@ -107,6 +107,7 @@ void OutBuildUniforms::submit(const OpenGLShader &shader) const {
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);
     glUniform1i(shader.uniformLocation("watertiles"), watertiles);
     fog.submit(shader);
+    glUniform1f(shader.uniformLocation("worldtexturescale"), textureScale);
     submitSunLight(shader, sun);
     submitPointLights(shader, pointLights);
 }
@@ -120,6 +121,7 @@ void BSPUniforms::submit(const OpenGLShader &shader) const {
     glUniform1i(shader.uniformLocation("flowtimer"), flowtimer);
     glUniform1i(shader.uniformLocation("flowtimerms"), flowtimerms);
     glUniform1i(shader.uniformLocation("textureArray0"), textureArray0);
+    glUniform1f(shader.uniformLocation("worldtexturescale"), textureScale);
     submitSunLight(shader, sun);
     submitPointLights(shader, pointLights);
 }

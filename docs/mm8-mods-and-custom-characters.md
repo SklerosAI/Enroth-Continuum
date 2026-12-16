@@ -782,6 +782,20 @@ acceptance. Include full/empty party, fifth-slot targets, dismissed recruits, un
 failed writes, preview cancellation, repeat Take and map refill. Test combined Fortune's Turn, All Artifacts and
 Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign does not close the mod suite.
 
+## Optional upscale artwork
+
+The owner's 2026-12-16 selection uses plain upscaled original sprites for the optional MM8 game-use pack.
+Generated reconstructions remain retained private experiments. Claude owns MM8 pack production.
+The source scale adapter accepts resolution multiples 1, 2, 4 and 8 for a separate data root. It keeps original
+map UV repetition and logical monster-portrait and trap-sprite sizes. A launch-only scale restores the prior
+configuration value before writing settings. Original artwork uses scale 1. Existing MM8 session/profile and
+provider admission remains in force.
+
+Source implementation alone does not validate a full pack or a replacement helper. The preserved December 6
+installed MM8 helper lacks this option. Atlas's separate capability gate refuses MM8 artwork on that helper.
+A compatible candidate, actual pack, hidden native/upscale comparisons and copied-profile continuation remain
+required before optional-artwork delivery. These controls do not establish new campaign acceptance.
+
 ## Source
 
 - [Appearance provider](../src/Engine/MM8/MM8AppearanceCatalog.h),

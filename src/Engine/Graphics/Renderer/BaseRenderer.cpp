@@ -494,11 +494,12 @@ void BaseRenderer::BillboardSphereSpellFX(SpellFX_Billboard *a1, Color diffuse) 
 }
 
 void BaseRenderer::DrawMonsterPortrait(const Recti &rc, SpriteFrame *Portrait, int Y_Offset) {
+    const int scale = config->graphics.WorldTextureScale.value(); // A scaled art pack stores sprites at this multiple.
     Recti rct;
-    rct.x = rc.x + 64 - Portrait->sprites[0]->width() / 2;
+    rct.w = Portrait->sprites[0]->width() / scale;
+    rct.h = Portrait->sprites[0]->height() / scale;
+    rct.x = rc.x + 64 - rct.w / 2;
     rct.y = rc.y + Y_Offset;
-    rct.w = Portrait->sprites[0]->width();
-    rct.h = Portrait->sprites[0]->height();
 
     render->SetUIClipRect(rc);
     render->DrawImage(Portrait->sprites[0], rct, Portrait->paletteId);

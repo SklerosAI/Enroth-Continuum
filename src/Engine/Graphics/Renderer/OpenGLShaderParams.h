@@ -172,6 +172,8 @@ struct OutBuildUniforms {
     int textureArray0 = 0;
     int watertiles = 1;
 
+    float textureScale = 1.0f; // Logical bitmap size is stored pixel size divided by this session scale.
+
     SunLightUniform sun;
     std::array<PointLightUniform, 20> pointLights;
 
@@ -187,6 +189,8 @@ struct BSPUniforms {
     int flowtimer = 0;
     int flowtimerms = 0;
     int textureArray0 = 0;
+
+    float textureScale = 1.0f; // Logical bitmap size is stored pixel size divided by this session scale.
 
     SunLightUniform sun;
     std::array<PointLightUniform, 40> pointLights;

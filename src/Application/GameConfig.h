@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Engine/Graphics/Renderer/RendererEnums.h"
+#include "Engine/Graphics/Renderer/WorldTextureScale.h"
 
 #include "Core/Serialization/PlatformKeySerialization.h"
 #include "Core/Serialization/PlatformWindowModeSerialization.h"
@@ -836,6 +837,9 @@ class GameConfig : public Config {
         Int RenderFilter = {this, "render_filter", 2, &ValidateRenderFilter,
                             "Filtering method when scaling rendered framebuffer to window dimensions if they differ."
                             " 0 - disabled (render dimensions will always match window dimensions), 1 - linear filter, 2 - nearest filter"};
+
+        Int WorldTextureScale = {this, "world_texture_scale", 1, &world_texture::validateScale,
+            "Resolution multiple 1, 2, 4 or 8 of a complete replacement world artwork pack. 1 for original artwork."};
 
         Float Saturation = {this, "saturation", 0.65f, "Colour saturation multiplier for textures and palettes"};
         Float Lightness = {this, "lightness", 1.1f, "Colour lightness multiplier for textures and palettes"};

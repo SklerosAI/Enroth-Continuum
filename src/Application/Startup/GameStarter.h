@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <functional>
 
 #include "FileSystemStarter.h"
@@ -59,6 +60,7 @@ class GameStarter {
     EngineDiagnosticRecorder *_diagnostics = nullptr;
     std::unique_ptr<Environment> _environment;
     std::shared_ptr<GameConfig> _config;
+    std::optional<int> _savedWorldTextureScale;
     std::unique_ptr<Platform> _platform;
     std::unique_ptr<PlatformApplication> _application;
     std::unique_ptr<Renderer> _renderer;

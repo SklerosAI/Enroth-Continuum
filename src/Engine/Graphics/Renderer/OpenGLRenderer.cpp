@@ -718,9 +718,9 @@ void OpenGLRenderer::DrawIndoorSky(int /*uNumVertices*/, int uFaceID) {
 
         // offset tex coords
         float texoffset_U = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalleft * worldviewdepth) / 16.0f);
-        VertexRenderList[_507D30_idx].u = texoffset_U / (pFace->GetTexture()->width());
+        VertexRenderList[_507D30_idx].u = texoffset_U / world_texture::logicalExtent(pFace->GetTexture()->width(), config->graphics.WorldTextureScale.value());
         float texoffset_V = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalfront * worldviewdepth) / 16.0f);
-        VertexRenderList[_507D30_idx].v = texoffset_V / (pFace->GetTexture()->height());
+        VertexRenderList[_507D30_idx].v = texoffset_V / world_texture::logicalExtent(pFace->GetTexture()->height(), config->graphics.WorldTextureScale.value());
 
         // this basically acts as texture perspective correction
         VertexRenderList[_507D30_idx]._rhw = worldviewdepth;
@@ -1503,9 +1503,9 @@ void OpenGLRenderer::DrawOutdoorSky() {
 
             // offset tex coords
             float texoffset_U = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalleft * worldviewdepth));
-            VertexRenderList[i].u = texoffset_U / ((float) pOutdoor->sky_texture->width());
+            VertexRenderList[i].u = texoffset_U / world_texture::logicalExtent(pOutdoor->sky_texture->width(), config->graphics.WorldTextureScale.value());
             float texoffset_V = animTimer->time().realtimeMillisecondsFloat() + ((skyfinalfront * worldviewdepth));
-            VertexRenderList[i].v = texoffset_V / ((float) pOutdoor->sky_texture->height());
+            VertexRenderList[i].v = texoffset_V / world_texture::logicalExtent(pOutdoor->sky_texture->height(), config->graphics.WorldTextureScale.value());
 
             VertexRenderList[i].vWorldViewPosition.x = pCamera3D->GetFarClip();
 
@@ -2620,6 +2620,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
     // set base uniforms
     OutBuildUniforms uniforms;
+    uniforms.textureScale = static_cast<float>(config->graphics.WorldTextureScale.value());
     uniforms.projection = projmat;
     uniforms.view = viewmat;
     uniforms.cameraPos.x = pParty->pos.x - pParty->_yawGranularity * cosf(2 * M_PI * pParty->_viewYaw / 2048.0f);
@@ -3131,6 +3132,7 @@ void OpenGLRenderer::DrawIndoorFaces() {
 
         // set base uniforms
         BSPUniforms uniforms;
+        uniforms.textureScale = static_cast<float>(config->graphics.WorldTextureScale.value());
         uniforms.projection = projmat;
         uniforms.view = viewmat;
         uniforms.cameraPos.x = pParty->pos.x - pParty->_yawGranularity * cosf(2 * M_PI * pParty->_viewYaw / 2048.0f);

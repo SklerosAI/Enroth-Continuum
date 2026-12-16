@@ -77,7 +77,10 @@ inline void defendParty(EngineController &game) {
             const float distance = (actor.pos - pParty->pos).length();
             const bool targetingParty = actor.id >= 0 && static_cast<size_t>(actor.id) < ai_near_actors_targets_pid.size() &&
                 ai_near_actors_targets_pid[actor.id].type() == OBJECT_Character;
-            if (!actor.CanAct() || actor.GetActorsRelation(nullptr) == HOSTILITY_FRIENDLY || !targetingParty || distance >= 700)
+            const bool indoors = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+            const float range = indoors ? 450 : 700;
+            if (!actor.CanAct() || actor.GetActorsRelation(nullptr) == HOSTILITY_FRIENDLY || !targetingParty || distance >= range ||
+                (indoors && std::abs(actor.pos.z - pParty->pos.z) > 192))
                 continue;
             const Vec3f target = actor.pos + Vec3f(0, 0, actor.height / 2);
             const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
@@ -109,7 +112,19 @@ inline void defendParty(EngineController &game) {
             target, std::to_underlying(pActors[target].monsterInfo.id), std::to_underlying(pActors[target].hostilityGroup),
             pActors[target].ActorEnemy(), pActors[target].hp, (pActors[target].pos - pParty->pos).length());
         std::fflush(stdout);
+        int lastHealth = pActors[target].hp;
+        int unchangedFrames = 0;
+        bool approachNeeded = false;
         for (int frame = 0; frame < 2000 && pActors[target].CanAct(); ++frame) {
+            if (pActors[target].hp == lastHealth) {
+                if (++unchangedFrames >= 128) {
+                    approachNeeded = true;
+                    break;
+                }
+            } else {
+                lastHealth = pActors[target].hp;
+                unchangedFrames = 0;
+            }
             ASSERT_NO_FATAL_FAILURE(requireOrdinaryWorld());
             if (frame % 64 == 0) {
                 std::printf("Combat frame=%d stage=%d active=%d target-hp=%d", frame, std::to_underlying(pTurnEngine->turn_stage),
@@ -158,6 +173,10 @@ inline void defendParty(EngineController &game) {
             } else {
                 game.tick();
             }
+        }
+        if (approachNeeded) {
+            journey_test::phase("native-encounter-needs-approach");
+            break; // Leave turn mode through input and resume walking toward a reachable fighting position.
         }
         ASSERT_FALSE(pActors[target].CanAct()) << "Native encounter did not settle through bounded attack input";
     }

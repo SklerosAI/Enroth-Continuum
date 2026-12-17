@@ -13,13 +13,16 @@
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8NpcState.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 namespace {
 // Native payload-state fixtures exercise their complete signed storage. They are not earned fame/news effects.
@@ -59,7 +62,7 @@ void seedOwnedState(bool continued) {
 }
 
 void expectOwnedState(const std::vector<NPCData> &records,
-                      const std::array<uint16_t, MM8NpcBacking::groupCount> &groups, bool continued) {
+                      const std::array<uint16_t, MM8NpcBacking::groupCount> &groups, bool continued, bool afterReload = false) {
     ASSERT_EQ(records.size(), MM8NpcBacking::npcCount);
     const auto news = selectedNews();
     for (size_t row = 1; row < records.size(); ++row) {
@@ -71,7 +74,10 @@ void expectOwnedState(const std::vector<NPCData> &records,
     }
     for (size_t group = 0; group < groups.size(); ++group) {
         SCOPED_TRACE(group);
-        EXPECT_EQ(groups[group], groupValue(group, continued, news));
+        // Original out01 OnMapReload event2 steps2/3 select news12 for both groups while quest6 is clear.
+        // Every other group must still have its exact saved fixture value.
+        const uint16_t expected = afterReload && (group == 12 || group == 13) ? 12 : groupValue(group, continued, news);
+        EXPECT_EQ(groups[group], expected);
     }
 }
 
@@ -83,8 +89,10 @@ std::unique_ptr<MM8StagedSession> savedNpcState(std::string_view name) {
     return std::move(candidate->session);
 }
 
-void expectLive(bool continued) {
-    expectOwnedState(pNPCStats->pNPCData, pNPCStats->pGroups, continued);
+void expectLive(bool continued, bool afterReload = false) {
+    if (afterReload)
+        ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(6)]); // Select the independently audited native branch.
+    expectOwnedState(pNPCStats->pNPCData, pNPCStats->pGroups, continued, afterReload);
     const mm8::MapNotes notes(map_note_test::liveBytes());
     EXPECT_EQ(notes.count(), 1);
     EXPECT_TRUE(notes.at(0).active);
@@ -94,6 +102,7 @@ void expectLive(bool continued) {
 void expectSaved(std::string_view name, bool continued) {
     const auto saved = savedNpcState(name);
     expectOwnedState(saved->npcs().records, saved->npcs().groups, continued);
+    ASSERT_EQ(saved->header().mapName(), "out01.odm");
     ASSERT_FALSE(saved->indoors());
     ASSERT_NE(saved->outdoorDelta(), nullptr);
     const auto &delta = *saved->outdoorDelta();
@@ -101,6 +110,22 @@ void expectSaved(std::string_view name, bool continued) {
     EXPECT_EQ(*delta.mapNoteCount, 1);
     EXPECT_NE(delta.mapNotes[0].active, 0);
     EXPECT_EQ(std::string_view(delta.mapNotes[0].text.data()), continued ? "npc state retained" : "npc state");
+}
+
+void loadNpcProfile(EngineController &game, std::string_view name, bool continued) {
+    const auto saved = savedNpcState(name);
+    ASSERT_EQ(saved->header().mapName(), "out01.odm");
+    ASSERT_FALSE(saved->party()._questBits[static_cast<QuestBit>(6)]);
+    bool observed = false;
+    mm8::testing::setRestorePreEventCheckpoint([&] {
+        observed = true;
+        // Publication must retain all1650 scalar payloads and51 group values before authored load effects.
+        ASSERT_NO_FATAL_FAILURE(expectOwnedState(pNPCStats->pNPCData, pNPCStats->pGroups, continued));
+        ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(6)]);
+    });
+    ScopeGuard clear([] { mm8::testing::setRestorePreEventCheckpoint({}); });
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, name));
+    EXPECT_TRUE(observed);
 }
 
 void protectLoad() {
@@ -127,8 +152,8 @@ GAME_TEST(MM8NpcOwnershipProfile, DISABLED_ContinueProfile) {
     protectLoad();
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(expectSaved("save000.mm8", false));
-    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
-    ASSERT_NO_FATAL_FAILURE(expectLive(false));
+    ASSERT_NO_FATAL_FAILURE(loadNpcProfile(game, "save000.mm8", false));
+    ASSERT_NO_FATAL_FAILURE(expectLive(false, true));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     ASSERT_NO_FATAL_FAILURE(seedOwnedState(true));
     ASSERT_NO_FATAL_FAILURE(map_note_test::open(game));
@@ -157,13 +182,13 @@ GAME_TEST(MM8NpcOwnershipProfile, DISABLED_VerifyRetainedProfile) {
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     ASSERT_NO_FATAL_FAILURE(expectSaved("save000.mm8", false));
     ASSERT_NO_FATAL_FAILURE(expectSaved("quicksave0.mm8", true));
-    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "quicksave0.mm8"));
-    ASSERT_NO_FATAL_FAILURE(expectLive(true));
+    ASSERT_NO_FATAL_FAILURE(loadNpcProfile(game, "quicksave0.mm8", true));
+    ASSERT_NO_FATAL_FAILURE(expectLive(true, true));
     ASSERT_NO_FATAL_FAILURE(map_note_test::open(game));
     ASSERT_NO_FATAL_FAILURE(map_note_test::close(game));
-    ASSERT_NO_FATAL_FAILURE(expectLive(true));
-    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
-    ASSERT_NO_FATAL_FAILURE(expectLive(false));
+    ASSERT_NO_FATAL_FAILURE(expectLive(true, true));
+    ASSERT_NO_FATAL_FAILURE(loadNpcProfile(game, "save000.mm8", false));
+    ASSERT_NO_FATAL_FAILURE(expectLive(false, true));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));

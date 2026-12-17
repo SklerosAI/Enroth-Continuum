@@ -148,6 +148,9 @@ void mm8::SessionRestore::buildWorld() {
         loadAndPrepareRestoredMM8ODM(_state->map, *_state->session.outdoorBase(), *_state->session.outdoorDelta(), _state->tiles,
                                     _state->inventory, _state->chestSizes);
     validateSpriteCarrier(*pParty, pSpriteObjects, *pObjectTable);
+    // The restored outdoor builder bypasses the legacy loader that normally clears this one-map flag.
+    // World preparation is complete; on-load callbacks and later live travel must not inherit save-load policy.
+    engineFlags &= ~ENGINE_LOADING_SAVEGAME;
     _state->worldBuilt = true;
 }
 

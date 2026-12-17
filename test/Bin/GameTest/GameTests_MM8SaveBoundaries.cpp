@@ -153,6 +153,7 @@ static void expectLoaded(EngineController &game, int gold, std::string_view name
     EXPECT_EQ(pParty->GetGold(), gold);
     EXPECT_EQ(engine->_lastLoadedSaveFileName, name);
     EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
+    EXPECT_FALSE(engineFlags & ENGINE_LOADING_SAVEGAME);
     EXPECT_NO_THROW(retainMM8ImportedSessionBacking(*pParty));
 }
 
@@ -301,6 +302,7 @@ struct RefusalObservation {
     std::string selection = engine->_lastLoadedSaveFileName;
     int counter = engine->config->gameplay.QuickSavesCount.value();
     MapId map = engine->_currentLoadedMapId;
+    EngineFlags flags = engineFlags;
 
     void expectUnchanged() const {
         EXPECT_EQ(files(), stored);
@@ -310,6 +312,7 @@ struct RefusalObservation {
         EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
         EXPECT_EQ(engine->config->gameplay.QuickSavesCount.value(), counter);
         EXPECT_EQ(engine->_currentLoadedMapId, map);
+        EXPECT_EQ(engineFlags, flags);
         EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
         EXPECT_FALSE(engine->_pendingTransition);
         const auto after = captureMM8MapDeltas(pParty->GetPlayingTime());
@@ -420,6 +423,7 @@ static void quarantine(EngineController &game, bool completion) {
         const auto fail = [&] {
             seen = true;
             EXPECT_TRUE(gameTimer->isPaused());
+            EXPECT_FALSE(engineFlags & ENGINE_LOADING_SAVEGAME); // Builder retires the one-map flag before callbacks.
             EXPECT_EQ(pParty->GetGold(), 2345); // The saved Party really replaced initial live owners.
             EXPECT_NE(engine->_mm8SessionRestore, nullptr);
             EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);

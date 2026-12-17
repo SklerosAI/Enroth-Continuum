@@ -4,7 +4,33 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
-The new owner-directed campaign round passes **250 distinct actions**: native mainline handoffs and earned training,
+The next owner-directed systems round passes **250 new distinct outcomes** at frozen source `7ebcf5b92`:
+240 systems checks and ten earned quest transactions. Twelve regular matrices reuse one initialized game each
+for skills, paid acquisition and training, combat, physical equipment, condition cures, spell lifecycles and Inn
+continuity. Five fresh processes continue the retained earned party through the remains objective, story recruitment,
+council refusal/reward and unlocked guild entrance. Provided equipment, progression, encounter and condition
+prerequisites are explicit. The quest continuation supplies no source item, XP, gold or completion flags.
+Its warp placement uses declared damage protection and production autosave/parking, without claiming walked travel
+or naturally survived encounters. The full-party refusal is an unsaved branch before genuine dialogue recruitment.
+
+The skills matrix includes 31 native-supported rows and three explicit retained-grant compatibility rows for
+Blaster, Dodging and Unarmed. Those three have no native class mastery eligibility. Condition cases are distinct
+cure/state and resource/policy scenarios, rather than a count of different cure algorithms. Previous accepted
+checks, fixture setup, ticks, individual assertions and captures receive no new outcome credit.
+
+The frozen round passes 2,100 unit tests, 843 MM8 regular tests without skips, 843 MM7 regular tests, 17 enabled MM8
+complements and all five fresh-process continuation phases. Three external-reference unit skips and 42 optional MM7
+skips retain explicit enabling triggers. Scoped style, nine-translation-unit static analysis and hidden skills,
+combat and retained-companion captures pass. The complete 111-spell catalogue still passes in one test with one
+new-game initialization. Source, verified saves, receipts, plans and the rolling 100 progress frames remain on the
+SSD. Temporary lanes are reconciled into the single continuing MM8 checkout. No installed app replacement or
+ordinary owner-profile work occurs in this test-only round.
+
+The next campaign boundary is the council's newly available alliance work. Further systems acceptance selects an
+uncovered native consumer or persistence predicate from the validation plan. Full campaign, original-game imports,
+complete class/equipment combinations and ordinary installed play remain separate.
+
+The preceding campaign/progression round passes **250 distinct actions**: native mainline handoffs and earned training,
 side-quest rewards/refusals/revisits, batched skill/mastery and paid book transactions, inactive-owner file
 continuation, and five retained control-spell combat/loot journeys. Prerequisite and encounter fixtures are recorded
 separately. The mainline supplies no quest source, XP or gold, and all five earned members retain level 9 after reload.
@@ -28,8 +54,8 @@ fresh-process phases and seven existing letter/dungeon backstop phases pass on t
 analysis, scoped style and hidden retained captures pass. Source, plans and verified end-state saves remain on the
 SSD, with roughly the latest 100 progress frames retained. The installed app and ordinary owner profiles are unchanged.
 
-The next earned campaign boundary is the witness errand's actual objective and recruitment, then the native council
-return. Complete campaign, original-game imports and ordinary owner/installed acceptance remain separate.
+That preceding round ends before the witness objective and native council return, which the systems round above
+now covers. Complete campaign, original-game imports and ordinary owner/installed acceptance remain separate.
 
 The preceding early-game letter and progression checkpoint passes at `82a830fc0`. Starting from the accepted temple
 party, four fresh processes cover Dadeross's letter offer, native delivery, two paid earned levels and retained

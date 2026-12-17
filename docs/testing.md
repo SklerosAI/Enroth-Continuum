@@ -64,6 +64,16 @@ classes, ranks, available books, targets, funds and scene placement are declared
 unused cells are reported separately from learned spells. Actor observations are bounded across scene replacement.
 
 
+`MM8SystemsSkills`, `MM8SystemsTraining`, `MM8SystemsCombat`, `MM8SystemsEquipment`, `MM8SystemsConditions`,
+`MM8SystemsMagic` and `MM8SystemsRoster` provide batched consumer matrices. Each case initializes once and declares
+its row fixtures. `MM8SystemsJourney` instead uses five exact disposable-profile phases for actual file boundaries.
+Its damage-protected warp continuation retains earned quest sources and native transactions. The unsaved full-party
+refusal branch leaves the incoming manual/quick save endpoints unchanged before the mainline reload.
+`MM8SystemsActionLedger.h` publishes unique source-bound properties only after passing actions. Acceptance counts
+properties from whole passing cases, validates the input XML identities and excludes replays or setup credit.
+Hidden capture filters remain exact, isolated and separate from the regular gameplay matrix.
+
+
 `MM8EarlyQuestProfile` provides four exact disposable-profile filters: `DISABLED_AcceptLetter`,
 `DISABLED_DeliverLetter`, `DISABLED_TrainProgress` and `DISABLED_VerifyProgress`. They continue the accepted temple
 party through an offered letter, delivery and two paid earned levels. The existing exact retained-profile hidden

@@ -610,3 +610,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   original sprite-prefix lookup are repaired. Frozen source `db40d4dbb` passes full units, MM8/MM7 regular regression,
   17 enabled MM8 complements and 78 fresh-process campaign/transaction/backstop phases, with declared reference and
   optional MM7 skips. Static analysis and hidden retained captures pass; source, plans and saves remain on the SSD.
+
+- 2026-12-17, by Codex: MM8's systems-first round verifies 240 new systems outcomes and ten earned quest transactions
+  through batched input matrices and five fresh-process continuations. Frozen source `7ebcf5b92` passes full units,
+  MM8/MM7 regular regression, 17 enabled MM8 complements, scoped static analysis and hidden captures, with declared
+  reference/optional skips. Verified saves, plans and evidence remain on the SSD. Temporary lanes are reconciled.

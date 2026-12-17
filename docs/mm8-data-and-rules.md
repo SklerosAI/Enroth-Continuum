@@ -692,6 +692,11 @@ The rules that follow from the executable tables:
   on variable `0x13E`, both through `0x48DC48`. An item cell is the item number plus 1000 times the treasure level
   MM8 rolls its enchantment at. `pcnames.txt` gives creation a random name by class family and sex (`0x48FC58`).
 
+Blaster, Dodging and Unarmed retain native skill storage and visible learned-row identities, but the original
+sixteen-class mastery table grants none of them. Their supplied-grant skill-panel checks establish retained-state
+compatibility. They do not establish ordinary native learning or class eligibility. See
+[batched skill consumers](../test/Bin/GameTest/GameTests_MM8SystemsSkills.cpp).
+
 Native starting-skill codes are unavailable, optional and required (`0`, `1`, `2`). Independent owned units bind
 all eight families and 39 skills. The seven ordinary starting families each have two required and nine optional
 choices. Actual creation input selects and removes every optional row, keeps required skills, refuses a third
@@ -844,6 +849,12 @@ geometry. They do not establish natural artifact acquisition, all fall physics, 
 artifact catalog. Source authoring is separate from centrally executed validation.
 
 ## Native periodic recovery and condition protection
+
+Divine Restoration preserves the original Dead, Petrified and Eradicated onset times while clearing the other
+condition banks. At zero HP, a later native frame can add Unconscious again when Endurance plus HP is positive,
+including on a Dead or Eradicated body. Potion continuation checks preserve the terminal timestamps and bound the
+new Unconscious onset independently. See [condition transactions](../test/Bin/GameTest/GameTests_MM8SystemsConditions.cpp)
+and [frame updates](../src/Engine/Engine.cpp).
 
 MM8's periodic update treats equipment, the Body Regeneration spell and the Regeneration skill as independent
 sources. The original GOG equipment branch at `0x493CED..0x493D61` recognizes HP artifacts509/520 and SP artifact513.

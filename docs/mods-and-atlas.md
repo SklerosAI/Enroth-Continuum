@@ -5,10 +5,10 @@ can switch on.
 
 ## Renderer and generated artwork
 
-The improved renderer is part of the engine for MM6, MM7 and MM8. Artwork is independent: the **Upscaled artwork · MM6**
-and **Upscaled artwork · MM7** switches each select a separate private pack for that title's next launch. The source
-also provides an independent **Upscaled artwork · MM8** control. MM8 requires its own verified pack and a compatible
-helper. Original artwork uses the same renderer. This choice does not depend on MM7's Private mods switch.
+The installed Atlas provides independent **Upscaled artwork · MM6**, **Upscaled artwork · MM7** and
+**Upscaled artwork · MM8** controls. Each selects a separate verified private pack for that title's next launch.
+Original artwork uses the same improved renderer. Artwork selection does not depend on MM7's Private mods switch.
+The December 17 replacement delivers these controls from Atlas source `3b336ff7f` while preserving existing selections.
 
 `tools/art-reference-edit/upscale-pack.py --game <mm6|mm7|mm8> --out <dir>` builds a private plain 4x upscale
 from the installed archives. MM6/MM7 packs include sprites and world textures; MM8 keeps native world textures and
@@ -34,26 +34,26 @@ as a preview and does not claim a complete generated pack.
 
 The owner's 2026-12-16 decision keeps plain upscaled original sprites for all three optional game-use packs.
 All generated reconstructions remain retained private experiments, including the selected single-frame favorites.
-Claude's MM8 sprite-only producer is retained separately from Atlas controls. Pack validation establishes the
-manifest and archive contract; helper/rendered acceptance remains separate. The continuing MM8 branch also needs
-its own bounded scale/loader reconciliation. Shared MM6/MM7 renderer source
-does not establish that the older installed or continuing MM8 helper can use a scaled artwork pack.
+The installed MM8 helper now includes the bounded independent world/sprite-scale adapter. Its plain sprite pack
+passes archive/source verification, matched hidden native/upscale world, portrait, trap and Perception frames,
+copied retained-profile scale restoration and a three-process dungeon-return-progression journey. Static frames
+sample the changed artwork. They do not establish full animation playback or exhaustive sprite acceptance.
 
 The assembler probes each bundled helper's `--help` and records support for `--world-texture-scale` and independent `--sprite-scale` in Atlas metadata.
 The helpers' normal help exit code 1 is accepted alongside 0 only with the matching executable's usage banner,
 structured option rows and no stderr. Errors, timeouts and isolated flag strings do not advertise support.
-The preserved December 6 MM8 helper lacks this option. Its MM8 artwork control refuses selection and explains that
-an updated helper is required. Ordinary MM8 launch continues with original artwork and its existing profile.
-A compatible helper and the actual MM8 pack still require their own validation before MM8 artwork can be enabled.
+The delivered metadata records world-scale support for all three titles and independent sprite scaling for MM8.
+Older helpers without the required options still refuse the incompatible pack and fall back to original artwork
+with the same profile. No UI render-scale capability is advertised by the installed helper set.
 MM8 manifests name `data/englisht.lod` for frame metadata, distinct from MM7's `data/events.lod`.
 The MM8 sprite-only pack declares `worldTextureScale: 1` and `spriteScale: 4`. It retains native world bitmaps.
 Legacy MM6/MM7 manifests without `spriteScale` infer their existing combined world/sprite multiple. Atlas omits
 `--sprite-scale` for these legacy launches. Independent scales require verified helper support for both options.
 
 Each artwork preference is off by default and takes effect only after choosing a verified pack. Keep an active pack
-and all its referenced original files on local storage for offline play. The owner's MM6 and MM7 packs live under the Atlas
-support folder's `Mods/MM6/Upscale` and `Mods/MM7/Upscale`, independently of the development SSD.
-Copying the MM7 pack locally preserves its verified archive bytes and leaves the current artwork selection unchanged. See
+and all its referenced original files on local storage for offline play. The owner's three plain packs live under the
+Atlas support folder's `Mods/MM6/Upscale`, `Mods/MM7/Upscale` and `Mods/MM8/Upscale`, independently of the development
+SSD. The replacement preserves pack bytes, native data, profiles, recordings, preferences and artwork selections. See
 [Renderer settings](renderer-settings.md) for core renderer behavior and scaled-pack requirements.
 
 ## Optional upscaled UI packs
@@ -71,10 +71,10 @@ Assembly records this separately as `ECUIScaleSupportedTitles`. Selection and la
 UI packs default to a session render scale of 2. An explicit pack `renderScale` must be 1 through 4. Stored icon
 `uiScale` is independent of framebuffer scale. Legacy packs omit the new launch flag and preserve saved choices.
 
-These source controls do not accept Claude's renderer implementation for delivery. Logical layout and hit testing,
-real framebuffer allocation/readback, native/upscaled comparisons, config restoration and copied-profile continuation
-remain required before enabling UI packs in an installed candidate. The known framebuffer size/allocation review
-item belongs to the renderer lane. No UI pack, app, profile or preference is replaced by these source changes.
+Claude's UI renderer remains a separate active claim, outside the plain-pack delivery. The installed helpers refuse
+UI packs. Logical layout and hit testing, safe framebuffer sizing/allocation and full-resolution readback,
+native/upscaled comparisons, config restoration and copied-profile continuation remain required before UI delivery.
+The optional UI payloads and all generated artwork remain retained; this replacement does not select them.
 
 ## The Atlas at a glance
 

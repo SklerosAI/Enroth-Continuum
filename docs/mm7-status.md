@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-12-10: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-17: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -23,6 +23,8 @@ The installed MM7 runtime is post-tag owner-repair source `ca9c4464a`. The publi
 at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
 The installed MM7 runtime is renderer-repair source `96cf08e84`, including the prior owner repairs. The published
 The installed MM7 runtime is test-consolidation source `7863bd8f1`, including the prior owner repairs. The published
+The installed MM7 runtime remains source `747a70b70`, including the prior owner repairs and scaled portrait/trap
+sizing. The published
 `ECv0.2.0` MM6 alpha tag remains at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
 use. Turning it off retains the immediate 2-point reward. Cancel preserves the shoe and a confirmed choice consumes
 it once. The shared renderer repairs and current headless acceptance are recorded below. Full guarded unit/MM6/MM7 and optional controls pass.
@@ -51,9 +53,31 @@ Those changes pass the November 26 MM7 matrix and durability gates. The common c
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
 
+## December 17 optional artwork and temple-repair replacement
+
+The combined app now carries Atlas `3b336ff7f`, repaired MM6 `cfb68cfb6` and MM8 helper source `44d4681df`.
+The MM7 helper remains byte-for-byte the previously installed `747a70b70`. This delivery preserves its runtime.
+MM6 fixes walking/jumping up the native Abandoned Temple secret-door ramp and entering the doorway. MM8 gains the
+independent sprite-scale adapter, with its dungeon-return-progression journey verified. MM8's configure-time version
+still names `c9b40aa3e`. Its final regression source `b9c9e1aa8` differs from helper source only in capture tests,
+with production code-image equivalence verified.
+
+Atlas offers verified plain-upscaled original packs independently for all three games, retaining native UI.
+MM6/MM7 retain their combined world/sprite packs; MM8 uses native world textures with 4x sprites. The guarded shared
+full-unit and three-title checkpoint passes with declared conditional skips and configured complements. Matched
+hidden MM8 frames, native/plain-pack journeys, copied-profile continuation and session-scale restoration pass.
+Installed MM6 initialization and MM8 native/plain-pack menus pass. These checks do not add physical input, heard
+media, full animation playback or owner long-play acceptance.
+
+Protected profiles, saves, recordings, preferences, native data and pack bytes remain unchanged against the verified
+external snapshot. The prior app and staged full bundles were removed after replacement verification. Existing
+artwork choices are preserved, all generated art remains retained, and Claude's separate UI renderer claim remains
+outside this delivery. See [artwork selection](mods-and-atlas.md#renderer-and-generated-artwork).
+
 ## December 10 grouped test replacement
 
-The installed `MM7` helper is source `7863bd8f1`, retaining the improved core renderer with generated artwork off.
+The December 10 grouped-test replacement installed `MM7` helper source `7863bd8f1`, retaining the improved core
+renderer with generated artwork off.
 Opus 5.5 consolidates tests while preserving the distinct contracts. MM7 removes 9 repeated New Game setups.
 The final matrix passes 1,321 unit, 675 MM6 and 824 MM7 cases, plus every enabled conditional check.
 Whole-file static analysis, fresh hidden GPU checks and copied-save checks pass. All four static findings are fixed.

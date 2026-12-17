@@ -891,3 +891,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-16: Prepare independent optional UI-pack validation and render-scale helper gating in Atlas, retaining
   legacy sprite/world pack launches. Runtime and hidden-render acceptance remain required before installed delivery.
+
+- 2026-12-17: Delivered Atlas optional plain-upscale controls for all three games with repaired MM6 and the verified
+  MM8 sprite-scale helper, preserving the installed MM7 runtime, owner files, native data, pack bytes and artwork
+  selections. Shared regression, hidden comparisons, copied-profile and installed startup gates pass. Generated art
+  remains retained. UI renderer delivery remains separate. Superseded and staged full app bundles are removed.

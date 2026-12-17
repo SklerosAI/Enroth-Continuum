@@ -175,8 +175,8 @@ GAME_TEST(MM8InventoryOwnership, EveryNativeFootprintAndPhysicalRecordPreservesI
     EXPECT_EQ(checked, 802); // Selected original item table, not an assertion against copied private names/content.
     for (ItemType type : {ITEM_TYPE_SINGLE_HANDED, ITEM_TYPE_ARMOUR, ITEM_TYPE_RING, ITEM_TYPE_WAND, ITEM_TYPE_POTION, ITEM_TYPE_GOLD})
         EXPECT_TRUE(types[std::to_underlying(type)]);
-    RecordProperty("native_definitions", checked);
-    RecordProperty("distinct_footprints", footprints.size());
+    testing::Test::RecordProperty("native_definitions", checked);
+    testing::Test::RecordProperty("distinct_footprints", footprints.size());
     EXPECT_EQ(pParty->pCharacters.gameTitle(), GameTitle::MM8);
 }
 

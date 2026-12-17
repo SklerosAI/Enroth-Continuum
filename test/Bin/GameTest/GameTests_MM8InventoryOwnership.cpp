@@ -258,3 +258,17 @@ GAME_TEST(MM8InventoryOwnership, DISABLED_CaptureExtraRecordInventory) {
     ASSERT_NO_FATAL_FAILURE(inventory_owner_test::expect(*pParty, false));
     writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }
+
+GAME_TEST(MM8InventoryOwnershipProfile, DISABLED_CaptureRetainedProfile) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "quicksave0.mm8"));
+    ASSERT_NO_FATAL_FAILURE(inventory_owner_test::expect(*pParty, true));
+    game.goToInventory(1);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+}

@@ -298,9 +298,9 @@ static constexpr std::array<std::string_view, 4> mm8FortuneProfileFilters = {
     mm8FortuneProfileWriteFilter, "MM8FortuneProfile.DISABLED_VerifyDisabledProfile",
     "MM8FortuneProfile.DISABLED_ContinueProfile", "MM8FortuneProfile.DISABLED_VerifyRetainedProfile",
 };
-static constexpr std::array<std::string_view, 3> mm8InventoryOwnershipProfileFilters = {
+static constexpr std::array<std::string_view, 4> mm8InventoryOwnershipProfileFilters = {
     "MM8InventoryOwnershipProfile.DISABLED_WriteProfile", "MM8InventoryOwnershipProfile.DISABLED_ContinueProfile",
-    "MM8InventoryOwnershipProfile.DISABLED_VerifyRetainedProfile",
+    "MM8InventoryOwnershipProfile.DISABLED_VerifyRetainedProfile", "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile",
 };
 static constexpr std::array<std::string_view, 3> mm8NpcOwnershipProfileFilters = {
     "MM8NpcOwnershipProfile.DISABLED_WriteProfile", "MM8NpcOwnershipProfile.DISABLED_ContinueProfile",
@@ -649,7 +649,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8InventoryOwnership.DISABLED_CaptureExtraRecordInventory" ||
+        return filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||
+               filter == "MM8InventoryOwnership.DISABLED_CaptureExtraRecordInventory" ||
                filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
                filter == "MM8SystemsCombat.DISABLED_CaptureWeaponImpact" ||
                filter == "MM8SystemsSkills.DISABLED_CaptureMaxRankPanel" ||

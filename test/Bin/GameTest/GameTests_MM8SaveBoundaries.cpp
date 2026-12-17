@@ -52,6 +52,7 @@
 #include "Io/Mouse.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 // Exact disabled filters run only against the harness's marked disposable native profile. File copies below
 // are explicit collision fixtures derived from an actual UI save, never fabricated gameplay packets.
@@ -254,7 +255,7 @@ static void refusalMatrix(EngineController &game) {
     guard("turn-pending", [] { pTurnEngine->flags |= TE_HAVE_PENDING_ACTIONS; }, [] { EXPECT_TRUE(pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS); },
         [] { pTurnEngine->flags &= ~TE_HAVE_PENDING_ACTIONS; });
     guard("rest-mode", [] { currentRestType = REST_WAIT; }, [] { EXPECT_EQ(currentRestType, REST_WAIT); }, [] { currentRestType = REST_NONE; });
-    guard("rest-time", [] { remainingRestTime = 1_hours; }, [] { EXPECT_EQ(remainingRestTime, 1_hours); }, [] { remainingRestTime = 0_ticks; });
+    guard("rest-time", [] { remainingRestTime = Duration::fromHours(1); }, [] { EXPECT_EQ(remainingRestTime, Duration::fromHours(1)); }, [] { remainingRestTime = 0_ticks; });
     guard("attack-queue", [] { attackList.emplace_back(); }, [] { EXPECT_EQ(attackList.size(), 1u); }, [] { attackList.clear(); });
     guard("paused-clock", [] { gameTimer->setPaused(true); }, [] { EXPECT_TRUE(gameTimer->isPaused()); }, [] { gameTimer->setPaused(false); });
     guard("other-screen", [] { current_screen_type = SCREEN_BOOKS; }, [] { EXPECT_EQ(current_screen_type, SCREEN_BOOKS); }, [] { current_screen_type = SCREEN_GAME; });

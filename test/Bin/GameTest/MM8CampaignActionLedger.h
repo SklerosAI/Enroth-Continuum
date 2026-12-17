@@ -1,11 +1,10 @@
 #pragma once
 
-#include <string>
-#include <string_view>
-
+#include <fmt/format.h>
 #include <gtest/gtest.h>
 
-#include <fmt/format.h>
+#include <string>
+#include <string_view>
 
 namespace campaign250 {
 // Private guarded runners credit unique properties only from complete passing cases.
@@ -22,4 +21,4 @@ inline void record(int id, std::string_view detail) {
         ASSERT_NE(std::string_view(result->GetTestProperty(index).key()), key);
     ::testing::Test::RecordProperty(key, std::string(detail));
 }
-} // namespace campaign250
+}  // namespace campaign250

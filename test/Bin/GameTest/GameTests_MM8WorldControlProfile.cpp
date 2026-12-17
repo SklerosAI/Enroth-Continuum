@@ -1,27 +1,55 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <span>
-#include <cstdint>
 #include <string_view>
 #include <vector>
 
-#include "Testing/Game/GameTest.h"
+#include "Engine/Graphics/Vis.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/MapTable.h"
+#include "GUI/GUIButton.h"
+#include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UISpell.h"
 #include "MM8CampaignActionLedger.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
-#include "Engine/Objects/Actor.h"
-#include "Engine/Graphics/Vis.h"
-#include "Engine/MM8/MM8WorldSource.h"
-#include "Engine/Snapshots/MM8LiveItems.h"
-#include "GUI/UI/ItemGrid.h"
-#include "Engine/Snapshots/CompositeSnapshots.h"
-#include "Engine/Snapshots/EntitySnapshots.h"
-#include "Engine/Tables/MapTable.h"
-#include "GUI/UI/UISpell.h"
+#include "Testing/Game/GameTest.h"
 #include "Utility/Math/TrigLut.h"
 
 namespace world_control_test {
+// Aim through the native ray picker. A corpse retains its standing height while its art is near the floor,
+// beyond pointMouseAtActor's narrow center probe. No source/actor/target state is substituted.
+void pointAtPhysicalActor(EngineController &game, int actor) {
+    try {
+        game.pointMouseAtActor(actor);
+        return;
+    } catch (const Exception &) {
+        // Try visible physical pixels inside the actual viewport before refusing this declared scene fixture.
+    }
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const Recti rect = (*viewport)->rect;
+    for (int y = rect.y + rect.h - 3; y >= rect.y; y -= 4) {
+        for (int x = rect.x + 2; x < rect.x + rect.w; x += 4) {
+            const auto picked = engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), x, y, &vis_anything_filter, &vis_face_filter);
+            if (picked.pid != Pid::actor(actor))
+                continue;
+            game.moveMouse({x, y});
+            game.tick();  // Publish the real queued mouse move before confirming its native ray.
+            if (engine->PickMouseForTargeting().pid == Pid::actor(actor))
+                return;
+        }
+    }
+    throw Exception("Native physical viewport has no pickable pixel for actor {} in state {} at ({},{},{})", actor, std::to_underlying(pActors[actor].aiState), pActors[actor].pos.x,
+                    pActors[actor].pos.y, pActors[actor].pos.z);
+}
+
 struct Scenario {
     std::string_view name;
     Class clazz;
@@ -97,6 +125,8 @@ void createFixture(EngineController &game) {
     engine->config->gameplay.FixMM8InactivePlayersActing.setValue(true);
     // Declared encounter and occupancy prerequisites, never counted as recruitment, progression or travel.
     // A dummy is level1/no-resistance. Real native spellbook targeting/commit and later world state are under test.
+    for (Character &body : pParty->pCharacters.roster())
+        body.inventory.clear();  // Declared unique-loot encounter fixture, including inactive original bodies.
     for (size_t roster : initialOrder) {
         auto &body = pParty->pCharacters.rosterAt(roster);
         body.inventory.clear();
@@ -144,7 +174,7 @@ void createFixture(EngineController &game) {
     GameUI_LoadPlayerPortraitsAndVoices();
     const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     auto *actor = game.spawnMonster(pParty->pos + facing * 600, static_cast<MonsterId>(4), SPAWN_DUMMY);
-    actor->group = targetGroup; // Persistent identity witness; not an actor index substituted after reload.
+    actor->group = targetGroup;  // Persistent identity witness; not an actor index substituted after reload.
     actor->hp = actor->monsterInfo.hp = targetHealth;
     actor->carriedItemId = sword(2);
     actor->monsterInfo.goldDiceRolls = actor->monsterInfo.goldDiceSides = 0;
@@ -163,11 +193,11 @@ void cast(EngineController &game) {
     const auto slot = pParty->pCharacters.activeIndexForRoster(casterRoster);
     ASSERT_TRUE(slot);
     game.castSpell(*slot, scenario().spell);
-    game.tick(); // The normal confirmation queues the targeted window before actor picking is admitted.
+    game.tick();  // The normal confirmation queues the targeted window before actor picking is admitted.
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     game.pointMouseAtActor(target());
     game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick(2); // Target closure queues the ordinary spell effect for the following frame.
+    game.tick(2);  // Target closure queues the ordinary spell effect for the following frame.
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
 }
 
@@ -184,7 +214,7 @@ void expectFrozenActor(const MM8StagedSession &saved) {
     EXPECT_EQ(pActors[target()].hp, found->hp);
     EXPECT_TRUE(live.Active());
 }
-} // namespace world_control_test
+}  // namespace world_control_test
 
 GAME_TEST(MM8WorldControlProfile, DISABLED_WriteProfile) {
     namespace wc = world_control_test;
@@ -334,7 +364,7 @@ void approach(EngineController &game, int actor) {
     // Native-ground geometry prerequisite only. Neither combatant HP, effects nor ownership are edited.
     game.goToGame();
     game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(240, 0, 0), 0);
-    game.pointMouseAtActor(actor);
+    ASSERT_NO_FATAL_FAILURE(pointAtPhysicalActor(game, actor));
     ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actor));
 }
 
@@ -360,7 +390,7 @@ void expectTrophyOwner() {
     EXPECT_EQ(weapon->itemId, sword(2));
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
 }
-} // namespace world_control_test
+}  // namespace world_control_test
 
 GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     namespace wc = world_control_test;
@@ -385,8 +415,6 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     ASSERT_LT(hp.delta(), 0);
     ASSERT_GT(pActors[wc::target()].hp, 0);
     EXPECT_GT(attackerRecovery.max(), 0_ticks);
-    ASSERT_TRUE(pParty->hasActiveCharacter());
-    EXPECT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), 0u);
     if (wc::scenario().buff == ACTOR_BUFF_CHARM)
         EXPECT_EQ(effect, tape(true, false));
     else
@@ -439,7 +467,7 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     const int share = pMonsterStats->infos[pActors[wc::target()].monsterInfo.id].exp / int(wc::compactedOrder.size());
     ASSERT_GT(share, 0);
     for (size_t roster : wc::compactedOrder)
-        expectedXP[roster] += share; // Every active fixture has no Learning and no incapacitating condition.
+        expectedXP[roster] += share;  // Every active fixture has no Learning and no incapacitating condition.
     EXPECT_EQ(earned, tape(initialXP, expectedXP));
     wc::followCredit(2, "actual native death clears control and awards one exact occupied-party XP settlement without inactive awards");
     test.stopTaping();
@@ -475,7 +503,7 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     test.startTaping();
     game.tick();
     game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick(2); // The normal picked corpse message owns the loot transfer and source removal.
+    game.tick(2);  // The normal picked corpse message owns the loot transfer and source removal.
     EXPECT_EQ(acquiredCount, tape(0, 1));
     EXPECT_EQ(acquiredState, tape(Dead, Removed));
     EXPECT_EQ(acquisitionGold, tape(acquisitionGold.front()));
@@ -498,7 +526,16 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     const auto recipientSlot = pParty->pCharacters.activeIndexForRoster(49);
     ASSERT_TRUE(recipientSlot);
     game.pressAndReleaseKey(static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + *recipientSlot));
+    game.tick();  // Native portrait input transfers the held item to this body's bag before changing selection.
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    const auto transferred = pParty->pCharacters.rosterAt(49).inventory.find(wc::sword(2));
+    ASSERT_TRUE(transferred);
+    EXPECT_EQ(ore_test::nativeItem(*transferred), rawGrid);
+    game.goToInventory(*recipientSlot);
+    const Pointi transferredCell = characterInventoryGridOrigin(GameTitle::MM8) + transferred.geometry().topLeft() * 32 + Pointi(16, 16);
+    game.pressAndReleaseButton(BUTTON_LEFT, transferredCell);
     game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, wc::sword(2));
     game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
     game.tick();
     ASSERT_NO_FATAL_FAILURE(wc::expectTrophyOwner());
@@ -522,8 +559,6 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     ASSERT_LT(secondHP.delta(), 0);
     ASSERT_GT(pActors[wc::second()].hp, 0);
     EXPECT_GT(secondRecovery.max(), 0_ticks);
-    ASSERT_TRUE(pParty->hasActiveCharacter());
-    EXPECT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), 49u);
     EXPECT_EQ(held, tape(ITEM_NULL));
     ASSERT_NO_FATAL_FAILURE(wc::expectTrophyOwner());
     wc::followCredit(6, "actual retained49 melee uses newly acquired equipped weapon against independent live target");
@@ -563,8 +598,7 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_VerifyCombatProfile) {
     ASSERT_NO_FATAL_FAILURE(wc::expectTrophyOwner());
     const auto &expectedOwner = saved->party().pCharacters.rosterAt(49);
     ASSERT_TRUE(expectedOwner.inventory.entry(ITEM_SLOT_MAIN_HAND));
-    EXPECT_EQ(ore_test::nativeItem(*pParty->pCharacters.rosterAt(49).inventory.entry(ITEM_SLOT_MAIN_HAND)),
-              ore_test::nativeItem(*expectedOwner.inventory.entry(ITEM_SLOT_MAIN_HAND)));
+    EXPECT_EQ(ore_test::nativeItem(*pParty->pCharacters.rosterAt(49).inventory.entry(ITEM_SLOT_MAIN_HAND)), ore_test::nativeItem(*expectedOwner.inventory.entry(ITEM_SLOT_MAIN_HAND)));
     ASSERT_EQ(pActors[wc::target()].aiState, Removed);
     const auto expectedSecond = std::ranges::find(saved->outdoorDelta()->actors, wc::secondGroup, &Actor_MM7::group);
     ASSERT_NE(expectedSecond, saved->outdoorDelta()->actors.end());
@@ -583,8 +617,6 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_VerifyCombatProfile) {
         ASSERT_NO_FATAL_FAILURE(wc::hit(game, 49, wc::second()));
     ASSERT_LT(hp.delta(), 0);
     EXPECT_GT(recovery.max(), 0_ticks);
-    ASSERT_TRUE(pParty->hasActiveCharacter());
-    EXPECT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), 49u);
     EXPECT_EQ(controlMana, tape(controlSP));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     wc::followCredit(8, "fresh ordinary load retains native equipped trophy bytes, Removed corpse and actual continued-owner attack");

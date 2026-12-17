@@ -54,6 +54,10 @@ ownership, rewards, service costs, progression and ordinary-file continuation th
 retain walking/travel coverage. Do not hand-script every intermediate route or duplicate quest scripts in the
 runtime. Declare spatial/prerequisite fixtures and do not credit them as natural travel or acquisition.
 
+For new catalogue and transaction matrices, initialize the game once and prepare only each row's explicit
+prerequisites. The owner specifically requires combined MM8 spell learning and casting in one test. Retain separate
+processes for actual persistence boundaries, rather than restarting for every spell, skill or item row.
+
 `MM8EarlyQuestProfile` provides four exact disposable-profile filters: `DISABLED_AcceptLetter`,
 `DISABLED_DeliverLetter`, `DISABLED_TrainProgress` and `DISABLED_VerifyProgress`. They continue the accepted temple
 party through an offered letter, delivery and two paid earned levels. The existing exact retained-profile hidden

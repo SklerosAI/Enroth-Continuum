@@ -27,6 +27,8 @@
 #include "Engine/MM6/MM6TravelSpells.h"
 #include "Engine/MM8/MM8HouseMovies.h"
 #include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Party.h"
@@ -607,6 +609,14 @@ void selectHouseNPCDialogueOption(DialogueId topic) {
     }
 
     if (topic >= DIALOGUE_SCRIPTED_LINE_1 && topic <= DIALOGUE_SCRIPTED_LINE_6) {
+        const bool nativeMM8House = engine->gameTitle() == GameTitle::MM8;
+        const auto *ownerWindow = window_SpeakInHouse.get();
+        const auto *ownerDialogue = pDialogueWindow.get();
+        const auto *ownerNpcs = pNPCStats;
+        const int ownerResident = currentHouseNpc;
+        const auto *ownerResources = engine->_mm8SessionResources.get();
+        const auto ownerContext = nativeMM8House ? makeMM8NpcTopicContext(*pCurrentNPCInfo,
+            std::to_underlying(topic) - std::to_underlying(DIALOGUE_SCRIPTED_LINE_1)) : std::nullopt;
         MM8NpcTopicEventResult result;
         DialogueId newTopic = handleScriptedNPCTopicSelection(topic, pCurrentNPCInfo, result);
 
@@ -616,6 +626,30 @@ void selectHouseNPCDialogueOption(DialogueId topic) {
                 window_SpeakInHouse->setCurrentDialogue(DIALOGUE_MAIN);
                 window_SpeakInHouse->reinitDialogueWindow();
                 window_SpeakInHouse->initializeNPCDialogueButtons(prepareScriptedNPCDialogueTopics(houseNpcs[currentHouseNpc].npc));
+            }
+            return;
+        }
+
+        if (nativeMM8House && newTopic == DIALOGUE_MAIN) {
+            // Ordinary native scripts can replace a visible offer with a hidden reward. Rebuild only the same
+            // rendered owner; a transition, modal, resource replacement or new conversation owns its own UI.
+            const bool sameOwner = ownerContext && ownerContext->mm8NpcTopic &&
+                current_screen_type == SCREEN_HOUSE && window_SpeakInHouse.get() == ownerWindow &&
+                pDialogueWindow.get() == ownerDialogue && pNPCStats == ownerNpcs &&
+                currentHouseNpc == ownerResident && currentHouseNpc >= 0 &&
+                std::cmp_less(currentHouseNpc, houseNpcs.size()) && houseNpcs[currentHouseNpc].npc == pCurrentNPCInfo &&
+                !pGUIWindow_BranchlessDialogue && !engine->_pendingTransition &&
+                engine->_mm8SessionResources.get() == ownerResources && ownerResources &&
+                ownerResources->generation() == ownerContext->mm8NpcTopic->resourceGeneration &&
+                mm8SessionBackingGeneration() == ownerContext->mm8NpcTopic->sessionGeneration &&
+                isCurrentMM8NpcConversation(ownerContext->mm8NpcTopic->conversationGeneration) &&
+                std::to_underlying(engine->_currentLoadedMapId) == ownerContext->mm8NpcTopic->loadedMapId &&
+                std::to_underlying(window_SpeakInHouse->houseId()) == ownerContext->mm8NpcTopic->surfaceHouseId &&
+                std::to_underlying(pCurrentNPCInfo->house) == ownerContext->mm8NpcTopic->npcHouseId;
+            if (sameOwner) {
+                window_SpeakInHouse->setCurrentDialogue(DIALOGUE_MAIN);
+                window_SpeakInHouse->reinitDialogueWindow();
+                window_SpeakInHouse->initializeNPCDialogueButtons(prepareScriptedNPCDialogueTopics(pCurrentNPCInfo));
             }
             return;
         }

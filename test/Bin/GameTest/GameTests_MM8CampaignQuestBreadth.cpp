@@ -24,7 +24,7 @@ constexpr std::array quests = {
     Quest{"ogre ear", "out03.odm", 327, 73, 123, 1, 0, 199, 653, 500, 0, 0, 0, 0, 199, true, 0},
     Quest{"wasp stingers", "out03.odm", 328, 79, 163, 1, 0, 205, 654, 500, 0, 0, 0, 0, 205, true, 0},
     Quest{"wolf extermination", "out02.odm", 283, 461, 91, 0, 184, 186, 0, 2500, 7500, 139, 140, 60, 0, false, 140},
-    Quest{"ogre extermination", "out03.odm", 327, 73, 123, 0, 198, 198, 0, 5000, 10000, 129, 130, 53, 200, false, 130}
+    Quest{"ogre extermination", "out03.odm", 327, 73, 123, 0, 198, 198, 0, 5000, 10000, 129, 130, 53, 200, false, 130},
 };
 inline std::vector<uint64_t> xp() {
     std::vector<uint64_t> values;

@@ -161,6 +161,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CampaignQuestBreadth.cpp
         GameTests_MM8WorldControlProfile.cpp
         GameTests_MM8CampaignProgression.cpp
+        GameTests_MM8CampaignSpellCatalogue.cpp
+        GameTests_MM8CampaignTopicRefresh.cpp
         GameTests_MM8EarlyQuestProfile.cpp
         GameTests_MM8Perception.cpp
         GameTests_MM8MapTimersProfile.cpp

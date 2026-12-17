@@ -2,21 +2,22 @@
 #include <array>
 #include <string>
 #include <vector>
-#include "Library/Serialization/Serialization.h"
-#include "Utility/String/Split.h"
-#include "Utility/String/Transformations.h"
-#include "Testing/Game/GameTest.h"
-#include "MM8CampaignActionLedger.h"
-#include "MM8BankTempleTestHelpers.h"
+
 #include "Engine/Graphics/Indoor.h"
-#include "Engine/PartyPlacement.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/PartyPlacement.h"
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UICharacter.h"
+#include "Library/Serialization/Serialization.h"
+#include "MM8BankTempleTestHelpers.h"
+#include "MM8CampaignActionLedger.h"
+#include "Testing/Game/GameTest.h"
+#include "Utility/String/Split.h"
+#include "Utility/String/Transformations.h"
 
 namespace campaign_progression {
 // Each row is ONE composed checkpoint action: rank purchase crosses eligibility,
@@ -28,27 +29,66 @@ struct Step {
     int target;
 };
 constexpr std::array steps = {
-    Step{"PG001", 0, 2}, Step{"PG002", 0, 3}, Step{"PG003", 0, 4},
-    Step{"PG004", 1, 2}, Step{"PG005", 1, 3}, Step{"PG006", 1, 4},
-    Step{"PG007", 2, 2}, Step{"PG008", 2, 3}, Step{"PG009", 2, 4},
-    Step{"PG010", 3, 2}, Step{"PG011", 3, 3}, Step{"PG012", 3, 4},
-    Step{"PG013", 4, 2}, Step{"PG014", 4, 3}, // Spear GM already covered.
-    Step{"PG015", 5, 2}, Step{"PG016", 5, 3}, Step{"PG017", 5, 4},
-    Step{"PG018", 6, 2}, Step{"PG019", 6, 3}, Step{"PG020", 6, 4},
-    Step{"PG021", 8, 2}, Step{"PG022", 8, 3}, Step{"PG023", 8, 4},
-    Step{"PG024", 9, 2}, Step{"PG025", 9, 3}, Step{"PG026", 9, 4},
-    Step{"PG027", 10, 2}, Step{"PG028", 10, 3}, Step{"PG029", 10, 4},
-    Step{"PG030", 11, 3}, Step{"PG031", 11, 4}, // Plate Expert already covered.
-    Step{"PG032", 13, 2}, Step{"PG033", 13, 3}, Step{"PG034", 13, 4},
-    Step{"PG035", 14, 2}, Step{"PG036", 14, 3}, Step{"PG037", 14, 4},
-    Step{"PG038", 15, 2}, Step{"PG039", 15, 3}, Step{"PG040", 15, 4},
-    Step{"PG041", 16, 2}, Step{"PG042", 16, 3}, Step{"PG043", 16, 4},
-    Step{"PG044", 17, 2}, Step{"PG045", 17, 3}, Step{"PG046", 17, 4},
-    Step{"PG047", 18, 2}, Step{"PG048", 18, 3}, Step{"PG049", 18, 4},
-    Step{"PG050", 19, 2}, Step{"PG051", 19, 3}, Step{"PG052", 19, 4},
-    Step{"PG053", 20, 2}, Step{"PG054", 20, 3}, Step{"PG055", 20, 4},
-    Step{"PG056", 24, 2}, Step{"PG057", 24, 3}, Step{"PG058", 24, 4},
-    Step{"PG059", 26, 2}, Step{"PG060", 26, 3}
+    Step{"PG001", 0, 2},
+    Step{"PG002", 0, 3},
+    Step{"PG003", 0, 4},
+    Step{"PG004", 1, 2},
+    Step{"PG005", 1, 3},
+    Step{"PG006", 1, 4},
+    Step{"PG007", 2, 2},
+    Step{"PG008", 2, 3},
+    Step{"PG009", 2, 4},
+    Step{"PG010", 3, 2},
+    Step{"PG011", 3, 3},
+    Step{"PG012", 3, 4},
+    Step{"PG013", 4, 2},
+    Step{"PG014", 4, 3},
+    Step{"PG015", 5, 2},
+    Step{"PG016", 5, 3},
+    Step{"PG017", 5, 4},
+    Step{"PG018", 6, 2},
+    Step{"PG019", 6, 3},
+    Step{"PG020", 6, 4},
+    Step{"PG021", 8, 2},
+    Step{"PG022", 8, 3},
+    Step{"PG023", 8, 4},
+    Step{"PG024", 9, 2},
+    Step{"PG025", 9, 3},
+    Step{"PG026", 9, 4},
+    Step{"PG027", 10, 2},
+    Step{"PG028", 10, 3},
+    Step{"PG029", 10, 4},
+    Step{"PG030", 11, 3},
+    Step{"PG031", 11, 4},
+    Step{"PG032", 13, 2},
+    Step{"PG033", 13, 3},
+    Step{"PG034", 13, 4},
+    Step{"PG035", 14, 2},
+    Step{"PG036", 14, 3},
+    Step{"PG037", 14, 4},
+    Step{"PG038", 15, 2},
+    Step{"PG039", 15, 3},
+    Step{"PG040", 15, 4},
+    Step{"PG041", 16, 2},
+    Step{"PG042", 16, 3},
+    Step{"PG043", 16, 4},
+    Step{"PG044", 17, 2},
+    Step{"PG045", 17, 3},
+    Step{"PG046", 17, 4},
+    Step{"PG047", 18, 2},
+    Step{"PG048", 18, 3},
+    Step{"PG049", 18, 4},
+    Step{"PG050", 19, 2},
+    Step{"PG051", 19, 3},
+    Step{"PG052", 19, 4},
+    Step{"PG053", 20, 2},
+    Step{"PG054", 20, 3},
+    Step{"PG055", 20, 4},
+    Step{"PG056", 24, 2},
+    Step{"PG057", 24, 3},
+    Step{"PG058", 24, 4},
+    Step{"PG059", 26, 2},
+    Step{"PG060", 26, 3},
 };
 constexpr std::array<size_t, 5> order = {7, 0, 49, 12, 28};
 constexpr size_t inactive = 11;
@@ -66,14 +106,12 @@ static std::vector<Owner> owners(const Party &party, Skill skill) {
     // Observe all fifty native bodies, including every inactive retained owner.
     for (size_t roster = 0; roster < party.pCharacters.rosterSize(); ++roster) {
         const auto &body = party.pCharacters.rosterAt(roster);
-        result.push_back({roster, body.classType, body.experience, body.uLevel,
-            body.uSkillPoints, body.getSkillValue(skill)});
+        result.push_back({roster, body.classType, body.experience, body.uLevel, body.uSkillPoints, body.getSkillValue(skill)});
     }
     return result;
 }
 static std::array<unsigned int, 6> topics(const NPCData &npc) {
-    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
-            npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id, npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
 }
 struct Teacher {
     size_t npc;
@@ -87,9 +125,11 @@ static MapId nativeHouseLocation(HouseId house) {
     const Blob text = engine->resources()->eventsData("2devents.txt");
     for (std::string_view line : split(text.str()).by("\r\n").drop(2).skip("")) {
         const std::array<std::string_view, 24> fields = split(line).by('\t').resize(24, "");
-        if (fromString<int>(fields[0]) != std::to_underlying(house)) continue;
+        if (fromString<int>(fields[0]) != std::to_underlying(house))
+            continue;
         const std::string_view value = trim(fields[3]);
-        if (value.empty()) throw Exception("Native teacher house has no location map");
+        if (value.empty())
+            throw Exception("Native teacher house has no location map");
         return static_cast<MapId>(fromString<int>(value));
     }
     throw Exception("Native teacher house is absent from 2devents");
@@ -100,17 +140,18 @@ static Teacher teacher(int topic) {
         const auto &npc = pNPCStats->pNPCData[index];
         const auto fields = topics(npc);
         const auto field = std::ranges::find(fields, static_cast<unsigned>(topic));
-        if (field == fields.end()) continue;
+        if (field == fields.end())
+            continue;
         const MapId nativeMap = nativeHouseLocation(npc.house);
         for (MapId map : pMapTable->pInfos.indices()) {
-            if (map != nativeMap) continue; // Do not mistake unused EVT template references for a placement.
+            if (map != nativeMap)
+                continue;  // Do not mistake unused EVT template references for a placement.
             const std::string &file = pMapTable->pInfos[map].fileName;
-            if (!file.ends_with(".odm") && !file.ends_with(".blv")) continue;
-            auto events = EvtProgram::load(engine->resources()->eventsData(
-                file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
+            if (!file.ends_with(".odm") && !file.ends_with(".blv"))
+                continue;
+            auto events = EvtProgram::load(engine->resources()->eventsData(file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
             for (auto trigger : events.enumerateTriggers(EVENT_SpeakInHouse))
-                if (events.isInteractive(trigger.eventId) &&
-                    events.instruction(trigger.eventId, trigger.eventStep).data.house_id == npc.house)
+                if (events.isInteractive(trigger.eventId) && events.instruction(trigger.eventId, trigger.eventStep).data.house_id == npc.house)
                     return {index, file, npc.house, static_cast<size_t>(field - fields.begin())};
         }
     }
@@ -126,51 +167,53 @@ static void enterTeacherHouse(EngineController &game, const Teacher &at) {
     Vec3f arrival;
     int arrivalYaw = 0;
     if (at.map == "d24.blv") {
-        pParty->_questBits.set(static_cast<QuestBit>(23)); // Declared drained-lair prerequisite, no quest credit.
-        arrival = {-4458, -1472, -3007}; // Native door225 face352, sector16, one unit above its floor.
+        pParty->_questBits.set(static_cast<QuestBit>(23));  // Declared drained-lair prerequisite, no quest credit.
+        arrival = {-4458, -1472, -3007};                    // Native door225 face352, sector16, one unit above its floor.
         arrivalYaw = 180;
     } else if (at.map == "eleme.blv") {
-        arrival = {0, 0, 49}; // Original out01.event505 arrival, above sector1 floor48.
-        arrivalYaw = 90; // Original native yaw512.
+        arrival = {0, 0, 49};  // Original out01.event505 arrival, above sector1 floor48.
+        arrivalYaw = 90;       // Original native yaw512.
     } else {
         throw Exception("No verified native indoor arrival for teacher map {}", at.map);
     }
     // teleportTo processes a frame while loading: its FIRST position must already name a valid indoor sector.
     game.teleportTo(map, arrival, arrivalYaw);
     game.goToGame();
-    const auto correct = [&] { return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse &&
-        window_SpeakInHouse->houseId() == at.house; };
+    const auto correct = [&] { return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == at.house; };
     for (size_t faceId = 0; faceId < pIndoor->faces.size(); ++faceId) {
         const auto &face = pIndoor->faces[faceId];
-        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
-            !engine->_localEventMap.isInteractive(face.eventId) || face.facePlane.normal.xy().length() < 0.5f)
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.isInteractive(face.eventId) || face.facePlane.normal.xy().length() < 0.5f)
             continue;
-        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [&](const EvtInstruction &instruction) {
-            return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == at.house;
-        })) continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId),
+                                 [&](const EvtInstruction &instruction) { return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == at.house; }))
+            continue;
         const Vec3f center = face.boundingBox.center();
         float floor = center.z;
-        for (int vertex : face.vertexIds) floor = std::min(floor, pIndoor->vertices[vertex].z);
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, pIndoor->vertices[vertex].z);
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
         for (int side : {1, -1}) {
             const Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, floor + 1);
-            if (!pIndoor->GetSector(stand)) continue;
+            if (!pIndoor->GetSector(stand))
+                continue;
             const Vec2f delta = center.xy() - stand.xy();
             const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel,
-                delta.length()) * 180 / std::numbers::pi), -40, 40);
+            const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) * 180 / std::numbers::pi), -40, 40);
             for (int pitch : {aim, 0, -20, 20}) {
                 game.teleportTo(map, stand, yaw, pitch);
                 game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
                 game.tick();
-                if (correct()) return;
+                if (correct())
+                    return;
                 game.goToGame();
                 try {
                     game.pointMouseAtFace(faceId);
                     game.pressAndReleaseButton(BUTTON_LEFT);
                     game.tick();
-                } catch (const Exception &) { /* Try next bounded native pick. */ }
-                if (correct()) return;
+                } catch (const Exception &) { /* Try next bounded native pick. */
+                }
+                if (correct())
+                    return;
                 game.goToGame();
             }
         }
@@ -186,8 +229,7 @@ static void ask(EngineController &game, const Teacher &at) {
         game.pressGuiButton(fmt::format("House_Npc{}", found - houseNpcs.begin()));
         game.tick();
     }
-    pack_test::pressHouseDialogue(game, static_cast<DialogueId>(
-        std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + at.slot));
+    pack_test::pressHouseDialogue(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + at.slot));
 }
 static void crossAndTeach(EngineController &game, const Step &step, size_t slot) {
     SCOPED_TRACE(step.id);
@@ -213,11 +255,13 @@ static void crossAndTeach(EngineController &game, const Step &step, size_t slot)
     const Teacher at = teacher(topic);
     // All assignments below are explicit prerequisite/occupancy fixtures, never natural progression claims.
     pack_test::setOrder(order, slot);
-    for (auto &body : pParty->pCharacters) body.conditions.resetAll();
+    for (auto &body : pParty->pCharacters)
+        body.conditions.resetAll();
     auto &hero = pParty->pCharacters[slot];
     hero.classType = *mm8::engineClass(legalClass);
     hero.mm8ClassForm.reset();
-    hero.pActiveSkills.fill(CombinedSkillValue::none());
+    for (int native = 0; native < mm8::kSkillCount; ++native)
+        hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::none());
     hero.setSkillValue(skill, CombinedSkillValue(threshold - 1, priorMastery));
     hero.uSkillPoints = threshold;
     hero._stats[ATTRIBUTE_INTELLIGENCE] = 60;
@@ -228,7 +272,7 @@ static void crossAndTeach(EngineController &game, const Step &step, size_t slot)
     const auto gold = pParty->GetGold();
     ASSERT_NO_FATAL_FAILURE(ask(game, at));
     pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
-    EXPECT_EQ(owners(*pParty, skill), initial); // Below-threshold teacher refusal, no separate action credit.
+    EXPECT_EQ(owners(*pParty, skill), initial);  // Below-threshold teacher refusal, no separate action credit.
     EXPECT_EQ(pParty->GetGold(), gold);
     game.goToGame();
     game.goToInventory(slot);
@@ -254,7 +298,7 @@ static void crossAndTeach(EngineController &game, const Step &step, size_t slot)
     EXPECT_EQ(pParty->GetPlayingTime(), when);
     game.goToGame();
 }
-} // namespace campaign_progression
+}  // namespace campaign_progression
 
 GAME_TEST(MM8CampaignProgression, RankSpendingCrossesAuthoredTeachersWithoutChangingOtherRosterOwners) {
     using campaign_progression::crossAndTeach;
@@ -263,7 +307,7 @@ GAME_TEST(MM8CampaignProgression, RankSpendingCrossesAuthoredTeachersWithoutChan
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     engine->config->debug.NoDamage.setValue(true);
     for (size_t index = 0; index < steps.size(); ++index) {
-        SCOPED_TRACE(steps[index].id); // Explicit warp-only environmental protection.
+        SCOPED_TRACE(steps[index].id);  // Explicit warp-only environmental protection.
         ASSERT_NO_FATAL_FAILURE(crossAndTeach(game, steps[index], index % order.size()));
         if (!::testing::Test::HasFailure())
             campaign250::record(81 + index, steps[index].id);
@@ -286,15 +330,38 @@ struct BookStep {
     int nativeSpell;
 };
 constexpr std::array bookSteps = {
-    BookStep{141, 5}, BookStep{142, 8}, BookStep{143, 10}, BookStep{144, 11},
-    BookStep{145, 16}, BookStep{146, 19}, BookStep{147, 21}, BookStep{148, 22},
-    BookStep{149, 27}, BookStep{150, 30}, BookStep{151, 32}, BookStep{152, 33},
-    BookStep{153, 38}, BookStep{154, 41}, BookStep{155, 43}, BookStep{156, 44},
-    BookStep{157, 49}, BookStep{158, 52}, BookStep{159, 54},
-    BookStep{160, 60}, BookStep{161, 63}, BookStep{162, 65},
-    BookStep{163, 71}, BookStep{164, 74}, BookStep{165, 76}, BookStep{166, 77},
-    BookStep{167, 82}, BookStep{168, 85}, BookStep{169, 87},
-    BookStep{170, 93}, BookStep{171, 96}, BookStep{172, 98}
+    BookStep{141, 5},
+    BookStep{142, 8},
+    BookStep{143, 10},
+    BookStep{144, 11},
+    BookStep{145, 16},
+    BookStep{146, 19},
+    BookStep{147, 21},
+    BookStep{148, 22},
+    BookStep{149, 27},
+    BookStep{150, 30},
+    BookStep{151, 32},
+    BookStep{152, 33},
+    BookStep{153, 38},
+    BookStep{154, 41},
+    BookStep{155, 43},
+    BookStep{156, 44},
+    BookStep{157, 49},
+    BookStep{158, 52},
+    BookStep{159, 54},
+    BookStep{160, 60},
+    BookStep{161, 63},
+    BookStep{162, 65},
+    BookStep{163, 71},
+    BookStep{164, 74},
+    BookStep{165, 76},
+    BookStep{166, 77},
+    BookStep{167, 82},
+    BookStep{168, 85},
+    BookStep{169, 87},
+    BookStep{170, 93},
+    BookStep{171, 96},
+    BookStep{172, 98},
 };
 static std::vector<bool> learned(const Party &party) {
     std::vector<bool> result;
@@ -323,7 +390,8 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     const std::string_view map = school < 4 ? "out03.odm" : school < 7 ? "out02.odm" : school == 7 ? "out07.odm" : "out06.odm";
     const auto shelfOption = static_cast<DialogueId>(std::to_underlying(DIALOGUE_GUILD_BUY_FIRE_BOOKS) + school);
     pack_test::setOrder(order, slot);
-    for (auto &body : pParty->pCharacters) body.conditions.resetAll();
+    for (auto &body : pParty->pCharacters)
+        body.conditions.resetAll();
     auto &hero = pParty->pCharacters[slot];
     int legalClass = -1;
     for (int native = 0; native < mm8::kClassCount; ++native)
@@ -334,9 +402,9 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     ASSERT_GE(legalClass, 0);
     hero.classType = *mm8::engineClass(legalClass);
     hero.mm8ClassForm.reset();
-    hero.setSkillValue(skill, CombinedSkillValue(10, mastery)); // Explicit reading prerequisite.
+    hero.setSkillValue(skill, CombinedSkillValue(10, mastery));  // Explicit reading prerequisite.
     hero.setSpellKnown(spell, false);
-    hero.inventory.clear(); // Explicit capacity fixture, no inventory-acquisition credit.
+    hero.inventory.clear();  // Explicit capacity fixture, no inventory-acquisition credit.
     std::vector<InventoryReceipt> inventories;
     for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
         inventories.push_back(inventory(pParty->pCharacters.rosterAt(roster)));
@@ -346,7 +414,7 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     pressGuildOption(game, shelfOption);
     auto &stock = pParty->mm8SpellBooksInGuilds.at(std::to_underlying(house) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD)).at(school);
     stock[0].Reset();
-    mm8::setItemIdIntoNull(&stock[0], bookId, std::to_underlying(ITEM_IDENTIFIED)); // Declared vendor offer only.
+    mm8::setItemIdIntoNull(&stock[0], bookId, std::to_underlying(ITEM_IDENTIFIED));  // Declared vendor offer only.
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     pressGuildOption(game, shelfOption);
@@ -358,12 +426,11 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     clickFirstBook(game, book);
     ASSERT_EQ(pParty->GetGold(), 0);
     ASSERT_EQ(stock[0].itemId, ITEM_NULL);
-    ASSERT_EQ(learned(*pParty), initialLearned); // Buying is not learning.
+    ASSERT_EQ(learned(*pParty), initialLearned);  // Buying is not learning.
     auto entries = hero.inventory.entries(bookId);
     ASSERT_EQ(std::ranges::distance(entries), 1);
     const auto bought = *entries.begin();
-    ASSERT_EQ(captureMM8WorldItem(*bought, mm8::liveInventoryContext()),
-              captureMM8WorldItem(book, mm8::liveInventoryContext()));
+    ASSERT_EQ(captureMM8WorldItem(*bought, mm8::liveInventoryContext()), captureMM8WorldItem(book, mm8::liveInventoryContext()));
     const Pointi cell = bought.geometry().topLeft();
     game.goToGame();
     game.goToInventory(slot);
@@ -382,7 +449,8 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
         for (int native = 1; native <= 132; ++native)
             if (mm8::engineSpell(native)) {
-                if (roster == order[slot] && native == step.nativeSpell) expectedLearned[offset] = true;
+                if (roster == order[slot] && native == step.nativeSpell)
+                    expectedLearned[offset] = true;
                 ++offset;
             }
     EXPECT_EQ(learned(*pParty), expectedLearned);
@@ -392,7 +460,7 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     EXPECT_EQ(pParty->mm8GuildNextRefreshTime[house], deadline);
     game.goToGame();
 }
-} // namespace campaign_progression
+}  // namespace campaign_progression
 GAME_TEST(MM8CampaignProgression, PaidHigherSpellbooksTeachOnlyTheirSelectedRetainedNativeOwner) {
     using campaign_progression::bookSteps;
     using campaign_progression::buyAndRead;
@@ -401,7 +469,8 @@ GAME_TEST(MM8CampaignProgression, PaidHigherSpellbooksTeachOnlyTheirSelectedReta
     engine->config->debug.NoDamage.setValue(true);
     for (size_t index = 0; index < bookSteps.size(); ++index) {
         ASSERT_NO_FATAL_FAILURE(buyAndRead(game, bookSteps[index], index % order.size()));
-        if (!::testing::Test::HasFailure()) campaign250::record(bookSteps[index].ledger, "Paid native book acquired and read");
+        if (!::testing::Test::HasFailure())
+            campaign250::record(bookSteps[index].ledger, "Paid native book acquired and read");
     }
 }
 
@@ -432,8 +501,7 @@ static void inn(EngineController &game) {
 static void parkFifth(EngineController &game) {
     ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), order[4]);
     // Historical first-hire payment belongs to declared initial occupancy, not a hire-acquisition claim.
-    pParty->pCharacters.setMM8FirstHirePaid(order[4], true);
-    pParty->_questBits.set(static_cast<QuestBit>(400 + order[4])); // Declared prior-recruitment receipt.
+    pParty->_questBits.set(static_cast<QuestBit>(400 + order[4]));  // Declared prior-recruitment receipt.
     ASSERT_NO_FATAL_FAILURE(inn(game));
     game.pressGuiButton("Game_Character5");
     game.tick();
@@ -463,7 +531,7 @@ static void paidHealFifth(EngineController &game) {
     game.tick();
     ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out02.odm", sanctum));
     auto &body = pParty->pCharacters[4];
-    body.health = body.GetMaxHealth() - 3; // Explicit wound fixture while house pauses updates.
+    body.health = body.GetMaxHealth() - 3;  // Explicit wound fixture while house pauses updates.
     const auto before = pParty->GetGold();
     const int fee = houseTable[sanctum].fPriceMultiplier;
     ASSERT_GT(fee, 0);
@@ -482,14 +550,15 @@ static void writeCheckpoint(EngineController &game, int kind) {
     if (kind == 0 || kind == 2)
         ASSERT_NO_FATAL_FAILURE(crossAndTeach(game, steps[0], 4));
     else
-        ASSERT_NO_FATAL_FAILURE(buyAndRead(game, bookSteps[26], 4)); // Native82 Summon Wisp.
+        ASSERT_NO_FATAL_FAILURE(buyAndRead(game, bookSteps[26], 4));  // Native82 Summon Wisp.
     if (kind == 1) {
         // Legal caster reserves explicitly supplied; neither training nor mana-rest acquisition claimed.
         auto &body = pParty->pCharacters[4];
         body.uLevel = 40;
         body.mana = body.GetMaxMana();
     }
-    if (kind == 2) ASSERT_NO_FATAL_FAILURE(paidHealFifth(game));
+    if (kind == 2)
+        ASSERT_NO_FATAL_FAILURE(paidHealFifth(game));
     if (kind == 3) {
         // Bank-funded later continuation has explicit purse fixture, but deposit/withdrawal remain actual UI.
         pParty->SetGold(113);
@@ -518,14 +587,15 @@ static void readCheckpoint(EngineController &game, int kind) {
     } else if (kind == 1) {
         auto &body = pParty->pCharacters[4];
         ASSERT_TRUE(body.knowsSpell(SPELL_LIGHT_SUMMON_WISP));
-        for (int frame = 0; frame < 1000 && body.timeToRecovery > 0_ticks; ++frame) game.tick();
+        for (int frame = 0; frame < 1000 && body.timeToRecovery > 0_ticks; ++frame)
+            game.tick();
         ASSERT_EQ(body.timeToRecovery, 0_ticks);
         const auto actors = pActors.size();
         const auto mana = body.mana;
         game.castSpell(4, SPELL_LIGHT_SUMMON_WISP);
         game.tick(2);
         EXPECT_LT(body.mana, mana);
-        EXPECT_GT(pActors.size(), actors); // A genuine summoned actor, not just an SP debit.
+        EXPECT_GT(pActors.size(), actors);  // A genuine summoned actor, not just an SP debit.
     } else if (kind == 2) {
         EXPECT_EQ(pParty->pCharacters[4].health, pParty->pCharacters[4].GetMaxHealth());
         EXPECT_EQ(pParty->pCharacters[4].getSkillValue(SKILL_STAFF), CombinedSkillValue(4, MASTERY_EXPERT));
@@ -537,14 +607,15 @@ static void readCheckpoint(EngineController &game, int kind) {
         game.goToGame();
         EXPECT_TRUE(pParty->pCharacters.rosterAt(order[4]).knowsSpell(SPELL_LIGHT_SUMMON_WISP));
     }
-    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str()); // Ordinary load/rehire/cast must not silently resave primary.
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str());  // Ordinary load/rehire/cast must not silently resave primary.
 }
-} // namespace campaign_progression
-#define C250_PROFILE_CASE(Name, Id, Operation, Kind) \
-GAME_TEST(MM8CampaignProgressionProfile, Name) { \
-    ASSERT_NO_FATAL_FAILURE(campaign_progression::Operation(game, Kind)); \
-    if (!::testing::Test::HasFailure()) campaign250::record(Id, #Name); \
-}
+}  // namespace campaign_progression
+#define C250_PROFILE_CASE(Name, Id, Operation, Kind)                          \
+    GAME_TEST(MM8CampaignProgressionProfile, Name) {                          \
+        ASSERT_NO_FATAL_FAILURE(campaign_progression::Operation(game, Kind)); \
+        if (!::testing::Test::HasFailure())                                   \
+            campaign250::record(Id, #Name);                                   \
+    }
 C250_PROFILE_CASE(DISABLED_WriteMasteryInactive, 173, writeCheckpoint, 0)
 C250_PROFILE_CASE(DISABLED_ReadMasteryInactive, 174, readCheckpoint, 0)
 C250_PROFILE_CASE(DISABLED_WriteBookInactive, 175, writeCheckpoint, 1)

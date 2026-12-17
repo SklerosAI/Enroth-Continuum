@@ -4,6 +4,17 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The new owner-directed campaign round has 180 verified actions: native mainline handoffs and earned training,
+side-quest rewards/refusals/revisits, batched skill/mastery and paid book transactions, and inactive-owner file
+continuation. Its 250-action goal remains active. Prerequisite and encounter fixtures are recorded separately.
+The actual mainline uses no supplied quest source, XP or gold, and the five earned members retain level 9 after reload.
+
+A new MM8 house-menu regression reproduces a stale completion button paying an unfinished objective. The current
+source refreshes the same live native house owner after ordinary scripted topics; its refusal and legitimate reward
+controls pass. Scoped promotion and direct native dispatch controls pass. Full integration remains pending.
+The spell catalogue is one test with one new-game initialization for all supported spells; it is still under execution
+and does not yet establish complete catalogue acceptance. Combat/loot continuations remain in progress.
+
 The next early-game quest and progression checkpoint passes at `82a830fc0`. Starting from the accepted temple
 party, four fresh processes cover Dadeross's letter offer, native delivery, two paid earned levels and retained
 reload. The offer cannot duplicate the letter, a missing letter refuses the reward, delivery consumes it once,

@@ -1,0 +1,642 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+#include <utility>
+
+#include "Engine/Graphics/Vis.h"
+#include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/NPC.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/mm7_data.h"
+#include "GUI/GUIButton.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIInventory.h"
+#include "GUI/UI/UISpell.h"
+#include "MM8ChestTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+#include "Testing/Game/GameTest.h"
+#include "Utility/Math/TrigLut.h"
+
+namespace spell_catalogue_test {
+// Aim through the native ray picker. A corpse retains its standing height while its art is near the floor,
+// beyond pointMouseAtActor's narrow center probe. No source/actor/target state is substituted.
+void pointAtPhysicalActor(EngineController &game, int actor) {
+    try {
+        game.pointMouseAtActor(actor);
+        return;
+    } catch (const Exception &) {
+        // Try visible physical pixels inside the actual viewport before refusing this declared scene fixture.
+    }
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const Recti rect = (*viewport)->rect;
+    for (int y = rect.y + rect.h - 3; y >= rect.y; y -= 4) {
+        for (int x = rect.x + 2; x < rect.x + rect.w; x += 4) {
+            const auto picked = engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), x, y, &vis_anything_filter, &vis_face_filter);
+            if (picked.pid != Pid::actor(actor))
+                continue;
+            game.moveMouse({x, y});
+            game.tick();  // Publish the real queued mouse move before confirming its native ray.
+            if (engine->PickMouseForTargeting().pid == Pid::actor(actor))
+                return;
+        }
+    }
+    throw Exception("Native physical viewport has no pickable pixel for actor {} in state {} at ({},{},{})", actor, std::to_underlying(pActors[actor].aiState), pActors[actor].pos.x,
+                    pActors[actor].pos.y, pActors[actor].pos.z);
+}
+
+enum class Effect {
+    Damage,
+    PartyBuff,
+    PersonalBuff,
+    Cure,
+    Heal,
+    ActorBuff,
+    RacialBuff,
+    ActorExtraBuff,
+    FireAura,
+    Mine,
+    Jump,
+    Recharge,
+    Enchant,
+    Portal,
+    Beacon,
+    Stun,
+    Telekinesis,
+    Telepathy,
+    Dispel,
+    Summon,
+    Reanimate,
+    Vampiric,
+    Armageddon,
+    Boon,
+    Wing,
+    Projectile
+};
+struct Row {
+    int native;
+    Effect effect;
+    int parameter;
+};
+constexpr std::array<Row, 111> rows = {{
+    {1, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_TORCHLIGHT)},
+    {2, Effect::Damage, static_cast<int>(0)},
+    {3, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_FIRE)},
+    {4, Effect::FireAura, static_cast<int>(0)},
+    {5, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_HASTE)},
+    {6, Effect::Damage, static_cast<int>(0)},
+    {7, Effect::Mine, static_cast<int>(0)},
+    {8, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_IMMOLATION)},
+    {9, Effect::Damage, static_cast<int>(0)},
+    {10, Effect::Damage, static_cast<int>(0)},
+    {11, Effect::Damage, static_cast<int>(0)},
+    {12, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_WIZARD_EYE)},
+    {13, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_FEATHER_FALL)},
+    {14, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_AIR)},
+    {15, Effect::Damage, static_cast<int>(0)},
+    {16, Effect::Jump, static_cast<int>(0)},
+    {17, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_SHIELD)},
+    {18, Effect::Damage, static_cast<int>(0)},
+    {19, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_INVISIBILITY)},
+    {20, Effect::Damage, static_cast<int>(0)},
+    {21, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_FLY)},
+    {22, Effect::Damage, static_cast<int>(0)},
+    {23, Effect::Cure, static_cast<int>(CONDITION_SLEEP)},
+    {24, Effect::Damage, static_cast<int>(0)},
+    {25, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_WATER)},
+    {26, Effect::Damage, static_cast<int>(0)},
+    {27, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_WATER_WALK)},
+    {28, Effect::Recharge, static_cast<int>(0)},
+    {29, Effect::Damage, static_cast<int>(0)},
+    {30, Effect::Enchant, static_cast<int>(0)},
+    {31, Effect::Portal, static_cast<int>(0)},
+    {32, Effect::Damage, static_cast<int>(0)},
+    {33, Effect::Beacon, static_cast<int>(0)},
+    {34, Effect::Stun, static_cast<int>(0)},
+    {35, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_SLOWED)},
+    {36, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_EARTH)},
+    {37, Effect::Damage, static_cast<int>(0)},
+    {38, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_STONE_SKIN)},
+    {39, Effect::Damage, static_cast<int>(0)},
+    {40, Effect::Cure, static_cast<int>(CONDITION_PETRIFIED)},
+    {41, Effect::Damage, static_cast<int>(0)},
+    {42, Effect::Telekinesis, static_cast<int>(0)},
+    {43, Effect::Projectile, static_cast<int>(0)},
+    {44, Effect::Damage, static_cast<int>(0)},
+    {45, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_DETECT_LIFE)},
+    {46, Effect::PersonalBuff, static_cast<int>(CHARACTER_BUFF_BLESS)},
+    {47, Effect::PersonalBuff, static_cast<int>(CHARACTER_BUFF_FATE)},
+    {48, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_AFRAID)},
+    {49, Effect::Cure, static_cast<int>(CONDITION_CURSED)},
+    {50, Effect::PersonalBuff, static_cast<int>(CHARACTER_BUFF_PRESERVATION)},
+    {51, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_HEROISM)},
+    {52, Effect::Damage, static_cast<int>(0)},
+    {53, Effect::Cure, static_cast<int>(CONDITION_DEAD)},
+    {54, Effect::Heal, static_cast<int>(0)},
+    {55, Effect::Cure, static_cast<int>(CONDITION_ERADICATED)},
+    {56, Effect::Telepathy, static_cast<int>(0)},
+    {57, Effect::Cure, static_cast<int>(CONDITION_FEAR)},
+    {58, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_MIND)},
+    {59, Effect::Damage, static_cast<int>(0)},
+    {60, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_CHARM)},
+    {61, Effect::Cure, static_cast<int>(CONDITION_PARALYZED)},
+    {62, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_BERSERK)},
+    {63, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_AFRAID)},
+    {64, Effect::Cure, static_cast<int>(CONDITION_INSANE)},
+    {65, Effect::Damage, static_cast<int>(0)},
+    {66, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_ENSLAVED)},
+    {67, Effect::Cure, static_cast<int>(CONDITION_WEAK)},
+    {68, Effect::Heal, static_cast<int>(0)},
+    {69, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_BODY)},
+    {70, Effect::Damage, static_cast<int>(0)},
+    {71, Effect::PersonalBuff, static_cast<int>(CHARACTER_BUFF_REGENERATION)},
+    {72, Effect::Cure, static_cast<int>(CONDITION_POISON_WEAK)},
+    {73, Effect::PersonalBuff, static_cast<int>(CHARACTER_BUFF_HAMMERHANDS)},
+    {74, Effect::Cure, static_cast<int>(CONDITION_DISEASE_WEAK)},
+    {75, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_PROTECTION_FROM_MAGIC)},
+    {76, Effect::Damage, static_cast<int>(0)},
+    {77, Effect::Heal, static_cast<int>(0)},
+    {78, Effect::Damage, static_cast<int>(0)},
+    {79, Effect::Damage, static_cast<int>(0)},
+    {80, Effect::Dispel, static_cast<int>(0)},
+    {81, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_PARALYZED)},
+    {82, Effect::Summon, static_cast<int>(0)},
+    {83, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_DAY_OF_GODS)},
+    {84, Effect::Damage, static_cast<int>(0)},
+    {85, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_FIRE)},
+    {86, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_HEROISM)},
+    {87, Effect::Damage, static_cast<int>(0)},
+    {88, Effect::Heal, static_cast<int>(0)},
+    {89, Effect::Reanimate, static_cast<int>(0)},
+    {90, Effect::Damage, static_cast<int>(0)},
+    {91, Effect::Vampiric, static_cast<int>(0)},
+    {92, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_SHRINK)},
+    {93, Effect::Damage, static_cast<int>(0)},
+    {94, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_ENSLAVED)},
+    {95, Effect::PersonalBuff, static_cast<int>(CHARACTER_BUFF_PAIN_REFLECTION)},
+    {96, Effect::ActorExtraBuff, static_cast<int>(ACTOR_BUFF_MM8_DAMAGE_HALVED)},
+    {97, Effect::Damage, static_cast<int>(0)},
+    {98, Effect::Armageddon, static_cast<int>(0)},
+    {99, Effect::Damage, static_cast<int>(0)},
+    {100, Effect::RacialBuff, static_cast<int>(CHARACTER_BUFF_MM8_GLAMOUR)},
+    {101, Effect::Boon, static_cast<int>(0)},
+    {102, Effect::ActorExtraBuff, static_cast<int>(ACTOR_BUFF_MM8_WANDER)},
+    {103, Effect::Damage, static_cast<int>(0)},
+    {111, Effect::Damage, static_cast<int>(0)},
+    {112, Effect::RacialBuff, static_cast<int>(CHARACTER_BUFF_MM8_LEVITATE)},
+    {113, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_CHARM)},
+    {114, Effect::RacialBuff, static_cast<int>(CHARACTER_BUFF_MM8_MISTFORM)},
+    {122, Effect::ActorBuff, static_cast<int>(ACTOR_BUFF_AFRAID)},
+    {123, Effect::Damage, static_cast<int>(0)},
+    {124, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_FLY)},
+    {125, Effect::Wing, static_cast<int>(0)},
+}};
+
+struct Context {
+    Row row;
+    SpellId spell;
+    size_t caster;
+    int actor = -1;
+    ItemId item = ITEM_NULL;
+    Vec3f actorStart;
+    Vec3f partyStart;
+    Duration recoveryStart;
+};
+
+bool needsActor(Effect e) {
+    return e == Effect::Damage || e == Effect::ActorBuff || e == Effect::ActorExtraBuff || e == Effect::Mine || e == Effect::Stun || e == Effect::Telekinesis || e == Effect::Telepathy ||
+           e == Effect::Dispel || e == Effect::Reanimate || e == Effect::Wing || e == Effect::Armageddon || e == Effect::Projectile;
+}
+
+void neutral(EngineController &game, bool indoors) {
+    game.goToGame();
+    for (Actor &a : pActors)
+        a.aiState = Removed;  // Declared per-row isolated encounter fixture, no combat credit.
+    for (SpriteObject &s : pSpriteObjects)
+        s.uObjectDescID = 0;
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    pParty->velocity = Vec3f();
+    pParty->bFlying = false;
+    pParty->armageddon_timer = 0_ticks;
+    pParty->armageddonForceCount = 0;
+    for (Character &body : pParty->pCharacters) {
+        body.conditions.resetAll();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        body.health = body.GetMaxHealth();
+        body.mana = 10000;  // Declared funded-cast prerequisite, no restoration/progression claim.
+        body.timeToRecovery = 0_ticks;
+    }
+    engine->config->debug.NoActors.setValue(true);
+    if (indoors) {
+        if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("d05.blv")) {
+            game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {0, 0, 1000}, 0);
+            game.goToGame();
+            ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")));
+        }
+    } else {
+        game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    }
+    engine->config->debug.NoActors.setValue(false);
+    for (Actor &a : pActors)
+        a.aiState = Removed;
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+void selectRoster(EngineController &game, size_t roster) {
+    game.goToGame();
+    const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+    ASSERT_TRUE(slot);
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != *slot) {
+        game.pressAndReleaseKey(static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + *slot));
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), roster);
+}
+
+void learnBook(EngineController &game, TestController &test, CommonTapeRecorder &tapes, int native) {
+    const SpellId spell = *mm8::engineSpell(native);
+    auto &reader = pParty->pCharacters.rosterAt(0);
+    const int school = (native - 1) / 11;
+    reader.classType = (school <= 3 || school == 8) ? CLASS_MM8_LICH : CLASS_MM8_PRIEST_OF_LIGHT;
+    reader.mm8ClassForm.reset();
+    reader._stats[ATTRIBUTE_ACCURACY] = 2000;
+    const Skill skill = skillForSpell(spell);
+    ASSERT_EQ(reader.maxSkillMastery(skill), MASTERY_GRANDMASTER);
+    reader.setSkillValue(skill, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    ASSERT_FALSE(reader.knowsSpell(spell));
+    ASSERT_NO_FATAL_FAILURE(selectRoster(game, 0));
+    Item book;
+    mm8::setItemIdIntoNull(&book, static_cast<ItemId>(native + 399), std::to_underlying(ITEM_IDENTIFIED));
+    pParty->setHoldingItem(book);  // Physical book acquisition prerequisite; actual learning must consume this book.
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto known = tapes.custom([spell] { return pParty->pCharacters.rosterAt(0).knowsSpell(spell); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
+    game.tick();
+    EXPECT_EQ(held, tape(book.itemId, ITEM_NULL));
+    EXPECT_EQ(known, tape(false, true));
+    test.stopTaping();
+    ASSERT_TRUE(reader.knowsSpell(spell));
+}
+
+std::array<unsigned int, 6> topics(const NPCData &npc) {
+    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id, npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+}
+void pressTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(pDialogueWindow, nullptr);
+    const auto found = std::ranges::find_if(pDialogueWindow->vButtons, [topic](const GUIButton *b) {
+        return (b->msg == UIMSG_SelectNPCDialogueOption || b->msg == UIMSG_SelectHouseNPCDialogueOption) && b->msg_param == std::to_underlying(topic);
+    });
+    ASSERT_NE(found, pDialogueWindow->vButtons.end());
+    game.pressGuiButton((*found)->id);
+    game.tick();
+}
+void learnRacial(EngineController &game, TestController &test, CommonTapeRecorder &tapes, int native, size_t roster) {
+    const int school = (native - 100) / 11;
+    const int mastery = (native - 100) % 11 + 1;
+    ASSERT_GE(mastery, 2);
+    const int event = 300 + (21 + school) * 3 + mastery - 2;
+    const auto npc = std::ranges::find_if(pNPCStats->pNPCData, [event](const NPCData &n) { return std::ranges::contains(topics(n), static_cast<unsigned>(event)); });
+    ASSERT_NE(npc, pNPCStats->pNPCData.end());
+    const int npcId = npc - pNPCStats->pNPCData.begin();
+    ASSERT_NO_FATAL_FAILURE(selectRoster(game, roster));
+    pParty->SetGold(100000, true);  // Native fee funding prerequisite.
+    const auto knownSpell = *mm8::engineSpell(native);
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(roster).knowsSpell(knownSpell));
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    auto *actor = game.spawnMonster(pParty->pos + forward * 250, static_cast<MonsterId>(166), SPAWN_DUMMY | SPAWN_FRIENDLY);
+    actor->npcId = npcId;  // Surface-only teacher placement. Native NPC/topic/rules/fee/transaction remain authoritative.
+    ASSERT_NO_FATAL_FAILURE(pointAtPhysicalActor(game, actor->id));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(speakingNpcId, npcId);
+    const auto fields = topics(*npc);
+    const auto topicSlot = std::ranges::find(fields, static_cast<unsigned>(event)) - fields.begin();
+    ASSERT_NO_FATAL_FAILURE(pressTopic(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + topicSlot)));
+    auto known = tapes.custom([roster, knownSpell] { return pParty->pCharacters.rosterAt(roster).knowsSpell(knownSpell); });
+    auto gold = tapes.goldWord();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(pressTopic(game, DIALOGUE_MASTERY_TEACHER_LEARN));
+    EXPECT_EQ(known, tape(false, true));
+    EXPECT_EQ(gold, tape(uint32_t(100000), uint32_t(100000 - mm8::masteryTrainingRules().fees[21 + school][mastery - 2])));
+    test.stopTaping();
+    game.goToGame();
+    actor->aiState = Removed;
+}
+
+ItemId valuableWeapon() {
+    for (int id = 1; id <= 151; ++id) {
+        Item item(static_cast<ItemId>(id));
+        if (item.type() == ITEM_TYPE_SINGLE_HANDED && item.GetValue() >= 250)
+            return item.itemId;
+    }
+    throw Exception("No native valuable weapon for catalogue inventory cast");
+}
+
+Context prepare(EngineController &game, Row row, size_t caster) {
+    Context c{row, *mm8::engineSpell(row.native), caster};
+    ASSERT_NO_FATAL_FAILURE(neutral(game, row.native == 10 || row.native == 84));
+    ASSERT_NO_FATAL_FAILURE(selectRoster(game, caster));
+    auto &body = pParty->pCharacters.rosterAt(caster);
+    body.uNumDivineInterventionCastsThisDay = 0;
+    body.uNumArmageddonCasts = 0;
+    c.partyStart = pParty->pos;
+    auto &recipient = pParty->pCharacters[1];
+    recipient.classType = CLASS_MM8_KNIGHT;
+    recipient.mm8ClassForm.reset();
+    recipient.health = 1;
+    if (row.effect == Effect::Cure) {
+        const auto condition = static_cast<Condition>(row.parameter);
+        recipient.conditions.set(condition, pParty->GetPlayingTime());
+        if (condition == CONDITION_DEAD || condition == CONDITION_ERADICATED)
+            recipient.health = 0;
+    }
+    if (row.effect == Effect::FireAura || row.effect == Effect::Vampiric || row.effect == Effect::Enchant || row.effect == Effect::Recharge) {
+        body.inventory.clear();
+        c.item = row.effect == Effect::Recharge ? static_cast<ItemId>(152) : valuableWeapon();
+        Item item;
+        mm8::setItemIdIntoNull(&item, c.item, std::to_underlying(ITEM_IDENTIFIED));
+        if (row.effect == Effect::Recharge) {
+            item.numCharges = 1;
+            item.maxCharges = 20;
+        }
+        ASSERT_TRUE(body.inventory.tryAdd(item));
+    }
+    if (needsActor(row.effect)) {
+        const bool undead = row.native == 48 || row.native == 79 || row.native == 94;
+        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        // Close-area spells need their native512-unit neighborhood; ordinary targeted spells get a clear600-unit ray.
+        const bool closeArea = row.native == 48 || row.native == 52 || row.native == 63 || row.native == 122;
+        const bool indoorArea = row.native == 10 || row.native == 84;
+        const float distance = indoorArea ? 150.0f : closeArea ? 300.0f : 600.0f;
+        auto *actor = game.spawnMonster(pParty->pos + forward * distance, static_cast<MonsterId>(undead ? 52 : 4), SPAWN_DUMMY);
+        actor->hp = actor->monsterInfo.hp = 10000;
+        actor->monsterInfo.aiType = MONSTER_AI_WIMP;
+        c.actor = actor->id;
+        c.actorStart = actor->pos;
+        c.recoveryStart = actor->monsterInfo.recoveryTime;
+        if (row.effect == Effect::Reanimate || row.effect == Effect::Telekinesis) {
+            actor->hp = 0;
+            actor->aiState = Dead;
+        }
+        if (row.effect == Effect::Telepathy || row.effect == Effect::Telekinesis) {
+            actor->carriedItemId = static_cast<ItemId>(652);
+            actor->attributes &= ~ACTOR_HAS_ITEM;
+            actor->monsterInfo.goldDiceRolls = actor->monsterInfo.goldDiceSides = 1;
+        }
+        if (row.effect == Effect::Dispel)
+            actor->buffs[ACTOR_BUFF_SHIELD].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
+        if (!indoorArea)
+            ASSERT_NO_FATAL_FAILURE(pointAtPhysicalActor(game, c.actor));
+        else
+            game.tick();  // Indoor area spells commit without an actor picker; actual HP loss remains required.
+    }
+    return c;
+}
+
+bool effect(const Context &c) {
+    const auto &body = pParty->pCharacters.rosterAt(c.caster);
+    const auto &recipient = pParty->pCharacters[1];
+    const Actor *a = c.actor >= 0 && c.actor < std::ssize(pActors) ? &pActors[c.actor] : nullptr;
+    const auto item = c.item != ITEM_NULL ? body.inventory.find(c.item) : InventoryConstEntry{};
+    switch (c.row.effect) {
+        case Effect::Damage:
+            return a && a->hp < 10000;
+        case Effect::PartyBuff:
+            return pParty->pPartyBuffs[static_cast<PartyBuff>(c.row.parameter)].Active();
+        case Effect::PersonalBuff:
+            return recipient.pCharacterBuffs[static_cast<CharacterBuff>(c.row.parameter)].Active();
+        case Effect::RacialBuff:
+            return body.mm8CharacterBuffs[static_cast<CharacterBuff>(c.row.parameter)].Active();
+        case Effect::Cure:
+            return !recipient.conditions.has(static_cast<Condition>(c.row.parameter));
+        case Effect::Heal:
+            return recipient.health > 1;
+        case Effect::ActorBuff:
+            return a && a->buffs[static_cast<ActorBuff>(c.row.parameter)].Active();
+        case Effect::ActorExtraBuff:
+            return a && a->mm8Buffs[static_cast<ActorBuff>(c.row.parameter)].Active();
+        case Effect::FireAura:
+            return item && item->specialEnchantment == ITEM_ENCHANTMENT_OF_INFERNOS;
+        case Effect::Vampiric:
+            return item && item->specialEnchantment == ITEM_ENCHANTMENT_VAMPIRIC;
+        case Effect::Recharge:
+            return item && item->numCharges > 1;
+        case Effect::Enchant:
+            return item && (item->standardEnchantment || item->specialEnchantment != ITEM_ENCHANTMENT_NULL);
+        case Effect::Mine:
+        case Effect::Projectile:
+            return std::ranges::any_of(pSpriteObjects, [c](const SpriteObject &s) {
+                const auto slot = pParty->pCharacters.activeIndexForRoster(c.caster);
+                return slot && s.uObjectDescID && s.uSpellID == c.spell && s.spell_caster_pid == mm8::worldCharacterSource(pParty->pCharacters, *slot);
+            });
+        case Effect::Jump:
+            return pParty->pos.z > c.partyStart.z + 1 || pParty->velocity.z > 0;
+        case Effect::Stun:
+            return a && a->monsterInfo.recoveryTime > c.recoveryStart;
+        case Effect::Telekinesis:
+            return a && a->aiState == Removed;
+        case Effect::Telepathy:
+            return a && a->ActorHasItem();
+        case Effect::Dispel:
+            return a && !a->buffs[ACTOR_BUFF_SHIELD].Active();
+        case Effect::Summon:
+            return std::ranges::any_of(pActors, [](const Actor &a) { return a.aiState != Removed && bool(a.summonerId); });
+        case Effect::Reanimate:
+            return a && a->hp > 0 && a->monsterInfo.hostilityType == HOSTILITY_FRIENDLY;
+        case Effect::Armageddon:
+            return a && a->hp < 10000 && pParty->armageddon_timer == 0_ticks;
+        case Effect::Boon:
+            return pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Active() && pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active() && pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Active();
+        case Effect::Wing:
+            return a && (a->pos - c.actorStart).length() > 1;
+        case Effect::Beacon:
+            return body.vBeacons[0].has_value();
+        case Effect::Portal: {
+            const auto &town = mm8::travelRules().townPortal[0];
+            return engine->_currentLoadedMapId == static_cast<MapId>(town.map) && (pParty->pos - town.pos.toFloat()).length() < 8;
+        }
+    }
+    return false;
+}
+
+void commit(EngineController &game, const Context &c) {
+    const auto slot = pParty->pCharacters.activeIndexForRoster(c.caster);
+    ASSERT_TRUE(slot);
+    game.castSpell(*slot, c.spell);
+    game.tick();
+    if (c.row.effect == Effect::Portal) {
+        game.tick();
+        ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+        game.pressGuiButton("TownPortalBook_Marker0");
+        game.tick();
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        return;
+    }
+    if (c.row.effect == Effect::Beacon) {
+        game.tick();
+        ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+        game.pressAndReleaseButton(BUTTON_LEFT, {493, 49});
+        game.tick();
+        game.pressGuiButton("LloydsBook_Slot0");
+        game.tick(2);  // Native set queues closure on the following frame.
+        return;
+    }
+    if (pGUIWindow_CastTargetedSpell) {
+        if (dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get())) {
+            const auto entry = pParty->pCharacters.rosterAt(c.caster).inventory.find(c.item);
+            ASSERT_TRUE(entry);
+            const Pointi cell = characterInventoryGridOrigin(GameTitle::MM8) + entry.geometry().topLeft() * 32 + Pointi(16, 16);
+            game.pressAndReleaseButton(BUTTON_LEFT, cell);
+        } else if (dynamic_cast<TargetedSpellUI_Character *>(pGUIWindow_CastTargetedSpell.get()) ||
+                   (dynamic_cast<TargetedSpellUI_ActorOrCharacter *>(pGUIWindow_CastTargetedSpell.get()) &&
+                    (c.row.effect == Effect::Cure || c.row.effect == Effect::Heal || c.row.effect == Effect::PersonalBuff))) {
+            game.pressGuiButton("CastSpell_Character2");
+        } else {
+            ASSERT_GE(c.actor, 0);
+            ASSERT_NO_FATAL_FAILURE(pointAtPhysicalActor(game, c.actor));
+            game.pressAndReleaseButton(BUTTON_LEFT);
+        }
+        game.tick(2);  // Target closure queues the normal committed effect for the following frame.
+    }
+}
+
+void castAndProve(EngineController &game, TestController &test, CommonTapeRecorder &tapes, Row row, size_t caster) {
+    const Context c = prepare(game, row, caster);
+    if (::testing::Test::HasFatalFailure())
+        return;
+    ASSERT_FALSE(effect(c)) << "fixture already satisfied the effect oracle";
+    auto achieved = tapes.custom([c] { return effect(c); });
+    auto mana = tapes.custom([caster] { return pParty->pCharacters.rosterAt(caster).mana; });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(commit(game, c));
+    for (int frame = 0; frame < 600 && !effect(c); ++frame) {
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        game.tick();
+    }
+    EXPECT_CONTAINS(achieved, true);
+    const auto mastery = pParty->pCharacters.rosterAt(caster).getSkillValue(skillForSpell(c.spell)).mastery();
+    const int nativeFee = pSpellDatas[c.spell].mana_per_skill[mastery];
+    if (nativeFee == 0)
+        EXPECT_EQ(mana, tape(mana.front()));  // Some grandmaster spells are natively free; the effect still must commit.
+    else
+        EXPECT_LT(mana.min(), mana.front());
+    EXPECT_TRUE(pParty->pCharacters.rosterAt(caster).knowsSpell(c.spell));
+    test.stopTaping();
+    game.goToGame();
+}
+}  // namespace spell_catalogue_test
+
+GAME_TEST(MM8CampaignSpellCatalogue, LearnAndCastEveryNativeSpellFromOneInitializedGame) {
+    namespace sc = spell_catalogue_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));  // Exactly one initialization for the entire catalogue.
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    engine->config->debug.NoDamage.setValue(true);  // Encounter survival prerequisite; outgoing spell effects stay real.
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    std::array<size_t, 3> racial{};
+    for (int school = 0; school < 3; ++school) {
+        const auto innate = *mm8::engineSpell(100 + 11 * school);
+        bool found = false;
+        for (size_t roster = 1; roster < pParty->pCharacters.rosterSize(); ++roster) {
+            const auto &body = pParty->pCharacters.rosterAt(roster);
+            const Class base = static_cast<Class>(std::to_underlying(CLASS_MM8_DARK_ELF) + 2 * school);
+            if ((body.classType == base || body.classType == static_cast<Class>(std::to_underlying(base) + 1)) && body.knowsSpell(innate)) {
+                racial[school] = roster;
+                found = true;
+                break;
+            }
+        }
+        ASSERT_TRUE(found) << "Native roster lacks legal authored innate owner for school " << school;
+    }
+    size_t companion = 1;
+    while (std::ranges::contains(racial, companion))
+        ++companion;
+    const std::array<size_t, 5> order = {0, companion, racial[0], racial[1], racial[2]};
+    pParty->pCharacters.setActiveRosterIds(order);  // Declared roster occupancy, not recruitment evidence.
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    for (const auto &town : mm8::travelRules().townPortal)
+        pParty->_questBits.set(static_cast<QuestBit>(town.questBit));
+    for (int native = 1; native <= 99; ++native)
+        pParty->pCharacters.rosterAt(0).setSpellKnown(*mm8::engineSpell(native), false);
+    for (int school = 0; school < 3; ++school) {
+        auto &body = pParty->pCharacters.rosterAt(racial[school]);
+        body.classType = static_cast<Class>(std::to_underlying(CLASS_MM8_PATRIARCH) + 2 * school);
+        body.mm8ClassForm.reset();
+        body._stats[ATTRIBUTE_INTELLIGENCE] = 200;
+        body._stats[ATTRIBUTE_PERSONALITY] = 200;
+        body._stats[ATTRIBUTE_ENDURANCE] = 200;
+        body.setSkillValue(*mm8::engineSkill(21 + school), CombinedSkillValue::novice(10));
+        for (int rank = 1; rank < 4; ++rank)
+            body.setSpellKnown(*mm8::engineSpell(100 + 11 * school + rank), false);
+    }
+    std::set<int> learned, cast, innate, unused;
+    // Sunray goes first while the ordinary start is daylight; no test clock writes or new game are required.
+    std::vector<sc::Row> ordered;
+    ordered.push_back(*std::ranges::find(sc::rows, 87, &sc::Row::native));
+    for (const auto row : sc::rows)
+        if (row.native != 87)
+            ordered.push_back(row);
+    for (const auto row : ordered) {
+        SCOPED_TRACE(fmt::format("native={} spell={}", row.native, std::to_underlying(*mm8::engineSpell(row.native))));
+        ::testing::Test::RecordProperty("catalogue_current_native", row.native);
+        const size_t caster = row.native <= 99 ? 0 : racial[(row.native - 100) / 11];
+        if (row.native <= 99) {
+            ASSERT_NO_FATAL_FAILURE(sc::learnBook(game, test, tapes, row.native));
+            learned.insert(row.native);
+        } else if ((row.native - 100) % 11 == 0) {
+            ASSERT_TRUE(pParty->pCharacters.rosterAt(caster).knowsSpell(*mm8::engineSpell(row.native)));
+            innate.insert(row.native);  // Authored native grant; never mislabeled as learned through a transaction.
+        } else {
+            ASSERT_NO_FATAL_FAILURE(sc::neutral(game, false));
+            ASSERT_NO_FATAL_FAILURE(sc::learnRacial(game, test, tapes, row.native, caster));
+            learned.insert(row.native);
+        }
+        ASSERT_NO_FATAL_FAILURE(sc::castAndProve(game, test, tapes, row, caster));
+        ASSERT_FALSE(::testing::Test::HasFailure());  // A refusal/debit/cancel alone cannot enter the cast set.
+        cast.insert(row.native);
+    }
+    for (int native = 1; native <= 132; ++native)
+        if (!mm8::engineSpell(native))
+            unused.insert(native);
+    EXPECT_EQ(learned.size(), 108u);
+    EXPECT_EQ(innate, std::set<int>({100, 111, 122}));
+    EXPECT_EQ(cast.size(), 111u);
+    EXPECT_EQ(unused.size(), 21u);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("book_learned_spells", 99);
+    ::testing::Test::RecordProperty("teacher_learned_racial_spells", 9);
+    ::testing::Test::RecordProperty("authored_innate_spells", 3);
+    ::testing::Test::RecordProperty("committed_spell_effects", 111);
+    ::testing::Test::RecordProperty("unused_native_slots", 21);
+}

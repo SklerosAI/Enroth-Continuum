@@ -414,7 +414,9 @@ MM6's upper collision sphere has half the lower radius, using integer division, 
 party height. Original setup is at `0x4644AE` through `0x464554`. This allows the native narrow secret doorway to be
 entered with ordinary party height. MM7/MM8 retain their existing dimensions and slope threshold. The real-map
 regressions in [GameTests_MM6Dungeons.cpp](../test/Bin/GameTest/GameTests_MM6Dungeons.cpp) cover both approach modes,
-closed-door and solid-wall blocking, and rejection of steeper neighboring rock.
+closed-door and solid-wall blocking, and rejection of steeper neighboring rock. They disable actors and start below
+the ramp to isolate movement. See the [installed repair record](mm6-campaign-status.md#december-16-abandoned-temple-movement-repair)
+for delivery checks and the remaining ordinary owner retest.
 
 ## Source
 

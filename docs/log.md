@@ -903,3 +903,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.
 - 2026-12-16: Repair MM6 Abandoned Temple secret-door ramp and doorway clearance using native MM6 collision rules.
   Real-map walking/jump, blocking, dungeon/fall and MM7 controls pass. Combined installed delivery remains pending.
+
+- 2026-12-16: Installed the verified MM6 `cfb68cfb6` temple movement repair after source-bound regression,
+  copied-owner save/reload and native startup checks. Protected owner state and MM7 are preserved. Ordinary owner retest remains open.

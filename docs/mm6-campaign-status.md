@@ -1,21 +1,23 @@
 # MM6 campaign status
 
-Installed MM6 evidence through 2026-12-14 and the December 16 source movement repair, with the campaign acceptance boundary.
+Installed MM6 evidence through 2026-12-16, including the Abandoned Temple movement repair and campaign acceptance boundary.
 
 ## Summary
 
 The [remaining-work plan](remaining-work-plan.md#mm6-remaining-order) owns the proposed next slices.
 The December 7 roadmap update was planning only. The owner separately resumed renderer review, repairs and
-replacement on December 10, then the offline artwork and diagnostics repair on December 14.
+replacement on December 10, the offline artwork and diagnostics repair on December 14, and the temple movement
+repair on December 16.
 
-MM6 is installed from source `e9cf8928e`, including the prior owner repairs and grouped tests. The published
+MM6 is installed from source `cfb68cfb6`, including the prior owner repairs and native temple movement correction.
+The published
 `ECv0.2.0` alpha tag remains at `7859346b0`. This is not a campaign-complete claim. Atlas offers **Play MM6**, **Play MM7** and **Playtest MM8**,
 with owner-local original artwork on each card. The app, helpers, game data, profiles and active diagnostics are local.
 
 The initial exact-tag installation passed its bounded release acceptance on 2026-12-06. The owner then resumed the
 MM6 repair round below. Original save, backup and profile-marker payloads remain unchanged after native acceptance
 against a fresh verified external snapshot. Superseded installed and staged app bundles are removed. Development caches stay on the SSD.
-Development is paused for owner play. See [releases](releases.md). Older installed-build records below are historical.
+Ordinary owner acceptance remains open. See [releases](releases.md). Older installed-build records below are historical.
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass.
@@ -35,9 +37,16 @@ and enter through the actual opened secret door. Closed doors, the neighboring s
 block movement. Existing dungeon/fall cases and the three MM7 baseline controls pass without skips. Scoped style
 and changed-line static analysis pass.
 
+The frozen `cfb68cfb6` Release helper is installed after its source-bound full unit, MM6 and MM7 regular checks
+and enabled MM6 complements pass. Declared conditional skips retain their separate triggers. A copied-owner
+manual-save and menu-reload roundtrip passes. The tested MM6 code image is preserved through signing and the
+complete app replacement. Staged and installed native helper initialization, liveness and controlled-stop checks pass.
+Live profiles, recordings and preferences match the verified external snapshot. The MM7 helper remains byte-identical,
+and superseded installed and staged full app bundles are removed.
+
 The regression disables actors and positions the party below the ramp to isolate this movement boundary. It does
-not establish natural dungeon completion. MM7/MM8 keep their prior collision rules. Owner profiles and the
-installed app are unchanged. Full candidate checks and delivery are pending the combined app replacement.
+not establish natural dungeon completion. Native-helper startup is not a gameplay replay or save-continuation check.
+MM7/MM8 keep their prior collision rules. The owner's ordinary walk/jump and secret-door retest remains open.
 
 ## December 14 offline artwork and diagnostics repair
 

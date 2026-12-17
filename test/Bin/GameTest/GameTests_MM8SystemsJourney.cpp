@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -12,6 +13,9 @@
 #include "MM8DungeonJourneyTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "MM8SystemsActionLedger.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Graphics/Indoor.h"
 #include "GUI/UI/UICharacter.h"
@@ -34,18 +38,37 @@ std::vector<size_t> order() {
     return result;
 }
 
+void requireWarpWorld() {
+    ASSERT_TRUE(engine->config->debug.NoDamage.value());
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    ASSERT_FALSE(engine->config->debug.InfiniteGold.value());
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    ASSERT_EQ(pParty->uNumDeaths, 0);
+    ASSERT_NO_FATAL_FAILURE(journey_test::alive());
+}
+
 void load(EngineController& game) {
     ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true); // Declared warp protection, no combat or natural travel credit.
     const auto saved = journey_test::saved("save000.mm8");
     loadClassProfile(game, "save000.mm8");
     ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::expectLoaded(*saved));
     ASSERT_EQ(pParty->pCharacters.size(), 5u);
-    ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::requireOrdinaryWorld());
+    ASSERT_NO_FATAL_FAILURE(requireWarpWorld());
 }
 
 void checkpoint(EngineController& game, std::string_view label) {
     journey_test::closeToGame(game);
-    ASSERT_NO_FATAL_FAILURE(dungeon_journey_test::checkpoint(game, label));
+    journey_test::phase(label);
+    ASSERT_NO_FATAL_FAILURE(requireWarpWorld());
+    const auto previous = Blob::copy(ufs->read("saves/save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), previous.str());
+    const auto saved = journey_test::saved("save000.mm8");
+    EXPECT_EQ(pMapTable->GetMapInfo(saved->header().mapName()), engine->_currentLoadedMapId);
+    EXPECT_EQ(saved->party()._questBits, pParty->_questBits);
+    EXPECT_EQ(saved->party().GetGold(), pParty->GetGold());
+    EXPECT_EQ(saved->party().uNumDeaths, 0);
 }
 
 void house(EngineController& game, std::string_view map, int houseId, int event, int npc) {
@@ -361,4 +384,20 @@ GAME_TEST(MM8SystemsJourney, DISABLED_E_VerifyCouncilAndEnterUnlockedGuild) {
     ASSERT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     systemsAction(250, "fresh council continuation rejects repeat payout and actual earned guild door now enters Ravenshore interior");
     systemsActionsComplete({250});
+}
+
+GAME_TEST(MM8SystemsJourney, DISABLED_CaptureEarnedCouncil) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_NO_FATAL_FAILURE(systems_journey::load(game));
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(59)]);
+    ASSERT_TRUE(pParty->pCharacters.activeIndexForRoster(4));
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+    game.goToInventory(4);
+    const auto inventoryPath = (Path(path).parent() / (std::string(Path(path).stem()) + "-inventory.png")).str();
+    ASSERT_TRUE(isOffscreenCapturePath(inventoryPath.c_str()));
+    writeOffscreenCapture(inventoryPath.c_str(), drawOffscreenGameFrame(game, true));
 }

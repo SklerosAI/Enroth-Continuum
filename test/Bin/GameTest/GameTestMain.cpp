@@ -381,12 +381,13 @@ static constexpr std::array<std::string_view, 51> mm8Campaign250ProfileFilters =
     "MM8CampaignProgressionProfile.DISABLED_WriteBankedBookInactive",
     "MM8CampaignProgressionProfile.DISABLED_ReadBankedBookInactive",
 };
-static constexpr std::array<std::string_view, 5> mm8SystemsJourneyProfileFilters = {
+static constexpr std::array<std::string_view, 6> mm8SystemsJourneyProfileFilters = {
     "MM8SystemsJourney.DISABLED_A_EarnRemainsObjective",
     "MM8SystemsJourney.DISABLED_B_WitnessRewardAndFullRefusal",
     "MM8SystemsJourney.DISABLED_C_MakeRoomAndRecruitWitness",
     "MM8SystemsJourney.DISABLED_D_CouncilMembershipCapabilityAndReward",
     "MM8SystemsJourney.DISABLED_E_VerifyCouncilAndEnterUnlockedGuild",
+    "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil",
 };
 static constexpr std::array<std::string_view, 4> mm8EarlyQuestProfileFilters = {
     "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
@@ -631,7 +632,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8SystemsCombat.DISABLED_CaptureWeaponImpact" ||
+        return filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
+               filter == "MM8SystemsCombat.DISABLED_CaptureWeaponImpact" ||
                filter == "MM8SystemsSkills.DISABLED_CaptureMaxRankPanel" ||
                filter == "MM8FinalQuest.DISABLED_NativeNpcCapture" ||
                filter == "MM8ItemTint.DISABLED_RepairTintCapture" ||
@@ -1007,7 +1009,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8BountyAutosaveReadFilter || filter == mm8BountyProfileVerifyFilter;
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
-        const bool profileCapture = filter == mm8SavePreviewsCaptureFilter ||
+        const bool profileCapture = filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
+            filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
             filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||
             filter == mm8EnvironmentProfileCaptureFilter || filter == "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney";

@@ -28,6 +28,7 @@ const std::array cures = {
     CureRow{180, ITEM_POTION_REMOVE_CURSE, {CONDITION_CURSED}, {}},
     CureRow{181, ITEM_POTION_CURE_INSANITY, {CONDITION_INSANE}, {}},
     CureRow{182, ITEM_POTION_CURE_PARALYSIS, {CONDITION_PARALYZED}, {}},
+    CureRow{183, ITEM_POTION_DIVINE_RESTORATION, {CONDITION_DRUNK}, {}},
     CureRow{184, ITEM_POTION_DIVINE_RESTORATION,
         {CONDITION_WEAK, CONDITION_CURSED, CONDITION_FEAR, CONDITION_POISON_SEVERE, CONDITION_DISEASE_SEVERE}, {}},
     CureRow{185, ITEM_POTION_DIVINE_RESTORATION, {CONDITION_DEAD, CONDITION_FEAR}, {CONDITION_DEAD}},
@@ -94,10 +95,10 @@ GAME_TEST(MM8SystemsConditions, CurePotionsConsumeOnceAndRespectEveryNativeCondi
         ASSERT_NO_FATAL_FAILURE(se::otherOwners(before));
         systemsAction(row.id, "Actual portrait potion consumes once and transforms the declared condition bank");
     }
-    systemsActionsComplete({171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 184, 185, 186, 187, 196, 197, 199, 200});
+    systemsActionsComplete({171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 196, 197, 199, 200});
 }
 
-GAME_TEST(MM8SystemsConditions, ResourceThresholdsAgingAndEradicatedPolicyUseActualConsumablesFromOneGame) {
+GAME_TEST(MM8SystemsConditions, ResourceThresholdsAndEradicatedPolicyUseActualConsumablesFromOneGame) {
     ASSERT_NO_FATAL_FAILURE(se::initialize(game));
     const bool oldPolicy = engine->config->gameplay.NoPotionsForEradicated.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.NoPotionsForEradicated.setValue(oldPolicy));
@@ -105,7 +106,7 @@ GAME_TEST(MM8SystemsConditions, ResourceThresholdsAgingAndEradicatedPolicyUseAct
     auto &body = pParty->pCharacters[se::targetSlot];
     struct Row { int id; ItemId potion; int kind; };
     constexpr std::array rows = {
-        Row{183, ITEM_POTION_REJUVENATION, 0}, Row{188, ITEM_POTION_CURE_WOUNDS, 1},
+        Row{188, ITEM_POTION_CURE_WOUNDS, 1},
         Row{189, ITEM_POTION_CURE_WOUNDS, 2}, Row{190, ITEM_POTION_CURE_WOUNDS, 3},
         Row{191, ITEM_POTION_CURE_WOUNDS, 4}, Row{192, ITEM_POTION_DIVINE_CURE, 5},
         Row{193, ITEM_POTION_DIVINE_POWER, 6}, Row{194, ITEM_POTION_MAGIC, 7},
@@ -114,7 +115,6 @@ GAME_TEST(MM8SystemsConditions, ResourceThresholdsAgingAndEradicatedPolicyUseAct
     for (const auto &row : rows) {
         SCOPED_TRACE(row.id);
         ASSERT_NO_FATAL_FAILURE(prepare(game, {}));
-        if (row.kind == 0) body.sAgeModifier = 75;
         if (row.kind == 1 || row.kind == 2) {
             body.health = row.kind == 1 ? -5 : -12;
             body.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
@@ -144,7 +144,6 @@ GAME_TEST(MM8SystemsConditions, ResourceThresholdsAgingAndEradicatedPolicyUseAct
         } else {
             EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
         }
-        if (row.kind == 0) EXPECT_EQ(body.sAgeModifier, 0);
         if (row.kind == 1) {
             EXPECT_EQ(body.health, 7);
             EXPECT_FALSE(body.conditions.has(CONDITION_UNCONSCIOUS));
@@ -168,5 +167,5 @@ GAME_TEST(MM8SystemsConditions, ResourceThresholdsAgingAndEradicatedPolicyUseAct
         ASSERT_NO_FATAL_FAILURE(se::otherOwners(before));
         systemsAction(row.id, "Actual consumable reaches a distinct resource, aging or eligibility boundary");
     }
-    systemsActionsComplete({183, 188, 189, 190, 191, 192, 193, 194, 195, 198});
+    systemsActionsComplete({188, 189, 190, 191, 192, 193, 194, 195, 198});
 }

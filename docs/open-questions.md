@@ -139,6 +139,13 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Remaining save/campaign scope.** The native-owner and save-boundary checkpoint at `1029176dc` closes sixteen
+  fixed requirements with focused, fresh-process and headless CLI proof. Final guarded cross-title regression,
+  enabled MM8 complements and scoped static checks pass. The inventory-extra, NPC payload, finite Inn/vendor and
+  save/refusal predicates are resolved at that scope. Original-game imports, legitimate unsupported save states, full campaign and matching
+  installed Mac input/media/long-play acceptance remain open. See [current accounting](mm8-status.md#completion-accounting)
+  and [the evidence record](mm8-checklist-evidence.md).
+
 - **First playtest delivery stop.** [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag) is
   COMPLETED. The owner finished the ordinary opening playtest and resumed development on December 5. Installed
   repair source `a2dad4d1a` replaces the playtested `2a2ba10e8` package after full regression and bounded installed

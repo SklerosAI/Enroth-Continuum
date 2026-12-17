@@ -473,9 +473,10 @@ MM8 capture retains sprite pool slots and parallel provenance, preserving packed
 Legacy save formats retain their existing compaction and refuse MM8 opaque spell ownership.
 
 Fresh NPC capture freezes the authored baseline before observing live rows. Domains come from copied authored
-records and independently validated additions, never from current values. Canonical names, three unowned words,
-generated/custom NPC banks and legacy hirelings cannot disappear silently. Current packet capture refuses
-nonneutral unowned state. Native 5000-plus NPC namespaces need their own owner.
+records and independently validated additions, never from current values. Canonical names retain their copied
+authored bindings. The three native payload words have exact signed runtime owners, independently of group news.
+Generated/custom NPC banks and legacy hirelings have no selected MM8 producer and retain explicit neutral-state
+refusal. A new generated or custom NPC namespace requires its own declared owner.
 
 The header retains its 100 bytes, with two 20-byte terminated text fields and signed Party time. New unspecified
 bytes use an explicit port-zero policy. The independent 40-byte clock retains ten DWORDs. Its runtime bridge
@@ -789,7 +790,9 @@ charges and store their low byte as the maximum. InitSpecial sign-extends its si
 
 The detached party continuation group owns audited motion fields, the 43-byte artifact ledger, regeneration time,
 shop bans and event timestamps over original native backing. The remaining 25 bytes after the artifact ledger stay
-opaque. Ban row zero and standing-facet bytes remain source-owned until their surrounding map/session owners exist.
+opaque. Ban row zero retains its native backing. Saved standing-facet bits remain inert because the original world
+builder discards that contact history after loading. Runtime contact seeds are rebuilt for the map kind before
+callbacks and never dereference the saved geometry index.
 Runtime velocity projection requires exact signed-integer coordinates. Time guards use MM8 epoch 1172 and check the
 fork's rounded five-minute regeneration count before narrowing it. Unsupported runtime fields refuse atomically.
 
@@ -805,8 +808,11 @@ Selected nonempty news rows also bind future group values before any group uses 
 at startup; later live group or table edits never enlarge the frozen domain.
 Reputation and the daily-reset ability-use field retain signed 32-bit values. Sex and joining fields require the
 supported boolean encodings. The ability-use field in row zero also participates in the native daily reset.
-The three unowned words at offsets 0x0C, 0x24 and 0x48 remain raw-only, with separate unchanged runtime baselines.
-This is partial NPC projection, not whole-session load publication or a conversion through the MM7 501-row owner.
+The payload words at offsets 0x0C, 0x24 and 0x48 have independent signed runtime storage and retain every native
+bit pattern through capture. They do not borrow MM6 fame/news behavior or alias the separate group bank.
+Exact restored values are checked before native map callbacks, whose authored group-news changes remain valid.
+This complete fixed-NPC projection does not establish original-save import compatibility or convert through the
+MM7 501-row owner. See [NPC fields](../src/Engine/Snapshots/MM8NpcState.cpp).
 
 All twenty party-buff fields now have explicit native key bindings. Their caster byte uses the retained native
 roster record plus one, with zero external. MM8 runtime party buffs use the corresponding zero-based retained
@@ -940,6 +946,9 @@ A save allocates its staged packet and next instance-bound receipt before atomic
 no allocation and follows confirmed writes. A missing or incomplete imported receipt refuses rather than using new
 game backing. Restore retires all world windows before replacing Party/NPC owners and updates selected-slot
 metadata only after callbacks and restore completion.
+The restored MM8 world retires its one-map loading-policy flag after geometry and carried-sprite validation,
+before callbacks. Failed preflight retains the prior flags and pending operations. A post-publication failure
+clears transaction/UI authority and returns to Main Menu rather than exposing a partial playable world.
 
 Manual, quick and transition autosaves share the MM8 capture/validate/commit route.
 Native import remains unadmitted. A future importer must stage completely before writing a new MM8-profile slot.

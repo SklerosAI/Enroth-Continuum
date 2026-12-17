@@ -4,7 +4,24 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
-The next owner-directed systems round passes **250 new distinct outcomes** at frozen source `7ebcf5b92`:
+The December 17 native-owner and save-boundary checkpoint at `1029176dc` supports sixteen additional fixed
+requirements. Native inventory retains all physical records while keeping the ordinary allocator separate.
+NPC payload and group fields, map-note/timer ownership, Inn identity changes, vendor refusals and ordinary
+save boundaries have bounded source and executed witnesses. Real native loads cover post-publication quarantine
+and the original three-process profile gate. Headless CLI checks keep unsupported MM8 trace replay refused.
+The [evidence record](mm8-checklist-evidence.md) owns the exact IDs, controls, fixtures and limits.
+
+A reproduced outdoor restore bug left the one-map loading-policy flag set after successful world preparation.
+The MM8 transaction now retires that flag before callbacks, and stronger successful-load and refusal controls pass.
+The frozen source passes 2,105 unit tests, 850 MM8 regular tests, 843 MM7 regular tests, 674 MM6 regular tests and
+17 enabled MM8 complements. Three external-reference unit skips, 42 optional MM7 skips and eleven optional MM6 skips
+retain explicit enabling triggers. All eighteen owner-continuation phases, five retained progression phases, eight
+save/profile phases and two CLI refusal probes pass. Scoped style and changed-line static analysis across 27
+translation units pass without reported diagnostics. Current hidden inventory and combat captures pass.
+No installed replacement or ordinary owner-profile change belongs to this checkpoint. Native imports, legitimate
+unsupported save states, full campaign and installed Mac input/media/long-play acceptance remain separate.
+
+The preceding owner-directed systems round passes **250 new distinct outcomes** at frozen source `7ebcf5b92`:
 240 systems checks and ten earned quest transactions. Twelve regular matrices reuse one initialized game each
 for skills, paid acquisition and training, combat, physical equipment, condition cures, spell lifecycles and Inn
 continuity. Five fresh processes continue the retained earned party through the remains objective, story recruitment,
@@ -312,33 +329,35 @@ state is required. A new crash, lost save, blocked quest or unusable surface tak
 
 ## Completion accounting
 
-The December 17 read-only reconciliation joins every fixed requirement to current source, existing execution or an
-explicit partial/deferred disposition. It accepts 90 additional narrow contracts without changing runtime code,
-requirement wording or denominators. No previous checked requirement has a located contradiction requiring reopening.
-The [evidence record](mm8-checklist-evidence.md) owns accepted scope and modes. Detailed per-ID proofs stay on the SSD.
+The December 17 read-only reconciliation accepts ninety additional narrow contracts from existing evidence.
+The later native-owner and save-boundary checkpoint adds sixteen literal requirements at `1029176dc`.
+Neither step changes fixed requirement wording or denominators. The [evidence record](mm8-checklist-evidence.md)
+owns accepted scope and modes, and detailed source/receipt identities stay private on the SSD.
 
-| Current checklist group | Before | Reconciled | Requirements |
-| --- | ---: | ---: | ---: |
-| Foundations | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 445 |
-| GrayFace entries | 61 | 67 | 189 |
-| Deferred future | 0 | 0 | 11 |
-| Total | 154 | 244 | 660 |
+| Checklist group | Before reconciliation | Reconciled | Current | Requirements |
+| --- | ---: | ---: | ---: | ---: |
+| Foundations | 15 | 15 | 15 | 15 |
+| Main delivery | 78 | 162 | 178 | 445 |
+| GrayFace entries | 61 | 67 | 67 | 189 |
+| Deferred future | 0 | 0 | 0 | 11 |
+| Total | 154 | 244 | 260 | 660 |
 
-That is 37.0% of the fixed checklist, up from 23.3%. Excluding foundations and separately deferred work gives
-229 of 634 active delivery/GrayFace requirements, or 36.1%. These are requirement counts, not engineering effort,
-player readiness or a percentage of the campaign. The 500 recent bounded outcomes use a different denominator.
-The coded-system inventory below is unchanged by this evidence-only reconciliation.
+The current census is **260 of 660**, or 39.4%, with **400 open**. Excluding foundations and separately deferred
+work gives **245 of 634 active delivery/GrayFace requirements**, or 38.6%. These are fixed requirement counts,
+not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
+different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 
-Remaining broad gates include finite campaign/content completion, natural full routes, original-game save import
-and continuation, complete native item/resource/mastery/lifecycle domains, required-mod combinations and matching
-installed Mac input/media/long-play acceptance. A nonempty extra inventory record beyond the ordinary allocator
-range is still refused. Opaque unused bytes are preserved, which does not close all-record continuation.
-Deterministic MM8 trace replay remains absent. Audit-only process closures do not imply those systems are complete.
+The inventory-extra and NPC payload owner gaps are resolved within the declared port-produced session contract.
+Broader gates remain for finite campaign/content completion, natural full routes, original-game save import and
+continuation, legitimate unsupported save states, remaining item/resource/mastery/lifecycle domains, required-mod
+combinations and matching installed Mac input/media/long-play acceptance. Deterministic MM8 trace replay remains
+absent and explicitly refused.
 
-The audit reads existing passing XML and artifacts without running gameplay, rebuilding or replacing the app.
-The runtime/test source stays at `7ebcf5b92547de8beb8968b26bb2aee69fbc972e`. Installed replacement evidence retains
-its own older helper identity and copied-profile scope. Future runtime changes trigger the affected testing cadence.
+The earlier reconciliation reads existing artifacts without running gameplay. The later source checkpoint adds
+focused shared checks and fresh-process owner/save/CLI evidence at its recorded scope. Final cross-title regression,
+enabled MM8 complements, static checks and current continuation backstops pass at frozen runtime source `1029176dc`.
+Only the owning documentation changes afterward. Installed replacement evidence retains its older helper identity
+and copied-profile scope. Future runtime changes follow the affected testing cadence.
 
 The historical December 4 input-journey checkpoint records 55 of 444 active delivery rows and 4 of 189 GrayFace
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.

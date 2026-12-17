@@ -616,3 +616,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   MM8/MM7 regular regression, 17 enabled MM8 complements, scoped static analysis and hidden captures, with declared
   reference/optional skips. Verified saves, plans and evidence remain on the SSD. Temporary lanes are reconciled.
 - 2026-12-17: MM8 fixed-checklist read-only reconciliation accepts existing narrow evidence and records current accounting, without runtime edits or new gameplay execution.
+- 2026-12-17: MM8 native-owner and save-boundary source checkpoint supports sixteen fixed requirements with native
+  inventory/NPC ownership, Inn/vendor transactions, save/refusal continuation and title-correct trace refusal.
+  Guarded cross-title regression, enabled MM8 complements, current fresh-process gates and scoped static checks pass.

@@ -1,6 +1,6 @@
 # MM8 checklist evidence
 
-Accepted requirement dispositions from the December 17 read-only source and existing-receipt reconciliation.
+Accepted fixed-requirement dispositions from source, named controls and private executed receipts.
 
 ## Evidence boundary
 
@@ -12,6 +12,13 @@ Each entry below closes only its literal fixed requirement. Named controls are r
 not discovery output. The private SSD per-ID matrix retains every fixed requirement, all named controls, receipt/XML
 hashes, source identities, settings, historical artifact identities and unresolved predicates. It includes the
 existing checked rows and deferred scope. Private raw logs, saves, data and inventories stay outside the repository.
+
+The later December 17 native-owner and save-boundary checkpoint at `1029176dc` adds sixteen literal contracts.
+Focused shared controls, native-owner continuations, the new save-boundary cases, the literal original native-profile
+repeat and both unsupported-trace CLI refusals pass. Final guarded cross-title regression, enabled MM8 complements,
+current fresh-process backstops and scoped static checks also pass at the frozen runtime source.
+The earlier read-only reconciliation retains its historical source and modes. The detailed per-ID proof matrix
+separates reused evidence, current execution, failure controls and global final acceptance.
 
 Current audit hashes identify the retained artifacts. Some historical profile receipts record source/binary and
 phase outcomes without an embedded XML digest. The newly recorded hash identifies the file read by this audit,
@@ -39,8 +46,8 @@ installed systems candidate, original native-save imports, full campaign or phys
 Final source binding is explicit: 7ebcf5b92 final regular and journey receipts, and only owning docs differ
 at2017081b7. No rerun claimed.
 
-Limit: Current installed helper remains older.  this closure binds source-test results only and does not close
-INT-04/09/10.
+Limit: The installed helper remains older. This historical closure binds source-test results only.
+See INT-04 for the later native-profile repeat. INT-09/10 remain separate.
 
 Source owners:
 
@@ -54,6 +61,23 @@ Executed witnesses:
 Policy: Receipt-defined native/default settings.  test-local class/rank/equipment/condition/placement/protection
 prerequisites are fixtures. Optional complements retain their receipt-specific settings. No owner-profile or
 installed-app work.
+
+### INT-04
+
+The literal original native-profile Write, Reload and Verify gate passes in separate processes at `1029176dc`.
+Native file/menu load uses no internal load override.
+
+Limit: Headless disposable-profile continuation. Original-game imports and long-lived campaign acceptance remain separate.
+
+Source and executed witnesses:
+
+- [GameTests_MM8SessionPersistence.cpp](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
+- `MM8SessionPersistence.DISABLED_WriteNativeProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)).
+- `MM8SessionPersistence.DISABLED_ReloadNativeProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)).
+- `MM8SessionPersistence.DISABLED_VerifyRetainedNativeProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)).
 
 ### INT-11
 
@@ -270,6 +294,17 @@ Executed witnesses:
 - `MM8Headless.PublicStartupRemainsClosedAndTestAdmissionRejectsNativeProfiles`
   ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
 
+### BOOT-14
+
+The source-built MM8 helper refuses both play and retrace with the title-correct unsupported-trace diagnostic before
+runtime initialization. The explicit disposable user path remains unchanged.
+
+Limit: Headless CLI refusal. No MM8 trace playback implementation or installed-app acceptance is claimed.
+
+Source and executed witnesses:
+
+- [OpenEnrothOptions.cpp](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp)
+
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03
@@ -360,6 +395,95 @@ Executed witnesses:
 
 - `MM8Recruitment.HouseDialogueUsesTheSameRosterOffer`
   ([definition](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)).
+
+### INN-05
+
+Every occupied and empty portrait position for parties of one through five receives actual portrait and digit input.
+Cursor transfer, healing recipient, dismissal/rehire and append/full-party boundaries keep the exact retained owner.
+
+Limit: Registration, items, health and recovery are prerequisites. Recovering-member selection is enabled explicitly.
+Family/import/platform coverage remains separate.
+
+Source and executed witnesses:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [GameTests_MM8MembershipTransactions.cpp](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)
+- `MM8MembershipTransactions.EveryOccupiedAndEmptyPortraitAtEachPartySizeKeepsItsExactRetainedTransactionOwner`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)).
+
+### INN-09
+
+Actual Inn dismissal and rehire cover every removable position. Selection, retained recovery and prepared
+caster/target roles survive compaction or cancel with native cost/effect policy. Native turn input preserves blocked
+membership queues and rebuilds them after changed occupancy.
+
+Limit: Prepared delayed casts are declared frame-boundary fixtures. Actual Inn confirmation and turn-mode changes use
+input. Natural acquisition and broader campaign coverage remain separate.
+
+Source and executed witnesses:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [CastSpellInfo.cpp](../src/Engine/Spells/CastSpellInfo.cpp)
+- [GameTests_MM8MembershipTransactions.cpp](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)
+- `MM8MembershipTransactions.RealDismissAndRehireRemapRecoveryAndPreparedCastRecipientsAcrossEveryRemovablePosition`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)).
+- `MM8MembershipTransactions.NativeTurnInputKeepsEachOccupiedQueueAndRefusedInnMembershipThenRebuildsAfterExit`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)).
+
+### INN-10
+
+Actual summoned actors, airborne spell projectiles and beacon images retain stable source identities through
+same-map Inn dismissal, rehire and reorder. Departing-caster Water Walk follows its native reset policy instead of
+acquiring another caster.
+
+Limit: Legal class, spells, resources and target are fixtures. Fresh travel/rest/death compositions and every spell
+lifecycle remain separate.
+
+Source and executed witnesses:
+
+- [MM8WorldSource.cpp](../src/Engine/MM8/MM8WorldSource.cpp)
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [GameTests_MM8MembershipTransactions.cpp](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)
+- `MM8MembershipTransactions.RealActorProjectileWaterWalkAndBeaconKeepNativeLifetimeRulesThroughDismissRehireAndReorder`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MembershipTransactions.cpp)).
+
+## 6. Items, inventory, equipment and loot
+
+### ITEM-04
+
+Native definition footprints, grid anchors, physical record positions, equipment links and vacant
+maximum-charge/padding metadata pass independent shape and record-domain controls. The complete selected definition
+range is exercised.
+
+Limit: Native graph and headless persistence proof. Per-item visual fitting and physical Mac input remain separate.
+
+Source and executed witnesses:
+
+- [MM8InventorySnapshot.cpp](../src/Engine/Snapshots/MM8InventorySnapshot.cpp)
+- [GameTests_MM8InventoryOwnership.cpp](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)
+- `MM8InventoryOwnership.EveryNativeFootprintAndPhysicalRecordPreservesItsGraphAndVacantBacking`
+  ([definition](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)).
+- `MM8InventorySnapshot.EmptyOpaqueSlotsAndAllEquipmentRoundTripWithoutGlobalDefinitions`
+  ([definition](../src/Engine/Snapshots/Tests/MM8InventorySnapshot_ut.cpp)).
+
+### ITEM-05
+
+All native extra records now have explicit grid, equipment or unlinked retained ownership. New allocation remains
+restricted to ordinary records. Extra items survive mutation, native reset and actual portrait transfer through
+fresh files without guessed cells or silent loss.
+
+Limit: Native allocator and retained-record semantics are resolved. Representative original-game import and continued
+campaign compatibility remain separate.
+
+Source and executed witnesses:
+
+- [Inventory.h](../src/Engine/Objects/Inventory.h)
+- [MM8InventorySnapshot.cpp](../src/Engine/Snapshots/MM8InventorySnapshot.cpp)
+- [GameTests_MM8InventoryOwnership.cpp](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)
+- `MM8InventorySnapshot.EveryExtraRecordRetainsGridEquipmentOrUnlinkedOwnership`
+  ([definition](../src/Engine/Snapshots/Tests/MM8InventorySnapshot_ut.cpp)).
+- `MM8InventoryOwnershipProfile.DISABLED_ContinueProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)).
 
 ## 7. Combat, monsters, conditions and defeat
 
@@ -692,6 +816,156 @@ Executed witnesses:
   ([definition](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp)).
 - `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
   ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### SAVE-01
+
+A finite runtime-bank audit maps native and versioned owners alongside explicit transient, derived and title-foreign
+dispositions. Inventory-extra and NPC payload owners resolve the previously missing banks, with current field and
+fresh-process witnesses.
+
+Limit: Supported port-produced ownership audit. Legitimate unsupported save states, original imports and campaign/delivery
+acceptance remain separate.
+
+Source and executed witnesses:
+
+- [MM8FreshSessionCapture.cpp](../src/Engine/Snapshots/MM8FreshSessionCapture.cpp)
+- [MM8StagedSession.cpp](../src/Engine/Snapshots/MM8StagedSession.cpp)
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+- `MM8InventoryOwnershipProfile.DISABLED_VerifyRetainedProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)).
+- `MM8NpcOwnershipProfile.DISABLED_VerifyRetainedProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8NpcOwnershipProfile.cpp)).
+
+### SAVE-03
+
+Explicit omitted-state guards have native owners or finite foreign/derived dispositions. NPC payload words and extra
+item records are owned. Native contact history is rebuilt. Legacy character/service/generated-NPC banks have no
+selected MM8 producer and retain neutral-state refusal. Required extension and representation checks do not drop
+live owners.
+
+Limit: No original-native import or all-legitimate-save-state acceptance is implied by these guard dispositions.
+
+Source and executed witnesses:
+
+- [MM8FreshPartyCapture.cpp](../src/Engine/Snapshots/MM8FreshPartyCapture.cpp)
+- [MM8NpcState.cpp](../src/Engine/Snapshots/MM8NpcState.cpp)
+- [MM8InventorySnapshot.cpp](../src/Engine/Snapshots/MM8InventorySnapshot.cpp)
+- `MM8NpcState.NativePayloadWordsRoundTripEverySignedBoundaryWithoutAliasingGroupNewsOrPointers`
+  ([definition](../src/Engine/Snapshots/Tests/MM8NpcState_ut.cpp)).
+- `MM8PartyContinuation.ArbitraryNativeBitsAndFullWidthClockArraysRoundTrip`
+  ([definition](../src/Engine/Snapshots/Tests/MM8PartyContinuation_ut.cpp)).
+
+### SAVE-04
+
+All retained physical inventory records, cursor and commerce stores, refill schedules and generated-artifact
+receipts have explicit owners. Native extra items retain linked or unlinked identity, and an actual extra-record
+portrait transfer survives independent manual/quick reloads.
+
+Limit: Preservation of the complete supported stores is distinct from every shop/service transaction and original-native
+import acceptance.
+
+Source and executed witnesses:
+
+- [MM8PartyItemStores.cpp](../src/Engine/Snapshots/MM8PartyItemStores.cpp)
+- [MM8PartyContinuation.cpp](../src/Engine/Snapshots/MM8PartyContinuation.cpp)
+- [MM8InventorySnapshot.cpp](../src/Engine/Snapshots/MM8InventorySnapshot.cpp)
+- `MM8PartyFieldProjection.CursorAndAllPhysicalStockGroupsComposeWithInactiveInventory`
+  ([definition](../src/Engine/Snapshots/Tests/MM8PartyFieldProjection_ut.cpp)).
+- `MM8InventoryOwnershipProfile.DISABLED_VerifyRetainedProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)).
+
+### SAVE-05
+
+Fixed NPC scalar and group banks, overlays, clock/date schedules, periodic timers, map variables and indoor/outdoor
+notes have bidirectional owners and fresh-process continuation. Exact pre-event restoration is separate from
+legitimate native map-callback news changes.
+
+Limit: Supplied scalar, group, note and timer prerequisites are fixtures. Native-import and whole-campaign fidelity remain
+separate.
+
+Source and executed witnesses:
+
+- [MM8NpcState.cpp](../src/Engine/Snapshots/MM8NpcState.cpp)
+- [MM8NpcResources.cpp](../src/Engine/Snapshots/MM8NpcResources.cpp)
+- [CompositeSnapshots.cpp](../src/Engine/Snapshots/CompositeSnapshots.cpp)
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+- `MM8NpcOwnershipProfile.DISABLED_VerifyRetainedProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8NpcOwnershipProfile.cpp)).
+- `MM8MapNotesProfile.DISABLED_VerifyRetainedProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MapNotesProfile.cpp)).
+- `MM8MapTimersProfile.DISABLED_VerifyRetainedProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MapTimersProfile.cpp)).
+
+### SAVE-09
+
+Actual new-slot input reserves an existing primary and a backup-only manual name, selects the next free slot and
+preserves both original endpoints exactly.
+
+Limit: The backup-only collision is an explicit fixture copied from a genuine UI save in the disposable profile.
+
+Source and executed witnesses:
+
+- [MM8SaveLoadMenu.cpp](../src/GUI/UI/MM8SaveLoadMenu.cpp)
+- [GameTests_MM8SaveBoundaries.cpp](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)
+- `MM8SaveBoundaries.DISABLED_WriteProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
+
+### SAVE-10
+
+Named create, double-click rename, selected overwrite, exact backup, quicksave rotation and native menu shortcuts
+pass. F9 works from gameplay, game menu, load menu and Main Menu. Named load and continued resave retain state
+across independent processes.
+
+Limit: Configured headless input and native profiles. Rebinding, physical Mac input and long-session acceptance remain
+separate.
+
+Source and executed witnesses:
+
+- [UISaveLoad.cpp](../src/GUI/UI/UISaveLoad.cpp)
+- [SaveLoad.cpp](../src/Engine/SaveLoad.cpp)
+- [GameTests_MM8SaveBoundaries.cpp](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)
+- `MM8SaveBoundaries.DISABLED_WriteProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
+- `MM8SaveBoundaries.DISABLED_ContinueProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
+- `MM8SaveBoundaries.DISABLED_VerifyProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
+
+### SAVE-14
+
+Finite quick/manual save guards preserve pending owners, resources, maps/RNG, receipts, selected rows/files and
+counters. Actual malformed-slot F9 retains a paused queued walk and exact engine flags. Genuine partial-restore
+refusal and existing atomic/admission controls distinguish safe refusal from truthful post-rename uncertainty.
+
+Limit: Transient contexts are explicit component fixtures. Only named key/menu transactions count as ordinary input.
+Protective refusal does not implement every legitimate save state.
+
+Source and executed witnesses:
+
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+- [AtomicSaveFile.cpp](../src/Engine/AtomicSaveFile.cpp)
+- [GameTests_MM8SaveBoundaries.cpp](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)
+- `MM8SaveBoundaries.DISABLED_WriteProfile`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
+- `MM8RosterAdmission.PostRenameUncertaintyKeepsNewDiskBytesButRetiresOldLiveAuthority`
+  ([definition](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp)).
+
+### SAVE-19
+
+Genuine native loads inject faults after world publication and after callbacks. Both paths clear stale windows,
+current/next UI messages, actions, transition and capture authority, pause clocks and return to a stable Main Menu
+with preserved files and prior selection.
+
+Limit: Fault callbacks exercise the real quarantine path. They do not claim every physical allocation or device failure.
+
+Source and executed witnesses:
+
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+- [GameTests_MM8SaveBoundaries.cpp](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)
+- `MM8SaveBoundaries.DISABLED_WorldFaultQuarantinesToMainMenu`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
+- `MM8SaveBoundaries.DISABLED_CompletionFaultQuarantinesToMainMenu`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp)).
 
 ## 14. Compatibility, malformed inputs and recovery
 
@@ -1272,8 +1546,7 @@ native deadlines. Four shop families/sevenguilds + separate vendor ordinary-file
 
 Limit: Four physical shop families, both banks, seven authored guilds/all nine school shelves/all twelve physical
 groups, actual buy holes/tab switches/new visit/native-off deadlines and fresh vendor phases pass.
-Closed/banned/eligibility refusal under enabled entry-refresh remains MOD03 specific gap. No installed acceptance
-inferred.
+MOD-03 records the later closed/banned/native-eligibility disposition. No installed acceptance is inferred.
 
 Source owners:
 
@@ -1297,8 +1570,7 @@ physical group, not merely visible shelf tab. Retained purchase holes and inacti
 
 Limit: Four physical shop families, both banks, seven authored guilds/all nine school shelves/all twelve physical
 groups, actual buy holes/tab switches/new visit/native-off deadlines and fresh vendor phases pass.
-Closed/banned/eligibility refusal under enabled entry-refresh remains MOD03 specific gap. No installed acceptance
-inferred.
+MOD-03 records the later closed/banned/native-eligibility disposition. No installed acceptance is inferred.
 
 Source owners:
 
@@ -1319,8 +1591,7 @@ writer/buyer/continue/verify restores retained native deadlines when toggled off
 
 Limit: Four physical shop families, both banks, seven authored guilds/all nine school shelves/all twelve physical
 groups, actual buy holes/tab switches/new visit/native-off deadlines and fresh vendor phases pass.
-Closed/banned/eligibility refusal under enabled entry-refresh remains MOD03 specific gap. No installed acceptance
-inferred.
+MOD-03 records the later closed/banned/native-eligibility disposition. No installed acceptance is inferred.
 
 Source owners:
 
@@ -1356,6 +1627,28 @@ Executed witnesses:
 
 Policy: ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE missing or any value except0 enables MM8 choice by default. Exact0
 selects native2 points. This differs intentionally from other optional feature exact1 opt-ins.
+
+### MOD-03
+
+Repeated shop and guild tab changes preserve refreshed banks and purchased holes. Closed/banned native doors
+conserve stock, deadlines and funds before a successful first refresh. Native MM8 guild admission adds no inherited
+membership requirement.
+
+Limit: The MM8 refresh capability is toggled explicitly with native-off and foreign-title controls. Required mod
+combinations and composed campaign contexts remain separate.
+
+Source and executed witnesses:
+
+- [UIHouses.cpp](../src/GUI/UI/UIHouses.cpp)
+- [Shops.cpp](../src/GUI/UI/Houses/Shops.cpp)
+- [MagicGuild.cpp](../src/GUI/UI/Houses/MagicGuild.cpp)
+- [GameTests_MM8VendorAdmission.cpp](../test/Bin/GameTest/GameTests_MM8VendorAdmission.cpp)
+- `MM8VendorAdmission.EnabledEntryRefreshConservesEveryStockOnClosedAndBannedDoorsBeforeNativeGuildAdmission`
+  ([definition](../test/Bin/GameTest/GameTests_MM8VendorAdmission.cpp)).
+- `MM8Shops.VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreservesPurchasesWithinTheVisit`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Shops.cpp)).
+- `MM8MagicGuilds.VendorRefreshRegeneratesAllPhysicalGroupsOncePerNativeGuildVisitWithoutAddingMembership`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MagicGuilds.cpp)).
 
 ## 25. Atlas, builds, installation and diagnostics
 

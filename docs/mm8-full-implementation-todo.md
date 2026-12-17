@@ -124,6 +124,12 @@ an explicit content/process disposition. The [evidence record](mm8-checklist-evi
 contracts and limits. [Current accounting](mm8-status.md#completion-accounting) reports the census. No requirement
 wording or denominator changes. No new game execution or installed replacement occurs during this audit.
 
+The later December 17 native-owner and save-boundary checkpoint at `1029176dc` adds sixteen literal contracts.
+It preserves all fixed requirement text and denominators. Focused shared controls, native-owner continuation,
+save/refusal gates and headless trace-refusal probes pass. Final guarded cross-title regression, enabled MM8
+complements, current fresh-process backstops and scoped static checks also pass. The evidence page separates these
+narrow closures from final campaign and delivery gates.
+
 The retained historical activation sentence in CUSTOM-30 is superseded by checked CUSTOM-39. CUSTOM-41's historical
 selected-profile activation sentence is superseded by the current provider path, while complete appearance-provider
 refusal acceptance remains open. These annotations do not change either fixed requirement or its acceptance scope.
@@ -193,7 +199,7 @@ explicit contracts, rather than every theoretical combination of world states.
 - [x] **INT-01** Review all staged source/test changes and the independent pending documentation changes together.
 - [x] **INT-02** Resolve any late source issues with focused controls before another broad run.
 - [x] **INT-03** Bind completed results to the actual final source state, including late MM8-only profile/menu guards.
-- [ ] **INT-04** Repeat the three-process native-profile gate on the final build, without the internal load override.
+- [x] **INT-04** Repeat the three-process native-profile gate on the final build, without the internal load override.
 - [x] **INT-05** Verify ordinary save/load, F5/F9, travel autosave, backup fallback and retained unknown-entry
   behavior remain green.
 - [x] **INT-06** Complete any required fix-reverted negative control for the new production routing and preserve its
@@ -270,7 +276,7 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
 - [ ] **BOOT-12** Verify startup failure, normal shutdown and repeated title sessions clear title-owned process state
   correctly.
 - [x] **BOOT-13** Preserve RAM-only defaults and exact-filter admission for broad tests and disposable-profile gates.
-- [ ] **BOOT-14** Keep unsupported MM8 trace playback refused until a real title-correct trace path exists.
+- [x] **BOOT-14** Keep unsupported MM8 trace playback refused until a real title-correct trace path exists.
 
 Source and existing controls: [startup](../src/Application/Startup/GameStarter.cpp), [path
 resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp),
@@ -333,7 +339,7 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 - [x] **INN-03** Exercise offer inspection, acceptance, decline, Escape, duplicate, full-party and stale-confirmation
   paths.
 - [x] **INN-04** Verify native protagonist and dismissal restrictions without applying MM7 hireling rules.
-- [ ] **INN-05** Exercise every active position and empty position with parties of one through five members.
+- [x] **INN-05** Exercise every active position and empty position with parties of one through five members.
 - [ ] **INN-06** Complete full inactive-character inspection across stats, skills, spells, inventory, biography,
   awards and conditions.
   Retained native and custom offers have a read-only copied record with all these views and stale-owner controls.
@@ -342,8 +348,8 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
   platform acceptance remain open. Item transfers remain separate work.
 - [x] **INN-07** Verify native Inn offer pages, selection, scrolling, hire, dismiss and rehire behavior.
 - [x] **INN-08** Verify fees, eligibility and ownership change once, with no charge or lost character on refusal.
-- [ ] **INN-09** Keep selection, recovery, turn queues and delayed casts valid when membership or order changes.
-- [ ] **INN-10** Keep actor/projectile/buff/beacon source identities valid after dismissal, rehire and reorder.
+- [x] **INN-09** Keep selection, recovery, turn queues and delayed casts valid when membership or order changes.
+- [x] **INN-10** Keep actor/projectile/buff/beacon source identities valid after dismissal, rehire and reorder.
 - [ ] **INN-11** Test travel, rest, death and fresh reload with different occupied orders and recovering/inactive
   members.
 - [x] **INN-12** Verify NPC dialogue recruits and Inn recruits use the same retained ownership and transaction rules.
@@ -359,8 +365,8 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [ ] **ITEM-02** Verify positive items, empty records, random markers and removed-object roles without aliasing them.
 - [ ] **ITEM-03** Preserve item unions, flags, charges, maximum charges, ownership, enchantments, expiry and opaque
   backing through mutations.
-- [ ] **ITEM-04** Verify ordinary grid footprints, physical slots, equipment links and retained empty-slot metadata.
-- [ ] **ITEM-05** Resolve runtime/import semantics for native records outside the ordinary allocator without silently
+- [x] **ITEM-04** Verify ordinary grid footprints, physical slots, equipment links and retained empty-slot metadata.
+- [x] **ITEM-05** Resolve runtime/import semantics for native records outside the ordinary allocator without silently
   discarding them.
 - [ ] **ITEM-06** Exercise cursor pickup/drop, ground and chest pickup, portrait transfer, equip/unequip and
   inactive-member transfer.
@@ -722,21 +728,21 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 
 ## 13. Complete session ownership and save entry points
 
-- [ ] **SAVE-01** Audit every runtime owner against its native or declared versioned persistence owner.
+- [x] **SAVE-01** Audit every runtime owner against its native or declared versioned persistence owner.
 - [x] **SAVE-02** Complete supported character progression, conditions, attributes, resistances, buffs, presentation,
   usage and beacons for all retained records.
-- [ ] **SAVE-03** Resolve every explicit omitted-field guard using a real owner or a proven unused/title-foreign
+- [x] **SAVE-03** Resolve every explicit omitted-field guard using a real owner or a proven unused/title-foreign
   disposition.
-- [ ] **SAVE-04** Preserve all inventory/item-store records, cursor, shops/guilds, refresh schedules and
+- [x] **SAVE-04** Preserve all inventory/item-store records, cursor, shops/guilds, refresh schedules and
   generated-artifact state.
-- [ ] **SAVE-05** Complete remaining NPC/group, overlay, timer, schedule, map-variable and map-note ownership.
+- [x] **SAVE-05** Complete remaining NPC/group, overlay, timer, schedule, map-variable and map-note ownership.
 - [x] **SAVE-06** Keep fresh-session provenance restricted to the true reset boundary.
 - [x] **SAVE-07** Keep loaded-session capture tied to its complete original packet and never fall back to fresh
   capture.
 - [x] **SAVE-08** Allocate the next receipt and success metadata before durable IO, then publish only after confirmed
   success.
-- [ ] **SAVE-09** Verify manual new-slot allocation reserves existing primary and backup names.
-- [ ] **SAVE-10** Verify named saves, rename/overwrite selection, quicksave rotation and F9 from all supported entry
+- [x] **SAVE-09** Verify manual new-slot allocation reserves existing primary and backup names.
+- [x] **SAVE-10** Verify named saves, rename/overwrite selection, quicksave rotation and F9 from all supported entry
   points.
 - [ ] **SAVE-11** Verify autosaves at new-game, every travel mechanism and any other native save boundary.
   Boat departure now saves the paid fare before travel healing. Ordinary-file write and fresh-process load retain
@@ -748,7 +754,7 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
   windows.
 - [ ] **SAVE-13** Implement every legitimate supported save state instead of treating permanent protective refusals as
   completion.
-- [ ] **SAVE-14** Verify refusal leaves pending actions, resources, live state, slot selection and quicksave counters
+- [x] **SAVE-14** Verify refusal leaves pending actions, resources, live state, slot selection and quicksave counters
   correct.
 - [x] **SAVE-15** Preserve held items, active projectiles, inactive characters and all source references at supported
   boundaries.
@@ -756,7 +762,7 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 - [x] **SAVE-17** Retire old windows and dependent references before replacing Party/NPC owners.
 - [x] **SAVE-18** Restore clock and RNG at the documented paused boundary before callbacks, and publish
   selection/receipt only after completion.
-- [ ] **SAVE-19** Verify post-publication failure quarantines the world and returns safely to Main Menu.
+- [x] **SAVE-19** Verify post-publication failure quarantines the world and returns safely to Main Menu.
 - [x] **SAVE-20** Capture and persist the native save preview, load it into the menu, and verify native presentation
   through a fresh process. Source `a844a4f4a` passes real-save hidden rendering, image-free-save upgrade and bounded
   corrupt/oversized-picture compatibility. Current installed delivery remains separate.
@@ -1159,7 +1165,7 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 
 - [x] **MOD-01** Port fresh stock once per eligible MM8 shop/guild visit using native generators and deadlines.
 - [x] **MOD-02** Cover standard/special banks, every relevant school inventory and all physical groups.
-- [ ] **MOD-03** Prevent repeated tab changes from refreshing again and preserve closed/banned/eligibility refusals.
+- [x] **MOD-03** Prevent repeated tab changes from refreshing again and preserve closed/banned/eligibility refusals.
 - [x] **MOD-04** Restore ordinary deadline behavior when refresh is disabled.
 - [x] **MOD-05** Provide validated custom portrait/mood assets with safe native fallback.
 - [x] **MOD-06** Bind custom presentation to retained identity across every active position, inactivity, reorder and

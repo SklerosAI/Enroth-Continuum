@@ -63,19 +63,19 @@ SYS identifiers refer to the fixed inventory in [MM8 status](mm8-status.md#fixed
 |---|---|---|
 | SYS-01–03 resources and startup | Complete reachable resource/consumer dispositions and composed startup | Route census, then journey start |
 | SYS-04, 06–11 creation, classes, roster, recruitment, Inn | Native growth/mastery and naturally acquired family/recruit/promotion routes | Progression and membership journey |
-| SYS-12–17 items, fitting and generation | Producer/RNG branches, effects, supported record roles and fitting domain | Loot/conservation, then acquisition |
+| SYS-12–17 items, fitting and generation | Producer/RNG branches, effects, world-item roles and fitting domain | Loot/conservation, then acquisition |
 | SYS-18–23 combat, actors, conditions, magic and sources | Distinct native math/effect/target/source/lifecycle branches | Combat and spell-source bundle |
 | SYS-24–30 books, travel, rest, events and clocks | Held travel/scroll contracts, route conditions, periodic scheduling and saved continuation | Regional travel/time journey |
-| SYS-31–38 props, NPCs, services and books | Authored routes, remaining guild/teacher/service domains and map-note writeback | Service/progression and journal journey |
+| SYS-31–38 props, NPCs, services and books | Authored routes and remaining guild/teacher/service domains | Service/progression and journal journey |
 | SYS-39 Arcomage and SYS-57 reward | Actually played venue acquisition, remaining effect and combination branches | One acquisition route feeding reward continuation |
-| SYS-40–43 snapshots, ordinary saves, compatibility, recovery | Required owner/state admission, original imports and composed continuation | Owner-specific fresh-process gates |
+| SYS-40–43 snapshots, ordinary saves, compatibility, recovery | Legitimate unsupported state admission, original imports and composed campaign continuation | Owner-specific fresh-process gates |
 | SYS-44–46 custom recruits, classes, appearance/voice | Missing consumers/APIs and complete required provider combinations | Extend existing platform contracts after native owners settle |
 | SYS-47–48 media and rendering/input | Lifecycle, finite presentation gaps and actual platform behavior | Targeted captures first, physical acceptance last |
 | SYS-50 GrayFace | Row-level reachable consumer and default-policy dispositions | Attach each row to its owning bundle |
 | SYS-51–52 Minotaur and Dragoon | Complete package combinations, natural prerequisites and Dragoon story candidate | Extend accepted forms/services/files |
 | SYS-53 Fortune's Turn | Full source census, natural acquisition and final combinations | Extend accepted native providers |
 | SYS-54 All Artifacts/Storage | Broader reward owners, acquisition and mod combinations | Retain accepted collection/stash files |
-| SYS-55 vendor-on-visit refresh | Closed/banned/eligibility refusal and final combinations | Retain accepted physical-group matrices and fresh vendor continuation |
+| SYS-55 vendor-on-visit refresh | Required mod combinations and composed campaign contexts | Retain accepted physical-group matrices and fresh vendor continuation |
 | SYS-56 overrides and SYS-58 delivery | Complete art/configuration combinations and current helper acceptance | Retain accepted overrides, then frozen delivery |
 
 Retain the accepted held Lloyd mastery, same-map Town Portal autosave, map-note ownership, Hour of Power metadata
@@ -87,8 +87,14 @@ not a test-only task or permission to silently drop state.
 The separate racial ability catalogues, listed spell-source/target modes, Inn transaction protocol, vendor physical
 groups and selected Minotaur rules now have accepted narrow checklist dispositions. Remaining magic work concerns
 the broader mastery/effect/lifecycle/source contracts, rather than another unchanged catalogue initialization.
-The inventory codec refuses nonempty extra records beyond ordinary allocator ownership, while preserving vacant
-opaque backing. Resolve that concrete owner/import gap before claiming all inventory records continue.
+The native-owner checkpoint at `1029176dc` resolves the extra-record inventory and NPC payload ownership gaps.
+All native physical records retain explicit grid, equipment or unlinked ownership while new allocation remains
+bounded separately. Current owner continuations, finite Inn/vendor transactions, save/refusal gates, the original
+native-profile repeat and unsupported-trace CLI refusals pass. These close their named fixed predicates.
+Final guarded cross-title regression, enabled MM8 complements, current fresh-process backstops and scoped static
+checks pass. Prioritize remaining class/skill, training, combat and item consumers, followed by campaign, legitimate
+save-state, original-import and required-mod contexts. Reuse the completed finite owner matrices until their next
+affected transaction or source change.
 
 Date runtime already has executed live synthetic timer/input and bank continuation evidence. Do not schedule a
 nonexistent missing timer hook from an older foundation note. Periodic timers, map lifecycle and long world-time
@@ -100,7 +106,7 @@ continuation still need their own dispositions. The same distinction applies to 
 |---|---|---|
 | SYS-05 closed native name editor | Changed input/layout or final actual keyboard/helper acceptance | Creation and progression campaign |
 | SYS-07 immutable promotion transaction core | Changed publication/recipient rules or final composed route | Natural prerequisites and all native family routes |
-| SYS-13 supported native item-record codec | Changed record/save/import boundary or final physical roundtrip | Unsupported record roles and every item effect |
+| SYS-13 supported native item-record codec | Changed record/save/import boundary or final physical roundtrip | World-item marker roles, original imports and every item effect |
 | SYS-24 closed spellbook input core | Changed input/state or saved nondefault page/quick spell and physical keys | Effect/source catalogue and travel-spell holds |
 
 Previously accepted atomic publication/recovery, retained-owner, provider-admission, shop-stock and reward-claim

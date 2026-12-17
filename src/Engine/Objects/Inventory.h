@@ -35,7 +35,8 @@ enum class InventoryZone {
     /** This is for invalid inventory entries. */
     INVENTORY_ZONE_INVALID = 0,
 
-    /** Item is effectively hidden. Applies only to chest inventory. MM7 had chests that were filled to the brim with
+    /** Item has no grid/equipment link. Also retains MM8 extra native records without inventing a visible position.
+     * MM7 had chests that were filled to the brim with
      * stuff, so that there was simply not enough chest space to place all the items, and some items ended up hidden.
      * See `chest_try_place_items` config option. */
     INVENTORY_ZONE_STASH = 1,
@@ -147,7 +148,7 @@ class Inventory {
      * @param gridSize                  Size of inventory's grid, WxH must be less or equal to `MAX_ITEMS`.
      * @param capacity                  Inventory capacity, must be less or equal to `MAX_ITEMS`.
      */
-    explicit Inventory(Sizei gridSize, int capacity);
+    explicit Inventory(Sizei gridSize, int capacity, int allocationCapacity = -1);
 
     /**
      * Constructs a 1x1 inventory that can hold `MAX_ITEMS` items.
@@ -167,6 +168,9 @@ class Inventory {
     [[nodiscard]] int capacity() const {
         return _capacity;
     }
+
+    /** Number of physical records eligible for ordinary new-item allocation. Retained native reserves stay separate. */
+    [[nodiscard]] int allocationCapacity() const { return _allocationCapacity; }
 
     /** Copies a vacant physical owner's current item seed, including native metadata. Refuses occupied/outside slots. */
     [[nodiscard]] Item vacantItem(int index) const;
@@ -353,13 +357,14 @@ class Inventory {
 
     [[nodiscard]] int findFreeIndex() const;
     [[nodiscard]] bool isGridFree(Pointi position, Sizei size) const;
+    [[nodiscard]] bool canPlace(Pointi position, Sizei size) const;
     InventoryEntry addAt(Pointi position, const Item &item, int index, Sizei footprint);
     InventoryEntry equipAt(ItemSlot slot, const Item &item, int index, Sizei footprint = {});
     InventoryEntry stashAt(const Item &item, int index);
     void checkInvariants() const;
 
     [[nodiscard]] auto availableRecords(this auto &&self) {
-        return std::span(self._records.data(), self._records.data() + self._capacity);
+        return std::span(self._records.data(), self._records.data() + self._allocationCapacity);
     }
 
     InventoryEntry entryAt(int index) {
@@ -379,6 +384,9 @@ class Inventory {
 
     /** Max number of items that can be stuffed into this inventory. */
     int _capacity = 0;
+
+    /** Ordinary allocator span, independently bounded from the retained physical storage span. */
+    int _allocationCapacity = 0;
 
     /** All items in inventory. `ITEM_NULL` means the slot is empty. */
     std::array<InventoryRecord, MAX_ITEMS> _records;
@@ -404,6 +412,7 @@ class ChestInventory : private Inventory {
 
     using Inventory::size;
     using Inventory::capacity;
+    using Inventory::allocationCapacity;
     using Inventory::vacantItem;
     using Inventory::gridSize;
     using Inventory::gridRect;
@@ -444,8 +453,12 @@ class CharacterInventory : private Inventory {
     // its backpack grid has 126 cells. MM7 retains the existing 126 limit.
     static CharacterInventory forMM6() { return CharacterInventory(138); }
 
+    // Native MM8 allocates only records0..125 but saves/scans all138. Extra imported records retain explicit owners.
+    static CharacterInventory forMM8() { return CharacterInventory(138, 126); }
+
     using Inventory::size;
     using Inventory::capacity;
+    using Inventory::allocationCapacity;
     using Inventory::vacantItem;
     using Inventory::gridSize;
     using Inventory::gridRect;
@@ -476,7 +489,7 @@ class CharacterInventory : private Inventory {
     friend class Inventory;
     friend bool mm8::sameQuestInventorySource(const CharacterInventory &, const CharacterInventory &) noexcept;
 
-    explicit CharacterInventory(int capacity): Inventory(Sizei(14, 9), capacity) {}
+    explicit CharacterInventory(int capacity, int allocationCapacity = -1): Inventory(Sizei(14, 9), capacity, allocationCapacity) {}
 };
 
 

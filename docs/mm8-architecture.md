@@ -723,12 +723,17 @@ random draws. Artifact selection overlays its current seed and leaves an unavail
 by-ID insertion writes into the first vacant physical owner's retained seed, without InitSpecial. Existing-value
 roster grid insertion applies the separate, nonrandom InitSpecial operation before placement.
 
-`MM8InventorySnapshot` stages the ordinary 126-record inventory using owned MM8 definition types and footprints.
-Grid and equipment links must regenerate exactly at their original physical indexes. It refuses unsupported
-nonempty orphans, references into the extra records and conflicting equipped body bytes instead of repairing or
-dropping them. Native grid insertion and simple unequip preserve the previous body byte. Equipment assigns its slot,
-while a paperdoll swap clears the departing item's body byte. The graph adapter retains grid body bytes verbatim and
-checks equipped slots. Existing equipment is not filtered by class eligibility.
+`MM8InventorySnapshot` stages all 138 physical records using owned MM8 definition types and footprints. The
+14-by-9 grid and sixteen equipment links can refer to validated extra records. A positive unlinked extra has an
+explicit retained reserve owner without an invented visible cell. Ordinary nonempty orphans and conflicting links
+still refuse. Empty backing, current reset metadata and raw bytes follow ordinary and extra items through mutation,
+transfer and capture. The allocator remains limited to records 0–125, independently of retained capacity. Native
+GOG 1.0 allocates at `0x492BEF` with bound 126 and scans 138 records at `0x448597` and `0x48EDD0`. This does not
+establish complete original-save import acceptance.
+
+Native grid insertion and simple unequip preserve the previous body byte. Equipment assigns its slot, while a
+paperdoll swap clears the departing item's body byte. The graph adapter retains grid body bytes verbatim and checks
+equipped slots. Existing equipment is not filtered by class eligibility.
 
 The generic `Inventory` accepts matching explicit item geometry and caches placed footprints for later geometry and
 removal. Detached MM8 placement supports its complete native table range without borrowing a global MM7 table or
@@ -738,8 +743,9 @@ so vacating preserves the current maximum charges and padding even after an inte
 
 Native reset retains bytes 25 and 27. Ordinary removal applies that reset to the vacated record. Explicit inventory
 clear preflights every represented record, then resets its backing, including already-empty slots. Unchanged capture
-preserves empty opaque bytes verbatim. The extra 12 records stay in original character backing, so this ordinary
-inventory clear is not a complete native character reset. Item reset also retains those current bytes on cursor,
+preserves empty opaque bytes verbatim. Inventory clear resets all 138 represented physical records, including
+unlinked extra items, while preserving the native maximum-charge and padding bytes. It does not reset other
+character fields. Item reset also retains those current bytes on cursor,
 actor and stock owners carrying MM8 backing. Raw-absent items retain their inherited value-reset behavior.
 
 The party field projection applies and captures these supported inventories for every native record, including

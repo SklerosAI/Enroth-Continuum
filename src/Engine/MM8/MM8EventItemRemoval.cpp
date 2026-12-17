@@ -8,7 +8,8 @@ namespace mm8 {
 namespace {
 
 std::optional<int> findRecord(const CharacterInventory *inventory, ItemId wanted) {
-    if (!inventory || inventory->capacity() != 126 || inventory->gridSize() != Sizei(14, 9))
+    if (!inventory || (inventory->capacity() != 126 && inventory->capacity() != 138) ||
+        inventory->allocationCapacity() != 126 || inventory->gridSize() != Sizei(14, 9))
         throw Exception("MM8 event item removal requires an owned native inventory topology");
     for (int y = 0; y < 9; ++y)
         for (int x = 0; x < 14; ++x) {

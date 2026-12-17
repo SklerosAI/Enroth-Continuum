@@ -25,11 +25,13 @@ static Item vacatedRecord(const Item &item) {
     return empty;
 }
 
-Inventory::Inventory(Sizei gridSize, int capacity) : _gridSize(gridSize), _capacity(capacity) {
+Inventory::Inventory(Sizei gridSize, int capacity, int allocationCapacity)
+    : _gridSize(gridSize), _capacity(capacity), _allocationCapacity(allocationCapacity < 0 ? capacity : allocationCapacity) {
     assert(gridSize.w > 0 && gridSize.h > 0);
     assert(gridSize.w * gridSize.h <= MAX_ITEMS);
     assert(capacity > 0);
     assert(capacity <= MAX_ITEMS);
+    assert(_allocationCapacity > 0 && _allocationCapacity <= _capacity);
 }
 
 Item Inventory::vacantItem(int index) const {
@@ -77,7 +79,7 @@ InventoryEntry Inventory::entry(int index) {
     return InventoryEntry(this, index);
 }
 
-bool Inventory::canAdd(Pointi position, Sizei size) const {
+bool Inventory::canPlace(Pointi position, Sizei size) const {
     assert(size.h > 0 && size.w > 0);
 
     // Compare extents before constructing a rectangle, so malformed positions/sizes cannot overflow x+w/y+h.
@@ -85,10 +87,11 @@ bool Inventory::canAdd(Pointi position, Sizei size) const {
         position.x > _gridSize.w - size.w || position.y > _gridSize.h - size.h)
         return false;
 
-    if (_size >= _capacity)
-        return false;
-
     return isGridFree(position, size);
+}
+
+bool Inventory::canAdd(Pointi position, Sizei size) const {
+    return findFreeIndex() >= 0 && canPlace(position, size);
 }
 
 bool Inventory::canAdd(Sizei size) const {
@@ -150,27 +153,27 @@ InventoryEntry Inventory::tryRestoreStashAt(int index, const Item &item) {
 InventoryEntry Inventory::tryRestoreAt(int index, ItemSlot slot, const Item &item) {
     if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL ||
         item.itemId < ITEM_FIRST_VALID || item.itemId > ITEM_LAST_VALID ||
-        slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || !canEquip(slot))
+        slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || _equipment[slot] != 0)
         return {};
     return equipAt(slot, item, index); // Legacy equipment restore is deliberately table-independent.
 }
 
 InventoryEntry Inventory::tryRestoreAt(int index, Pointi position, const Item &item, const InventoryItemGeometry &geometry) {
     if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL ||
-        !matchesGeometry(item, geometry) || !canAdd(position, geometry.size))
+        !matchesGeometry(item, geometry) || !canPlace(position, geometry.size))
         return {};
     return addAt(position, item, index, geometry.size);
 }
 
 InventoryEntry Inventory::tryRestoreAt(int index, ItemSlot slot, const Item &item, const InventoryItemGeometry &geometry) {
     if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL || !matchesGeometry(item, geometry) ||
-        slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || !canEquip(slot))
+        slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || _equipment[slot] != 0)
         return {};
     return equipAt(slot, item, index, geometry.size);
 }
 
 bool Inventory::canEquip(ItemSlot slot) const {
-    return _size < _capacity && _equipment[slot] == 0;
+    return findFreeIndex() >= 0 && _equipment[slot] == 0;
 }
 
 InventoryEntry Inventory::equip(ItemSlot slot, const Item &item) {
@@ -194,7 +197,7 @@ InventoryEntry Inventory::tryEquip(ItemSlot slot, const Item &item, const Invent
 }
 
 bool Inventory::canStash() const {
-    return _size < _capacity;
+    return findFreeIndex() >= 0;
 }
 
 InventoryEntry Inventory::stash(const Item &item) {
@@ -241,7 +244,7 @@ Item Inventory::take(InventoryEntry entry) {
 std::optional<Pointi> Inventory::findSpace(Sizei size) const {
     assert(size.w > 0 && size.h > 0);
 
-    if (_size >= _capacity)
+    if (findFreeIndex() < 0)
         return std::nullopt;
 
     if (_gridSize.w < size.w || _gridSize.h < size.h)

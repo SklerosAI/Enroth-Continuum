@@ -103,7 +103,7 @@ class MM8CharacterRecord {
 
     /**
      * Raw physical storage, including twelve extra records outside the ordinary allocator's 126 slots.
-     * Access does not validate item/link semantics or admit those extra records to runtime inventory.
+     * Access does not validate item/link semantics. The inventory projection owns validated extra links/reserves.
      */
     MM8ItemRecord rawItem(int nativeIndex) const;
     void replaceRawItem(int nativeIndex, const MM8ItemRecord &item);

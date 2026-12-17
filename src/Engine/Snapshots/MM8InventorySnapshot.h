@@ -26,18 +26,17 @@ class MM8InventoryContext {
 };
 
 /**
- * Stages the complete supported ordinary inventory graph before publishing to dst. Physical indexes0..125,
- * grid14x9 and sixteen equipment links must regenerate exactly from explicit MM8 footprints. Unsupported extra
- * references, nonempty orphans and conflicting equipped body metadata refuse rather than being repaired or discarded.
- * Grid items preserve their body bytes, including previous equipment slots retained by native unequip/insertion.
- * All138 raw records remain in original backing. This is not session save/load admission.
+ * Stages all138 native records over the126-cell backpack and sixteen equipment links. Extra positive records can
+ * retain a validated grid/equipment owner or an explicit unlinked reserve owner. Ordinary new-item allocation stays
+ * bounded to records0..125, independently of imported physical links. Ordinary orphan, duplicate, marker and invalid
+ * body/footprint references refuse atomically. Native unlinked extras never receive an invented visible position.
  */
 void applyMM8Inventory(const MM8CharacterRecord &src, const MM8InventoryContext &context, CharacterInventory *dst);
 
 /**
- * Captures a mutable graph of existing source-backed items over copied original backing. Item-owned raw bytes
- * follow moves/transfers. Vacated represented records use native reset; original null bytes and extra12 stay opaque.
- * No creation/transformation without matching original item backing. Any refusal leaves dst and sources unchanged.
+ * Captures every mutable native record over copied backing, including unlinked extras and their reset metadata.
+ * Raw bytes follow moves/transfers. Both ordinary and extra empty slots retain current source-backed null bytes.
+ * No creation/transformation without matching item backing. Any refusal leaves dst and sources unchanged.
  */
 void captureMM8Inventory(const CharacterInventory &src, const MM8CharacterRecord &original,
                          const MM8InventoryContext &context, MM8CharacterRecord *dst);

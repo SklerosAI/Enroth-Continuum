@@ -39,15 +39,15 @@ struct NativeGraph {
 };
 
 static NativeGraph graphOf(const CharacterInventory &inventory, const MM8InventoryContext &context) {
-    if (inventory.capacity() != 126 || inventory.gridSize() != Sizei(14, 9))
-        throw Exception("Native MM8 ordinary inventory requires126 records and a14x9 grid");
+    if (inventory.capacity() != 138 || inventory.allocationCapacity() != 126 || inventory.gridSize() != Sizei(14, 9))
+        throw Exception("Native MM8 inventory requires138 retained records,126 allocator slots and a14x9 grid");
     NativeGraph graph;
     int entries = 0;
     for (const auto entry : inventory.entries()) {
         ++entries;
         const int index = entry.index();
-        if (index < 0 || index >= 126)
-            throw Exception("Runtime MM8 item has no ordinary native physical record");
+        if (index < 0 || index >= 138)
+            throw Exception("Runtime MM8 item has no native physical record");
         const auto &definition = context.definition(entry->itemId);
         if (entry.zone() == INVENTORY_ZONE_GRID) {
             const Recti rectangle = entry.geometry();
@@ -67,6 +67,8 @@ static NativeGraph graphOf(const CharacterInventory &inventory, const MM8Invento
             if (slot < 0 || slot >= 16 || graph.equipment[slot])
                 throw Exception("Runtime MM8 equipment has an unsupported or duplicated slot");
             graph.equipment[slot] = index + 1;
+        } else if (entry.zone() == INVENTORY_ZONE_STASH && index >= 126) {
+            // Native extra records can be positive without a visible link. Keep their physical owner, not a guessed cell.
         } else {
             throw Exception("Runtime MM8 inventory contains an unsupported storage zone");
         }
@@ -87,12 +89,12 @@ static Item readItem(const MM8CharacterRecord &src, int index, int body, const M
 }
 
 static CharacterInventory decodeInventory(const MM8CharacterRecord &src, const MM8InventoryContext &context) {
-    CharacterInventory staged;
+    CharacterInventory staged = CharacterInventory::forMM8();
     std::array<bool, 138> claimed{};
     for (int cell = 0; cell < 126; ++cell) {
         const int32_t value = src.rawInventoryCell(cell);
-        if (value < -126 || value > 126)
-            throw Exception("Native MM8 grid value exceeds the supported ordinary graph");
+        if (value < -126 || value > 138)
+            throw Exception("Native MM8 grid value exceeds the native cell or record range");
         if (value <= 0)
             continue;
         const int index = value - 1;
@@ -107,7 +109,7 @@ static CharacterInventory decodeInventory(const MM8CharacterRecord &src, const M
     }
     for (int slot = 0; slot < 16; ++slot) {
         const int32_t value = src.rawEquipmentLink(slot);
-        if (value < 0 || value > 126)
+        if (value < 0 || value > 138)
             throw Exception("Native MM8 equipment references an unsupported physical record");
         if (!value)
             continue;
@@ -121,9 +123,14 @@ static CharacterInventory decodeInventory(const MM8CharacterRecord &src, const M
             throw Exception("Native MM8 item cannot occupy its saved equipment slot");
         claimed[index] = true;
     }
-    for (int index = 0; index < 138; ++index)
-        if (src.rawItem(index).rawDword(MM8ItemDword::NUMBER) && !claimed[index])
-            throw Exception("Native MM8 nonempty orphan or extra record has no supported runtime owner");
+    for (int index = 0; index < 138; ++index) {
+        if (!src.rawItem(index).rawDword(MM8ItemDword::NUMBER) || claimed[index])
+            continue;
+        if (index < 126)
+            throw Exception("Native MM8 nonempty ordinary orphan has no grid or equipment owner");
+        // Extra unlinked records are retained below by applyMM8Inventory after complete graph preflight.
+        (void) readItem(src, index, -1, context);
+    }
     const NativeGraph expected = graphOf(staged, context);
     for (int cell = 0; cell < 126; ++cell)
         if (expected.grid[cell] != src.rawInventoryCell(cell))
@@ -136,7 +143,10 @@ static CharacterInventory decodeInventory(const MM8CharacterRecord &src, const M
 
 void applyMM8Inventory(const MM8CharacterRecord &src, const MM8InventoryContext &context, CharacterInventory *dst) {
     CharacterInventory staged = decodeInventory(src, context);
-    for (int index = 0; index < 126; ++index) {
+    for (int index = 126; index < 138; ++index)
+        if (src.rawItem(index).rawDword(MM8ItemDword::NUMBER) && !staged.entry(index))
+            staged.stashAt(readItem(src, index, -1, context), index);
+    for (int index = 0; index < 138; ++index) {
         Item &empty = staged._records[index].item;
         if (empty.itemId == ITEM_NULL) {
             empty.mm8RawRecord = src.rawItem(index);
@@ -151,7 +161,7 @@ void captureMM8Inventory(const CharacterInventory &src, const MM8CharacterRecord
     (void) decodeInventory(original, context);
     const NativeGraph graph = graphOf(src, context);
     MM8CharacterRecord staged = original;
-    for (int index = 0; index < 126; ++index) {
+    for (int index = 0; index < 138; ++index) {
         const Item &empty = src._records[index].item;
         if (empty.itemId != ITEM_NULL)
             continue;

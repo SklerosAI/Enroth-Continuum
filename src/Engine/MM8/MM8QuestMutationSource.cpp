@@ -25,7 +25,7 @@ bool sameQuestItemSource(const Item &left, const Item &right) noexcept {
 }
 
 bool sameQuestInventorySource(const CharacterInventory &left, const CharacterInventory &right) noexcept {
-    if (left._gridSize != right._gridSize || left._size != right._size || left._capacity != right._capacity ||
+    if (left._gridSize != right._gridSize || left._size != right._size || left._capacity != right._capacity || left._allocationCapacity != right._allocationCapacity ||
         left._grid != right._grid)
         return false;
     for (ItemSlot slot : left._equipment.indices())

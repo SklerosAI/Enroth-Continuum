@@ -133,8 +133,6 @@ UNIT_TEST(MM8InventorySnapshot, MalformedGraphsAndUnsupportedRecordsRefuseWithou
         [](auto *r) { r->setRawEquipmentLink(15, 9); }, // Equipment duplicate.
         [](auto *r) { r->replaceRawItem(0, MM8ItemRecord()); }, // Referenced null.
         [](auto *r) { r->replaceRawItem(124, sourceItem(800)); }, // Nonempty ordinary orphan.
-        [](auto *r) { r->replaceRawItem(126, sourceItem(800)); },
-        [](auto *r) { r->replaceRawItem(137, sourceItem(800)); },
         [](auto *r) { r->replaceRawItem(125, sourceItem(799)); }, // Missing definition.
         [](auto *r) { r->replaceRawItem(23, sourceItem(801, 0)); },
         [](auto *r) { auto i = sourceItem(802); i.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 73); r->replaceRawItem(125, i); },
@@ -309,8 +307,123 @@ UNIT_TEST(MM8InventorySnapshot, GridOwnersRetainAllBodyByteEncodingsAndVacantSee
         EXPECT_EQ(bytesOf(*seed.mm8RawRecord), bytesOf(original.rawItem(1)));
         EXPECT_THROW((void) runtime.vacantItem(0), Exception);
         EXPECT_THROW((void) runtime.vacantItem(-1), Exception);
-        EXPECT_THROW((void) runtime.vacantItem(126), Exception);
+        EXPECT_THROW((void) runtime.vacantItem(138), Exception);
         captureMM8Inventory(runtime, original, definitions, &captured);
         EXPECT_EQ(bytesOf(captured), bytesOf(original));
+    }
+}
+
+
+UNIT_TEST(MM8InventorySnapshot, EveryExtraRecordRetainsGridEquipmentOrUnlinkedOwnership) {
+    const auto definitions = context();
+    for (int index = 126; index < 138; ++index) {
+        for (int location = 0; location < 18; ++location) {
+            SCOPED_TRACE(index);
+            SCOPED_TRACE(location);
+            auto original = emptyBacking();
+            if (location == 0) {
+                place(&original, index, Pointi(12, 7), Sizei(2, 2), sourceItem(802));
+            } else if (location <= 16) {
+                original.replaceRawItem(index, sourceItem(801, location));
+                original.setRawEquipmentLink(location - 1, index + 1);
+            } else {
+                original.replaceRawItem(index, sourceItem(800, 91)); // No invented grid/equipment ownership.
+            }
+            CharacterInventory runtime;
+            applyMM8Inventory(original, definitions, &runtime);
+            EXPECT_EQ(runtime.capacity(), 138);
+            EXPECT_EQ(runtime.allocationCapacity(), 126);
+            ASSERT_TRUE(runtime.entry(index));
+            EXPECT_EQ(runtime.entry(index).zone(), location == 0 ? INVENTORY_ZONE_GRID :
+                location <= 16 ? INVENTORY_ZONE_EQUIPMENT : INVENTORY_ZONE_STASH);
+            auto captured = emptyBacking(19);
+            captureMM8Inventory(runtime, original, definitions, &captured);
+            EXPECT_EQ(bytesOf(captured), bytesOf(original));
+        }
+    }
+}
+
+UNIT_TEST(MM8InventorySnapshot, RetainedReserveNeverWidensTheNativeOrdinaryAllocator) {
+    const auto definitions = context();
+    auto original = emptyBacking();
+    for (int index = 0; index < 110; ++index)
+        place(&original, index, Pointi(index % 14, index / 14), Sizei(1, 1), sourceItem(800));
+    for (int index = 110; index < 126; ++index) {
+        original.replaceRawItem(index, sourceItem(801, index - 109));
+        original.setRawEquipmentLink(index - 110, index + 1);
+    }
+    for (int index = 126; index < 138; ++index)
+        original.replaceRawItem(index, sourceItem(800));
+    // All ordinary records are occupied, but grid cells remain. A linked extra must restore without allocator use.
+    original.setRawInventoryCell(125, 138);
+    CharacterInventory runtime;
+    applyMM8Inventory(original, definitions, &runtime);
+    ASSERT_EQ(runtime.size(), 138);
+    EXPECT_FALSE(runtime.canAdd(Pointi(12, 8), Sizei(1, 1)));
+    EXPECT_FALSE(runtime.findSpace(Sizei(1, 1)));
+    EXPECT_FALSE(runtime.tryAdd(*runtime.entry(126), geometry(800, definitions)));
+    Item extra = runtime.take(runtime.entry(137));
+    EXPECT_FALSE(runtime.canAdd(Pointi(12, 8), Sizei(1, 1))); // Freeing an extra is not a new allocator slot.
+    EXPECT_FALSE(runtime.tryAdd(extra, geometry(800, definitions)));
+    Item ordinary = runtime.take(runtime.entry(0));
+    auto added = runtime.tryAdd(Pointi(0, 0), extra, geometry(800, definitions));
+    ASSERT_TRUE(added);
+    EXPECT_EQ(added.index(), 0);
+    auto captured = original;
+    captureMM8Inventory(runtime, original, definitions, &captured);
+    EXPECT_EQ(captured.rawItem(137).rawDword(MM8ItemDword::NUMBER), 0u);
+    EXPECT_EQ(captured.rawItem(0).rawDword(MM8ItemDword::NUMBER), 800u);
+    EXPECT_EQ(runtime.capacity(), 138);
+    EXPECT_EQ(CharacterInventory().capacity(), 126);
+    EXPECT_EQ(CharacterInventory::forMM6().allocationCapacity(), 138);
+    (void) ordinary;
+}
+
+UNIT_TEST(MM8InventorySnapshot, ExtraItemsFollowTransferMutationAndNativeResetWithoutAliasing) {
+    const auto definitions = context();
+    auto source = emptyBacking();
+    source.replaceRawItem(137, sourceItem(800));
+    auto target = emptyBacking(17);
+    CharacterInventory first, second;
+    applyMM8Inventory(source, definitions, &first);
+    applyMM8Inventory(target, definitions, &second);
+    first.entry(137)->maxCharges = 33;
+    Item item = first.take(first.entry(137));
+    ASSERT_TRUE(second.tryAdd(Pointi(1, 1), item, geometry(800, definitions)));
+    auto firstSaved = source;
+    auto secondSaved = target;
+    captureMM8Inventory(first, source, definitions, &firstSaved);
+    captureMM8Inventory(second, target, definitions, &secondSaved);
+    auto reset = source.rawItem(137);
+    reset.setRawByte(MM8ItemByte::MAX_CHARGES, 33);
+    reset.reset();
+    EXPECT_EQ(bytesOf(firstSaved.rawItem(137)), bytesOf(reset));
+    EXPECT_EQ(secondSaved.rawItem(0).rawByte(MM8ItemByte::OWNER), 201);
+    EXPECT_EQ(secondSaved.rawItem(0).rawByte(MM8ItemByte::PADDING), 91);
+    EXPECT_EQ(secondSaved.rawItem(0).rawByte(MM8ItemByte::MAX_CHARGES), 33);
+    second.clear();
+    captureMM8Inventory(second, target, definitions, &secondSaved);
+    EXPECT_EQ(bytesOf(secondSaved.rawItem(0)), bytesOf(reset));
+    EXPECT_EQ(bytesOf(secondSaved.rawItem(137)), bytesOf(target.rawItem(137)));
+}
+
+UNIT_TEST(MM8InventorySnapshot, ExtraRecordMarkersAndInvalidRolesRefuseBeforePublication) {
+    const auto definitions = context();
+    const auto original = emptyBacking();
+    CharacterInventory runtime;
+    applyMM8Inventory(original, definitions, &runtime);
+    for (int index = 126; index < 138; ++index) {
+        for (uint32_t number : {803u, 0xffffffffu, 0xfffffffeu, 799u}) {
+            SCOPED_TRACE(index);
+            SCOPED_TRACE(number);
+            auto malformed = original;
+            auto raw = sourceItem(800);
+            raw.setRawDword(MM8ItemDword::NUMBER, number);
+            malformed.replaceRawItem(index, raw);
+            EXPECT_THROW(applyMM8Inventory(malformed, definitions, &runtime), Exception);
+            auto unchanged = original;
+            captureMM8Inventory(runtime, original, definitions, &unchanged);
+            EXPECT_EQ(bytesOf(unchanged), bytesOf(original));
+        }
     }
 }

@@ -11,6 +11,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8DungeonJourneyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
+#include "Library/Serialization/Serialization.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 
@@ -471,9 +472,9 @@ GAME_TEST(MM8DungeonJourneyProfile, DISABLED_CaptureRetainedJourney) {
     loadClassProfile(game, "save000.mm8");
     const auto expectLaunchScales = [&] {
         if (const char *value = std::getenv("MM8_DUNGEON_EXPECT_WORLD_SCALE"))
-            EXPECT_EQ(engine->config->graphics.WorldTextureScale.value(), std::atoi(value));
+            EXPECT_EQ(engine->config->graphics.WorldTextureScale.value(), fromString<int>(value));
         if (const char *value = std::getenv("MM8_DUNGEON_EXPECT_SPRITE_SCALE"))
-            EXPECT_EQ(engine->config->graphics.SpriteScale.value(), std::atoi(value));
+            EXPECT_EQ(engine->config->graphics.SpriteScale.value(), fromString<int>(value));
     };
     expectLaunchScales();
     const auto capture = [&](std::string_view suffix) {

@@ -21,10 +21,17 @@ restoration, age and daily limit are checked according to their distinct behavio
 A real stale house button paid a completion reward before its objective. The current source refreshes the same
 live MM8 house owner after ordinary scripted topics; refusal, legitimate reward and direct-dispatch/scoped-promotion
 controls pass. The spell catalogue also reproduces and repairs Harm's original long directional sprite lookup.
-The repair resolves the original images while preserving their palette and mirroring. Full integration checks for
-these two runtime repairs remain pending. The installed app and ordinary owner profiles are unchanged.
+The repair resolves the original images while preserving their palette and mirroring. Frozen source `db40d4dbb`
+passes 2,100 unit tests, 831 MM8 regular tests without skips, 843 MM7 regular tests and 17 enabled MM8 complements.
+Three external-reference unit skips and 42 optional MM7 skips are declared with their enabling triggers. All 71 new
+fresh-process phases and seven existing letter/dungeon backstop phases pass on that same build. Changed-line static
+analysis, scoped style and hidden retained captures pass. Source, plans and verified end-state saves remain on the
+SSD, with roughly the latest 100 progress frames retained. The installed app and ordinary owner profiles are unchanged.
 
-The next early-game quest and progression checkpoint passes at `82a830fc0`. Starting from the accepted temple
+The next earned campaign boundary is the witness errand's actual objective and recruitment, then the native council
+return. Complete campaign, original-game imports and ordinary owner/installed acceptance remain separate.
+
+The preceding early-game letter and progression checkpoint passes at `82a830fc0`. Starting from the accepted temple
 party, four fresh processes cover Dadeross's letter offer, native delivery, two paid earned levels and retained
 reload. The offer cannot duplicate the letter, a missing letter refuses the reward, delivery consumes it once,
 and the completed reward topic is replaced. Training preserves XP while charging the displayed fee, advancing

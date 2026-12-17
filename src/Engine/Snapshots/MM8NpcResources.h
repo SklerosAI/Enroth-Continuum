@@ -22,8 +22,8 @@ MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGr
     std::span<const NPCTopic> topics, std::span<const std::string> news, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses);
 
 /**
- * Copies the matching MM8 authored table's 551 canonical rows and explicit ID domains. The provider must have
- * explicit native scalar payloads separately from ID meanings. Allowed IDs come
+ * Copies the matching MM8 authored table's 551 canonical rows and explicit ID domains. Native scalar payloads
+ * remain separate from ID meanings. Allowed IDs come
  * only from pOriginalNPCData, pOriginalGroups, NULL zero and additional caller-validated native definitions.
  * Current live NPC/group values never expand these domains. Duplicate allowed IDs are merged, not enum ranges.
  */

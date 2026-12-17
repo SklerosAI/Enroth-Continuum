@@ -105,7 +105,7 @@ TEST(MM8NpcState, ExactRawOwnersPreserveAllBitsAndCheckEveryBoundary) {
                                Blob::fromString(std::string(100, '\0')))), Exception);
 }
 
-TEST(MM8NpcState, CopiedCanonicalNamesIgnoreSavedPointersAndRetainExistingUnownedFields) {
+TEST(MM8NpcState, CopiedCanonicalNamesIgnoreSavedPointersAndReplaceEveryScalarFromItsNativeOwner) {
     auto source = fixture();
     MM8NpcState state;
     state.records = authored();
@@ -129,12 +129,12 @@ TEST(MM8NpcState, CopiedCanonicalNamesIgnoreSavedPointersAndRetainExistingUnowne
     for (size_t i = 1; i < state.records.size(); ++i) {
         SCOPED_TRACE(i);
         EXPECT_EQ(state.records[i].name, expectedNames[i].name);
-        EXPECT_EQ(state.records[i].fame, 31);
+        EXPECT_EQ(state.records[i].fame, std::bit_cast<int32_t>(source.dword(i, 12)));
         EXPECT_EQ(state.records[i].rep, std::bit_cast<int32_t>(source.dword(i, 16)));
-        EXPECT_EQ(state.records[i].field_24, -2);
+        EXPECT_EQ(state.records[i].field_24, std::bit_cast<int32_t>(source.dword(i, 36)));
         EXPECT_EQ(state.records[i].sex, SEX_MALE);
         EXPECT_EQ(state.records[i].hasUsedAbility, std::bit_cast<int32_t>(source.dword(i, 68)));
-        EXPECT_EQ(state.records[i].newsTopic, 7);
+        EXPECT_EQ(state.records[i].newsTopic, std::bit_cast<int32_t>(source.dword(i, 72)));
     }
     EXPECT_EQ(state.groups[0], 65535);
     EXPECT_EQ(state.groups[1], 32768);
@@ -144,7 +144,7 @@ TEST(MM8NpcState, CopiedCanonicalNamesIgnoreSavedPointersAndRetainExistingUnowne
     EXPECT_EQ(bytes(captured.groupBytes()), bytes(source.groupBytes()));
 }
 
-TEST(MM8NpcState, IsolatedMutableFieldsRetainPointersAndEveryUnownedWireWord) {
+TEST(MM8NpcState, IsolatedMutableFieldsRetainPointersAndEveryOtherWireWord) {
     auto original = fixture();
     MM8NpcState state;
     applyMM8NpcState(original, context(), &state);
@@ -242,12 +242,11 @@ TEST(MM8NpcState, LateApplyRefusalsLeaveExistingRuntimeAndRetainedOwnerUnchanged
     EXPECT_EQ(foreign.records.size(), 501);
 }
 
-TEST(MM8NpcState, EveryUnownedRuntimeEditAndLateOwnedFailureRefuseCaptureAtomically) {
+TEST(MM8NpcState, CanonicalNameAndLateDomainFailuresRefuseCaptureAtomically) {
     const auto original = fixture();
     MM8NpcState state;
     applyMM8NpcState(original, context(), &state);
     for (const auto &mutate : std::vector<std::function<void(NPCData *)>>{
-            [](auto *n) { ++n->fame; }, [](auto *n) { ++n->field_24; }, [](auto *n) { ++n->newsTopic; },
             [](auto *n) { n->sex = static_cast<Sex>(2); }, [](auto *n) { n->sex = static_cast<Sex>(255); },
             [](auto *n) { n->name = "Renamed"; }, [](auto *n) { n->dialogue_6_evt_id = 777; },
             [](auto *n) { n->portraitId = 0xffffffff; }, [](auto *n) { n->house = static_cast<HouseId>(-1); },
@@ -335,4 +334,29 @@ TEST(MM8NpcState, SignedReputationAndAll551DailyCountersPersistWithoutNormalizin
     MM8NpcState reloaded;
     applyMM8NpcState(output, context(), &reloaded);
     expectSame(reloaded, state);
+}
+
+TEST(MM8NpcState, NativePayloadWordsRoundTripEverySignedBoundaryWithoutAliasingGroupNewsOrPointers) {
+    const auto original = fixture();
+    for (int32_t value : {INT32_MIN, -1, 0, 1, INT32_MAX}) {
+        SCOPED_TRACE(value);
+        MM8NpcState state;
+        applyMM8NpcState(original, context(), &state);
+        for (size_t i = 1; i < state.records.size(); ++i) {
+            state.records[i].fame = value;
+            state.records[i].field_24 = value;
+            state.records[i].newsTopic = value;
+        }
+        auto captured = original;
+        captureMM8NpcState(state, &captured);
+        auto expected = original;
+        for (int i = 1; i < MM8NpcBacking::npcCount; ++i)
+            for (size_t offset : {12, 36, 72})
+                expected.setDword(i, offset, std::bit_cast<uint32_t>(value));
+        EXPECT_EQ(bytes(captured.npcBytes()), bytes(expected.npcBytes()));
+        EXPECT_EQ(bytes(captured.groupBytes()), bytes(original.groupBytes()));
+        MM8NpcState restored;
+        applyMM8NpcState(captured, context(), &restored);
+        expectSame(restored, state);
+    }
 }

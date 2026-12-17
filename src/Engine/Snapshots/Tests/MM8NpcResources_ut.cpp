@@ -223,9 +223,7 @@ UNIT_TEST(MM8NpcResources, SelectedDefinitionSnapshotDoesNotExpandAfterStaticOrL
             [](auto *npc) { npc->dialogue_6_evt_id = 169; }, // No one-based text/event alias.
             [](auto *npc) { npc->dialogue_6_evt_id = 173; }, // Still-default topic row.
             [](auto *npc) { npc->portraitId = 999999; },
-            [](auto *npc) { npc->fame = 1; },
-            [](auto *npc) { npc->field_24 = 1; },
-            [](auto *npc) { npc->newsTopic = 1; }}) {
+            [](auto *npc) { npc->house = static_cast<HouseId>(999999); }}) {
         state.records[550] = allowed;
         mutate(&state.records[550]);
         EXPECT_THROW(captureMM8NpcState(state, &captured), Exception);
@@ -296,12 +294,9 @@ UNIT_TEST(MM8NpcResources, UndefinedOrForeignSelectedDefinitionTablesRefuse) {
     EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, news, *houses), Exception);
 }
 
-UNIT_TEST(MM8NpcResources, LateNameUnownedAndSentinelChangesLeavePreviousOutputAndProviderUntouched) {
+UNIT_TEST(MM8NpcResources, LateNameDomainAndSentinelChangesLeavePreviousOutputAndProviderUntouched) {
     for (const auto &mutate : std::vector<std::function<void(NPCStats *)>>{
             [](auto *p) { p->pNPCData[550].name = "Unbound"; },
-            [](auto *p) { p->pNPCData[550].fame = 1; },
-            [](auto *p) { p->pNPCData[550].field_24 = -1; },
-            [](auto *p) { p->pNPCData[550].newsTopic = 9; },
             [](auto *p) { p->pNPCData[0].rep = 1; },
             [](auto *p) { p->pNPCData[0].sex = SEX_FEMALE; },
             [](auto *p) { p->pNPCData[550].sex = static_cast<Sex>(2); },
@@ -319,14 +314,23 @@ UNIT_TEST(MM8NpcResources, LateNameUnownedAndSentinelChangesLeavePreviousOutputA
     }
 }
 
-UNIT_TEST(MM8NpcResources, AuthorialUnknownChangesCannotBecomeAFrozenLossyBaseline) {
+UNIT_TEST(MM8NpcResources, NativePayloadWordsHaveAnOwnerIndependentOfAuthoredDefaultsAndFrozenIdDomains) {
     for (int NPCData::*field : {&NPCData::fame, &NPCData::field_24, &NPCData::newsTopic}) {
         auto source = provider();
-        source->pOriginalNPCData[550].*field = source->pNPCData[550].*field = 17;
+        source->pOriginalNPCData[550].*field = 17;
+        source->pNPCData[550].*field = INT32_MIN;
         const auto before = std::make_unique<NPCStats>(*source);
-        EXPECT_THROW(makeMM8NpcContext(GameTitle::MM8, *source), Exception);
-        EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+        const auto context = makeMM8NpcContext(GameTitle::MM8, *source);
+        auto captured = captureMM8NewSessionNpcs(context, *source);
+        MM8NpcState restored;
+        applyMM8NpcState(captured, context, &restored);
+        EXPECT_EQ(restored.records[550].*field, INT32_MIN);
         expectProviderUnchanged(*source, *before);
+        source->pOriginalNPCData[550].*field = -1;
+        source->pNPCData[550].*field = INT32_MAX;
+        captured = captureMM8NewSessionNpcs(context, *source);
+        applyMM8NpcState(captured, context, &restored);
+        EXPECT_EQ(restored.records[550].*field, INT32_MAX);
     }
 }
 

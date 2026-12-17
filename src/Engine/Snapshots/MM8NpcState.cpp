@@ -61,10 +61,6 @@ void MM8NpcBacking::setGroup(int id, uint16_t bits) {
     _groups[pos + 1] = static_cast<std::byte>(bits >> 8);
 }
 
-static std::array<int, 3> unowned(const NPCData &npc) {
-    return {npc.fame, npc.field_24, npc.newsTopic};
-}
-
 static std::array<uint32_t, 6> topics(const NPCData &npc) {
     return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
             npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
@@ -84,7 +80,7 @@ static bool neutralSentinel(const NPCData &npc, bool allowUsedSpell = false) {
     return npc.name.empty() && npc.portraitId == empty.portraitId && npc.flags == empty.flags &&
            npc.house == empty.house && npc.profession == empty.profession && npc.greetingIndex == 0 &&
            !npc.canJoin && npc.rep == 0 && npc.sex == SEX_MALE && (allowUsedSpell || npc.hasUsedAbility == 0) &&
-           topics(npc) == topics(empty) && unowned(npc) == unowned(empty);
+           topics(npc) == topics(empty) && npc.fame == 0 && npc.field_24 == 0 && npc.newsTopic == 0;
 }
 
 template<class T>
@@ -145,15 +141,17 @@ void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM
     staged._context = context;
     // The native daily clear traverses all551 counters, including the otherwise opaque sentinel row.
     staged.records[0].hasUsedAbility = std::bit_cast<int32_t>(src.dword(0, 68));
-    staged._unownedBaseline.clear();
-    staged._unownedBaseline.reserve(MM8NpcBacking::npcCount);
-    staged._unownedBaseline.push_back(unowned(staged.records[0]));
     for (int i = 1; i < MM8NpcBacking::npcCount; ++i) {
         NPCData &npc = staged.records[i];
         npc.name = context._authored[i].name;
         npc.portraitId = src.dword(i, 4);
         npc.flags = NpcFlags(src.dword(i, 8));
+        // Native save/load copies all551x76 bytes (MM8-Rel.exe45DFF2/45E78C). These three
+        // signed payload words have matching runtime storage; no MM6 news/fame semantics or ID domains apply.
+        npc.fame = std::bit_cast<int32_t>(src.dword(i, 12));
         npc.rep = std::bit_cast<int32_t>(src.dword(i, 16));
+        npc.field_24 = std::bit_cast<int32_t>(src.dword(i, 36));
+        npc.newsTopic = std::bit_cast<int32_t>(src.dword(i, 72));
         const uint32_t house = src.dword(i, 20), profession = src.dword(i, 24), greeting = src.dword(i, 28);
         if (house > INT32_MAX || profession > INT32_MAX || greeting > INT32_MAX || src.dword(i, 32) > 1 || src.dword(i, 64) > 1)
             throw Exception("MM8 NPC has unsupported signed field or noncanonical Joins/Sex value");
@@ -168,7 +166,6 @@ void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM
             values[topic] = src.dword(i, 40 + 4 * topic);
         setTopics(&npc, values);
         context.validate(npc);
-        staged._unownedBaseline.push_back(unowned(npc));
     }
     for (int i = 0; i < MM8NpcBacking::groupCount; ++i) {
         staged.groups[i] = src.group(i);
@@ -180,19 +177,22 @@ void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM
 
 void captureMM8NpcState(const MM8NpcState &src, MM8NpcBacking *dst) {
     if (!dst || !src._original || !src._context || src.records.size() != MM8NpcBacking::npcCount ||
-        src._unownedBaseline.size() != MM8NpcBacking::npcCount || !neutralSentinel(src.records[0], true))
+        !neutralSentinel(src.records[0], true))
         throw Exception("MM8 NPC capture needs an applied native owner and unchanged sentinel");
     MM8NpcBacking staged = *src._original;
     const MM8NpcContext &context = *src._context;
     staged.setDword(0, 68, static_cast<uint32_t>(src.records[0].hasUsedAbility));
     for (int i = 1; i < MM8NpcBacking::npcCount; ++i) {
         const NPCData &npc = src.records[i];
-        if (npc.name != context._authored[i].name || unowned(npc) != src._unownedBaseline[i])
-            throw Exception("MM8 NPC canonical name or unowned runtime field was changed");
+        if (npc.name != context._authored[i].name)
+            throw Exception("MM8 NPC canonical name was changed");
         context.validate(npc);
         staged.setDword(i, 4, npc.portraitId);
         staged.setDword(i, 8, std::to_underlying(npc.flags));
+        staged.setDword(i, 12, static_cast<uint32_t>(npc.fame));
         staged.setDword(i, 16, static_cast<uint32_t>(npc.rep));
+        staged.setDword(i, 36, static_cast<uint32_t>(npc.field_24));
+        staged.setDword(i, 72, static_cast<uint32_t>(npc.newsTopic));
         staged.setDword(i, 20, std::to_underlying(npc.house));
         staged.setDword(i, 24, std::to_underlying(npc.profession));
         staged.setDword(i, 28, npc.greetingIndex);

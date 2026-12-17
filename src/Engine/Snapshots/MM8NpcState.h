@@ -59,8 +59,8 @@ class MM8NpcContext {
 
 /**
  * Detached native NPC owner, heap-backed for small control-thread stacks. An empty default owner is not a native seed.
- * Apply retains original wire/context and freezes unowned runtime fields separately. Caller edits only the proven
- * scalar fields, complete flags and six topics. Custom instances and generated streetNPCs need separate owners.
+ * Apply retains original wire/context and projects every nonpointer scalar, complete flags and six topics.
+ * Custom instances and generated streetNPCs need separate owners.
  */
 struct MM8NpcState {
     std::vector<NPCData> records;
@@ -71,19 +71,18 @@ struct MM8NpcState {
     friend void captureMM8NpcState(const MM8NpcState &, MM8NpcBacking *);
     std::optional<MM8NpcBacking> _original;
     std::optional<MM8NpcContext> _context;
-    std::vector<std::array<int, 3>> _unownedBaseline;
 };
 
 /**
  * Stages all551 records and51groups. Row0 requires null saved pointer and neutral runtime sentinel except its owned
  * signed32 UsedSpell counter; all other row0 raw words stay opaque. Rows1..550 bind canonical names regardless of
- * saved pointer. Reputation and UsedSpell retain full signed32 values; Sex supports only canonical0/1. Unproven
- * Fame/TellsNews/NewsTopic retain existing runtime values (or authored defaults).
+ * saved pointer. Reputation, UsedSpell and the native Fame/TellsNews/NewsTopic payload words retain full signed32
+ * values. These payload words acquire no MM6 gameplay meaning or group-news ID validation. Sex supports0/1.
  */
 void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM8NpcState *dst);
 
 /**
- * Captures over retained original bytes after checking names, domains, shape and unchanged unowned runtime fields.
- * All pointerDWORDs and unowned wire words survive unchanged. No capture without prior apply; no partial publication.
+ * Captures over retained original bytes after checking names, domains and shape. PointerDWORDs and row0 words
+ * outside its daily counter survive unchanged. No capture without prior apply; no partial publication.
  */
 void captureMM8NpcState(const MM8NpcState &src, MM8NpcBacking *dst);

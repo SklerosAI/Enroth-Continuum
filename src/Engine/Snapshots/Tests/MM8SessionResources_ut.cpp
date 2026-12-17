@@ -83,8 +83,12 @@ UNIT_TEST(MM8SessionResources, FrozenNpcCaptureCannotWhitelistLiveOrLaterAuthore
     fixture->npcs.pNPCData[550].name = "canonical fixture";
     fixture->npcs.pNPCData[550].fame = 1;
     fixture->npcs.pOriginalNPCData[550].fame = 1;
-    EXPECT_THROW(captureMM8NewSessionNpcs(bundle.view().npcs, fixture->npcs), Exception);
+    const auto payload = captureMM8NewSessionNpcs(bundle.view().npcs, fixture->npcs);
+    EXPECT_EQ(payload.dword(550, 12), 1u);
     EXPECT_EQ(fixture->npcs.pNPCData[550].fame, 1);
+    fixture->npcs.pNPCData[550].portraitId = 999999;
+    fixture->npcs.pOriginalNPCData[550].portraitId = 999999;
+    EXPECT_THROW(captureMM8NewSessionNpcs(bundle.view().npcs, fixture->npcs), Exception);
 }
 
 UNIT_TEST(MM8SessionResources, CallerValidatedAdditionalDomainsAreCopiedBeforeAnySessionEdits) {

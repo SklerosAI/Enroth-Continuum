@@ -51,8 +51,6 @@ MM8NpcContext makeMM8NpcContext(GameTitle title, const NPCStats &provider, MM8Np
         provider.uNumNewNPCs != MM8NpcBacking::npcCount)
         throw Exception("MM8 NPC resources require the matching native 551-row authored provider");
     for (const NPCData &npc : provider.pOriginalNPCData) {
-        if (npc.fame != 0 || npc.field_24 != 0 || npc.newsTopic != 0)
-            throw Exception("Fresh MM8 NPC resources require native-zero unowned authored words");
         if (npc.portraitId > INT32_MAX)
             throw Exception("MM8 authored NPC portrait exceeds the supported native ID domain");
         domains.portraits.push_back(static_cast<int>(npc.portraitId));

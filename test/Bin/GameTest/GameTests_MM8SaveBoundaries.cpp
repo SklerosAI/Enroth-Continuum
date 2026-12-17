@@ -196,8 +196,16 @@ static void refusalMatrix(EngineController &game) {
                            const std::function<void()> &expectPending, const std::function<void()> &clear) {
         SCOPED_TRACE(label);
         game.runGameRoutine([&] {
-            prepare();
+            ASSERT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+            ASSERT_EQ(pPartyActionQueue->uNumActions, 0u);
+            ASSERT_EQ(currentRestType, REST_NONE);
+            ASSERT_EQ(remainingRestTime, 0_ticks);
+            ASSERT_TRUE(attackList.empty());
+            ASSERT_FALSE(gameTimer->isPaused());
+            ASSERT_EQ(current_screen_type, SCREEN_GAME);
             MM_AT_SCOPE_EXIT(clear());
+            ASSERT_NO_FATAL_FAILURE(prepare());
             const auto before = files();
             const auto live = owners();
             const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
@@ -252,8 +260,11 @@ static void refusalMatrix(EngineController &game) {
     guard("enchantment-owner", [] { enchantingActiveCharacter = 0; }, [] { EXPECT_EQ(enchantingActiveCharacter, 0); }, [] { enchantingActiveCharacter = -1; });
     guard("delayed-enchantment-message", [] { AfterEnchClickEventId = UIMSG_Attack; }, [] { EXPECT_EQ(AfterEnchClickEventId, UIMSG_Attack); },
         [] { AfterEnchClickEventId = UIMSG_0; });
-    guard("pending-cast", [] { ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_FIRE_TORCH_LIGHT, 0, CombinedSkillValue(1, MASTERY_NOVICE), {})); },
-        [] { EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave()); }, [] { CastSpellInfoHelpers::cancelSpellCastInProgress(); });
+    guard("pending-cast", [] { ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_FIRE_FIRE_BOLT, 0, CombinedSkillValue(1, MASTERY_NOVICE), {})); },
+        [] { EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave()); }, [] {
+            CastSpellInfoHelpers::cancelSpellCastInProgress();
+            EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+        });
     CastSpellInfo targeted;
     guard("targeted-window", [&] { pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_Actor>(Pointi(), Sizei(640, 480), &targeted); },
         [] { EXPECT_NE(pGUIWindow_CastTargetedSpell, nullptr); }, [] {

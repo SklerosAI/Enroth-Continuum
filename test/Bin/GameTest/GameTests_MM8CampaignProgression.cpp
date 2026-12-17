@@ -1,0 +1,307 @@
+#include <algorithm>
+#include <array>
+#include <string>
+#include <vector>
+#include "Testing/Game/GameTest.h"
+#include "MM8CampaignActionLedger.h"
+#include "MM8BankTempleTestHelpers.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/Objects/Actor.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UICharacter.h"
+
+namespace campaign_progression {
+// Each row is ONE composed checkpoint action: rank purchase crosses eligibility,
+// native paid teacher transaction reaches a previously untested skill/mastery pair.
+// Setup, refusal, assertions, ticks and owner comparisons earn no separate credit.
+struct Step { const char *id; int nativeSkill; int target; };
+constexpr std::array steps = {
+    Step{"PG001",0,2}, Step{"PG002",0,3}, Step{"PG003",0,4},
+    Step{"PG004",1,2}, Step{"PG005",1,3}, Step{"PG006",1,4},
+    Step{"PG007",2,2}, Step{"PG008",2,3}, Step{"PG009",2,4},
+    Step{"PG010",3,2}, Step{"PG011",3,3}, Step{"PG012",3,4},
+    Step{"PG013",4,2}, Step{"PG014",4,3}, // Spear GM already covered.
+    Step{"PG015",5,2}, Step{"PG016",5,3}, Step{"PG017",5,4},
+    Step{"PG018",6,2}, Step{"PG019",6,3}, Step{"PG020",6,4},
+    Step{"PG021",8,2}, Step{"PG022",8,3}, Step{"PG023",8,4},
+    Step{"PG024",9,2}, Step{"PG025",9,3}, Step{"PG026",9,4},
+    Step{"PG027",10,2}, Step{"PG028",10,3}, Step{"PG029",10,4},
+    Step{"PG030",11,3}, Step{"PG031",11,4}, // Plate Expert already covered.
+    Step{"PG032",13,2}, Step{"PG033",13,3}, Step{"PG034",13,4},
+    Step{"PG035",14,2}, Step{"PG036",14,3}, Step{"PG037",14,4},
+    Step{"PG038",15,2}, Step{"PG039",15,3}, Step{"PG040",15,4},
+    Step{"PG041",16,2}, Step{"PG042",16,3}, Step{"PG043",16,4},
+    Step{"PG044",17,2}, Step{"PG045",17,3}, Step{"PG046",17,4},
+    Step{"PG047",18,2}, Step{"PG048",18,3}, Step{"PG049",18,4},
+    Step{"PG050",19,2}, Step{"PG051",19,3}, Step{"PG052",19,4},
+    Step{"PG053",20,2}, Step{"PG054",20,3}, Step{"PG055",20,4},
+    Step{"PG056",24,2}, Step{"PG057",24,3}, Step{"PG058",24,4},
+    Step{"PG059",26,2}, Step{"PG060",26,3}
+};
+constexpr std::array<size_t, 5> order = {7, 0, 49, 12, 28};
+constexpr size_t inactive = 11;
+struct Owner {
+    size_t roster;
+    Class clazz;
+    uint64_t xp;
+    int level;
+    int points;
+    CombinedSkillValue skill;
+    bool operator==(const Owner &) const = default;
+};
+static std::vector<Owner> owners(const Party &party, Skill skill) {
+    std::vector<Owner> result;
+    // Observe all fifty native bodies, including every inactive retained owner.
+    for (size_t roster = 0; roster < party.pCharacters.rosterSize(); ++roster) {
+        const auto &body = party.pCharacters.rosterAt(roster);
+        result.push_back({roster, body.classType, body.experience, body.uLevel,
+            body.uSkillPoints, body.getSkillValue(skill)});
+    }
+    return result;
+}
+static std::array<unsigned int, 6> topics(const NPCData &npc) {
+    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+            npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+}
+struct Teacher { size_t npc; std::string map; HouseId house; size_t slot; };
+static Teacher teacher(int topic) {
+    // Read original placements and scripts; do not replace a resident/event/map.
+    for (size_t index = 1; index < pNPCStats->pNPCData.size(); ++index) {
+        const auto &npc = pNPCStats->pNPCData[index];
+        const auto fields = topics(npc);
+        const auto field = std::ranges::find(fields, static_cast<unsigned>(topic));
+        if (field == fields.end()) continue;
+        for (MapId map : pMapTable->pInfos.indices()) {
+            const std::string &file = pMapTable->pInfos[map].fileName;
+            if (!file.ends_with(".odm")) continue;
+            auto events = EvtProgram::load(engine->resources()->eventsData(
+                file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
+            for (auto trigger : events.enumerateTriggers(EVENT_SpeakInHouse))
+                if (events.isInteractive(trigger.eventId) &&
+                    events.instruction(trigger.eventId, trigger.eventStep).data.house_id == npc.house)
+                    return {index, file, npc.house, static_cast<size_t>(field - fields.begin())};
+        }
+    }
+    throw Exception("Candidate topic {} has no original outdoor teacher; reject candidate credit", topic);
+}
+static void ask(EngineController &game, const Teacher &at) {
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, at.map, at.house));
+    const auto &npc = pNPCStats->pNPCData[at.npc];
+    const auto found = std::ranges::find(houseNpcs, &npc, &HouseNpcDesc::npc);
+    ASSERT_NE(found, houseNpcs.end());
+    if (currentHouseNpc != found - houseNpcs.begin()) {
+        game.pressGuiButton(fmt::format("House_Npc{}", found - houseNpcs.begin()));
+        game.tick();
+    }
+    pack_test::pressHouseDialogue(game, static_cast<DialogueId>(
+        std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + at.slot));
+}
+static void crossAndTeach(EngineController &game, const Step &step, size_t slot) {
+    SCOPED_TRACE(step.id);
+    const auto skill = *mm8::engineSkill(step.nativeSkill);
+    const auto mastery = static_cast<Mastery>(step.target);
+    const auto priorMastery = static_cast<Mastery>(step.target - 1);
+    const auto &rules = mm8::masteryTrainingRules();
+    // Independent native topic layout and expected threshold; decoder agreement is preflight, not oracle credit.
+    const int topic = 300 + 3 * step.nativeSkill + step.target - 2;
+    const auto decoded = mm8::decodeMasteryTrainingTopic(rules, topic);
+    ASSERT_TRUE(decoded);
+    ASSERT_EQ(decoded->skill, skill);
+    ASSERT_EQ(decoded->mastery, mastery);
+    const int threshold = step.target == 2 ? 4 : step.target == 3 ? 7 : 10;
+    ASSERT_EQ(rules.minimumRanks[step.target - 2], threshold);
+    int legalClass = -1;
+    for (int native = 0; native < mm8::kClassCount; ++native)
+        if (rules.caps[native][step.nativeSkill] >= step.target) { legalClass = native; break; }
+    ASSERT_GE(legalClass, 0) << "No legal native class: reject candidate credit";
+    const Teacher at = teacher(topic);
+    // All assignments below are explicit prerequisite/occupancy fixtures, never natural progression claims.
+    pack_test::setOrder(order, slot);
+    for (auto &body : pParty->pCharacters) body.conditions.resetAll();
+    auto &hero = pParty->pCharacters[slot];
+    hero.classType = *mm8::engineClass(legalClass);
+    hero.mm8ClassForm.reset();
+    hero.pActiveSkills.fill(CombinedSkillValue::none());
+    hero.setSkillValue(skill, CombinedSkillValue(threshold - 1, priorMastery));
+    hero.uSkillPoints = threshold;
+    hero._stats[ATTRIBUTE_INTELLIGENCE] = 60;
+    hero._stats[ATTRIBUTE_PERSONALITY] = 60;
+    hero._stats[ATTRIBUTE_ENDURANCE] = 60;
+    pParty->SetGold(100000);
+    const auto initial = owners(*pParty, skill);
+    const auto gold = pParty->GetGold();
+    ASSERT_NO_FATAL_FAILURE(ask(game, at));
+    pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+    EXPECT_EQ(owners(*pParty, skill), initial); // Below-threshold teacher refusal, no separate action credit.
+    EXPECT_EQ(pParty->GetGold(), gold);
+    game.goToGame();
+    game.goToInventory(slot);
+    game.tick();
+    game.pressGuiButton("CharacterWindow_Skills");
+    game.tick();
+    game.pressGuiButton(fmt::format("CharacterSkill_{}", step.nativeSkill));
+    game.tick();
+    auto ranked = initial;
+    ranked[order[slot]].points = 0;
+    ranked[order[slot]].skill = CombinedSkillValue(threshold, priorMastery);
+    EXPECT_EQ(owners(*pParty, skill), ranked);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(ask(game, at));
+    const auto when = pParty->GetPlayingTime();
+    pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+    auto taught = ranked;
+    taught[order[slot]].skill = CombinedSkillValue(threshold, mastery);
+    EXPECT_EQ(owners(*pParty, skill), taught);
+    // Fees reuse previously accepted native rule-table evidence. Actual UI payment is the new integration boundary.
+    EXPECT_EQ(pParty->GetGold(), gold - rules.fees[step.nativeSkill][step.target - 2]);
+    EXPECT_EQ(pParty->GetPlayingTime(), when);
+    game.goToGame();
+}
+} // namespace campaign_progression
+
+GAME_TEST(MM8CampaignProgression, RankSpendingCrossesAuthoredTeachersWithoutChangingOtherRosterOwners) {
+    using namespace campaign_progression;
+    for (size_t index = 0; index < steps.size(); ++index) {
+        SCOPED_TRACE(steps[index].id);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+        engine->config->debug.NoDamage.setValue(true); // Explicit warp-only environmental protection.
+        ASSERT_NO_FATAL_FAILURE(crossAndTeach(game, steps[index], index % order.size()));
+        if (!::testing::Test::HasFailure())
+            campaign250::record(81 + index, steps[index].id);
+    }
+}
+
+// The book rows below prove paid acquisition AND consumption into one named learned bit.
+// They do not claim combat/cast effects or naturally generated stock. Each is one action.
+#include "Engine/AssetsManager.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/PriceCalculator.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/ItemGrid.h"
+#include "MM8MagicGuildTestHelpers.h"
+namespace campaign_progression {
+struct BookStep { int ledger; int nativeSpell; };
+constexpr std::array bookSteps = {
+    BookStep{141,5}, BookStep{142,8}, BookStep{143,10}, BookStep{144,11},
+    BookStep{145,16}, BookStep{146,19}, BookStep{147,21}, BookStep{148,22},
+    BookStep{149,27}, BookStep{150,30}, BookStep{151,32}, BookStep{152,33},
+    BookStep{153,38}, BookStep{154,41}, BookStep{155,43}, BookStep{156,44},
+    BookStep{157,49}, BookStep{158,52}, BookStep{159,54},
+    BookStep{160,60}, BookStep{161,63}, BookStep{162,65},
+    BookStep{163,71}, BookStep{164,74}, BookStep{165,76}, BookStep{166,77},
+    BookStep{167,82}, BookStep{168,85}, BookStep{169,87},
+    BookStep{170,93}, BookStep{171,96}, BookStep{172,98}
+};
+static std::vector<bool> learned(const Party &party) {
+    std::vector<bool> result;
+    for (size_t roster = 0; roster < party.pCharacters.rosterSize(); ++roster)
+        for (int native = 1; native <= 132; ++native)
+            if (const auto spell = mm8::engineSpell(native))
+                result.push_back(party.pCharacters.rosterAt(roster).knowsSpell(*spell));
+    return result;
+}
+using InventoryReceipt = std::vector<std::pair<int, MM8ItemRecord>>;
+static InventoryReceipt inventory(const Character &body) {
+    InventoryReceipt result;
+    for (auto entry : body.inventory.entries())
+        result.emplace_back(entry.index(), captureMM8WorldItem(*entry, mm8::liveInventoryContext()));
+    return result;
+}
+static void buyAndRead(EngineController &game, const BookStep &step, size_t slot) {
+    SCOPED_TRACE(step.ledger);
+    const int school = (step.nativeSpell - 1) / 11;
+    const Skill skill = *mm8::engineSkill(12 + school);
+    const SpellId spell = *mm8::engineSpell(step.nativeSpell);
+    const ItemId bookId = static_cast<ItemId>(399 + step.nativeSpell);
+    const int place = (step.nativeSpell - 1) % 11 + 1;
+    const Mastery mastery = place == 11 ? MASTERY_GRANDMASTER : place >= 8 ? MASTERY_MASTER : MASTERY_EXPERT;
+    const HouseId house = static_cast<HouseId>(school < 4 ? 147 : school < 7 ? 148 : school == 7 ? 142 : 143);
+    const std::string_view map = school < 4 ? "out03.odm" : school < 7 ? "out02.odm" : school == 7 ? "out07.odm" : "out06.odm";
+    const auto shelfOption = static_cast<DialogueId>(std::to_underlying(DIALOGUE_GUILD_BUY_FIRE_BOOKS) + school);
+    pack_test::setOrder(order, slot);
+    for (auto &body : pParty->pCharacters) body.conditions.resetAll();
+    auto &hero = pParty->pCharacters[slot];
+    int legalClass = -1;
+    for (int native = 0; native < mm8::kClassCount; ++native)
+        if (mm8::masteryTrainingRules().caps[native][12 + school] >= std::to_underlying(mastery)) {
+            legalClass = native; break;
+        }
+    ASSERT_GE(legalClass, 0);
+    hero.classType = *mm8::engineClass(legalClass);
+    hero.mm8ClassForm.reset();
+    hero.setSkillValue(skill, CombinedSkillValue(10, mastery)); // Explicit reading prerequisite.
+    hero.setSpellKnown(spell, false);
+    hero.inventory.clear(); // Explicit capacity fixture, no inventory-acquisition credit.
+    std::vector<InventoryReceipt> inventories;
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
+        inventories.push_back(inventory(pParty->pCharacters.rosterAt(roster)));
+    const auto initialLearned = learned(*pParty);
+    const auto initialOwners = owners(*pParty, skill);
+    enterGuild(game, map, house);
+    pressGuildOption(game, shelfOption);
+    auto &stock = pParty->mm8SpellBooksInGuilds.at(std::to_underlying(house) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD)).at(school);
+    stock[0].Reset();
+    mm8::setItemIdIntoNull(&stock[0], bookId, std::to_underlying(ITEM_IDENTIFIED)); // Declared vendor offer only.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    pressGuildOption(game, shelfOption);
+    const Item book = stock[0];
+    const auto deadline = pParty->mm8GuildNextRefreshTime[house];
+    const int fee = PriceCalculator::itemBuyingPriceForPlayer(&hero, book.GetValue(), houseTable[house].fPriceMultiplier);
+    ASSERT_GT(fee, 0);
+    pParty->SetGold(fee);
+    clickFirstBook(game, book);
+    ASSERT_EQ(pParty->GetGold(), 0);
+    ASSERT_EQ(stock[0].itemId, ITEM_NULL);
+    ASSERT_EQ(learned(*pParty), initialLearned); // Buying is not learning.
+    auto entries = hero.inventory.entries(bookId);
+    ASSERT_EQ(std::ranges::distance(entries), 1);
+    const auto bought = *entries.begin();
+    ASSERT_EQ(captureMM8WorldItem(*bought, mm8::liveInventoryContext()),
+              captureMM8WorldItem(book, mm8::liveInventoryContext()));
+    const Pointi cell = bought.geometry().topLeft();
+    game.goToGame();
+    game.goToInventory(slot);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + Pointi(cell.x * 32 + 16, cell.y * 32 + 16));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, bookId);
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(slot) + Pointi(31, 40));
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_TRUE(hero.knowsSpell(spell));
+    EXPECT_EQ(hero.inventory.size(), 0u);
+    // The only allowed learned bit is the selected retained body's purchased spell.
+    auto expectedLearned = initialLearned;
+    size_t offset = 0;
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
+        for (int native = 1; native <= 132; ++native)
+            if (mm8::engineSpell(native)) {
+                if (roster == order[slot] && native == step.nativeSpell) expectedLearned[offset] = true;
+                ++offset;
+            }
+    EXPECT_EQ(learned(*pParty), expectedLearned);
+    EXPECT_EQ(owners(*pParty, skill), initialOwners);
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
+        EXPECT_EQ(inventory(pParty->pCharacters.rosterAt(roster)), inventories[roster]);
+    EXPECT_EQ(pParty->mm8GuildNextRefreshTime[house], deadline);
+    game.goToGame();
+}
+} // namespace campaign_progression
+GAME_TEST(MM8CampaignProgression, PaidHigherSpellbooksTeachOnlyTheirSelectedRetainedNativeOwner) {
+    using namespace campaign_progression;
+    for (size_t index = 0; index < bookSteps.size(); ++index) {
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+        engine->config->debug.NoDamage.setValue(true);
+        ASSERT_NO_FATAL_FAILURE(buyAndRead(game, bookSteps[index], index % order.size()));
+        if (!::testing::Test::HasFailure()) campaign250::record(bookSteps[index].ledger, "Paid native book acquired and read");
+    }
+}

@@ -63,6 +63,10 @@ static bool neutralNpc(const NPCData &npc) {
 }
 
 static void requireNpcCapability(const MM8FreshSessionSource &source) {
+    // MM8's map preparation admits only its551 authored NPC links and never generates street NPCs. Its
+    // recruit path owns retained characters, not the sibling-title two-hireling/profession bank. Native spell96
+    // translates to Dark Grasp, so the legacy Sacrifice animation/status owner is also outside this title.
+    // Preserve the explicit neutral-state fence; none of these foreign owners may be silently dropped.
     if (source.npcs.uNewlNPCBufPos != 0 || !std::ranges::all_of(source.npcs.pAdditionalNPC, neutralNpc) ||
         !std::ranges::all_of(source.party.pHirelings, neutralNpc) || source.party.hirelingScrollPosition != 0 ||
         !source.party.pHireling1Name.empty() || !source.party.pHireling2Name.empty())

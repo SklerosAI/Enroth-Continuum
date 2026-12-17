@@ -298,6 +298,8 @@ void validateMM8ExtendedRosterBindings(const MM8ExtendedRoster &state, std::span
 }
 
 static void requireCoveredState(const Character &character) {
+    // Match the native-core legacy-state fence. Additional bodies have their own stable instance/paid receipt,
+    // never a native400+roster recruitment bit, and use the same MM8 class/item/vital and live Fire Spike rules.
     if (character._some_attack_bonus || character._melee_dmg_bonus || character._ranged_atk_bonus || character._ranged_dmg_bonus ||
         character.uFullHealthBonus || character._health_related || character.uFullManaBonus || character._mana_related ||
         character.sResPhysicalBase || character.sResPhysicalBonus || character.uNumFireSpikeCasts || character.mm8RosterReceiptBit)

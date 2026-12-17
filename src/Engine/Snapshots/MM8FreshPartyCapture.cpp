@@ -22,6 +22,10 @@
 void requireMM8SupportedPartyState(const Party &party) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() < MM8PartyRecord::rosterSize)
         throw Exception("MM8 state coverage requires all original native records");
+    // The supported MM8 producers never set the legacy attack/vital bonus bytes or physical-resistance
+    // pair: native MM8 vitals use class/skill/item rules, and Fire Spike counts live retained-source sprites.
+    // MM6/MM7 snapshot import can set these members, so foreign state must refuse instead of disappearing.
+    // Registered class/appearance owners are validated and removed from the detached native shadow separately.
     for (const Character &character : party.pCharacters.roster()) {
         if (character.mm8ClassForm || character.mm8Appearance || character.mm8PreviousAppearance ||
             character._some_attack_bonus || character._melee_dmg_bonus || character._ranged_atk_bonus || character._ranged_dmg_bonus ||
@@ -30,6 +34,8 @@ void requireMM8SupportedPartyState(const Party &party) {
             character.uNumFireSpikeCasts)
             throw Exception("MM8 first-session capture needs a native or versioned owner for nonneutral omitted character state");
     }
+    // These are sibling-title containers. MM8 owns five mm8BountyBoards,43 mm8GeneratedArtifacts and its
+    // versioned mm8ArtifactCollection; accepting the legacy containers would silently discard contamination.
     for (HouseId house : party.monster_id_for_hunting.indices())
         if (party.monster_id_for_hunting[house] != MONSTER_INVALID || party.monster_for_hunting_killed[house] ||
             party.PartyTimes.bountyHuntNextGenTime[house].ticks() != 0)

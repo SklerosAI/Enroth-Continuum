@@ -657,8 +657,10 @@ GAME_TEST(MM8AppearanceEquipment, AFullInventoryCanReplaceItsExactArmorOwnerWith
     const Item replacement = registeredHeldEquipment(hero, armor->itemId, 0x5a);
     const auto previous = *armor->mm8RawRecord;
     const Item filler = registeredHeldEquipment(hero, paperdollItemType(ITEM_TYPE_RING));
-    while (hero.inventory.size() < hero.inventory.capacity())
+    while (hero.inventory.size() < hero.inventory.allocationCapacity())
         ASSERT_TRUE(hero.inventory.tryAdd(filler));
+    ASSERT_EQ(hero.inventory.size(), hero.inventory.allocationCapacity());
+    EXPECT_FALSE(hero.inventory.canStash());
     const int count = hero.inventory.size();
     pParty->setHoldingItem(replacement);
     game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});

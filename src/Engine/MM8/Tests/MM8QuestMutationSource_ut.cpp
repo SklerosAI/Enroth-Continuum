@@ -61,10 +61,11 @@ UNIT_TEST(MM8QuestMutationSource, FullCopiesAndOwnerPresenceAreDistinctFromAdmis
     zeroOwner.mm6RawRecord.emplace();
     EXPECT_FALSE(mm8::sameQuestItemSource(noOwner, zeroOwner));
 
-    const CharacterInventory unowned;
+    const CharacterInventory unowned = CharacterInventory::forMM8();
     const CharacterInventory native = nativeEmptyInventory();
     EXPECT_EQ(unowned.size(), native.size());
     EXPECT_EQ(unowned.capacity(), native.capacity());
+    EXPECT_EQ(unowned.allocationCapacity(), native.allocationCapacity());
     EXPECT_FALSE(mm8::sameQuestInventorySource(unowned, native));
     EXPECT_TRUE(mm8::sameQuestInventorySource(native, CharacterInventory(native)));
     EXPECT_FALSE(mm8::sameQuestInventorySource(native, CharacterInventory::forMM6()));

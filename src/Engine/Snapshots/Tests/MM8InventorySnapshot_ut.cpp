@@ -192,7 +192,9 @@ UNIT_TEST(MM8InventorySnapshot, SourceBackingFollowsTransferAndCurrentMaximumSur
     auto explicitlyClearedNull = target.rawItem(1);
     explicitlyClearedNull.reset();
     EXPECT_EQ(bytesOf(secondCaptured.rawItem(1)), bytesOf(explicitlyClearedNull));
-    EXPECT_EQ(bytesOf(secondCaptured.rawItem(137)), bytesOf(target.rawItem(137))); // Only ordinary126 are cleared.
+    auto extraClearedNull = target.rawItem(137);
+    extraClearedNull.reset();
+    EXPECT_EQ(bytesOf(secondCaptured.rawItem(137)), bytesOf(extraClearedNull)); // All138 retained owners now reset.
     EXPECT_EQ(bytesOf(source), bytesOf(fixture()));
 }
 
@@ -404,7 +406,9 @@ UNIT_TEST(MM8InventorySnapshot, ExtraItemsFollowTransferMutationAndNativeResetWi
     second.clear();
     captureMM8Inventory(second, target, definitions, &secondSaved);
     EXPECT_EQ(bytesOf(secondSaved.rawItem(0)), bytesOf(reset));
-    EXPECT_EQ(bytesOf(secondSaved.rawItem(137)), bytesOf(target.rawItem(137)));
+    auto extraCleared = target.rawItem(137);
+    extraCleared.reset();
+    EXPECT_EQ(bytesOf(secondSaved.rawItem(137)), bytesOf(extraCleared));
 }
 
 UNIT_TEST(MM8InventorySnapshot, ExtraRecordMarkersAndInvalidRolesRefuseBeforePublication) {

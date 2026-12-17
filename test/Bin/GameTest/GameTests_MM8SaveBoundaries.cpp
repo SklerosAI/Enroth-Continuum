@@ -48,6 +48,7 @@
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIMainMenu.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "Io/Mouse.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
@@ -389,6 +390,7 @@ static void malformedQuickLoadRefusal(EngineController &game) {
         // The queued walk is a declared pending operation; actual F9 refusal must neither execute nor discard it.
         gameTimer->setPaused(true);
         pPartyActionQueue->Add(PARTY_WalkForward);
+        engine->_statusBar->clearAll();
     });
     const RefusalObservation before;
     game.pressAndReleaseKey(PlatformKey::KEY_F9);
@@ -397,6 +399,7 @@ static void malformedQuickLoadRefusal(EngineController &game) {
         ASSERT_NO_FATAL_FAILURE(before.expectUnchanged());
         EXPECT_EQ(current_screen_type, SCREEN_GAME);
         EXPECT_EQ(uGameState, GAME_STATE_PLAYING);
+        EXPECT_EQ(engine->_statusBar->get(), "MM8 save could not be loaded."); // Proves F9 reached real file admission.
         EXPECT_TRUE(gameTimer->isPaused());
         ASSERT_EQ(pPartyActionQueue->uNumActions, 1u);
         EXPECT_EQ(pPartyActionQueue->pActions[0], PARTY_WalkForward);

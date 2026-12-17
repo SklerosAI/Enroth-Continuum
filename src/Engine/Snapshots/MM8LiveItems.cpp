@@ -105,7 +105,8 @@ void mm8::initializeSpecialItem(Item *item) {
 
 InventoryEntry mm8::addItemById(CharacterInventory *inventory, ItemId id, uint32_t flagsToSet) {
     liveItemDefinition(id);
-    if (inventory->capacity() != 126 || inventory->gridSize() != Sizei(14, 9))
+    if ((inventory->capacity() != 126 && inventory->capacity() != 138) ||
+        inventory->allocationCapacity() != 126 || inventory->gridSize() != Sizei(14, 9))
         throw Exception("Native MM8 by-ID insertion needs the ordinary126-owner character inventory");
     const Sizei footprint = pItemTable->itemSizes[id];
     if (footprint.isEmpty())
@@ -113,7 +114,7 @@ InventoryEntry mm8::addItemById(CharacterInventory *inventory, ItemId id, uint32
     const auto position = inventory->findSpace(footprint);
     if (!position)
         return {};
-    for (int index = 0; index < inventory->capacity(); ++index) {
+    for (int index = 0; index < inventory->allocationCapacity(); ++index) {
         if (inventory->entry(index))
             continue;
         Item item = inventory->vacantItem(index);

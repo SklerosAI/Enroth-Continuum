@@ -1,0 +1,388 @@
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Arcomage/Arcomage.h"
+#include "Engine/AttackList.h"
+#include "Engine/mm7_data.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Timer.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIProgressBar.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/MM8SaveLoadMenu.h"
+#include "GUI/UI/UIRest.h"
+#include "GUI/UI/UISpell.h"
+#include "GUI/UI/UIMainMenu.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/Exception.h"
+
+// Exact disabled filters run only against the harness's marked disposable native profile. File copies below
+// are explicit collision fixtures derived from an actual UI save, never fabricated gameplay packets.
+namespace save_boundary_test {
+
+static std::map<std::string, std::string> files() {
+    const auto profile = mm8::startupSessionProfile();
+    if (!profile)
+        throw Exception("MM8 save boundary control requires its admitted disposable profile");
+    std::map<std::string, std::string> result;
+    for (const auto &entry : std::filesystem::directory_iterator(*profile / "saves")) {
+        if (!entry.is_regular_file())
+            throw Exception("Disposable save fixture contains a non-file endpoint");
+        const std::string name = entry.path().filename().string();
+        result.emplace(name, std::string(ufs->read("saves/" + name).str()));
+    }
+    return result;
+}
+
+static std::string receiptBytes() {
+    const auto receipt = retainMM8SessionPacket(*pParty);
+    if (!receipt)
+        throw Exception("Boundary control requires a retained complete packet");
+    Blob bytes;
+    serialize(*receipt, &bytes);
+    return std::string(bytes.str());
+}
+
+static std::unique_ptr<MM8StagedSession> saved(std::string_view name) {
+    auto value = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), name, engine->_mm8SessionResources->view());
+    if (!value || value->fromBackup)
+        throw Exception("Expected a complete primary at {}", name);
+    return std::move(value->session);
+}
+
+static void openSave(EngineController &game) {
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
+}
+
+static int row(std::string_view name) {
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, name, &SavegameSlot::fileName);
+    if (found == slots.end() || found - slots.begin() >= 10)
+        throw Exception("Expected visible disposable save row {}", name);
+    return static_cast<int>(found - slots.begin());
+}
+
+static void typeName(EngineController &game, std::initializer_list<PlatformKey> keys, bool replace) {
+    if (replace) {
+        for (int i = 0; i < 19; ++i) {
+            game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
+            game.tick();
+        }
+    }
+    for (PlatformKey key : keys) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(8);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void newSave(EngineController &game, std::initializer_list<PlatformKey> keys) {
+    ASSERT_NO_FATAL_FAILURE(openSave(game));
+    game.pressGuiButton("SaveMenu_Slot0");
+    game.tick(2);
+    ASSERT_TRUE(saveLoadMenu()->selectedSlot().fileName.empty());
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(3);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+    ASSERT_NO_FATAL_FAILURE(typeName(game, keys, false));
+}
+
+static void overwrite(EngineController &game, std::string_view name) {
+    ASSERT_NO_FATAL_FAILURE(openSave(game));
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row(name)));
+    game.tick(2);
+    ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, name);
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(8);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, name);
+}
+
+static void expectLoaded(EngineController &game, int gold, std::string_view name) {
+    finishClassProfileLoad(game);
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, name);
+    EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
+    EXPECT_NO_THROW(retainMM8ImportedSessionBacking(*pParty));
+}
+
+static void quickLoad(EngineController &game, int gold, std::string_view name) {
+    const auto before = files();
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    ASSERT_NO_FATAL_FAILURE(expectLoaded(game, gold, name));
+    EXPECT_EQ(files(), before); // Loading may not repair, rewrite or rotate either endpoint.
+}
+
+// Full represented physical item bytes and placement plus lifecycle/progression for all50 owners. The receipt,
+// maps, RNG and resources are checked separately. This signature performs no writes or live-state normalization.
+static std::string owners() {
+    std::string result = fmt::format("{}:{}:{}:{}:{}:{}:{}", pParty->GetGold(), pParty->GetBankGold(), pParty->GetFood(),
+        pParty->GetPlayingTime().ticks(), pParty->pos.x, pParty->pos.y, pParty->pos.z);
+    const auto context = mm8::liveInventoryContext();
+    const auto itemBytes = [&](const Item &item) {
+        const auto record = item.mm8RawRecord ? captureMM8WorldItem(item, context) : captureMM8DefaultNullItem(item);
+        Blob bytes;
+        serialize(record, &bytes);
+        return std::string(bytes.str());
+    };
+    result += itemBytes(pParty->pPickedItem);
+    for (size_t owner = 0; owner < pParty->pCharacters.rosterSize(); ++owner) {
+        const Character &body = pParty->pCharacters.rosterAt(owner);
+        result += fmt::format("{}:{}:{}:{}:{}:{}:{}", owner, body.health, body.mana, body.uLevel,
+            body.uSkillPoints, body.experience, body.timeToRecovery.ticks());
+        for (int condition = std::to_underlying(CONDITION_FIRST); condition <= std::to_underlying(CONDITION_LAST); ++condition)
+            result += fmt::format(":{}", body.conditions.get(static_cast<Condition>(condition)).ticks());
+        for (const auto entry : body.inventory.entries()) {
+            const Recti rect = entry.geometry();
+            result += fmt::format("[{}:{}:{}:{}:{}:{}:{}]", entry.index(), std::to_underlying(entry.zone()),
+                std::to_underlying(entry.slot()), rect.x, rect.y, rect.w, rect.h);
+            result += itemBytes(*entry);
+        }
+    }
+    return result;
+}
+
+static void refusalMatrix(EngineController &game) {
+    // Each row supplies one otherwise inaccessible transient boundary, calls the real quicksave consumer on
+    // the game thread, and observes without ticking/settling away the pending operation. No admission bypass.
+    const auto guard = [&](std::string_view label, const std::function<void()> &prepare,
+                           const std::function<void()> &expectPending, const std::function<void()> &clear) {
+        SCOPED_TRACE(label);
+        game.runGameRoutine([&] {
+            prepare();
+            MM_AT_SCOPE_EXIT(clear());
+            const auto before = files();
+            const auto live = owners();
+            const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
+            const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+            const auto receipt = receiptBytes();
+            const auto selection = engine->_lastLoadedSaveFileName;
+            const int counter = engine->config->gameplay.QuickSavesCount.value();
+            quickSaveGame();
+            expectPending();
+            EXPECT_EQ(engine->config->gameplay.QuickSavesCount.value(), counter);
+            EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
+            EXPECT_EQ(receiptBytes(), receipt);
+            EXPECT_EQ(owners(), live);
+            EXPECT_EQ(files(), before);
+            EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+            const auto after = captureMM8MapDeltas(pParty->GetPlayingTime());
+            ASSERT_EQ(after.size(), maps.size());
+            for (const auto &[name, bytes] : maps)
+                EXPECT_EQ(after.at(name).str(), bytes.str());
+        });
+    };
+    guard("party-action", [] { pPartyActionQueue->Add(PARTY_WalkForward); },
+        [] { ASSERT_EQ(pPartyActionQueue->uNumActions, 1u); EXPECT_EQ(pPartyActionQueue->pActions[0], PARTY_WalkForward); },
+        [] { pPartyActionQueue->Reset(); });
+    guard("current-message", [] { engine->_messageQueue->addMessageCurrentFrame(UIMSG_Attack, 17, 23); }, [] {
+        UIMessageType type; int param, param2;
+        engine->_messageQueue->peekMessage(&type, &param, &param2);
+        EXPECT_EQ(type, UIMSG_Attack); EXPECT_EQ(param, 17); EXPECT_EQ(param2, 23);
+    }, [] { engine->_messageQueue->clearAll(); });
+    guard("next-message", [] { engine->_messageQueue->addMessageNextFrame(UIMSG_Attack, 29, 31); }, [] {
+        EXPECT_FALSE(engine->_messageQueue->haveMessages());
+        EXPECT_TRUE(engine->_messageQueue->hasPendingForSave());
+    }, [] { engine->_messageQueue->clearAll(); });
+    guard("party-turn-mode", [] { pParty->bTurnBasedModeOn = true; }, [] { EXPECT_TRUE(pParty->bTurnBasedModeOn); }, [] { pParty->bTurnBasedModeOn = false; });
+    guard("clock-turn-mode", [] { gameTimer->setTurnBased(true); }, [] { EXPECT_TRUE(gameTimer->isTurnBased()); }, [] { gameTimer->setTurnBased(false); });
+    guard("turn-phase", [] { pTurnEngine->turn_stage = TE_WAIT; }, [] { EXPECT_EQ(pTurnEngine->turn_stage, TE_WAIT); }, [] { pTurnEngine->turn_stage = TE_NONE; });
+    guard("turn-queue", [] { pTurnEngine->pQueue.emplace_back(); }, [] { EXPECT_EQ(pTurnEngine->pQueue.size(), 1u); }, [] { pTurnEngine->pQueue.clear(); });
+    guard("turn-pending", [] { pTurnEngine->flags |= TE_HAVE_PENDING_ACTIONS; }, [] { EXPECT_TRUE(pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS); },
+        [] { pTurnEngine->flags &= ~TE_HAVE_PENDING_ACTIONS; });
+    guard("rest-mode", [] { currentRestType = REST_WAIT; }, [] { EXPECT_EQ(currentRestType, REST_WAIT); }, [] { currentRestType = REST_NONE; });
+    guard("rest-time", [] { remainingRestTime = 1_hours; }, [] { EXPECT_EQ(remainingRestTime, 1_hours); }, [] { remainingRestTime = 0_ticks; });
+    guard("attack-queue", [] { attackList.emplace_back(); }, [] { EXPECT_EQ(attackList.size(), 1u); }, [] { attackList.clear(); });
+    guard("paused-clock", [] { gameTimer->setPaused(true); }, [] { EXPECT_TRUE(gameTimer->isPaused()); }, [] { gameTimer->setPaused(false); });
+    guard("other-screen", [] { current_screen_type = SCREEN_BOOKS; }, [] { EXPECT_EQ(current_screen_type, SCREEN_BOOKS); }, [] { current_screen_type = SCREEN_GAME; });
+    guard("enchantment-in-progress", [] { IsEnchantingInProgress = true; }, [] { EXPECT_TRUE(IsEnchantingInProgress); }, [] { IsEnchantingInProgress = false; });
+    guard("enchantment-owner", [] { enchantingActiveCharacter = 0; }, [] { EXPECT_EQ(enchantingActiveCharacter, 0); }, [] { enchantingActiveCharacter = -1; });
+    guard("delayed-enchantment-message", [] { AfterEnchClickEventId = UIMSG_Attack; }, [] { EXPECT_EQ(AfterEnchClickEventId, UIMSG_Attack); },
+        [] { AfterEnchClickEventId = UIMSG_0; });
+    guard("pending-cast", [] { ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_FIRE_TORCH_LIGHT, 0, CombinedSkillValue(1, MASTERY_NOVICE), {})); },
+        [] { EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave()); }, [] { CastSpellInfoHelpers::cancelSpellCastInProgress(); });
+    guard("dialogue-window", [] { pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(), Sizei(20, 20)); },
+        [] { EXPECT_NE(pDialogueWindow, nullptr); }, [] { pDialogueWindow.reset(); });
+    guard("menu-window", [] { pGUIWindow_CurrentMenu = std::make_unique<GUIWindow>(WINDOW_GAME_MENU, Pointi(), Sizei(20, 20)); },
+        [] { EXPECT_NE(pGUIWindow_CurrentMenu, nullptr); }, [] { pGUIWindow_CurrentMenu.reset(); });
+}
+
+static void quarantine(EngineController &game, bool completion) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = files();
+    bool seen = false;
+    game.runGameRoutine([&] {
+        engine->_lastLoadedSaveFileName = "quicksave0.mm8"; // Existing selection must not publish the failed slot.
+        const auto fail = [&] {
+            seen = true;
+            EXPECT_TRUE(gameTimer->isPaused());
+            EXPECT_EQ(pParty->GetGold(), 2345); // The saved Party really replaced initial live owners.
+            EXPECT_NE(engine->_mm8SessionRestore, nullptr);
+            EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
+            pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(), Sizei(20, 20));
+            pPartyActionQueue->Add(PARTY_WalkForward);
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_MainMenu_ShowPartyCreationWnd);
+            engine->_messageQueue->addMessageNextFrame(UIMSG_MainMenu_ShowPartyCreationWnd);
+            throw Exception("Declared post-publication save-boundary fault");
+        };
+        if (completion)
+            mm8::testing::setRestoreCompletionCheckpoint(fail);
+        else
+            mm8::testing::setRestorePreEventCheckpoint(fail);
+    });
+    MM_AT_SCOPE_EXIT(mm8::testing::setRestorePreEventCheckpoint({}); mm8::testing::setRestoreCompletionCheckpoint({}));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", row("save002.mm8")));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    for (int frame = 0; frame < 600 && (!seen || GetCurrentMenuID() != MENU_MAIN); ++frame)
+        game.tick();
+    ASSERT_TRUE(seen);
+    game.tick(8); // Stale current/next-frame creation messages must not escape quarantine.
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_TRUE(gameTimer->isPaused());
+    EXPECT_TRUE(animTimer->isPaused());
+    EXPECT_FALSE(engine->_pendingTransition);
+    EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
+    EXPECT_FALSE(engineFlags & (ENGINE_LOADING_SAVEGAME | ENGINE_SKIP_NEXT_WORLD_UPDATE | ENGINE_SKIP_NEXT_USER_INPUT));
+    EXPECT_EQ(pPartyActionQueue->uNumActions, 0u);
+    EXPECT_FALSE(engine->_messageQueue->hasPendingForSave());
+    EXPECT_EQ(pDialogueWindow, nullptr);
+    EXPECT_TRUE(std::ranges::none_of(lWindowList, [](GUIWindow *window) { return window->eWindowType == WINDOW_DIALOGUE; }));
+    EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
+    EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, "quicksave0.mm8");
+    EXPECT_EQ(files(), before);
+}
+
+} // namespace save_boundary_test
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_WriteProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true); // Declared scene protection, not earned combat.
+    pParty->SetGold(1234); // Distinct supplied save-state marker, not an earned campaign reward.
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::newSave(game, {PlatformKey::KEY_A, PlatformKey::KEY_L, PlatformKey::KEY_P, PlatformKey::KEY_H, PlatformKey::KEY_A}));
+    const std::string first(ufs->read("saves/save000.mm8").str());
+    std::filesystem::copy_file(*mm8::startupSessionProfile() / "saves/save000.mm8", *mm8::startupSessionProfile() / "saves/save001.mm8.bak");
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::newSave(game, {PlatformKey::KEY_B, PlatformKey::KEY_E, PlatformKey::KEY_T, PlatformKey::KEY_A}));
+    EXPECT_TRUE(ufs->exists("saves/save002.mm8"));
+    EXPECT_FALSE(ufs->exists("saves/save001.mm8"));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), first);
+    EXPECT_EQ(ufs->read("saves/save001.mm8.bak").str(), first);
+    EXPECT_EQ(save_boundary_test::saved("save002.mm8")->header().title(), "beta");
+    const std::string beta(ufs->read("saves/save002.mm8").str());
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::openSave(game));
+    game.doubleClickGuiButton(fmt::format("SaveMenu_Slot{}", save_boundary_test::row("save002.mm8")));
+    game.tick(2);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::typeName(game,
+        {PlatformKey::KEY_G, PlatformKey::KEY_A, PlatformKey::KEY_M, PlatformKey::KEY_M, PlatformKey::KEY_A}, true));
+    EXPECT_EQ(save_boundary_test::saved("save002.mm8")->header().title(), "gamma");
+    EXPECT_EQ(ufs->read("saves/save002.mm8.bak").str(), beta);
+    const std::string gamma(ufs->read("saves/save002.mm8").str());
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::overwrite(game, "save002.mm8"));
+    EXPECT_EQ(ufs->read("saves/save002.mm8.bak").str(), gamma);
+    engine->config->gameplay.QuickSavesCount.setValue(4); // Native five-slot wrap fixture.
+    std::string firstQuick;
+    for (int count = 0; count < 6; ++count) {
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        game.tick(8);
+        EXPECT_EQ(engine->config->gameplay.QuickSavesCount.value(), count % 5);
+        EXPECT_EQ(engine->_lastLoadedSaveFileName, fmt::format("quicksave{}.mm8", count % 5));
+        EXPECT_EQ(save_boundary_test::saved(getCurrentQuickSave())->party().GetGold(), 1234);
+        if (!count)
+            firstQuick = ufs->read("saves/quicksave0.mm8").str();
+    }
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8.bak").str(), firstQuick);
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::refusalMatrix(game));
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Playing.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Game menu.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Load menu.
+    game.goToMainMenu();
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Main Menu.
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_ContinueProfile) {
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = save_boundary_test::files();
+    loadClassProfile(game, "save002.mm8");
+    EXPECT_EQ(pParty->GetGold(), 1234);
+    EXPECT_EQ(save_boundary_test::files(), before);
+    engine->config->debug.NoDamage.setValue(true);
+    pParty->SetGold(2345); // Declared changed-state marker for the next ordinary save, not reward credit.
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::overwrite(game, "save002.mm8"));
+    EXPECT_EQ(ufs->read("saves/save002.mm8.bak").str(), before.at("save002.mm8"));
+    EXPECT_EQ(save_boundary_test::saved("save002.mm8")->party().GetGold(), 2345);
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_VerifyProfile) {
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = save_boundary_test::files();
+    loadClassProfile(game, "save002.mm8");
+    EXPECT_EQ(pParty->GetGold(), 2345);
+    EXPECT_EQ(save_boundary_test::saved("save002.mm8")->header().title(), "gamma");
+    EXPECT_EQ(save_boundary_test::files(), before);
+    EXPECT_NO_THROW(retainMM8ImportedSessionBacking(*pParty));
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_WorldFaultQuarantinesToMainMenu) {
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::quarantine(game, false));
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_CompletionFaultQuarantinesToMainMenu) {
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::quarantine(game, true));
+}

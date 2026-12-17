@@ -1028,7 +1028,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8BountyAutosaveReadFilter || filter == mm8BountyProfileVerifyFilter;
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
-        const bool profileCapture = filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
+        const bool profileCapture = filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" || filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
             filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
             filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||

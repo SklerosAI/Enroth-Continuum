@@ -28,6 +28,7 @@
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -43,8 +44,10 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/MM8SaveLoadMenu.h"
 #include "GUI/UI/UIRest.h"
+#include "GUI/UI/UIChest.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIMainMenu.h"
+#include "Io/Mouse.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
 
@@ -213,6 +216,12 @@ static void refusalMatrix(EngineController &game) {
                 EXPECT_EQ(after.at(name).str(), bytes.str());
         });
     };
+    guard("destructive-actor-filter", [] { engine->config->debug.NoActors.setValue(true); },
+        [] { EXPECT_TRUE(engine->config->debug.NoActors.value()); }, [] { engine->config->debug.NoActors.setValue(false); });
+    guard("destructive-decoration-filter", [] { engine->config->debug.NoDecorations.setValue(true); },
+        [] { EXPECT_TRUE(engine->config->debug.NoDecorations.value()); }, [] { engine->config->debug.NoDecorations.setValue(false); });
+    guard("pending-map-transition", [] { engine->_pendingTransition = MapDestination(engine->_currentLoadedMapId, MAP_START_POINT_PARTY); },
+        [] { EXPECT_TRUE(engine->_pendingTransition); }, [] { engine->_pendingTransition.reset(); });
     guard("party-action", [] { pPartyActionQueue->Add(PARTY_WalkForward); },
         [] { ASSERT_EQ(pPartyActionQueue->uNumActions, 1u); EXPECT_EQ(pPartyActionQueue->pActions[0], PARTY_WalkForward); },
         [] { pPartyActionQueue->Reset(); });
@@ -242,6 +251,22 @@ static void refusalMatrix(EngineController &game) {
         [] { AfterEnchClickEventId = UIMSG_0; });
     guard("pending-cast", [] { ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_FIRE_TORCH_LIGHT, 0, CombinedSkillValue(1, MASTERY_NOVICE), {})); },
         [] { EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave()); }, [] { CastSpellInfoHelpers::cancelSpellCastInProgress(); });
+    CastSpellInfo targeted;
+    guard("targeted-window", [&] { pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_Actor>(Pointi(), Sizei(640, 480), &targeted); },
+        [] { EXPECT_NE(pGUIWindow_CastTargetedSpell, nullptr); }, [] {
+            pGUIWindow_CastTargetedSpell.reset();
+            mouse->SetCursorImage("MICON1");
+            gameTimer->setPaused(false);
+        });
+    guard("chest-window", [] { pGUIWindow_CurrentChest = std::make_unique<GUIWindow_Chest>(0); },
+        [] { EXPECT_NE(pGUIWindow_CurrentChest, nullptr); EXPECT_EQ(current_screen_type, SCREEN_CHEST); }, [] {
+            pGUIWindow_CurrentChest.reset();
+            current_screen_type = SCREEN_GAME;
+            gameTimer->setPaused(false);
+        });
+    ASSERT_NE(pArcomageGame, nullptr);
+    guard("arcomage-match", [] { pArcomageGame->_gameInProgress = true; }, [] { EXPECT_TRUE(pArcomageGame->_gameInProgress); },
+        [] { pArcomageGame->_gameInProgress = false; });
     guard("dialogue-window", [] { pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(), Sizei(20, 20)); },
         [] { EXPECT_NE(pDialogueWindow, nullptr); }, [] { pDialogueWindow.reset(); });
     guard("menu-window", [] { pGUIWindow_CurrentMenu = std::make_unique<GUIWindow>(WINDOW_GAME_MENU, Pointi(), Sizei(20, 20)); },

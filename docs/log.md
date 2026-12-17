@@ -615,3 +615,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   through batched input matrices and five fresh-process continuations. Frozen source `7ebcf5b92` passes full units,
   MM8/MM7 regular regression, 17 enabled MM8 complements, scoped static analysis and hidden captures, with declared
   reference/optional skips. Verified saves, plans and evidence remain on the SSD. Temporary lanes are reconciled.
+- 2026-12-17: MM8 fixed-checklist read-only reconciliation accepts existing narrow evidence and records current accounting, without runtime edits or new gameplay execution.

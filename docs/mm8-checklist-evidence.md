@@ -1,0 +1,1735 @@
+# MM8 checklist evidence
+
+Accepted requirement dispositions from the December 17 read-only source and existing-receipt reconciliation.
+
+## Evidence boundary
+
+The audit source is `2017081b76a123b7cce1e88c92097f095f883348`. Its runtime and tests match the final tested
+`7ebcf5b92547de8beb8968b26bb2aee69fbc972e` source. This reconciliation changes documentation only. Existing checked
+requirements retain their bounded verdicts. The [status page](mm8-status.md#completion-accounting) owns the census.
+
+Each entry below closes only its literal fixed requirement. Named controls are representative executed witnesses,
+not discovery output. The private SSD per-ID matrix retains every fixed requirement, all named controls, receipt/XML
+hashes, source identities, settings, historical artifact identities and unresolved predicates. It includes the
+existing checked rows and deferred scope. Private raw logs, saves, data and inventories stay outside the repository.
+
+Current audit hashes identify the retained artifacts. Some historical profile receipts record source/binary and
+phase outcomes without an embedded XML digest. The newly recorded hash identifies the file read by this audit,
+without claiming it was embedded in the older receipt.
+
+Native/default and explicitly enabled complements retain their recorded settings. Funds, ranks, items, placement,
+conditions and combat protection supplied by tests are fixtures. Protected warps do not establish natural travel or
+combat difficulty. The learned-spell catalogue uses one initialization and distinguishes ordinary book learning,
+racial teaching, innates and unused cells. It does not establish every mastery, lifecycle or saved spell boundary.
+
+Fault-injection acceptance below models real writer cleanup/commit states, including the same final-sync catch.
+It does not claim physical device failure. Message-level spell controls are distinct from ordinary GUI clicks.
+Fresh-process continuation, hidden rendering and installed evidence retain their separate modes.
+
+The most recent tested source is not the installed helper. Delivery dispositions below refer to the independently
+recorded December 16–17 protected replacement, copied-profile acceptance and cleanup. They do not certify a matching
+installed systems candidate, original native-save imports, full campaign or physical Mac input/heard-media/long play.
+
+## Accepted contracts
+
+## 1. Finish the current integration transaction
+
+### INT-03
+
+Final source binding is explicit: 7ebcf5b92 final regular and journey receipts, and only owning docs differ
+at2017081b7. No rerun claimed.
+
+Limit: Current installed helper remains older.  this closure binds source-test results only and does not close
+INT-04/09/10.
+
+Source owners:
+
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+Policy: Receipt-defined native/default settings.  test-local class/rank/equipment/condition/placement/protection
+prerequisites are fixtures. Optional complements retain their receipt-specific settings. No owner-profile or
+installed-app work.
+
+### INT-11
+
+Current source has integrated the retired lanes.  the SSD reconciliation preserves each head/bundle/disposition and
+current worktree is the continuing codex/mm8.
+
+Limit: Only MM8 lanes involved in the completed round are reconciled.  unrelated title/paused experiments remain
+untouched.
+
+Source owners:
+
+- [agent-workflow.md](../docs/agent-workflow.md)
+- [mm8-status.md](../docs/mm8-status.md)
+
+Evidence mode: read-only source/test/receipt reconciliation.  no new execution
+
+### INT-12
+
+The historical temporary-lane transaction is superseded by completed preserved/integrated/equivalent retirement
+receipts: the later four-lane/169-ref reconciliation and current three-lane bundle retain source/local contents.
+Owner-directed removal of obsolete supplemental archives is a valid completed disposition.  current registry has only
+continuing MM8.
+
+Limit: Only MM8 lanes involved in the completed round are reconciled.  unrelated title/paused experiments remain
+untouched.
+
+Source owners:
+
+- [agent-workflow.md](../docs/agent-workflow.md)
+- [mm8-status.md](../docs/mm8-status.md)
+
+Evidence mode: read-only source/test/receipt reconciliation.  no new execution
+
+### INT-13
+
+Read-only git worktree/branch inventories confirm one continuing MM8 worktree/ref.  sibling title and unrelated paused
+experimental worktrees remain present.
+
+Limit: Only MM8 lanes involved in the completed round are reconciled.  unrelated title/paused experiments remain
+untouched.
+
+Source owners:
+
+- [agent-workflow.md](../docs/agent-workflow.md)
+- [mm8-status.md](../docs/mm8-status.md)
+
+Evidence mode: read-only source/test/receipt reconciliation.  no new execution
+
+## 2. Native contracts and complete resource accounting
+
+### DATA-02
+
+Recognizes exactly selected GOG1.0 image.  names/refuses launcher, encryptedICD,1.1 relink and unknown image.  owned
+executable control passes.
+
+Limit: Supported input is exactly the recognized selected GOG1.0 executable, not every published release.
+
+Source owners:
+
+- [MM8Executable.cpp](../src/Engine/MM8/MM8Executable.cpp)
+- [MM8Executable_ut.cpp](../src/Engine/MM8/Tests/MM8Executable_ut.cpp)
+
+Executed witnesses:
+
+- `MM8Executable.RecognizesGog10`
+  ([definition](../src/Engine/MM8/Tests/MM8Executable_ut.cpp)).
+
+### DATA-10
+
+Frozen resource bundle copies archive/map/inventory/NPC/entity meanings and immutable generation.  caller
+mutation/destruction/replacement cannot rebind the selected session.
+
+Limit: Closes immutable generation coherence, not every resource reference or live hot reload.
+
+Source owners:
+
+- [MM8SessionResources.h](../src/Engine/MM8/MM8SessionResources.h)
+- [MM8SessionResources.cpp](../src/Engine/MM8/MM8SessionResources.cpp)
+
+Executed witnesses:
+
+- `MM8SessionResources.OwnsBorrowedArchiveAndEveryContextAfterInputMutationAndDestruction`
+  ([definition](../src/Engine/Snapshots/Tests/MM8SessionResources_ut.cpp)).
+- `MM8SessionResources.SelectedOwnedTablesFreezeWithoutSimulationOrRandomDraws`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SessionResources.cpp)).
+
+## 3. Startup, profiles and title isolation
+
+### BOOT-02
+
+RAM-only and explicit-profile admission have complementary input controls and actual fresh-process file continuation.
+This closes launch/profile mode, not finished-runtime admission.
+
+Limit: Preview/playtest admission and explicit profile behavior only.  BOOT-03 and final installed acceptance remain
+open.
+
+Source owners:
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+- [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
+
+Executed witnesses:
+
+- `MM8Headless.SessionPreviewIsTitleLockedAndRequiresExplicitProfileSelection`
+  ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
+
+### BOOT-05
+
+Wrong/future marker and sibling config/save candidates refuse before marker/config writes.  changed markers invalidate
+the registry.
+
+Limit: Marker/config pre-write policy only.  platform unreadability and late removed endpoints remain BOOT-09.
+
+Source owners:
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+- [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
+
+Executed witnesses:
+
+- `MM8SessionProfile.MarkerPersistsAndRamOrForeignTitlesClearTheRegistry`
+  ([definition](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)).
+
+### BOOT-06
+
+Canonical data/profile equality and nesting in either direction refuse before marker creation.  known data directories
+also refuse.
+
+Limit: Canonical overlap/data-directory guard only.  actual data catalog completeness is separate.
+
+Source owners:
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+- [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
+
+Executed witnesses:
+
+- `MM8SessionProfile.GameDataDirectoriesCannotBeAdoptedAsProfiles`
+  ([definition](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)).
+
+### BOOT-07
+
+GameStarter canonicalizes one profile and creates ufs there.  saveSession/writeSessionFile consume that same confirmed
+startup root. Atomic writer/profile guards and actual file continuation compose.
+
+Limit: Canonical profile/writer identity only.  complete saved-state/domain acceptance remains separate.
+
+Source owners:
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+- [MM8SessionProfile.cpp](../src/Engine/MM8/MM8SessionProfile.cpp)
+
+Executed witnesses:
+
+- `MM8SessionProfile.MarkerPersistsAndRamOrForeignTitlesClearTheRegistry`
+  ([definition](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)).
+- `MM8SystemsJourney.DISABLED_E_VerifyCouncilAndEnterUnlockedGuild`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### BOOT-08
+
+Root/saves/marker/config/log and native slot endpoint guards refuse symlink/traversal/nonordinary candidates, preserve
+unrelated sentinels and reject before write.
+
+Limit: Declared unsafe endpoint refusal contract only.  external filesystem races and unreadability acceptance are
+BOOT-09.
+
+Source owners:
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+- [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
+
+Executed witnesses:
+
+- `MM8SessionProfile.SymlinkedRootSavesAndMarkerCannotBecomeProfileEndpoints`
+  ([definition](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)).
+
+### BOOT-10
+
+Finite title-adoption guards compose: GameStarter refuses an MM8 marker for either persistent non-MM8 title before
+config initialization.  executed owner tests clear foreign-title/RAM MM8 registration and refuse MM7 configs/slots and
+MM6save sentinels before creating an MM8 marker, preserving their bytes. No actual CLI-run claim is made.
+
+Limit: Source-call composition plus executed profile-owner guards closes the title-adoption policy. This does not
+claim compiled CLI/installed launch acceptance, which remains under BOOT-01 and the installed gates.
+
+Source owners:
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+- [MM8SessionProfile.cpp](../src/Engine/MM8/MM8SessionProfile.cpp)
+
+Executed witnesses:
+
+- `MM8SessionProfile.MarkerPersistsAndRamOrForeignTitlesClearTheRegistry`
+  ([definition](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)).
+- `MM8Headless.SessionPreviewIsTitleLockedAndRequiresExplicitProfileSelection`
+  ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
+
+### BOOT-13
+
+RAM-only foundation defaults reject native-profile admission.  GameTestMain exact allowlists admit the executed
+disposable journey/profile filters. Broad tests retain ordinary RAM defaults.
+
+Limit: Exact current allowlisted disposable filters and RAM default admission.  arbitrary user profiles remain
+forbidden to broad GameTests.
+
+Source owners:
+
+- [GameTestMain.cpp](../test/Bin/GameTest/GameTestMain.cpp)
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp)
+
+Executed witnesses:
+
+- `MM8Headless.PublicStartupRemainsClosedAndTestAdmissionRejectsNativeProfiles`
+  ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
+
+## 5. Native roster, recruitment and the Inn
+
+### INN-03
+
+Actual offer inspection/join/decline/Escape/duplicate/full/stale-confirmation routes have separate passing controls.
+Native authored-offer catalog remains INN-02.
+
+Limit: Generic offer interaction branches only.  every authored recruitment story remains INN-02.
+
+Source owners:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [MM8RecruitCatalog.cpp](../src/Engine/MM8/MM8RecruitCatalog.cpp)
+
+Executed witnesses:
+
+- `MM8Inn.DoubleClickOpensTheRetainedRecordWithoutHiringIt`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Inn.cpp)).
+
+### INN-04
+
+Inn protects the first occupied member/solo party, follows a legal reordered first body, excludes protagonist0 from
+offers, and rejects native Inn UI for legacy titles.
+
+Limit: Native first-occupied/solo/protagonist-offer policy, including reordered native membership.  no MM7 hireling
+semantics inferred.
+
+Source owners:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [MM8RecruitCatalog.cpp](../src/Engine/MM8/MM8RecruitCatalog.cpp)
+
+Executed witnesses:
+
+- `MM8Inn.CapacityAndFirstOccupiedSlotAreProtected`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Inn.cpp)).
+
+### INN-07
+
+Native physical card geometry/scroll/selection and actual hire/dismiss/cancel/rehire preserve the retained body.
+Availability is declared separately from UI behavior.
+
+Limit: Native UI transaction contract.  declared availability does not count as naturally earned recruitment.
+
+Source owners:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [MM8RecruitCatalog.cpp](../src/Engine/MM8/MM8RecruitCatalog.cpp)
+
+Executed witnesses:
+
+- `MM8Inn.NativeRosterGeometryAndRowScrollingUseTheDisplayedRecruit`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Inn.cpp)).
+
+### INN-08
+
+Native join is fee-free and preserves the retained body.  duplicate, stale, full-party, unavailable and turn-based
+confirmation paths preserve ownership. Actual custom first hire charges once, full-party refusal charges nothing, and
+dismissal/rehire retains its paid receipt/body. This closes the finite transaction protocol.  authored availability
+stories are INN-02.
+
+Limit: Closes shared eligibility/payment/retained-body/refusal transaction semantics.  every authored availability
+prerequisite remains INN-02, and complete file/import/platform acceptance stays separate.
+
+Source owners:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [GameTests_MM8Recruitment.cpp](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
+
+Executed witnesses:
+
+- `MM8Recruitment.DialogueJoinsTheExistingRosterRecord`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)).
+
+### INN-12
+
+Actual first-map dialogue delivery unlock→recruit→Inn dismiss/rehire uses the same pointer/retained item body.
+witness journey adds earned actual dialogue registration and subsequent Inn continuity.
+
+Limit: Shared retained transaction semantics, not every original offer/prerequisite.
+
+Source owners:
+
+- [MM8RosterActions.cpp](../src/Engine/MM8/MM8RosterActions.cpp)
+- [MM8RecruitCatalog.cpp](../src/Engine/MM8/MM8RecruitCatalog.cpp)
+
+Executed witnesses:
+
+- `MM8Recruitment.HouseDialogueUsesTheSameRosterOffer`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)).
+
+## 7. Combat, monsters, conditions and defeat
+
+### COMBAT-12
+
+Native defeat restores occupied maxHP/SP and destination, advances week/clears carried gold, preserves
+bank/food/inactive/recruit owners and applies native quest93 route.  actual combat and both ordinary-file continuation
+routes pass.
+
+Limit: Native whole-party defeat/respawn contract. Mixed-combat/individual revival/full condition catalogs and all
+save boundaries remain open.
+
+Source owners:
+
+- [MM8PartyDeath.cpp](../src/Engine/MM8/MM8PartyDeath.cpp)
+- [MM8PartyDeath_ut.cpp](../src/Engine/MM8/Tests/MM8PartyDeath_ut.cpp)
+
+Executed witnesses:
+
+- `MM8PartyDeath.PenaltiesReviveOnlyOccupiedBodiesAndKeepIndependentOwners`
+  ([definition](../src/Engine/MM8/Tests/MM8PartyDeath_ut.cpp)).
+- `MM8PartyDeath.SoloDefeatOnIslandUsesNativePlacementAndFullVitalsWithoutReload`
+  ([definition](../test/Bin/GameTest/GameTests_MM8PartyDeath.cpp)).
+
+## 8. Spells, abilities and spell sources
+
+### MAGIC-11
+
+All four native DarkElf abilities have actual-source catalogue effect observations.  independent
+Darkfire/Blind/Glamour/TravelersBoon cases and native skill/spell mappings plus page/quickspell controls verify the
+distinct school.
+
+Limit: Closes the original four abilities and distinct native school/skill mapping.  general mastery/target/lifecycle
+and spell-source contracts retain their separate requirement IDs.
+
+Source owners:
+
+- [MM8Spells.h](../src/Engine/MM8/MM8Spells.h)
+- [MM8Skills.h](../src/Engine/MM8/MM8Skills.h)
+
+Executed witnesses:
+
+- `MM8Tables.SpellNumbersTranslate`
+  ([definition](../src/Engine/Snapshots/Tests/MM8Tables_ut.cpp)).
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+### MAGIC-12
+
+All four native Vampire abilities have actual-source catalogue effect observations.  independent
+Lifedrain/Levitate/Charm/Mistform cases and native skill/spell mappings plus page/quickspell controls verify the
+distinct school.
+
+Limit: Closes the original four abilities and distinct native school/skill mapping.  general mastery/target/lifecycle
+and spell-source contracts retain their separate requirement IDs.
+
+Source owners:
+
+- [MM8Spells.h](../src/Engine/MM8/MM8Spells.h)
+- [MM8Skills.h](../src/Engine/MM8/MM8Skills.h)
+
+Executed witnesses:
+
+- `MM8Tables.SpellNumbersTranslate`
+  ([definition](../src/Engine/Snapshots/Tests/MM8Tables_ut.cpp)).
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+### MAGIC-13
+
+All four native Dragon abilities have catalogue plus independent Fear/FlameBlast/WingBuffet/Flight observations.
+Actual A-input Dragon bolt, master drain/GM no-drain/ascent and indoor-refusal controls pass. Native finite
+class/ability catalogs contain no Dragon racial summon: that clause is inapplicable to the original racial domain, not
+an unimplemented fifth ability.
+
+Limit: No original Dragon racial summon exists in the finite native catalog. General summoned actors/pets and
+item-source casts remain MAGIC-21/15. This closure does not add an all-mastery or full-persistence condition absent
+from this row.
+
+Source owners:
+
+- [MM8Spells.h](../src/Engine/MM8/MM8Spells.h)
+- [MM8Skills.h](../src/Engine/MM8/MM8Skills.h)
+
+Executed witnesses:
+
+- `MM8Tables.SpellNumbersTranslate`
+  ([definition](../src/Engine/Snapshots/Tests/MM8Tables_ut.cpp)).
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+### MAGIC-14
+
+111-spell ordinary-source catalogue covers99 actual book learns,9 racial teacher unlocks and3 authored innate flags.
+all12 pages, quickspell selection and unavailable/invalid choices have independent input controls.
+
+Limit: Book/flag/page/quick selection UI contract only.  full mastery/lifecycle/persistence remains elsewhere.
+
+Source owners:
+
+- [UISpellbook.cpp](../src/GUI/UI/UISpellbook.cpp)
+- [Character.cpp](../src/Engine/Objects/Character.cpp)
+
+Executed witnesses:
+
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+### MAGIC-15
+
+Each listed source executes separately: ordinary learned111 catalogue, portrait scroll casts, physical wand attack,
+native racial cast, original native face-event cannon and actual monster AI windup/projectile impact. This row asks
+source-mode exercise, not equivalence of all source contracts.
+
+Limit: Closes separate execution of the six listed source modes. Complete spell, mastery, lifecycle and summon
+contracts stay under MAGIC-01/16/19/21.
+
+Source owners:
+
+- [CastSpellInfo.cpp](../src/Engine/Spells/CastSpellInfo.cpp)
+- [MM8SpellCasts.h](../src/Engine/Spells/MM8SpellCasts.h)
+
+Executed witnesses:
+
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+### MAGIC-17
+
+Listed target modes are separately exercised: actual actor/character/item selection, area effects, racial self buffs
+and party buffs. Fifth-member input publishes retained roster28 as caster.  inactive49 owns ongoing mana/effect
+consumers after compaction and an actual Lifedrain projectile after dismissal. This closes exercise of the listed
+modes, not every spell/target/refusal combination.
+
+Limit: Closes the listed target modes plus fifth/inactive-source exercise. Complete per-spell target/refusal/lifecycle
+and persistence predicates remain separate.
+
+Source owners:
+
+- [CastSpellInfo.cpp](../src/Engine/Spells/CastSpellInfo.cpp)
+- [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
+
+Executed witnesses:
+
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+### MAGIC-25
+
+One initialized game learns/casts every usable ordinary native spell with effect observations.  independently executed
+queued/targeted-source refusal/cancel tests remain retained. This is the catalog sweep requirement, not every
+rank/target lifecycle.
+
+Limit: Complete111 usable ordinary-source sweep with independent refusal controls.  supplied
+ranks/books/funds/placement are explicit.21 unused racial cells are excluded. All-rank/all-target acceptance remains
+MAGIC-01/16/17.
+
+Source owners:
+
+- [GameTests_MM8CampaignSpellCatalogue.cpp](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)
+- [GameTests_MM8Spellbook.cpp](../test/Bin/GameTest/GameTests_MM8Spellbook.cpp)
+
+Executed witnesses:
+
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+## 11. NPCs, houses, commerce and special services
+
+### SERVICE-12
+
+Finite actual bounty lifecycle is implemented/executed: authored provider identity, five independent boards,
+generate/inspect, attack-caused original hostile death, single claim, strict expiry, next-month generation and repeat
+refusal. Authored direct town-hall command absence is explicit. Broader hunting belongs to campaign coverage.
+
+Source owners:
+
+- [MM8Bounty.cpp](../src/Engine/MM8/MM8Bounty.cpp)
+- [NPCTopics.cpp](../src/GUI/UI/NPCTopics.cpp)
+
+Executed witnesses:
+
+- `MM8BountyRules.NpcRejectionAndHouseDrawsUseTheirOwnDomains`
+  ([definition](../src/Engine/MM8/Tests/MM8BountyRules_ut.cpp)).
+- `MM8Bounties.AuthoredNpcClaimAtExactDeadlineAndNextMonthGenerateOnlyOnce`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Bounties.cpp)).
+
+Policy: Receipt-specific native/default and enabled-complement settings. No new execution.
+
+## 13. Complete session ownership and save entry points
+
+### SAVE-02
+
+Complete supported character schema projects all50 retained bodies: progression, lifecycle/conditions,
+attributes/resistances, personal/party buffs, presentation/usage and250 beacon owners. Full-backing
+edits/reordering/late refusal pass. Native-import and omitted-field completeness are separate rows.
+
+Source owners:
+
+- [MM8PartyFieldProjection.cpp](../src/Engine/Snapshots/MM8PartyFieldProjection.cpp)
+- [MM8PartyFieldProjection_ut.cpp](../src/Engine/Snapshots/Tests/MM8PartyFieldProjection_ut.cpp)
+
+Executed witnesses:
+
+- `MM8PartyFieldProjection.AllFiftyRecordsAndNonadjacentOrderRoundTripWithoutPublishing`
+  ([definition](../src/Engine/Snapshots/Tests/MM8PartyFieldProjection_ut.cpp)).
+- `MM8NpcTopicContext.NativeStreetVisibilityMatchesTheUnscopedNativeControl`
+  ([definition](../test/Bin/GameTest/GameTests_MM8NpcTopicContext.cpp)).
+
+### SAVE-06
+
+True new-game reset alone mints a Party-bound/generation-bound fresh receipt. Imported/foreign/wrong-boundary owners
+cannot mint fallback provenance.  appended bodies preserve original receipt.
+
+Source owners:
+
+- [MM8SessionBacking.cpp](../src/Engine/Snapshots/MM8SessionBacking.cpp)
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+
+Executed witnesses:
+
+- `MM8NewSessionBacking.RetainedHeaderAndProvenResetSuffixAreExact`
+  ([definition](../src/Engine/Snapshots/Tests/MM8NewSessionBacking_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### SAVE-07
+
+Retained capture requires the complete exact original packet. Failed retained capture does not route to fresh
+initialization.  imported/foreign/mismatched ownership refuses.
+
+Source owners:
+
+- [MM8SessionBacking.cpp](../src/Engine/Snapshots/MM8SessionBacking.cpp)
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+
+Executed witnesses:
+
+- `MM8NewSessionBacking.RetainedHeaderAndProvenResetSuffixAreExact`
+  ([definition](../src/Engine/Snapshots/Tests/MM8NewSessionBacking_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### SAVE-08
+
+saveSession allocates staged packet, MM8SessionBackingCommit and success-selection string before durable IO.
+Receipt/selection publish after confirmed success.  pre-primary/uncertain-rename/lost-receipt cases preserve or retire
+correct authority.
+
+Source owners:
+
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+
+Executed witnesses:
+
+- `MM8RosterAdmission.PrePrimaryFaultKeepsOldBankAndPrimaryWhileConfirmedWritePublishesExactlyOnce`
+  ([definition](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### SAVE-15
+
+At declared supported paused boundaries, cursor/held items, projectiles, inactive bodies and typed source references
+have stable owners and staged admission. Fresh continuation retains owners. Pending casts/actions remain refused under
+SAVE-12/13.  this row expressly says supported boundaries.
+
+Source owners:
+
+- [MM8StagedSession.cpp](../src/Engine/Snapshots/MM8StagedSession.cpp)
+- [MM8MapEntityReferences_ut.cpp](../src/Engine/Snapshots/Tests/MM8MapEntityReferences_ut.cpp)
+
+Executed witnesses:
+
+- `MM8MapEntityReferences.CopiedBindingsStableRosterSourcesAndRawDormantPayloads`
+  ([definition](../src/Engine/Snapshots/Tests/MM8MapEntityReferences_ut.cpp)).
+- `MM8Inn.SourceBackingFollowsInputTransferThenNativeDismissAndRehire`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Inn.cpp)).
+
+### SAVE-16
+
+MM8StagedSession preflights every original map and current/parked delta, geometry/entity/chest/event/resource and
+consumed reference before globals publish. Late invalid owners leave live state unchanged.  dormant payloads remain
+opaque.
+
+Source owners:
+
+- [MM8StagedSession.cpp](../src/Engine/Snapshots/MM8StagedSession.cpp)
+- [MM8OutdoorGeometry_ut.cpp](../src/Engine/Graphics/Tests/MM8OutdoorGeometry_ut.cpp)
+
+Executed witnesses:
+
+- `MM8OutdoorGeometry.ValidConsumedReferencesLeaveUnusedBackingAndSavedFieldsUnchanged`
+  ([definition](../src/Engine/Graphics/Tests/MM8OutdoorGeometry_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### SAVE-17
+
+publishParty allocates incoming copies first, closes visible windows before replacing Party/NPC owners, cancels
+casts/turn/actions and clears old backing. Actual staged restore checks discarded live owners replaced through
+transaction.
+
+Source owners:
+
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+
+Executed witnesses:
+
+- `MM8RosterAdmission.PrePrimaryFaultKeepsOldBankAndPrimaryWhileConfirmedWritePublishesExactlyOnce`
+  ([definition](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### SAVE-18
+
+prepareForCallbacks restores saved clock/date and exact RNG at paused pre-callback boundary. complete publishes
+retained receipt/selection only after completion checkpoint. Independent MT/sequential no-draw endpoints and actual
+restore check this boundary.
+
+Source owners:
+
+- [MM8SessionPersistence.cpp](../src/Engine/MM8/MM8SessionPersistence.cpp)
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+
+Executed witnesses:
+
+- `MM8RosterAdmission.PrePrimaryFaultKeepsOldBankAndPrimaryWhileConfirmedWritePublishesExactlyOnce`
+  ([definition](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+## 14. Compatibility, malformed inputs and recovery
+
+### COMPAT-04
+
+Lossless envelope/backing retains unknown entries, physical order, full-width names/metadata, gaps and opaque bytes.
+Fixed/variable replacement and optional-owner changes affect explicit owners only.  malformed/aliased failure
+preserves originals.
+
+Source owners:
+
+- [MM8SaveEnvelope_ut.cpp](../src/Engine/Snapshots/Tests/MM8SaveEnvelope_ut.cpp)
+- [MM8InventorySnapshot.cpp](../src/Engine/Snapshots/MM8InventorySnapshot.cpp)
+
+Executed witnesses:
+
+- `MM8SaveEnvelope.ExactRoundTripPreservesOpaqueMetadataAndUnknownPayloads`
+  ([definition](../src/Engine/Snapshots/Tests/MM8SaveEnvelope_ut.cpp)).
+
+### COMPAT-08
+
+Detached admission requires exact definitions/resources/providers and required owner/version capabilities before
+publication. Incompatible newer selected save never silently substitutes an older native backup.
+
+Source owners:
+
+- [MM8SessionSchema_ut.cpp](../src/Engine/Snapshots/Tests/MM8SessionSchema_ut.cpp)
+- [MM8ExtendedSession_ut.cpp](../src/Engine/Snapshots/Tests/MM8ExtendedSession_ut.cpp)
+
+Executed witnesses:
+
+- `MM8SessionSchema.RequiredForkOwnerDeclarationHasExplicitVersionTitleAndFeatures`
+  ([definition](../src/Engine/Snapshots/Tests/MM8SessionSchema_ut.cpp)).
+
+### COMPAT-09
+
+Finite envelope/schema/map/entity contracts reject malformed/truncated/oversized data, duplicates, invalid
+enums/identities and consumed cross references atomically. Unconsumed opaque bytes are retained.
+
+Source owners:
+
+- [MM8SaveEnvelope_ut.cpp](../src/Engine/Snapshots/Tests/MM8SaveEnvelope_ut.cpp)
+- [MM8SessionSchema_ut.cpp](../src/Engine/Snapshots/Tests/MM8SessionSchema_ut.cpp)
+
+Executed witnesses:
+
+- `MM8SaveEnvelope.ExactRoundTripPreservesOpaqueMetadataAndUnknownPayloads`
+  ([definition](../src/Engine/Snapshots/Tests/MM8SaveEnvelope_ut.cpp)).
+
+### COMPAT-10
+
+Separate NPC/actor/projectile/stable-roster/map/beacon/overlay reference roles are preflighted before publication.
+Late consumed-reference failures refuse.  inactive stable sources/dormant bytes survive. Inn/queue controls reject
+replaced live identity.
+
+Source owners:
+
+- [MM8StagedSession.cpp](../src/Engine/Snapshots/MM8StagedSession.cpp)
+- [MM8MapEntityReferences_ut.cpp](../src/Engine/Snapshots/Tests/MM8MapEntityReferences_ut.cpp)
+
+Executed witnesses:
+
+- `MM8MapEntityReferences.CopiedBindingsStableRosterSourcesAndRawDormantPayloads`
+  ([definition](../src/Engine/Snapshots/Tests/MM8MapEntityReferences_ut.cpp)).
+- `MM8Inn.SourceBackingFollowsInputTransferThenNativeDismissAndRehire`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Inn.cpp)).
+
+### COMPAT-11
+
+Modeled fault injection covers operative before/partial-write, temp validation/readback, backup/primary replacement
+and final-sync uncertainty states through the real writer. Temp-fsync failure has the same open-fd/unlink cleanup as
+partial-write failure.  backup-dir sync failure has same published-backup/pre-primary state as BeforePrimaryReplace.
+final sync is inside the same catch as post-primary injection. No distinct untested commit-status path found.
+physical device failure is not claimed.
+
+Source owners:
+
+- [AtomicSaveFile.cpp](../src/Engine/AtomicSaveFile.cpp)
+- [AtomicSaveFile.h](../src/Engine/AtomicSaveFile.h)
+
+Executed witnesses:
+
+- `AtomicSaveFile.ExplicitSuffixOwnsTransactionWhileMm7WrapperStillRejectsOtherSuffixes`
+  ([definition](../src/Engine/Tests/AtomicSaveFile_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### COMPAT-12
+
+Shared writer MM7 wrapper tests call the same atomic_save implementation and check exact primary/backup at every
+pre-primary fault plus zero temp leaks. .mm8 generic tests verify suffix, nested original cause and uncertain status.
+MM8 roster tests verify live-authority retirement. Modeled sync/replacement equivalent states have truthful status.
+
+Source owners:
+
+- [AtomicSaveFile.cpp](../src/Engine/AtomicSaveFile.cpp)
+- [AtomicSaveFile.h](../src/Engine/AtomicSaveFile.h)
+
+Executed witnesses:
+
+- `AtomicSaveFile.ExplicitSuffixOwnsTransactionWhileMm7WrapperStillRejectsOtherSuffixes`
+  ([definition](../src/Engine/Tests/AtomicSaveFile_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### COMPAT-13
+
+Complete primary-or-backup read-only preflight and menu backup-only discovery exist. Actual restore corrupts a
+disposable primary, selects valid backup and proves files unchanged. No implicit repair/write occurs.
+
+Source owners:
+
+- [AtomicSaveFile.cpp](../src/Engine/AtomicSaveFile.cpp)
+- [AtomicSaveFile.h](../src/Engine/AtomicSaveFile.h)
+
+Executed witnesses:
+
+- `AtomicSaveFile.ExplicitSuffixOwnsTransactionWhileMm7WrapperStillRejectsOtherSuffixes`
+  ([definition](../src/Engine/Tests/AtomicSaveFile_ut.cpp)).
+- `MM8Headless.PublicStartupRemainsClosedAndTestAdmissionRejectsNativeProfiles`
+  ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
+
+### COMPAT-14
+
+Title/suffix/disposable-profile markers and nonsymlink endpoints gate reads/writes. Invalid primary/backup, foreign
+extension/title/profile and symlink root/saves/config/log/marker cannot mutate or publish.
+
+Source owners:
+
+- [AtomicSaveFile.cpp](../src/Engine/AtomicSaveFile.cpp)
+- [AtomicSaveFile.h](../src/Engine/AtomicSaveFile.h)
+
+Executed witnesses:
+
+- `AtomicSaveFile.ExplicitSuffixOwnsTransactionWhileMm7WrapperStillRejectsOtherSuffixes`
+  ([definition](../src/Engine/Tests/AtomicSaveFile_ut.cpp)).
+- `MM8Headless.PublicStartupRemainsClosedAndTestAdmissionRejectsNativeProfiles`
+  ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
+
+## 17. Full campaign and authored content
+
+### CAMPAIGN-09
+
+Private checkpoint registries/runners declare phase filters, starting donor/primary receipts, source/data/binary
+fences, saved/read-only end criteria and resume rules.  C250 and S250 fresh-process receipts execute them.
+Infrastructure does not mean every quest complete.
+
+Source owners:
+
+- [GameTests_MM8SystemsJourney.cpp](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)
+- [GameTests_MM8CampaignEarnedProfile.cpp](../test/Bin/GameTest/GameTests_MM8CampaignEarnedProfile.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### CAMPAIGN-13
+
+Bounded accepted campaign evidence includes ordinary creation/movement/combat/paid services/travel plus earned
+hand-in/reward/recruitment/council/guild input. Earned chain injects no XP/gold/items/completion flags.
+placement/protection fixtures are explicit.
+
+Source owners:
+
+- [GameTests_MM8SystemsJourney.cpp](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)
+- [GameTests_MM8CampaignEarnedProfile.cpp](../test/Bin/GameTest/GameTests_MM8CampaignEarnedProfile.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### CAMPAIGN-14
+
+Private runner/scenario/action ledgers distinguish fixture grants/warps/supplied resources from actual earned actions.
+Source/data/donor and saved-state boundaries are recorded. Fixtures are not credited as prerequisites.
+
+Source owners:
+
+- [GameTests_MM8SystemsJourney.cpp](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)
+- [GameTests_MM8CampaignEarnedProfile.cpp](../test/Bin/GameTest/GameTests_MM8CampaignEarnedProfile.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### CAMPAIGN-17
+
+Current status/receipts separate systems250, bounded campaign checkpoints, native import, installed delivery and
+owner-visible acceptance verdicts. Headless/hidden passes do not declare campaign or owner completion.
+
+Source owners:
+
+- [GameTests_MM8SystemsJourney.cpp](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)
+- [GameTests_MM8CampaignEarnedProfile.cpp](../test/Bin/GameTest/GameTests_MM8CampaignEarnedProfile.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+## 18. GrayFace policy and row-level closure
+
+### GF-01
+
+All189 fixed GrayFace catalogue IDs were re-evaluated against current source counterpart paths, named tests where
+present, executed receipt evidence where available, effective policy and explicit remaining gaps. This satisfies the
+literal re-evaluation process only. It does not assert that every catalogue behavior is implemented or accepted.
+
+Limit: GF-10 full per-entry closure and the unchecked implementation/campaign/installed predicates remain separate.
+Partial and no-evidence dispositions are valid results of this re-evaluation.
+
+Source owners:
+
+- [GameConfig.h](../src/Application/GameConfig.h)
+
+Executed witnesses:
+
+- `MM8DataFixes.UnrecognizedAndForeignDataAreNeverReplaced`
+  ([definition](../src/Engine/MM8/Tests/MM8DataFixes_ut.cpp)).
+- `MM8GrayFaceCombat.NativeBowBonusSourcesExcludeBackpackBrokenAndForeignArtifactIdentity`
+  ([definition](../test/Bin/GameTest/GameTests_MM8GrayFaceCombat.cpp)).
+
+Policy: Audit process applies default/enabled/native-off distinctions per entry. It grants no blanket implementation
+acceptance or gameplay-setting change.
+
+## 19. Additional custom characters and class registration
+
+### CUSTOM-01
+
+External profile mods/mm8 directory, minimal complete classes/recruits/promotions examples and native-appearance asset
+boundary are documented and match current checked loader.
+
+Limit: Guide provides complete local profile paths and three files without engine/event/UI/save changes. Native
+appearances are the supported minimal example. Arbitrary model delivery remains CUSTOM44.
+
+Source owners:
+
+- [MM8CustomRecruits.cpp](../src/Engine/MM8/MM8CustomRecruits.cpp)
+- [MM8SessionResources.cpp](../src/Engine/MM8/MM8SessionResources.cpp)
+
+Executed witnesses:
+
+- `MM8CustomRecruits.ExternalManifestUsesActualRelativePathAndExplicitEquipmentCapability`
+  ([definition](../src/Engine/MM8/Tests/MM8CustomRecruits_ut.cpp)).
+- `MM8CustomRecruits.LoaderOwnsDefinitionsAndRejectsMalformedBatchBeforePublication`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CustomRecruits.cpp)).
+
+Policy: Explicit title-owned optional feature, native/default and enabled evidence are kept distinct.
+
+### CUSTOM-12
+
+Exact current generic Inn input named below establishes all offer/inspect/hire/dismiss/rehire operations. Full
+map-refill/fresh receipt matrix belongs CUSTOM13.
+
+Limit: Actual generic offer/inspect/hire/dismiss/rehire for two external definitions, raw body and fee receipt
+preserved. Declared quest/funds/capacity fixtures do not claim campaign recruitment or refill/fresh receipt scope in
+CUSTOM13.
+
+Source owners:
+
+- [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp)
+- [MM8CustomRecruits.cpp](../src/Engine/MM8/MM8CustomRecruits.cpp)
+
+Executed witnesses:
+
+- `MM8CustomRecruits.ExternalDefinitionsHireDismissAndRehireOneRetainedBody`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CustomRecruits.cpp)).
+
+### CUSTOM-24
+
+Complete ordinary class-plus-recruit guide provides three files and explicit profile launch path without source edits.
+Native appearances are explicit supported minimal case.
+
+Limit: Guide provides complete local profile paths and three files without engine/event/UI/save changes. Native
+appearances are the supported minimal example. Arbitrary model delivery remains CUSTOM44.
+
+Source owners:
+
+- [MM8CustomRecruits.cpp](../src/Engine/MM8/MM8CustomRecruits.cpp)
+- [MM8SessionResources.cpp](../src/Engine/MM8/MM8SessionResources.cpp)
+
+Executed witnesses:
+
+- `MM8CustomRecruits.ExternalManifestUsesActualRelativePathAndExplicitEquipmentCapability`
+  ([definition](../src/Engine/MM8/Tests/MM8CustomRecruits_ut.cpp)).
+- `MM8CustomRecruits.LoaderOwnsDefinitionsAndRejectsMalformedBatchBeforePublication`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CustomRecruits.cpp)).
+
+## 20. Enhanced Minotaur
+
+### MINO-02
+
+Independent native skill indices16/17/18 assert Master3 base/GM4 Lord for all four forms. Current actual self-school
+learning/casting and paid GM-before/after comparison pass with feature enabled.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+Policy: ENROTH_MM8_ENHANCED_MINOTAUR=1 explicit opt-in. Native off leaves native class catalog.
+ENROTH_MM8_MINOTAUR_DEFAULT_PATH chooses existing/native-family adoption while explicit class identity retains
+Light/Dark. Latest enabled17 complement and historical enabled/disabled profile phases are separate from default
+regular off checks.
+
+### MINO-03
+
+Independent chosen native school19/20 Master3/GM4 and opposite0 in all four forms. Actual PartyCreation_ClassNext
+explicitly chooses named Light/Dark and paid guild/cast cases distinguish them.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-05
+
+Promotion uses preserve-current-vitals identity transition, tests retain learned values/skills and only expected quest
+XP/awards. GM requires separately paid teaching, no spell grant.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-06
+
+Actual original Minotaur initial quest topic in mixed Light/Dark/ordinary/honorary/fifth owners preserves dual item
+cleanup, independent native awards/35000vs25000XP, flags and repeat route. Quest inputs supplied fixtures, not
+acquired campaign claim.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-07
+
+Four-form test independently expects native skill3 Axe cap4 for Lord, Plate11 cap3 and Armsmaster35 cap3. Source
+preserves base native Axe rather than blindly granting it.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-08
+
+Actual nonMinotaur appearance refuses helmet/boots/shield and accepts ordinary learned Plate/Chain equip. Independent
+form policy prevents appearance/author overrides from bypassing class limits.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-09
+
+Independent native Cleric2/promoted3 SP base/growth, Personality and GM Meditation28 retained. Current getters consume
+selected copied rules, actual enabled creation starts at computed mana. No natural level-training career claim.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-10
+
+Independent four-form assertion preserves native Minotaur8/9 HP base/growth while SP uses Cleric inputs. Current
+creation additionally compares selected native tables.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-14
+
+Feature-disabled catalog preserves native rules. Actual fresh disabled provider file phases refuse enhanced required
+identities, primary/backup/quicksave preservation and learned bits checked. No fallback downgrading.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+### MINO-15
+
+Stable enroth:minotaur-{light,dark} base/Lord version1 identity is required class-state capability. Historical
+writer/continue/verify and disabled refusal preserve explicit paths, never infer from current defaults.
+
+Limit: Four stable path/tier forms, explicit creation input, native-family adoption and live
+guild/book/cast/teachers/quest input pass. Declared rank/funds/quest fixtures are explicit. Broad every-rank, all
+native/custom recruit careers, inactivity/travel/new-game/fresh matrix and installed package remain separate.
+
+Source owners:
+
+- [MM8EnhancedMinotaur.cpp](../src/Engine/MM8/MM8EnhancedMinotaur.cpp)
+- [MM8EnhancedMinotaurAdoption.cpp](../src/Engine/MM8/MM8EnhancedMinotaurAdoption.cpp)
+
+Executed witnesses:
+
+- `MM8EnhancedMinotaur.FourStableFormsKeepNativeBodiesAndUseIndependentClericMagicInputs`
+  ([definition](../src/Engine/MM8/Tests/MM8EnhancedMinotaur_ut.cpp)).
+- `MM8MinotaurConsumers.BothPathsAcquireSelfAndChosenMagicThroughNativeGuildInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MinotaurConsumers.cpp)).
+
+## 22. Fortune's Turn
+
+### FORTUNE-02
+
+Actual HUD dice/chest controls never alter launch capability. Foreign title flags do not enable MM8 providers.
+
+Limit: Launch capability, independent session dice checkbox and chest-only flag remain distinct, title-owned and
+exposed in actual HUD/Session Mods input. This closes switch policy only.
+
+Source owners:
+
+- [PrivateMods.cpp](../src/Engine/Mods/PrivateMods.cpp)
+- [MM8FortunesTurn.cpp](../src/GUI/UI/MM8FortunesTurn.cpp)
+
+Executed witnesses:
+
+- `MM8HudLayout.FortuneSwitchesPreserveNativePartyAndMapSurfaces`
+  ([definition](../src/GUI/Tests/MM8HudLayout_ut.cpp)).
+- `MM8FortunesTurn.HudSwitchesAreIndependentAndNeverChangeTheLaunchCapability`
+  ([definition](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp)).
+
+Policy: ENROTH_MM8_MONSTER_LOOT_REROLL=1 enables unified capability including chests. ENROTH_MM8_CHEST_REROLL=1
+remains independent chest-only compatibility. Session MM8MonsterLootRerollInGame and chest flags require their own
+launch capability. Actual tests declare enabled capability and toggle session control.
+
+### FORTUNE-05
+
+Declared clicked random event invokes actual input and follows native source into shared receipt while nonrandom quest
+effects execute once. Original d09 shelf input separately witnesses authored exhaustion. Complete shelf catalog
+remains open.
+
+Limit: Actual clicked native random event once-only effects, repeated Reroll/Take/cancel and fork roundtrip/toggle.
+Complete bookshelf catalogue remains FORTUNE15–18, and fixture script scope must be stated.
+
+Source owners:
+
+- [MM8FortunesTurn.cpp](../src/GUI/UI/MM8FortunesTurn.cpp)
+- [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp)
+
+Executed witnesses:
+
+- `MM8FortunesTurn.ClickedRandomEffectsExecuteOnceThroughRerollCancelCodecRoundTripAndToggle`
+  ([definition](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp)).
+
+### FORTUNE-08
+
+Actual successful Enchant Item book cast opens native-pool preview and repeated rolls consume initial mana/recovery
+once. Real owner/stale raw record boundary included.
+
+Limit: Successful actual Enchant Item cast publishes native-pool preview. Repeated rolls do not charge mana/recovery
+again. Retained owner/stale raw same-ID record refuses. Item/skill/mana prerequisites declared.
+
+Source owners:
+
+- [MM8FortunesTurn.cpp](../src/GUI/UI/MM8FortunesTurn.cpp)
+- [MM8SharedSpells1.cpp](../src/Engine/Spells/MM8SharedSpells1.cpp)
+
+Executed witnesses:
+
+- `MM8FortunesTurn.SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolAndSpendCastManaAndRecoveryOnce`
+  ([definition](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp)).
+
+## 24. Vendor refresh, portraits, armor and mod combinations
+
+### MOD-01
+
+Actual onHouseEntered calls native both-bank/allphysical guild generators exactly once per new visit and publishes
+native deadlines. Four shop families/sevenguilds + separate vendor ordinary-file phases cover supported generators.
+
+Limit: Four physical shop families, both banks, seven authored guilds/all nine school shelves/all twelve physical
+groups, actual buy holes/tab switches/new visit/native-off deadlines and fresh vendor phases pass.
+Closed/banned/eligibility refusal under enabled entry-refresh remains MOD03 specific gap. No installed acceptance
+inferred.
+
+Source owners:
+
+- [Shops.cpp](../src/GUI/UI/Houses/Shops.cpp)
+- [MagicGuild.cpp](../src/GUI/UI/Houses/MagicGuild.cpp)
+
+Executed witnesses:
+
+- `VendorRefreshMod.MM8EntryRefreshRequiresItsOwnEnabledCapabilityAndFreshVisit`
+  ([definition](../src/GUI/UI/Houses/Tests/VendorRefreshMod_ut.cpp)).
+- `MM8Shops.VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreservesPurchasesWithinTheVisit`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Shops.cpp)).
+
+Policy: ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY must equal1 for MM8 only. Missing/other values preserve native deadline
+policy. Tests explicitly toggle MM8 on/off and keep a foreign MM7 flag on to prove isolation.
+
+### MOD-02
+
+Four shop-family physical-bank matrix and all7guilds all9school shelves and all12physical groups matrix exercise each
+physical group, not merely visible shelf tab. Retained purchase holes and inactive stock tails checked.
+
+Limit: Four physical shop families, both banks, seven authored guilds/all nine school shelves/all twelve physical
+groups, actual buy holes/tab switches/new visit/native-off deadlines and fresh vendor phases pass.
+Closed/banned/eligibility refusal under enabled entry-refresh remains MOD03 specific gap. No installed acceptance
+inferred.
+
+Source owners:
+
+- [Shops.cpp](../src/GUI/UI/Houses/Shops.cpp)
+- [MagicGuild.cpp](../src/GUI/UI/Houses/MagicGuild.cpp)
+
+Executed witnesses:
+
+- `VendorRefreshMod.MM8EntryRefreshRequiresItsOwnEnabledCapabilityAndFreshVisit`
+  ([definition](../src/GUI/UI/Houses/Tests/VendorRefreshMod_ut.cpp)).
+- `MM8Shops.VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreservesPurchasesWithinTheVisit`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Shops.cpp)).
+
+### MOD-04
+
+Current disabled controls preserve future deadline and raw stocks even with foreign MM7 flag on. Historical vendor
+writer/buyer/continue/verify restores retained native deadlines when toggled off.
+
+Limit: Four physical shop families, both banks, seven authored guilds/all nine school shelves/all twelve physical
+groups, actual buy holes/tab switches/new visit/native-off deadlines and fresh vendor phases pass.
+Closed/banned/eligibility refusal under enabled entry-refresh remains MOD03 specific gap. No installed acceptance
+inferred.
+
+Source owners:
+
+- [Shops.cpp](../src/GUI/UI/Houses/Shops.cpp)
+- [MagicGuild.cpp](../src/GUI/UI/Houses/MagicGuild.cpp)
+
+Executed witnesses:
+
+- `VendorRefreshMod.MM8EntryRefreshRequiresItsOwnEnabledCapabilityAndFreshVisit`
+  ([definition](../src/GUI/UI/Houses/Tests/VendorRefreshMod_ut.cpp)).
+- `MM8Shops.VendorRefreshRegeneratesBothBanksOnlyAtEnabledEntryAndPreservesPurchasesWithinTheVisit`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Shops.cpp)).
+
+### MOD-15
+
+Full finite requested horseshoe operation set and ordinary file continuation supported. Source item grant is fixture,
+natural world acquisition/installed visual quality are outside this row.
+
+Limit: Default-enabled 2–10 popup actual body/fifth portrait, cancel/reorder/stale/overflow, once-only item
+consumption and native disabled2 are tested. Historical separate-process canceled-cursor/save/10-point
+claim/reload/off continuation passes. Source-owned item grant is declared, no natural horseshoe discovery/installed
+visual claim.
+
+Source owners:
+
+- [UIMonsterLoot.cpp](../src/GUI/UI/UIMonsterLoot.cpp)
+- [MM8ItemUse.cpp](../src/Engine/MM8/MM8ItemUse.cpp)
+
+Executed witnesses:
+
+- `MM8ItemUse.HorseshoeGivesTheClickedMemberTwoSkillPoints`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemUse.cpp)).
+
+Policy: ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE missing or any value except0 enables MM8 choice by default. Exact0
+selects native2 points. This differs intentionally from other optional feature exact1 opt-ins.
+
+## 25. Atlas, builds, installation and diagnostics
+
+### DELIVERY-06
+
+Tracked fork history/license/notices and upstream attribution remain in CREDITS.md, LICENSE and docs/upstream.md.
+Static finite preservation obligation.  no runtime acceptance claimed.
+
+Source owners:
+
+- [CREDITS.md](../CREDITS.md)
+- [LICENSE](../LICENSE)
+
+Evidence mode: ['static tracked history/license/notices/attribution inspection']
+
+### DELIVERY-08
+
+Accepted Dec17 replacement links verified external protected snapshot002647Z before install003347Z, exact manifest
+hash and256 protected entries/preferences. Snapshot pointer says verified. No new installation occurs in this audit.
+
+Source owners:
+
+- [GameBuild.swift](../launcher/GameBuild.swift)
+
+Evidence mode: ['accepted install transaction and external snapshot.  isolated owner-copy loads and bounded fixed-path
+startup, no hardware/heard-media claim']
+
+### DELIVERY-09
+
+Accepted transaction records owner_files_unchanged true and protected manifest identities, with separate bounded
+isolated copied-owner-load gate. This proves installed44d preservation/copy-load scope, not currentS250 installation
+or original-native import.
+
+Source owners:
+
+- [GameBuild.swift](../launcher/GameBuild.swift)
+
+Evidence mode: ['accepted install transaction and external snapshot.  isolated owner-copy loads and bounded fixed-path
+startup, no hardware/heard-media claim']
+
+### DELIVERY-15
+
+Accepted Dec17 transaction reports replacement_verified and reviewed bounded installed startups before
+cleanup_completed, with explicit superseded/staged app removals. Profiles excluded. No new deletion authorized by
+audit.
+
+Source owners:
+
+- [GameBuild.swift](../launcher/GameBuild.swift)
+
+Evidence mode: ['accepted install transaction and external snapshot.  isolated owner-copy loads and bounded fixed-path
+startup, no hardware/heard-media claim']
+
+### DELIVERY-16
+
+Protected owner files are byte-identical across accepted replacement, cleanup scopes app bundles, and copy-load gates
+avoid live saves. Any future owner-data alteration still requires separate scoped authorization.
+
+Source owners:
+
+- [GameBuild.swift](../launcher/GameBuild.swift)
+
+Evidence mode: ['accepted install transaction and external snapshot.  isolated owner-copy loads and bounded fixed-path
+startup, no hardware/heard-media claim']
+
+### DELIVERY-17
+
+Public release stays optional.  proprietary assets/saves/mods/logs remain ignored private inputs. Tracked
+local-game-data contains only README. Public summaries are bounded and this detailed ledger remains private.
+
+Source owners:
+
+- [.gitignore](../.gitignore)
+- [README.md](../local-game-data/README.md)
+
+Evidence mode: ['tracked-file/privacy source inspection, private evidence paths', 'static tracked
+history/license/notices/attribution inspection']
+
+## 26. Verification discipline and final acceptance
+
+### VERIFY-01
+
+All 660 fixed requirements have a unique current source/test/content disposition in the joined audit. Existing XML,
+receipt and source identities are checked before this bounded completion-accounting claim.
+
+Limit: Audit-only process closure at this checkpoint. Does not certify unfinished runtime requirements or replace
+future affected-change acceptance.
+
+Source owners:
+
+- [AGENTS.md](../AGENTS.md)
+- [test_policy.py](../tools/test_policy.py)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+Policy: Read-only source and existing receipt audit. No new game execution, app replacement or owner-profile writes.
+
+### VERIFY-02
+
+Policy/status/receipts separate parser/unit, ordinary-input headless, hidden rendering, fresh-process, native
+compatibility and owner-visible modes. Quickspell Installed names mean hero installation, not application delivery.
+
+Source owners:
+
+- [AGENTS.md](../AGENTS.md)
+- [test_policy.py](../tools/test_policy.py)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### VERIFY-03
+
+Required policy and archived guards use coherent focused batches then broad suites/fresh-process chains at
+transaction/final milestones. Docs-only audit triggers no gameplay suite. Current execution-to-source delta is docs
+only.
+
+Source owners:
+
+- [AGENTS.md](../AGENTS.md)
+- [test_policy.py](../tools/test_policy.py)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### VERIFY-04
+
+Accepted shared integration matrices contain MM7 baselines and relevant MM6 controls. LatestS250 is MM8 test-only and
+guard plan explains MM6 unaffected scope. Unchanged prior shared evidence is reusable.  no current MM6 run invented.
+
+Source owners:
+
+- [AGENTS.md](../AGENTS.md)
+- [test_policy.py](../tools/test_policy.py)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### VERIFY-05
+
+Latest regular explicitly records45 declared skips with reasons/triggers and17 enabled MM8 complements passed. 843 MM8
+regular cases have no undisclosed skips. External MM6 references/optional MM7 skips are separate verdicts.
+
+Source owners:
+
+- [AGENTS.md](../AGENTS.md)
+- [test_policy.py](../tools/test_policy.py)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+### VERIFY-06
+
+Independent negative controls exercise malformed ownership, stale topic/selection/caster eligibility and uncertain
+commit authority before payment/publication. Archived prior book/dialogue repair red/green controls complement actual
+source predicates.
+
+Source owners:
+
+- [MM8InventorySnapshot_ut.cpp](../src/Engine/Snapshots/Tests/MM8InventorySnapshot_ut.cpp)
+- [MM8RosterAdmission_ut.cpp](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp)
+
+Executed witnesses:
+
+- `MM8InventorySnapshot.MalformedGraphsAndUnsupportedRecordsRefuseWithoutRepairOrPublication`
+  ([definition](../src/Engine/Snapshots/Tests/MM8InventorySnapshot_ut.cpp)).
+- `MM8Spellbook.PageRequestsRefuseUnavailableAndInvalidNumbersWithoutChangingTheBook`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Spellbook.cpp)).
+
+### VERIFY-07
+
+Private data/saves/logs/frames retain source/binary/data/hash links under private SSD artifacts.  tracked docs use
+bounded summaries. No proprietary payload copied to public repository by audit.
+
+Source owners:
+
+- [.gitignore](../.gitignore)
+- [README.md](../local-game-data/README.md)
+
+Evidence mode: ['tracked-file/privacy source inspection, private evidence paths', 'static policy/source inspection and
+archived source-fenced guards.  not gameplay itself']
+
+### VERIFY-08
+
+Packet byte copies, exact save hashes and explicit pre-callback RNG endpoints compare at same admission boundary.
+Independent staged decode and retained sources do not hide RNG draws through regeneration.
+
+Source owners:
+
+- [MM8SessionRestore.cpp](../src/Engine/MM8/MM8SessionRestore.cpp)
+- [MM8SessionClock_ut.cpp](../src/Engine/Snapshots/Tests/MM8SessionClock_ut.cpp)
+
+Executed witnesses:
+
+- `MM8SessionClock.AllTenWordsRemainLosslessAndTruncationCannotPublish`
+  ([definition](../src/Engine/Snapshots/Tests/MM8SessionClock_ut.cpp)).
+- `MM8Saves.OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Saves.cpp)).
+
+### VERIFY-09
+
+Strict startup title filters, exact disposable markers/safe slots and nonsymlink profile checks reject foreign/native
+endpoints. Runners fence private copies/source/data with owner_profiles_used false. Owner-copy reads are separate.
+
+Source owners:
+
+- [MM8SessionFile.cpp](../src/Engine/MM8/MM8SessionFile.cpp)
+- [MM8SessionProfile_ut.cpp](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)
+
+Executed witnesses:
+
+- `MM8SessionProfile.MarkerPersistsAndRamOrForeignTitlesClearTheRegistry`
+  ([definition](../src/Engine/MM8/Tests/MM8SessionProfile_ut.cpp)).
+- `MM8Headless.PublicStartupRemainsClosedAndTestAdmissionRejectsNativeProfiles`
+  ([definition](../test/Bin/GameTest/GameTests_MM8.cpp)).
+
+### VERIFY-14
+
+All 660 fixed requirements have a unique current source/test/content disposition in the joined audit. Existing XML,
+receipt and source identities are checked before this bounded completion-accounting claim.
+
+Limit: Audit-only process closure at this checkpoint. Does not certify unfinished runtime requirements or replace
+future affected-change acceptance.
+
+Source owners:
+
+- [AGENTS.md](../AGENTS.md)
+- [test_policy.py](../tools/test_policy.py)
+
+Executed witnesses:
+
+- `MM8SystemsJourney.DISABLED_A_EarnRemainsObjective`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsJourney.cpp)).
+
+## GrayFace per-entry closure ledger
+
+### GF-S9
+
+Original monster table has no STEAL caller. Explicit STEAL program creates earned physical theft before actual death
+and loot. This closes feedback logic, not natural original encounter acquisition.
+
+Limit: Original monster table has no STEAL caller. Explicit STEAL program creates earned physical theft before actual
+death and loot. This closes feedback logic, not natural original encounter acquisition.
+
+Source owners:
+
+- [Actor.cpp](../src/Engine/Objects/Actor.cpp)
+- [GameConfig.h](../src/Application/GameConfig.h)
+
+Executed witnesses:
+
+- `MM8StolenRecovery.FullThiefKeepsNativeCandidateAndSaveDrawsButCorrectedFeedbackRequiresATransfer`
+  ([definition](../test/Bin/GameTest/GameTests_MM8StolenRecovery.cpp)).
+
+Policy: gameplay.fix_mm8_stolen_item_recovery defaults true, both settings exercised.
+
+### GF-M21
+
+Declared legal potion/skill/items isolate real right-click destructive alchemy. Levels1–4 and both modes test Hardened
+preservation and native break-all. Natural potion acquisition and installed visuals separate.
+
+Limit: Declared legal potion/skill/items isolate real right-click destructive alchemy. Levels1–4 and both modes test
+Hardened preservation and native break-all. Natural potion acquisition and installed visuals separate.
+
+Source owners:
+
+- [Character.cpp](../src/Engine/Objects/Character.cpp)
+- [UIPopup.cpp](../src/GUI/UI/UIPopup.cpp)
+
+Executed witnesses:
+
+- `MM8ItemEffects.DestructiveAlchemyConsumesInputsOnceAndUsesNativeDamageAndHardenedModes`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemEffects.cpp)).
+
+Policy: gameplay.fix_mm8_alchemy_hardened_items defaults true. Native-off random-target/guard ordering retained.
+
+### GF-O12
+
+Message-level UIMSG_CastSpellFromBook input, not ordinary book GUI input. Dead+weak fixture, mana debit and actual
+party Haste comparator establish this bounded predicate. Whole ordinary spellbook lifecycle remains separate.
+
+Limit: Message-level UIMSG_CastSpellFromBook input, not ordinary book GUI input. Dead+weak fixture, mana debit and
+actual party Haste comparator establish this bounded predicate. Whole ordinary spellbook lifecycle remains separate.
+
+Source owners:
+
+- [MM8SharedSpells1.cpp](../src/Engine/Spells/MM8SharedSpells1.cpp)
+- [GameConfig.h](../src/Application/GameConfig.h)
+
+Executed witnesses:
+
+- `MM8SharedSpells1.HasteWithDeadWeakMember`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SpellsC1.cpp)).
+
+Policy: fix_haste_dead_weak_members defaults true. Native-off comparison in the same executed test.
+
+### GF-O29
+
+Actual native transport and tier start, then real enemy melee defeats party. Strong-enemy operands declared, no
+death/HP injection. Verifies destination,week,gold,deaths,wins,arena reset and award. This is one explicit crash
+regression, not all arena scripts.
+
+Limit: Actual native transport and tier start, then real enemy melee defeats party. Strong-enemy operands declared, no
+death/HP injection. Verifies destination,week,gold,deaths,wins,arena reset and award. This is one explicit crash
+regression, not all arena scripts.
+
+Source owners:
+
+- [MM8PartyDeath.cpp](../src/Engine/MM8/MM8PartyDeath.cpp)
+- [MM8Arena.cpp](../src/Engine/MM8/MM8Arena.cpp)
+
+Executed witnesses:
+
+- `MM8Arena.ActualCombatDefeatLeavesArenaThroughNativeWeekAndRespawn`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Arena.cpp)).
+
+Policy: Native MM8 arena exit and defeat route, port-owned replacement for legacy crash.
+
+### GF-P7
+
+Actual right-click improper target source/target conservation, valid consumption, broken-target/native-off costs.
+Declared items/skills not naturally acquired. Historical fresh item continuation also passes.
+
+Limit: Actual right-click improper target source/target conservation, valid consumption, broken-target/native-off
+costs. Declared items/skills not naturally acquired. Historical fresh item continuation also passes.
+
+Source owners:
+
+- [UIPopup.cpp](../src/GUI/UI/UIPopup.cpp)
+- [GameConfig.h](../src/Application/GameConfig.h)
+
+Executed witnesses:
+
+- `MM8ItemEffects.EnchantingPotionsUseNativeCrossbowsAndExpiryWithDefaultAndVanillaRefusalCosts`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemEffects.cpp)).
+
+Policy: fix_mm8_wasted_item_potions defaults true for Hardening/enchanting refusal. Recharge improper-target path
+preserves cursor natively.
+
+### GF-P8
+
+Actual item500 target receives Hardened flag with valid payment, disabled artifact cutoff retains raw target and
+cursor. Break-all consumes actual Hardened result. Does not prove naturally obtained artifact.
+
+Limit: Actual item500 target receives Hardened flag with valid payment, disabled artifact cutoff retains raw target
+and cursor. Break-all consumes actual Hardened result. Does not prove naturally obtained artifact.
+
+Source owners:
+
+- [UIPopup.cpp](../src/GUI/UI/UIPopup.cpp)
+- [GameConfig.h](../src/Application/GameConfig.h)
+
+Executed witnesses:
+
+- `MM8ItemContinuation.HardeningInputSurvivesTheRealBreakAllConsumerWithNativeRefusalComparison`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemContinuation.cpp)).
+
+Policy: fix_mm8_harden_artifacts defaults true. Cutoff600 versus original500, independent wasted-potion control.
+
+## Source
+
+- [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.
+- [Current status](mm8-status.md#completion-accounting), with dated accounting and source/installed boundaries.
+- [Testing policy](testing.md#required-regression-cadence), including documentation-only work and evidence modes.
+- [GrayFace reference](mm8-grayface-patch-reference.md), with per-entry policy and bounded dispositions.
+
+See also: [validation plan](mm8-validation-plan.md), [source and privacy](source-and-privacy.md)

@@ -75,7 +75,7 @@ SYS identifiers refer to the fixed inventory in [MM8 status](mm8-status.md#fixed
 | SYS-51–52 Minotaur and Dragoon | Complete package combinations, natural prerequisites and Dragoon story candidate | Extend accepted forms/services/files |
 | SYS-53 Fortune's Turn | Full source census, natural acquisition and final combinations | Extend accepted native providers |
 | SYS-54 All Artifacts/Storage | Broader reward owners, acquisition and mod combinations | Retain accepted collection/stash files |
-| SYS-55 vendor-on-visit refresh | Complete native physical groups and domain combinations | Extend accepted optional refresh |
+| SYS-55 vendor-on-visit refresh | Closed/banned/eligibility refusal and final combinations | Retain accepted physical-group matrices and fresh vendor continuation |
 | SYS-56 overrides and SYS-58 delivery | Complete art/configuration combinations and current helper acceptance | Retain accepted overrides, then frozen delivery |
 
 Retain the accepted held Lloyd mastery, same-map Town Portal autosave, map-note ownership, Hour of Power metadata
@@ -83,6 +83,12 @@ and named guild/service contracts. Extend their remaining source, route, present
 domains only where the next outcome requires them. Determine independent native intent before fixing disputed
 behavior. Existing refusal of some turn/rest/queued/targeted save states is a policy/implementation boundary,
 not a test-only task or permission to silently drop state.
+
+The separate racial ability catalogues, listed spell-source/target modes, Inn transaction protocol, vendor physical
+groups and selected Minotaur rules now have accepted narrow checklist dispositions. Remaining magic work concerns
+the broader mastery/effect/lifecycle/source contracts, rather than another unchanged catalogue initialization.
+The inventory codec refuses nonempty extra records beyond ordinary allocator ownership, while preserving vacant
+opaque backing. Resolve that concrete owner/import gap before claiming all inventory records continue.
 
 Date runtime already has executed live synthetic timer/input and bank continuation evidence. Do not schedule a
 nonexistent missing timer hook from an older foundation note. Periodic timers, map lifecycle and long world-time
@@ -162,6 +168,10 @@ full context before broad regression. Do not rerun every unchanged image or camp
 work can proceed after authorization if a disputed mod oracle blocks only this adapter.
 
 ### P0: reconcile evidence before spending engine time
+
+The December 17 full fixed-ID reconciliation is complete at its named source checkpoint. Reuse the
+[accepted evidence](mm8-checklist-evidence.md) and [current census](mm8-status.md#completion-accounting).
+Future batches refresh affected rows and unresolved predicates rather than repeating a full read-only sweep.
 
 Join each selected requirement to its source owner, independent native contract, named existing case/receipt and
 remaining acceptance predicate. Separate missing code, missing oracle, missing fixture and final acceptance.

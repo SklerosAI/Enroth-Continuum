@@ -63,6 +63,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   campaign, persistence and final acceptance work.
 - [MM8 full implementation to-do](mm8-full-implementation-todo.md): exhaustive implementation and acceptance checklist
   for campaign systems, durable saves, mods, custom characters, GrayFace entries and Mac delivery.
+- [MM8 checklist evidence](mm8-checklist-evidence.md): accepted fixed-requirement dispositions and their bounded proof modes.
 - [MM8 architecture](mm8-architecture.md): minimal shared-engine seams, active roster view, native ID translation,
   resource roles, native-first saves and title-specific behavior.
 - [MM8 data and rules](mm8-data-and-rules.md): source/data research on binary layouts, tables, events, executable

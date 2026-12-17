@@ -263,6 +263,9 @@ Counts distinguish executed cases from named conditional skips. They are not fea
 The enabled MM8 builtin/Cauri and armor complements have no skips. Unconfigured optional/reference cases in sibling
 selections retain their declared triggers. They do not supply unexecuted positive evidence.
 
+The following census belongs to the historical December 12–13 milestone.
+See [current accounting](#completion-accounting) for the reconciled checklist.
+
 | Checklist group | Checked | Requirements |
 | --- | ---: | ---: |
 | Foundations | 15 | 15 |
@@ -308,6 +311,34 @@ Start through ordinary New Game or the owner's own save. No supplied character, 
 state is required. A new crash, lost save, blocked quest or unusable surface takes precedence over feature expansion.
 
 ## Completion accounting
+
+The December 17 read-only reconciliation joins every fixed requirement to current source, existing execution or an
+explicit partial/deferred disposition. It accepts 90 additional narrow contracts without changing runtime code,
+requirement wording or denominators. No previous checked requirement has a located contradiction requiring reopening.
+The [evidence record](mm8-checklist-evidence.md) owns accepted scope and modes. Detailed per-ID proofs stay on the SSD.
+
+| Current checklist group | Before | Reconciled | Requirements |
+| --- | ---: | ---: | ---: |
+| Foundations | 15 | 15 | 15 |
+| Main delivery | 78 | 162 | 445 |
+| GrayFace entries | 61 | 67 | 189 |
+| Deferred future | 0 | 0 | 11 |
+| Total | 154 | 244 | 660 |
+
+That is 37.0% of the fixed checklist, up from 23.3%. Excluding foundations and separately deferred work gives
+229 of 634 active delivery/GrayFace requirements, or 36.1%. These are requirement counts, not engineering effort,
+player readiness or a percentage of the campaign. The 500 recent bounded outcomes use a different denominator.
+The coded-system inventory below is unchanged by this evidence-only reconciliation.
+
+Remaining broad gates include finite campaign/content completion, natural full routes, original-game save import
+and continuation, complete native item/resource/mastery/lifecycle domains, required-mod combinations and matching
+installed Mac input/media/long-play acceptance. A nonempty extra inventory record beyond the ordinary allocator
+range is still refused. Opaque unused bytes are preserved, which does not close all-record continuation.
+Deterministic MM8 trace replay remains absent. Audit-only process closures do not imply those systems are complete.
+
+The audit reads existing passing XML and artifacts without running gameplay, rebuilding or replacing the app.
+The runtime/test source stays at `7ebcf5b92547de8beb8968b26bb2aee69fbc972e`. Installed replacement evidence retains
+its own older helper identity and copied-profile scope. Future runtime changes trigger the affected testing cadence.
 
 The historical December 4 input-journey checkpoint records 55 of 444 active delivery rows and 4 of 189 GrayFace
 rows closed. Fifteen foundation rows and eleven explicitly deferred future rows use separate denominators.

@@ -117,6 +117,17 @@ supported input/save journey before expanding finite domains and complete campai
 to their native owners. Original-save compatibility remains a separate branch before final installed acceptance.
 This planning order does not close any requirement or authorize execution during a planning-only task.
 
+## December 17 evidence reconciliation
+
+The read-only reconciliation reviews every fixed requirement against current source, existing executed receipts or
+an explicit content/process disposition. The [evidence record](mm8-checklist-evidence.md) owns the accepted narrow
+contracts and limits. [Current accounting](mm8-status.md#completion-accounting) reports the census. No requirement
+wording or denominator changes. No new game execution or installed replacement occurs during this audit.
+
+The retained historical activation sentence in CUSTOM-30 is superseded by checked CUSTOM-39. CUSTOM-41's historical
+selected-profile activation sentence is superseded by the current provider path, while complete appearance-provider
+refusal acceptance remains open. These annotations do not change either fixed requirement or its acceptance scope.
+
 ## How to close an item
 
 An unchecked item means full acceptance remains open. It can represent missing code, incomplete integration, missing
@@ -181,7 +192,7 @@ explicit contracts, rather than every theoretical combination of world states.
 
 - [x] **INT-01** Review all staged source/test changes and the independent pending documentation changes together.
 - [x] **INT-02** Resolve any late source issues with focused controls before another broad run.
-- [ ] **INT-03** Bind completed results to the actual final source state, including late MM8-only profile/menu guards.
+- [x] **INT-03** Bind completed results to the actual final source state, including late MM8-only profile/menu guards.
 - [ ] **INT-04** Repeat the three-process native-profile gate on the final build, without the internal load override.
 - [x] **INT-05** Verify ordinary save/load, F5/F9, travel autosave, backup fallback and retained unknown-entry
   behavior remain green.
@@ -194,11 +205,11 @@ explicit contracts, rather than every theoretical combination of world states.
 - [ ] **INT-09** Rebuild the committed revision and confirm the helper embeds that exact revision.
 - [ ] **INT-10** Reapply the original MM8 dragon icon to the final helper and verify icon metadata and strict
   signature.
-- [ ] **INT-11** Consolidate verified lane work into codex/mm8 and preserve uncommitted/private contents before
+- [x] **INT-11** Consolidate verified lane work into codex/mm8 and preserve uncommitted/private contents before
   retirement.
-- [ ] **INT-12** Archive the two temporary MM8 worktrees and retire only integrated or explicitly equivalent temporary
+- [x] **INT-12** Archive the two temporary MM8 worktrees and retire only integrated or explicitly equivalent temporary
   refs.
-- [ ] **INT-13** Leave one continuing MM8 branch/worktree at round end while preserving MM6/MM7 worktrees and reserved
+- [x] **INT-13** Leave one continuing MM8 branch/worktree at round end while preserving MM6/MM7 worktrees and reserved
   refs.
 - [x] **INT-14** Record the final bounded verdict and the still-open campaign, native-import, mod and installed gates.
 
@@ -209,7 +220,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
 
 - [ ] **DATA-01** Complete a finite private ledger of native catalogs, consumers and reachable content, with
   evidence-backed unused dispositions.
-- [ ] **DATA-02** Recognize supported original executable variants and reject launcher stubs, foreign titles and
+- [x] **DATA-02** Recognize supported original executable variants and reject launcher stubs, foreign titles and
   unsupported relinks clearly.
 - [ ] **DATA-03** Keep native-to-engine class, skill, spell, item, monster, house, map, NPC and frame identities
   explicit at boundaries.
@@ -225,7 +236,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
   catalog disposition.
 - [ ] **DATA-09** Validate cross-references against independently selected definitions, never values observed in the
   incoming save or live state.
-- [ ] **DATA-10** Keep copied resource generations coherent across archive bytes, map metadata, inventory footprints,
+- [x] **DATA-10** Keep copied resource generations coherent across archive bytes, map metadata, inventory footprints,
   NPC domains and entity definitions.
 - [ ] **DATA-11** Define explicit resource/mod reload behavior and rebuild frozen contexts when definitions change.
 - [ ] **DATA-12** Audit every remaining MM7 map, enum, table, localization and resource-name assumption reached by
@@ -242,23 +253,23 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
 ## 3. Startup, profiles and title isolation
 
 - [ ] **BOOT-01** Verify the title-locked MM8 helper accepts only MM8 and uses the intended data provenance.
-- [ ] **BOOT-02** Verify explicit persistent-profile launch and no-profile RAM preview behave as documented.
+- [x] **BOOT-02** Verify explicit persistent-profile launch and no-profile RAM preview behave as documented.
 - [ ] **BOOT-03** Complete the normal startup policy for the finished runtime without mislabeling a preview as a
   completed campaign.
 - [ ] **BOOT-04** Keep MM8 profiles, saves, configuration, logs, mods and recording settings separate from MM6/MM7.
-- [ ] **BOOT-05** Reject wrong or unsupported profile markers before configuration or log writes.
-- [ ] **BOOT-06** Reject profile/data-tree overlap and game-data directories before creating a marker or
+- [x] **BOOT-05** Reject wrong or unsupported profile markers before configuration or log writes.
+- [x] **BOOT-06** Reject profile/data-tree overlap and game-data directories before creating a marker or
   configuration.
-- [ ] **BOOT-07** Keep the user filesystem and atomic writer on the same canonical native profile root.
-- [ ] **BOOT-08** Reject unsafe root, saves, config, marker, log and slot endpoints without changing unrelated files.
+- [x] **BOOT-07** Keep the user filesystem and atomic writer on the same canonical native profile root.
+- [x] **BOOT-08** Reject unsafe root, saves, config, marker, log and slot endpoints without changing unrelated files.
 - [ ] **BOOT-09** Verify missing, unreadable, removed, changed and malformed profile endpoints produce a useful
   refusal.
-- [ ] **BOOT-10** Verify MM6/MM7 cannot adopt a marked MM8 profile and MM8 cannot adopt sibling-title profiles.
+- [x] **BOOT-10** Verify MM6/MM7 cannot adopt a marked MM8 profile and MM8 cannot adopt sibling-title profiles.
 - [ ] **BOOT-11** Exercise foreign environment variables, explicit paths, defaults, portable settings and path
   precedence.
 - [ ] **BOOT-12** Verify startup failure, normal shutdown and repeated title sessions clear title-owned process state
   correctly.
-- [ ] **BOOT-13** Preserve RAM-only defaults and exact-filter admission for broad tests and disposable-profile gates.
+- [x] **BOOT-13** Preserve RAM-only defaults and exact-filter admission for broad tests and disposable-profile gates.
 - [ ] **BOOT-14** Keep unsupported MM8 trace playback refused until a real title-correct trace path exists.
 
 Source and existing controls: [startup](../src/Application/Startup/GameStarter.cpp), [path
@@ -319,9 +330,9 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
   and receipts.
 - [ ] **INN-02** Verify every authored recruit offer, quest prerequisite, registration path and one-time availability
   rule.
-- [ ] **INN-03** Exercise offer inspection, acceptance, decline, Escape, duplicate, full-party and stale-confirmation
+- [x] **INN-03** Exercise offer inspection, acceptance, decline, Escape, duplicate, full-party and stale-confirmation
   paths.
-- [ ] **INN-04** Verify native protagonist and dismissal restrictions without applying MM7 hireling rules.
+- [x] **INN-04** Verify native protagonist and dismissal restrictions without applying MM7 hireling rules.
 - [ ] **INN-05** Exercise every active position and empty position with parties of one through five members.
 - [ ] **INN-06** Complete full inactive-character inspection across stats, skills, spells, inventory, biography,
   awards and conditions.
@@ -329,13 +340,13 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
   A custom native-profile fixture checks inspection after fresh load with changed definitions, and ordinary custom
   dismissal/inspection/rehire retains the same body. Full native-family, registered-custom, imported-save and
   platform acceptance remain open. Item transfers remain separate work.
-- [ ] **INN-07** Verify native Inn offer pages, selection, scrolling, hire, dismiss and rehire behavior.
-- [ ] **INN-08** Verify fees, eligibility and ownership change once, with no charge or lost character on refusal.
+- [x] **INN-07** Verify native Inn offer pages, selection, scrolling, hire, dismiss and rehire behavior.
+- [x] **INN-08** Verify fees, eligibility and ownership change once, with no charge or lost character on refusal.
 - [ ] **INN-09** Keep selection, recovery, turn queues and delayed casts valid when membership or order changes.
 - [ ] **INN-10** Keep actor/projectile/buff/beacon source identities valid after dismissal, rehire and reorder.
 - [ ] **INN-11** Test travel, rest, death and fresh reload with different occupied orders and recovering/inactive
   members.
-- [ ] **INN-12** Verify NPC dialogue recruits and Inn recruits use the same retained ownership and transaction rules.
+- [x] **INN-12** Verify NPC dialogue recruits and Inn recruits use the same retained ownership and transaction rules.
 - [ ] **INN-13** Verify repeated house entry, map refill and quest repetition cannot clone or reset a recruit.
 
 Source and existing controls: [catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [roster
@@ -424,7 +435,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 - [ ] **COMBAT-10** Verify unconsciousness, death, eradication, revival and party-defeat decisions.
 - [x] **COMBAT-11** Replace the legacy MM7 death/respawn route with MM8's native contract. Native destination,
   occupied-body revival and independent-owner controls pass, including both ordinary-file continuation routes.
-- [ ] **COMBAT-12** Implement and verify MM8 respawn HP/SP, destination, elapsed time, economy, quest and hire/recruit
+- [x] **COMBAT-12** Implement and verify MM8 respawn HP/SP, destination, elapsed time, economy, quest and hire/recruit
   effects.
 - [ ] **COMBAT-13** Verify XP, awards, corpse ownership, loot receipts and repeated kills.
 - [ ] **COMBAT-14** Exercise victory/defeat with summons, active buffs, temporary equipment and dismissed spell
@@ -456,15 +467,15 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 - [ ] **MAGIC-08** Verify Body school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-09** Verify Light school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-10** Verify Dark school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-11** Verify Dark Elf abilities and their distinct native school/skill mapping.
-- [ ] **MAGIC-12** Verify Vampire abilities and their distinct native school/skill mapping.
-- [ ] **MAGIC-13** Verify Dragon abilities, basic attacks, summons and flight rules.
-- [ ] **MAGIC-14** Verify books, learned-spell flags, quickspell selection, spellbook categories and empty/invalid
+- [x] **MAGIC-11** Verify Dark Elf abilities and their distinct native school/skill mapping.
+- [x] **MAGIC-12** Verify Vampire abilities and their distinct native school/skill mapping.
+- [x] **MAGIC-13** Verify Dragon abilities, basic attacks, summons and flight rules.
+- [x] **MAGIC-14** Verify books, learned-spell flags, quickspell selection, spellbook categories and empty/invalid
   selection.
-- [ ] **MAGIC-15** Exercise ordinary casts, scrolls, wands, racial abilities, event casts and monster casts
+- [x] **MAGIC-15** Exercise ordinary casts, scrolls, wands, racial abilities, event casts and monster casts
   separately.
 - [ ] **MAGIC-16** Verify all supported mastery ranks, costs, recovery, insufficient resources and class eligibility.
-- [ ] **MAGIC-17** Exercise actor, character, item, area, self and party targeting, including the fifth member and
+- [x] **MAGIC-17** Exercise actor, character, item, area, self and party targeting, including the fifth member and
   inactive source identities.
 - [ ] **MAGIC-18** Verify cancellation and queue rejection conserve scrolls, wand charges, mana, recovery and held
   items.
@@ -480,7 +491,7 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 - [x] **MAGIC-24** Native event cannonballs have owned launch, area impact, damage, sound and session semantics.
   The explicit selected-GOG policy replaces out-of-range lookups. Actual face input, rendering, controlled collision
   and three-process in-flight continuation pass. The player-bow damage path remains separate.
-- [ ] **MAGIC-25** Run an ordinary-source spell catalog sweep and retain independent refusal/cancellation regressions.
+- [x] **MAGIC-25** Run an ordinary-source spell catalog sweep and retain independent refusal/cancellation regressions.
 
 Source and existing controls: [spell dispatch](../src/Engine/Spells/CastSpellInfo.cpp), [MM8
 spells](../src/Engine/Spells/MM8SpellCasts.h), [spell rules](../src/Engine/MM8/MM8SpellRules.h), [personal
@@ -646,7 +657,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   effective bonuses add once, with registered rank caps preserved. Skills, buffs, reputation and balances remain
   fixtures. Transport input covers the scheduled original route records, native time/arrival and payment refusal,
   with a fresh-process paid-departure autosave check. Natural acquisition and complete service acceptance remain open.
-- [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
+- [x] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact
   deadline claims, expired receipts, next-month generation, inspection and repeated claims. Supplied town-hall
@@ -712,17 +723,17 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 ## 13. Complete session ownership and save entry points
 
 - [ ] **SAVE-01** Audit every runtime owner against its native or declared versioned persistence owner.
-- [ ] **SAVE-02** Complete supported character progression, conditions, attributes, resistances, buffs, presentation,
+- [x] **SAVE-02** Complete supported character progression, conditions, attributes, resistances, buffs, presentation,
   usage and beacons for all retained records.
 - [ ] **SAVE-03** Resolve every explicit omitted-field guard using a real owner or a proven unused/title-foreign
   disposition.
 - [ ] **SAVE-04** Preserve all inventory/item-store records, cursor, shops/guilds, refresh schedules and
   generated-artifact state.
 - [ ] **SAVE-05** Complete remaining NPC/group, overlay, timer, schedule, map-variable and map-note ownership.
-- [ ] **SAVE-06** Keep fresh-session provenance restricted to the true reset boundary.
-- [ ] **SAVE-07** Keep loaded-session capture tied to its complete original packet and never fall back to fresh
+- [x] **SAVE-06** Keep fresh-session provenance restricted to the true reset boundary.
+- [x] **SAVE-07** Keep loaded-session capture tied to its complete original packet and never fall back to fresh
   capture.
-- [ ] **SAVE-08** Allocate the next receipt and success metadata before durable IO, then publish only after confirmed
+- [x] **SAVE-08** Allocate the next receipt and success metadata before durable IO, then publish only after confirmed
   success.
 - [ ] **SAVE-09** Verify manual new-slot allocation reserves existing primary and backup names.
 - [ ] **SAVE-10** Verify named saves, rename/overwrite selection, quicksave rotation and F9 from all supported entry
@@ -739,11 +750,11 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
   completion.
 - [ ] **SAVE-14** Verify refusal leaves pending actions, resources, live state, slot selection and quicksave counters
   correct.
-- [ ] **SAVE-15** Preserve held items, active projectiles, inactive characters and all source references at supported
+- [x] **SAVE-15** Preserve held items, active projectiles, inactive characters and all source references at supported
   boundaries.
-- [ ] **SAVE-16** Validate every current/parked map and resource before publication without mutating live owners.
-- [ ] **SAVE-17** Retire old windows and dependent references before replacing Party/NPC owners.
-- [ ] **SAVE-18** Restore clock and RNG at the documented paused boundary before callbacks, and publish
+- [x] **SAVE-16** Validate every current/parked map and resource before publication without mutating live owners.
+- [x] **SAVE-17** Retire old windows and dependent references before replacing Party/NPC owners.
+- [x] **SAVE-18** Restore clock and RNG at the documented paused boundary before callbacks, and publish
   selection/receipt only after completion.
 - [ ] **SAVE-19** Verify post-publication failure quarantines the world and returns safely to Main Menu.
 - [x] **SAVE-20** Capture and persist the native save preview, load it into the menu, and verify native presentation
@@ -763,7 +774,7 @@ Source and existing controls: [capture](../src/Engine/Snapshots/MM8FreshSessionC
   compatibility claims.
 - [ ] **COMPAT-02** Verify native import separately from port-produced save continuation and custom-definition import.
 - [ ] **COMPAT-03** Complete all native character/Party/world owners needed by real imported progression.
-- [ ] **COMPAT-04** Preserve original backing, unknown entries, reserved metadata and opaque bytes whose semantics are
+- [x] **COMPAT-04** Preserve original backing, unknown entries, reserved metadata and opaque bytes whose semantics are
   not changed.
 - [ ] **COMPAT-05** Define original-native RNG/clock import policy independently of the port's required continuation
   extension.
@@ -771,16 +782,16 @@ Source and existing controls: [capture](../src/Engine/Snapshots/MM8FreshSessionC
   state.
 - [ ] **COMPAT-07** Audit extension-loss policy when one owner is missing, both producer/fork entries are missing, or
   native re-saving drops extras.
-- [ ] **COMPAT-08** Verify missing definitions, changed versions and disabled incompatible mods refuse before
+- [x] **COMPAT-08** Verify missing definitions, changed versions and disabled incompatible mods refuse before
   publication.
-- [ ] **COMPAT-09** Verify malformed/truncated/oversized files, duplicate owners/identities, invalid enums and invalid
+- [x] **COMPAT-09** Verify malformed/truncated/oversized files, duplicate owners/identities, invalid enums and invalid
   cross-references.
-- [ ] **COMPAT-10** Verify stale NPC, actor, projectile, roster, map, beacon and overlay references.
-- [ ] **COMPAT-11** Exercise before/partial-write, flush/sync, readback, backup replacement, primary replacement and
+- [x] **COMPAT-10** Verify stale NPC, actor, projectile, roster, map, beacon and overlay references.
+- [x] **COMPAT-11** Exercise before/partial-write, flush/sync, readback, backup replacement, primary replacement and
   uncertain-commit failures.
-- [ ] **COMPAT-12** Verify old primary/backup preservation and truthful status after every failure boundary.
-- [ ] **COMPAT-13** Verify valid backup selection is read-only and backup-only slots remain discoverable.
-- [ ] **COMPAT-14** Verify invalid-primary/invalid-backup, symlink, foreign-extension and foreign-profile cases cannot
+- [x] **COMPAT-12** Verify old primary/backup preservation and truthful status after every failure boundary.
+- [x] **COMPAT-13** Verify valid backup selection is read-only and backup-only slots remain discoverable.
+- [x] **COMPAT-14** Verify invalid-primary/invalid-backup, symlink, foreign-extension and foreign-profile cases cannot
   publish or overwrite data.
 - [ ] **COMPAT-15** Verify recovery and explicit migration preserve the original save and create a reviewable
   destination.
@@ -864,24 +875,24 @@ tests](../test/Bin/GameTest/GameTests_MM8Presentation.cpp).
   journal state.
 - [ ] **CAMPAIGN-08** Verify optional bosses, secrets, collectible chains and late-game abilities required by original
   content.
-- [ ] **CAMPAIGN-09** Create an MM8 campaign checkpoint registry and runner with explicit start/resume/end criteria.
+- [x] **CAMPAIGN-09** Create an MM8 campaign checkpoint registry and runner with explicit start/resume/end criteria.
 - [ ] **CAMPAIGN-10** Run a genuine fresh campaign to each required authored ending/outcome.
 - [ ] **CAMPAIGN-11** Run resumed chains from early, middle and late checkpoints in separate processes.
 - [ ] **CAMPAIGN-12** Save/quit/relaunch across major quest transitions, recruitment changes and alliance decisions.
-- [ ] **CAMPAIGN-13** Demonstrate ordinary creation, movement, combat, services, travel and quest actions within the
+- [x] **CAMPAIGN-13** Demonstrate ordinary creation, movement, combat, services, travel and quest actions within the
   campaign evidence.
-- [ ] **CAMPAIGN-14** Record fixture grants/teleports separately so they cannot stand in for unimplemented
+- [x] **CAMPAIGN-14** Record fixture grants/teleports separately so they cannot stand in for unimplemented
   prerequisites.
 - [ ] **CAMPAIGN-15** Verify finale, credits, exit and supported post-ending behavior.
 - [ ] **CAMPAIGN-16** Repeat the appropriate campaign coverage for native imports and for required mod configurations.
-- [ ] **CAMPAIGN-17** Keep campaign completion, full system audit and owner graphical acceptance as separate verdicts.
+- [x] **CAMPAIGN-17** Keep campaign completion, full system audit and owner graphical acceptance as separate verdicts.
 
 Source and existing controls: [roadmap](mm8-implementation-plan.md), [events](../src/Engine/Evt/EvtInterpreter.cpp),
 [NPC topics](../src/GUI/UI/NPCTopics.cpp), [game loop](../src/Application/Game.cpp), [testing](testing.md).
 
 ## 18. GrayFace policy and row-level closure
 
-- [ ] **GF-01** Re-evaluate every catalog row against current MM8 source and tests rather than copying historical
+- [x] **GF-01** Re-evaluate every catalog row against current MM8 source and tests rather than copying historical
   status labels.
 - [ ] **GF-02** Keep applicable gameplay fixes on by default with individual controls and a verified vanilla
   comparison route.
@@ -900,7 +911,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 
 ## 19. Additional custom characters and class registration
 
-- [ ] **CUSTOM-01** Provide an external local MM8 definition/asset directory and a documented minimal recruit example.
+- [x] **CUSTOM-01** Provide an external local MM8 definition/asset directory and a documented minimal recruit example.
 - [ ] **CUSTOM-02** Validate a whole definition pack atomically before publishing any class or offer.
 - [x] **CUSTOM-03** Keep stable namespaced instance IDs, definition IDs and positive definition versions separate.
 - [ ] **CUSTOM-04** Validate names, descriptions, class references, level, attributes, skills, spells and legal
@@ -916,7 +927,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-10** Complete extended character bodies, inventory, progression, conditions, spells, buffs, resources
   and preview ownership in saves.
 - [ ] **CUSTOM-11** Retain inactive custom characters and their complete state during capture, travel and load.
-- [ ] **CUSTOM-12** Expose generic Inn offer, inspect, hire, dismiss and rehire paths for custom definitions.
+- [x] **CUSTOM-12** Expose generic Inn offer, inspect, hire, dismiss and rehire paths for custom definitions.
 - [ ] **CUSTOM-13** Preserve cost-paid and one-time receipts across repeated offers, map refill and fresh load.
 - [ ] **CUSTOM-14** Keep delayed casts, actor/projectile sources, buffs, selection, portrait caches and beacons
   identity-safe through reorder.
@@ -936,7 +947,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-22** Verify malformed definitions, late validation failure, missing assets, duplicate IDs and
   interrupted writes preserve old state.
 - [ ] **CUSTOM-23** Keep native capture's extended-shape refusal until complete extended ownership is implemented.
-- [ ] **CUSTOM-24** Document adding an ordinary recruit without editing engine/event/UI/save code.
+- [x] **CUSTOM-24** Document adding an ordinary recruit without editing engine/event/UI/save code.
 - [x] **CUSTOM-25** Admit newly registered instances into an existing campaign through an explicit atomic path,
   preserving old bodies, storage indexes and source backing. Validate new defaults against the current calendar
   and retain their fresh provenance without using factory fallback for missing saved bodies.
@@ -1041,23 +1052,23 @@ inputs](../src/Engine/MM8/MM8SessionResources.h).
 
 - [ ] **MINO-01** Use one active definition for creation, existing characters, native/custom recruits and inactive
   records.
-- [ ] **MINO-02** Implement Body, Mind and Spirit through Master at base and Grandmaster eligibility at Lord.
-- [ ] **MINO-03** Implement the specified chosen Light/Dark progression with the same ceilings and a clear creation
+- [x] **MINO-02** Implement Body, Mind and Spirit through Master at base and Grandmaster eligibility at Lord.
+- [x] **MINO-03** Implement the specified chosen Light/Dark progression with the same ceilings and a clear creation
   selector.
 - [ ] **MINO-04** Make both supported appearances available to either chosen path.
-- [ ] **MINO-05** Let promotion unlock eligibility without granting free mastery, skill points, books or spells.
-- [ ] **MINO-06** Preserve the native promotion quest, conditions and rewards.
-- [ ] **MINO-07** Preserve GM Axe, Master Plate and Master Armsmaster targets.
-- [ ] **MINO-08** Allow body armor including plate/chain and prohibit helmets, boots and shields.
-- [ ] **MINO-09** Use verified Cleric/promoted-Cleric SP inputs, Personality and Meditation, retaining GM Meditation
+- [x] **MINO-05** Let promotion unlock eligibility without granting free mastery, skill points, books or spells.
+- [x] **MINO-06** Preserve the native promotion quest, conditions and rewards.
+- [x] **MINO-07** Preserve GM Axe, Master Plate and Master Armsmaster targets.
+- [x] **MINO-08** Allow body armor including plate/chain and prohibit helmets, boots and shields.
+- [x] **MINO-09** Use verified Cleric/promoted-Cleric SP inputs, Personality and Meditation, retaining GM Meditation
   at Lord.
-- [ ] **MINO-10** Preserve HP growth while adding magic access.
+- [x] **MINO-10** Preserve HP growth while adding magic access.
 - [ ] **MINO-11** Make trainers, guilds, books, casting and screens use the same eligibility/progression definition.
 - [ ] **MINO-12** Test every school before/after promotion, each legal rank and pre-promotion GM refusal.
 - [ ] **MINO-13** Test existing saves, fresh/native/custom recruits, inactivity, travel and fresh reload.
-- [ ] **MINO-14** Restore vanilla eligibility when disabled and refuse incompatible enhanced saves without lowering
+- [x] **MINO-14** Restore vanilla eligibility when disabled and refuse incompatible enhanced saves without lowering
   mastery or erasing spells.
-- [ ] **MINO-15** Persist the selected path and required capabilities explicitly.
+- [x] **MINO-15** Persist the selected path and required capabilities explicitly.
 
 Source and existing controls: [required progression](mm8-mods-and-custom-characters.md#minotaur-and-minotaur-lord),
 [class rules](../src/Engine/MM8/MM8ClassRules.h), [character consumers](../src/Engine/Objects/Character.cpp).
@@ -1084,14 +1095,14 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 ## 22. Fortune's Turn
 
 - [ ] **FORTUNE-01** Port unified chest and non-chest reroll behavior through verified MM8 providers.
-- [ ] **FORTUNE-02** Keep launch enablement, session dice checkbox and chest-only compatibility distinct.
+- [x] **FORTUNE-02** Keep launch enablement, session dice checkbox and chest-only compatibility distinct.
 - [ ] **FORTUNE-03** Preserve random chest-slot provenance, fixed items, flags, traps and eligibility.
 - [ ] **FORTUNE-04** Implement monster gold/drop/item rerolls and once-only corpse/source retirement.
-- [ ] **FORTUNE-05** Implement clicked random-event item rerolls without replaying unrelated event effects.
+- [x] **FORTUNE-05** Implement clicked random-event item rerolls without replaying unrelated event effects.
 - [x] **FORTUNE-06** Implement MM8 bounty rerolls using eligible pools and current completion/period state.
 - [ ] **FORTUNE-07** Implement actual MM8 reward trades/services or record evidence-backed absence for each inherited
   source family.
-- [ ] **FORTUNE-08** Implement successful eligible random weapon-enchantment rerolls with one original mana/recovery
+- [x] **FORTUNE-08** Implement successful eligible random weapon-enchantment rerolls with one original mana/recovery
   charge.
 - [ ] **FORTUNE-09** Provide ordinary item previews and correct Reroll/Take/cancel/exit behavior.
 - [ ] **FORTUNE-10** Prevent preview identification, artifact collection, duplicate payment and duplicate rewards.
@@ -1146,10 +1157,10 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 
 ## 24. Vendor refresh, portraits, armor and mod combinations
 
-- [ ] **MOD-01** Port fresh stock once per eligible MM8 shop/guild visit using native generators and deadlines.
-- [ ] **MOD-02** Cover standard/special banks, every relevant school inventory and all physical groups.
+- [x] **MOD-01** Port fresh stock once per eligible MM8 shop/guild visit using native generators and deadlines.
+- [x] **MOD-02** Cover standard/special banks, every relevant school inventory and all physical groups.
 - [ ] **MOD-03** Prevent repeated tab changes from refreshing again and preserve closed/banned/eligibility refusals.
-- [ ] **MOD-04** Restore ordinary deadline behavior when refresh is disabled.
+- [x] **MOD-04** Restore ordinary deadline behavior when refresh is disabled.
 - [x] **MOD-05** Provide validated custom portrait/mood assets with safe native fallback.
 - [x] **MOD-06** Bind custom presentation to retained identity across every active position, inactivity, reorder and
   reload.
@@ -1163,7 +1174,7 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 - [ ] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
   failed writes.
 - [ ] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
-- [ ] **MOD-15** Port the default-enabled horseshoe reward popup for 2–10 skill points, with body/portrait use,
+- [x] **MOD-15** Port the default-enabled horseshoe reward popup for 2–10 skill points, with body/portrait use,
   retained recipient identity, cancel preservation, once-only consumption, native 2-point disabled behavior and
   ordinary save/reload. Requested 2026-12-06. See the [horseshoe plan](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice).
 
@@ -1180,11 +1191,11 @@ interfaces](../src/Engine/Mods/PrivateMods.h), [Atlas/mod behavior](mods-and-atl
 - [ ] **DELIVERY-04** Verify actual helper metadata, version, architecture, linkage, credits/notices and native app
   icon.
 - [ ] **DELIVERY-05** Build from one frozen source/dependency configuration with reproducible artifact identity.
-- [ ] **DELIVERY-06** Preserve OpenEnroth history, license, notices and attribution.
+- [x] **DELIVERY-06** Preserve OpenEnroth history, license, notices and attribution.
 - [ ] **DELIVERY-07** Verify staged helper startup, title refusal and native-profile continuation before installation.
-- [ ] **DELIVERY-08** Take a fresh verified external snapshot of protected owner saves/settings before replacing an
+- [x] **DELIVERY-08** Take a fresh verified external snapshot of protected owner saves/settings before replacing an
   installed app.
-- [ ] **DELIVERY-09** Compare protected data before/after installation and bounded owner-copy load checks.
+- [x] **DELIVERY-09** Compare protected data before/after installation and bounded owner-copy load checks.
 - [ ] **DELIVERY-10** Verify Atlas launches the installed MM8 helper and preserves sibling helper identity/behavior.
 - [ ] **DELIVERY-11** Verify normal quit, crash reporting, collector exit metadata, diagnostics and bounded retention.
 - [ ] **DELIVERY-12** Verify requested recording settings and permission-dependent behavior separately from logic
@@ -1192,10 +1203,10 @@ interfaces](../src/Engine/Mods/PrivateMods.h), [Atlas/mod behavior](mods-and-atl
 - [ ] **DELIVERY-13** Measure long-session memory, CPU/frame pacing, file growth, resource cleanup and repeated title
   sessions.
 - [ ] **DELIVERY-14** Verify ordinary installed save/quit/relaunch/load with hardware input and heard media.
-- [ ] **DELIVERY-15** Remove superseded installed/staged bundles only after replacement verification under the app
+- [x] **DELIVERY-15** Remove superseded installed/staged bundles only after replacement verification under the app
   policy.
-- [ ] **DELIVERY-16** Leave profiles and saves intact unless a separate repair/cleanup scope authorizes a change.
-- [ ] **DELIVERY-17** Keep public distribution optional and exclude proprietary assets, saves, private mods and
+- [x] **DELIVERY-16** Leave profiles and saves intact unless a separate repair/cleanup scope authorizes a change.
+- [x] **DELIVERY-17** Keep public distribution optional and exclude proprietary assets, saves, private mods and
   diagnostics from any release.
 
 Source and existing controls: [launcher](../launcher/GameBuild.swift), [assembly](../launcher/assemble.py),
@@ -1203,25 +1214,25 @@ Source and existing controls: [launcher](../launcher/GameBuild.swift), [assembly
 
 ## 26. Verification discipline and final acceptance
 
-- [ ] **VERIFY-01** Maintain one finite requirement-to-source/test/content-disposition matrix.
-- [ ] **VERIFY-02** Distinguish parser/unit, ordinary-input headless, hidden rendering, fresh-process, native
+- [x] **VERIFY-01** Maintain one finite requirement-to-source/test/content-disposition matrix.
+- [x] **VERIFY-02** Distinguish parser/unit, ordinary-input headless, hidden rendering, fresh-process, native
   compatibility and owner-visible evidence.
-- [ ] **VERIFY-03** Use focused checks for local changes and disconnected code, then broad suites/chains at
+- [x] **VERIFY-03** Use focused checks for local changes and disconnected code, then broad suites/chains at
   transaction milestones.
-- [ ] **VERIFY-04** Run the MM7 shared-core controls and relevant MM6 controls after shared changes.
-- [ ] **VERIFY-05** Verify expected skips separately and run required enabled gates with their flags enabled.
-- [ ] **VERIFY-06** Use meaningful fix-reverted or independent negative controls for actual repaired behavior.
-- [ ] **VERIFY-07** Keep real data, saves, logs, images and detailed evidence private and source-linked through
+- [x] **VERIFY-04** Run the MM7 shared-core controls and relevant MM6 controls after shared changes.
+- [x] **VERIFY-05** Verify expected skips separately and run required enabled gates with their flags enabled.
+- [x] **VERIFY-06** Use meaningful fix-reverted or independent negative controls for actual repaired behavior.
+- [x] **VERIFY-07** Keep real data, saves, logs, images and detailed evidence private and source-linked through
   bounded summaries.
-- [ ] **VERIFY-08** Use deterministic comparisons at the same admission boundary without hiding RNG/state differences.
-- [ ] **VERIFY-09** Verify strict title filtering, exact disposable markers, safe slots and no owner-profile access in
+- [x] **VERIFY-08** Use deterministic comparisons at the same admission boundary without hiding RNG/state differences.
+- [x] **VERIFY-09** Verify strict title filtering, exact disposable markers, safe slots and no owner-profile access in
   tests.
 - [ ] **VERIFY-10** Complete fresh/resumed campaign checks and supported native-import continuation on the frozen
   candidate.
 - [ ] **VERIFY-11** Complete required vanilla and mod combinations against that candidate.
 - [ ] **VERIFY-12** Complete hidden full-frame review for all affected UI surfaces and related controls.
 - [ ] **VERIFY-13** Complete owner-only visible Mac input, sound/movie and extended-play acceptance.
-- [ ] **VERIFY-14** Audit each explicit requirement and artifact against current evidence before a completion claim.
+- [x] **VERIFY-14** Audit each explicit requirement and artifact against current evidence before a completion claim.
 - [ ] **VERIFY-15** Confirm final source is committed, relevant checks passed and installed artifact identity matches
   the accepted candidate.
 - [ ] **VERIFY-16** Close the goal only when the full original campaign, required mods/customs, durable saves and
@@ -1308,7 +1319,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-S6** Close [S6](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S7** Close [S7](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S8** Close [S8](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S9** Close [S9](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S9** Close [S9](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S10** Close [S10](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S11** Close [S11](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S12** Close [S12](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1356,7 +1367,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M18** Close [M18](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M19** Close [M19](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M20** Close [M20](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M21** Close [M21](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M21** Close [M21](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M22** Close [M22](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M23** Close [M23](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M24** Close [M24](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1423,7 +1434,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-O9** Close [O9](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O10** Close [O10](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O11** Close [O11](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O12** Close [O12](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O12** Close [O12](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O13** Close [O13](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O14** Close [O14](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O15** Close [O15](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
@@ -1440,7 +1451,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-O26** Close [O26](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O27** Close [O27](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O28** Close [O28](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O29** Close [O29](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O29** Close [O29](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O30** Close [O30](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O31** Close [O31](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O32** Close [O32](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
@@ -1505,8 +1516,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-P4** Close [P4](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [ ] **GF-P5** Close [P5](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [ ] **GF-P6** Close [P6](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P7** Close [P7](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
-- [ ] **GF-P8** Close [P8](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P7** Close [P7](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
+- [x] **GF-P8** Close [P8](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [ ] **GF-P9** Close [P9](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [x] **GF-P10** Close [P10](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.
 - [ ] **GF-P11** Close [P11](mm8-grayface-patch-reference.md#patch-features) with a current MM8 disposition and evidence.

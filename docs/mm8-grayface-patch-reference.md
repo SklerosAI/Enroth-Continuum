@@ -52,6 +52,10 @@ bypass that hook. ANY-item and standard-enchantment choices remain raw in both s
 remains one-based. The original generation limit excludes the last loaded special definition under both settings.
 The hook does not change that limit. These contracts are separate from full item-generation acceptance.
 
+O30 remains open. [Transport.cpp](../src/GUI/UI/Houses/Transport.cpp) takes the MM8 fare before its departure
+autosave, preserving the native paid-departure contract. `gameplay.fix_travel_autosave` remains MM6-only in
+[GameConfig.h](../src/Application/GameConfig.h). The former shared-fix label did not describe MM8 behavior.
+
 ## Executable addresses
 
 The patch hooks the 1.1 `mm8.exe` it installs. The GOG image is `MM8-Rel.exe` 1.0, a different link with no constant
@@ -113,7 +117,7 @@ Ours says where our engine stands today and what MM8 needs:
 - **port**: a data or script fix to carry over.
 - **n/a**: the original's renderers and platform layer, DirectDraw, Direct3D 7, software rendering, Smack, MSS, the
   registry, its error log or its own file loaders, which our engine replaces.
-- **unchecked**: nobody has read our path yet.
+- **unchecked**: no accepted MM8 disposition is recorded. A source read alone is not executed behavioral evidence.
 - **bounded accepted**: the named MM8 source contract passes its affected controls. This does not certify the full
   native catalogue, natural acquisition, campaign or installed delivery.
 
@@ -129,7 +133,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
 | S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 personal and party stronger-shorter controls pass. |
 | S8 | Item spells misbehaved on the first inventory item | engine | unchecked | |
-| S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | unchecked | |
+| S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-s9) |
 | S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | bounded accepted | Actual non-front MM8 melee/arrow zero-recovery selection passes. |
 | S11 | Quick Spell checked spell points with another school's mastery | engine | shared | `KeyboardInputHandler.cpp:260` |
 | S12 | The game failed when started from another folder | crash | n/a | |
@@ -177,7 +181,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | bounded accepted | Native MM8 Bow IDs, GM stats and actual arrow impact pass. |
 | M19 | A monster's spell at another monster used the wrong spell for damage | engine | bounded accepted | Both actual MM8 monster spell slots use their own damage school against another monster. |
 | M20 | Berserk melee monsters hit the party from afar after their target died | engine | bounded accepted | Actual dead-target fallback refuses remote hits. Close control passes. |
-| M21 | Failed alchemy broke Hardened items | engine | unchecked | |
+| M21 | Failed alchemy broke Hardened items | engine | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-m21) |
 | M22 | "of Acid" did Water damage instead of Body | engine | shared | `Item.cpp:129` |
 | M23 | Armageddon was unresistable, the patch makes it Dark | engine | bounded accepted | MM8 default Dark versus native Magic, occupied party and actor controls pass. |
 | M24 | `OnMapLeave` didn't run for stable and boat trips | script | bounded accepted | Actual boat/stable callback order, ownership and fresh files pass. |
@@ -244,7 +248,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |
 | O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
 | O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
-| O12 | Haste failed with dead and weak members at once | engine | unchecked | |
+| O12 | Haste failed with dead and weak members at once | engine | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o12) |
 | O13 | Buggy autosave and quicksave name localization | interface | n/a | |
 | O14 | Temporary resistance bonuses didn't work | engine | bounded accepted | Unsigned stored bonuses reach native stats and actual Fire damage. |
 | O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
@@ -261,8 +265,8 @@ Ours says where our engine stands today and what MM8 needs:
 | O26 | "Invalid ID reached!" log spam | interface | n/a | |
 | O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | n/a | |
 | O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |
-| O29 | Death in the arena crashed | crash | unchecked | |
-| O30 | Autosave was written after the transport fare was paid | engine | shared | `Transport.cpp:173` |
+| O29 | Death in the arena crashed | crash | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o29) |
+| O30 | Autosave was written after the transport fare was paid | engine | open | MM8 retains native paid departure. See O30 policy above. |
 | O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | unchecked | |
 | O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
 | O33 | A "negative/0" crash in the stats screen | crash | unchecked | |
@@ -416,8 +420,8 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P4 | House animation no longer restarts on a topic click (`FixHouseAnimationRestart`) | unchecked | |
 | P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | `destroy_discharged_wands`, `GameConfig.h:428` |
 | P6 | A Black Potion with no effect isn't used up | gated | MM6 only, `Character.cpp:3418` |
-| P7 | Harden, Recharge and similar potions aren't used up on improper items | unchecked | |
-| P8 | Harden Item works on artifacts (`HardenArtifacts`) | unchecked | |
+| P7 | Harden, Recharge and similar potions aren't used up on improper items | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p7) |
+| P8 | Harden Item works on artifacts (`HardenArtifacts`) | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p8) |
 | P9 | Resting on shipyards | unchecked | |
 | P10 | Identify Monster shows resistance numbers | bounded accepted | Actual held MM8 monster info shows permitted numeric/word resistance rows through the existing setting. |
 | P11 | Recovery time in the Attack and Shoot descriptions, numeric reputation | unchecked | |

@@ -21,13 +21,13 @@ struct MM8AdmissionVenue {
     bool shop;
 };
 
-static constexpr std::array mm8AdmissionVenues = {
+static constexpr std::array<MM8AdmissionVenue, 11> mm8AdmissionVenues = {{
     MM8AdmissionVenue{"out01.odm", 1, true}, {"out01.odm", 15, true},
     {"out01.odm", 29, true}, {"out01.odm", 42, true},
     {"out01.odm", 139, false}, {"out02.odm", 140, false}, {"out02.odm", 148, false},
     {"out03.odm", 141, false}, {"out03.odm", 147, false},
     {"out06.odm", 143, false}, {"out07.odm", 142, false}
-};
+}};
 
 struct MM8AdmissionStock {
     std::vector<MM8ItemRecord> items;

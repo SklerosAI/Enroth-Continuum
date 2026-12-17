@@ -12,6 +12,10 @@
 
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ItemRecord.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Spells/Spells.h"
+#include "Utility/Math/TrigLut.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -94,6 +98,28 @@ static void mm8TransactionFixture(EngineController &game, int count) {
     pParty->pCharacters.rosterAt(6).name = "Transaction standby";
     ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
     ASSERT_NE(dynamic_cast<GUIWindow_MM8AdventurersInn *>(window_SpeakInHouse.get()), nullptr);
+}
+
+static void mm8TransactionClickInnDoor(EngineController &game) {
+    for (size_t face = 0; face < pOutdoor->faces.size(); ++face) {
+        const auto &surface = pOutdoor->faces[face];
+        if (!surface.Clickable() || !engine->_localEventMap.isInteractive(surface.eventId) ||
+            !std::ranges::any_of(engine->_localEventMap.function(surface.eventId), [](const EvtInstruction &instruction) {
+                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == static_cast<HouseId>(185);
+            }))
+            continue;
+        try {
+            game.pointMouseAtFace(face);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+        } catch (const Exception &) {
+            continue;
+        }
+        if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse &&
+            window_SpeakInHouse->houseId() == static_cast<HouseId>(185))
+            return;
+    }
+    FAIL() << "No visible original Inn door accepts the current physical ray";
 }
 
 static void mm8TransactionDismiss(EngineController &game) {
@@ -381,8 +407,7 @@ GAME_TEST(MM8MembershipTransactions, NativeTurnInputKeepsEachOccupiedQueueAndRef
         for (int frame = 0; frame < 100 && pTurnEngine->turn_stage != TE_ATTACK; ++frame)
             game.tick();
         ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
-        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-        game.tick();
+        ASSERT_NO_FATAL_FAILURE(mm8TransactionClickInnDoor(game));
         ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
         ASSERT_EQ(window_SpeakInHouse->houseId(), static_cast<HouseId>(185));
         ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, "Transaction standby"));
@@ -432,4 +457,156 @@ GAME_TEST(MM8MembershipTransactions, NativeTurnInputKeepsEachOccupiedQueueAndRef
         ASSERT_FALSE(pParty->bTurnBasedModeOn);
         EXPECT_TRUE(pTurnEngine->pQueue.empty());
     }
+}
+
+static std::vector<int64_t> mm8TransactionBeacons() {
+    std::vector<int64_t> result;
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+        for (const auto &beacon : pParty->pCharacters.rosterAt(roster).vBeacons) {
+            result.push_back(beacon.has_value());
+            if (beacon)
+                result.insert(result.end(), {beacon->uBeaconTime.ticks(), static_cast<int64_t>(beacon->_partyPos.x),
+                    static_cast<int64_t>(beacon->_partyPos.y), static_cast<int64_t>(beacon->_partyPos.z),
+                    beacon->_partyViewYaw, beacon->_partyViewPitch, std::to_underlying(beacon->mapId), beacon->unknown});
+        }
+    }
+    return result;
+}
+
+static void mm8TransactionRecover(EngineController &game, size_t roster) {
+    for (int frame = 0; frame < 1000 && pParty->pCharacters.rosterAt(roster).timeToRecovery; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterAt(roster).timeToRecovery, 0_ticks);
+}
+
+GAME_TEST(MM8MembershipTransactions, RealActorProjectileWaterWalkAndBeaconKeepNativeLifetimeRulesThroughDismissRehireAndReorder) {
+    // Retained sources survive slot compaction. Native departing-caster Water Walk is retired rather than revived.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(mm8TransactionFixture(game, 5));
+    const Vec3f door = pParty->pos;
+    const int doorYaw = pParty->_viewYaw * 360 / 2048;
+    const int doorPitch = pParty->_viewPitch * 360 / 2048;
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Disabled;
+    auto &source = pParty->pCharacters.rosterAt(49);
+    source.classType = CLASS_MM8_LICH;
+    source.mm8ClassForm.reset();
+    source.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    source.setSkillValue(SKILL_FIRE, CombinedSkillValue(5, MASTERY_NOVICE));
+    source.setSpellKnown(SPELL_WATER_LLOYDS_BEACON);
+    source.setSpellKnown(SPELL_WATER_WATER_WALK);
+    source.setSpellKnown(SPELL_FIRE_FIRE_BOLT);
+    source.mana = 1000; // Explicit spell/skill/class/funds prerequisite, not acquisition or resource progression.
+    const Pid sourcePid = mm8::worldCharacterSource(pParty->pCharacters, 1);
+    ASSERT_EQ(sourcePid, Pid(OBJECT_Character, 49));
+    Item scroll;
+    mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(381));
+    pParty->setHoldingItem(scroll);
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(1) + Pointi(31, 40));
+    game.tick(2);
+    int summon = -1;
+    for (const auto &actor : pActors)
+        if (actor.summonerId == sourcePid)
+            summon = actor.id;
+    ASSERT_GE(summon, 0);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_NO_FATAL_FAILURE(mm8TransactionRecover(game, 49));
+    game.castSpell(1, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(2);
+    ASSERT_TRUE(pGUIWindow_CurrentMenu);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+    game.pressGuiButton("LloydsBook_SetTab");
+    game.tick();
+    game.pressGuiButton("LloydsBook_Slot4");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(source.vBeacons[4]);
+    const LloydBeacon beacon = *source.vBeacons[4];
+    const auto beaconOwners = mm8TransactionBeacons();
+    ASSERT_NO_FATAL_FAILURE(mm8TransactionRecover(game, 49));
+    source.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_MASTER));
+    game.castSpell(1, SPELL_WATER_WATER_WALK);
+    game.tick();
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Active());
+    ASSERT_EQ(pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].caster, 49);
+    ASSERT_NO_FATAL_FAILURE(mm8TransactionRecover(game, 49));
+    game.teleportTo(engine->_currentLoadedMapId, door, doorYaw + 180, 0);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 1000, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    game.tick();
+    game.castSpell(1, SPELL_FIRE_FIRE_BOLT);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    const auto flightsNow = [sourcePid] {
+        std::vector<int> result;
+        for (size_t index = 0; index < pSpriteObjects.size(); ++index) {
+            const auto &sprite = pSpriteObjects[index];
+            if (sprite.uObjectDescID && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT && sprite.spell_caster_pid == sourcePid)
+                result.push_back(index);
+        }
+        return result;
+    };
+    const auto flights = flightsNow();
+    ASSERT_FALSE(flights.empty());
+    game.teleportTo(engine->_currentLoadedMapId, door, doorYaw, doorPitch);
+    ASSERT_NO_FATAL_FAILURE(mm8TransactionClickInnDoor(game));
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), static_cast<HouseId>(185));
+    ASSERT_EQ(flightsNow(), flights);
+    auto actorOwner = tapes.custom([summon] { return pActors[summon].summonerId; });
+    auto projectileOwners = tapes.custom([flights] {
+        std::vector<Pid> result;
+        for (int index : flights)
+            result.push_back(pSpriteObjects[index].spell_caster_pid);
+        return result;
+    });
+    auto beacons = tapes.custom(&mm8TransactionBeacons);
+    auto water = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Active(); });
+    test.startTaping();
+    game.tick();
+    for (size_t departing : {size_t{49}, size_t{7}}) {
+        const auto slot = pParty->pCharacters.activeIndexForRoster(departing);
+        ASSERT_TRUE(slot);
+        game.pressGuiButton(fmt::format("Game_Character{}", *slot + 1));
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(mm8TransactionDismiss(game));
+        EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(departing));
+        EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, sourcePid), &source);
+        EXPECT_EQ(mm8::activeSlotForWorldCharacterSource(pParty->pCharacters, sourcePid).has_value(), departing != 49);
+        ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, pParty->pCharacters.rosterAt(departing).name));
+        game.pressGuiButton("MM8Inn_Hire");
+        game.tick();
+        ASSERT_TRUE(pParty->pCharacters.activeIndexForRoster(departing));
+        EXPECT_EQ(pParty->pCharacters.rosterIdAt(pParty->pCharacters.size() - 1), departing);
+        EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, sourcePid), &source);
+        EXPECT_EQ(flightsNow(), flights);
+        EXPECT_EQ(source.vBeacons[4]->image, beacon.image);
+    }
+    EXPECT_EQ(mm8TransactionOrderNow(), (std::vector<size_t>{0, 12, 28, 49, 7}));
+    EXPECT_EQ(actorOwner, tape(sourcePid));
+    EXPECT_EQ(projectileOwners, tape(std::vector<Pid>(flights.size(), sourcePid)));
+    EXPECT_EQ(beacons, tape(beaconOwners));
+    EXPECT_EQ(water, tape(true, false));
+    test.stopTaping();
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(mm8TransactionRecover(game, 49));
+    source.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    const int currentSlot = *pParty->pCharacters.activeIndexForRoster(49);
+    game.castSpell(currentSlot, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(2);
+    ASSERT_TRUE(pGUIWindow_CurrentMenu);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+    game.pressGuiButton("LloydsBook_RecallTab");
+    game.tick();
+    EXPECT_EQ(mm8TransactionBeacons(), beaconOwners);
+    EXPECT_EQ(source.vBeacons[4]->image, beacon.image);
+    game.pressGuiButton("LloydsBook_Close");
+    game.tick(2);
 }

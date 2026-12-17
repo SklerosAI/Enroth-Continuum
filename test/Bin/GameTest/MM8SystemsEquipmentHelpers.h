@@ -23,6 +23,7 @@ inline void initialize(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game)); // One initialization for the whole matrix.
     pack_test::setOrder(order, 0); // Declared retained occupancy, not recruitment.
     engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false); // Real learned skill, mastery and mana consumers.
     game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
     for (auto &actor : pActors)
         actor.aiState = Removed;

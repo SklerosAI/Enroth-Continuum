@@ -90,7 +90,8 @@ enum class Effect {
     Armageddon,
     Boon,
     Wing,
-    Projectile
+    Projectile,
+    Divine
 };
 struct Row {
     int native;
@@ -185,7 +186,7 @@ constexpr std::array<Row, 111> rows = {{
     {85, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_RESIST_FIRE)},
     {86, Effect::PartyBuff, static_cast<int>(PARTY_BUFF_HEROISM)},
     {87, Effect::Damage, static_cast<int>(0)},
-    {88, Effect::Heal, static_cast<int>(0)},
+    {88, Effect::Divine, static_cast<int>(0)},
     {89, Effect::Reanimate, static_cast<int>(0)},
     {90, Effect::Damage, static_cast<int>(0)},
     {91, Effect::Vampiric, static_cast<int>(0)},
@@ -220,6 +221,8 @@ struct Context {
     Vec3f actorStart;
     Vec3f partyStart;
     Duration recoveryStart;
+    int divineAgeBefore = 0;
+    int divineCastsBefore = 0;
 };
 
 bool needsActor(Effect e) {
@@ -368,6 +371,30 @@ Context prepare(EngineController &game, Row row, size_t caster) {
     recipient.classType = CLASS_MM8_KNIGHT;
     recipient.mm8ClassForm.reset();
     recipient.health = 1;
+    if (row.effect == Effect::Divine) {
+        // Explicit legal resource/age/affliction prerequisites; no training, rest or condition-acquisition credit.
+        recipient.classType = CLASS_MM8_PRIEST_OF_LIGHT; // Give the companion a real positive SP maximum.
+        recipient.mm8ClassForm.reset();
+        for (auto &member : pParty->pCharacters) {
+            member.uLevel = 50;
+            member.uBirthYear = pParty->uCurrentYear - 25;
+            member.sAgeModifier = 0;
+            ASSERT_EQ(member.GetBaseAge(), 25);
+            ASSERT_GT(member.GetMaxHealth(), 1);
+            ASSERT_GT(member.GetMaxMana(), 0);
+            member.health = member.GetMaxHealth() / 2;
+            member.mana = member.GetMaxMana() / 2;
+            member.conditions.set(CONDITION_FEAR, pParty->GetPlayingTime()); // Can act; no Curse fizzle or timed damage.
+        }
+        const auto mastery = body.getActualSkillValue(skillForSpell(c.spell)).mastery();
+        const int fee = pSpellDatas[c.spell].mana_per_skill[mastery];
+        ASSERT_GT(body.GetMaxMana(), fee);
+        body.mana = body.GetMaxMana() - 1; // Funded below maximum, so restoration must increase caster SP.
+        ASSERT_GE(body.mana, fee);
+        c.divineAgeBefore = body.sAgeModifier;
+        c.divineCastsBefore = body.uNumDivineInterventionCastsThisDay;
+        ASSERT_EQ(pParty->pCharacters.size(), 5u);
+    }
     if (row.effect == Effect::Cure) {
         const auto condition = static_cast<Condition>(row.parameter);
         recipient.conditions.set(condition, pParty->GetPlayingTime());
@@ -433,6 +460,13 @@ bool effect(const Context &c) {
             return body.mm8CharacterBuffs[static_cast<CharacterBuff>(c.row.parameter)].Active();
         case Effect::Cure:
             return !recipient.conditions.has(static_cast<Condition>(c.row.parameter));
+        case Effect::Divine:
+            return body.uNumDivineInterventionCastsThisDay == c.divineCastsBefore + 1 &&
+                body.sAgeModifier == std::min(120, c.divineAgeBefore + 10) &&
+                std::ranges::all_of(pParty->pCharacters, [](const Character &member) {
+                    return member.health == member.GetMaxHealth() && member.mana == member.GetMaxMana() &&
+                        !member.conditions.has(CONDITION_FEAR);
+                });
         case Effect::Heal:
             return recipient.health > 1;
         case Effect::ActorBuff:
@@ -456,7 +490,7 @@ bool effect(const Context &c) {
         case Effect::Jump:
             return pParty->pos.z > c.partyStart.z + 1 || pParty->velocity.z > 0;
         case Effect::Stun:
-            return a && a->monsterInfo.recoveryTime > c.recoveryStart;
+            return a && a->aiState == InPain && a->hp == 10000 && a->velocity.length() > 20;
         case Effect::Telekinesis:
             return a && a->aiState == Removed;
         case Effect::Telepathy:
@@ -533,22 +567,48 @@ void castAndProve(EngineController &game, TestController &test, CommonTapeRecord
         return;
     ASSERT_FALSE(effect(c)) << "fixture already satisfied the effect oracle";
     auto achieved = tapes.custom([c] { return effect(c); });
+    auto actorRecovery = tapes.custom([c] { return c.actor >= 0 && c.actor < std::ssize(pActors) ? pActors[c.actor].monsterInfo.recoveryTime : 0_ticks; });
     auto mana = tapes.custom([caster] { return pParty->pCharacters.rosterAt(caster).mana; });
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(commit(game, c));
-    for (int frame = 0; frame < 600 && !effect(c); ++frame) {
-        if (pGameLoadingUI_ProgressBar->IsActive())
-            game.skipLoadingScreen();
-        game.tick();
+    // Native hit/effect rolls may resist Stun and control. Retry actual paid casts in this same session;
+    // neither the target's saved statistics nor its resulting effect is substituted after an attempt.
+    const bool resistedEffect = row.effect == Effect::Stun || row.effect == Effect::ActorBuff ||
+        row.effect == Effect::ActorExtraBuff || row.effect == Effect::Wing;
+    const int attemptsAllowed = resistedEffect ? 20 : 1;
+    int attempts = 0;
+    for (; attempts < attemptsAllowed && !effect(c); ++attempts) {
+        for (int frame = 0; frame < 1000 && pParty->pCharacters.rosterAt(caster).timeToRecovery > 0_ticks; ++frame)
+            game.tick();
+        ASSERT_EQ(pParty->pCharacters.rosterAt(caster).timeToRecovery, 0_ticks);
+        ASSERT_NO_FATAL_FAILURE(commit(game, c));
+        for (int frame = 0; frame < 600 && !effect(c); ++frame) {
+            if (pGameLoadingUI_ProgressBar->IsActive())
+                game.skipLoadingScreen();
+            game.tick();
+        }
     }
+    ::testing::Test::RecordProperty(fmt::format("catalogue_attempts_{}", row.native), attempts);
     EXPECT_CONTAINS(achieved, true);
+    if (row.effect == Effect::Stun) {
+        // Recovery counts down during flight. The impact adds native delay relative to the preceding frame,
+        // rather than necessarily exceeding the value observed before the projectile was launched.
+        EXPECT_NE(std::adjacent_find(actorRecovery.begin(), actorRecovery.end(),
+            [](Duration before, Duration after) { return after > before; }), actorRecovery.end());
+        EXPECT_EQ(pActors[c.actor].hp, 10000);
+    }
     const auto mastery = pParty->pCharacters.rosterAt(caster).getSkillValue(skillForSpell(c.spell)).mastery();
     const int nativeFee = pSpellDatas[c.spell].mana_per_skill[mastery];
-    if (nativeFee == 0)
+    if (row.effect == Effect::Divine) {
+        // Native debit and full-party SP restoration share one update; frame tapes cannot isolate that debit.
+        EXPECT_GT(mana.back(), mana.front());
+        EXPECT_EQ(pParty->pCharacters.rosterAt(caster).mana, pParty->pCharacters.rosterAt(caster).GetMaxMana());
+        EXPECT_TRUE(effect(c)); // All five HP/SP/conditions plus native age and daily-counter changes are mandatory.
+    } else if (nativeFee == 0) {
         EXPECT_EQ(mana, tape(mana.front()));  // Some grandmaster spells are natively free; the effect still must commit.
-    else
+    } else {
         EXPECT_LT(mana.min(), mana.front());
+    }
     EXPECT_TRUE(pParty->pCharacters.rosterAt(caster).knowsSpell(c.spell));
     test.stopTaping();
     game.goToGame();
@@ -610,6 +670,7 @@ GAME_TEST(MM8CampaignSpellCatalogue, LearnAndCastEveryNativeSpellFromOneInitiali
     for (const auto row : ordered) {
         SCOPED_TRACE(fmt::format("native={} spell={}", row.native, std::to_underlying(*mm8::engineSpell(row.native))));
         ::testing::Test::RecordProperty("catalogue_current_native", row.native);
+        std::fprintf(stderr, "[MM8 spell catalogue] learning/casting native=%d\n", row.native);
         const size_t caster = row.native <= 99 ? 0 : racial[(row.native - 100) / 11];
         if (row.native <= 99) {
             ASSERT_NO_FATAL_FAILURE(sc::learnBook(game, test, tapes, row.native));

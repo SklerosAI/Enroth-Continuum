@@ -57,6 +57,12 @@ runtime. Declare spatial/prerequisite fixtures and do not credit them as natural
 For new catalogue and transaction matrices, initialize the game once and prepare only each row's explicit
 prerequisites. The owner specifically requires combined MM8 spell learning and casting in one test. Retain separate
 processes for actual persistence boundaries, rather than restarting for every spell, skill or item row.
+`MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame` covers all 111 usable spells in
+one session, including actual book learning and racial teacher purchases. Its ordinary input commits each spell;
+paid-cost, zero-cost, healing/restoration, world, inventory and control effects have explicit observations. Starting
+classes, ranks, available books, targets, funds and scene placement are declared prerequisites. Innate grants and
+unused cells are reported separately from learned spells. Actor observations are bounded across scene replacement.
+
 
 `MM8EarlyQuestProfile` provides four exact disposable-profile filters: `DISABLED_AcceptLetter`,
 `DISABLED_DeliverLetter`, `DISABLED_TrainProgress` and `DISABLED_VerifyProgress`. They continue the accepted temple

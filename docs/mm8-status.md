@@ -4,16 +4,25 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
-The new owner-directed campaign round has 180 verified actions: native mainline handoffs and earned training,
-side-quest rewards/refusals/revisits, batched skill/mastery and paid book transactions, and inactive-owner file
-continuation. Its 250-action goal remains active. Prerequisite and encounter fixtures are recorded separately.
-The actual mainline uses no supplied quest source, XP or gold, and the five earned members retain level 9 after reload.
+The new owner-directed campaign round passes **250 distinct actions**: native mainline handoffs and earned training,
+side-quest rewards/refusals/revisits, batched skill/mastery and paid book transactions, inactive-owner file
+continuation, and five retained control-spell combat/loot journeys. Prerequisite and encounter fixtures are recorded
+separately. The mainline supplies no quest source, XP or gold, and all five earned members retain level 9 after reload.
+Cross-map combat fixtures explicitly invoke MM8's production autosave/parking boundary before instant placement;
+the controller's bare teleport omits that boundary. These checks do not claim walked travel or natural acquisition
+of their supplied encounter and progression prerequisites.
 
-A new MM8 house-menu regression reproduces a stale completion button paying an unfinished objective. The current
-source refreshes the same live native house owner after ordinary scripted topics; its refusal and legitimate reward
-controls pass. Scoped promotion and direct native dispatch controls pass. Full integration remains pending.
-The spell catalogue is one test with one new-game initialization for all supported spells; it is still under execution
-and does not yet establish complete catalogue acceptance. Combat/loot continuations remain in progress.
+The complete spell catalogue passes in **one test with one new-game initialization**. It learns 99 physical books,
+buys nine racial ability unlocks through native teachers, retains three authored innate grants and casts all 111
+usable spells with effect-specific observations. The 21 unused racial cells are excluded. Native hit/effect rolls
+use bounded actual paid recasts when needed. Zero-cost grandmaster spells and Divine Intervention's full-party
+restoration, age and daily limit are checked according to their distinct behavior.
+
+A real stale house button paid a completion reward before its objective. The current source refreshes the same
+live MM8 house owner after ordinary scripted topics; refusal, legitimate reward and direct-dispatch/scoped-promotion
+controls pass. The spell catalogue also reproduces and repairs Harm's original long directional sprite lookup.
+The repair resolves the original images while preserving their palette and mirroring. Full integration checks for
+these two runtime repairs remain pending. The installed app and ordinary owner profiles are unchanged.
 
 The next early-game quest and progression checkpoint passes at `82a830fc0`. Starting from the accepted temple
 party, four fresh processes cover Dadeross's letter offer, native delivery, two paid earned levels and retained

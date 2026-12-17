@@ -564,12 +564,19 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     wc::followCredit(6, "actual retained49 melee uses newly acquired equipped weapon against independent live target");
     test.stopTaping();
 
-    // F7: normal map parking preserves the Removed source. Clicking its former empty ground cannot replay loot.
+    // F7: the explicit placement fixture uses the production MM8 autosave/parking boundary before each warp.
+    // The controller's bare cross-map teleport omits that boundary; native door-trigger coverage is separate.
+    // Clicking the retained source's former empty ground must not replay loot.
     // InitializeActors preserves Removed and buffs but restores living actor HP; this oracle does not promise HP retention.
     const auto sourceMap = engine->_currentLoadedMapId;
     const Vec3f corpsePosition = pActors[wc::target()].pos;
+    game.runGameRoutine([] { autoSave(); });
     game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {0, 0, 1000}, 0);
+    game.runGameRoutine([] { autoSave(); });
     game.teleportTo(sourceMap, corpsePosition - Vec3f(240, 0, 0), 0, -30);
+    ::testing::Test::RecordProperty("park_return_state", std::to_underlying(pActors[wc::target()].aiState));
+    ::testing::Test::RecordProperty("park_return_carried", std::to_underlying(pActors[wc::target()].carriedItemId));
+    ::testing::Test::RecordProperty("park_return_hp", pActors[wc::target()].hp);
     ASSERT_EQ(pActors[wc::target()].aiState, Removed);
     ASSERT_EQ(pActors[wc::target()].carriedItemId, ITEM_NULL);
     game.moveMouse({320, 220});
@@ -584,7 +591,7 @@ GAME_TEST(MM8WorldControlProfile, DISABLED_CombatAndLootProfile) {
     EXPECT_EQ(repeatCount, tape(1));
     EXPECT_EQ(repeatGold, tape(repeatGold.front()));
     EXPECT_EQ(repeatXP, tape(expectedXP));
-    wc::followCredit(7, "map-parked consumed corpse stays Removed and actual former-ground click cannot replay item or reward");
+    wc::followCredit(7, "native-autosave-parked consumed corpse stays Removed and actual former-ground click cannot replay item or reward");
     test.stopTaping();
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
 }

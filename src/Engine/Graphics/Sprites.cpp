@@ -130,9 +130,13 @@ void SpriteFrameTable::InitializeSprite(signed int uSpriteID) {
                                 // MM6's seven-character directional prefixes (for example
                                 // pfemsta) have numbered octants in sprites.lod. MM7 keeps
                                 // its existing seven-character lookup rule.
+                                // MM8 also has long directional prefixes: a frame such as spell70b1 owns
+                                // numbered octants, while an existing literal image keeps its original lookup.
                                 if (pSpriteSFrames[iter_uSpriteID].textureName.size() < 7 ||
                                     (engine->gameTitle() == GameTitle::MM6 &&
-                                     pSpriteSFrames[iter_uSpriteID].textureName.size() == 7)) {
+                                     pSpriteSFrames[iter_uSpriteID].textureName.size() == 7) ||
+                                    (engine->gameTitle() == GameTitle::MM8 &&
+                                     !engine->resources()->hasSprite(pSpriteSFrames[iter_uSpriteID].textureName))) {
                                     spriteName = fmt::format("{}{}", pSpriteSFrames[iter_uSpriteID].textureName, i);
                                 } else {
                                     spriteName = pSpriteSFrames[iter_uSpriteID].textureName;

@@ -603,3 +603,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-16: Adopt owner-directed MM8 warped campaign checkpoints. The early letter handoff and two paid earned
   levels pass four fresh processes, refusal/service controls and hidden retained capture with native scripts.
   Installed helper and ordinary owner profiles remain unchanged by the test-only extension.
+
+- 2026-12-16, by Codex: MM8's new warp campaign round verifies 250 distinct actions, including native quest handoffs,
+  earned level-9 retention, services, inactive owners and five saved combat/loot journeys. One initialized game learns
+  the available spell sources and casts all 111 usable spells. Stale house-topic completion rewards and Harm's long
+  original sprite-prefix lookup are repaired; final runtime integration checks remain pending.

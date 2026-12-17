@@ -215,3 +215,221 @@ GAME_TEST(MM8MembershipTransactions, EveryOccupiedAndEmptyPortraitAtEachPartySiz
         EXPECT_EQ(mm8TransactionOrderNow(), expected);
     }
 }
+
+static std::vector<Duration> mm8TransactionRecoveries() {
+    std::vector<Duration> result;
+    for (const auto &body : pParty->pCharacters.roster())
+        result.push_back(body.timeToRecovery);
+    return result;
+}
+
+static std::vector<int> mm8TransactionHealth() {
+    std::vector<int> result;
+    for (const auto &body : pParty->pCharacters.roster())
+        result.push_back(body.health);
+    return result;
+}
+
+static std::vector<int> mm8TransactionMana() {
+    std::vector<int> result;
+    for (const auto &body : pParty->pCharacters.roster())
+        result.push_back(body.mana);
+    return result;
+}
+
+GAME_TEST(MM8MembershipTransactions, RealDismissAndRehireRemapRecoveryAndPreparedCastRecipientsAcrossEveryRemovablePosition) {
+    // A prepared cast must follow retained caster/target identities through the real two-click Inn transaction.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    const bool oldSelection = engine->config->gameplay.FixMM8InactivePlayersActing.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8InactivePlayersActing.setValue(oldSelection));
+    engine->config->gameplay.FixMM8InactivePlayersActing.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    for (int count = 2; count <= 5; ++count) {
+        for (int removed = 1; removed < count; ++removed) {
+            for (int role = -1; role < 4; ++role) {
+                SCOPED_TRACE(fmt::format("occupied={} removed={} queued-role={}", count, removed, role));
+                ASSERT_NO_FATAL_FAILURE(mm8TransactionFixture(game, count));
+                const int casterSlot = role == 1 || role == 3 ? removed : (removed + 1) % count;
+                const int targetSlot = role == 2 || role == 3 ? removed : (removed + 2) % count;
+                const size_t caster = mm8TransactionOrder[casterSlot];
+                const size_t target = mm8TransactionOrder[targetSlot];
+                for (int slot = 0; slot < count; ++slot) {
+                    auto &body = pParty->pCharacters[slot];
+                    body.health = 1;
+                    body.timeToRecovery = Duration::fromTicks(slot ? 1000 + slot * 100 : 0);
+                    pParty->pTurnBasedCharacterRecoveryTimes[slot] = Duration::fromTicks(11 + slot);
+                }
+                auto &reader = pParty->pCharacters.rosterAt(caster);
+                reader.classType = CLASS_MM8_CLERIC;
+                reader.mm8ClassForm.reset();
+                reader.setSkillValue(SKILL_BODY, CombinedSkillValue(5, MASTERY_NOVICE));
+                reader.setSpellKnown(SPELL_BODY_FIRST_AID);
+                reader.mana = 100;
+                reader.timeToRecovery = 0_ticks;
+                game.pressGuiButton(fmt::format("Game_Character{}", removed + 1));
+                game.tick();
+                ASSERT_EQ(mm8TransactionSelected(), static_cast<int>(mm8TransactionOrder[removed]));
+                game.pressGuiButton("MM8Inn_Dismiss");
+                game.tick();
+                const auto beforeRecovery = mm8TransactionRecoveries();
+                const auto beforeHealth = mm8TransactionHealth();
+                const auto beforeMana = mm8TransactionMana();
+                auto expectedSlotRecovery = pParty->pTurnBasedCharacterRecoveryTimes;
+                for (int slot = removed; slot < count - 1; ++slot)
+                    expectedSlotRecovery[slot] = expectedSlotRecovery[slot + 1];
+                expectedSlotRecovery[count - 1] = 0_ticks;
+                auto order = tapes.custom(&mm8TransactionOrderNow);
+                auto selected = tapes.custom(&mm8TransactionSelected);
+                auto health = tapes.custom(&mm8TransactionHealth);
+                auto mana = tapes.custom(&mm8TransactionMana);
+                auto items = tapes.custom(&mm8TransactionItems);
+                test.startTaping();
+                game.tick();
+                if (role >= 0) {
+                    // Queue preparation is a component fixture at the frame boundary, not claimed book acquisition.
+                    ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_BODY_FIRST_AID, casterSlot, {}, {}));
+                    spellTargetPicked(Pid(), targetSlot);
+                    ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                }
+                game.pressGuiButton("MM8Inn_Dismiss");
+                game.tick();
+                std::vector<size_t> expected(mm8TransactionOrder.begin(), mm8TransactionOrder.begin() + count);
+                expected.erase(expected.begin() + removed);
+                EXPECT_EQ(order.frontBack(), tape(std::vector<size_t>(mm8TransactionOrder.begin(), mm8TransactionOrder.begin() + count), expected));
+                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes, expectedSlotRecovery);
+                EXPECT_EQ(items, tape(items.front()));
+                EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                auto expectedHealth = beforeHealth;
+                auto expectedMana = beforeMana;
+                const bool committed = role == 0;
+                if (committed) {
+                    expectedHealth[target] += 15;
+                    expectedMana[caster] -= pSpellDatas[SPELL_BODY_FIRST_AID].mana_per_skill[MASTERY_NOVICE];
+                    EXPECT_GT(reader.timeToRecovery, 0_ticks);
+                }
+                EXPECT_EQ(health.frontBack(), tape(beforeHealth, expectedHealth));
+                EXPECT_EQ(mana.frontBack(), tape(beforeMana, expectedMana));
+                auto expectedRecovery = beforeRecovery;
+                if (committed)
+                    expectedRecovery[caster] = reader.timeToRecovery;
+                EXPECT_EQ(mm8TransactionRecoveries(), expectedRecovery);
+                if (role == -1)
+                    EXPECT_EQ(selected.back(), 0);
+                if (pParty->hasActiveCharacter())
+                    EXPECT_TRUE(std::ranges::contains(expected, static_cast<size_t>(mm8TransactionSelected())));
+                test.stopTaping();
+                const size_t retainedSelection = expected.back();
+                game.pressGuiButton(fmt::format("Game_Character{}", expected.size()));
+                game.tick();
+                ASSERT_EQ(mm8TransactionSelected(), static_cast<int>(retainedSelection));
+                const auto recoveryAtRehire = mm8TransactionRecoveries();
+                ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game,
+                    pParty->pCharacters.rosterAt(mm8TransactionOrder[removed]).name));
+                game.pressGuiButton("MM8Inn_Hire");
+                game.tick();
+                expected.push_back(mm8TransactionOrder[removed]);
+                EXPECT_EQ(mm8TransactionOrderNow(), expected);
+                EXPECT_EQ(mm8TransactionSelected(), static_cast<int>(retainedSelection));
+                EXPECT_EQ(mm8TransactionRecoveries(), recoveryAtRehire);
+                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes, expectedSlotRecovery);
+                EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            }
+        }
+    }
+}
+
+static std::vector<int> mm8TransactionTurnSlots() {
+    std::vector<int> result;
+    for (const auto &entry : pTurnEngine->pQueue)
+        if (entry.uPackedID.type() == OBJECT_Character)
+            result.push_back(entry.uPackedID.id());
+    std::ranges::sort(result);
+    return result;
+}
+
+static std::vector<int64_t> mm8TransactionTurnState() {
+    std::vector<int64_t> result = {pParty->bTurnBasedModeOn, std::to_underlying(pTurnEngine->turn_stage),
+        pTurnEngine->turns_count, pTurnEngine->turn_initiative, pTurnEngine->pending_actions,
+        pTurnEngine->uActionPointsLeft, pTurnEngine->ai_turn_timer.ticks()};
+    for (const auto &entry : pTurnEngine->pQueue)
+        result.insert(result.end(), {std::to_underlying(entry.uPackedID.type()), entry.uPackedID.id(),
+            entry.actor_initiative, entry.uActionLength.ticks(), std::to_underlying(entry.AI_action_type)});
+    return result;
+}
+
+GAME_TEST(MM8MembershipTransactions, NativeTurnInputKeepsEachOccupiedQueueAndRefusedInnMembershipThenRebuildsAfterExit) {
+    // Turn-based hire/dismiss refusals preserve the real input-created queue at every supported party size.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    for (int count = 1; count <= 5; ++count) {
+        SCOPED_TRACE(count);
+        ASSERT_NO_FATAL_FAILURE(mm8TransactionFixture(game, count));
+        for (auto &actor : pActors)
+            actor.aiState = Disabled; // Isolated native turn queue, no competing enemy decisions.
+        game.goToGame();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        ASSERT_TRUE(pParty->bTurnBasedModeOn);
+        std::vector<int> expectedSlots;
+        for (int slot = 0; slot < count; ++slot)
+            expectedSlots.push_back(slot);
+        EXPECT_EQ(mm8TransactionTurnSlots(), expectedSlots);
+        for (int frame = 0; frame < 100 && pTurnEngine->turn_stage != TE_ATTACK; ++frame)
+            game.tick();
+        ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        ASSERT_EQ(window_SpeakInHouse->houseId(), static_cast<HouseId>(185));
+        ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, "Transaction standby"));
+        auto queue = tapes.custom(&mm8TransactionTurnState);
+        auto order = tapes.custom(&mm8TransactionOrderNow);
+        auto items = tapes.custom(&mm8TransactionItems);
+        auto recovery = tapes.custom(&mm8TransactionRecoveries);
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("MM8Inn_Hire");
+        game.tick();
+        if (count > 1) {
+            game.pressGuiButton("Game_Character2");
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(mm8TransactionDismiss(game));
+        }
+        EXPECT_EQ(queue, tape(queue.front()));
+        EXPECT_EQ(order, tape(order.front()));
+        EXPECT_EQ(items, tape(items.front()));
+        EXPECT_EQ(recovery, tape(recovery.front()));
+        EXPECT_EQ(mm8TransactionTurnSlots(), expectedSlots);
+        test.stopTaping();
+        game.goToGame();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        EXPECT_FALSE(pParty->bTurnBasedModeOn);
+        EXPECT_TRUE(pTurnEngine->pQueue.empty());
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+        if (count > 1) {
+            game.pressGuiButton("Game_Character2");
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(mm8TransactionDismiss(game));
+        }
+        game.goToGame();
+        for (auto &body : pParty->pCharacters)
+            body.timeToRecovery = 0_ticks;
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        if (count > 1)
+            expectedSlots.pop_back();
+        EXPECT_TRUE(pParty->bTurnBasedModeOn);
+        EXPECT_EQ(mm8TransactionTurnSlots(), expectedSlots);
+        for (int frame = 0; frame < 100 && pTurnEngine->turn_stage != TE_ATTACK; ++frame)
+            game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        ASSERT_FALSE(pParty->bTurnBasedModeOn);
+        EXPECT_TRUE(pTurnEngine->pQueue.empty());
+    }
+}

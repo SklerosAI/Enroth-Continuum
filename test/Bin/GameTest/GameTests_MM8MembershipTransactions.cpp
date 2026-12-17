@@ -23,6 +23,8 @@
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/Houses/MM8AdventurersInn.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UISpell.h"
+#include "Io/Mouse.h"
 #include "Utility/ScopeGuard.h"
 
 static constexpr std::array<size_t, 5> mm8TransactionOrder = {0, 49, 7, 12, 28};
@@ -65,7 +67,8 @@ static std::vector<std::string> mm8TransactionItems() {
 }
 
 static int mm8TransactionOwners(uint8_t tag) {
-    int result = pParty->pPickedItem.mm8RawRecord && pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING) == tag;
+    int result = pParty->pPickedItem.itemId != ITEM_NULL && pParty->pPickedItem.mm8RawRecord &&
+        pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING) == tag;
     for (const auto &body : pParty->pCharacters.roster())
         for (const auto entry : body.inventory.entries())
             result += entry->mm8RawRecord && entry->mm8RawRecord->rawByte(MM8ItemByte::PADDING) == tag;
@@ -213,6 +216,9 @@ GAME_TEST(MM8MembershipTransactions, EveryOccupiedAndEmptyPortraitAtEachPartySiz
             if (pParty->pPickedItem.itemId != ITEM_NULL)
                 pParty->takeHoldingItem();
             if (slot > 0 && slot < count) {
+                // Potion recovery can leave no ready selection. Dismissal starts from a new actual portrait selection.
+                game.pressGuiButton(fmt::format("Game_Character{}", slot + 1));
+                game.tick();
                 ASSERT_EQ(mm8TransactionSelected(), static_cast<int>(expected[slot]));
                 const auto before = mm8TransactionItems();
                 mm8TransactionDismiss(game);
@@ -314,9 +320,15 @@ GAME_TEST(MM8MembershipTransactions, RealDismissAndRehireRemapRecoveryAndPrepare
                 test.startTaping();
                 game.tick();
                 if (role >= 0) {
-                    // Queue preparation is a component fixture at the frame boundary, not claimed book acquisition.
+                    // Already-confirmed queue fields are a component fixture, separate from target-picker input.
                     ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_BODY_FIRST_AID, casterSlot, {}, {}));
-                    spellTargetPicked(Pid(), targetSlot);
+                    ASSERT_TRUE(pGUIWindow_CastTargetedSpell);
+                    auto *queued = pGUIWindow_CastTargetedSpell->spellInfo();
+                    queued->flags &= ~ON_CAST_CastingInProgress;
+                    queued->targetPid = Pid();
+                    queued->targetCharacterIndex = targetSlot;
+                    pGUIWindow_CastTargetedSpell = nullptr;
+                    mouse->SetCursorImage("MICON1");
                     ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
                 }
                 game.pressGuiButton("MM8Inn_Dismiss");

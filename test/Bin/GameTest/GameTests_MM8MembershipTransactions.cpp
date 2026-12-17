@@ -283,8 +283,15 @@ GAME_TEST(MM8MembershipTransactions, RealDismissAndRehireRemapRecoveryAndPrepare
             for (int role = -1; role < 4; ++role) {
                 SCOPED_TRACE(fmt::format("occupied={} removed={} queued-role={}", count, removed, role));
                 ASSERT_NO_FATAL_FAILURE(mm8TransactionFixture(game, count));
-                const int casterSlot = role == 1 || role == 3 ? removed : (removed + 1) % count;
-                const int targetSlot = role == 2 || role == 3 ? removed : (removed + 2) % count;
+                std::vector<int> survivors;
+                for (int offset = 1; offset < count; ++offset)
+                    survivors.push_back((removed + offset) % count);
+                ASSERT_FALSE(survivors.empty());
+                const int casterSlot = role == 1 || role == 3 ? removed : survivors[0];
+                const int targetSlot = role == 2 || role == 3 ? removed : survivors[survivors.size() > 1 ? 1 : 0];
+                ASSERT_EQ(casterSlot == removed, role == 1 || role == 3);
+                ASSERT_EQ(targetSlot == removed, role == 2 || role == 3);
+                SCOPED_TRACE(fmt::format("caster-slot={} target-slot={}", casterSlot, targetSlot));
                 const size_t caster = mm8TransactionOrder[casterSlot];
                 const size_t target = mm8TransactionOrder[targetSlot];
                 for (int slot = 0; slot < count; ++slot) {

@@ -1,10 +1,13 @@
 #include <charconv>
+#include <cmath>
+#include <numbers>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BankTempleTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
 #include "MM8DungeonJourneyTestHelpers.h"
 
 namespace early_quest_test {
@@ -27,35 +30,15 @@ static void resident(EngineController &game, std::string_view map, HouseId house
 }
 
 static void recipient(EngineController &game) {
-    // Elgar's location number labels the indoor guild, not a SpeakInHouse door. Pick its original actor.
+    // The native guild entrance speaks to Elgar until quest59 unlocks its interior. Location195 is its transition label.
     game.goToGame();
-    const MapId guild = pMapTable->GetMapInfo("d09.blv");
-    game.teleportTo(guild, {320, -1290, 513}, 90);
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), {0, 0, 1000}, 0);
     game.goToGame();
-    const auto actor = std::ranges::find(pActors, 3, &Actor::npcId);
-    ASSERT_NE(actor, pActors.end());
-    const int id = actor->id;
-    const Vec3f center = actor->pos;
-    for (Vec3f offset : {Vec3f(-150, 0, 0), Vec3f(150, 0, 0), Vec3f(0, -150, 0), Vec3f(0, 150, 0)}) {
-        Vec3f stand = center + offset;
-        int sector = 0;
-        stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector);
-        if (stand.z == -30000)
-            continue;
-        const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
-        game.teleportTo(guild, stand, yaw);
-        try {
-            game.pointMouseAtActor(id);
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
-        } catch (const Exception &) {
-            continue; // Another bounded placement side can expose the original actor without replacing it.
-        }
-        if (current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == 3)
-            return;
-        game.goToGame();
-    }
-    throw Exception("No checkpoint placement reached native guild NPC 3");
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(59)]);
+    ASSERT_NO_FATAL_FAILURE(standAtEventFace(game, 503));
+    pressSpace(game);
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_EQ(speakingNpcId, 3);
 }
 
 static void offerLetter(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {

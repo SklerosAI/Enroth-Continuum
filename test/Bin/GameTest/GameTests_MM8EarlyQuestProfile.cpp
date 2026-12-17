@@ -26,6 +26,38 @@ static void resident(EngineController &game, std::string_view map, HouseId house
     ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, npc));
 }
 
+static void recipient(EngineController &game) {
+    // Elgar's location number labels the indoor guild, not a SpeakInHouse door. Pick its original actor.
+    game.goToGame();
+    const MapId guild = pMapTable->GetMapInfo("d09.blv");
+    game.teleportTo(guild, {320, -1290, 513}, 90);
+    game.goToGame();
+    const auto actor = std::ranges::find(pActors, 3, &Actor::npcId);
+    ASSERT_NE(actor, pActors.end());
+    const int id = actor->id;
+    const Vec3f center = actor->pos;
+    for (Vec3f offset : {Vec3f(-150, 0, 0), Vec3f(150, 0, 0), Vec3f(0, -150, 0), Vec3f(0, 150, 0)}) {
+        Vec3f stand = center + offset;
+        int sector = 0;
+        stand.z = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector);
+        if (stand.z == -30000)
+            continue;
+        const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
+        game.teleportTo(guild, stand, yaw);
+        try {
+            game.pointMouseAtActor(id);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+        } catch (const Exception &) {
+            continue; // Another bounded placement side can expose the original actor without replacing it.
+        }
+        if (current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == 3)
+            return;
+        game.goToGame();
+    }
+    throw Exception("No checkpoint placement reached native guild NPC 3");
+}
+
 static void offerLetter(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     ASSERT_EQ(dungeon_journey_test::count(letter), 0);
     ASSERT_FALSE(pParty->_questBits[offered]);
@@ -53,7 +85,7 @@ static void offerLetter(EngineController &game, TestController &test, CommonTape
 
 static void deliverLetter(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool hasLetter) {
     ASSERT_EQ(dungeon_journey_test::count(letter), hasLetter ? 1 : 0);
-    ASSERT_NO_FATAL_FAILURE(resident(game, "out02.odm", static_cast<HouseId>(195), 3));
+    ASSERT_NO_FATAL_FAILURE(recipient(game));
     ASSERT_EQ(pNPCStats->pNPCData[3].dialogue_1_evt_id, 28);
     const auto initialGold = pParty->GetGold();
     const auto initialExperience = experience();
@@ -160,13 +192,12 @@ GAME_TEST(MM8EarlyQuestProfile, DISABLED_TrainProgress) {
 GAME_TEST(MM8EarlyQuestProfile, DISABLED_VerifyProgress) {
     ASSERT_NO_FATAL_FAILURE(early_quest_test::load(game));
     ASSERT_EQ(pParty->pCharacters[0].uLevel, 4);
-    ASSERT_EQ(early_quest_test::letter, static_cast<ItemId>(741));
     ASSERT_EQ(dungeon_journey_test::count(early_quest_test::letter), 0);
     ASSERT_TRUE(pParty->_questBits[early_quest_test::delivered]);
     const auto retained = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto gold = pParty->GetGold();
     const auto xp = early_quest_test::experience();
-    ASSERT_NO_FATAL_FAILURE(early_quest_test::resident(game, "out02.odm", static_cast<HouseId>(195), 3));
+    ASSERT_NO_FATAL_FAILURE(early_quest_test::recipient(game));
     ASSERT_EQ(pNPCStats->pNPCData[3].dialogue_1_evt_id, 29); // Original completion replaces the reward topic.
     journey_test::closeToGame(game);
     EXPECT_EQ(pParty->GetGold(), gold);

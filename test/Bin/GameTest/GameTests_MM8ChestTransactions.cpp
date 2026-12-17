@@ -607,6 +607,27 @@ GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
     const char *path = std::getenv("MM8_CHEST_CAPTURE_PATH");
     ASSERT_NE(path, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(path));
+    if (std::getenv("MM8_CHEST_CAPTURE_TRAP")) {
+        // Declared placement/skill fixture. Trigger the original chest and compare its real projectile across packs.
+        enterAbandonedTemple(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_NOVICE));
+        const int health = pParty->pCharacters[0].health;
+        pressSpace(game);
+        ASSERT_FALSE(vChests[kTempleChest].Trapped());
+        ASSERT_EQ(chestWindow(), -1);
+        const auto trap = std::ranges::find_if(pSpriteObjects, [](const SpriteObject &object) {
+            return object.uObjectDescID && object.spriteId >= SPRITE_TRAP_FIRE && object.spriteId <= SPRITE_TRAP_BODY;
+        });
+        ASSERT_NE(trap, pSpriteObjects.end());
+        ::testing::Test::RecordProperty("trap_sprite", std::to_underlying(trap->spriteId));
+        ::testing::Test::RecordProperty("trap_initial_position", fmt::format("{:.6f},{:.6f},{:.6f}",
+            trap->initialPosition.x, trap->initialPosition.y, trap->initialPosition.z));
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+        waitForTrapEffect(game);
+        ASSERT_LT(pParty->pCharacters[0].health, health);
+        ::testing::Test::RecordProperty("trap_health_delta", pParty->pCharacters[0].health - health);
+        return;
+    }
     createClassProfileHero(game);
     openDaggerWoundChest(game);
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);

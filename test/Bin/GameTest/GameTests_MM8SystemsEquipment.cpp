@@ -49,7 +49,7 @@ void activation(EngineController &game, std::optional<Attribute> standard, ItemE
     auto entry = body.inventory.find(id);
     ASSERT_TRUE(entry);
     if (standard) {
-        entry->standardEnchantment = *standard;
+        entry->standardEnchantment = standard;
         entry->standardEnchantmentStrength = 7;
     } else {
         entry->specialEnchantment = special; // Explicit enchanted physical item, not a native-generation claim.

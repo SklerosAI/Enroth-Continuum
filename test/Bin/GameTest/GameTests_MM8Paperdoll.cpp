@@ -660,7 +660,7 @@ GAME_TEST(MM8AppearanceEquipment, AFullInventoryCanReplaceItsExactArmorOwnerWith
     while (hero.inventory.size() < hero.inventory.allocationCapacity())
         ASSERT_TRUE(hero.inventory.tryAdd(filler));
     ASSERT_EQ(hero.inventory.size(), hero.inventory.allocationCapacity());
-    EXPECT_FALSE(hero.inventory.canStash());
+    EXPECT_FALSE(hero.inventory.canAdd(filler));
     const int count = hero.inventory.size();
     pParty->setHoldingItem(replacement);
     game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});

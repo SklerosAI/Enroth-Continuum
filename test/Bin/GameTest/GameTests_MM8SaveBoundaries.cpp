@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -287,6 +288,124 @@ static void refusalMatrix(EngineController &game) {
         [] { EXPECT_NE(pGUIWindow_CurrentMenu, nullptr); }, [] { pGUIWindow_CurrentMenu.reset(); });
 }
 
+// Reuse the same admitted owner boundary for manual-save and failed-load observations. Status-bar diagnostics
+// are the intended refusal feedback; every gameplay/file/receipt/selection endpoint remains independently checked.
+struct RefusalObservation {
+    std::map<std::string, std::string> stored = files();
+    std::string live = owners();
+    std::string receipt = receiptBytes();
+    GameplayRandomState random = application->component<EngineRandomComponent>()->captureGameplayState();
+    std::unordered_map<std::string, Blob> maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+    std::string selection = engine->_lastLoadedSaveFileName;
+    int counter = engine->config->gameplay.QuickSavesCount.value();
+    MapId map = engine->_currentLoadedMapId;
+
+    void expectUnchanged() const {
+        EXPECT_EQ(files(), stored);
+        EXPECT_EQ(owners(), live);
+        EXPECT_EQ(receiptBytes(), receipt);
+        EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+        EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
+        EXPECT_EQ(engine->config->gameplay.QuickSavesCount.value(), counter);
+        EXPECT_EQ(engine->_currentLoadedMapId, map);
+        EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
+        EXPECT_FALSE(engine->_pendingTransition);
+        const auto after = captureMM8MapDeltas(pParty->GetPlayingTime());
+        ASSERT_EQ(after.size(), maps.size());
+        for (const auto &[name, bytes] : maps)
+            EXPECT_EQ(after.at(name).str(), bytes.str()) << name;
+    }
+};
+
+static void manualRefusalMatrix(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(openSave(game));
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row("save002.mm8")));
+    game.tick(2);
+    GUIWindow_SaveLoad *menu = saveLoadMenu();
+    ASSERT_EQ(menu->selectedSlot().fileName, "save002.mm8");
+    ASSERT_EQ(menu->keyboard_input_status, WINDOW_INPUT_NONE);
+    const auto guard = [&](std::string_view label, const std::function<void()> &prepare,
+                           const std::function<void()> &expectContext, const std::function<void()> &clear) {
+        SCOPED_TRACE(label);
+        game.runGameRoutine([&] {
+            ASSERT_TRUE(gameTimer->isPaused());
+            ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
+            ASSERT_EQ(pGUIWindow_CurrentMenu.get(), menu);
+            ASSERT_EQ(menu->eWindowType, WINDOW_SAVE);
+            ASSERT_EQ(menu->keyboard_input_status, WINDOW_INPUT_NONE);
+            ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+            const auto slot = menu->selectedSlot().fileName;
+            const auto title = menu->selectedSlot().header.name;
+            MM_AT_SCOPE_EXIT(clear());
+            ASSERT_NO_FATAL_FAILURE(prepare());
+            const RefusalObservation before;
+            mm8SaveFromMenu(slot, "Refused checkpoint"); // Real manual-save consumer, no mocked writer.
+            ASSERT_NO_FATAL_FAILURE(before.expectUnchanged());
+            EXPECT_EQ(menu->selectedSlot().fileName, slot);
+            EXPECT_EQ(menu->selectedSlot().header.name, title);
+            EXPECT_EQ(pPartyActionQueue->uNumActions, 0u);
+            EXPECT_FALSE(engine->_messageQueue->hasPendingForSave());
+            ASSERT_NO_FATAL_FAILURE(expectContext());
+        });
+    };
+    guard("manual-running-clock", [] { gameTimer->setPaused(false); }, [] { EXPECT_FALSE(gameTimer->isPaused()); },
+        [] { gameTimer->setPaused(true); });
+    guard("manual-wrong-screen", [] { current_screen_type = SCREEN_MENU; }, [] { EXPECT_EQ(current_screen_type, SCREEN_MENU); },
+        [] { current_screen_type = SCREEN_SAVEGAME; });
+    std::unique_ptr<GUIWindow> retainedMenu;
+    guard("manual-absent-window", [&] { retainedMenu = std::move(pGUIWindow_CurrentMenu); }, [] { EXPECT_EQ(pGUIWindow_CurrentMenu, nullptr); },
+        [&] { pGUIWindow_CurrentMenu = std::move(retainedMenu); });
+    guard("manual-wrong-window-type", [&] { menu->eWindowType = WINDOW_LOAD; }, [&] { EXPECT_EQ(menu->eWindowType, WINDOW_LOAD); },
+        [&] { menu->eWindowType = WINDOW_SAVE; });
+    // These are the only two non-idle values in WindowInputStatus, not invented keyboard states.
+    for (WindowInputStatus status : {WINDOW_INPUT_IN_PROGRESS, WINDOW_INPUT_CONFIRMED}) {
+        guard(fmt::format("manual-keyboard-{}", std::to_underlying(status)), [&] { menu->keyboard_input_status = status; },
+            [&] { EXPECT_EQ(menu->keyboard_input_status, status); }, [&] { menu->keyboard_input_status = WINDOW_INPUT_NONE; });
+    }
+    game.pressGuiButton("SaveMenu_Cancel");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void malformedQuickLoadRefusal(EngineController &game) {
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const std::string name = "saves/" + getCurrentQuickSave();
+    const std::string primary(ufs->read(name).str());
+    const std::string backup(ufs->read(name + ".bak").str());
+    // Explicit corrupt-file fixture, derived slot names only. Both endpoints must fail so no valid backup loads.
+    // Restore them after the observation; this corruption is never presented as a naturally produced save.
+    MM_AT_SCOPE_EXIT(ufs->write(name, Blob::fromString(primary)); ufs->write(name + ".bak", Blob::fromString(backup));
+                     pPartyActionQueue->Reset(); gameTimer->setPaused(false));
+    game.runGameRoutine([&] {
+        ufs->write(name, Blob::fromString("declared malformed primary"));
+        ufs->write(name + ".bak", Blob::fromString("declared malformed backup"));
+        ASSERT_EQ(pPartyActionQueue->uNumActions, 0u);
+        ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+        // Pausing isolates the exact load-admission boundary from unrelated live AI/recovery/time progression.
+        // The queued walk is a declared pending operation; actual F9 refusal must neither execute nor discard it.
+        gameTimer->setPaused(true);
+        pPartyActionQueue->Add(PARTY_WalkForward);
+    });
+    const RefusalObservation before;
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.tick(3);
+    game.runGameRoutine([&] {
+        ASSERT_NO_FATAL_FAILURE(before.expectUnchanged());
+        EXPECT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(uGameState, GAME_STATE_PLAYING);
+        EXPECT_TRUE(gameTimer->isPaused());
+        ASSERT_EQ(pPartyActionQueue->uNumActions, 1u);
+        EXPECT_EQ(pPartyActionQueue->pActions[0], PARTY_WalkForward);
+        EXPECT_FALSE(engine->_messageQueue->hasPendingForSave());
+        EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+        EXPECT_FALSE(engineFlags & ENGINE_LOADING_SAVEGAME);
+    });
+}
+
 static void quarantine(EngineController &game, bool completion) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
@@ -299,6 +418,19 @@ static void quarantine(EngineController &game, bool completion) {
             EXPECT_TRUE(gameTimer->isPaused());
             EXPECT_EQ(pParty->GetGold(), 2345); // The saved Party really replaced initial live owners.
             EXPECT_NE(engine->_mm8SessionRestore, nullptr);
+            EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
+            // A save attempted during this genuine partial restore cannot change the published Party or arm
+            // capture authority. The loading transaction itself remains pending until the injected failure.
+            const auto live = owners();
+            const auto selection = engine->_lastLoadedSaveFileName;
+            const int counter = engine->config->gameplay.QuickSavesCount.value();
+            const auto *restore = engine->_mm8SessionRestore.get();
+            quickSaveGame();
+            EXPECT_EQ(owners(), live);
+            EXPECT_EQ(files(), before);
+            EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
+            EXPECT_EQ(engine->config->gameplay.QuickSavesCount.value(), counter);
+            EXPECT_EQ(engine->_mm8SessionRestore.get(), restore);
             EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
             pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(), Sizei(20, 20));
             pPartyActionQueue->Add(PARTY_WalkForward);
@@ -390,6 +522,8 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::expectLoaded(game, 1234, "save002.mm8"));
     EXPECT_EQ(save_boundary_test::files(), beforeNamedLoad);
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::refusalMatrix(game));
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::manualRefusalMatrix(game));
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::malformedQuickLoadRefusal(game));
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Playing.
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);

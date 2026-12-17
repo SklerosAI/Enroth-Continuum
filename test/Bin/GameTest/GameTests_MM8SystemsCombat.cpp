@@ -1,0 +1,405 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+#include "MM8SystemsActionLedger.h"
+
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+#include "GUI/UI/UIGame.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
+
+namespace systems_combat {
+struct WeaponCase {
+    std::string_view name;
+    int nativeItem;
+    Skill skill;
+    bool ranged;
+};
+constexpr std::array<WeaponCase, 10> weapons = {{
+    {"sword", 1, SKILL_SWORD, false},
+    {"greatsword", 6, SKILL_SWORD, false},
+    {"dagger", 21, SKILL_DAGGER, false},
+    {"axe", 31, SKILL_AXE, false},
+    {"battleaxe", 36, SKILL_AXE, false},
+    {"bare-spear", 41, SKILL_SPEAR, false},
+    {"mace", 66, SKILL_MACE, false},
+    {"club", 77, SKILL_CLUB, false},
+    {"staff", 79, SKILL_STAFF, false},
+    {"bow", 0, SKILL_BOW, true},
+}};
+
+void create(EngineController& game) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+}
+
+void resetScene(EngineController& game) {
+    game.goToGame();
+    if (pParty->bTurnBasedModeOn) {
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+    }
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    for (Actor& actor : pActors) actor.aiState = Removed;
+    for (SpriteObject& sprite : pSpriteObjects) sprite.uObjectDescID = 0;
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    game.teleportTo(engine->_currentLoadedMapId, {13858, -19595, 1}, 90);
+}
+
+void body(Character& hero) {
+    hero.classType = CLASS_MM8_CHAMPION;
+    hero.mm8ClassForm.reset();
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    for (Skill skill : allSkills()) hero.setSkillValue(skill, CombinedSkillValue::none());
+    hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice(1));  // Native hidden starting skill.
+    for (Attribute attribute : allStatAttributes()) hero._stats[attribute] = 13;
+    hero._stats[ATTRIBUTE_ACCURACY] = 2000;
+    hero._statBonuses.fill(0);
+    hero._melee_dmg_bonus = 0;
+    hero._ranged_dmg_bonus = 0;
+    hero._some_attack_bonus = 0;
+    hero._ranged_atk_bonus = 0;
+    hero.uBirthYear = 1160;
+    hero.sAgeModifier = 0;
+    hero.timeToRecovery = 0_ticks;
+    hero.health = 10000;
+    hero.mana = 17;
+}
+
+ItemId nativeType(ItemType type, Skill skill = SKILL_INVALID) {
+    for (int id = 1; id <= 151; ++id) {
+        Item item(static_cast<ItemId>(id));
+        if (item.type() == type && (skill == SKILL_INVALID || item.skill() == skill)) return item.itemId;
+    }
+    throw Exception("No native combat equipment fixture for type {}", std::to_underlying(type));
+}
+
+void equip(Character& hero, ItemId id, ItemSlot slot, bool broken = false) {
+    Item item;
+    mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(id));
+    if (item.skill() != SKILL_CLUB) ASSERT_GE(hero.maxSkillMastery(item.skill()), MASTERY_NOVICE);
+    hero.setSkillValue(item.skill(), CombinedSkillValue::novice(1));
+    ASSERT_TRUE(hero.inventory.tryEquip(slot, item, {id, mm8::liveInventoryContext().definition(id).footprint}));
+    if (broken) hero.inventory.entry(slot)->SetBroken();
+}
+
+Vec3f ahead(float distance) { return pParty->pos + Vec3f(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0) * distance; }
+
+int target(EngineController& game, int distance) {
+    Actor* actor = game.spawnMonster(ahead(distance), static_cast<MonsterId>(4), SPAWN_DUMMY);
+    actor->hp = actor->monsterInfo.hp = 10000;
+    actor->monsterInfo.ac = 0;
+    ASSERT_TRUE(actor->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+    game.tick();
+    return actor->id;
+}
+
+void select(EngineController& game, size_t roster) {
+    const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+    ASSERT_TRUE(slot);
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != *slot) {
+        game.pressAndReleaseKey(static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + *slot));
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), roster);
+}
+
+void enterPlayerTurn(EngineController& game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    for (int frame = 0;
+         frame < 300 && !(pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() && pParty->activeCharacterIndex() == 0);
+         ++frame)
+        game.tick();
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+}
+
+void waitReady(EngineController& game, size_t roster) {
+    for (int frame = 0; frame < 1500 && pParty->pCharacters.rosterAt(roster).timeToRecovery > 0_ticks; ++frame) game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterAt(roster).timeToRecovery, 0_ticks);
+}
+
+std::vector<uint64_t> experience() {
+    std::vector<uint64_t> result;
+    for (const Character& hero : pParty->pCharacters.roster()) result.push_back(hero.experience);
+    return result;
+}
+
+struct Channel {
+    DamageType damage;
+    int16_t Character::* resistance;
+};
+constexpr std::array<Channel, 7> resisted = {{
+    {DAMAGE_FIRE, &Character::sResFireBase},
+    {DAMAGE_AIR, &Character::sResAirBase},
+    {DAMAGE_WATER, &Character::sResWaterBase},
+    {DAMAGE_EARTH, &Character::sResEarthBase},
+    {DAMAGE_SPIRIT, &Character::sResSpiritBase},
+    {DAMAGE_MIND, &Character::sResMindBase},
+    {DAMAGE_BODY, &Character::sResBodyBase},
+}};
+
+void victim(Character& hero) {
+    body(hero);
+    hero.classType = CLASS_MM8_KNIGHT;
+    hero._stats[ATTRIBUTE_LUCK] = 1;  // -6 cancels Knight's innate Spirit5 for the zero-resistance controls.
+    hero._stats[ATTRIBUTE_ACCURACY] = 13;
+    hero.sResFireBase = hero.sResFireBonus = 0;
+    hero.sResAirBase = hero.sResAirBonus = 0;
+    hero.sResWaterBase = hero.sResWaterBonus = 0;
+    hero.sResEarthBase = hero.sResEarthBonus = 0;
+    hero.sResSpiritBase = hero.sResSpiritBonus = 0;
+    hero.sResMindBase = hero.sResMindBonus = 0;
+    hero.sResBodyBase = hero.sResBodyBonus = 0;
+    hero.sResLightBase = hero.sResLightBonus = 0;
+    hero.sResDarkBase = hero.sResDarkBonus = 0;
+}
+
+int attacker(EngineController& game, DamageType channel) {
+    Actor* actor = game.spawnMonster(ahead(200), static_cast<MonsterId>(4), SPAWN_STATIONARY);
+    actor->monsterInfo.level = 100;
+    actor->monsterInfo.aiType = MONSTER_AI_SUICIDE;
+    actor->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+    actor->monsterInfo.attack1Type = channel;
+    actor->monsterInfo.attack1DamageDiceRolls = 0;
+    actor->monsterInfo.attack1DamageDiceSides = 0;
+    actor->monsterInfo.attack1DamageBonus = 64;
+    actor->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+    actor->monsterInfo.attack2Chance = 0;
+    actor->monsterInfo.spell1UseChance = actor->monsterInfo.spell2UseChance = 0;
+    return actor->id;
+}
+
+void incoming(EngineController& game, TestController& test, CommonTapeRecorder& tapes, EngineRandomComponent* random, DamageType channel,
+              int expected, int id) {
+    const int actor = attacker(game, channel);
+    auto hp = tapes.custom([] { return pParty->pCharacters[0].health; });
+    auto mana = tapes.custom([] { return pParty->pCharacters[0].mana; });
+    auto inactive = tapes.custom([] { return pParty->pCharacters.rosterAt(7).health; });
+    auto windup = tapes.custom([actor] { return pActors[actor].aiState; });
+    random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 5000u});
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 1500 && hp.delta() == 0; ++frame) game.tick();
+    ASSERT_LT(hp.delta(), 0);
+    EXPECT_CONTAINS(windup, AttackingMelee);
+    ASSERT_EQ(hp.front() - hp.back(), expected);
+    ASSERT_EQ(mana, tape(17));
+    ASSERT_EQ(inactive, tape(inactive.front()));
+    test.stopTaping();
+    systemsAction(id, "real native melee hit consumes the specified incoming damage channel and occupied victim policy");
+    pActors[actor].aiState = Removed;
+}
+}  // namespace systems_combat
+
+GAME_TEST(MM8SystemsCombat, TenWeaponStylesCommitRealtimeBrokenAndTurnBasedInputsInOneGame) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    auto* random = application->component<EngineRandomComponent>();
+    const auto oldRandom = random->captureGameplayState();
+    const bool oldClub = engine->config->gameplay.TreatClubAsMace.value();
+    MM_AT_SCOPE_EXIT(random->setType(oldRandom.type); random->restoreGameplayState(oldRandom);
+                     engine->config->gameplay.TreatClubAsMace.setValue(oldClub));
+    engine->config->gameplay.TreatClubAsMace.setValue(false);
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    const auto xp = sc::experience();
+    for (size_t row = 0; row < sc::weapons.size(); ++row) {
+        const auto weapon = sc::weapons[row];
+        for (int mode = 0; mode < 3; ++mode) {
+            SCOPED_TRACE(fmt::format("weapon={} mode={}", weapon.name, mode));
+            ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+            Character& hero = pParty->pCharacters[0];
+            sc::body(hero);
+            const ItemId id = weapon.ranged ? sc::nativeType(ITEM_TYPE_BOW) : static_cast<ItemId>(weapon.nativeItem);
+            const Item descriptor(id);
+            ASSERT_EQ(descriptor.skill(), weapon.skill);
+            ASSERT_NO_FATAL_FAILURE(sc::equip(hero, id, weapon.ranged ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND, mode == 1));
+            const int actor = sc::target(game, weapon.ranged ? 1200 : 300);
+            if (mode == 2) ASSERT_NO_FATAL_FAILURE(sc::enterPlayerTurn(game));
+            ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+            game.pointMouseAtActor(actor);
+            auto hp = actorTapes.hp(actor);
+            auto recovery = charTapes.isRecovering(0);
+            auto mana = charTapes.mp(0);
+            auto gold = tapes.goldWord();
+            auto earned = tapes.custom(sc::experience);
+            auto arrows = tapes.custom([] {
+                return std::ranges::any_of(
+                    pSpriteObjects, [](const SpriteObject& sprite) { return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW; });
+            });
+            // The counter feeds ordinary dice and to-hit draws. AC0's close threshold is15 and far threshold30.
+            random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 60u});
+            test.startTaping();
+            game.tick();
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+            for (int frame = 0; frame < (weapon.ranged ? 160 : 2) && (weapon.ranged && mode == 1 ? false : hp.delta() == 0); ++frame)
+                game.tick();
+            const bool emptyRangedHand = weapon.ranged && mode == 1;
+            if (emptyRangedHand) {
+                game.tick(20);  // A broken bow cannot create a delayed arrow while the empty-hand swing recovers.
+                ASSERT_EQ(hp, tape(10000));
+                ASSERT_EQ(arrows, tape(false));
+            } else {
+                ASSERT_LT(hp.delta(), 0);
+                int minimum = 1;
+                int maximum = 3;
+                if (mode != 1) {
+                    const int dice = descriptor.GetDamageDice() + (weapon.skill == SKILL_SPEAR ? 1 : 0);
+                    minimum = dice + descriptor.GetDamageMod();
+                    maximum = dice * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+                }
+                ASSERT_GE(-hp.delta(), minimum);
+                ASSERT_LE(-hp.delta(), maximum);
+                if (weapon.ranged) EXPECT_CONTAINS(arrows, true);
+            }
+            if (mode != 2)
+                EXPECT_CONTAINS(recovery, true);
+            else
+                ASSERT_TRUE(pParty->bTurnBasedModeOn);
+            ASSERT_EQ(mana, tape(17));
+            ASSERT_EQ(earned, tape(xp));
+            ASSERT_EQ(gold, tape(gold.front()));
+            ASSERT_EQ(hero.inventory.entry(weapon.ranged ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND)->itemId, id);
+            ASSERT_EQ(hero.inventory.entry(weapon.ranged ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND)->IsBroken(), mode == 1);
+            test.stopTaping();
+            systemsAction(76 + static_cast<int>(row) * 3 + mode, weapon.name);
+        }
+    }
+    systemsActionsComplete(
+        {76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105});
+}
+
+GAME_TEST(MM8SystemsCombat, NativeIncomingChannelsAndMasterPlateResolveRealMeleeInOneGame) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    auto* random = application->component<EngineRandomComponent>();
+    const auto oldRandom = random->captureGameplayState();
+    MM_AT_SCOPE_EXIT(random->setType(oldRandom.type); random->restoreGameplayState(oldRandom));
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    for (size_t channel = 0; channel < sc::resisted.size(); ++channel) {
+        for (int high = 0; high < 2; ++high) {
+            SCOPED_TRACE(fmt::format("channel={} high={}", channel, high));
+            ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+            Character& hero = pParty->pCharacters[0];
+            sc::victim(hero);
+            hero.*sc::resisted[channel].resistance = high ? static_cast<int16_t>(65000) : 0;
+            ASSERT_NO_FATAL_FAILURE(sc::incoming(game, test, tapes, random, sc::resisted[channel].damage, high ? 4 : 64,
+                                                 106 + static_cast<int>(channel) * 2 + high));
+        }
+    }
+    for (int channel = 0; channel < 2; ++channel) {
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        sc::victim(pParty->pCharacters[0]);
+        pParty->pCharacters[0].sResLightBase = pParty->pCharacters[0].sResDarkBase = static_cast<int16_t>(65000);
+        // These native incoming channels do not consult the character's Light/Dark words.
+        ASSERT_NO_FATAL_FAILURE(sc::incoming(game, test, tapes, random, channel ? DAMAGE_DARK : DAMAGE_LIGHT, 64, 120 + channel));
+    }
+    for (int plate = 0; plate < 2; ++plate) {
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        Character& hero = pParty->pCharacters[0];
+        sc::victim(hero);
+        if (plate) {
+            ASSERT_NO_FATAL_FAILURE(sc::equip(hero, sc::nativeType(ITEM_TYPE_ARMOUR, SKILL_PLATE), ITEM_SLOT_ARMOUR));
+            hero.setSkillValue(SKILL_PLATE, CombinedSkillValue(7, MASTERY_MASTER));
+            ASSERT_GT(hero.GetActualAC(), 0);
+        }
+        ASSERT_NO_FATAL_FAILURE(sc::incoming(game, test, tapes, random, DAMAGE_PHYSICAL, plate ? 32 : 64, 122 + plate));
+    }
+    systemsActionsComplete({106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123});
+}
+
+GAME_TEST(MM8SystemsCombat, TwelveNativeEnemyVariantsSettleTheirOriginalExperienceOnceInOneGame) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    const std::array<size_t, 2> occupied = {0, 49};
+    pParty->pCharacters.setActiveRosterIds(occupied);  // Declared second occupied native owner, not a recruitment claim.
+    for (size_t slot = 0; slot < occupied.size(); ++slot) {
+        sc::body(pParty->pCharacters[slot]);
+        GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    }
+    Character& hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(63, MASTERY_GRANDMASTER));
+    hero._stats[ATTRIBUTE_MIGHT] = 200;
+    ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(10), ITEM_SLOT_MAIN_HAND));
+    constexpr std::array<int, 12> monsters = {4, 5, 6, 40, 41, 42, 85, 86, 87, 91, 92, 93};
+    for (size_t row = 0; row < monsters.size(); ++row) {
+        SCOPED_TRACE(monsters[row]);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        hero.timeToRecovery = 0_ticks;
+        const auto native = static_cast<MonsterId>(monsters[row]);
+        Actor* spawned = game.spawnMonster(sc::ahead(300), native, SPAWN_STATIONARY | SPAWN_NO_RESISTANCES);
+        const int actor = spawned->id;
+        const auto original = pMonsterStats->infos[native];
+        ASSERT_EQ(spawned->hp, original.hp);
+        ASSERT_EQ(spawned->monsterInfo.level, original.level);
+        ASSERT_EQ(spawned->monsterInfo.exp, original.exp);
+        ASSERT_TRUE(
+            spawned->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+        const auto prior = sc::experience();
+        auto expected = prior;
+        for (size_t roster : occupied) expected[roster] += original.exp / 2;
+        ASSERT_GT(original.exp / 2, 0);
+        auto hp = actorTapes.hp(actor);
+        auto state = actorTapes.aiState(actor);
+        auto xp = tapes.custom(sc::experience);
+        auto gold = tapes.goldWord();
+        auto mana = charTapes.mps();
+        test.startTaping();
+        game.tick();
+        for (int attack = 0; attack < 100 && !pActors[actor].IsNotAlive(); ++attack) {
+            ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+            ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+            game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(300, 0, 0), 0);
+            game.pointMouseAtActor(actor);
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        for (int frame = 0; frame < 100 && pActors[actor].aiState == Dying; ++frame) game.tick();
+        ASSERT_LT(hp.delta(), 0);
+        ASSERT_EQ(pActors[actor].aiState, Dead);
+        EXPECT_CONTAINS(state, Dying);
+        ASSERT_EQ(xp, tape(prior, expected));
+        game.tick(5);  // An already dead actor cannot settle another native XP award on subsequent world updates.
+        ASSERT_EQ(xp, tape(prior, expected));
+        ASSERT_EQ(gold, tape(gold.front()));
+        ASSERT_EQ(mana, tape({17, 17}));
+        ASSERT_EQ(pActors[actor].monsterInfo.level, original.level);
+        ASSERT_EQ(pActors[actor].monsterInfo.hp, original.hp);
+        test.stopTaping();
+        systemsAction(124 + static_cast<int>(row),
+                      "original native enemy variant dies through real input and settles exact occupied-only XP once");
+    }
+    systemsActionsComplete({124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135});
+}

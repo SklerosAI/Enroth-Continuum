@@ -4,6 +4,18 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The next early-game quest and progression checkpoint passes at `82a830fc0`. Starting from the accepted temple
+party, four fresh processes cover Dadeross's letter offer, native delivery, two paid earned levels and retained
+reload. The offer cannot duplicate the letter, a missing letter refuses the reward, delivery consumes it once,
+and the completed reward topic is replaced. Training preserves XP while charging the displayed fee, advancing
+native time and retaining earned levels and skill points. The character progresses from level 2 to level 4.
+
+Per owner direction, these campaign checks use explicit instant placement at native interaction sites, following
+the MM6/MM7 checkpoint approach. Native scripts and ordinary input perform the transactions. No quest logic,
+items, XP or gold are supplied by the test. Intermediate walking and travel are covered independently. Focused
+MM8 quest/service/transport controls, the MM7 registration baseline, changed-line analysis and hidden retained
+captures pass. This test-only extension changes neither the installed helper nor ordinary owner profiles.
+
 The December 16 headless dungeon, return and progression journey is accepted with native artwork and the optional
 plain upscale pack. Three fresh processes extend the existing natural regional party through the native temple
 puzzle, trapped quest chest, book acquisition, indoor save and ascending exit. Continuation reloads outside,
@@ -542,6 +554,8 @@ automatically close every requirement row they touch.
 - [Dark Elf rescue and promotion input](../test/Bin/GameTest/GameTests_MM8DarkElfPromotions.cpp),
   [ordinary-file Dark Elf continuation](../test/Bin/GameTest/GameTests_MM8DarkElfProfile.cpp)
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Warped quest/progression checkpoints](../test/Bin/GameTest/GameTests_MM8EarlyQuestProfile.cpp),
+  [generic authored-house targeting](../test/Bin/GameTest/MM8ClassPackTestHelpers.h)
 - [Natural dungeon journey](../test/Bin/GameTest/GameTests_MM8DungeonJourneyProfile.cpp),
   [falling-room Perception](../test/Bin/GameTest/GameTests_MM8Perception.cpp),
   [trap and chest rendering](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp)

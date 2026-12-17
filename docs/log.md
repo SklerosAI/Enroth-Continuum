@@ -599,3 +599,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-16: MM8 native and optional upscale temple journeys, retained scale controls and full shared regression
   pass. The installed helper replacement passes headless startup and copied owner-save load checks, preserves
   ordinary owner files and removes superseded full app bundles. Full campaign and owner play remain separate.
+
+- 2026-12-16: Adopt owner-directed MM8 warped campaign checkpoints. The early letter handoff and two paid earned
+  levels pass four fresh processes, refusal/service controls and hidden retained capture with native scripts.
+  Installed helper and ordinary owner profiles remain unchanged by the test-only extension.

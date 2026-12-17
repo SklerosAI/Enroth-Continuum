@@ -46,6 +46,19 @@ changing docs or repeating an unchanged build command does not by itself invalid
 rerun does not replace missing final acceptance. Never relabel an old result as a new test run. The guard's `--reuse`
 below is the only way to carry a regular-suite result into a new receipt.
 
+### MM8 campaign checkpoint placement
+
+The owner directs MM8 campaign coverage to follow the MM6/MM7 checkpoint approach. Reuse generic targeting and
+instant placement at representative native interaction sites. Exercise real input, native script effects, item
+ownership, rewards, service costs, progression and ordinary-file continuation there. A few end-to-end journeys
+retain walking/travel coverage. Do not hand-script every intermediate route or duplicate quest scripts in the
+runtime. Declare spatial/prerequisite fixtures and do not credit them as natural travel or acquisition.
+
+`MM8EarlyQuestProfile` provides four exact disposable-profile filters: `DISABLED_AcceptLetter`,
+`DISABLED_DeliverLetter`, `DISABLED_TrainProgress` and `DISABLED_VerifyProgress`. They continue the accepted temple
+party through an offered letter, delivery and two paid earned levels. The existing exact retained-profile hidden
+capture can inspect their saves. These names add no broader arbitrary-profile or offscreen admission.
+
 ### Required regular-suite guard
 
 Agents MUST use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit/game regression rounds.

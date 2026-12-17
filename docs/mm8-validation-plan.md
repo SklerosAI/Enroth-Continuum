@@ -126,6 +126,17 @@ The final candidate converges the separate required delivery axes.
 
 ### Next remaining gameplay slice
 
+The owner's December 16 testing direction follows the MM6/MM7 campaign approach: warp to representative
+interaction checkpoints and exercise native quest, service and persistence behavior there. Reuse generic house,
+NPC and event-face targeting. Do not script every intermediate walk or add a runtime implementation for each
+quest. Existing native event programs own their quest logic. Keep a few end-to-end routes as navigation backstops,
+and add new travel/input checks when those paths change or fail. Declare placement and prerequisite fixtures
+separately from actual reward, cost and retained progression evidence.
+
+The early letter checkpoint extends the accepted temple party through native handoff and two paid earned
+levels across fresh processes. Future slices select a distinct unresolved behavior or representative campaign
+milestone, rather than repeating all intermediate steps of each quest.
+
 Retain accepted native ore-provider input and paid-service continuation. Extend an opening/regional journey through
 an authored dungeon, return and progression route, or select a distinct missing Fortune source family. Reuse each
 accepted owner and identify the missing natural acquisition or transaction boundary before adding code.

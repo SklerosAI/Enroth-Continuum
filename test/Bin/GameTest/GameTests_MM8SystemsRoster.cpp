@@ -28,7 +28,7 @@ constexpr std::array<const char *, 15> contracts = {
     "Meditation SP capacity",
     "Learning experience percentage",
     "Armsmaster attack recovery",
-    "Unarmored Dodging AC",
+    "Personal Stoneskin armor class",
     "Perception threshold",
     "Disarm threshold",
     "Physical item repair eligibility",
@@ -138,7 +138,7 @@ int legalClass(Skill skill, Mastery mastery) {
 }
 void prepareClass(Character &body, int index) {
     constexpr std::array<Skill, 10> skills = {SKILL_BODYBUILDING, SKILL_MEDITATION, SKILL_LEARNING, SKILL_ARMSMASTER,
-        SKILL_DODGE, SKILL_PERCEPTION, SKILL_TRAP_DISARM, SKILL_REPAIR, SKILL_ITEM_ID, SKILL_MERCHANT};
+        SKILL_SHIELD, SKILL_PERCEPTION, SKILL_TRAP_DISARM, SKILL_REPAIR, SKILL_ITEM_ID, SKILL_MERCHANT};
     if (index < 10) {
         const Mastery mastery = index == 3 ? MASTERY_GRANDMASTER : index == 9 ? MASTERY_EXPERT : MASTERY_MASTER;
         body.classType = *mm8::engineClass(legalClass(skills[index], mastery));
@@ -184,7 +184,7 @@ void effect(Character &body, int index) {
     case 1: learned(body, SKILL_MEDITATION, 7, MASTERY_MASTER); break;
     case 2: learned(body, SKILL_LEARNING, 7, MASTERY_MASTER); break;
     case 3: learned(body, SKILL_ARMSMASTER, 10, MASTERY_GRANDMASTER); break;
-    case 4: learned(body, SKILL_DODGE, 7, MASTERY_MASTER); break;
+    case 4: body.pCharacterBuffs[CHARACTER_BUFF_STONESKIN].Apply(until, MASTERY_MASTER, 21, 0, 0); break;
     case 5: learned(body, SKILL_PERCEPTION, 7, MASTERY_MASTER); break;
     case 6: learned(body, SKILL_TRAP_DISARM, 7, MASTERY_MASTER); break;
     case 7: learned(body, SKILL_REPAIR, 4, MASTERY_MASTER); break;

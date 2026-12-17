@@ -381,6 +381,13 @@ static constexpr std::array<std::string_view, 51> mm8Campaign250ProfileFilters =
     "MM8CampaignProgressionProfile.DISABLED_WriteBankedBookInactive",
     "MM8CampaignProgressionProfile.DISABLED_ReadBankedBookInactive",
 };
+static constexpr std::array<std::string_view, 5> mm8SystemsJourneyProfileFilters = {
+    "MM8SystemsJourney.DISABLED_A_EarnRemainsObjective",
+    "MM8SystemsJourney.DISABLED_B_WitnessRewardAndFullRefusal",
+    "MM8SystemsJourney.DISABLED_C_MakeRoomAndRecruitWitness",
+    "MM8SystemsJourney.DISABLED_D_CouncilMembershipCapabilityAndReward",
+    "MM8SystemsJourney.DISABLED_E_VerifyCouncilAndEnterUnlockedGuild",
+};
 static constexpr std::array<std::string_view, 4> mm8EarlyQuestProfileFilters = {
     "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
     "MM8EarlyQuestProfile.DISABLED_TrainProgress", "MM8EarlyQuestProfile.DISABLED_VerifyProgress",
@@ -1068,6 +1075,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8DungeonJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8EarlyQuestProfileFilters, filter) ||
             std::ranges::contains(mm8Campaign250ProfileFilters, filter) ||
+            std::ranges::contains(mm8SystemsJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8PartyDeathProfileFilters, filter) || std::ranges::contains(mm8MagicGuildProfileFilters, filter) ||
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter ||

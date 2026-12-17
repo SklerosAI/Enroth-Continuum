@@ -167,6 +167,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SystemsConditions.cpp
         GameTests_MM8SystemsMagic.cpp
         GameTests_MM8SystemsRoster.cpp
+        GameTests_MM8SystemsJourney.cpp
         GameTests_MM8CampaignProgression.cpp
         GameTests_MM8CampaignSpellCatalogue.cpp
         GameTests_MM8CampaignTopicRefresh.cpp

@@ -161,6 +161,12 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CampaignQuestBreadth.cpp
         GameTests_MM8WorldControlProfile.cpp
         GameTests_MM8SystemsSkills.cpp
+        GameTests_MM8SystemsTraining.cpp
+        GameTests_MM8SystemsCombat.cpp
+        GameTests_MM8SystemsEquipment.cpp
+        GameTests_MM8SystemsConditions.cpp
+        GameTests_MM8SystemsMagic.cpp
+        GameTests_MM8SystemsRoster.cpp
         GameTests_MM8CampaignProgression.cpp
         GameTests_MM8CampaignSpellCatalogue.cpp
         GameTests_MM8CampaignTopicRefresh.cpp

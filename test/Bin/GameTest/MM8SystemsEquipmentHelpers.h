@@ -11,6 +11,8 @@
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UICharacter.h"
 
@@ -45,7 +47,8 @@ inline void initialize(EngineController &game) {
     }
 }
 
-using BodyState = std::tuple<int, int, int, std::vector<int64_t>>;
+using BodyState = std::tuple<int, int, int, std::vector<int64_t>, Class, uint64_t, int, int,
+std::array<CombinedSkillValue, 39>, std::vector<bool>, std::vector<std::pair<int, MM8ItemRecord>>>;
 inline std::vector<BodyState> bodies() {
     std::vector<BodyState> result;
     for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
@@ -53,7 +56,18 @@ inline std::vector<BodyState> bodies() {
         std::vector<int64_t> conditions;
         for (Condition condition : allConditions())
             conditions.push_back(body.conditions.get(condition).ticks());
-        result.emplace_back(body.health, body.mana, body.sAgeModifier, std::move(conditions));
+        std::array<CombinedSkillValue, 39> skills;
+        for (int native = 0; native < 39; ++native)
+            skills[native] = body.getSkillValue(*mm8::engineSkill(native));
+        std::vector<bool> spells;
+        for (int native = 1; native <= 132; ++native)
+            if (const auto spell = mm8::engineSpell(native))
+                spells.push_back(body.knowsSpell(*spell));
+        std::vector<std::pair<int, MM8ItemRecord>> inventory;
+        for (auto entry : body.inventory.entries())
+            inventory.emplace_back(entry.index(), captureMM8WorldItem(*entry, mm8::liveInventoryContext()));
+        result.emplace_back(body.health, body.mana, body.sAgeModifier, std::move(conditions), body.classType,
+            body.experience, body.uLevel, body.uSkillPoints, skills, std::move(spells), std::move(inventory));
     }
     return result;
 }

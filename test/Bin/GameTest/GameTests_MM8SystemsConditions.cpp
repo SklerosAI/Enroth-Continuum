@@ -1,5 +1,5 @@
 #include <array>
-#include <initializer_list>
+#include <span>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -12,10 +12,10 @@ namespace se = mm8_systems_equipment;
 struct CureRow {
     int id;
     ItemId potion;
-    std::initializer_list<Condition> before;
-    std::initializer_list<Condition> after;
+    std::vector<Condition> before;
+    std::vector<Condition> after;
 };
-constexpr std::array cures = {
+const std::array cures = {
     CureRow{171, ITEM_POTION_CURE_WEAKNESS, {CONDITION_WEAK}, {}},
     CureRow{172, ITEM_POTION_CURE_DISEASE, {CONDITION_DISEASE_WEAK}, {}},
     CureRow{173, ITEM_POTION_CURE_DISEASE, {CONDITION_DISEASE_MEDIUM}, {}},
@@ -39,7 +39,7 @@ constexpr std::array cures = {
     CureRow{200, ITEM_POTION_CURE_DISEASE, {CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE, CONDITION_FEAR}, {CONDITION_FEAR}}
 };
 
-void prepare(EngineController &game, std::initializer_list<Condition> conditions) {
+void prepare(EngineController &game, std::span<const Condition> conditions) {
     game.goToInventory(0); // Pause native world updates; witnesses remain healthy for terminal target fixtures.
     auto &body = pParty->pCharacters[se::targetSlot];
     body.conditions.resetAll();
@@ -59,10 +59,11 @@ void drink(EngineController &game, ItemId potion, int power = 2) {
     ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, mm8HudPortraitPosition(se::targetSlot) + Pointi(31, 40)));
 }
 
-void expectConditions(std::initializer_list<Condition> wanted) {
+void expectConditions(std::span<const Condition> wanted) {
     const auto &body = pParty->pCharacters[se::targetSlot];
     for (Condition condition : allConditions())
-        EXPECT_EQ(body.conditions.has(condition), std::ranges::find(wanted, condition) != wanted.end()) << std::to_underlying(condition);
+        EXPECT_EQ(body.conditions.has(condition), std::ranges::find(wanted, condition) != wanted.end() ||
+            (condition == CONDITION_UNCONSCIOUS && body.health < 1 && body.GetBaseEndurance() + body.health >= 1)) << std::to_underlying(condition);
 }
 } // namespace
 
@@ -79,8 +80,13 @@ GAME_TEST(MM8SystemsConditions, CurePotionsConsumeOnceAndRespectEveryNativeCondi
         std::vector<Time> preserved;
         for (Condition condition : row.after)
             preserved.push_back(body.conditions.get(condition));
+        const Time earliest = pParty->GetPlayingTime();
         ASSERT_NO_FATAL_FAILURE(drink(game, row.potion));
         EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        if (body.health < 1 && body.GetBaseEndurance() + body.health >= 1) {
+            EXPECT_GE(body.conditions.get(CONDITION_UNCONSCIOUS), earliest);
+            EXPECT_LE(body.conditions.get(CONDITION_UNCONSCIOUS), pParty->GetPlayingTime());
+        }
         ASSERT_NO_FATAL_FAILURE(expectConditions(row.after));
         size_t index = 0;
         for (Condition condition : row.after)

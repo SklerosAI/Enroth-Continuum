@@ -46,7 +46,7 @@ constexpr std::array lessons = {
     Learn{54, 16, 141, "out03.odm", 2, 1000},
     Learn{55, 17, 141, "out03.odm", 2, 1000},
     Learn{56, 18, 141, "out03.odm", 2, 1000},
-    Learn{57, 19, 142, "out05.odm", 2, 1250},
+    Learn{57, 19, 142, "out07.odm", 2, 1250},
     Learn{58, 20, 143, "out06.odm", 0, 500},
     Learn{59, 24, 29, "out01.odm", 0, 500},
     Learn{60, 25, 74, "out01.odm", 0, 500},
@@ -127,8 +127,10 @@ void purchase(EngineController &game, const Learn &at, size_t selected) {
     EXPECT_EQ(owners(), before);
     EXPECT_EQ(pParty->GetGold(), at.price - 1);
     EXPECT_EQ(pParty->GetPlayingTime(), when);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
     pParty->SetGold(at.price); // Exact native column13 *500 fee, no Merchant or reputation adjustment.
-    game.pressGuiButton(button);
+    pack_test::pressHouseDialogue(game, choice);
     game.tick();
     auto learned = before;
     learned[order[selected]].skills[at.nativeSkill] = CombinedSkillValue::novice();
@@ -138,8 +140,11 @@ void purchase(EngineController &game, const Learn &at, size_t selected) {
     EXPECT_EQ(hero.health, hp);
     EXPECT_EQ(hero.mana, mana);
     pParty->SetGold(at.price); // Surplus purse makes duplicate-payment detection observable.
-    game.pressGuiButton(button); // Existing live slot now has no learnable skill; native execution must refuse it.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+    EXPECT_FALSE(std::ranges::any_of(pDialogueWindow->vButtons, [choice](const GUIButton *candidate) {
+        return candidate->msg == UIMSG_SelectProprietorDialogueOption && candidate->msg_param == std::to_underlying(choice) && candidate->rect.h > 0;
+    }));
     EXPECT_EQ(owners(), learned);
     EXPECT_EQ(pParty->GetGold(), at.price);
     EXPECT_EQ(pParty->GetPlayingTime(), when);

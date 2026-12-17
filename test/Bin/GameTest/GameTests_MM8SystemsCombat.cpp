@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <string_view>
 #include <vector>
 
@@ -8,6 +9,8 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8SystemsActionLedger.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
@@ -402,4 +405,28 @@ GAME_TEST(MM8SystemsCombat, TwelveNativeEnemyVariantsSettleTheirOriginalExperien
                       "original native enemy variant dies through real input and settles exact occupied-only XP once");
     }
     systemsActionsComplete({124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135});
+}
+
+GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_NO_FATAL_FAILURE(systems_combat::create(game));
+    ASSERT_NO_FATAL_FAILURE(systems_combat::resetScene(game));
+    auto &hero = pParty->pCharacters[0];
+    systems_combat::body(hero);
+    ASSERT_NO_FATAL_FAILURE(systems_combat::equip(hero, static_cast<ItemId>(6), ITEM_SLOT_MAIN_HAND));
+    const int actor = systems_combat::target(game, 250);
+    ASSERT_NO_FATAL_FAILURE(systems_combat::select(game, 0));
+    auto health = actorTapes.hp(actor);
+    test.startTaping();
+    game.tick();
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    EXPECT_LT(health.back(), 10000);
+    EXPECT_GT(hero.timeToRecovery, 0_ticks);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game));
 }

@@ -793,10 +793,13 @@ the prior configuration values before writing settings. Original artwork uses bo
 packs specifying only world scale infer the same sprite scale. Existing MM8 session/profile and
 provider admission remains in force.
 
-Source implementation alone does not validate a full pack or a replacement helper. The preserved December 6
-installed MM8 helper lacks this option. Atlas's separate capability gate refuses MM8 artwork on that helper.
-A compatible candidate, actual pack, hidden native/upscale comparisons and copied-profile continuation remain
-required before optional-artwork delivery. These controls do not establish new campaign acceptance.
+The December 16 installed replacement delivers the compatible helper and validated optional plain pack. Hidden
+native/upscale comparisons preserve world and UI geometry, monster portrait bounds, actual trap spawn position
+and damage, and Perception highlight phases. Both native and upscaled natural dungeon journeys pass acquisition,
+return, reward, paid training and fresh reload. Copied-profile captures verify active scales and restoration of
+prior settings on normal exit. Atlas gates the independent sprite option against the actual helper capability.
+Generated artwork remains preserved. UI framebuffer scaling, complete animation playback and broader campaign
+acceptance remain separate.
 
 ## Source
 

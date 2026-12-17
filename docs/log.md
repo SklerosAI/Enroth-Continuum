@@ -595,3 +595,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-16: The natural MM8 temple-book journey passes three fresh processes through puzzle/chest acquisition,
   retained return, one quest reward, earned paid training and final no-repeat reload. Native falling-room Perception
   mechanics and reviewed hidden highlight phases pass. Frozen-candidate regression and installed delivery remain.
+
+- 2026-12-16: MM8 native and optional upscale temple journeys, retained scale controls and full shared regression
+  pass. The installed helper replacement passes headless startup and copied owner-save load checks, preserves
+  ordinary owner files and removes superseded full app bundles. Full campaign and owner play remain separate.

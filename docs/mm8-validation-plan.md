@@ -131,7 +131,9 @@ an authored dungeon, return and progression route, or select a distinct missing 
 accepted owner and identify the missing natural acquisition or transaction boundary before adding code.
 The owner resumes this dungeon/return/progression slice on 2026-12-16, headless with frequent source and disposable
 save checkpoints. The selected temple book route passes acquisition, return, earned training and final no-repeat reload checks.
-Its bounded acceptance and remaining frozen-candidate/delivery gates are recorded on the status page.
+Its bounded acceptance, completed shared checkpoint and installed headless delivery are recorded on the status page.
+Select a distinct remaining acquisition or service predicate for the next slice. Reuse these completed transaction
+backstops rather than repeating an unchanged broad regression.
 
 | Step | Planning predicate | Exit evidence |
 |---|---|---|

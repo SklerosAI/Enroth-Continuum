@@ -4,23 +4,34 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
-The December 16 headless dungeon, return and progression journey passes at source `de5f77144`.
-Three fresh processes extend the existing natural regional party through the native temple puzzle, trapped quest
-chest, book acquisition, indoor save and ascending exit. Continuation reloads outside, re-enters to compare retained
-chest records, returns through native portals and combat, claims the reward once and pays for earned training.
-The final process reloads the trained save and revisits the quest resident. Gold and every occupied member's
-experience remain unchanged throughout that revisit, and the retained primary and quicksave bytes remain unchanged.
-The focused quest, trap, retention, training, question and Perception controls and shared MM7 baseline pass.
-Changed-line static analysis and reviewed hidden retained-state frames pass. This accepts the named natural route,
-not complete campaign or installed delivery. The broader frozen-candidate regression remains due before delivery.
+The December 16 headless dungeon, return and progression journey is accepted with native artwork and the optional
+plain upscale pack. Three fresh processes extend the existing natural regional party through the native temple
+puzzle, trapped quest chest, book acquisition, indoor save and ascending exit. Continuation reloads outside,
+re-enters to compare retained chest records, returns through native portals and combat, claims the reward once
+and pays for earned training. Final reload checks every occupied member's experience and party gold throughout
+the quest revisit. The reward cannot repeat, and retained primary and quicksave bytes remain unchanged.
+
+The frozen test candidate `b9c9e1aa8` passes full units and all three title regular suites, with declared
+optional-feature and external-reference skips. Enabled MM8 class and armor complements pass. Focused quest, trap,
+retention, training, question and shared baseline checks pass. Changed-line static analysis and reviewed hidden
+native/upscale frames pass. Actual trap sprite, spawn position and damage match between native and upscaled art.
+Live launch-scale assertions and normal shutdown verify configuration restoration, including legacy inference.
+
+The installed replacement contains the MM8 helper built at `44d4681df`. Its production code image is identical
+to the frozen test candidate's helper. Its configure-time version label is `c9b40aa3e`. Atlas provides the optional
+sprite pack at world scale 1 and sprite scale 4. Copies of the existing owner save slots load and render inventory
+without changing their saved bytes. Installed native and upscale helper checks reach the main menu and pass
+bounded liveness with controlled stop. Those startup checks do not establish natural quit, heard sound or owner play.
+Protected owner profiles, recordings and preferences remain unchanged. Superseded full app bundles are removed.
 
 The retained stair probe passes the actual native controls, stair climbing, secret-door opening and visible chest
 targeting. High-Perception falling-room mechanics and reviewed hidden red/bright captures pass for the native
 ceiling markings and third-fall floor hint. The Perception check declares its spatial and skill fixture separately
 from the natural journey. Source, private runners, disposable saves, captures and plans remain on the development
-SSD. The installed app and ordinary owner profiles remain unchanged.
+SSD. Complete campaign, original-game imports, broader rendering and ordinary owner acceptance remain separate.
 
-`codex/mm8` is the continuing development branch, registered in the `mm8-recruitment` checkout. It contains the
+`codex/mm8` is the continuing development branch, registered at the physical SSD `checkouts/mm8` path.
+The original `mm8-recruitment` path remains a compatibility link. It contains the
 MM8 runtime, recruitment and Inn, native-backed session persistence, ordinary saves, promotion/class providers and
 opening/regional input journeys. The main `codex/mm7` checkout has newer shared renderer, test-policy and tooling
 work but does not contain all of these MM8 owners. Do not restart from an old renderer or artwork experiment.
@@ -531,6 +542,9 @@ automatically close every requirement row they touch.
 - [Dark Elf rescue and promotion input](../test/Bin/GameTest/GameTests_MM8DarkElfPromotions.cpp),
   [ordinary-file Dark Elf continuation](../test/Bin/GameTest/GameTests_MM8DarkElfProfile.cpp)
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Natural dungeon journey](../test/Bin/GameTest/GameTests_MM8DungeonJourneyProfile.cpp),
+  [falling-room Perception](../test/Bin/GameTest/GameTests_MM8Perception.cpp),
+  [trap and chest rendering](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp)
 - [Dragon input and certificate rendering](../test/Bin/GameTest/GameTests_MM8DragonPromotions.cpp),
   [ordinary-file Dragon continuation](../test/Bin/GameTest/GameTests_MM8DragonProfile.cpp),
   [title-specific ending windows](../src/GUI/UI/UIGameOver.cpp)

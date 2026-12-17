@@ -85,11 +85,14 @@ static std::unique_ptr<MM8StagedSession> saved(std::string_view name) {
     return std::move(value->session);
 }
 
-static void openSave(EngineController &game) {
+static void openSave(EngineController &game, bool shortcut = false) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
-    game.pressGuiButton("GameMenu_SaveGame");
+    if (shortcut)
+        game.pressAndReleaseKey(PlatformKey::KEY_S);
+    else
+        game.pressGuiButton("GameMenu_SaveGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
 }
@@ -118,8 +121,8 @@ static void typeName(EngineController &game, std::initializer_list<PlatformKey> 
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
-static void newSave(EngineController &game, std::initializer_list<PlatformKey> keys) {
-    ASSERT_NO_FATAL_FAILURE(openSave(game));
+static void newSave(EngineController &game, std::initializer_list<PlatformKey> keys, bool shortcut = false) {
+    ASSERT_NO_FATAL_FAILURE(openSave(game, shortcut));
     game.pressGuiButton("SaveMenu_Slot0");
     game.tick(2);
     ASSERT_TRUE(saveLoadMenu()->selectedSlot().fileName.empty());
@@ -335,7 +338,7 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::newSave(game, {PlatformKey::KEY_A, PlatformKey::KEY_L, PlatformKey::KEY_P, PlatformKey::KEY_H, PlatformKey::KEY_A}));
     const std::string first(ufs->read("saves/save000.mm8").str());
     std::filesystem::copy_file(*mm8::startupSessionProfile() / "saves/save000.mm8", *mm8::startupSessionProfile() / "saves/save001.mm8.bak");
-    ASSERT_NO_FATAL_FAILURE(save_boundary_test::newSave(game, {PlatformKey::KEY_B, PlatformKey::KEY_E, PlatformKey::KEY_T, PlatformKey::KEY_A}));
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::newSave(game, {PlatformKey::KEY_B, PlatformKey::KEY_E, PlatformKey::KEY_T, PlatformKey::KEY_A}, true));
     EXPECT_TRUE(ufs->exists("saves/save002.mm8"));
     EXPECT_FALSE(ufs->exists("saves/save001.mm8"));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), first);
@@ -365,6 +368,16 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_WriteProfile) {
             firstQuick = ufs->read("saves/quicksave0.mm8").str();
     }
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8.bak").str(), firstQuick);
+    // Named in-game load uses the real row double-click route, independently of the Load action button.
+    const auto beforeNamedLoad = save_boundary_test::files();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_L);
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    game.doubleClickGuiButton(fmt::format("LoadMenu_Slot{}", save_boundary_test::row("save002.mm8")));
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::expectLoaded(game, 1234, "save002.mm8"));
+    EXPECT_EQ(save_boundary_test::files(), beforeNamedLoad);
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::refusalMatrix(game));
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Playing.
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -373,7 +386,7 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Game menu.
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
-    game.pressGuiButton("GameMenu_LoadGame");
+    game.pressAndReleaseKey(PlatformKey::KEY_L);
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::quickLoad(game, 1234, "quicksave0.mm8")); // Load menu.

@@ -321,6 +321,66 @@ static constexpr std::array<std::string_view, 3> mm8RegionalJourneyProfileFilter
     "MM8RegionalJourneyProfile.DISABLED_BeginRegional", "MM8RegionalJourneyProfile.DISABLED_ContinueRegional",
     "MM8RegionalJourneyProfile.DISABLED_VerifyRegional",
 };
+static constexpr std::array<std::string_view, 5> mm8Campaign250ProfileWriters = {
+    "MM8WorldControlProfile.DISABLED_WriteProfile",
+    "MM8CampaignProgressionProfile.DISABLED_WriteMasteryInactive",
+    "MM8CampaignProgressionProfile.DISABLED_WriteBookInactive",
+    "MM8CampaignProgressionProfile.DISABLED_WriteHealedMasterInactive",
+    "MM8CampaignProgressionProfile.DISABLED_WriteBankedBookInactive",
+};
+static constexpr std::array<std::string_view, 51> mm8Campaign250ProfileFilters = {
+    "MM8CampaignEarnedProfile.DISABLED_I_VerifyEarnedLessons",
+    "MM8CampaignEarnedProfile.DISABLED_A_BlackmailOffer",
+    "MM8CampaignEarnedProfile.DISABLED_B_BlackmailHandin",
+    "MM8CampaignEarnedProfile.DISABLED_C_BlackmailReward",
+    "MM8CampaignEarnedProfile.DISABLED_D_AlvarReport",
+    "MM8CampaignEarnedProfile.DISABLED_E_WitnessErrand",
+    "MM8CampaignEarnedProfile.DISABLED_F_VerifyWitnessErrand",
+    "MM8CampaignEarnedProfile.DISABLED_G_EarnedLessons",
+    "MM8CampaignEarnedProfile.DISABLED_H_ElevenNativeOffers",
+    "MM8CampaignQuestBreadth.DISABLED_AntidoteReward",
+    "MM8CampaignQuestBreadth.DISABLED_AntidoteMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_AntidoteRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_IdolReward",
+    "MM8CampaignQuestBreadth.DISABLED_IdolMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_IdolRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_EclipseReward",
+    "MM8CampaignQuestBreadth.DISABLED_EclipseMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_EclipseRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_PeltReward",
+    "MM8CampaignQuestBreadth.DISABLED_PeltMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_PeltRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_NagaHideReward",
+    "MM8CampaignQuestBreadth.DISABLED_NagaHideMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_NagaHideRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_WaspJellyReward",
+    "MM8CampaignQuestBreadth.DISABLED_WaspJellyMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_WaspJellyRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_OgreEarReward",
+    "MM8CampaignQuestBreadth.DISABLED_OgreEarMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_OgreEarRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_WaspStingerReward",
+    "MM8CampaignQuestBreadth.DISABLED_WaspStingerMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_WaspStingerRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_WolfExterminationReward",
+    "MM8CampaignQuestBreadth.DISABLED_WolfExterminationMissingPrerequisite",
+    "MM8CampaignQuestBreadth.DISABLED_WolfExterminationRevisit",
+    "MM8CampaignQuestBreadth.DISABLED_OgreExterminationReward",
+    "MM8CampaignQuestBreadth.DISABLED_OgreExterminationMissingPrerequisite",
+    "MM8WorldControlProfile.DISABLED_WriteProfile",
+    "MM8WorldControlProfile.DISABLED_ContinueProfile",
+    "MM8WorldControlProfile.DISABLED_VerifyRetainedProfile",
+    "MM8WorldControlProfile.DISABLED_CombatAndLootProfile",
+    "MM8WorldControlProfile.DISABLED_VerifyCombatProfile",
+    "MM8CampaignProgressionProfile.DISABLED_WriteMasteryInactive",
+    "MM8CampaignProgressionProfile.DISABLED_ReadMasteryInactive",
+    "MM8CampaignProgressionProfile.DISABLED_WriteBookInactive",
+    "MM8CampaignProgressionProfile.DISABLED_ReadBookInactive",
+    "MM8CampaignProgressionProfile.DISABLED_WriteHealedMasterInactive",
+    "MM8CampaignProgressionProfile.DISABLED_ReadHealedMasterInactive",
+    "MM8CampaignProgressionProfile.DISABLED_WriteBankedBookInactive",
+    "MM8CampaignProgressionProfile.DISABLED_ReadBankedBookInactive",
+};
 static constexpr std::array<std::string_view, 4> mm8EarlyQuestProfileFilters = {
     "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
     "MM8EarlyQuestProfile.DISABLED_TrainProgress", "MM8EarlyQuestProfile.DISABLED_VerifyProgress",
@@ -947,7 +1007,8 @@ int platformMain(int argc, char **argv) {
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile || dragoonCustomMm8Profile;
-        const bool mm8ProfileWriter = filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
+        const bool mm8ProfileWriter = std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
+            filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
@@ -1004,6 +1065,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8RegionalJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8EarlyQuestProfileFilters, filter) ||
+            std::ranges::contains(mm8Campaign250ProfileFilters, filter) ||
             std::ranges::contains(mm8PartyDeathProfileFilters, filter) || std::ranges::contains(mm8MagicGuildProfileFilters, filter) ||
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter ||

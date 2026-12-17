@@ -2,9 +2,14 @@
 #include <array>
 #include <string>
 #include <vector>
+#include "Library/Serialization/Serialization.h"
+#include "Utility/String/Split.h"
+#include "Utility/String/Transformations.h"
 #include "Testing/Game/GameTest.h"
 #include "MM8CampaignActionLedger.h"
 #include "MM8BankTempleTestHelpers.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -17,29 +22,33 @@ namespace campaign_progression {
 // Each row is ONE composed checkpoint action: rank purchase crosses eligibility,
 // native paid teacher transaction reaches a previously untested skill/mastery pair.
 // Setup, refusal, assertions, ticks and owner comparisons earn no separate credit.
-struct Step { const char *id; int nativeSkill; int target; };
+struct Step {
+    const char *id;
+    int nativeSkill;
+    int target;
+};
 constexpr std::array steps = {
-    Step{"PG001",0,2}, Step{"PG002",0,3}, Step{"PG003",0,4},
-    Step{"PG004",1,2}, Step{"PG005",1,3}, Step{"PG006",1,4},
-    Step{"PG007",2,2}, Step{"PG008",2,3}, Step{"PG009",2,4},
-    Step{"PG010",3,2}, Step{"PG011",3,3}, Step{"PG012",3,4},
-    Step{"PG013",4,2}, Step{"PG014",4,3}, // Spear GM already covered.
-    Step{"PG015",5,2}, Step{"PG016",5,3}, Step{"PG017",5,4},
-    Step{"PG018",6,2}, Step{"PG019",6,3}, Step{"PG020",6,4},
-    Step{"PG021",8,2}, Step{"PG022",8,3}, Step{"PG023",8,4},
-    Step{"PG024",9,2}, Step{"PG025",9,3}, Step{"PG026",9,4},
-    Step{"PG027",10,2}, Step{"PG028",10,3}, Step{"PG029",10,4},
-    Step{"PG030",11,3}, Step{"PG031",11,4}, // Plate Expert already covered.
-    Step{"PG032",13,2}, Step{"PG033",13,3}, Step{"PG034",13,4},
-    Step{"PG035",14,2}, Step{"PG036",14,3}, Step{"PG037",14,4},
-    Step{"PG038",15,2}, Step{"PG039",15,3}, Step{"PG040",15,4},
-    Step{"PG041",16,2}, Step{"PG042",16,3}, Step{"PG043",16,4},
-    Step{"PG044",17,2}, Step{"PG045",17,3}, Step{"PG046",17,4},
-    Step{"PG047",18,2}, Step{"PG048",18,3}, Step{"PG049",18,4},
-    Step{"PG050",19,2}, Step{"PG051",19,3}, Step{"PG052",19,4},
-    Step{"PG053",20,2}, Step{"PG054",20,3}, Step{"PG055",20,4},
-    Step{"PG056",24,2}, Step{"PG057",24,3}, Step{"PG058",24,4},
-    Step{"PG059",26,2}, Step{"PG060",26,3}
+    Step{"PG001", 0, 2}, Step{"PG002", 0, 3}, Step{"PG003", 0, 4},
+    Step{"PG004", 1, 2}, Step{"PG005", 1, 3}, Step{"PG006", 1, 4},
+    Step{"PG007", 2, 2}, Step{"PG008", 2, 3}, Step{"PG009", 2, 4},
+    Step{"PG010", 3, 2}, Step{"PG011", 3, 3}, Step{"PG012", 3, 4},
+    Step{"PG013", 4, 2}, Step{"PG014", 4, 3}, // Spear GM already covered.
+    Step{"PG015", 5, 2}, Step{"PG016", 5, 3}, Step{"PG017", 5, 4},
+    Step{"PG018", 6, 2}, Step{"PG019", 6, 3}, Step{"PG020", 6, 4},
+    Step{"PG021", 8, 2}, Step{"PG022", 8, 3}, Step{"PG023", 8, 4},
+    Step{"PG024", 9, 2}, Step{"PG025", 9, 3}, Step{"PG026", 9, 4},
+    Step{"PG027", 10, 2}, Step{"PG028", 10, 3}, Step{"PG029", 10, 4},
+    Step{"PG030", 11, 3}, Step{"PG031", 11, 4}, // Plate Expert already covered.
+    Step{"PG032", 13, 2}, Step{"PG033", 13, 3}, Step{"PG034", 13, 4},
+    Step{"PG035", 14, 2}, Step{"PG036", 14, 3}, Step{"PG037", 14, 4},
+    Step{"PG038", 15, 2}, Step{"PG039", 15, 3}, Step{"PG040", 15, 4},
+    Step{"PG041", 16, 2}, Step{"PG042", 16, 3}, Step{"PG043", 16, 4},
+    Step{"PG044", 17, 2}, Step{"PG045", 17, 3}, Step{"PG046", 17, 4},
+    Step{"PG047", 18, 2}, Step{"PG048", 18, 3}, Step{"PG049", 18, 4},
+    Step{"PG050", 19, 2}, Step{"PG051", 19, 3}, Step{"PG052", 19, 4},
+    Step{"PG053", 20, 2}, Step{"PG054", 20, 3}, Step{"PG055", 20, 4},
+    Step{"PG056", 24, 2}, Step{"PG057", 24, 3}, Step{"PG058", 24, 4},
+    Step{"PG059", 26, 2}, Step{"PG060", 26, 3}
 };
 constexpr std::array<size_t, 5> order = {7, 0, 49, 12, 28};
 constexpr size_t inactive = 11;
@@ -66,7 +75,25 @@ static std::array<unsigned int, 6> topics(const NPCData &npc) {
     return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
             npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
 }
-struct Teacher { size_t npc; std::string map; HouseId house; size_t slot; };
+struct Teacher {
+    size_t npc;
+    std::string map;
+    HouseId house;
+    size_t slot;
+};
+static MapId nativeHouseLocation(HouseId house) {
+    // 2DEvents column3 is the building location, not the exit-map column21.
+    // MM8 MapTable initializes pInfos from native MapStats column0 verbatim.
+    const Blob text = engine->resources()->eventsData("2devents.txt");
+    for (std::string_view line : split(text.str()).by("\r\n").drop(2).skip("")) {
+        const std::array<std::string_view, 24> fields = split(line).by('\t').resize(24, "");
+        if (fromString<int>(fields[0]) != std::to_underlying(house)) continue;
+        const std::string_view value = trim(fields[3]);
+        if (value.empty()) throw Exception("Native teacher house has no location map");
+        return static_cast<MapId>(fromString<int>(value));
+    }
+    throw Exception("Native teacher house is absent from 2devents");
+}
 static Teacher teacher(int topic) {
     // Read original placements and scripts; do not replace a resident/event/map.
     for (size_t index = 1; index < pNPCStats->pNPCData.size(); ++index) {
@@ -74,9 +101,11 @@ static Teacher teacher(int topic) {
         const auto fields = topics(npc);
         const auto field = std::ranges::find(fields, static_cast<unsigned>(topic));
         if (field == fields.end()) continue;
+        const MapId nativeMap = nativeHouseLocation(npc.house);
         for (MapId map : pMapTable->pInfos.indices()) {
+            if (map != nativeMap) continue; // Do not mistake unused EVT template references for a placement.
             const std::string &file = pMapTable->pInfos[map].fileName;
-            if (!file.ends_with(".odm")) continue;
+            if (!file.ends_with(".odm") && !file.ends_with(".blv")) continue;
             auto events = EvtProgram::load(engine->resources()->eventsData(
                 file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
             for (auto trigger : events.enumerateTriggers(EVENT_SpeakInHouse))
@@ -87,8 +116,69 @@ static Teacher teacher(int topic) {
     }
     throw Exception("Candidate topic {} has no original outdoor teacher; reject candidate credit", topic);
 }
+static void enterTeacherHouse(EngineController &game, const Teacher &at) {
+    if (!at.map.ends_with(".blv")) {
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, at.map, at.house));
+        return;
+    }
+    game.goToGame();
+    const MapId map = pMapTable->GetMapInfo(at.map);
+    Vec3f arrival;
+    int arrivalYaw = 0;
+    if (at.map == "d24.blv") {
+        pParty->_questBits.set(static_cast<QuestBit>(23)); // Declared drained-lair prerequisite, no quest credit.
+        arrival = {-4458, -1472, -3007}; // Native door225 face352, sector16, one unit above its floor.
+        arrivalYaw = 180;
+    } else if (at.map == "eleme.blv") {
+        arrival = {0, 0, 49}; // Original out01.event505 arrival, above sector1 floor48.
+        arrivalYaw = 90; // Original native yaw512.
+    } else {
+        throw Exception("No verified native indoor arrival for teacher map {}", at.map);
+    }
+    // teleportTo processes a frame while loading: its FIRST position must already name a valid indoor sector.
+    game.teleportTo(map, arrival, arrivalYaw);
+    game.goToGame();
+    const auto correct = [&] { return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse &&
+        window_SpeakInHouse->houseId() == at.house; };
+    for (size_t faceId = 0; faceId < pIndoor->faces.size(); ++faceId) {
+        const auto &face = pIndoor->faces[faceId];
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
+            !engine->_localEventMap.isInteractive(face.eventId) || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [&](const EvtInstruction &instruction) {
+            return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == at.house;
+        })) continue;
+        const Vec3f center = face.boundingBox.center();
+        float floor = center.z;
+        for (int vertex : face.vertexIds) floor = std::min(floor, pIndoor->vertices[vertex].z);
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        for (int side : {1, -1}) {
+            const Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, floor + 1);
+            if (!pIndoor->GetSector(stand)) continue;
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel,
+                delta.length()) * 180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aim, 0, -20, 20}) {
+                game.teleportTo(map, stand, yaw, pitch);
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (correct()) return;
+                game.goToGame();
+                try {
+                    game.pointMouseAtFace(faceId);
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                } catch (const Exception &) { /* Try next bounded native pick. */ }
+                if (correct()) return;
+                game.goToGame();
+            }
+        }
+    }
+    FAIL() << "No original indoor face accepted house " << std::to_underlying(at.house) << " in " << at.map;
+}
 static void ask(EngineController &game, const Teacher &at) {
-    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, at.map, at.house));
+    ASSERT_NO_FATAL_FAILURE(enterTeacherHouse(game, at));
     const auto &npc = pNPCStats->pNPCData[at.npc];
     const auto found = std::ranges::find(houseNpcs, &npc, &HouseNpcDesc::npc);
     ASSERT_NE(found, houseNpcs.end());
@@ -115,7 +205,10 @@ static void crossAndTeach(EngineController &game, const Step &step, size_t slot)
     ASSERT_EQ(rules.minimumRanks[step.target - 2], threshold);
     int legalClass = -1;
     for (int native = 0; native < mm8::kClassCount; ++native)
-        if (rules.caps[native][step.nativeSkill] >= step.target) { legalClass = native; break; }
+        if (rules.caps[native][step.nativeSkill] >= step.target) {
+            legalClass = native;
+            break;
+        }
     ASSERT_GE(legalClass, 0) << "No legal native class: reject candidate credit";
     const Teacher at = teacher(topic);
     // All assignments below are explicit prerequisite/occupancy fixtures, never natural progression claims.
@@ -164,12 +257,13 @@ static void crossAndTeach(EngineController &game, const Step &step, size_t slot)
 } // namespace campaign_progression
 
 GAME_TEST(MM8CampaignProgression, RankSpendingCrossesAuthoredTeachersWithoutChangingOtherRosterOwners) {
-    using namespace campaign_progression;
+    using campaign_progression::crossAndTeach;
+    using campaign_progression::order;
+    using campaign_progression::steps;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoDamage.setValue(true);
     for (size_t index = 0; index < steps.size(); ++index) {
-        SCOPED_TRACE(steps[index].id);
-        test.prepareForNextTest();
-        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
-        engine->config->debug.NoDamage.setValue(true); // Explicit warp-only environmental protection.
+        SCOPED_TRACE(steps[index].id); // Explicit warp-only environmental protection.
         ASSERT_NO_FATAL_FAILURE(crossAndTeach(game, steps[index], index % order.size()));
         if (!::testing::Test::HasFailure())
             campaign250::record(81 + index, steps[index].id);
@@ -187,17 +281,20 @@ GAME_TEST(MM8CampaignProgression, RankSpendingCrossesAuthoredTeachersWithoutChan
 #include "GUI/UI/ItemGrid.h"
 #include "MM8MagicGuildTestHelpers.h"
 namespace campaign_progression {
-struct BookStep { int ledger; int nativeSpell; };
+struct BookStep {
+    int ledger;
+    int nativeSpell;
+};
 constexpr std::array bookSteps = {
-    BookStep{141,5}, BookStep{142,8}, BookStep{143,10}, BookStep{144,11},
-    BookStep{145,16}, BookStep{146,19}, BookStep{147,21}, BookStep{148,22},
-    BookStep{149,27}, BookStep{150,30}, BookStep{151,32}, BookStep{152,33},
-    BookStep{153,38}, BookStep{154,41}, BookStep{155,43}, BookStep{156,44},
-    BookStep{157,49}, BookStep{158,52}, BookStep{159,54},
-    BookStep{160,60}, BookStep{161,63}, BookStep{162,65},
-    BookStep{163,71}, BookStep{164,74}, BookStep{165,76}, BookStep{166,77},
-    BookStep{167,82}, BookStep{168,85}, BookStep{169,87},
-    BookStep{170,93}, BookStep{171,96}, BookStep{172,98}
+    BookStep{141, 5}, BookStep{142, 8}, BookStep{143, 10}, BookStep{144, 11},
+    BookStep{145, 16}, BookStep{146, 19}, BookStep{147, 21}, BookStep{148, 22},
+    BookStep{149, 27}, BookStep{150, 30}, BookStep{151, 32}, BookStep{152, 33},
+    BookStep{153, 38}, BookStep{154, 41}, BookStep{155, 43}, BookStep{156, 44},
+    BookStep{157, 49}, BookStep{158, 52}, BookStep{159, 54},
+    BookStep{160, 60}, BookStep{161, 63}, BookStep{162, 65},
+    BookStep{163, 71}, BookStep{164, 74}, BookStep{165, 76}, BookStep{166, 77},
+    BookStep{167, 82}, BookStep{168, 85}, BookStep{169, 87},
+    BookStep{170, 93}, BookStep{171, 96}, BookStep{172, 98}
 };
 static std::vector<bool> learned(const Party &party) {
     std::vector<bool> result;
@@ -231,7 +328,8 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
     int legalClass = -1;
     for (int native = 0; native < mm8::kClassCount; ++native)
         if (mm8::masteryTrainingRules().caps[native][12 + school] >= std::to_underlying(mastery)) {
-            legalClass = native; break;
+            legalClass = native;
+            break;
         }
     ASSERT_GE(legalClass, 0);
     hero.classType = *mm8::engineClass(legalClass);
@@ -296,12 +394,163 @@ static void buyAndRead(EngineController &game, const BookStep &step, size_t slot
 }
 } // namespace campaign_progression
 GAME_TEST(MM8CampaignProgression, PaidHigherSpellbooksTeachOnlyTheirSelectedRetainedNativeOwner) {
-    using namespace campaign_progression;
+    using campaign_progression::bookSteps;
+    using campaign_progression::buyAndRead;
+    using campaign_progression::order;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoDamage.setValue(true);
     for (size_t index = 0; index < bookSteps.size(); ++index) {
-        test.prepareForNextTest();
-        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
-        engine->config->debug.NoDamage.setValue(true);
         ASSERT_NO_FATAL_FAILURE(buyAndRead(game, bookSteps[index], index % order.size()));
         if (!::testing::Test::HasFailure()) campaign250::record(bookSteps[index].ledger, "Paid native book acquired and read");
     }
 }
+
+// PRIVATE append fragment for the SAME translation unit as the92-action proposal.
+// Four isolated disposable profiles; writer/read must run in separate processes.
+// Exact admission must be added by root; never permit wildcard/arbitrary-profile startup.
+#include "Engine/Snapshots/MM8StagedSession.h"
+namespace campaign_progression {
+static void expectProgression(const Party &actual, const Party &expected) {
+    ASSERT_EQ(actual.pCharacters.rosterSize(), expected.pCharacters.rosterSize());
+    ASSERT_EQ(actual.pCharacters.size(), expected.pCharacters.size());
+    for (size_t slot = 0; slot < expected.pCharacters.size(); ++slot)
+        EXPECT_EQ(actual.pCharacters.rosterIdAt(slot), expected.pCharacters.rosterIdAt(slot));
+    for (int native = 0; native < 39; ++native)
+        EXPECT_EQ(owners(actual, *mm8::engineSkill(native)), owners(expected, *mm8::engineSkill(native)));
+    EXPECT_EQ(learned(actual), learned(expected));
+    for (size_t roster = 0; roster < expected.pCharacters.rosterSize(); ++roster) {
+        EXPECT_EQ(inventory(actual.pCharacters.rosterAt(roster)), inventory(expected.pCharacters.rosterAt(roster)));
+        EXPECT_EQ(actual.pCharacters.mm8FirstHirePaid(roster), expected.pCharacters.mm8FirstHirePaid(roster));
+    }
+    EXPECT_EQ(actual.GetGold(), expected.GetGold());
+    EXPECT_EQ(actual.GetBankGold(), expected.GetBankGold());
+}
+static void inn(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    ASSERT_NE(window_SpeakInHouse, nullptr);
+}
+static void parkFifth(EngineController &game) {
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), order[4]);
+    // Historical first-hire payment belongs to declared initial occupancy, not a hire-acquisition claim.
+    pParty->pCharacters.setMM8FirstHirePaid(order[4], true);
+    pParty->_questBits.set(static_cast<QuestBit>(400 + order[4])); // Declared prior-recruitment receipt.
+    ASSERT_NO_FATAL_FAILURE(inn(game));
+    game.pressGuiButton("Game_Character5");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(order[4]));
+    game.goToGame();
+}
+static void rehireFifth(EngineController &game) {
+    const auto &body = pParty->pCharacters.rosterAt(order[4]);
+    const auto purse = pParty->GetGold();
+    ASSERT_NO_FATAL_FAILURE(inn(game));
+    ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, body.name));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick(2);
+    ASSERT_EQ(pParty->pCharacters.size(), 5u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(4), order[4]);
+    EXPECT_EQ(pParty->GetGold(), purse);
+    game.goToGame();
+}
+static void paidHealFifth(EngineController &game) {
+    game.goToGame();
+    game.pressGuiButton("Game_Character5");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out02.odm", sanctum));
+    auto &body = pParty->pCharacters[4];
+    body.health = body.GetMaxHealth() - 3; // Explicit wound fixture while house pauses updates.
+    const auto before = pParty->GetGold();
+    const int fee = houseTable[sanctum].fPriceMultiplier;
+    ASSERT_GT(fee, 0);
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick(2);
+    EXPECT_EQ(body.health, body.GetMaxHealth());
+    EXPECT_EQ(pParty->GetGold(), before - fee);
+    game.goToGame();
+}
+static void writeCheckpoint(EngineController &game, int kind) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoDamage.setValue(true);
+    if (kind == 0 || kind == 2)
+        ASSERT_NO_FATAL_FAILURE(crossAndTeach(game, steps[0], 4));
+    else
+        ASSERT_NO_FATAL_FAILURE(buyAndRead(game, bookSteps[26], 4)); // Native82 Summon Wisp.
+    if (kind == 1) {
+        // Legal caster reserves explicitly supplied; neither training nor mana-rest acquisition claimed.
+        auto &body = pParty->pCharacters[4];
+        body.uLevel = 40;
+        body.mana = body.GetMaxMana();
+    }
+    if (kind == 2) ASSERT_NO_FATAL_FAILURE(paidHealFifth(game));
+    if (kind == 3) {
+        // Bank-funded later continuation has explicit purse fixture, but deposit/withdrawal remain actual UI.
+        pParty->SetGold(113);
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out01.odm", static_cast<HouseId>(128)));
+        transfer(game, DIALOGUE_BANK_PUT_GOLD, "100");
+        EXPECT_EQ(pParty->GetGold(), 13);
+        EXPECT_EQ(pParty->GetBankGold(), 100);
+        game.goToGame();
+    }
+    ASSERT_NO_FATAL_FAILURE(parkFifth(game));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const MM8StagedSession saved(ufs->read("saves/save000.mm8"), engine->_mm8SessionResources->view());
+    ASSERT_NO_FATAL_FAILURE(expectProgression(saved.party(), *pParty));
+}
+static void readCheckpoint(EngineController &game, int kind) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    const auto before = Blob::copy(ufs->read("saves/save000.mm8"));
+    const MM8StagedSession saved(before, engine->_mm8SessionResources->view());
+    ASSERT_EQ(saved.party().pCharacters.size(), 4u);
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(expectProgression(*pParty, saved.party()));
+    ASSERT_NO_FATAL_FAILURE(rehireFifth(game));
+    if (kind == 0) {
+        EXPECT_EQ(pParty->pCharacters[4].getSkillValue(SKILL_STAFF), CombinedSkillValue(4, MASTERY_EXPERT));
+    } else if (kind == 1) {
+        auto &body = pParty->pCharacters[4];
+        ASSERT_TRUE(body.knowsSpell(SPELL_LIGHT_SUMMON_WISP));
+        for (int frame = 0; frame < 1000 && body.timeToRecovery > 0_ticks; ++frame) game.tick();
+        ASSERT_EQ(body.timeToRecovery, 0_ticks);
+        const auto actors = pActors.size();
+        const auto mana = body.mana;
+        game.castSpell(4, SPELL_LIGHT_SUMMON_WISP);
+        game.tick(2);
+        EXPECT_LT(body.mana, mana);
+        EXPECT_GT(pActors.size(), actors); // A genuine summoned actor, not just an SP debit.
+    } else if (kind == 2) {
+        EXPECT_EQ(pParty->pCharacters[4].health, pParty->pCharacters[4].GetMaxHealth());
+        EXPECT_EQ(pParty->pCharacters[4].getSkillValue(SKILL_STAFF), CombinedSkillValue(4, MASTERY_EXPERT));
+    } else {
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out02.odm", static_cast<HouseId>(129)));
+        transfer(game, DIALOGUE_BANK_GET_GOLD, "100");
+        EXPECT_EQ(pParty->GetGold(), 113);
+        EXPECT_EQ(pParty->GetBankGold(), 0);
+        game.goToGame();
+        EXPECT_TRUE(pParty->pCharacters.rosterAt(order[4]).knowsSpell(SPELL_LIGHT_SUMMON_WISP));
+    }
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str()); // Ordinary load/rehire/cast must not silently resave primary.
+}
+} // namespace campaign_progression
+#define C250_PROFILE_CASE(Name, Id, Operation, Kind) \
+GAME_TEST(MM8CampaignProgressionProfile, Name) { \
+    ASSERT_NO_FATAL_FAILURE(campaign_progression::Operation(game, Kind)); \
+    if (!::testing::Test::HasFailure()) campaign250::record(Id, #Name); \
+}
+C250_PROFILE_CASE(DISABLED_WriteMasteryInactive, 173, writeCheckpoint, 0)
+C250_PROFILE_CASE(DISABLED_ReadMasteryInactive, 174, readCheckpoint, 0)
+C250_PROFILE_CASE(DISABLED_WriteBookInactive, 175, writeCheckpoint, 1)
+C250_PROFILE_CASE(DISABLED_ReadBookInactive, 176, readCheckpoint, 1)
+C250_PROFILE_CASE(DISABLED_WriteHealedMasterInactive, 177, writeCheckpoint, 2)
+C250_PROFILE_CASE(DISABLED_ReadHealedMasterInactive, 178, readCheckpoint, 2)
+C250_PROFILE_CASE(DISABLED_WriteBankedBookInactive, 179, writeCheckpoint, 3)
+C250_PROFILE_CASE(DISABLED_ReadBankedBookInactive, 180, readCheckpoint, 3)
+#undef C250_PROFILE_CASE

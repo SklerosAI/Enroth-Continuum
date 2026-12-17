@@ -37,7 +37,7 @@ static MM8PartyContinuation runtimeFields() {
     fields.pitch = INT32_MAX;
     fields.velocity = {INT32_MIN, 16777216, -123};
     fields.stableFlightZ = INT32_MAX;
-    fields.standingFacet = INT32_MIN; // Raw-only: no base-map context is supplied to this bridge.
+    fields.standingFacet = INT32_MIN; // Inert saved cache bits are never restored as a live map reference.
     fields.hazardDeadlineTicks = INT32_MIN;
     fields.fallStartZ = INT32_MIN;
     fields.flying = 1;
@@ -167,7 +167,7 @@ UNIT_TEST(MM8PartyContinuation, WidenedRawFieldRefusalsPreserveCompleteBacking) 
     }
 }
 
-UNIT_TEST(MM8PartyContinuation, RuntimeOwnersRoundTripWithHighFlagBitsAndRawOnlyFacetPreserved) {
+UNIT_TEST(MM8PartyContinuation, RuntimeOwnersRoundTripWithHighFlagBitsAndDiscardedContactCache) {
     const MM8PartyRecord original = fixture();
     auto party = detachedParty();
     party->floor_face_id = 12345;
@@ -183,13 +183,13 @@ UNIT_TEST(MM8PartyContinuation, RuntimeOwnersRoundTripWithHighFlagBitsAndRawOnly
     EXPECT_EQ(bytesOf(captured), bytesOf(original));
     EXPECT_EQ(std::bit_cast<uint32_t>(std::to_underlying(party->uFlags)), UINT32_MAX & ~0x800u);
     EXPECT_EQ(party->mm8CarriedSpriteIndex, INT32_MIN);
-    EXPECT_EQ(party->floor_face_id, 12345);
+    EXPECT_EQ(party->floor_face_id, -1);
     EXPECT_EQ(party->pos, Vec3f(1, 2, 3));
     EXPECT_EQ(party->pCharacters.rosterAt(49).name, "separate owner");
     EXPECT_EQ(party->PartyTimes.bountyHuntNextGenTime[HOUSE_FIRST_TOWN_HALL].ticks(), 123);
     for (bool generated : party->isArtifactGenerated)
         EXPECT_TRUE(generated);
-    party->floor_face_id = -999; // Without a map context this field must remain raw-only on capture as well.
+    party->floor_face_id = -999; // A live per-map cache does not rewrite inert native backing.
     MM8PartyRecord alias = original;
     captureMM8PartyContinuation(*party, alias, &alias);
     EXPECT_EQ(bytesOf(alias), bytesOf(original));

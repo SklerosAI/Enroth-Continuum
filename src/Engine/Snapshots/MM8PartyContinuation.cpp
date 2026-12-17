@@ -185,6 +185,9 @@ void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst, const MM8S
     staged->_viewPitch = static_cast<int>(fields.pitch);
     staged->velocity = Vec3f(fields.velocity[0], fields.velocity[1], fields.velocity[2]);
     staged->sPartySavedFlightZ = static_cast<int>(fields.stableFlightZ);
+    // Native DoPrepareWorld46411C clears Party+704 before loading either map kind. Never publish a saved
+    // map-local contact index; the world builder selects its indoor comparison seed or outdoor no-contact state.
+    staged->floor_face_id = -1;
     staged->_6FC_water_lava_timer = Time::fromTicks(fields.hazardDeadlineTicks);
     staged->uFallStartZ = static_cast<int>(fields.fallStartZ);
     staged->bFlying = static_cast<unsigned int>(fields.flying);

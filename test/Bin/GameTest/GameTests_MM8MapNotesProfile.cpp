@@ -15,6 +15,7 @@
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -29,6 +30,7 @@
 #include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 namespace {
 std::unique_ptr<MM8StagedSession> savedNotes(std::string_view name) {
@@ -83,6 +85,21 @@ void hop(EngineController &game, bool indoor) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+void loadNotesProfile(EngineController &game, std::string_view name, bool indoor) {
+    bool observed = false;
+    mm8::testing::setRestorePreEventCheckpoint([&] {
+        observed = true;
+        EXPECT_EQ(uCurrentlyLoadedLevelType, indoor ? LEVEL_INDOOR : LEVEL_OUTDOOR);
+        // The original world builder discards the saved cache before admitting destination geometry.
+        EXPECT_EQ(pParty->floor_face_id, indoor ? 0 : -1);
+        if (indoor)
+            EXPECT_FALSE(pIndoor->faces.empty()); // Zero is an admitted native indoor comparison seed.
+    });
+    ScopeGuard clear([] { mm8::testing::setRestorePreEventCheckpoint({}); });
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, name));
+    EXPECT_TRUE(observed);
+}
+
 void expectNote(std::span<const uint8_t> bytes, std::string_view text) {
     const mm8::MapNotes notes(bytes);
     EXPECT_EQ(notes.count(), 1);
@@ -118,7 +135,7 @@ GAME_TEST(MM8MapNotesProfile, DISABLED_ContinueProfile) {
     const auto initial = savedNotes("save000.mm8");
     const auto outdoor = packetNotes(*initial, false);
     const auto indoor = packetNotes(*initial, true);
-    loadClassProfile(game, "save000.mm8");
+    loadNotesProfile(game, "save000.mm8", true);
     EXPECT_EQ(map_note_test::liveBytes(), indoor);
     map_note_test::open(game);
     const auto oldIndoor = mm8::MapNotes(indoor).at(0);
@@ -167,7 +184,7 @@ GAME_TEST(MM8MapNotesProfile, DISABLED_VerifyRetainedProfile) {
     const auto saved = savedNotes("quicksave0.mm8");
     const auto outdoor = packetNotes(*saved, false);
     const auto indoor = packetNotes(*saved, true);
-    loadClassProfile(game, "quicksave0.mm8");
+    loadNotesProfile(game, "quicksave0.mm8", false);
     EXPECT_EQ(map_note_test::liveBytes(), outdoor);
     EXPECT_EQ(mm8::MapNotes(outdoor).count(), 0);
     expectNote(indoor, "inside edited");

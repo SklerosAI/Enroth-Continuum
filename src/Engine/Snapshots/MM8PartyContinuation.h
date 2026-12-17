@@ -37,8 +37,9 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
  * Atomic partial projection to a detached MM8 Party. Velocity must be exactly representable; boolean/artifact
  * encodings must be canonical. Checks explicit MM8 epoch1172 conversions and runtime regeneration interval count.
  * Safely expired ban clocks are supported; event clocks are restricted to nonnegative representable timestamps.
- * The hazard deadline is signed32 at native70C, including negative rollover states. Standing facet stays raw-only
- * pending base-map validation.
+ * The hazard deadline is signed32 at native70C, including negative rollover states. Standing facet704 is a
+ * derived per-map contact cache: native world preparation clears it even after file load. Apply clears the runtime
+ * cache; the world builder sets the native indoor comparison seed or outdoor no-contact state from map kind.
  * Carrier index at9E8 is signed32 and stays unrestricted while flag0x800 is clear. Active native carrying refuses
  * unless an explicit validated current-map carrier context is supplied. Default partial APIs never infer it.
  * No reset, observers, RNG or session publication.
@@ -46,7 +47,7 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
 void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst, const MM8SpriteCarrierContext *carrier = nullptr);
 
 /**
- * Captures current supported owners over original backing, preserving standing facet, native ban row0, stale pose,
+ * Captures current supported owners over original backing, preserving inert contact-cache backing, native ban row0, stale pose,
  * the unowned25 artifact bytes and every other field. Rejects fractional/nonfinite velocity and unsafe clocks.
  * Original/output may alias. Outer native50/custom admission and full session durability remain separate owners.
  */

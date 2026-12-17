@@ -773,9 +773,11 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
 
     engine->SetUnderwater(engine->gameTitle() == GameTitle::MM7 && isMapUnderwater(transitionMapId));
 
-    // Need to reset this one. Pressure plates fire when the party's floor face changes, face ids are
-    // per-map, and a leftover id could fire or suppress a plate right after the transition.
-    pParty->floor_face_id = -1;
+    // Contact history is per-map, never a saved geometry reference. Native MM8 DoPrepareWorld4641FB
+    // clears its word before either map loader, including file loads. Indoors that zero is the comparison
+    // seed for the first pressure plate; outdoor packed zero is represented by the port's no-face sentinel.
+    // Legacy titles retain their existing first-contact policy.
+    pParty->floor_face_id = engine->gameTitle() == GameTitle::MM8 && isMapIndoor(GameTitle::MM8, transitionMapId) ? 0 : -1;
 
     engine->_currentLoadedMapId = transitionMapId;
 

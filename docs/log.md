@@ -619,3 +619,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-17: MM8 native-owner and save-boundary source checkpoint supports sixteen fixed requirements with native
   inventory/NPC ownership, Inn/vendor transactions, save/refusal continuation and title-correct trace refusal.
   Guarded cross-title regression, enabled MM8 complements, current fresh-process gates and scoped static checks pass.
+- 2026-12-18: MM8 next-session planning saves a systems-first queue of 100 open fixed requirements, exact resume
+  cursor and verified prior evidence/save locators. The census stays 260/660 checked and 400 open. No runtime edits
+  or new gameplay tests occur during preparation.

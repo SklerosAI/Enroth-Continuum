@@ -4,6 +4,13 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The next session targets **100 additional fixed checklist requirements**, with systems first. The current
+baseline remains **260 of 660 checked and 400 open**. Reaching the full objective would leave 300 open.
+The [next-session execution order](mm8-validation-plan.md#next-session-systems-first-objective) starts with class,
+skill, growth and training consumers, then combat. A prepared local queue contains exactly 100 still-open IDs,
+their literal acceptance text, existing evidence locators and remaining predicates. This is a future objective,
+not new completion credit. The December 18 handoff changes documentation and private planning only.
+
 The December 17 native-owner and save-boundary checkpoint at `1029176dc` supports sixteen additional fixed
 requirements. Native inventory retains all physical records while keeping the ordinary allocator separate.
 NPC payload and group fields, map-note/timer ownership, Inn identity changes, vendor refusals and ordinary

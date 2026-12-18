@@ -113,6 +113,44 @@ Previously accepted atomic publication/recovery, retained-owner, provider-admiss
 contracts also act as checkpoint backstops until their dependency changes. Their broader systems remain partial.
 Do not turn these bounded backstops into a claim that all ordinary saves, shops, providers or rewards are final-only.
 
+## Next-session systems-first objective
+
+The December 18 next-session plan selects 100 currently open fixed requirements from the reconciled checklist.
+The [status page](mm8-status.md#completion-accounting) owns the starting census. Preparation adds no completion
+credit. Count a whole fixed requirement only after its literal predicate passes, rather than counting scenarios,
+assertions, fixture setup or repeated accepted checks. Preserve every requirement ID and its wording.
+
+| Order | Remaining system slice | Requirements |
+| --- | --- | ---: |
+| 1 | Class, skill, growth and training consumers | 8 |
+| 2 | Core combat, party positions and defeat | 6 |
+| 3 | Native item roles, mutations, equipment and loot | 20 |
+| 4 | Magic mastery, school effects and lifetime | 17 |
+| 5 | Actors, projectiles, rewards and combat save boundaries | 6 |
+| 6 | Remaining retained-roster and Inn compositions | 5 |
+| 7 | Native shops, teaching and special services | 11 |
+| 8 | Geometry, movement, travel and parked worlds | 22 |
+| 9 | Complete class creation, promotion, equipment and retained journeys | 5 |
+
+Start with CLASS-01, CLASS-06, CLASS-07 and CLASS-08. Reconcile the native family/form catalog, growth and vitals,
+XP/Learning/training, mastery ceilings and teacher prerequisites against existing source and evidence. Add only
+missing native consumers or acceptance branches. The local SSD queue preserves all 100 literal requirements,
+prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and
+explicit substitutions. Reconcile against the live checklist if another session changes it.
+
+Keep the existing batched learning/casting test and reuse one initialization for coherent systems matrices.
+Continue using targeted warps after intermediate steps have evidence, with production travel/autosave boundaries
+and declared fixture prerequisites. Remain headless, checkpoint frequently on the SSD and show current offscreen
+captures about every five to ten minutes during active development, retaining the latest hundred progress frames.
+
+Use the [required regression cadence](testing.md#required-regression-cadence) and the regular-suite guard.
+Batch three or four coherent implementation steps before focused checks. Isolated MM8 changes need no unrelated
+title rerun. Shared changes require the MM7 baseline and affected-title coverage. Preserve accepted receipts and
+save donors. Do not replay broad suites merely to start a session. Documentation-only preparation requires no
+new gameplay run. Keep a blocked predicate open and continue independent systems work with its exact missing
+owner action or evidence recorded. The installed app, ordinary owner profiles and unrelated artwork remain
+outside this systems plan.
+
 ## Priority hierarchy
 
 Prioritize prerequisite reach, failure cost and the smallest decisive witness. Checkbox count is not a cost model.

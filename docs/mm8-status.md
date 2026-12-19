@@ -4,6 +4,23 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The December 19 UTC personal playtest delivery installs the current MM8 Release helper from frozen source
+`8468b48ab`. Atlas and MM7 use `efff2d24e`, while MM6 retains its installed `cfb68cfb6` temple movement repair.
+Signed code-image checks bind the installed MM8 helper to its tested build. The source-bound full unit, MM8,
+shared sibling and enabled-complement matrix passes. Eighteen owner-continuation phases, five retained progression
+phases, eight save/profile phases and two unsupported-trace CLI probes pass. All three existing MM8 save copies
+load and render with original artwork and the installed optional plain upscale pack.
+
+Staged and installed native headless initialization passes with original and upscaled MM8 data. A hidden WebKit
+audit checks the delivered Play buttons through the production message handler with game spawning replaced by a
+spy. All three resolve the correct installed helper, local data/artwork, separate profile and recording preflight.
+A stale MM7 selected-pack path moves to its identical verified local copy. All other effective preferences and all
+profile/recording bytes and metadata remain unchanged against verified external snapshots. Superseded installed
+and staged app copies are removed. Graphical input, heard media and long play remain the owner's playtest.
+
+This installs previously completed work. It does not start the queued next hundred requirements or change the
+fixed checklist census below. Installed source/build records and the complete private transaction stay on the SSD.
+
 The next session targets **100 additional fixed checklist requirements**, with systems first. The current
 baseline remains **260 of 660 checked and 400 open**. Reaching the full objective would leave 300 open.
 The [next-session execution order](mm8-validation-plan.md#next-session-systems-first-objective) starts with class,

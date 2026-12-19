@@ -622,3 +622,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-18: MM8 next-session planning saves a systems-first queue of 100 open fixed requirements, exact resume
   cursor and verified prior evidence/save locators. The census stays 260/660 checked and 400 open. No runtime edits
   or new gameplay tests occur during preparation.
+- 2026-12-19 UTC: Current MM8 source8468b48ab is installed in the rebuilt trilogy Atlas after full guarded checks,
+  native profile/campaign gates, original/upscaled copied-save rendering and installed headless/Play-route checks.
+  Protected saves/recordings remain exact. The next100-requirement plan remains unstarted.

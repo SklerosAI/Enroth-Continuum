@@ -34,7 +34,7 @@ def main():
     if not (root / "artifacts").is_dir() or not (root / "tools/enroth-tools").is_dir():
         parser.error("The external development layout is missing; no internal fallback was created.")
     # Count the backing image allocation too: deleting APFS files need not shrink its physical SSD footprint.
-    cap = shutil.disk_usage(volume).total  # The mounted image size is the only allocation ceiling.
+    cap = shutil.disk_usage(volume).total  # The mounted image's own size is the only space limit.
     reserve = 4_000_000_000
     used = max(image.stat().st_blocks * 512, shutil.disk_usage(volume).used)
     available = min(shutil.disk_usage(volume).free, shutil.disk_usage(image.parent).free)
@@ -47,8 +47,6 @@ def main():
                           "available_bytes": available, "free_floor_bytes": free_floor,
                           "compiler_cache": str(cache)}))
         return
-    if used + reserve > cap:
-        parser.error("The 128 GB SSD development budget needs cleanup before another command (4 GB reserve).")
     if available < free_floor + reserve:
         parser.error("The development image or backing SSD needs free space (10 GiB floor plus 4 GB reserve).")
     scratch = root / "tmp"

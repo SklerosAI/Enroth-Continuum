@@ -896,3 +896,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   MM8 sprite-scale helper, preserving the installed MM7 runtime, owner files, native data, pack bytes and artwork
   selections. Shared regression, hidden comparisons, copied-profile and installed startup gates pass. Generated art
   remains retained. UI renderer delivery remains separate. Superseded and staged full app bundles are removed.
+- 2026-12-19 UTC: Current playtest Atlas replaces the installed bundle with rebuilt MM7/MM8 and retained MM6 temple
+  repair. Full guarded candidates, copied saves, installed headless checks and hidden Play routing pass. A verified
+  local MM7 artwork-path migration preserves all other effective settings and protected saves/recordings.

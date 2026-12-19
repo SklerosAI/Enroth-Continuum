@@ -1,9 +1,27 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-12-17: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-19 UTC: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
+
+The December 19 UTC playtest replacement rebuilds Atlas and the current MM7/MM8 helpers. MM6 retains its
+already installed `cfb68cfb6` native temple movement repair. The MM8 helper is frozen at `8468b48ab` on its continuing
+branch. Each title keeps its own data and profile. The complete signed app replaces the previous bundle.
+
+The final MM7 Release passes 1,318 unit cases, 824 regular MM7 cases and eight enabled mod controls, with explicit
+conditional/reference skips and shared sibling coverage. Twelve primary/backup copied-owner loads pass.
+The newer MM8 candidate has its own full source-bound regression and continuation evidence on `codex/mm8`.
+Staged and installed headless native initialization, a private MM7 native trace fixture and MM8 native/upscaled
+startup pass. A hidden WebKit audit sends all three delivered Play-button messages through the production native
+handler with game spawning replaced by a spy. Resolved helpers, title arguments, data, profiles, artwork and
+recording preflight pass at the actual installed path, with no visible windows or owner game launch.
+
+An external snapshot protects saves, recordings and preferences. A stale MM7 artwork selection moves from the
+development SSD to its identical verified local pack. All other effective preferences and every profile/recording
+file and its metadata remain unchanged. Original campaign-card images and notices are preserved. Superseded
+installed and staged app copies are removed after installed acceptance. Ordinary graphical input, heard media and
+long play remain the owner's playtest.
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
 The current installed MM7 helper records actual build source `def3e1687` and accepted title reference `622ef3c8`.
@@ -25,6 +43,8 @@ The installed MM7 runtime is renderer-repair source `96cf08e84`, including the p
 The installed MM7 runtime is test-consolidation source `7863bd8f1`, including the prior owner repairs. The published
 The installed MM7 runtime remains source `747a70b70`, including the prior owner repairs and scaled portrait/trap
 sizing. The published
+The installed MM7 runtime is source `efff2d24e`, including the prior owner repairs, scaled portrait/trap sizing
+and current shared input/media diagnostic cleanups. The published
 `ECv0.2.0` MM6 alpha tag remains at `7859346b0`. The new default-enabled horseshoe option offers 2 through 10 skill points on character-body or portrait
 use. Turning it off retains the immediate 2-point reward. Cancel preserves the shoe and a confirmed choice consumes
 it once. The shared renderer repairs and current headless acceptance are recorded below. Full guarded unit/MM6/MM7 and optional controls pass.

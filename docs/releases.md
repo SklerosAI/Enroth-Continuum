@@ -318,6 +318,23 @@ newly claimed. The [MM6 status](mm6-campaign-status.md#december-14-offline-artwo
 - **MM6 Release build path.** `tools/build_mm7_macos.py` builds only the MM7 helper. `ECv0.2.0` needs a documented
   Release build of the MM6 helper from a clean export of the tag.
 
+## December 19 UTC current playtest replacement
+
+The owner-directed replacement installs rebuilt Atlas source `efff2d24e`, MM7 source `efff2d24e` and MM8 source
+`8468b48ab`. The existing MM6 `cfb68cfb6` helper retains its temple repair byte for byte. All helpers are native arm64,
+use system-library runtime dependencies and retain title-specific local data and profiles. This personal update
+changes no published release tag.
+
+Each rebuilt candidate passes its guarded full affected regression and applicable enabled controls. Copied-owner
+loads, native-profile continuation, signed staged/installed native headless checks and hidden delivered-page Play
+routing pass. The Play audit uses production Swift models and message handling with a spawn spy. Native helper
+execution is checked separately. It does not claim ordinary graphical interaction or heard-media acceptance.
+
+A fresh verified external snapshot protects saves and recordings. The sole intentional setting migration replaces
+MM7's stale SSD artwork path with the matching installed local pack. All other effective preferences and protected
+profile/recording bytes and metadata are preserved. The old installed bundle and temporary staged app copies are
+removed after verification. Source, cache, captures, plans and private delivery receipts remain on the SSD.
+
 ## Source
 
 - [build_mm7_macos.py](../tools/build_mm7_macos.py), [build_mm7_macos_dependencies.py](../tools/build_mm7_macos_dependencies.py)

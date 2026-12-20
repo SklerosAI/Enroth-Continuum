@@ -12,6 +12,7 @@
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Timer.h"
 #include "GUI/MM8HudLayout.h"
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -613,4 +614,251 @@ GAME_TEST(MM8AcidConsumerProbe, NativeAcidUsesWaterAtActualHitsWhileVenomRetains
     EXPECT_EQ(observed, 7);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_acid_venom_actual_source_state_rows", observed);
+}
+
+GAME_TEST(MM8GenericWeaponConsumers, AllThirteenNativeElementDefinitionsReachActualHitsAndInactiveSourceControlsFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto &hero = pParty->pCharacters[0];
+    auto *random = application->component<EngineRandomComponent>();
+    const auto previous = random->captureGameplayState();
+    MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));
+    struct Row { int enchantment; DamageType type; int minimum; int maximum; };
+    // Complete original43849C..4385E0 numeric branches, independently traced before authoring the matrix.
+    constexpr std::array rows = {
+        Row{4, DAMAGE_WATER, 3, 4}, Row{5, DAMAGE_WATER, 6, 8}, Row{6, DAMAGE_WATER, 9, 12},
+        Row{7, DAMAGE_AIR, 2, 5}, Row{8, DAMAGE_AIR, 4, 10}, Row{9, DAMAGE_AIR, 6, 15},
+        Row{10, DAMAGE_FIRE, 1, 6}, Row{11, DAMAGE_FIRE, 2, 12}, Row{12, DAMAGE_FIRE, 3, 18},
+        Row{13, DAMAGE_BODY, 5, 5}, Row{14, DAMAGE_BODY, 8, 8}, Row{15, DAMAGE_WATER, 12, 12},
+        Row{46, DAMAGE_FIRE, 10, 20}
+    };
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    int samples = 0;
+    int states = 0;
+    int positiveSources = 0;
+    for (const auto &row : rows) {
+        SCOPED_TRACE(row.enchantment);
+        Item source = effect_test::nativeItem(static_cast<ItemId>(1)); // Legal synthetic Sword acquisition fixture.
+        source.specialEnchantment = static_cast<ItemEnchantment>(row.enchantment);
+        const auto raw = ore_test::nativeItem(source);
+        int minimum = 10000;
+        int maximum = 0;
+        random->setType(RANDOM_ENGINE_MERSENNE_TWISTER);
+        // Fixed engine seeds sample both endpoints of the original literal ranges, including multi-die Fire.
+        // This is the direct additional-damage consumer, not a claim that every sample is an actual combat hit.
+        for (int seed = 0; seed < 4096; ++seed) {
+            grng->seed(seed);
+            DamageType type = DAMAGE_PHYSICAL;
+            bool drains = true;
+            const int damage = source._439DF3_get_additional_damage(&type, &drains);
+            EXPECT_EQ(type, row.type);
+            EXPECT_FALSE(drains);
+            EXPECT_GE(damage, row.minimum);
+            EXPECT_LE(damage, row.maximum);
+            minimum = std::min(minimum, damage);
+            maximum = std::max(maximum, damage);
+            ++samples;
+        }
+        EXPECT_EQ(minimum, row.minimum);
+        EXPECT_EQ(maximum, row.maximum);
+        EXPECT_EQ(ore_test::nativeItem(source), raw);
+        random->setType(previous.type);
+        random->restoreGameplayState(previous);
+        for (int state : {0, 1, 2, 3}) { // Worn, matching immunity, broken, backpack with a real plain weapon.
+            SCOPED_TRACE(state);
+            ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+            game.goToInventory(0);
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            if (state == 3) {
+                ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(static_cast<ItemId>(1))));
+                ASSERT_TRUE(hero.inventory.tryAdd(source));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(equip(game, source));
+                if (state == 2)
+                    hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->SetBroken(); // Declared consumer state, not break acquisition.
+            }
+            const auto owned = ore_test::ownedItems(*pParty);
+            const auto skill = hero.getSkillValue(SKILL_SWORD);
+            const int health = hero.health;
+            const int mana = hero.mana;
+            const int id = target(game); // Real native actor, physical immunity isolates the extra element.
+            if (state == 1) {
+                switch (row.type) {
+                case DAMAGE_FIRE: pActors[id].monsterInfo.resFire = 200; break;
+                case DAMAGE_AIR: pActors[id].monsterInfo.resAir = 200; break;
+                case DAMAGE_WATER: pActors[id].monsterInfo.resWater = 200; break;
+                case DAMAGE_BODY: pActors[id].monsterInfo.resBody = 200; break;
+                default: FAIL() << "unmapped independent native element";
+                }
+            }
+            int hits = 0;
+            int largest = 0;
+            auto hp = actorTapes.hp(id);
+            test.startTaping();
+            for (int attempt = 0; attempt < 12; ++attempt) {
+                const int before = pActors[id].hp;
+                ASSERT_NO_FATAL_FAILURE(attack(game, id));
+                const int damage = before - pActors[id].hp;
+                largest = std::max(largest, damage);
+                if (damage) {
+                    ++hits;
+                    EXPECT_EQ(state, 0);
+                    EXPECT_GE(damage, row.minimum);
+                    EXPECT_LE(damage, row.maximum);
+                }
+            }
+            test.stopTaping();
+            if (!state) {
+                EXPECT_GT(hits, 0);
+                EXPECT_LT(hp.delta(), 0);
+                ++positiveSources;
+            } else {
+                EXPECT_EQ(largest, 0);
+                EXPECT_EQ(hp.delta(), 0);
+            }
+            EXPECT_EQ(hero.health, health);
+            EXPECT_EQ(hero.mana, mana);
+            EXPECT_EQ(hero.getSkillValue(SKILL_SWORD), skill);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            pActors[id].aiState = Removed;
+            ++states;
+        }
+    }
+    EXPECT_EQ(samples, 53248);
+    EXPECT_EQ(states, 52);
+    EXPECT_EQ(positiveSources, 13);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_element_definition_rows", rows.size());
+    testing::Test::RecordProperty("direct_consumer_seed_samples", samples);
+    testing::Test::RecordProperty("actual_source_state_rows", states);
+    testing::Test::RecordProperty("ordinary_attack_actions", states * 12);
+}
+
+GAME_TEST(MM8GenericWeaponConsumers, VampiricDarknessAndSwiftHaveSeparateActualMeleeAndArrowConsumersFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero.setSkillValue(SKILL_BOW, CombinedSkillValue::novice());
+    ASSERT_GE(hero.maxSkillMastery(SKILL_BOW), MASTERY_NOVICE);
+    ItemId bow = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == ITEM_TYPE_BOW && pItemTable->items[id].rarity == RARITY_COMMON) {
+            bow = id;
+            break;
+        }
+    ASSERT_NE(bow, ITEM_NULL);
+    int rows = 0;
+    int leechContacts = 0;
+    for (bool ranged : {false, true}) {
+        for (int enchantment : {0, 16, 41, 59}) {
+            for (int state : {0, 1, 2}) { // Functional, broken, backpack with a plain selected weapon.
+                if (!enchantment && state)
+                    continue;
+                SCOPED_TRACE(fmt::format("ranged{} special{} state{}", ranged, enchantment, state));
+                ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+                for (Actor &actor : pActors)
+                    actor.aiState = Removed;
+                pSpriteObjects.clear();
+                attackList.clear();
+                game.goToInventory(0);
+                pParty->takeHoldingItem();
+                hero.inventory.clear();
+                const ItemId weapon = ranged ? bow : static_cast<ItemId>(1);
+                Item source = effect_test::nativeItem(weapon); // Synthetic source and placement, not natural acquisition.
+                source.specialEnchantment = static_cast<ItemEnchantment>(enchantment);
+                const ItemSlot slot = ranged ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND;
+                if (state == 2) {
+                    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(weapon)));
+                    ASSERT_TRUE(hero.inventory.tryAdd(source));
+                } else {
+                    ASSERT_NO_FATAL_FAILURE(equip(game, source));
+                    if (state == 1)
+                        hero.inventory.entry(slot)->SetBroken();
+                }
+                const bool functional = state == 0;
+                const bool leech = functional && (enchantment == 16 || enchantment == 41);
+                const bool swift = functional && (enchantment == 41 || enchantment == 59);
+                const bool usesBow = ranged && state != 1;
+                // Original0x4FFF94 table has Sword90, Bow100 and the broken/unarmed Staff100 fallback.
+                const Duration baseRecovery = ranged || state == 1 ? 100_ticks : 90_ticks;
+                const Duration expectedRecovery = baseRecovery - (swift ? 20_ticks : 0_ticks);
+                EXPECT_EQ(hero.GetAttackRecoveryTime(usesBow), expectedRecovery);
+                const Duration charged = expectedRecovery * flt_debugrecmod3 *
+                    (usesBow ? debug_combat_recovery_mul : debug_non_combat_recovery_mul);
+                ASSERT_GT(hero.GetMaxHealth(), 100);
+                hero.health = hero.GetMaxHealth() - 50; // Declared healing reserve, not potion or rest acquisition.
+                const int health = hero.health;
+                const int mana = hero.mana;
+                const auto owned = ore_test::ownedItems(*pParty);
+                const auto swordSkill = hero.getSkillValue(SKILL_SWORD);
+                const auto bowSkill = hero.getSkillValue(SKILL_BOW);
+                const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+                Actor *actor = game.spawnMonster(pParty->pos + forward * (ranged ? 1200 : 250),
+                    static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+                ASSERT_NE(actor, nullptr);
+                const int id = actor->id;
+                actor->hp = actor->monsterInfo.hp = 10000;
+                actor->monsterInfo.ac = 0;
+                ASSERT_TRUE(actor->buffs[ACTOR_BUFF_PARALYZED].Apply(
+                    pParty->playing_time + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+                std::vector<MM8ItemRecord> expectedCopies;
+                if (usesBow)
+                    expectedCopies.push_back(ore_test::nativeItem(*hero.inventory.functionalEntry(ITEM_SLOT_BOW)));
+                auto copies = tapes.custom([] {
+                    std::vector<MM8ItemRecord> result;
+                    for (const auto &sprite : pSpriteObjects)
+                        if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid == Pid::character(0))
+                            result.push_back(ore_test::nativeItem(sprite.containing_item));
+                    return result;
+                });
+                auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+                auto hp = actorTapes.hp(id);
+                test.startTaping();
+                for (int attempt = 0; attempt < 12 && pActors[id].hp == 10000; ++attempt) {
+                    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+                    game.pointMouseAtActor(id);
+                    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(id));
+                    game.pressAndReleaseKey(PlatformKey::KEY_A);
+                    game.tick(2);
+                    for (int frame = 0; frame < 150 && pActors[id].hp == 10000; ++frame)
+                        game.tick(); // Actual arrow flight or declared broken-bow air attack, no direct dispatch.
+                    if (ranged && state == 1)
+                        break;
+                }
+                test.stopTaping();
+                EXPECT_LE(timer.max(), charged);
+                EXPECT_GE(timer.max(), charged - gameTimer->dt() * 2);
+                const int damage = 10000 - pActors[id].hp;
+                if (ranged && state == 1) {
+                    EXPECT_EQ(damage, 0);
+                    EXPECT_EQ(copies.flatten().size(), 0);
+                } else {
+                    EXPECT_GT(damage, 0);
+                    EXPECT_LT(hp.delta(), 0);
+                    if (usesBow)
+                        EXPECT_CONTAINS(copies, expectedCopies);
+                }
+                // Original437E21/437F3F caps the fifth against remaining target HP, then grants at least1 on a hit.
+                // The durable target stays alive, so this cohort does not claim overkill or maximum-health clipping.
+                EXPECT_EQ(hero.health - health, leech ? std::max(1, damage / 5) : 0);
+                if (leech)
+                    ++leechContacts;
+                EXPECT_EQ(hero.mana, mana);
+                EXPECT_EQ(hero.getSkillValue(SKILL_SWORD), swordSkill);
+                EXPECT_EQ(hero.getSkillValue(SKILL_BOW), bowSkill);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                pActors[id].aiState = Removed;
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 20);
+    EXPECT_EQ(leechContacts, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("source_role_state_rows", rows);
+    testing::Test::RecordProperty("actual_vampiric_darkness_leech_contacts", leechContacts);
 }

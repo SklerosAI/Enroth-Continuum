@@ -1360,6 +1360,14 @@ The corrected entry checks either quest-start alternative and both later quest g
 and party-capacity steps remain intact. The original d19 guard repair and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
 trash-heap operand repair from one recognized original input. Neither accepts arbitrary modified scripts.
 
+## Native body and class equipment admission
+
+Original MM8 wear admission at `0x49326F` checks appearance separately from class. Native Minotaur faces reject
+helmets and boots. Native Dragon faces reject equipment through boots and wands, retaining jewelry. The eight
+class-restricted artifacts then use their original class masks. A learned skill does not bypass either gate.
+Actual cursor/paperdoll controls preserve item ownership on refusal and acceptance. Full equipment combinations
+have their own acceptance requirement.
+
 ## Source
 
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),

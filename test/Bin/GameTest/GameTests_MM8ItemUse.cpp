@@ -3,7 +3,9 @@
 #include <cassert>
 #include <climits>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -12,6 +14,7 @@
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/EngineIocContainer.h"
@@ -291,6 +294,50 @@ GAME_TEST(MM8ItemUse, OgreEarPleasesATroll) {
     EXPECT_EQ(count, tape(1, 0));
     EXPECT_EQ(food.adjacentDeltas(), tape(1));
     EXPECT_EQ(speeches.flatten(), tape(SPEECH_SKILL_INCREASE));
+}
+
+GAME_TEST(MM8ItemUse, EveryNativeFormConsumesAnOgreEarWithItsOwnReactionWithoutChangingProgression) {
+    // Eating an Ogre Ear adds one food and gives each native form its human or monstrous reaction.
+    ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_KNIGHT));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    auto &hero = pParty->pCharacters[0];
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto food = tapes.food();
+    auto speeches = tapes.speeches();
+    auto sounds = tapes.sounds();
+    auto count = tapes.totalItemCount(kOgreEar);
+    auto progression = tapes.custom([&] {
+        return std::tuple(hero.experience, hero.uLevel, hero.uSkillPoints, hero.health, hero.mana,
+            pParty->GetGold(), pParty->pCharacters.mm8BindingForRoster(0).instanceId);
+    });
+    std::vector<SpeechId> expectedSpeeches;
+    std::vector<SoundId> expectedSounds;
+    std::vector<ItemId> expectedHeld = {ITEM_NULL};
+    std::vector<int> expectedCount;
+    for (int cls = 0; cls < 16; ++cls) {
+        SCOPED_TRACE(cls);
+        hero.classType = *mm8::engineClass(cls);
+        packFixture(kOgreEar);
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(liftFromInventory(game, kOgreEar));
+        ASSERT_NO_FATAL_FAILURE(useOnPortrait(game, 0));
+        test.stopTaping();
+        expectedSpeeches.push_back((0xF3C0u & (1u << cls)) ? SPEECH_SKILL_INCREASE : SPEECH_SP_DRAINED);
+        expectedSounds.push_back(kMM8Eat);
+        expectedHeld.insert(expectedHeld.end(), {kOgreEar, ITEM_NULL});
+        expectedCount.insert(expectedCount.end(), {1, 0});
+        ASSERT_NO_FATAL_FAILURE(closeInventory(game));
+    }
+    const auto spoken = speeches.flatten();
+    EXPECT_EQ(std::vector(spoken.begin(), spoken.end()), expectedSpeeches);
+    const auto played = itemUseSounds(sounds);
+    EXPECT_EQ(std::vector(played.begin(), played.end()), expectedSounds);
+    EXPECT_EQ(std::vector(held.begin(), held.end()), expectedHeld);
+    EXPECT_EQ(std::vector(count.begin(), count.end()), expectedCount);
+    EXPECT_EQ(food.adjacentDeltas(), tape(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1));
+    EXPECT_EQ(progression.size(), 1);
+    ::testing::Test::RecordProperty("native_ogre_ear_input_cases", 16);
 }
 
 GAME_TEST(MM8ItemUse, FlutePlaysWithoutBeingUsedUp) {

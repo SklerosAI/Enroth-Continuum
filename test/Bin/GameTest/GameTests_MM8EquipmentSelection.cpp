@@ -1,16 +1,26 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 #include <numbers>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "MM8ItemEffectTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8RosterRules.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Vis.h"
@@ -163,6 +173,126 @@ void emptyPlane(EngineController &game) {
 }
 
 } // namespace equipment_selection
+
+namespace family_equipment {
+
+constexpr std::array<ItemType, 13> types = {
+    ITEM_TYPE_SINGLE_HANDED, ITEM_TYPE_TWO_HANDED, ITEM_TYPE_BOW,
+    ITEM_TYPE_ARMOUR, ITEM_TYPE_SHIELD, ITEM_TYPE_HELMET, ITEM_TYPE_BELT, ITEM_TYPE_CLOAK,
+    ITEM_TYPE_GAUNTLETS, ITEM_TYPE_BOOTS, ITEM_TYPE_RING, ITEM_TYPE_AMULET, ITEM_TYPE_WAND
+};
+constexpr std::array<int, 8> artifacts = {504, 508, 514, 515, 516, 521, 529, 532};
+constexpr std::array<unsigned, 8> classMasks = {0x0300, 0x3000, 0x0C00, 0x0030, 0x000C, 0x0002, 0x0003, 0x0C00};
+
+ItemId ordinary(ItemType type) {
+    for (int id = 1; id <= 176; ++id)
+        if (pItemTable->items[static_cast<ItemId>(id)].type == type)
+            return static_cast<ItemId>(id);
+    throw Exception("No native ordinary equipment fixture for type {}", std::to_underlying(type));
+}
+
+bool appearanceAllows(int face, ItemType type) {
+    if (face == 20 || face == 21)
+        return type != ITEM_TYPE_HELMET && type != ITEM_TYPE_BOOTS;
+    if (face == 24 || face == 25)
+        return type > ITEM_TYPE_BOOTS && type != ITEM_TYPE_WAND;
+    return true;
+}
+
+size_t nativeSubject(int face) {
+    for (size_t roster = 0; roster < 50; ++roster)
+        if (pParty->pCharacters.rosterAt(roster).uCurrentFace == face)
+            return roster;
+    throw Exception("No selected original retained owner has native face {}", face);
+}
+
+void select(EngineController &game, size_t roster) {
+    game.goToGame();
+    pParty->pCharacters.setActiveRosterIds(std::array{roster});
+    pParty->setActiveCharacterIndex(0);
+    GameUI_ReloadPlayerPortraits(0, pParty->pCharacters[0].uCurrentFace);
+}
+
+void prepare(EngineController &game, size_t roster, ItemId id) {
+    game.goToGame();
+    if (pParty->pPickedItem.itemId != ITEM_NULL) {
+        const Item previous = pParty->takeHoldingItem();
+        ASSERT_NE(previous.itemId, ITEM_NULL);
+    }
+    ASSERT_NO_FATAL_FAILURE(select(game, roster));
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    hero.timeToRecovery = 0_ticks;
+    Item item = effect_test::nativeItem(id);
+    hero.setSkillValue(item.skill(), CombinedSkillValue::novice(1)); // Learned-state fixture isolates body/class gates.
+    ASSERT_TRUE(hero.inventory.tryAdd(item));
+    game.goToInventory(0);
+}
+
+std::vector<std::string> physical() {
+    std::vector<std::string> result;
+    for (size_t roster = 0; roster < 50; ++roster)
+        for (auto entry : pParty->pCharacters.rosterAt(roster).inventory.entries())
+            result.push_back(equipment_selection::raw(*entry, true));
+    if (pParty->pPickedItem.itemId != ITEM_NULL)
+        result.push_back(equipment_selection::raw(pParty->pPickedItem, true));
+    std::ranges::sort(result);
+    return result;
+}
+
+struct Probe {
+    int row = 0;
+    size_t subject = 0;
+    ItemId item = ITEM_NULL;
+    ItemSlot slot = ITEM_SLOT_INVALID;
+    using State = std::tuple<int, int, int, int, size_t, std::string, Class, int, uint64_t, int, int, int, int, int, int, int>;
+    std::vector<State> expectedStates;
+    std::vector<std::vector<std::string>> expectedPhysical;
+    std::vector<std::map<size_t, std::vector<std::string>>> expectedOthers;
+
+    State state() const {
+        const auto &hero = pParty->pCharacters.rosterAt(subject);
+        const auto equipped = hero.inventory.entry(slot);
+        const auto source = hero.inventory.find(item);
+        const int role = !source ? 0 : source.zone() == INVENTORY_ZONE_GRID ? 1 : source.zone() == INVENTORY_ZONE_EQUIPMENT ? 2 : -1;
+        return {row, std::to_underlying(pParty->pPickedItem.itemId), equipped ? std::to_underlying(equipped->itemId) : 0,
+            role, pParty->pCharacters.rosterIdAt(0), pParty->pCharacters.mm8BindingForRoster(subject).instanceId,
+            hero.classType, hero.uCurrentFace, hero.experience, hero.uLevel, hero.uSkillPoints, hero.health, hero.mana,
+            pParty->GetGold(), pParty->GetFood(), pParty->activeCharacterIndex()};
+    }
+
+    std::map<size_t, std::vector<std::string>> others() const {
+        auto result = equipment_selection::allOwned();
+        result.erase(subject);
+        return result;
+    }
+
+    template<class T> static void append(std::vector<T> &values, const T &value) {
+        if (values.empty() || values.back() != value)
+            values.push_back(value);
+    }
+
+    void expect(bool allow) {
+        State before = state();
+        append(expectedStates, before);
+        State held = before;
+        std::get<1>(held) = std::to_underlying(item);
+        std::get<3>(held) = 0;
+        append(expectedStates, held);
+        if (allow) {
+            State equipped = before;
+            std::get<2>(equipped) = std::to_underlying(item);
+            std::get<3>(equipped) = 2;
+            append(expectedStates, equipped);
+        }
+        append(expectedPhysical, physical());
+        append(expectedOthers, others());
+    }
+};
+} // namespace family_equipment
 
 GAME_TEST(MM8EquipmentSelection, LowSpearMainHandReplacementUsesFixWithoutLosingEitherNativeOwner) {
     for (bool fix : {true, false}) {
@@ -401,4 +531,129 @@ GAME_TEST(MM8EquipmentSelection, ActualNativeHitsWithZeroEnduranceRecoveryKeepSe
             EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
         }
     }
+}
+
+
+
+GAME_TEST(MM8EquipmentSelection, EveryNativeBodyGateKeepsActualCursorAndRetainedOwnership) {
+    // Native Minotaur and Dragon restrictions follow appearance independently of learned skills and class.
+    namespace fe = family_equipment;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    auto &hero = pParty->pCharacters[0];
+    const Class savedClass = hero.classType;
+    const int savedFace = hero.uCurrentFace;
+    int queries = 0;
+    for (int cls = 0; cls < 16; ++cls) {
+        hero.classType = *mm8::engineClass(cls);
+        for (int family = 0; family < 8; ++family)
+            EXPECT_EQ(hero.matchesAttackPreference(static_cast<MonsterAttackPreference>(1u << family)), cls / 2 == family);
+        for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+            hero.uCurrentFace = face;
+            for (ItemType type : fe::types) {
+                EXPECT_EQ(hero.CanEquip_RaceAndAlignmentCheck(fe::ordinary(type)), fe::appearanceAllows(face, type));
+                ++queries;
+            }
+            for (size_t artifact = 0; artifact < fe::artifacts.size(); ++artifact) {
+                const ItemId id = static_cast<ItemId>(fe::artifacts[artifact]);
+                const bool allow = (fe::classMasks[artifact] & (1u << cls)) && fe::appearanceAllows(face, pItemTable->items[id].type);
+                EXPECT_EQ(hero.CanEquip_RaceAndAlignmentCheck(id), allow);
+                ++queries;
+            }
+        }
+    }
+    hero.classType = savedClass;
+    hero.uCurrentFace = savedFace;
+    fe::Probe probe;
+    auto state = tapes.custom([&] { return probe.state(); });
+    auto physical = tapes.custom(fe::physical);
+    auto others = tapes.custom([&] { return probe.others(); });
+    for (int face : {savedFace, 20, 21, 24, 25}) {
+        const size_t roster = fe::nativeSubject(face);
+        for (ItemType type : fe::types) {
+            SCOPED_TRACE(fmt::format("face={} type={}", face, std::to_underlying(type)));
+            probe.subject = roster;
+            probe.item = fe::ordinary(type);
+            probe.slot = *mm8::equipSlot(type);
+            ++probe.row;
+            ASSERT_NO_FATAL_FAILURE(fe::prepare(game, roster, probe.item));
+            const bool allow = fe::appearanceAllows(face, type);
+            ASSERT_EQ(pParty->pCharacters[0].CanEquip_RaceAndAlignmentCheck(probe.item), allow);
+            probe.expect(allow);
+            test.startTaping();
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, probe.item));
+            ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+            test.stopTaping();
+        }
+    }
+    EXPECT_EQ(std::vector(state.begin(), state.end()), probe.expectedStates);
+    EXPECT_EQ(std::vector(physical.begin(), physical.end()), probe.expectedPhysical);
+    EXPECT_EQ(std::vector(others.begin(), others.end()), probe.expectedOthers);
+    EXPECT_EQ(probe.row, 65);
+    EXPECT_EQ(queries, 16 * 28 * 21);
+    ::testing::Test::RecordProperty("native_body_input_cases", probe.row);
+    ::testing::Test::RecordProperty("native_equipment_query_cases", queries);
+    ::testing::Test::RecordProperty("native_family_target_query_cases", 16 * 8);
+}
+
+GAME_TEST(MM8EquipmentSelection, EveryNativeClassRestrictedArtifactUsesActualEquipOrRefusalWithoutLosingItsOwner) {
+    // Eight native artifact restrictions follow the native class, separately from the appearance gate.
+    namespace fe = family_equipment;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    auto &hero = pParty->pCharacters[0];
+    hero.uCurrentFace = 0;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    fe::Probe probe;
+    auto state = tapes.custom([&] { return probe.state(); });
+    auto physical = tapes.custom(fe::physical);
+    auto others = tapes.custom([&] { return probe.others(); });
+    for (int cls = 0; cls < 16; ++cls) {
+        for (size_t artifact = 0; artifact < fe::artifacts.size(); ++artifact) {
+            SCOPED_TRACE(fmt::format("native={} artifact={}", cls, artifact));
+            hero.classType = *mm8::engineClass(cls);
+            probe.item = static_cast<ItemId>(fe::artifacts[artifact]);
+            probe.slot = *mm8::equipSlot(pItemTable->items[probe.item].type);
+            ++probe.row;
+            ASSERT_NO_FATAL_FAILURE(fe::prepare(game, 0, probe.item));
+            const bool allow = fe::classMasks[artifact] & (1u << cls);
+            ASSERT_EQ(hero.CanEquip_RaceAndAlignmentCheck(probe.item), allow);
+            probe.expect(allow);
+            test.startTaping();
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, probe.item));
+            ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+            test.stopTaping();
+        }
+    }
+    EXPECT_EQ(std::vector(state.begin(), state.end()), probe.expectedStates);
+    EXPECT_EQ(std::vector(physical.begin(), physical.end()), probe.expectedPhysical);
+    EXPECT_EQ(std::vector(others.begin(), others.end()), probe.expectedOthers);
+    EXPECT_EQ(probe.row, 128);
+    ::testing::Test::RecordProperty("native_artifact_input_cases", probe.row);
+}
+
+GAME_TEST(MM8EquipmentSelection, DISABLED_CaptureNativeMinotaurBodyRestriction) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    const size_t roster = family_equipment::nativeSubject(20);
+    const ItemId armour = family_equipment::ordinary(ITEM_TYPE_ARMOUR);
+    ASSERT_NO_FATAL_FAILURE(family_equipment::prepare(game, roster, armour));
+    ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, armour));
+    ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_ARMOUR)->itemId, armour);
+    const ItemId helmet = family_equipment::ordinary(ITEM_TYPE_HELMET);
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.tryAdd(effect_test::nativeItem(helmet)));
+    ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, helmet));
+    ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+    ASSERT_EQ(pParty->pPickedItem.itemId, helmet);
+    ASSERT_FALSE(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_HELMET));
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }

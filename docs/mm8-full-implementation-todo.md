@@ -314,7 +314,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   or identity.
 - [x] **CLASS-11** Verify racial resistances, immunities, basic attacks, regeneration and ability eligibility for each
   species.
-- [ ] **CLASS-12** Verify Dragon, Troll, Minotaur, Dark Elf, Vampire, Necromancer/Lich and human-specific consumers
+- [x] **CLASS-12** Verify Dragon, Troll, Minotaur, Dark Elf, Vampire, Necromancer/Lich and human-specific consumers
   independently.
 - [ ] **CLASS-13** Verify equipment/body restrictions and all valid gear combinations against native rules.
 - [ ] **CLASS-14** Verify current and maximum HP/SP, conditions, buffs and derived caches after rest, travel, death

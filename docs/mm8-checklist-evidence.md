@@ -496,6 +496,48 @@ pass focused native/default cases and scoped style/static review without unrelat
 game serves each coherent matrix. The representative hidden Dragon primary frame, original references and
 complete source/binary/data/XML/receipt identities remain on the SSD.
 
+### CLASS-12
+
+The independent native-family census reuses CLASS-01/06/07/08/11 for native class fields, growth, training,
+abilities, racial hits, primary attacks and regeneration. Actual native Lich initial/followup controls and the
+accepted CLASS-17 continuation own transformation history, stored resistances and preserved learning/vitals.
+
+The remaining body and artifact consumers now have independent original-rule queries and actual cursor/paperdoll
+input. Genuine retained Minotaur and Dragon bodies accept or refuse the native equipment types independently of
+class. All native forms exercise every class-restricted artifact. The taped physical item union conserves native
+opaque bytes across the cursor/equipment handoff, while every other retained owner remains unchanged.
+
+The family-specific Ogre Ear reaction consumes the item and adds one food for every native form, with human and
+monstrous reactions kept distinct and progression/current resources unchanged. All native family-target preference
+queries pass alongside the existing Dragon Hunter actual attacks and current-face sex preference controls.
+
+Source owners:
+
+- [Body and artifact rules](../src/Engine/MM8/MM8RosterRules.cpp),
+  [admission, reactions and target preferences](../src/Engine/Objects/Character.cpp)
+- [Consumable family reaction](../src/Engine/MM8/MM8ItemUse.cpp),
+  [native transformation](../src/Engine/MM8/MM8NativeClassEvent.cpp)
+
+Executed witnesses:
+
+- `MM8EquipmentSelection.EveryNativeBodyGateKeepsActualCursorAndRetainedOwnership` and
+  `EveryNativeClassRestrictedArtifactUsesActualEquipOrRefusalWithoutLosingItsOwner`
+  ([definition](../test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp)).
+- `MM8ItemUse.EveryNativeFormConsumesAnOgreEarWithItsOwnReactionWithoutChangingProgression`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemUse.cpp)).
+- `MM8ActorAI.DragonHunterGoesForTheDragon` and `SexPreferencesUseCurrentFaceRatherThanVoiceOrCachedSex`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp)).
+- Actual Lich initial/followup and reentry controls
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativePromotions.cpp)), the accepted racial and common native
+  requirements above, and legal native Minotaur artifact effects
+  ([definition](../test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp)).
+
+Limit: This closes the finite independent native-family consumer census. Items, learned skills, membership,
+class/stat and encounter prerequisites are explicit fixtures. Complete gear combinations, all natural promotion
+journeys, cross-state caches and installed play retain their separate requirements. Focused default/native,
+required shared controls and scoped style/static checks pass. The hidden Minotaur frame and private source-bound
+receipts remain on the SSD.
+
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03

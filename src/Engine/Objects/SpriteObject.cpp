@@ -705,7 +705,9 @@ bool SpriteObject::applyShrinkRayAoe() {
             float distanceSq = (actor.pos - this->vPosition + Vec3f(0, 0, actor.height / 2)).lengthSqr();
             float checkDistanceSq = (effectDistance + actor.radius) * (effectDistance + actor.radius);
 
-            if (distanceSq <= checkDistanceSq) {
+            // MM8-Rel.exe46BCBA..46BCC5 excludes the exact outer boundary.
+            const bool inRange = engine->gameTitle() == GameTitle::MM8 ? distanceSq < checkDistanceSq : distanceSq <= checkDistanceSq;
+            if (inRange) {
                 if (actor.DoesDmgTypeDoDamage(DAMAGE_DARK)) {
                     actor.buffs[ACTOR_BUFF_SHRINK].Apply(pParty->GetPlayingTime() + duration, this->spell_skill, shrinkPower, 0, -1);
                     actor.attributes |= ACTOR_AGGRESSOR;

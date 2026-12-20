@@ -4,6 +4,9 @@
 #include <span>
 #include <utility>
 #include <vector>
+#include <functional>
+#include <tuple>
+#include <cstdint>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ProfileTestHelpers.h"
@@ -20,6 +23,10 @@
 #include "Engine/Timer.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Random/Random.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
@@ -30,6 +37,8 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/MM8SharedSpells2.h"
+#include "Engine/Spells/MM8SpellData.h"
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
@@ -38,6 +47,8 @@
 #include "GUI/MM8HudLayout.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
+#include "Library/Random/RandomEngine.h"
 
 static constexpr SoundId MM8_SOUND_SPELL_FAIL = static_cast<SoundId>(142);
 static constexpr MonsterId MM8_MONSTER_VAMPIRE_MINION = static_cast<MonsterId>(52); // Undead to MM8.
@@ -757,4 +768,622 @@ GAME_TEST(MM8PetProfile, DISABLED_LoadProfile) {
     EXPECT_FALSE(ufs->exists("saves/save000.mm8.bak"));
     testing::Test::RecordProperty("initialized_games", 0);
     testing::Test::RecordProperty("native_pet_types_restored_after_owner_dismissal", 2);
+}
+
+namespace protected_control_test {
+enum class Source { Learned, Scroll, Wand };
+constexpr std::array<int, 12> nativeUndead = {49, 50, 51, 52, 53, 54, 163, 164, 165, 172, 173, 174};
+constexpr std::array<AIState, 5> noncolliding = {Dying, Dead, Removed, Summoned, Disabled};
+int attempts = 0;
+bool forceQuick = false;
+std::vector<std::pair<int, AIState>> stagedStates;
+std::function<void()> stagedEffects;
+std::vector<int> visible;
+
+bool undead(int ordinal) {
+    return std::ranges::find(nativeUndead, ordinal) != nativeUndead.end();
+}
+
+class Rolls : public RandomEngine {
+ public:
+    int random(int hi) override { return high ? hi - 1 : 0; }
+    float randomFloat() override { return 0.5f; }
+    int peek(int hi) const override { return high ? hi - 1 : 0; }
+    void seed(int) override {}
+    bool high = true;
+};
+
+using Bank = std::vector<std::tuple<Time, Mastery, uint16_t, uint16_t, int, bool>>;
+Bank bank(const Actor &actor) {
+    Bank result;
+    const auto append = [&](const auto &buffs) {
+        for (const auto &buff : buffs)
+            result.emplace_back(buff.expireTime, buff.skillMastery, buff.power, buff.overlayId, buff.caster, buff.isGM);
+    };
+    append(actor.buffs);
+    append(actor.mm8Buffs);
+    return result;
+}
+
+void scene(EngineController &game) {
+    game.goToGame();
+    pParty->takeHoldingItem();
+    pActors.clear(); // Independent declared control scenes, not acquired corpse removal or refill credit.
+    pSpriteObjects.clear();
+    stagedStates.clear();
+    stagedEffects = {};
+    visible.clear();
+    forceQuick = false;
+    engine->config->debug.NoActors.setValue(true);
+    for (auto &body : pParty->pCharacters) {
+        body.conditions.resetAll();
+        body.health = 1000;
+        body.mana = 1000;
+        body.timeToRecovery = 0_ticks;
+        body.inventory.clear();
+        for (auto &buff : body.pCharacterBuffs)
+            buff.Reset();
+        for (auto &buff : body.mm8CharacterBuffs)
+            buff.Reset();
+    }
+    gameTimer->setPaused(true);
+}
+
+int actor(EngineController &game, int ordinal = 4, int distance = 600, int side = 0) {
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const Vec3f right(-forward.y, forward.x, 0);
+    Actor *a = game.spawnMonster(pParty->pos + distance * forward + side * right, static_cast<MonsterId>(ordinal), SPAWN_DUMMY | SPAWN_FRIENDLY);
+    a->hp = a->monsterInfo.hp = 10000;
+    a->monsterInfo.ac = 0;
+    a->monsterInfo.level = 0;
+    a->monsterInfo.resMind = a->monsterInfo.resDark = a->monsterInfo.resEarth = a->monsterInfo.resSpirit = 0;
+    a->attributes &= ~ACTOR_AGGRESSOR;
+    return a->id;
+}
+
+class Boundary : public EngineCallObserver {
+ public:
+    explicit Boundary(UIMessageType message) : old(engine->callObserver), message(message) { engine->callObserver = this; }
+    ~Boundary() override { engine->callObserver = old; }
+    int hits = 0;
+    Time time;
+
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) && *static_cast<const UIMessageType *>(data) == message) {
+            ++hits;
+            gameTimer->setPaused(true); // Freeze after ordinary source input and before the admitted effect.
+            for (const auto &[id, state] : stagedStates)
+                pActors[id].aiState = state;
+            if (stagedEffects)
+                stagedEffects();
+            visible.clear();
+            for (const Actor *a : render->getActorsInViewport(4096))
+                visible.push_back(a->id);
+            time = pParty->GetPlayingTime();
+        }
+        if (old)
+            old->dispatch(call, type, data);
+    }
+    EngineCallObserver *old;
+    UIMessageType message;
+};
+
+struct Cast {
+    int projectile = -1;
+    SpriteId sprite = SPRITE_NULL;
+    Time time;
+};
+
+void launch(EngineController &game, int caster, int native, Mastery rank, Source source, int target, Cast *result) {
+    const SpellId spell = *mm8::engineSpell(native);
+    auto &body = pParty->pCharacters[caster];
+    body.classType = native == 102 ? CLASS_MM8_PATRIARCH : native == 113 ? CLASS_MM8_NOSFERATU :
+                     native == 122 ? CLASS_MM8_GREAT_WYRM : native == 48 || native == 63 ? CLASS_MM8_PRIEST_OF_LIGHT : CLASS_MM8_LICH;
+    body.mm8ClassForm.reset();
+    body.conditions.resetAll();
+    body.health = 1000;
+    body.mana = 1000;
+    body.timeToRecovery = 0_ticks;
+    body.setSkillValue(skillForSpell(spell), CombinedSkillValue(5, rank));
+    body.setSpellKnown(spell);
+    pParty->setActiveCharacterIndex(caster);
+    const Pid owner = mm8::worldCharacterSource(pParty->pCharacters, caster);
+    const bool quick = forceQuick || (native == 122 && rank < MASTERY_MASTER);
+    UIMessageType message = source == Source::Wand ? UIMSG_Attack : source == Source::Scroll ? UIMSG_SpellScrollUse :
+                            quick ? UIMSG_CastQuickSpell : UIMSG_CastSpellFromBook;
+    if (source == Source::Wand) {
+        Item wand;
+        mm8::setItemIdIntoNull(&wand, static_cast<ItemId>(native == 34 ? 155 : 175), 0x80000005u);
+        wand.numCharges = wand.maxCharges = 5;
+        wand.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        wand.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xC2);
+        ASSERT_TRUE(body.inventory.equip(ITEM_SLOT_MAIN_HAND, wand)); // Declared physical source prerequisite.
+    } else if (source == Source::Scroll) {
+        Item scroll;
+        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(299 + native), 0x80000005u);
+        ASSERT_EQ(mm8::spellForScroll(scroll.itemId), spell);
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xC2);
+        pParty->setHoldingItem(scroll);
+    }
+    auto expectedItems = ore_test::ownedItems(*pParty);
+    if (source == Source::Wand) {
+        auto &wand = expectedItems[pParty->pCharacters.rosterIdAt(caster)];
+        ASSERT_EQ(wand.size(), 1u);
+        wand[0].setRawDword(MM8ItemDword::CHARGES, 4);
+    }
+    const auto gold = pParty->GetGold();
+    Boundary boundary(message);
+    if (source == Source::Wand || quick) {
+        if (target >= 0) {
+            ASSERT_NO_THROW(game.pointMouseAtActor(target));
+        } else {
+            ASSERT_TRUE(forceQuick);
+            game.moveMouse({320, 174}); // Ordinary center-aimed quick input for a close collision prerequisite.
+            game.tick();
+        }
+        gameTimer->setPaused(false); // Real attack/quick keys are deliberately ignored while paused.
+        if (quick) {
+            game.castQuickSpell(caster, spell);
+        } else {
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick(2);
+        }
+    } else if (source == Source::Scroll) {
+        game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(caster) + Pointi(31, 40));
+        game.tick(3);
+    } else {
+        game.castSpell(caster, spell);
+        game.tick();
+    }
+    if (pGUIWindow_CastTargetedSpell) {
+        ASSERT_GE(target, 0);
+        ASSERT_NO_THROW(game.pointMouseAtActor(target));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+    }
+    ++attempts;
+    ASSERT_EQ(boundary.hits, 1);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), expectedItems);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    // Independent original4F6860 fees. Held sources have no caster fee, including resisted impacts.
+    const int fee = native == 34 ? 1 : native == 48 ? 4 : native == 122 ? 5 : native == 96 ? 45 : native == 92 ? 25 : 15;
+    EXPECT_EQ(body.mana, source == Source::Learned ? 1000 - fee : 1000);
+    EXPECT_GT(body.timeToRecovery, 0_ticks);
+    result->time = boundary.time;
+    for (size_t id = 0; id < pSpriteObjects.size(); ++id) {
+        const auto &s = pSpriteObjects[id];
+        if (s.uObjectDescID && s.spell_caster_pid == owner && s.spriteId == ::spriteForSpell(spell)) {
+            result->projectile = id;
+            result->sprite = s.spriteId;
+            EXPECT_EQ(s.uSpellID, native == 92 ? SPELL_FIRE_PROTECTION_FROM_FIRE : spell); // Native Shrink uses payload3.
+            break;
+        }
+    }
+    stagedStates.clear();
+    stagedEffects = {};
+}
+
+void impact(EngineController &game, const Cast &cast) {
+    ASSERT_GE(cast.projectile, 0);
+    gameTimer->setPaused(false);
+    for (int frame = 0; frame < 100; ++frame) {
+        if (!pSpriteObjects[cast.projectile].uObjectDescID || pSpriteObjects[cast.projectile].spriteId != cast.sprite) {
+            gameTimer->setPaused(true);
+            return;
+        }
+        game.tick();
+    }
+    gameTimer->setPaused(true);
+    FAIL() << "Actual control projectile did not complete its collision";
+}
+
+void prior(Actor &a) {
+    const Time end = pParty->GetPlayingTime() + Duration::fromDays(1);
+    a.buffs[ACTOR_BUFF_SHIELD].Apply(end, MASTERY_EXPERT, 7, 0, -1);
+    a.buffs[ACTOR_BUFF_BERSERK].Apply(end, MASTERY_EXPERT, 7, 0, -1);
+    a.buffs[ACTOR_BUFF_ENSLAVED].Apply(end, MASTERY_EXPERT, 7, 0, -1);
+    a.mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Apply(end, MASTERY_EXPERT, 7, 0, -1);
+}
+} // namespace protected_control_test
+
+namespace protected_control_test {
+void areaFear(EngineController &game, int caster, int native, Mastery rank, Source source) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    if (native == 48) {
+        std::vector<int> states;
+        for (int state = 0; state < 20; ++state) {
+            const int id = actor(game, 52, 600, (state - 10) * 20);
+            states.push_back(id);
+            stagedStates.emplace_back(id, static_cast<AIState>(state));
+        }
+        const int living = actor(game, 4, 700, 200);
+        const int foreignUndead = actor(game, 91, 700, -200); // Native living, despite MM7's lich ordinal.
+        const int immune = actor(game, 52, 600, 220);
+        pActors[immune].monsterInfo.resSpirit = 200; // Turn Undead deliberately has no Spirit effect-save gate.
+        const int stone = actor(game, 52, 600, -220);
+        const int paralyzed = actor(game, 52, 650, -200);
+        stagedEffects = [stone, paralyzed] {
+            const Time end = pParty->GetPlayingTime() + Duration::fromDays(1);
+            pActors[stone].buffs[ACTOR_BUFF_STONED].Apply(end, MASTERY_MASTER, 0, 0, -1);
+            pActors[paralyzed].buffs[ACTOR_BUFF_PARALYZED].Apply(end, MASTERY_MASTER, 0, 0, -1);
+        };
+        game.tick(2); // Actual billboards before the declared source-boundary state changes.
+        Cast cast;
+        ASSERT_NO_FATAL_FAILURE(launch(game, caster, native, rank, source, -1, &cast));
+        for (int state = 0; state < 20; ++state) {
+            const bool excluded = std::ranges::find(noncolliding, static_cast<AIState>(state)) != noncolliding.end();
+            EXPECT_EQ(pActors[states[state]].buffs[ACTOR_BUFF_AFRAID].Active(), !excluded) << state;
+            EXPECT_EQ(std::ranges::find(visible, states[state]) != visible.end(), !excluded) << state;
+        }
+        EXPECT_FALSE(pActors[living].buffs[ACTOR_BUFF_AFRAID].Active());
+        EXPECT_FALSE(pActors[foreignUndead].buffs[ACTOR_BUFF_AFRAID].Active());
+        for (int id : {immune, stone, paralyzed})
+            EXPECT_TRUE(pActors[id].buffs[ACTOR_BUFF_AFRAID].Active()) << id;
+        return;
+    }
+    if (native == 122 && rank < MASTERY_MASTER) {
+        const int target = actor(game);
+        const int untouched = actor(game, 4, 600, 300);
+        pActors[target].monsterInfo.resMind = caster == 4 ? 200 : 0;
+        game.tick(2);
+        Cast cast;
+        ASSERT_NO_FATAL_FAILURE(launch(game, caster, native, rank, source, target, &cast));
+        ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+        EXPECT_EQ(pActors[target].buffs[ACTOR_BUFF_AFRAID].Active(), caster == 0);
+        EXPECT_FALSE(pActors[untouched].buffs[ACTOR_BUFF_AFRAID].Active());
+        return;
+    }
+    if (native == 122 && rank == MASTERY_MASTER) {
+        const int within = actor(game, 4, 511);
+        const int edge = actor(game, 4, 512);
+        const int outside = actor(game, 4, 513);
+        const int immune = actor(game, 4, 300);
+        pActors[immune].monsterInfo.resMind = 200;
+        const int stop = actor(game, 52, 400);
+        const int after = actor(game, 4, 300);
+        game.tick(2);
+        Cast cast;
+        ASSERT_NO_FATAL_FAILURE(launch(game, caster, native, rank, source, -1, &cast));
+        for (int id : {within, edge})
+            EXPECT_TRUE(pActors[id].buffs[ACTOR_BUFF_AFRAID].Active());
+        for (int id : {outside, immune, stop, after})
+            EXPECT_FALSE(pActors[id].buffs[ACTOR_BUFF_AFRAID].Active());
+        return;
+    }
+    std::vector<int> ids;
+    for (int distance : {600, 700, 800, 900, 1000})
+        ids.push_back(actor(game, distance == 900 ? 52 : 4, distance));
+    pActors[ids[1]].monsterInfo.resMind = 200;
+    stagedEffects = [immune = ids[1]] { prior(pActors[immune]); };
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, caster, native, rank, source, -1, &cast));
+    ASSERT_EQ(visible.size(), ids.size());
+    bool stopped = false;
+    int beforeStop = 0;
+    int afterStop = 0;
+    for (int id : visible) {
+        if (undead(std::to_underlying(pActors[id].monsterInfo.id)))
+            stopped = true;
+        const bool allowed = !stopped && pActors[id].monsterInfo.resMind < 200;
+        EXPECT_EQ(pActors[id].buffs[ACTOR_BUFF_AFRAID].Active(), allowed) << id;
+        beforeStop += !stopped;
+        afterStop += stopped;
+    }
+    EXPECT_GT(beforeStop, 0);
+    EXPECT_GT(afterStop, 1);
+    EXPECT_TRUE(pActors[ids[1]].buffs[ACTOR_BUFF_BERSERK].Active());
+    EXPECT_TRUE(pActors[ids[1]].buffs[ACTOR_BUFF_ENSLAVED].Active());
+}
+} // namespace protected_control_test
+
+
+namespace protected_control_test {
+void vampire(EngineController &game, int caster, Mastery rank) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    const int target = actor(game);
+    const int within = actor(game, 4, 600, 255);
+    const int edge = actor(game, 4, 600, 256);
+    const int outside = actor(game, 4, 600, 257);
+    const int immune = actor(game, 4, 600, -100);
+    const int resisted = actor(game, 4, 600, -150);
+    const int nativeUndeadActor = actor(game, 52, 600, -200);
+    pActors[immune].monsterInfo.resMind = 200;
+    pActors[resisted].monsterInfo.resMind = 199;
+    std::vector<int> excluded;
+    for (AIState state : noncolliding) {
+        const int id = actor(game, 4, 600, 100 + 5 * excluded.size());
+        excluded.push_back(id);
+        stagedStates.emplace_back(id, state);
+    }
+    const int stone = actor(game, 4, 600, 200);
+    const int paralyzed = actor(game, 4, 600, -240);
+    stagedEffects = [=] {
+        prior(pActors[immune]);
+        prior(pActors[resisted]);
+        const Time end = pParty->GetPlayingTime() + Duration::fromDays(1);
+        pActors[stone].buffs[ACTOR_BUFF_STONED].Apply(end, MASTERY_MASTER, 0, 0, -1);
+        pActors[paralyzed].buffs[ACTOR_BUFF_PARALYZED].Apply(end, MASTERY_MASTER, 0, 0, -1);
+    };
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, caster, 113, rank, Source::Learned, target, &cast));
+    const auto immuneBefore = bank(pActors[immune]);
+    const auto resistedBefore = bank(pActors[resisted]);
+    ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+    for (int id : {target, within, edge, nativeUndeadActor, stone, paralyzed})
+        EXPECT_TRUE(pActors[id].buffs[ACTOR_BUFF_CHARM].Active()) << id;
+    EXPECT_FALSE(pActors[outside].buffs[ACTOR_BUFF_CHARM].Active());
+    for (int id : excluded)
+        EXPECT_FALSE(pActors[id].buffs[ACTOR_BUFF_CHARM].Active()) << id;
+    EXPECT_EQ(bank(pActors[immune]), immuneBefore);
+    EXPECT_EQ(bank(pActors[resisted]), resistedBefore);
+}
+
+void vampireCap(EngineController &game, int count) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    for (int id = 0; id < count; ++id) {
+        ASSERT_EQ(actor(game), id);
+        pActors[id].monsterInfo.resMind = id < 98 ? 200 : 0;
+    }
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, 0, 113, MASTERY_MASTER, Source::Learned, 0, &cast));
+    ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+    for (int id = 0; id < count; ++id)
+        EXPECT_EQ(pActors[id].buffs[ACTOR_BUFF_CHARM].Active(), id == 98) << id;
+}
+
+void projectileProtection(EngineController &game, int caster, int native, Source source, int save, bool stone = false) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    const int target = actor(game);
+    const int bystander = actor(game, 4, 600, 350);
+    auto &resistance = native == 102 ? pActors[target].monsterInfo.resMind : pActors[target].monsterInfo.resDark;
+    resistance = save == 0 ? 0 : save == 1 ? 199 : 200;
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, caster, native, MASTERY_MASTER, source, target, &cast));
+    if (save)
+        prior(pActors[target]);
+    if (stone)
+        pActors[target].buffs[ACTOR_BUFF_STONED].Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 0, 0, -1);
+    const auto before = bank(pActors[target]);
+    const auto otherBefore = bank(pActors[bystander]);
+    ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+    if (save) {
+        EXPECT_EQ(bank(pActors[target]), before);
+    } else {
+        EXPECT_TRUE(pActors[target].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Active());
+        if (native == 102) {
+            EXPECT_TRUE(pActors[target].mm8Buffs[ACTOR_BUFF_MM8_WANDER].Active());
+        } else {
+            EXPECT_TRUE(pActors[target].buffs[ACTOR_BUFF_SLOWED].Active());
+            EXPECT_EQ(pActors[target].buffs[ACTOR_BUFF_SLOWED].power, 4);
+            EXPECT_TRUE(pActors[target].buffs[ACTOR_BUFF_HALVED_ARMOR].Active());
+            EXPECT_TRUE(pActors[target].mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Active());
+        }
+        if (stone)
+            EXPECT_TRUE(pActors[target].buffs[ACTOR_BUFF_STONED].Active());
+    }
+    EXPECT_EQ(bank(pActors[bystander]), otherBefore);
+    EXPECT_EQ(pActors[target].hp, 10000);
+}
+
+void excludedCollision(EngineController &game, AIState state) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    const int target = actor(game);
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, 0, 102, MASTERY_MASTER, Source::Learned, target, &cast));
+    ASSERT_GE(cast.projectile, 0);
+    pActors[target].aiState = state; // Declared state change while the actual admitted bolt is still in flight.
+    pActors[target].UpdateAnimation();
+    const auto before = bank(pActors[target]);
+    gameTimer->setPaused(false);
+    for (int frame = 0; frame < 40 && pSpriteObjects[cast.projectile].vPosition.x <= pActors[target].pos.x + 100; ++frame)
+        game.tick();
+    gameTimer->setPaused(true);
+    EXPECT_GT(pSpriteObjects[cast.projectile].vPosition.x, pActors[target].pos.x + 100);
+    EXPECT_EQ(bank(pActors[target]), before);
+    EXPECT_EQ(pActors[target].hp, 10000); // No kill, corpse claim or natural condition-acquisition credit.
+}
+} // namespace protected_control_test
+
+namespace protected_control_test {
+void shrinkProtection(EngineController &game, int caster, Mastery rank, Source source, int save, bool stone = false) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    const int target = actor(game);
+    pActors[target].monsterInfo.resDark = save == 0 ? 0 : save == 1 ? 199 : 200;
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, caster, 92, rank, source, target, &cast));
+    if (save)
+        prior(pActors[target]);
+    if (stone)
+        pActors[target].buffs[ACTOR_BUFF_STONED].Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 0, 0, -1);
+    const auto before = bank(pActors[target]);
+    ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+    const bool gm = source == Source::Learned && rank == MASTERY_GRANDMASTER;
+    const bool allowed = save == 0 && (!stone || !gm);
+    EXPECT_EQ(pActors[target].buffs[ACTOR_BUFF_SHRINK].Active(), allowed);
+    if (allowed)
+        EXPECT_EQ(pActors[target].buffs[ACTOR_BUFF_SHRINK].power, source == Source::Wand ? 2 : 4); // Native wand Novice8, scroll Master5.
+    else
+        EXPECT_EQ(bank(pActors[target]), before);
+    EXPECT_EQ(pActors[target].hp, 10000);
+}
+
+void stun(EngineController &game, int caster, Source source, int outcome, bool stone = false) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    const int target = actor(game);
+    pActors[target].monsterInfo.resEarth = outcome == 2 ? 200 : 0;
+    pActors[target].monsterInfo.ac = outcome == 1 ? 10000 : 0;
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, caster, 34, MASTERY_MASTER, source, target, &cast));
+    if (stone)
+        pActors[target].buffs[ACTOR_BUFF_STONED].Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 0, 0, -1);
+    ASSERT_TRUE(pActors[target].buffs[ACTOR_BUFF_PARALYZED].Apply(
+        pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1)); // Isolate AI, retain ordinary physical motion.
+    ASSERT_GT(pActors[target].moveSpeed, 0);
+    ASSERT_FALSE(pOutdoor->pTerrain.isSlopeTooHighByPos(pActors[target].pos));
+    const auto before = bank(pActors[target]);
+    const auto recovery = pActors[target].monsterInfo.recoveryTime;
+    const auto position = pActors[target].pos.xy();
+    engine->config->debug.NoActors.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+    const bool allowed = outcome == 0 && !stone;
+    EXPECT_EQ(pActors[target].hp, 10000);
+    EXPECT_EQ(bank(pActors[target]), before);
+    EXPECT_EQ(pActors[target].monsterInfo.recoveryTime > recovery, allowed);
+    EXPECT_EQ(pActors[target].velocity.length() > 20, allowed);
+    float distance = (pActors[target].pos.xy() - position).length();
+    gameTimer->setPaused(false);
+    for (int frame = 0; frame < 8; ++frame) {
+        game.tick(); // Sample elapsed outdoor physics independently of the zero-damage effect-save decision.
+        distance = std::max(distance, (pActors[target].pos.xy() - position).length());
+    }
+    gameTimer->setPaused(true);
+    EXPECT_EQ(distance > 1, allowed);
+    engine->config->debug.NoActors.setValue(true);
+}
+
+void viewportCapacity(EngineController &game, int native) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    for (int id = 0; id < 100; ++id)
+        ASSERT_EQ(actor(game, native == 48 ? 52 : 4), id);
+    game.tick(2);
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, 0, native, MASTERY_GRANDMASTER, Source::Learned, -1, &cast));
+    ASSERT_EQ(visible.size(), 100u);
+    EXPECT_EQ(std::ranges::count_if(pActors, [](const Actor &a) { return a.buffs[ACTOR_BUFF_AFRAID].Active(); }), 100);
+    // Native collector46A123/46A269 admits99. The shared viewport deliberately removed that capacity before this round.
+    // This is the accepted existing port policy observation, never native99 parity or a capacity repair requirement.
+}
+} // namespace protected_control_test
+
+namespace protected_control_test {
+void shrinkSphere(EngineController &game, int caster) {
+    ASSERT_NO_FATAL_FAILURE(scene(game));
+    const int primary = actor(game, 4, 32); // An actual launch inside the near actor's physical cylinder.
+    std::array<int, 3> edgeActors;
+    for (int &id : edgeActors)
+        id = actor(game, 4, 1000, 500);
+    game.tick(2);
+    forceQuick = true;
+    Cast cast;
+    ASSERT_NO_FATAL_FAILURE(launch(game, caster, 92, MASTERY_GRANDMASTER, Source::Learned, -1, &cast));
+    forceQuick = false;
+    ASSERT_GE(cast.projectile, 0);
+    const Vec3f center = pSpriteObjects[cast.projectile].vPosition;
+    ASSERT_LT((pActors[primary].pos.xy() - center.xy()).length(), pActors[primary].radius);
+    for (int edge = -1; edge <= 1; ++edge) {
+        auto &a = pActors[edgeActors[edge + 1]];
+        // Declared static geometry at the actual effect consumer, not authored walkable placement credit.
+        a.pos = center + Vec3f(0, 256 + a.radius + edge, -static_cast<int>(a.height / 2));
+    }
+    ASSERT_NO_FATAL_FAILURE(impact(game, cast));
+    ASSERT_EQ(pSpriteObjects[cast.projectile].vPosition, center) << "Equality proof requires this actual unmoved impact center";
+    for (int edge = -1; edge <= 1; ++edge)
+        EXPECT_EQ(pActors[edgeActors[edge + 1]].buffs[ACTOR_BUFF_SHRINK].Active(), edge < 0) << edge;
+}
+} // namespace protected_control_test
+GAME_TEST(MM8SpellsC2, ActualControlKindsProtectedStatesAndRadiusConsumersUseOneInitializedGame) {
+    namespace cc = protected_control_test;
+    ASSERT_NO_FATAL_FAILURE(pet_contract_test::start(game));
+    cc::attempts = 0;
+    pParty->_viewYaw = 0;
+    pParty->_viewPitch = 0;
+    game.tick(2);
+    cc::Rolls rolls;
+    RandomEngine *oldRandom = grng;
+    MM_AT_SCOPE_EXIT(grng = oldRandom);
+    grng = &rolls;
+    int classifications = 0;
+    for (int ordinal = 1; ordinal <= 198; ++ordinal) {
+        EXPECT_EQ(mm8::isUndeadMonster(static_cast<MonsterId>(ordinal)), cc::undead(ordinal)) << ordinal;
+        ++classifications;
+    }
+    for (int native : {48, 63})
+        for (int caster : {0, 4})
+            for (cc::Source source : {cc::Source::Learned, cc::Source::Scroll}) {
+                SCOPED_TRACE(fmt::format("area native{} caster{} source{}", native, caster, static_cast<int>(source)));
+                ASSERT_NO_FATAL_FAILURE(cc::areaFear(game, caster, native, MASTERY_MASTER, source));
+            }
+    for (Mastery rank : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+        for (int caster : {0, 4}) {
+            SCOPED_TRACE(fmt::format("DragonFear rank{} caster{}", std::to_underlying(rank), caster));
+            ASSERT_NO_FATAL_FAILURE(cc::areaFear(game, caster, 122, rank, cc::Source::Learned));
+        }
+    for (Mastery rank : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+        for (int caster : {0, 4}) {
+            SCOPED_TRACE(fmt::format("VampireCharm rank{} caster{}", std::to_underlying(rank), caster));
+            ASSERT_NO_FATAL_FAILURE(cc::vampire(game, caster, rank));
+        }
+    for (int count : {99, 100}) {
+        SCOPED_TRACE(fmt::format("VampireCharm candidates{}", count));
+        ASSERT_NO_FATAL_FAILURE(cc::vampireCap(game, count));
+    }
+    for (int native : {102, 96})
+        for (cc::Source source : {cc::Source::Learned, cc::Source::Scroll}) {
+            if (native == 102 && source == cc::Source::Scroll)
+                continue; // Native racial Blind has no scroll, book or wand source.
+            for (int caster : {0, 4}) {
+                for (int save : {0, 1, 2}) {
+                    SCOPED_TRACE(fmt::format("projectile native{} source{} caster{} save{}", native, static_cast<int>(source), caster, save));
+                    ASSERT_NO_FATAL_FAILURE(cc::projectileProtection(game, caster, native, source, save));
+                }
+                SCOPED_TRACE(fmt::format("stone allowed native{} source{} caster{}", native, static_cast<int>(source), caster));
+                ASSERT_NO_FATAL_FAILURE(cc::projectileProtection(game, caster, native, source, 0, true));
+            }
+        }
+    for (AIState state : cc::noncolliding) {
+        SCOPED_TRACE(fmt::format("noncolliding state{}", std::to_underlying(state)));
+        ASSERT_NO_FATAL_FAILURE(cc::excludedCollision(game, state));
+    }
+    for (cc::Source source : {cc::Source::Learned, cc::Source::Scroll, cc::Source::Wand})
+        for (Mastery rank : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+            if (rank == MASTERY_GRANDMASTER && source != cc::Source::Learned)
+                continue; // Native physical sources override to Master5, never the GM sphere.
+            for (int caster : {0, 4})
+                for (int save : {0, 1, 2}) {
+                    SCOPED_TRACE(fmt::format("Shrink source{} rank{} caster{} save{}", static_cast<int>(source), std::to_underlying(rank), caster, save));
+                    ASSERT_NO_FATAL_FAILURE(cc::shrinkProtection(game, caster, rank, source, save));
+                }
+        }
+    for (Mastery rank : {MASTERY_MASTER, MASTERY_GRANDMASTER})
+        for (int caster : {0, 4}) {
+            SCOPED_TRACE(fmt::format("Shrink stone rank{} caster{}", std::to_underlying(rank), caster));
+            ASSERT_NO_FATAL_FAILURE(cc::shrinkProtection(game, caster, rank, cc::Source::Learned, 0, true));
+        }
+    for (int caster : {0, 4}) {
+        SCOPED_TRACE(fmt::format("Shrink exact sphere caster{}", caster));
+        ASSERT_NO_FATAL_FAILURE(cc::shrinkSphere(game, caster));
+    }
+    for (cc::Source source : {cc::Source::Learned, cc::Source::Scroll, cc::Source::Wand})
+        for (int caster : {0, 4})
+            for (int outcome : {0, 1, 2}) {
+                SCOPED_TRACE(fmt::format("Stun source{} caster{} outcome{}", static_cast<int>(source), caster, outcome));
+                rolls.high = outcome != 1;
+                ASSERT_NO_FATAL_FAILURE(cc::stun(game, caster, source, outcome));
+            }
+    rolls.high = true;
+    for (int caster : {0, 4}) {
+        SCOPED_TRACE(fmt::format("Stun protected stone caster{}", caster));
+        ASSERT_NO_FATAL_FAILURE(cc::stun(game, caster, cc::Source::Learned, 0, true));
+    }
+    for (int native : {48, 63, 122}) {
+        SCOPED_TRACE(fmt::format("existing uncapped viewport policy native{}", native));
+        ASSERT_NO_FATAL_FAILURE(cc::viewportCapacity(game, native));
+    }
+    EXPECT_EQ(classifications, 198);
+    EXPECT_EQ(cc::attempts, 108);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_ordinal_method_observations", classifications);
+    testing::Test::RecordProperty("actual_control_cast_attempts", cc::attempts);
+    testing::Test::RecordProperty("original_viewport_capacity", 99);
+    testing::Test::RecordProperty("existing_port_viewport_policy_observed", 100);
 }

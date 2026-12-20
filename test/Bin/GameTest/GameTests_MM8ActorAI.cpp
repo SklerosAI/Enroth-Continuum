@@ -1752,3 +1752,96 @@ GAME_TEST(MM8NativeActorPrograms, EightRemainingOriginalSpecialSourcesReachTheir
     testing::Test::RecordProperty("native_disease_disposition", "Selected inherited M29 correction, no unpatched disease parity claim");
     testing::Test::RecordProperty("source_scope", "Original special type, source level and multiplier, declared primary choice and legal victim prerequisites");
 }
+
+
+namespace native_actor_carriers {
+struct Packet {
+    Vec3f initialPosition, velocity;
+    int facing;
+    friend bool operator==(const Packet &, const Packet &) = default;
+};
+} // namespace native_actor_carriers
+
+GAME_TEST(MM8NativeActorPrograms, OriginalSparksAndRangedSpecialAdmissionUseThreeActualSourcesInOneGame) {
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game, CLASS_MM8_CLERIC));
+    native_actor_specials::OnsetRandom random;
+    ScopedRollback<RandomEngine *> guard(&grng, &random);
+    auto specials = tapes.specialAttacks(); // One observer for all three source episodes.
+    int sources = 0;
+    for (int mode = 0; mode < 3; ++mode) {
+        SCOPED_TRACE(fmt::format("Original ranged carrier mode{}", mode));
+        ASSERT_NO_FATAL_FAILURE(native_actor_programs::reset(game));
+        const bool sparks = mode == 0;
+        const bool primary = mode == 1;
+        const int native = sparks ? 82 : 55;
+        const auto original = pMonsterStats->infos[static_cast<MonsterId>(native)];
+        ASSERT_EQ(original.spell1Id, sparks ? SPELL_AIR_SPARKS : SPELL_DARK_TOXIC_CLOUD);
+        ASSERT_EQ(original.spell1SkillMastery, CombinedSkillValue(sparks ? 9 : 4, sparks ? MASTERY_MASTER : MASTERY_EXPERT));
+        ASSERT_GT(original.spell1UseChance, 0);
+        ASSERT_EQ(original.specialAttackType, sparks ? SPECIAL_ATTACK_NONE : SPECIAL_ATTACK_FEAR);
+        if (!sparks) {
+            ASSERT_EQ(original.attack1MissileType, MONSTER_PROJECTILE_DARK_BOLT);
+            ASSERT_EQ(original.specialAttackLevel, 1);
+        }
+        const int actor = game.spawnMonster(ahead(sparks ? 400 : 1400), original.id, SPAWN_STATIONARY)->id;
+        auto &source = pActors[actor];
+        source.monsterInfo.spell1UseChance = primary ? 0 : 100;
+        source.monsterInfo.spell2UseChance = source.monsterInfo.attack2Chance = 0; // Declared choice only, original spell/special fields stay intact.
+        native_actor_programs::ready(actor);
+        const Vec3f muzzle = source.pos + Vec3f(0, 0, source.height * (primary ? .75f : .5f));
+        const auto ability = primary ? ABILITY_ATTACK1 : ABILITY_SPELL1;
+        const auto spell = primary ? SPELL_NONE : original.spell1Id;
+        const auto projectile = primary ? spriteForMonsterProjectile(original.attack1MissileType) : SpellSpriteMapping[spell];
+        const size_t priorSpecials = specials.flatten().size();
+        auto state = actorTapes.aiState(actor);
+        auto health = charTapes.hp(0);
+        auto flights = tapes.custom([actor, ability, spell, projectile, original] {
+            std::vector<native_actor_carriers::Packet> result;
+            for (const auto &sprite : pSpriteObjects) {
+                if (!sprite.uObjectDescID || sprite.spell_caster_pid != Pid::actor(actor) || sprite.spriteId != projectile)
+                    continue;
+                EXPECT_EQ(sprite.uSpellID, spell);
+                EXPECT_EQ(sprite.spellCasterAbility, ability); // Selected shared S4 preserves the requested slot, unlike the unpatched source bug.
+                EXPECT_EQ(sprite.spell_level, spell == SPELL_NONE ? 0 : original.spell1SkillMastery.level());
+                EXPECT_EQ(sprite.spell_skill, MASTERY_NONE);
+                result.push_back({sprite.initialPosition, sprite.vVelocity, sprite.uFacing});
+            }
+            return result;
+        });
+        test.startTaping();
+        game.tick();
+        const int count = sparks ? 7 : 1; // Native4052DD Master bit selects7 for the original82Master9 program.
+        for (int frame = 0; frame < 1500 && flights.back().size() != count; ++frame)
+            game.tick();
+        ASSERT_EQ(flights.back().size(), count);
+        EXPECT_CONTAINS(state, primary ? AttackingRanged1 : AttackingRanged3);
+        const auto launch = flights.back();
+        const int direction = TrigLUT.atan2(pParty->pos.x - source.pos.x, pParty->pos.y - source.pos.y);
+        ASSERT_NO_FATAL_FAILURE(native_actor_programs::hold(actor)); // Stop only subsequent casts, retain actual launched packets and their owner.
+        const std::array<int, 7> offsets = {-170, -114, -58, -2, 54, 110, 166};
+        for (int ray = 0; ray < count; ++ray) {
+            EXPECT_NEAR((launch[ray].initialPosition - muzzle).length(), 0, 1);
+            EXPECT_GT(launch[ray].velocity.length(), 0);
+            EXPECT_EQ(launch[ray].facing, direction + (sparks ? offsets[ray] : 0));
+        }
+        for (int frame = 0; frame < 2000 && health.delta() == 0; ++frame)
+            game.tick();
+        ASSERT_LT(health.delta(), 0); // Actual ordinary flight and receiving, not an injected impact or scalar helper.
+        EXPECT_EQ(pParty->pCharacters[0].conditions.has(CONDITION_FEAR), primary);
+        EXPECT_EQ(specials.flatten().size(), priorSpecials + (primary ? 1 : 0));
+        if (primary)
+            EXPECT_EQ(specials.flatten().back(), SPECIAL_ATTACK_FEAR);
+        EXPECT_EQ(source.monsterInfo.specialAttackType, original.specialAttackType);
+        EXPECT_EQ(source.monsterInfo.specialAttackLevel, original.specialAttackLevel);
+        EXPECT_EQ(source.monsterInfo.level, original.level);
+        EXPECT_EQ(source.monsterInfo.spell1SkillMastery, original.spell1SkillMastery);
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++sources;
+    }
+    EXPECT_EQ(sources, 3);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_original_positive_carrier_and_special_admission_sources", sources);
+    testing::Test::RecordProperty("actual_original_sparks_master9_fan_count", 7);
+    testing::Test::RecordProperty("special_admission_disposition", "Original ranged primary applies Fear, original Toxic Cloud spell does not");
+}

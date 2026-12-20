@@ -1992,6 +1992,9 @@ GAME_TEST(MM8ZeroWeightConsumers, RetainedForcePowerAndUnusedMonkTitanSourcesHav
         for (int skill : {32, 33, 36})
             ASSERT_EQ(original.u8(0x4FFD24 + cls * 39 + skill), 0); // Original Dodge/Unarmed/Stealing cannot be legally learned.
     int forceRows = 0;
+    float forceSpeed = 0;
+    float forceDistance = 0;
+    float inactiveDistance = 0;
     for (const auto [state, immune] : std::array{std::pair{0, false}, std::pair{0, true}, std::pair{1, false}, std::pair{2, false}}) {
         SCOPED_TRACE(fmt::format("Synthetic Force24 state{} EarthImmune{}", state, immune));
         ASSERT_NO_FATAL_FAILURE(zeroWeightWeapon(game, 24, state));
@@ -2002,8 +2005,32 @@ GAME_TEST(MM8ZeroWeightConsumers, RetainedForcePowerAndUnusedMonkTitanSourcesHav
         const auto owned = ore_test::ownedItems(*pParty);
         const auto skill = hero.getSkillValue(SKILL_SWORD);
         EXPECT_EQ(hero.GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE), state == 0 ? 5 : 0);
+        ASSERT_GT(pActors[id].moveSpeed, 0); // Paralysis freezes AI decisions, not the real outdoor velocity/collision path.
+        ASSERT_FALSE(pOutdoor->pTerrain.isSlopeTooHighByPos(pActors[id].pos));
+        const Vec3f start = pActors[id].pos;
+        const Vec2f forward = (start - pParty->pos).xy() / (start - pParty->pos).xy().length();
+        auto speed = tapes.custom([id] { return pActors[id].velocity.xy().length(); });
+        auto distance = tapes.custom([id, start] { return (pActors[id].pos - start).xy().length(); });
+        auto away = tapes.custom([id, start, forward] {
+            return (pActors[id].pos.x - start.x) * forward.x + (pActors[id].pos.y - start.y) * forward.y;
+        });
+        test.startTaping();
         ASSERT_NO_FATAL_FAILURE(zeroWeightContact(game, id));
+        game.tick(8); // Actual physics publishes the resulting velocity decay and displacement, never an injected push.
+        test.stopTaping();
         EXPECT_LT(pActors[id].hp, 10000);
+        EXPECT_EQ(20 * (10000 - pActors[id].hp) / pActors[id].monsterInfo.hp, 0); // Generic damage-scaled push is independently zero.
+        if (state == 0 && !immune) {
+            EXPECT_GT(speed.max(), 100.0f);
+            EXPECT_GT(away.max(), 1.0f);
+            EXPECT_GT(distance.max(), 1.0f);
+            forceSpeed = speed.max();
+            forceDistance = distance.max();
+        } else {
+            EXPECT_LE(speed.max(), 0.1f);
+            EXPECT_LE(distance.max(), 0.1f);
+            inactiveDistance = std::max(inactiveDistance, distance.max());
+        }
         const Duration extra = state == 0 && !immune ? 20_ticks * debug_combat_recovery_mul * flt_debugrecmod3 : 0_ticks;
         EXPECT_EQ(pActors[id].monsterInfo.recoveryTime, recovery + extra); // Actual native Earth-gated stun adds20, not a helper-only bonus.
         EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
@@ -2092,6 +2119,9 @@ GAME_TEST(MM8ZeroWeightConsumers, RetainedForcePowerAndUnusedMonkTitanSourcesHav
     EXPECT_EQ(titanRows, 3);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_synthetic_Force_stun_recovery_contacts", forceRows);
+    testing::Test::RecordProperty("actual_Force_positive_planar_speed", std::to_string(forceSpeed));
+    testing::Test::RecordProperty("actual_Force_positive_displacement", std::to_string(forceDistance));
+    testing::Test::RecordProperty("actual_Force_inactive_max_displacement", std::to_string(inactiveDistance));
     testing::Test::RecordProperty("actual_synthetic_Power_level_capacity_states", powerRows);
     testing::Test::RecordProperty("legal_unlearned_Monks_refusal_states", monkRows);
     testing::Test::RecordProperty("actual_unused_Titan_source_contacts", titanRows);

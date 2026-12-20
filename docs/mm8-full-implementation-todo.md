@@ -436,9 +436,9 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 - [ ] **COMBAT-07** Verify monster primary/secondary attacks, spells, specials, summons, pets and target selection.
 - [ ] **COMBAT-08** Verify projectile lifetime, collisions, area damage, explosions and queued attacks around travel
   and reload.
-- [ ] **COMBAT-09** Verify every relevant condition, stacking/priority, immunity, duration, cure and temple
+- [x] **COMBAT-09** Verify every relevant condition, stacking/priority, immunity, duration, cure and temple
   interaction.
-- [ ] **COMBAT-10** Verify unconsciousness, death, eradication, revival and party-defeat decisions.
+- [x] **COMBAT-10** Verify unconsciousness, death, eradication, revival and party-defeat decisions.
 - [x] **COMBAT-11** Replace the legacy MM7 death/respawn route with MM8's native contract. Native destination,
   occupied-body revival and independent-owner controls pass, including both ordinary-file continuation routes.
 - [x] **COMBAT-12** Implement and verify MM8 respawn HP/SP, destination, elapsed time, economy, quest and hire/recruit

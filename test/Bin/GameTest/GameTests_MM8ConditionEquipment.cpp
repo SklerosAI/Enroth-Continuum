@@ -2,6 +2,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8PassiveEffectsTestHelpers.h"
+#include "MM8SystemsEquipmentHelpers.h"
 
 namespace {
 void oneSpecial(EngineController &game, const TestMultiTape<MonsterSpecialAttack> &specials, MonsterSpecialAttack expected) {
@@ -148,4 +149,81 @@ GAME_TEST(MM8ProtectionPoison, ActualProtectionChargesKeepCorrectedDefaultAndVer
     hero.SetCondition(CONDITION_POISON_WEAK, 0);
     EXPECT_TRUE(hero.conditions.has(CONDITION_POISON_WEAK));
     EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC].power, charges - 1);
+}
+
+GAME_TEST(MM8ConditionEquipment, AuthoredDeathSpecialsAndAbsentTerminalRowsHaveExplicitProtectionDispositions) {
+    namespace se = mm8_systems_equipment;
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    auto specials = tapes.specialAttacks();
+    int rows = 0;
+    int unconsciousOwners = 0;
+    int eradicationOwners = 0;
+    for (MonsterId id : pMonsterStats->infos.indices()) {
+        const auto &info = pMonsterStats->infos[id];
+        if (info.id == id && !info.name.empty() && info.specialAttackType == SPECIAL_ATTACK_UNCONSCIOUS)
+            ++unconsciousOwners;
+        if (info.id == id && !info.name.empty() && info.specialAttackType == SPECIAL_ATTACK_ERADICATED)
+            ++eradicationOwners;
+    }
+    EXPECT_EQ(unconsciousOwners, 0); // Actual HP contact covers unconsciousness, with a separate public onset control.
+    EXPECT_EQ(eradicationOwners, 0); // Public onset, actual Resurrection and temple input cover this terminal bank.
+    const std::array attacks = {SPECIAL_ATTACK_DEAD};
+    const std::array conditions = {CONDITION_DEAD};
+    for (int source = 0; source < 1; ++source) {
+        for (Mastery protection : {MASTERY_NONE, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+            SCOPED_TRACE(fmt::format("source{} protection{}", source, std::to_underlying(protection)));
+            game.goToInventory(0);
+            for (Actor &actor : pActors)
+                actor.aiState = Removed;
+            for (auto &body : pParty->pCharacters) {
+                body.classType = CLASS_MM8_KNIGHT;
+                body.mm8ClassForm.reset();
+                body.conditions.resetAll();
+                body.inventory.clear();
+                body.health = 1000000;
+                body.mana = 17;
+                body._stats.fill(13);
+                body._stats[ATTRIBUTE_LUCK] = 1;
+                body.sResBodyBase = body.sResBodyBonus = 0;
+                body.pCharacterBuffs.fill(SpellBuff{});
+                for (Skill skill : {SKILL_DARK_ELF_ABILITY, SKILL_VAMPIRE_ABILITY, SKILL_DRAGON_ABILITY, SKILL_REGENERATION})
+                    body.setSkillValue(skill, CombinedSkillValue::none());
+            }
+            auto &buff = pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC];
+            buff.Reset();
+            if (protection != MASTERY_NONE)
+                ASSERT_TRUE(buff.Apply(pParty->GetPlayingTime() + Duration::fromHours(1), protection, 2, 0, -1));
+            const auto before = se::bodies();
+            game.goToGame();
+            const int actor = passive_test::spawnSpecial(game, attacks[source]);
+            test.startTaping();
+            ASSERT_NO_FATAL_FAILURE(oneSpecial(game, specials, attacks[source]));
+            const bool blocked = protection == MASTERY_GRANDMASTER;
+            int afflicted = 0;
+            for (const auto &body : pParty->pCharacters) {
+                if (body.conditions.has(conditions[source])) {
+                    ++afflicted;
+                    EXPECT_EQ(body.health, 0);
+                    EXPECT_EQ(body.mana, 0);
+                    EXPECT_FALSE(body.CanAct());
+                }
+            }
+            EXPECT_EQ(afflicted, blocked ? 0 : 1);
+            EXPECT_EQ(pParty->canActCount(), blocked ? 5 : 4);
+            EXPECT_EQ(buff.power, protection == MASTERY_NONE ? 0 : blocked ? 1 : 2);
+            EXPECT_EQ(uGameState, GAME_STATE_PLAYING);
+            const auto after = se::bodies();
+            for (size_t roster = 0; roster < before.size(); ++roster)
+                if (std::ranges::find(se::order, roster) == se::order.end())
+                    EXPECT_EQ(after[roster], before[roster]) << roster;
+            test.stopTaping();
+            pActors[actor].aiState = Removed;
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 3);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("authored_terminal_special_rows", rows);
+    ::testing::Test::RecordProperty("native_unconscious_special_owners", unconsciousOwners);
+    ::testing::Test::RecordProperty("native_eradication_special_owners", eradicationOwners);
 }

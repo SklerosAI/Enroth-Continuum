@@ -57,6 +57,13 @@ long recovery. Three one-game matrices, scoped static analysis and a current hid
 The full shared checkpoint passes 2,111 unit, 893 MM8, 844 MM7 and seventeen enabled MM8 checks, with forty-five
 explicit optional/reference skips. MM6 retains its unchanged legacy path and historical passing integration.
 COMBAT-04 closes at twelve of the requested 200 requirements. Continue COMBAT-09 conditions and COMBAT-10 revival.
+The condition/lifecycle batch verifies stacked priority, independent onset timestamps, protection ownership/charges,
+legal cure age endpoints, actual lethal contacts and native Death-special protection. Direct wake/defeat/focus
+cases retain their boundary distinction from actual defeat journeys. Twenty-three focused cases pass without
+skips, along with scoped static checks and a hidden condition frame. Runtime and pre-existing test bodies remain
+unchanged from the passing participation integration. COMBAT-09 and COMBAT-10 close at fourteen of the requested
+200 requirements, leaving 386 formal items open. Continue ITEM-01 native item identity, templates and generation.
+
 
 
 The initial class-domain batch adds selected original-catalog reconciliation for all sixteen native forms,
@@ -463,13 +470,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 190 | 445 |
+| Main delivery | 78 | 162 | 192 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 272 | 660 |
+| Total | 154 | 244 | 274 | 660 |
 
-The current census is **272 of 660**, or 41.2%, with **388 open**. Excluding foundations and separately deferred
-work gives **257 of 634 active delivery/GrayFace requirements**, or 40.5%. These are fixed requirement counts,
+The current census is **274 of 660**, or 41.5%, with **386 open**. Excluding foundations and separately deferred
+work gives **259 of 634 active delivery/GrayFace requirements**, or 40.9%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

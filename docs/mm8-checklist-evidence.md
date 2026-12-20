@@ -956,6 +956,50 @@ extended skills, so this fixture clears those explicitly and declares rested sta
 suites, enabled MM8 complements, scoped static analysis and the current hidden participation capture pass.
 No save layout or public ABI changes. Installed and long campaign play retain their own acceptance.
 
+### COMBAT-09 and COMBAT-10
+
+One-game matrices bind every stored condition pair to native stat priority and independent portrait priority.
+Canonical native onsets preserve independent timestamp banks when reapplied. Functional, broken and carried
+standard/native equipment and Master/Grandmaster spell charges have finite public-onset observations. Actual
+original enemy equipment, poison-policy and protection-charge witnesses retain their distinct attack evidence.
+Zombie remains a stored compatibility column with priority, potion and temple controls, without a claimed native onset.
+
+Actual learned cure casts cover all eleven relevant spells at every legal mastery and strict age endpoints.
+Poison and Disease retain each severity bank. Grandmaster cures accept ancient conditions and unrelated banks
+remain intact. Actual potion, temple, paid age, exact-payment refusal and regeneration witnesses compose with
+these consumers. The complete spell learning/casting matrix still initializes once for all usable spells.
+
+Actual incoming contacts cover positive and zero HP and both sides of the Endurance death threshold, with and
+without Preservation in both modes. Original Death specials exercise absent, Master and Grandmaster protection
+while healthy witnesses prevent whole-party defeat. The named original monster catalogue has no Unconscious or
+Eradication special owners. Those banks have explicit public onset, actual HP, Resurrection and temple consumers.
+
+Direct production wake/defeat/focus decisions cover all supported party sizes, healthy and sole wakeable positions,
+all six action blockers, Sleep combined with another blocker and rest-screen deferral. No synthetic death state is
+advanced into respawn. Existing actual native defeat and continuation journeys retain their end-to-end evidence.
+
+Source owners:
+
+- [Conditions](../src/Engine/Conditions.cpp), [character](../src/Engine/Objects/Character.cpp),
+  [world decisions](../src/Engine/Engine.cpp), [cures](../src/Engine/Spells/CastSpellInfo.cpp)
+- [Native condition rules](../src/Engine/MM8/MM8ConditionRules.cpp),
+  [native defeat](../src/Engine/MM8/MM8PartyDeath.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsConditions.*` ([definition](../test/Bin/GameTest/GameTests_MM8SystemsConditions.cpp))
+- `MM8SystemsCombat.ActualContactsChooseUnconsciousOrDeadAtEnduranceEndpointsAndPreservationInBothModes`,
+  `MM8SystemsCombat.WakeDefeatAndFocusDecisionsCoverEveryOccupiedSizeAndRestBoundaryWithoutRunningRespawn`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp))
+- `MM8ConditionEquipment.*`, `MM8ProtectionPoison.*`, `MM8Temple.*`, `MM8Regeneration.*`,
+  `MM8PartyDeath.*`, native stat/portrait controls and the full spell catalogue
+
+Limit: Affliction, age, legal class/rank, resources, gear and position are declared prerequisites. Direct public
+onset and decision calls are identified separately from actual input or contacts. Current focused tests, scoped
+static checks and the hidden condition frame pass. Runtime and pre-existing test bodies are unchanged, so the
+passing full integration remains explicitly retained historical evidence. Other spell, gear, projectile and
+saved-combat requirements retain their own acceptance.
+
 ### COMBAT-12
 
 Native defeat restores occupied maxHP/SP and destination, advances week/clears carried gold, preserves

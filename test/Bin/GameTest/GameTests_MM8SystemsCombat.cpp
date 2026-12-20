@@ -2600,3 +2600,165 @@ GAME_TEST(MM8SystemsCombat, LongRecoveryQueuesRetainOnlyCapableMembersAcrossEver
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("long_recovery_incapacitated_queue_rows", rows);
 }
+
+GAME_TEST(MM8SystemsCombat, ActualContactsChooseUnconsciousOrDeadAtEnduranceEndpointsAndPreservationInBothModes) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    sc::UpperIntegerRollsRandom upper;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &upper;
+    int rows = 0;
+    for (bool turns : {false, true}) {
+        for (bool preservation : {false, true}) {
+            for (int expectedHealth : {1, 0, -12, -13, -14}) {
+                SCOPED_TRACE(fmt::format("turns{} preservation{} finalHP{}", turns, preservation, expectedHealth));
+                ASSERT_NO_FATAL_FAILURE(sc::participationScene(game, 2, 0, false));
+                auto &victim = pParty->pCharacters[1];
+                sc::victim(victim);
+                victim.uBirthYear = pParty->uCurrentYear - 25;
+                victim.health = 64 + expectedHealth;
+                ASSERT_EQ(victim.GetBaseEndurance(), 13);
+                if (preservation)
+                    ASSERT_TRUE(victim.pCharacterBuffs[CHARACTER_BUFF_PRESERVATION].Apply(
+                        pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+                const int actor = sc::attacker(game, DAMAGE_PHYSICAL);
+                if (turns)
+                    ASSERT_NO_FATAL_FAILURE(sc::enterParticipantTurn(game, 0));
+                const auto beforeVitals = sc::rosterVitals();
+                auto expectedVitals = beforeVitals;
+                const bool dead = !preservation && expectedHealth <= -13;
+                expectedVitals[7] = {expectedHealth, dead ? 0 : 17};
+                auto hp = charTapes.hp(1);
+                auto vitals = tapes.custom(sc::rosterVitals);
+                auto owned = tapes.custom(sc::physicalItems);
+                auto xp = tapes.custom(sc::experience);
+                auto windup = actorTapes.aiState(actor);
+                test.startTaping();
+                game.tick();
+                for (int frame = 0; frame < 1500 && hp.back() == hp.front(); ++frame) {
+                    if (turns && (pTurnEngine->turn_stage == TE_MOVEMENT ||
+                        (pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() &&
+                         !pParty->activeCharacter().timeToRecovery)))
+                        game.pressAndReleaseKey(PlatformKey::KEY_B);
+                    game.tick();
+                }
+                EXPECT_EQ(hp, tape(64 + expectedHealth, expectedHealth));
+                EXPECT_CONTAINS(windup, AttackingMelee);
+                EXPECT_EQ(vitals.back(), expectedVitals);
+                EXPECT_EQ(victim.conditions.has(CONDITION_UNCONSCIOUS), expectedHealth <= 0 && !dead);
+                EXPECT_EQ(victim.conditions.has(CONDITION_DEAD), dead);
+                EXPECT_FALSE(victim.conditions.has(CONDITION_ERADICATED));
+                EXPECT_EQ(victim.CanAct(), expectedHealth > 0);
+                EXPECT_TRUE(pParty->pCharacters[0].CanAct());
+                EXPECT_EQ(uGameState, GAME_STATE_PLAYING);
+                EXPECT_EQ(owned, tape(owned.front()));
+                EXPECT_EQ(xp, tape(xp.front()));
+                test.stopTaping();
+                pActors[actor].aiState = Removed;
+                ASSERT_NO_FATAL_FAILURE(sc::leaveTurns(game));
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 20);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_lifecycle_contacts", rows);
+}
+
+GAME_TEST(MM8SystemsCombat, WakeDefeatAndFocusDecisionsCoverEveryOccupiedSizeAndRestBoundaryWithoutRunningRespawn) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int rows = 0;
+    const auto probe = [&](int count, Condition blocked, int healthy, bool resting, bool sleepOverlay, int wake) {
+        SCOPED_TRACE(fmt::format("count{} blocked{} healthy{} rest{} overlay{} wake{}", count,
+            std::to_underlying(blocked), healthy, resting, sleepOverlay, wake));
+        ASSERT_NO_FATAL_FAILURE(sc::participationScene(game, count, 0, false));
+        game.runGameRoutine([&] {
+            // Exercise only the real production decision boundary. No world frame runs under a synthetic screen or death state.
+            const auto screen = current_screen_type;
+            const auto state = uGameState;
+            ScopeGuard restore([&] {
+                current_screen_type = screen;
+                uGameState = state;
+                for (auto &member : pParty->pCharacters) {
+                    member.conditions.resetAll();
+                    member.health = 10000;
+                    member.mana = 17;
+                }
+                pParty->setActiveCharacterIndex(0);
+            });
+            current_screen_type = resting ? SCREEN_REST : SCREEN_GAME;
+            uGameState = GAME_STATE_PLAYING;
+            for (int slot = 0; slot < count; ++slot) {
+                auto &member = pParty->pCharacters[slot];
+                member.timeToRecovery = 0_ticks;
+                if (slot != healthy)
+                    member.SetCondition(blocked, 0);
+                if (sleepOverlay)
+                    member.SetCondition(CONDITION_SLEEP, 0);
+                if (slot == wake) {
+                    member.conditions.resetAll();
+                    member.SetCondition(CONDITION_SLEEP, 0);
+                }
+            }
+            EXPECT_EQ(pParty->canActCount(), healthy >= 0 ? 1 : 0);
+            pParty->setActiveCharacterIndex(0);
+            std::vector<std::vector<Time>> expected;
+            for (const auto &member : pParty->pCharacters) {
+                auto &bank = expected.emplace_back();
+                for (Condition condition : allConditions())
+                    bank.push_back(member.conditions.get(condition));
+            }
+            const auto vitals = sc::rosterVitals();
+            const auto items = sc::physicalItems();
+            const auto xp = sc::experience();
+            const auto identities = sc::retainedIdentities();
+            const Time time = pParty->GetPlayingTime();
+            const int awakened = !resting && healthy < 0 && (wake >= 0 || blocked == CONDITION_SLEEP) ? std::max(0, wake) : -1;
+            if (awakened >= 0)
+                expected[awakened][std::to_underlying(CONDITION_SLEEP)] = Time();
+            maybeWakeSoloSurvivor();
+            updatePartyDeathState();
+            dropFocusFromIncapacitatedCharacter();
+            const bool canAct = healthy >= 0 || awakened >= 0;
+            EXPECT_EQ(pParty->canActCount(), canAct ? 1 : 0);
+            EXPECT_EQ(uGameState, resting || canAct ? GAME_STATE_PLAYING : GAME_STATE_PARTY_DIED);
+            if (resting) {
+                EXPECT_EQ(pParty->activeCharacterIndex(), 0);
+            } else if (canAct) {
+                ASSERT_TRUE(pParty->hasActiveCharacter());
+                EXPECT_EQ(pParty->activeCharacterIndex(), healthy >= 0 ? healthy : awakened);
+            } else {
+                EXPECT_FALSE(pParty->hasActiveCharacter());
+            }
+            for (int slot = 0; slot < count; ++slot)
+                for (Condition condition : allConditions())
+                    EXPECT_EQ(pParty->pCharacters[slot].conditions.get(condition), expected[slot][std::to_underlying(condition)]);
+            EXPECT_EQ(sc::rosterVitals(), vitals);
+            EXPECT_EQ(sc::physicalItems(), items);
+            EXPECT_EQ(sc::experience(), xp);
+            EXPECT_EQ(sc::retainedIdentities(), identities);
+            EXPECT_EQ(pParty->GetPlayingTime(), time);
+        });
+        ++rows;
+    };
+    constexpr std::array blockers = {CONDITION_SLEEP, CONDITION_PARALYZED, CONDITION_UNCONSCIOUS,
+        CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED};
+    for (int count = 1; count <= 5; ++count)
+        for (Condition blocked : blockers)
+            for (int healthy = -1; healthy < count; ++healthy)
+                for (bool resting : {false, true})
+                    ASSERT_NO_FATAL_FAILURE(probe(count, blocked, healthy, resting, false, -1));
+    for (Condition blocked : blockers)
+        if (blocked != CONDITION_SLEEP)
+            ASSERT_NO_FATAL_FAILURE(probe(5, blocked, -1, false, true, -1));
+    for (int count = 1; count <= 5; ++count)
+        for (int wake = 0; wake < count; ++wake)
+            for (bool resting : {false, true})
+                ASSERT_NO_FATAL_FAILURE(probe(count, CONDITION_PARALYZED, -1, resting, true, wake));
+    EXPECT_EQ(rows, 275);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("direct_wake_defeat_focus_rows", rows);
+}

@@ -122,6 +122,14 @@ round refresh covers all six action-blocking conditions and is distinguished fro
 The fixture clears MM8's four extended skills, which the generic skill segment does not enumerate. The hidden
 weapon-impact capture also supports a five-member participation scene with an unconscious ally and fifth-slot bow.
 
+The condition/lifecycle matrices each initialize once. They cover stored condition pairs, native onset timestamps,
+functional protection ownership/charges, every legal cure mastery and strict age endpoints. Actual contacts bind
+Endurance/Preservation decisions and original Death-special protection. Native-catalog absence controls distinguish
+unavailable Unconscious/Eradication specials from their separate public onset and actual revival witnesses.
+Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
+Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
+
+
 
 
 

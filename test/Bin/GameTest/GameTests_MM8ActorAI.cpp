@@ -5,6 +5,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Utility/String/Split.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8OreTestHelpers.h"
@@ -1894,6 +1896,53 @@ std::map<MapId, Vec3f> nativeArrivals() {
     }
     return result;
 }
+struct BuffMoment {
+    Time clock, deadline;
+    int power;
+    Mastery mastery;
+    int overlay, caster;
+    bool gm;
+    friend bool operator==(const BuffMoment &, const BuffMoment &) = default;
+};
+struct ChildMoment {
+    int id;
+    MonsterId monster, info;
+    int hp;
+    unsigned experience;
+    int gold;
+    RandomItemType treasure;
+    AIState state;
+    Duration length;
+    unsigned group;
+    MonsterType faction;
+    bool aggressor, timed;
+    Vec3f initialPosition;
+    int sector;
+    friend bool operator==(const ChildMoment &, const ChildMoment &) = default;
+};
+struct FamilyMoment {
+    MapId map;
+    Pid parent;
+    Time clock;
+    int quota;
+    std::vector<ChildMoment> children;
+    friend bool operator==(const FamilyMoment &, const FamilyMoment &) = default;
+};
+FamilyMoment family(MapId map, Pid parent) {
+    FamilyMoment result{engine->_currentLoadedMapId, parent, pParty->GetPlayingTime(), -1, {}};
+    if (result.map != map || parent.id() >= pActors.size())
+        return result;
+    result.quota = pActors[parent.id()].monsterInfo.specialAbilityDamageDiceBonus;
+    for (const auto &child : pActors) {
+        if (child.aiState == Removed || child.summonerId != parent)
+            continue;
+        result.children.push_back({child.id, child.monsterId, child.monsterInfo.id, child.hp, child.monsterInfo.exp,
+            child.monsterInfo.goldDiceRolls, child.monsterInfo.treasureType, child.aiState, child.currentActionLength,
+            child.group, child.hostilityGroup, !!(child.attributes & ACTOR_AGGRESSOR), child.buffs[ACTOR_BUFF_SUMMONED].Active(),
+            child.initialPosition, child.sectorId});
+    }
+    return result;
+}
 struct BuffRow {
     SpellId spell;
     ActorBuff buff;
@@ -1960,11 +2009,27 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
         ASSERT_EQ(pActors[actor].monsterInfo.attack1DamageDiceSides, 4);
         ASSERT_EQ(pActors[actor].monsterInfo.attack1DamageBonus, 0);
         auto state = stateTape(actor);
+        const auto map = engine->_currentLoadedMapId;
+        auto payload = tapes.custom([actor, key = row.buff, map] {
+            if (engine->_currentLoadedMapId != map || actor >= pActors.size())
+                return d::BuffMoment{};
+            const auto &buff = pActors[actor].buffs[key];
+            return d::BuffMoment{pParty->GetPlayingTime(), buff.expireTime, buff.power, buff.skillMastery, buff.overlayId, buff.caster, buff.isGM};
+        });
         test.startTaping();
         game.tick();
         for (int frame = 0; frame < 1500 && pActors[actor].buffs[row.buff].Inactive(); ++frame)
             game.tick();
         ASSERT_TRUE(pActors[actor].buffs[row.buff].Active());
+        EXPECT_EQ(payload.front().deadline, Time());
+        const auto onset = std::ranges::find_if(payload, [](const d::BuffMoment &value) { return value.deadline != Time(); });
+        ASSERT_NE(onset, payload.end());
+        EXPECT_EQ(onset->deadline, onset->clock + row.length);
+        EXPECT_EQ(onset->power, row.power);
+        EXPECT_EQ(onset->mastery, row.mastery);
+        EXPECT_EQ(onset->overlay, 0);
+        EXPECT_EQ(onset->caster, -1);
+        EXPECT_FALSE(onset->gm);
         EXPECT_CONTAINS(state, AttackingRanged3);
         EXPECT_NE(pActors[actor].aiState, AttackingRanged3);
         const auto &buff = pActors[actor].buffs[row.buff];
@@ -2032,11 +2097,19 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
                 EXPECT_TRUE(pActors[actor].buffs[row.buff].Inactive());
                 const int before = hero.health;
                 random.hitDraws = 0;
+                auto spentHealth = charTapes.hp(0);
+                auto spentWindup = stateTape(actor);
+                auto spentDraws = tapes.custom([&random] { return random.hitDraws; });
                 n::ready(actor);
+                test.startTaping();
+                game.tick();
                 for (int frame = 0; frame < 1500 && random.hitDraws == 0; ++frame)
                     game.tick();
                 ASSERT_GT(random.hitDraws, 0);
-                EXPECT_EQ(hero.health, before); // Same zero roll misses after actual one-use Fate consumption.
+                EXPECT_CONTAINS(spentWindup, AttackingMelee);
+                EXPECT_EQ(spentDraws, tape(0, 1));
+                EXPECT_EQ(spentHealth, tape(before)); // Same zero roll misses after actual one-use Fate consumption.
+                test.stopTaping();
             }
         }
         pActors[actor].aiState = Removed;
@@ -2165,8 +2238,14 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
         n::ready(actor);
         random.angleDraws = 0;
         auto windup = stateTape(actor);
-        const auto startedAt = pParty->GetPlayingTime();
+        const auto map = engine->_currentLoadedMapId;
+        const auto parent = Pid::actor(actor);
+        auto family = tapes.custom([map, parent] { return d::family(map, parent); });
+        ASSERT_FALSE(gameTimer->isPaused());
+        gameTimer->setPaused(true);
         test.startTaping();
+        game.tick(); // Passive zero-quota baseline before the first ready AI decision can publish a child.
+        gameTimer->setPaused(false);
         std::vector<int> children;
         const int goal = quota ? 3 : 1;
         for (int frame = 0; frame < 6000 && children.size() < goal; ++frame) {
@@ -2175,25 +2254,6 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
                 if (child.aiState == Removed || child.summonerId != Pid::actor(actor) || std::ranges::find(children, child.id) != children.end())
                     continue;
                 children.push_back(child.id);
-                EXPECT_EQ(child.monsterId, static_cast<MonsterId>(randomTier ? 4 : 5));
-                EXPECT_EQ(child.monsterInfo.id, child.monsterId);
-                EXPECT_EQ(child.hp, pMonsterStats->infos[child.monsterId].hp);
-                EXPECT_EQ(child.monsterInfo.exp, 0);
-                EXPECT_EQ(child.monsterInfo.goldDiceRolls, 0);
-                EXPECT_EQ(child.monsterInfo.treasureType, RANDOM_ITEM_ANY);
-                EXPECT_EQ(child.aiState, Summoned);
-                EXPECT_EQ(child.currentActionLength, 256_ticks);
-                EXPECT_EQ(child.group, 777u);
-                EXPECT_EQ(child.hostilityGroup, faction);
-                EXPECT_TRUE(!!(child.attributes & ACTOR_AGGRESSOR));
-                EXPECT_TRUE(child.buffs[ACTOR_BUFF_SUMMONED].Inactive()); // NPC minions have materialization, not the player Wisp expiry role.
-                const Vec3f delta = child.initialPosition - position;
-                EXPECT_NEAR(std::hypot(delta.x, delta.y), uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 64 : 128, 2);
-                EXPECT_NEAR(delta.z, 0, 1);
-                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-                    EXPECT_NE(child.sectorId, 0);
-                    EXPECT_EQ(child.sectorId, pActors[actor].sectorId);
-                }
             }
         }
         const Vec3f actual = pActors[actor].pos;
@@ -2203,7 +2263,6 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
         const int destinationSector = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->GetSector(destination) : 0;
         const float floor = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? BLV_GetFloorLevel(Vec3f(destination.x, destination.y, 64), destinationSector) : 0;
         if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-            EXPECT_GT(pParty->GetPlayingTime(), startedAt);
             EXPECT_TRUE(!!(pActors[actor].attributes & ACTOR_FULL_AI_STATE));
             EXPECT_TRUE(pActors[actor].CanAct());
             EXPECT_CONTAINS(windup, AttackingMelee);
@@ -2215,7 +2274,6 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
             ASSERT_LE(std::abs(nativeFloor - actual.z), 1024);
             ASSERT_TRUE(floor == -30000 || std::abs(floor - 64) > 1024); // Explicit source-Z positive versus legacy-radius refusal geometry.
         }
-        test.stopTaping();
         ASSERT_EQ(children.size(), goal) << fmt::format("summoner{} indoor{} state{} sectors{}/{}/{} floor{} at({},{},{}) party({},{},{})",
             actor, uCurrentlyLoadedLevelType == LEVEL_INDOOR, std::to_underlying(pActors[actor].aiState), pActors[actor].sectorId,
             actualSector, destinationSector, floor, actual.x, actual.y, actual.z, pParty->pos.x, pParty->pos.y, pParty->pos.z);
@@ -2224,15 +2282,57 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
             ASSERT_NO_FATAL_FAILURE(n::hold(actor)); // Only the quota row leaves the parent ready to attempt further summons.
         for (int frame = 0; frame < 200; ++frame)
             game.tick(); // Materialization completes through ordinary frames while the ready quota3 source cannot create a fourth.
-        int observedChildren = 0;
-        for (const auto &child : pActors) {
-            if (child.aiState != Removed && child.summonerId == Pid::actor(actor)) {
-                ++observedChildren;
-                EXPECT_NE(child.aiState, Summoned);
+        EXPECT_EQ(family.front().map, map);
+        EXPECT_EQ(family.front().parent, parent);
+        EXPECT_EQ(family.front().quota, 0);
+        EXPECT_TRUE(family.front().children.empty());
+        std::vector<int> quotaPath;
+        std::vector<d::ChildMoment> births;
+        for (const auto &sample : family) {
+            EXPECT_EQ(sample.map, map);
+            EXPECT_EQ(sample.parent, parent);
+            EXPECT_EQ(sample.quota, sample.children.size());
+            EXPECT_LE(sample.quota, goal);
+            if (quotaPath.empty() || quotaPath.back() != sample.quota)
+                quotaPath.push_back(sample.quota);
+            for (const auto &child : sample.children) {
+                const auto known = std::ranges::find(births, child.id, &d::ChildMoment::id);
+                if (known == births.end())
+                    births.push_back(child);
             }
         }
-        EXPECT_EQ(observedChildren, goal);
-        EXPECT_EQ(pActors[actor].monsterInfo.specialAbilityDamageDiceBonus, goal);
+        ASSERT_GE(quotaPath.size(), 2u);
+        EXPECT_EQ(quotaPath.front(), 0);
+        EXPECT_EQ(quotaPath.back(), goal);
+        EXPECT_TRUE(std::ranges::is_sorted(quotaPath)); // Multiple ordinary producer calls may publish in one observed frame.
+        ASSERT_EQ(births.size(), goal);
+        for (const auto &child : births) {
+            EXPECT_EQ(child.monster, static_cast<MonsterId>(randomTier ? 4 : 5));
+            EXPECT_EQ(child.info, child.monster);
+            EXPECT_EQ(child.hp, pMonsterStats->infos[child.monster].hp);
+            EXPECT_EQ(child.experience, 0u);
+            EXPECT_EQ(child.gold, 0);
+            EXPECT_EQ(child.treasure, RANDOM_ITEM_ANY);
+            EXPECT_EQ(child.state, Summoned);
+            EXPECT_EQ(child.length, 256_ticks);
+            EXPECT_EQ(child.group, 777u);
+            EXPECT_EQ(child.faction, faction);
+            EXPECT_TRUE(child.aggressor);
+            EXPECT_FALSE(child.timed); // NPC materialization is separate from the player Wisp timed-owner role.
+            const Vec3f delta = child.initialPosition - position;
+            EXPECT_NEAR(std::hypot(delta.x, delta.y), uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 64 : 128, 2);
+            EXPECT_NEAR(delta.z, 0, 1);
+            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+                EXPECT_NE(child.sector, 0);
+                EXPECT_EQ(child.sector, pActors[actor].sectorId);
+            }
+        }
+        EXPECT_GT(family.back().clock, family.front().clock); // Immediate first publication may precede the resumed timer's first positive delta.
+        EXPECT_EQ(family.back().quota, goal);
+        ASSERT_EQ(family.back().children.size(), goal);
+        for (const auto &child : family.back().children)
+            EXPECT_NE(child.state, Summoned);
+        test.stopTaping();
         for (auto &body : pActors)
             body.aiState = Removed;
         ++summonRows;
@@ -2321,6 +2421,108 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
     test.stopTaping();
     pActors[indoorCaster].aiState = Removed;
     ++meteorRows;
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    engine->config->debug.NoActors.setValue(false);
+    game.goToGame();
+    const auto neutralFace = pParty->pCharacters[0].uCurrentFace;
+    const std::array<size_t, 2> occupied = {0, 7};
+    pack_test::setOrder(occupied, 0); // Declared retained conscious ally, not earned recruitment or a second initialization.
+    for (size_t slot = 0; slot < occupied.size(); ++slot) {
+        auto &body = pParty->pCharacters[slot];
+        body.classType = CLASS_MM8_KNIGHT;
+        body.mm8ClassForm.reset();
+        body.uCurrentFace = neutralFace;
+        body.conditions.resetAll();
+        body.inventory.clear();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        body._stats.fill(13);
+        body._statBonuses.fill(0);
+        body.health = 1000000;
+        body.mana = 17;
+        body.sAgeModifier = 0;
+        GameUI_ReloadPlayerPortraits(slot, body.uCurrentFace);
+    }
+    auto specials = tapes.specialAttacks(); // One observer owns all six supported special source episodes.
+    using Recipient = std::tuple<int, int, int, std::vector<int64_t>>;
+    auto recipient = [](const Character &body) {
+        std::vector<int64_t> bank;
+        for (Condition condition : allConditions())
+            bank.push_back(body.conditions.get(condition).ticks());
+        return Recipient(body.health, body.mana, body.sAgeModifier, std::move(bank));
+    };
+    struct SpecialRow { MonsterSpecialAttack special; std::optional<Condition> condition; };
+    const std::array specialRows = {
+        SpecialRow{SPECIAL_ATTACK_WEAK, CONDITION_WEAK}, SpecialRow{SPECIAL_ATTACK_SLEEP, CONDITION_SLEEP},
+        SpecialRow{SPECIAL_ATTACK_DRUNK, CONDITION_DRUNK}, SpecialRow{SPECIAL_ATTACK_UNCONSCIOUS, CONDITION_UNCONSCIOUS},
+        SpecialRow{SPECIAL_ATTACK_ERADICATED, CONDITION_ERADICATED}, SpecialRow{SPECIAL_ATTACK_AGING, std::nullopt}
+    };
+    int specialSources = 0;
+    for (const auto &row : specialRows) {
+        SCOPED_TRACE(fmt::format("Declared zero-authored special{}", std::to_underlying(row.special)));
+        ASSERT_NO_FATAL_FAILURE(n::reset(game));
+        auto &hero = pParty->pCharacters[0];
+        hero._stats[ATTRIBUTE_LUCK] = 1;
+        hero.sACModifier = 0;
+        hero.mana = 17;
+        hero.sAgeModifier = 0;
+        ASSERT_EQ(hero.GetActualAC(), 0);
+        ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_BODY), 0);
+        ASSERT_TRUE(pParty->pCharacters[1].CanAct());
+        const int actor = game.spawnMonster(ahead(200), MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+        auto &source = pActors[actor].monsterInfo;
+        source.spell1UseChance = source.spell2UseChance = source.attack2Chance = 0;
+        source.specialAttackType = row.special; // Valid supported program override, absent from the original198-class authored source catalogue.
+        source.specialAttackLevel = 1;
+        ASSERT_EQ(source.level, 4);
+        random.hitBound = 18;
+        random.hitValue = 17;
+        random.hitDraws = 0;
+        n::ready(actor);
+        const size_t beforeSpecials = specials.flatten().size();
+        auto victim = charTapes.custom(0, recipient);
+        auto ally = charTapes.custom(1, recipient);
+        auto gear = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+        auto windup = stateTape(actor);
+        auto hitDraws = tapes.custom([&random] { return random.hitDraws; });
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && specials.flatten().size() == beforeSpecials; ++frame)
+            game.tick();
+        ASSERT_EQ(specials.flatten().size(), beforeSpecials + 1);
+        EXPECT_EQ(specials.flatten().back(), row.special);
+        EXPECT_CONTAINS(windup, AttackingMelee);
+        EXPECT_EQ(hitDraws, tape(0, 1));
+        const auto &[hp, mana, age, bank] = victim.back();
+        EXPECT_EQ(std::get<0>(victim.front()), 1000000);
+        EXPECT_EQ(std::get<1>(victim.front()), 17);
+        EXPECT_EQ(std::get<2>(victim.front()), 0);
+        EXPECT_TRUE(std::ranges::all_of(std::get<3>(victim.front()), [](int64_t stamp) { return stamp == 0; }));
+        const bool unconscious = row.special == SPECIAL_ATTACK_UNCONSCIOUS;
+        const bool eradicated = row.special == SPECIAL_ATTACK_ERADICATED;
+        EXPECT_EQ(hp, unconscious || eradicated ? 0 : 999997); // Original4primary3d4 with scripted minimum faces, then the native special onset.
+        EXPECT_EQ(mana, eradicated ? 0 : 17);
+        EXPECT_EQ(age, row.special == SPECIAL_ATTACK_AGING ? 1 : 0);
+        for (size_t condition = 0; condition < bank.size(); ++condition) {
+            if (row.condition && condition == std::to_underlying(*row.condition)) {
+                EXPECT_GT(bank[condition], 0);
+            } else {
+                EXPECT_EQ(bank[condition], 0);
+            }
+        }
+        EXPECT_EQ(ally, tape(ally.front()));
+        EXPECT_EQ(gear, tape(gear.front()));
+        EXPECT_EQ(source.specialAttackType, row.special);
+        EXPECT_EQ(source.specialAttackLevel, 1);
+        EXPECT_EQ(source.level, 4);
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++specialSources;
+    }
+    EXPECT_EQ(specialSources, 6);
+    testing::Test::RecordProperty("actual_zero_authored_special_primary_onsets", specialSources);
+    testing::Test::RecordProperty("actual_supported_program_and_zero_authored_source_contexts", 24 + specialSources);
     EXPECT_EQ(buffRows, 10);
     EXPECT_EQ(buffConsumers, 4);
     EXPECT_EQ(healingRows, 3);

@@ -1438,11 +1438,12 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
         mm8::characterClassForm(*this).rules.highResistance == mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_NEGATE_AT_65000)
         return 0;
 
-    int player_luck = GetActualLuck();
-    signed int res_rand_divider =
-        GetParameterBonus(player_luck) + resist_value + 30;
+    const int resistanceAndLuck = GetParameterBonus(GetActualLuck()) + resist_value;
+    const bool nativeMM8 = engine->gameTitle() == GameTitle::MM8;
+    const int res_rand_divider = nativeMM8 ? std::max(1, resistanceAndLuck + 30) : resistanceAndLuck + 30;
 
-    if (GetParameterBonus(player_luck) + resist_value > 0) {
+    // Native48E9D0 bypasses luck and RNG when resistance is zero.
+    if (nativeMM8 ? resist_value != 0 : resistanceAndLuck > 0) {
         for (int i = 0; i < 4; i++) {
             if (grng->random(res_rand_divider) >= 30)
                 dmg /= 2;  // damage reduction on successful check

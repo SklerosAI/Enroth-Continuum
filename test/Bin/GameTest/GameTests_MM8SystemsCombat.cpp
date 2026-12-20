@@ -16,6 +16,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -202,6 +203,36 @@ int attacker(EngineController& game, DamageType channel) {
     actor->monsterInfo.attack2Chance = 0;
     actor->monsterInfo.spell1UseChance = actor->monsterInfo.spell2UseChance = 0;
     return actor->id;
+}
+
+void nativeIncomingHit(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                       EngineRandomComponent *random, DamageType channel, int expected, uint32_t seed = 5000u) {
+    const int actor = attacker(game, channel);
+    auto hp = tapes.custom([] { return pParty->pCharacters[0].health; });
+    auto mana = tapes.custom([] { return pParty->pCharacters[0].mana; });
+    auto recovering = tapes.custom([] { return pParty->pCharacters[0].timeToRecovery > 0_ticks; });
+    auto windup = tapes.custom([actor] { return pActors[actor].aiState; });
+    auto inactive = tapes.custom([] {
+        std::vector<int> result;
+        for (size_t roster = 1; roster < 50; ++roster)
+            result.push_back(pParty->pCharacters.rosterAt(roster).health);
+        return result;
+    });
+    random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, seed});
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 1500 && !recovering.back(); ++frame)
+        game.tick();
+    ASSERT_EQ(recovering, tape(false, true)); // Hit recovery proves contact even when native immunity negates damage.
+    EXPECT_CONTAINS(windup, AttackingMelee);
+    if (expected)
+        EXPECT_EQ(hp, tape(10000, 10000 - expected));
+    else
+        EXPECT_EQ(hp, tape(10000));
+    EXPECT_EQ(mana, tape(17));
+    EXPECT_EQ(inactive, tape(inactive.front()));
+    test.stopTaping();
+    pActors[actor].aiState = Removed;
 }
 
 void incoming(EngineController& game, TestController& test, CommonTapeRecorder& tapes, EngineRandomComponent* random, DamageType channel,
@@ -547,4 +578,120 @@ GAME_TEST(MM8SystemsCombat, NativeKillRewardsPreserveHighBitExperienceAndSaturat
         EXPECT_EQ(xp, expected);
         test.stopTaping();
     }
+}
+
+GAME_TEST(MM8SystemsCombat, NativeHighLuckDoesNotCreateResistanceForUnresistedActualHits) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    auto *random = application->component<EngineRandomComponent>();
+    const auto oldRandom = random->captureGameplayState();
+    ScopeGuard restore([&] { random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); });
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    const std::array channels = {DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_SPIRIT,
+        DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK, DAMAGE_PHYSICAL, DAMAGE_MAGIC};
+    for (DamageType channel : channels) {
+        SCOPED_TRACE(std::to_underlying(channel));
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::victim(hero);
+        hero.classType = CLASS_MM8_DRAGON; // Native family without innate resistance additions or immunity sentinels.
+        hero._stats[ATTRIBUTE_LUCK] = 2000;
+        ASSERT_EQ(hero.GetParameterBonus(hero.GetActualLuck()), 30);
+        ASSERT_NO_FATAL_FAILURE(sc::nativeIncomingHit(game, test, tapes, random, channel, 64, 5030u));
+    }
+}
+
+GAME_TEST(MM8SystemsCombat, EveryNativeFormConsumesItsRacialResistanceAndImmunityOnActualHits) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    auto *random = application->component<EngineRandomComponent>();
+    const auto oldRandom = random->captureGameplayState();
+    ScopeGuard restore([&] { random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); });
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    int contacts = 0;
+    for (int cls = 0; cls < 16; ++cls) {
+        for (size_t channel = 0; channel < sc::resisted.size(); ++channel) {
+            for (bool high : {false, true}) {
+                SCOPED_TRACE(fmt::format("native={} channel={} high={}", cls, channel, high));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::victim(hero);
+                hero.classType = *mm8::engineClass(cls);
+                if (high)
+                    hero.*sc::resisted[channel].resistance = static_cast<int16_t>(65000);
+                const bool sentinel = (channel == 5 && (cls == 1 || cls == 12 || cls == 13)) || (channel == 6 && cls == 1);
+                const int expected = cls == 1 && (high || sentinel) ? 0 : high || sentinel ? 4 : 64;
+                ASSERT_NO_FATAL_FAILURE(sc::nativeIncomingHit(game, test, tapes, random, sc::resisted[channel].damage, expected));
+                ++contacts;
+            }
+        }
+    }
+    EXPECT_EQ(contacts, 224);
+    ::testing::Test::RecordProperty("native_forms", 16);
+    ::testing::Test::RecordProperty("actual_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, EveryNativeFormUsesBareHandsOrItsDragonBoltWithoutSpendingMana) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    auto *random = application->component<EngineRandomComponent>();
+    const auto oldRandom = random->captureGameplayState();
+    ScopeGuard restore([&] { random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); });
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    for (int cls = 0; cls < 16; ++cls) {
+        SCOPED_TRACE(cls);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        hero.classType = *mm8::engineClass(cls);
+        if (cls >= 14)
+            hero.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue::novice(1));
+        const int actor = sc::target(game, 200);
+        auto target = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto recovering = charTapes.isRecovering(0);
+        auto xp = tapes.custom(sc::experience);
+        random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, 5000u});
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 300 && target.back() == target.front(); ++frame)
+            game.tick();
+        EXPECT_EQ(target.size(), 2);
+        EXPECT_LE(target.delta(), cls >= 14 ? -11 : -1);
+        EXPECT_GE(target.delta(), cls >= 14 ? -20 : -3);
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(recovering, tape(false, true));
+        EXPECT_EQ(xp, tape(xp.front()));
+        test.stopTaping();
+    }
+}
+
+GAME_TEST(MM8SystemsCombat, DISABLED_CaptureNativeDragonPrimaryAttack) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_NO_FATAL_FAILURE(systems_combat::create(game));
+    auto &hero = pParty->pCharacters[0];
+    systems_combat::body(hero);
+    hero.classType = CLASS_MM8_GREAT_WYRM;
+    hero.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue::novice(1));
+    const int actor = systems_combat::target(game, 900);
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(3); // The queued primary bolt launches and moves in front of the camera.
+    ASSERT_TRUE(std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+        return sprite.uObjectDescID && sprite.uSpellID == SPELL_DRAGON_RANGED_ATTACK;
+    }));
+    ASSERT_EQ(hero.mana, 17);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }

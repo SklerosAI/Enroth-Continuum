@@ -52,6 +52,13 @@ verifies all five quest-gated teacher doors. The native lesson has no additional
 Current novice acquisition, actual three Master base-stat gates, scoped style/static analysis, required shared
 admission controls and a hidden teacher frame pass. The formal census reaches 264 checked and 396 open.
 
+The next native species audit reproduces a damage bug: high Luck reduces actual zero-resistance hits from 64 to
+4. Original MM8 skips Luck and resistance RNG when the resistance is zero. The title-owned repair passes the
+actual eleven-channel regression, 224 all-form racial resistance/immunity contacts, sixteen basic attack cases
+and focused shared controls. Scoped style/static analysis and a current hidden Dragon primary frame pass.
+The full shared-runtime checkpoint is next. CLASS-11 and CLASS-12 remain open while their other predicates are
+reconciled. No further fixed requirement closes in this repair.
+
 The installed app and owner profiles remain unchanged.
 
 Current work uses one representative offscreen capture for each work area, replacing timed captures.

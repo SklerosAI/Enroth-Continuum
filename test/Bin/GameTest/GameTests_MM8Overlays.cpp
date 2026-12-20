@@ -3,6 +3,7 @@
 #include <bit>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -20,6 +21,7 @@
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8OverlaySnapshot.h"
 #include "Engine/Tables/OverlayTable.h"
 
 #include "GUI/GUIEnums.h"
@@ -32,7 +34,9 @@
 #include "Io/Mouse.h"
 
 #include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
 #include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static void createCaster(EngineController &game) {
     // Creates the MM8 hero as a Vampire, who has spell points, and enters the first map.
@@ -517,4 +521,105 @@ GAME_TEST(MM8PersonalBuffs, InvalidHeldPotionRefusesBeforeEffectRecoveryOrConsum
         EXPECT_TRUE(std::ranges::equal(pParty->pPickedItem.mm8RawRecord->bytes(), backing.bytes()));
     });
     pParty->pPickedItem.maxCharges = 0; // Restore a supported cursor for ordinary fixture teardown.
+}
+
+GAME_TEST(MM8BuffLifecycle, NativeReplacementOrderingPreservesFlagsAndWholeOverlayOwnersAcrossBothSettersAndModes) {
+    createCaster(game);
+    clearMonsters(game);
+    const bool previous = engine->config->gameplay.FixStrongerShorterBuff.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixStrongerShorterBuff.setValue(previous));
+    game.runGameRoutine([&] {
+        const auto originalOverlays = *pActiveOverlayList;
+        MM_AT_SCOPE_EXIT(*pActiveOverlayList = originalOverlays);
+        ASSERT_FALSE(pOverlayTable->overlays.empty());
+        const MM8OverlayContext context(GameTitle::MM8, pOverlayTable->overlays.size());
+        MM8OverlayRecord backing(Blob::fromString(std::string(MM8OverlayRecord::byteSize, '\0')));
+        for (int slot = 0; slot < MM8OverlayRecord::count; ++slot) {
+            backing.setWord(slot, 0, 0xBE00 + slot);
+            backing.setWord(slot, 2, 0);
+            backing.setWord(slot, 4, 9);
+            backing.setWord(slot, 6, 123);
+            backing.setWord(slot, 8, 456);
+            backing.setWord(slot, 10, 567);
+            backing.setWord(slot, 12, 0);
+            backing.setWord(slot, 14, 0xA5A5);
+            backing.setDamageBits(slot, 0xE1000000u + slot);
+        }
+        backing.setTail(0, 0x87654321);
+        backing.setTail(1, 0);
+        const auto bytes = [](const MM8OverlayRecord &record) {
+            return std::string(reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size());
+        };
+        const auto signature = [](const SpellBuff &buff) {
+            return std::tuple(buff.expireTime.ticks(), buff.power, buff.skillMastery, buff.overlayId, buff.caster, buff.isGM);
+        };
+        constexpr std::array oldHandles = {0, 1, 50, 51, 65535};
+        int rows = 0, acceptedRows = 0, refusedRows = 0, physicalReleases = 0, sameMetadata = 0, unownedMetadata = 0;
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixStrongerShorterBuff.setValue(fixed);
+            for (bool personal : {false, true}) {
+                for (int expiryDelta : {-1, 0, 1}) {
+                    for (int powerDelta : {-1, 0, 1}) {
+                        SCOPED_TRACE(fmt::format("fixed={} personal={} expiryDelta={} powerDelta={}", fixed, personal, expiryDelta, powerDelta));
+                        applyMM8Overlays(backing, context, pActiveOverlayList);
+                        const int oldHandle = oldHandles[rows % oldHandles.size()];
+                        const int newHandle = rows % 3 == 0 ? oldHandle : oldHandle == 50 ? 1 : 50;
+                        const Time oldExpiry = pParty->GetPlayingTime() + Duration::fromHours(2);
+                        SpellBuff buff;
+                        buff.expireTime = oldExpiry;
+                        buff.power = 100;
+                        buff.skillMastery = MASTERY_MASTER;
+                        buff.overlayId = oldHandle;
+                        buff.caster = personal ? 0 : 7;
+                        buff.isGM = true; // Setter retention fixture, independent of flags emitted by native personal producers.
+                        auto expected = buff;
+                        auto expectedOverlays = backing;
+                        const bool accepts = expiryDelta >= 0 || (fixed && powerDelta > 0);
+                        const Mastery mastery = personal ? MASTERY_NONE : MASTERY_GRANDMASTER;
+                        if (accepts) {
+                            expected.expireTime = oldExpiry + Duration::fromTicks(expiryDelta);
+                            expected.power = 100 + powerDelta;
+                            expected.skillMastery = mastery;
+                            expected.overlayId = newHandle;
+                            expected.caster = personal ? 0 : 49;
+                            if (oldHandle && oldHandle != newHandle && oldHandle <= MM8OverlayRecord::count) {
+                                const int slot = oldHandle - 1;
+                                for (int offset = 2; offset <= 14; offset += 2)
+                                    expectedOverlays.setWord(slot, offset, 0);
+                                expectedOverlays.setDamageBits(slot, 65536);
+                                expectedOverlays.setTail(1, 1);
+                                ++physicalReleases;
+                            }
+                            sameMetadata += oldHandle == newHandle;
+                            unownedMetadata += oldHandle > MM8OverlayRecord::count && oldHandle != newHandle;
+                        }
+                        const bool accepted = personal ?
+                            mm8::applyPersonalBuff(&buff, oldExpiry + Duration::fromTicks(expiryDelta), mastery, 100 + powerDelta, newHandle) :
+                            buff.Apply(oldExpiry + Duration::fromTicks(expiryDelta), mastery, 100 + powerDelta, newHandle, 49);
+                        EXPECT_EQ(accepted, accepts);
+                        EXPECT_EQ(signature(buff), signature(expected));
+                        MM8OverlayRecord captured = backing;
+                        captureMM8Overlays(*pActiveOverlayList, backing, context, &captured);
+                        EXPECT_EQ(bytes(captured), bytes(expectedOverlays));
+                        acceptedRows += accepts;
+                        refusedRows += !accepts;
+                        ++rows;
+                    }
+                }
+            }
+        }
+        EXPECT_EQ(rows, 36);
+        EXPECT_EQ(acceptedRows, 26);
+        EXPECT_EQ(refusedRows, 10);
+        EXPECT_GT(physicalReleases, 0);
+        EXPECT_GT(sameMetadata, 0);
+        EXPECT_GT(unownedMetadata, 0);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_setter_reapplication_rows", rows);
+        testing::Test::RecordProperty("native_setter_acceptances", acceptedRows);
+        testing::Test::RecordProperty("native_setter_refusals", refusedRows);
+        testing::Test::RecordProperty("bounded_physical_overlay_releases", physicalReleases);
+        testing::Test::RecordProperty("retained_same_overlay_metadata", sameMetadata);
+        testing::Test::RecordProperty("ignored_unowned_overlay_metadata", unownedMetadata);
+    });
 }

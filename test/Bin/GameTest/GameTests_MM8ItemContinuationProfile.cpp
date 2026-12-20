@@ -1,6 +1,11 @@
+#include <cstring>
+
 #include "Testing/Game/GameTest.h"
 #include "MM8ItemContinuationTestHelpers.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Data/MapData.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
 #include "GUI/UI/UICharacter.h"
 
 namespace it = item_continuation_test;
@@ -56,6 +61,63 @@ static void equipNativeAttributeRing(EngineController &game) {
     game.goToGame();
 }
 
+static MM8ItemRecord expectedWorldArtifact() {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, 500);
+    return result;
+}
+
+static void expectWorldArtifact() {
+    int found = 0;
+    for (const SpriteObject &sprite : pSpriteObjects) {
+        if (!sprite.uObjectDescID || sprite.containing_item.itemId != static_cast<ItemId>(500))
+            continue;
+        EXPECT_EQ(it::raw(sprite.containing_item), expectedWorldArtifact());
+        ++found;
+    }
+    EXPECT_EQ(found, 1);
+    EXPECT_TRUE(pParty->mm8GeneratedArtifacts[0]);
+}
+
+static void expectSavedWorldArtifact(const MM8StagedSession &saved) {
+    ASSERT_FALSE(saved.indoors());
+    const auto *delta = saved.outdoorDelta();
+    ASSERT_NE(delta, nullptr);
+    int found = 0;
+    const auto expected = expectedWorldArtifact();
+    for (const auto &sprite : delta->spriteObjects) {
+        if (!sprite.objectDescId || sprite.containing_item.itemId != 500)
+            continue;
+        EXPECT_EQ(std::memcmp(&sprite.containing_item, expected.bytes().data(), MM8ItemRecord::byteSize), 0);
+        ++found;
+    }
+    EXPECT_EQ(found, 1);
+    EXPECT_TRUE(saved.party().mm8GeneratedArtifacts[0]);
+}
+
+static void spawnWorldArtifact(EngineController &game) {
+    ASSERT_FALSE(mm8::mods::allArtifactsEnabled(GameTitle::MM8));
+    game.runGameRoutine([&] {
+        ASSERT_TRUE(std::ranges::none_of(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.containing_item.itemId == static_cast<ItemId>(500);
+        }));
+        // Declared single-available native pool and authored level-seven source, not a natural encounter claim.
+        pParty->mm8GeneratedArtifacts.fill(true);
+        pParty->mm8GeneratedArtifacts[0] = false;
+        MapData map;
+        map.mapTreasureLevel = MAP_TREASURE_LEVEL_1;
+        SpawnPoint spawn;
+        spawn.type = OBJECT_Sprite;
+        spawn.position = pParty->pos + Vec3f(384, 0, 100);
+        spawn.treasureLevel = ITEM_TREASURE_LEVEL_7;
+        const auto before = application->component<EngineRandomComponent>()->captureGameplayState();
+        SpawnRandomTreasure(&map, &spawn);
+        EXPECT_NE(application->component<EngineRandomComponent>()->captureGameplayState(), before);
+        ASSERT_NO_FATAL_FAILURE(expectWorldArtifact());
+    });
+    testing::Test::RecordProperty("world_treasure_producer_calls", 1);
+}
+
 GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_NO_FATAL_FAILURE(it::create(game));
@@ -72,11 +134,14 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     source->monsterInfo.treasureType = static_cast<RandomItemType>(29);
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
+    ASSERT_NO_FATAL_FAILURE(spawnWorldArtifact(game));
     const auto owned = ore_test::ownedItems(*pParty);
     gameTimer->setPaused(false);
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     const auto saved = fortune_test::saved("save000.mm8");
     EXPECT_EQ(ore_test::ownedItems(saved->party()), owned);
+    ASSERT_NO_FATAL_FAILURE(expectSavedWorldArtifact(*saved));
+    ASSERT_NO_FATAL_FAILURE(expectWorldArtifact());
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
@@ -86,7 +151,9 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
 GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto saved = fortune_test::saved("save000.mm8");
-    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved)); // Pre-event raw item/mana/recovery equality.
+    ASSERT_NO_FATAL_FAILURE(expectSavedWorldArtifact(*saved));
+    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
+    ASSERT_NO_FATAL_FAILURE(expectWorldArtifact()); // Pre-event raw item/mana/recovery equality.
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
@@ -105,6 +172,8 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
     gameTimer->setPaused(false);
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
     const auto next = fortune_test::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(expectSavedWorldArtifact(*next));
+    ASSERT_NO_FATAL_FAILURE(expectWorldArtifact());
     EXPECT_EQ(ore_test::ownedItems(next->party()), continued);
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*next));
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
@@ -114,7 +183,9 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto saved = fortune_test::saved("save000.mm8");
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(expectSavedWorldArtifact(*saved));
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
+    ASSERT_NO_FATAL_FAILURE(expectWorldArtifact());
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
@@ -130,5 +201,6 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_VerifyRetainedProfile) {
     }
     ASSERT_NO_FATAL_FAILURE(it::fireWand(game, it::potionWandTag));
     EXPECT_EQ(it::tagged(0, it::potionWandTag)->numCharges, 4);
+    ASSERT_NO_FATAL_FAILURE(expectWorldArtifact());
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }

@@ -1860,6 +1860,7 @@ GAME_TEST(MM8WorldTreasureProbe, FiniteChoiceAndArtifactEndpointsPublishTheirWho
             ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
             SpawnRandomTreasure(&map, &spawn);
             EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, random.expectedBounds());
             EXPECT_EQ(pParty->mm8GeneratedArtifacts, originalLedger);
             if (choice < 20) {
                 EXPECT_TRUE(pSpriteObjects.empty());
@@ -1887,6 +1888,7 @@ GAME_TEST(MM8WorldTreasureProbe, FiniteChoiceAndArtifactEndpointsPublishTheirWho
             ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
             SpawnRandomTreasure(&map, &spawn);
             EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, random.expectedBounds());
             EXPECT_TRUE(pParty->mm8GeneratedArtifacts[0]);
             if (exhausted) {
                 EXPECT_TRUE(pSpriteObjects.empty());
@@ -1911,6 +1913,7 @@ GAME_TEST(MM8WorldTreasureProbe, FiniteChoiceAndArtifactEndpointsPublishTheirWho
             ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
             SpawnRandomTreasure(&map, &spawn);
             EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, random.expectedBounds());
             ASSERT_EQ(pSpriteObjects.size(), 1u);
             EXPECT_EQ(pSpriteObjects[0].containing_item.itemId, static_cast<ItemId>(500));
             EXPECT_TRUE(pParty->mm8GeneratedArtifacts[0]);
@@ -1919,5 +1922,88 @@ GAME_TEST(MM8WorldTreasureProbe, FiniteChoiceAndArtifactEndpointsPublishTheirWho
         EXPECT_EQ(rows, 10);
         testing::Test::RecordProperty("initialized_games", 1);
         testing::Test::RecordProperty("world_treasure_choice_artifact_rows", rows);
+    });
+}
+
+
+GAME_TEST(MM8WorldTreasureProbe, EveryNativeRangeEndpointReachesItsActualPotionTierOrArtifactOwner) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreSprites(&pSpriteObjects, std::vector<SpriteObject>());
+        ScopedRollback restoreLedger(&pParty->mm8GeneratedArtifacts, pParty->mm8GeneratedArtifacts);
+        // Independently read native table, also checked against both owned executables by MM8ChestRules.
+        constexpr int ranges[7][7][2] = {
+            {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}},
+            {{1, 1}, {1, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}},
+            {{1, 2}, {2, 2}, {2, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}},
+            {{2, 2}, {2, 2}, {3, 3}, {3, 4}, {4, 4}, {4, 4}, {4, 4}},
+            {{2, 2}, {2, 2}, {3, 4}, {4, 4}, {4, 5}, {5, 5}, {5, 5}},
+            {{2, 2}, {2, 2}, {4, 4}, {4, 5}, {5, 5}, {5, 6}, {6, 6}},
+            {{7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}},
+        };
+        MapData map;
+        SpawnPoint spawn;
+        spawn.type = OBJECT_Sprite;
+        spawn.position = pParty->pos + Vec3f(0, 0, 100);
+        int rows = 0;
+        for (int marker = 1; marker <= 7; ++marker) {
+            spawn.treasureLevel = static_cast<ItemTreasureLevel>(marker);
+            for (int mapLevel = 0; mapLevel < 7; ++mapLevel) {
+                map.mapTreasureLevel = static_cast<MapTreasureLevel>(mapLevel);
+                for (int endpoint : {0, 1}) {
+                    const auto &range = ranges[marker - 1][mapLevel];
+                    const int tier = range[endpoint];
+                    SCOPED_TRACE(fmt::format("marker={} map={} endpoint={} tier={}", marker, mapLevel, endpoint, tier));
+                    pSpriteObjects.clear();
+                    pParty->mm8GeneratedArtifacts.fill(true);
+                    pParty->mm8GeneratedArtifacts[0] = false;
+                    auto expectedLedger = pParty->mm8GeneratedArtifacts;
+                    std::vector<std::pair<int, int>> script = {{100, 60}, {range[1] - range[0] + 1, tier - range[0]}};
+                    MM8ItemRecord expected;
+                    if (tier == 7) {
+                        script.emplace_back(1, 0);
+                        expected.setRawDword(MM8ItemDword::NUMBER, 500);
+                        expectedLedger[0] = true;
+                    } else {
+                        const auto level = static_cast<ItemTreasureLevel>(tier);
+                        int total = 0, choice = -1;
+                        ItemId selected = ITEM_NULL;
+                        for (ItemId id : allSpawnableItems()) {
+                            const auto &definition = pItemTable->items[id];
+                            if (definition.type != ITEM_TYPE_POTION)
+                                continue;
+                            const int weight = definition.uChanceByTreasureLvl[level];
+                            if (selected == ITEM_NULL && id != ITEM_POTION_BOTTLE && weight > 0) {
+                                selected = id;
+                                choice = total;
+                            }
+                            total += weight;
+                        }
+                        ASSERT_NE(selected, ITEM_NULL);
+                        ASSERT_GT(total, choice);
+                        // Pool boundaries are already exhausted by MM8ItemCatalog. Here potion power observes the caller's selected tier.
+                        script.insert(script.end(), {{27, 24}, {total, choice}, {4, 0}, {4, 0}});
+                        expected.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(selected));
+                        expected.setRawDword(MM8ItemDword::ENCHANTMENT, 2 * tier);
+                        expected.setRawDword(MM8ItemDword::FLAGS, pItemTable->items[selected].identifyAndRepairDifficulty ? 0 : 1);
+                    }
+                    forced_generation_test::ScriptRandom random(script);
+                    ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                    SpawnRandomTreasure(&map, &spawn);
+                    EXPECT_TRUE(random.consumed());
+                    EXPECT_EQ(random.bounds, random.expectedBounds());
+                    ASSERT_EQ(pSpriteObjects.size(), 1u);
+                    EXPECT_NE(pSpriteObjects[0].uObjectDescID, 0);
+                    EXPECT_EQ(captureMM8WorldItem(pSpriteObjects[0].containing_item, mm8::liveInventoryContext()), expected);
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, expectedLedger);
+                    ++rows;
+                }
+            }
+        }
+        EXPECT_EQ(rows, 98);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_world_range_cells", 49);
+        testing::Test::RecordProperty("native_world_range_endpoint_rows", rows);
     });
 }

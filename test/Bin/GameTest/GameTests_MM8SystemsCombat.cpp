@@ -1607,9 +1607,9 @@ GAME_TEST(MM8SystemsCombat, NativeArmorMasteriesKeepOriginalReductionAndActualAC
         ASSERT_EQ(hero.GetActualAC(), expectedAC);
         const int actor = sc::attacker(game, DAMAGE_PHYSICAL);
         auto &enemy = pActors[actor];
-        enemy.monsterInfo.attack1DamageDiceRolls = row.damage == 30000 ? 120 : 0;
-        enemy.monsterInfo.attack1DamageDiceSides = row.damage == 30000 ? 250 : 0;
-        enemy.monsterInfo.attack1DamageBonus = row.damage == 30000 ? 0 : row.damage;
+        enemy.monsterInfo.attack1DamageDiceRolls = row.damage == 30000 ? 120 : 1;
+        enemy.monsterInfo.attack1DamageDiceSides = row.damage == 30000 ? 250 : 1;
+        enemy.monsterInfo.attack1DamageBonus = row.damage == 30000 ? 0 : row.damage - 1;
         auto hp = charTapes.hp(0);
         auto mana = charTapes.mp(0);
         auto ac = tapes.custom([] { return pParty->pCharacters[0].GetActualAC(); });

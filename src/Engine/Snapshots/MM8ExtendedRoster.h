@@ -36,7 +36,7 @@ struct MM8ExtendedCharacter {
 enum class MM8BuffMetadataRole { NONE, POWER, OVERLAY };
 /** Audited ordinary-cast provenance roles, independent of physical overlay handle ownership. */
 MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff);
-/** Native Boon uses OVERLAY for two ordinary POWER banks. A validated receipt can restore its neutral native placeholder. */
+/** Native Boon and Day of Protection use OVERLAY for two POWER banks. A validated receipt restores their neutral placeholder. */
 MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff, const SpellBuff &value, bool overlayIdentityReceipt = false);
 
 struct MM8ExtendedBuffReceipt {

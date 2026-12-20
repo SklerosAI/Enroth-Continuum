@@ -1722,3 +1722,154 @@ GAME_TEST(MM8ActorBuffMetadata, DeclaredMissingSelfBuffMasteriesCompleteNativeAI
     testing::Test::RecordProperty("actual_ai_rank_endpoint_completions", completed);
     testing::Test::RecordProperty("natural_authored_program_credit", 0);
 }
+
+namespace mm8_metadata_profile {
+namespace day_protection50 {
+constexpr std::array keys = {
+    PARTY_BUFF_RESIST_BODY, PARTY_BUFF_RESIST_MIND, PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_RESIST_WATER,
+    PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_EARTH, PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE
+};
+using Bank = std::array<MM8PartyBuff, keys.size()>;
+Bank bank(const Party &party) {
+    Bank result;
+    for (size_t i = 0; i < keys.size(); ++i)
+        result[i] = partyState(party.pPartyBuffs[keys[i]]);
+    return result;
+}
+void expect(const Party &party, Mastery mastery, bool flag) {
+    ASSERT_EQ(party.pCharacters.rosterSize(), 52u);
+    ASSERT_EQ(party.pCharacters.mm8RosterForInstance(pack_test::alphaId), 50u);
+    const auto &source = party.pCharacters.rosterAt(50);
+    EXPECT_EQ(source.classType, CLASS_MM8_PRIEST_OF_LIGHT);
+    EXPECT_FALSE(source.mm8ClassForm);
+    EXPECT_TRUE(party.pCharacters.mm8FirstHirePaid(50));
+    for (size_t i = 0; i < keys.size(); ++i) {
+        SCOPED_TRACE(fmt::format("DayProtection native bank={} mastery={}", std::to_underlying(keys[i]), std::to_underlying(mastery)));
+        const auto &buff = party.pPartyBuffs[keys[i]];
+        EXPECT_TRUE(buff.Active());
+        EXPECT_EQ(buff.skillMastery, mastery);
+        EXPECT_EQ(buff.power, i < 6 ? (mastery == MASTERY_MASTER ? 12 : 15) : 0); // Existing unused auxiliary power-zero policy.
+        EXPECT_EQ(buff.overlayId, 51);
+        EXPECT_EQ(buff.caster, -1);
+        EXPECT_EQ(buff.isGM, flag); // Native Set preserves the stored flag independently of its mastery argument.
+        EXPECT_EQ(buff.expireTime, party.pPartyBuffs[keys[0]].expireTime);
+    }
+}
+void cast(EngineController &game, Mastery mastery, bool flag) {
+    auto &source = pParty->pCharacters.rosterAt(50);
+    ASSERT_EQ(source.classType, CLASS_MM8_PRIEST_OF_LIGHT);
+    ASSERT_FALSE(source.mm8ClassForm);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 50u);
+    ASSERT_GE(source.maxSkillMastery(SKILL_LIGHT), mastery);
+    source.conditions.resetAll();
+    source.setSkillValue(SKILL_LIGHT, CombinedSkillValue(3, mastery)); // Declared legal learning prerequisite, not class substitution.
+    source.setSpellKnown(SPELL_LIGHT_DAY_OF_PROTECTION);
+    source.mana = source.GetMaxMana(); // Factory-computed legal maximum supplies this measured paid cast.
+    ASSERT_GE(source.mana, pSpellDatas[SPELL_LIGHT_DAY_OF_PROTECTION].mana_per_skill[mastery]);
+    for (PartyBuff key : keys)
+        pParty->pPartyBuffs[key].isGM = flag; // Inactive or existing stored metadata only, the paid source supplies all effect fields.
+    ASSERT_NO_FATAL_FAILURE(paid(game, 4, SPELL_LIGHT_DAY_OF_PROTECTION, mastery));
+    ASSERT_NO_FATAL_FAILURE(expect(*pParty, mastery, flag));
+}
+} // namespace day_protection50
+
+bool dayProtection50Selected() {
+    const char *value = std::getenv("MM8_METADATA_DAYPROTECTION50");
+    if (!value)
+        return false;
+    if (std::string_view(value) != "1" || std::getenv("MM8_METADATA_ADDITIONAL50"))
+        throw Exception("The isolated DayProtection50 metadata mode needs explicit1 and excludes the separate Boon mode");
+    return true;
+}
+void dayProtection50Write(EngineController &game) {
+    namespace d = day_protection50;
+    game.goToMainMenu();
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    ASSERT_NE(engine->_mm8SessionResources->view().customRecruits, nullptr);
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game)); // Exact startup provider creates a genuine builtin Priest of Light.
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(pack_test::alphaId), 50u);
+    ASSERT_EQ(pParty->pCharacters.rosterAt(50).classType, CLASS_MM8_PRIEST_OF_LIGHT);
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(50).mm8ClassForm);
+    ASSERT_NO_FATAL_FAILURE(clearMonsters(game));
+    pack_test::setOrder(pack_test::nativeOrder, 0); // Native occupied prerequisite, no fabricated additional identity.
+    pParty->SetGold(10000);
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, "Alpha"));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 50u);
+    ASSERT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const Blob baseline = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto baselineState = fortune_test::saved("save000.mm8");
+    ASSERT_EQ(baselineState->party().pCharacters.mm8RosterForInstance(pack_test::alphaId), 50u);
+    ASSERT_EQ(baselineState->party().pCharacters.rosterAt(50).classType, CLASS_MM8_PRIEST_OF_LIGHT);
+    testing::Test::RecordProperty("dayprotection50_verified_ordinary_baseline", 1);
+    ASSERT_NO_FATAL_FAILURE(d::cast(game, MASTERY_MASTER, false));
+    const auto acquired = d::bank(*pParty);
+    testing::Test::RecordProperty("dayprotection50_actual_paid_master_source_word", 51);
+    saveClassProfile(game, false); // Measure the ordinary overwrite only after a genuine baseline and paid source.
+    if (testing::Test::HasFatalFailure()) {
+        EXPECT_EQ(ufs->read("saves/save000.mm8").str(), baseline.str());
+        EXPECT_FALSE(ufs->exists("saves/save000.mm8.bak"));
+        testing::Test::RecordProperty("dayprotection50_baseline_preserved_after_refusal", 1);
+        return;
+    }
+    ASSERT_TRUE(ufs->exists("saves/save000.mm8.bak"));
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), baseline.str());
+    const auto saved = fortune_test::saved("save000.mm8");
+    EXPECT_EQ(d::bank(saved->party()), acquired);
+    ASSERT_NO_FATAL_FAILURE(d::expect(saved->party(), MASTERY_MASTER, false));
+    testing::Test::RecordProperty("dayprotection50_actual_master_ordinary_save", 1);
+}
+void dayProtection50Read(EngineController &game, bool quick) {
+    namespace d = day_protection50;
+    game.goToMainMenu();
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const Blob primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const Blob backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    const auto saved = fortune_test::saved(quick ? "quicksave0.mm8" : "save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, quick ? "quicksave0.mm8" : "save000.mm8"));
+    EXPECT_EQ(d::bank(*pParty), d::bank(saved->party()));
+    ASSERT_NO_FATAL_FAILURE(d::expect(*pParty, quick ? MASTERY_GRANDMASTER : MASTERY_MASTER, quick));
+    if (quick) {
+        EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(50));
+    } else {
+        for (auto &actor : pActors)
+            actor.aiState = Removed;
+        ASSERT_NO_FATAL_FAILURE(d::cast(game, MASTERY_GRANDMASTER, true));
+        const auto acquired = d::bank(*pParty);
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+        game.tick();
+        game.pressGuiButton("MM8Inn_Dismiss");
+        game.tick();
+        game.pressGuiButton("MM8Inn_Dismiss");
+        game.tick();
+        ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(50));
+        game.goToGame();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        for (int frame = 0; frame < 16 && !ufs->exists("saves/quicksave0.mm8"); ++frame)
+            game.tick();
+        ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
+        const auto continued = fortune_test::saved("quicksave0.mm8");
+        EXPECT_EQ(d::bank(continued->party()), acquired);
+        ASSERT_NO_FATAL_FAILURE(d::expect(continued->party(), MASTERY_GRANDMASTER, true));
+        testing::Test::RecordProperty("dayprotection50_actual_paid_grandmaster_source_word", 51);
+    }
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+    testing::Test::RecordProperty("dayprotection50_fresh_reader", quick ? 2 : 1);
+}
+} // namespace mm8_metadata_profile

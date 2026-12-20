@@ -176,8 +176,7 @@ UNIT_TEST(MM8OverlaySnapshot, TypedBoonSourceUsesRetainedBindingWithoutExpanding
     const std::vector<std::function<void(SpellBuff *)>> invalidShapes = {
         [](auto *b) { b->expireTime = Time(); }, [](auto *b) { b->expireTime.SetExpired(); },
         [](auto *b) { b->power = 1; }, [](auto *b) { b->skillMastery = MASTERY_NONE; },
-        [](auto *b) { b->skillMastery = MASTERY_NOVICE; }, [](auto *b) { b->skillMastery = MASTERY_MASTER; },
-        [](auto *b) { b->skillMastery = MASTERY_GRANDMASTER; }, [](auto *b) { b->caster = 0; },
+        [](auto *b) { b->skillMastery = MASTERY_NOVICE; }, [](auto *b) { b->caster = 0; },
         [](auto *b) { b->caster = 50; }, [](auto *b) { b->overlayId = 52; }
     };
     for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
@@ -202,4 +201,40 @@ UNIT_TEST(MM8OverlaySnapshot, TypedBoonSourceUsesRetainedBindingWithoutExpanding
     }
     party.pPartyBuffs[PARTY_BUFF_DETECT_LIFE] = valid;
     EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
+}
+
+UNIT_TEST(MM8OverlaySnapshot, DayProtectionAuxiliarySourcesUseRetainedBindingsAtMasterAndGrandmaster) {
+    Party party;
+    party.pCharacters.configureForTitle(GameTitle::MM8);
+    const std::array<Character, 1> bodies{};
+    const std::array<MM8ForkCharacterBinding, 1> bindings{{{"example:light", "example:priest", 1, 50}}};
+    party.pCharacters = party.pCharacters.withMM8AdditionalCharacters(bodies, bindings, std::array<uint8_t, 1>{0});
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+        for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+            for (bool flag : {false, true}) {
+                auto &buff = party.pPartyBuffs[key];
+                buff = SpellBuff();
+                buff.expireTime = Time::fromHours(12);
+                buff.skillMastery = mastery;
+                buff.isGM = flag;
+                EXPECT_EQ(mm8ExtendedBuffMetadataRole(key), MM8BuffMetadataRole::POWER);
+                for (int word : {50, 51}) {
+                    buff.overlayId = word;
+                    EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff), MM8BuffMetadataRole::OVERLAY);
+                    EXPECT_NO_THROW(validateMM8PartyBuffOverlayHandles(party));
+                }
+                buff.overlayId = 52;
+                EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
+                buff.overlayId = 0;
+                EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff), MM8BuffMetadataRole::POWER);
+                EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff, true), MM8BuffMetadataRole::OVERLAY);
+                buff.overlayId = 51;
+                buff.power = 1;
+                EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
+                buff = SpellBuff();
+            }
+        }
+    }
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 51;
+    EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception); // A bare record still denotes a physical handle.
 }

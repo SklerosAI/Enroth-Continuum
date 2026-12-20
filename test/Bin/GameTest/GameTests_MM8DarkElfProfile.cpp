@@ -13,6 +13,9 @@
 
 namespace mm8_metadata_profile {
 bool additional50Selected();
+bool dayProtection50Selected();
+void dayProtection50Write(EngineController &game);
+void dayProtection50Read(EngineController &game, bool quick);
 void additional50(EngineController &game);
 void additional50Read(EngineController &game, bool quick);
 } // namespace mm8_metadata_profile
@@ -143,6 +146,10 @@ void assertPacket(std::string_view file, bool continued) {
 } // namespace
 
 GAME_TEST(MM8DarkElfProfile, DISABLED_WriteProfile) {
+    if (mm8_metadata_profile::dayProtection50Selected()) {
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::dayProtection50Write(game));
+        return;
+    }
     if (mm8_metadata_profile::additional50Selected()) {
         ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::additional50(game));
         return;
@@ -214,6 +221,10 @@ GAME_TEST(MM8DarkElfProfile, DISABLED_WriteProfile) {
 }
 
 GAME_TEST(MM8DarkElfProfile, DISABLED_ContinueProfile) {
+    if (mm8_metadata_profile::dayProtection50Selected()) {
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::dayProtection50Read(game, false));
+        return;
+    }
     if (mm8_metadata_profile::additional50Selected()) {
         ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::additional50Read(game, false));
         return;
@@ -256,6 +267,10 @@ GAME_TEST(MM8DarkElfProfile, DISABLED_ContinueProfile) {
 }
 
 GAME_TEST(MM8DarkElfProfile, DISABLED_VerifyRetainedProfile) {
+    if (mm8_metadata_profile::dayProtection50Selected()) {
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::dayProtection50Read(game, true));
+        return;
+    }
     if (mm8_metadata_profile::additional50Selected()) {
         ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::additional50Read(game, true));
         return;

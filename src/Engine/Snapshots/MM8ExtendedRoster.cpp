@@ -96,14 +96,15 @@ MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff) {
     }
 }
 
-static bool hasBoonOverlayAlternative(PartyBuff buff) {
+static bool hasCompositeOverlayAlternative(PartyBuff buff) {
     return buff == PARTY_BUFF_FEATHER_FALL || buff == PARTY_BUFF_WIZARD_EYE;
 }
 
 MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff, const SpellBuff &value, bool overlayIdentityReceipt) {
     const auto ordinary = mm8ExtendedBuffMetadataRole(buff);
-    if (hasBoonOverlayAlternative(buff) && value.expireTime.isValid() && value.power == 0 &&
-        value.skillMastery == MASTERY_EXPERT && value.caster == -1 &&
+    if (hasCompositeOverlayAlternative(buff) && value.expireTime.isValid() && value.power == 0 &&
+        (value.skillMastery == MASTERY_EXPERT || value.skillMastery == MASTERY_MASTER || value.skillMastery == MASTERY_GRANDMASTER) &&
+        value.caster == -1 &&
         (value.overlayId != 0 || overlayIdentityReceipt))
         return MM8BuffMetadataRole::OVERLAY;
     return ordinary;
@@ -154,7 +155,7 @@ static size_t validateState(const MM8ExtendedRoster &state) {
         const auto role = mm8ExtendedBuffMetadataRole(static_cast<PartyBuff>(slot));
         if ((!receipt.powerInstanceId.empty() && role != MM8BuffMetadataRole::POWER) ||
             (!receipt.overlayInstanceId.empty() && role != MM8BuffMetadataRole::OVERLAY &&
-             !hasBoonOverlayAlternative(static_cast<PartyBuff>(slot))) ||
+             !hasCompositeOverlayAlternative(static_cast<PartyBuff>(slot))) ||
             (!receipt.powerInstanceId.empty() && !receipt.overlayInstanceId.empty()))
             throw Exception("MM8 party buff receipt assigns provenance to a non-identity payload");
         for (const auto *id : {&receipt.casterInstanceId, &receipt.powerInstanceId, &receipt.overlayInstanceId}) {

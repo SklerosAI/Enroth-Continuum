@@ -1054,7 +1054,7 @@ UNIT_TEST(MM8ExtendedSession, BoonAlternateMetadataRetainsIdentityAndRejectsType
         EXPECT_EQ(retained->party().pPartyBuffs[key].overlayId, 52);
     const std::vector<std::function<void(MM8PartyBuff *)>> changes = {
         [](auto *b) { b->expireTimeTicks = 0; }, [](auto *b) { b->power = 1; },
-        [](auto *b) { b->mastery = 0; }, [](auto *b) { b->mastery = 3; },
+        [](auto *b) { b->mastery = 0; }, [](auto *b) { b->mastery = 1; },
         [](auto *b) { b->caster = 1; }, [](auto *b) { b->flags = 2; }, [](auto *b) { b->overlayId = 1; }
     };
     for (int slot : {5, 19}) {
@@ -1080,4 +1080,51 @@ UNIT_TEST(MM8ExtendedSession, BoonAlternateMetadataRetainsIdentityAndRejectsType
     EXPECT_EQ(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId, 52);
     EXPECT_TRUE(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].isGM);
     EXPECT_EQ(loaded.originalPacket().read("future.bin").str(), "unowned-canary");
+}
+
+UNIT_TEST(MM8ExtendedSession, DayProtectionAuxiliaryMasteriesRetainExclusiveSourceReceiptsAndOpaqueEntries) {
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        for (bool flag : {false, true}) {
+            ExtendedSessionFixture fixture;
+            const auto resources = fixture.resources();
+            for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+                auto &buff = fixture.party->pPartyBuffs[key];
+                buff = SpellBuff();
+                buff.expireTime = Time::fromHours(12);
+                buff.skillMastery = mastery;
+                buff.overlayId = 52;
+                buff.isGM = flag;
+            }
+            auto packet = captureMM8FreshSession(fixture.source(), resources);
+            packet.upsert("future.bin", Blob::fromString("day-protection-canary"));
+            const MM8PartyRecord native(packet.read("party.bin"));
+            const auto fields = readMM8PartyBuffs(native);
+            MM8ExtendedRoster extra;
+            decodeMM8ExtendedRoster(packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &extra);
+            for (int slot : {5, 19}) {
+                EXPECT_EQ(fields.buffs[slot].overlayId, 0);
+                EXPECT_EQ(fields.buffs[slot].mastery, std::to_underlying(mastery));
+                EXPECT_EQ(fields.buffs[slot].flags, flag);
+                EXPECT_EQ(extra.partyBuffs[slot].overlayInstanceId, "test:alpha");
+                EXPECT_TRUE(extra.partyBuffs[slot].powerInstanceId.empty());
+            }
+            const MM8StagedSession restored(Blob::fromString(packetBytes(packet)), resources);
+            for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+                const auto &buff = restored.party().pPartyBuffs[key];
+                EXPECT_EQ(buff.overlayId, 52);
+                EXPECT_EQ(buff.power, 0);
+                EXPECT_EQ(buff.skillMastery, mastery);
+                EXPECT_EQ(buff.caster, -1);
+                EXPECT_EQ(buff.isGM, flag);
+            }
+            fixture.party = std::make_unique<Party>(restored.party());
+            beginMM8ImportedSessionBacking(*fixture.party, restored);
+            const auto again = captureMM8RetainedSession(fixture.source(), resources, restored.originalPacket());
+            const MM8StagedSession loaded(Blob::fromString(packetBytes(again)), resources);
+            EXPECT_EQ(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId, 52);
+            EXPECT_EQ(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].skillMastery, mastery);
+            EXPECT_EQ(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].isGM, flag);
+            EXPECT_EQ(loaded.originalPacket().read("future.bin").str(), "day-protection-canary");
+        }
+    }
 }

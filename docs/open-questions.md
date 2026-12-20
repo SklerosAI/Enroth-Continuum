@@ -100,6 +100,13 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 
 ## MM7
 
+- **Live turn-queue transition cleanup.** A native turn trace followed by the baseline/new-game controls in one
+  process can reach stale queued actor IDs in `TurnBased::End` during party creation. The exact order also crashes
+  the identical pre-MM8-repair binary, while the three baseline controls together and the trace separately pass.
+  The current MM8 extension repair does not fix this pre-existing edge. Natural UI reachability remains unproved.
+  Resolve the teardown ordering before relying on this combined trace/new-game gate. The exact guarded reproducer
+  and original/source/binary identities remain private on the SSD.
+
 - **Native AI precision boundary.** The enemy AI audit corrects six confirmed contract discrepancies and covers
   all 264 native variants. Exact real-time morale percentage boundaries still need native FPU precision evidence:
   the original real-time code uses single-precision constants, while turn-based uses double-precision constants.

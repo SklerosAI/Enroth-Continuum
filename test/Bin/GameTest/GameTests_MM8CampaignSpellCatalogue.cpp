@@ -935,3 +935,170 @@ GAME_TEST(MM8SpellMasteryConsumers, OriginalCostsRecoveryAndInsufficientManaUseE
     testing::Test::RecordProperty("actual_zero_cost_mastery_inputs", free);
     testing::Test::RecordProperty("composite_divine_debit_restoration_contexts", divine);
 }
+
+
+namespace healing_consumer_test {
+void ready(EngineController &game, SpellId spell, Mastery mastery, int caster) {
+    spell_catalogue_test::neutral(game, false);
+    for (auto &body : pParty->pCharacters) {
+        body.conditions.resetAll();
+        body.inventory.clear();
+        body.health = body.GetMaxHealth();
+        body.mana = 1000;
+        body.timeToRecovery = 0_ticks;
+    }
+    pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) +
+        Duration::fromHours(9) + Duration::fromMinutes(1);
+    pParty->last_regenerated = pParty->GetPlayingTime();
+    _494035_timed_effects__water_walking_damage__etc(0_ticks);
+    auto &source = pParty->pCharacters[caster];
+    ASSERT_GE(source.maxSkillMastery(skillForSpell(spell)), mastery);
+    source.setSkillValue(skillForSpell(spell), CombinedSkillValue(10, mastery));
+    source.setSpellKnown(spell); // Declared learned source, existing111 catalogue owns actual learning.
+    pParty->setActiveCharacterIndex(caster);
+}
+
+int seed(Character &body, int state, int amount) {
+    body.conditions.resetAll();
+    body.conditions.set(CONDITION_DRUNK, pParty->GetPlayingTime()); // Unrelated native condition canary.
+    if (state == 4 || state == 5 || state == 6 || state == 7)
+        body.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+    if (state == 6)
+        body.conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+    if (state == 7)
+        body.conditions.set(CONDITION_ERADICATED, pParty->GetPlayingTime());
+    if (state == 8)
+        body.conditions.set(CONDITION_PETRIFIED, pParty->GetPlayingTime());
+    if (state == 9)
+        body.conditions.set(CONDITION_ZOMBIE, pParty->GetPlayingTime()); // Explicit supported stored bank17, not an authored onset.
+    const int maximum = body.GetMaxHealth();
+    const std::array hp = {1, maximum - 1, maximum, maximum + 10, -amount, 1 - amount, 0, 0, 1, maximum - 1};
+    body.health = hp[state];
+    return state == 6 || state == 7 ? body.health : std::min(maximum, body.health + amount);
+}
+} // namespace healing_consumer_test
+
+GAME_TEST(MM8HealingConsumers, HealingTouchPowerCureAndSharedLifeUseNativeCapsTerminalBanksAndStoredZombieRoleFromOneGame) {
+    namespace hc = healing_consumer_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true); // Isolated incoming encounter protection, healing and costs remain real.
+    const Character prototype = pParty->pCharacters[0];
+    const std::array<size_t, 5> order = {0, 7, 11, 28, 49};
+    for (size_t id : order) {
+        auto &body = pParty->pCharacters.rosterAt(id);
+        body = prototype;
+        body.classType = CLASS_MM8_PRIEST_OF_LIGHT;
+        body.mm8ClassForm.reset();
+        body.uLevel = 30;
+        body._stats[ATTRIBUTE_ENDURANCE] = 200; // Valid negative-HP unconscious thresholds, not a natural stat acquisition.
+        body._stats[ATTRIBUTE_INTELLIGENCE] = body._stats[ATTRIBUTE_PERSONALITY] = 100;
+    }
+    pParty->pCharacters.setActiveRosterIds(order);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    int individual = 0, party = 0, shared = 0;
+    const SpellId touch = *mm8::engineSpell(68);
+    for (int rank = 1; rank <= 4; ++rank) {
+        const auto mastery = static_cast<Mastery>(rank);
+        const int amount = (rank + 1) * 10 + 5; // Original42B8C7: coefficients2/3/4/5 plus5.
+        for (int target = 0; target < 5; ++target) {
+            const int caster = target ? 0 : 4;
+            for (int state = 0; state < 10; ++state) {
+                SCOPED_TRACE(fmt::format("HealingTouch mastery{} target{} state{}", rank, target, state));
+                ASSERT_NO_FATAL_FAILURE(hc::ready(game, touch, mastery, caster));
+                game.castSpell(caster, touch);
+                game.tick();
+                ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                auto &recipient = pParty->pCharacters[target];
+                const int expectedHP = hc::seed(recipient, state, amount);
+                auto expectedConditions = recipient.conditions;
+                if (state != 6 && state != 7 && expectedHP > 0)
+                    expectedConditions.reset(CONDITION_UNCONSCIOUS);
+                const int mana = pParty->pCharacters[caster].mana;
+                const auto owned = ore_test::ownedItems(*pParty);
+                game.pressGuiButton(fmt::format("CastSpell_Character{}", target + 1));
+                game.tick(3);
+                EXPECT_EQ(recipient.health, expectedHP);
+                for (Condition condition : allConditions())
+                    EXPECT_EQ(recipient.conditions.get(condition), expectedConditions.get(condition));
+                EXPECT_EQ(pParty->pCharacters[caster].mana, mana - pSpellDatas[touch].mana_per_skill[mastery]);
+                EXPECT_EQ(recipient.mana, 1000);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                ++individual;
+            }
+        }
+    }
+    const SpellId cure = *mm8::engineSpell(77);
+    for (int state = 0; state < 10; ++state) {
+        SCOPED_TRACE(fmt::format("PowerCure state{}", state));
+        ASSERT_NO_FATAL_FAILURE(hc::ready(game, cure, MASTERY_GRANDMASTER, 0));
+        std::array<int, 5> expectedHP;
+        for (int slot = 0; slot < 5; ++slot)
+            expectedHP[slot] = hc::seed(pParty->pCharacters[slot], slot ? state : 1, 60); // Original42BE98,5*10+10.
+        const auto owned = ore_test::ownedItems(*pParty);
+        game.castSpell(0, cure);
+        game.tick(3);
+        for (int slot = 0; slot < 5; ++slot)
+            EXPECT_EQ(pParty->pCharacters[slot].health, expectedHP[slot]) << slot;
+        EXPECT_EQ(pParty->pCharacters[0].mana, 1000 - pSpellDatas[cure].mana_per_skill[MASTERY_GRANDMASTER]);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        ++party;
+    }
+    const SpellId life = *mm8::engineSpell(54);
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        for (int scene = 0; scene < 4; ++scene) {
+            SCOPED_TRACE(fmt::format("SharedLife mastery{} scene{}", std::to_underlying(mastery), scene));
+            ASSERT_NO_FATAL_FAILURE(hc::ready(game, life, mastery, 0));
+            for (int slot = 0; slot < 5; ++slot)
+                pParty->pCharacters[slot].health = 1 << slot;
+            if (scene == 1) {
+                hc::seed(pParty->pCharacters[1], 6, 0);
+                hc::seed(pParty->pCharacters[2], 8, 0);
+                hc::seed(pParty->pCharacters[3], 7, 0);
+                hc::seed(pParty->pCharacters[4], 9, 0);
+            } else if (scene == 2) {
+                pParty->pCharacters[4].conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+                pParty->pCharacters[4].health = -15;
+            } else if (scene == 3) {
+                for (int slot = 0; slot < 5; ++slot)
+                    pParty->pCharacters[slot].health = pParty->pCharacters[slot].GetMaxHealth() + slot;
+            }
+            std::array<int, 5> expectedHP;
+            int total = (mastery == MASTERY_GRANDMASTER ? 4 : 3) * 10;
+            int count = 0;
+            for (int slot = 0; slot < 5; ++slot) {
+                const auto &body = pParty->pCharacters[slot];
+                expectedHP[slot] = body.health;
+                if (body.conditions.hasNone({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {
+                    total += body.health;
+                    ++count;
+                }
+            }
+            ASSERT_GT(count, 0); // The healthy ordinary learned caster is an eligible source, no all-terminal cast is invented.
+            for (int slot = 0; slot < 5; ++slot) {
+                const auto &body = pParty->pCharacters[slot];
+                if (body.conditions.hasNone({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED}))
+                    expectedHP[slot] = std::min(body.GetMaxHealth(), total / count); // Original42ABFF,integer result truncation.
+            }
+            const auto owned = ore_test::ownedItems(*pParty);
+            game.castSpell(0, life);
+            game.tick(3);
+            for (int slot = 0; slot < 5; ++slot) {
+                EXPECT_EQ(pParty->pCharacters[slot].health, expectedHP[slot]) << slot;
+                if (scene == 2 && slot == 4)
+                    EXPECT_FALSE(pParty->pCharacters[slot].IsUnconcious());
+            }
+            EXPECT_EQ(pParty->pCharacters[0].mana, 1000 - pSpellDatas[life].mana_per_skill[mastery]);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            ++shared;
+        }
+    }
+    EXPECT_EQ(individual, 200);
+    EXPECT_EQ(party, 10);
+    EXPECT_EQ(shared, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_native_healing_touch_boundary_inputs", individual);
+    testing::Test::RecordProperty("actual_native_power_cure_party_inputs", party);
+    testing::Test::RecordProperty("actual_native_shared_life_distribution_inputs", shared);
+}

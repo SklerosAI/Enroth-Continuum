@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cctype>
 #include <sstream>
 #include <string>
 #include <tuple>
@@ -298,7 +299,15 @@ GAME_TEST(MM8AntiqueConsumer, NativeValueOnlyPremiumReachesRealRenderedOffersAnd
         game.moveMouse(point);
         game.tick(); // Actual shop hover publishes the offer through the quote consumer.
         EXPECT_TRUE(std::ranges::any_of(offers.back(), [sale](const std::string &line) {
-            return line.find(std::to_string(sale)) != std::string::npos;
+            const std::string token = std::to_string(sale);
+            for (size_t at = line.find(token); at != std::string::npos; at = line.find(token, at + 1)) {
+                const size_t end = at + token.size();
+                const bool embeddedLeft = at && std::isdigit(static_cast<unsigned char>(line[at - 1]));
+                const bool embeddedRight = end < line.size() && std::isdigit(static_cast<unsigned char>(line[end]));
+                if (!embeddedLeft && !embeddedRight)
+                    return true;
+            }
+            return false;
         }));
         EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
         EXPECT_EQ(pParty->GetGold(), 100000);

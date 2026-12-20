@@ -1152,6 +1152,11 @@ base damage plus the map's D20 dice and the strict Perception roll boundary. Its
 `0x43730F` uses the original integer octagonal approximation. The MM8 consumer retains this approximation rather
 than substituting Euclidean distance. MM6/MM7 retain their prior range branch.
 
+MM8's native character healing at `0x48EBF7` refuses Dead/Eradicated banks, caps at the full native maximum
+and wakes an unconscious member only after health becomes positive. The supported stored Zombie bank does not
+add MM7's half-health healing cap. Healing Touch and Power Cure share this consumer. Shared Life retains its
+separate eligible-group distribution, excluding Dead, Petrified and Eradicated members.
+
 Native target confirmation sets 300 ticks of recovery at `0x4314FC..0x431503`. The setter at `0x48FBFD` clamps
 negative input and only increases current recovery. Final spell recovery at `0x42DE28..0x42DE88` uses that same
 setter after its own nonnegative clamp and mode scaling. A confirmed target can therefore retain the staged

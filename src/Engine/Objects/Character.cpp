@@ -1661,7 +1661,8 @@ void Character::Heal(int amount) {
     if (!IsEradicated() && !IsDead()) {  // cant heal
         int max_health = GetMaxHealth();
 
-        if (IsZombie())  // zombie health is halved
+        // Native MM8 0x48EBF7 caps healing at the full maximum, including the stored Zombie condition.
+        if (IsZombie() && engine->gameTitle() != GameTitle::MM8)
             max_health /= 2;
 
         health += amount;         // add health

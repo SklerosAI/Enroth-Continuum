@@ -780,34 +780,42 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
     game.tick();
     const size_t timerBaseline = timeline.size() - 1;
     const Time deadline = timeline.back().clock + Duration::fromSeconds(960);
-    pj::Frame timerBirth;
-    {
-        pj::SourceObserver observer(static_cast<SoundId>(3), [&] { return pj::sampleFrame(timeline.back().serial); });
-        for (int frame = 0; frame < 1600 && observer.observations.empty() && timeline.back().clock < deadline; ++frame)
-            game.tick(); // Native onTimer polling and ordinary clock advancement, no explicit timer or event invocation.
-        ASSERT_EQ(observer.observations.size(), 2u) << "Registered crew timer source, screen " << std::to_underlying(timeline.back().screen);
-        timerBirth = observer.observations.back();
-    }
-    ASSERT_EQ(timerBirth.map, island);
-    ASSERT_EQ(timerBirth.screen, SCREEN_GAME);
-    ASSERT_FALSE(timerBirth.queues.turnBased);
-    ASSERT_EQ(timerBirth.queues.pending, 0);
-    ASSERT_GT(timerBirth.clock, timeline[timerBaseline].clock);
-    pj::expectOwners(timerBirth.owners, timeline[timerBaseline].owners, 0);
+    const auto liveCannon = [](const pj::Frame &frame) {
+        return std::ranges::any_of(frame.sprites, [](const pj::Packet &packet) {
+            return packet.descriptor && packet.spell == SPELL_MM8_CANNONBALL && packet.sprite == static_cast<SpriteId>(560);
+        });
+    };
+    ASSERT_FALSE(liveCannon(timeline.back()));
+    for (int frame = 0; frame < 1600 && !liveCannon(timeline.back()) && timeline.back().clock < deadline; ++frame)
+        game.tick(); // Ordinary registered timer polling, no explicit timer or event invocation.
+    // Native sound3 is absent from this selected sound table, so playback notification cannot witness the source.
+    // The first live post-physics frame precedes TB entry and is not called a zero-age/pre-physics observation.
+    const auto timerFirstFlight = timeline.back();
+    ASSERT_EQ(timerFirstFlight.map, island);
+    ASSERT_EQ(timerFirstFlight.screen, SCREEN_GAME);
+    ASSERT_FALSE(timerFirstFlight.queues.turnBased);
+    ASSERT_EQ(timerFirstFlight.queues.pending, 0);
+    ASSERT_GT(timerFirstFlight.clock, timeline[timerBaseline].clock);
+    pj::expectOwners(timerFirstFlight.owners, timeline[timerBaseline].owners, 0);
     std::vector<size_t> balls;
-    for (size_t index = 0; index < timerBirth.sprites.size(); ++index) {
-        const auto &packet = timerBirth.sprites[index];
+    for (size_t index = 0; index < timerFirstFlight.sprites.size(); ++index) {
+        const auto &packet = timerFirstFlight.sprites[index];
         if (packet.descriptor && packet.spell == SPELL_MM8_CANNONBALL && packet.sprite == static_cast<SpriteId>(560))
             balls.push_back(index);
     }
-    ASSERT_EQ(balls.size(), 2u);
+    ASSERT_EQ(balls.size(), 2u) << "Registered crew timer, clock " << timerFirstFlight.clock.ticks()
+        << " elapsed " << (timerFirstFlight.clock - timeline[timerBaseline].clock).ticks()
+        << " screen " << std::to_underlying(timerFirstFlight.screen)
+        << " crew " << std::to_underlying(timerFirstFlight.actors[crew[0]].state)
+        << "," << std::to_underlying(timerFirstFlight.actors[crew[1]].state);
     std::vector<Vec3f> authoredMuzzles;
     for (size_t index : balls) {
-        const auto &packet = timerBirth.sprites[index];
+        const auto &packet = timerFirstFlight.sprites[index];
         ASSERT_TRUE(packet.initial == nativeCannons[0].source || packet.initial == nativeCannons[3].source);
         authoredMuzzles.push_back(packet.initial);
-        ASSERT_EQ(packet.pos, packet.initial);
-        ASSERT_EQ(packet.age, 0_ticks);
+        ASSERT_NE(packet.pos, packet.initial);
+        ASSERT_GT(packet.age, 0_ticks);
+        ASSERT_LE(packet.age, timerFirstFlight.dt); // Original zero-age constructor, then exactly this ordinary physics step.
         ASSERT_EQ(packet.defaultLifetime, 768_ticks);
         ASSERT_TRUE(packet.descriptorFlags & OBJECT_DESC_TEMPORARY);
         ASSERT_TRUE(packet.descriptorFlags & OBJECT_DESC_INTERACTABLE);
@@ -820,8 +828,8 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
         ASSERT_EQ(packet.mastery, MASTERY_EXPERT);
         ASSERT_EQ(packet.item, MM8ItemRecord{});
         ASSERT_GT(packet.velocity.length(), 0);
-        ASSERT_GT((packet.pos - timerBirth.party).length(), 5120);
-        ASSERT_GT(pj::nativeDistance(packet.pos - timerBirth.party), 5120);
+        ASSERT_GT((packet.pos - timerFirstFlight.party).length(), 5120);
+        ASSERT_GT(pj::nativeDistance(packet.pos - timerFirstFlight.party), 5120);
     }
     ASSERT_NE(authoredMuzzles[0], authoredMuzzles[1]);
     const size_t realTimeStep = timeline.size() - 1;
@@ -832,10 +840,9 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
         ASSERT_EQ(packet.sprite, static_cast<SpriteId>(560));
         ASSERT_GT(packet.age, 0_ticks);
         ASSERT_LT(packet.age, packet.defaultLifetime);
-        ASSERT_NE(packet.pos, timerBirth.sprites[index].pos);
+        ASSERT_NE(packet.pos, packet.initial);
         ASSERT_GT(packet.velocity.length(), 0);
         ASSERT_NO_FATAL_FAILURE(pj::expectFlightClearance(clearance.back(), index, packet));
-        pj::expectMetadata(packet, timerBirth.sprites[index]);
     }
 
     game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
@@ -860,7 +867,7 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
         ASSERT_GT((packet.pos - turned.party).length(), 5120);
         ASSERT_GT(pj::nativeDistance(packet.pos - turned.party), 5120);
         ASSERT_NO_FATAL_FAILURE(pj::expectFlightClearance(clearance.back(), index, packet));
-        pj::expectMetadata(packet, timerBirth.sprites[index]);
+        pj::expectMetadata(packet, timerFirstFlight.sprites[index]);
         // Native472C9F skips the far-distance consumer when the actual packet has no HALT bit.
         EXPECT_NE(packet.descriptor, 0);
     }
@@ -951,6 +958,7 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("frame_time_ms", 25);
     testing::Test::RecordProperty("actual_registered_timer_cannonballs", balls.size());
+    testing::Test::RecordProperty("ordinary_timer_elapsed_ticks", (timerFirstFlight.clock - timeline[timerBaseline].clock).ticks());
     testing::Test::RecordProperty("actual_paid_diagonal_halt_sources", 1);
     testing::Test::RecordProperty("native_distance_at_comparison", pj::nativeDistance(packet.pos - atCrossing.party));
     testing::Test::RecordProperty("euclidean_distance_at_comparison", (packet.pos - atCrossing.party).length());

@@ -223,6 +223,11 @@ past the deadline, the buy-menu selection regenerates standard stock before spec
 refresh from the current clock and the venue interval. Unused physical tail slots remain untouched. Weapon-shelf
 placement uses its own random draws even when no stock refresh is due.
 
+MM8 alchemy houses close without a farewell or delayed rude reaction. The native farewell dispatcher uses the
+original room type directly and excludes alchemy, while weapon, armor and magic shops retain their gold and
+per-visit transaction rules. The [house dialogue journey](../test/Bin/GameTest/GameTests_MM8OpusDialogue.cpp)
+checks actual exits, purchases, stock inspection, re-entry, optional exit rotation and resident refresh.
+
 The decoded membership-cost table retains topic keys 400 to 410 rather than house keys. Those inherited keys
 are not mastery prerequisites in MM8. Native mastery topics 300 to 416 take the title-owned teacher route first,
 including the overlapping numbers. Original teacher requirements check class, ability to act, learned skill,

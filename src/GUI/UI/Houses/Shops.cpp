@@ -959,9 +959,12 @@ void GUIWindow_Shop::playHouseGoodbyeSpeech() {
     }
 }
 
-// Alchemy shop is special. Instead of polite and rude goodbye dialogue it have
-// polite and enthusiastic ones.
+// Legacy alchemy shops use polite and enthusiastic farewells.
 void GUIWindow_AlchemyShop::playHouseGoodbyeSpeech() {
+    // MM8's native farewell selector excludes alchemy houses.
+    if (engine->gameTitle() == GameTitle::MM8)
+        return;
+
     if (pParty->PartyTimes.shopBanTimes[houseId()] <= pParty->GetPlayingTime()) {
         playHouseSound(houseId(), _transactionPerformed ? HOUSE_SOUND_ALCHEMY_SHOP_GOODBYE_BOUGHT : HOUSE_SOUND_ALCHEMY_SHOP_GOODBYE_REGULAR);
     } else if (!pParty->_delayedReactionTimer) {

@@ -17,6 +17,11 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Graphics/Camera.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/PriceCalculator.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -25,6 +30,7 @@
 #include "Engine/mm7_data.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/UIHouseEnums.h"
 #include "GUI/UI/UIHouses.h"
 
@@ -132,6 +138,183 @@ static void leaveHouse(EngineController &game, HouseExitInput input) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static std::string itemBytes(const Item &item) {
+    const auto raw = captureMM8WorldItem(item, engine->_mm8SessionResources->view().inventory);
+    return std::string(reinterpret_cast<const char *>(raw.bytes().data()), raw.bytes().size());
+}
+
+static std::vector<std::string> inspectionOwners() {
+    std::vector<std::string> result;
+    result.push_back(fmt::format("focus:{} held:", pParty->activeCharacterIndex()) + itemBytes(pParty->pPickedItem));
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+        const auto &body = pParty->pCharacters.rosterAt(roster);
+        const auto &binding = pParty->pCharacters.mm8BindingForRoster(roster);
+        std::string value = fmt::format("{}:{}:{}:{}:{}:{}:{}:{}", roster, binding.instanceId, binding.definitionId,
+            binding.definitionVersion, binding.rosterIndex, body.health, body.mana, body.experience);
+        for (int record = 0; record < body.inventory.capacity(); ++record) {
+            const auto entry = body.inventory.entry(record);
+            if (entry) {
+                const auto rect = entry.geometry();
+                value += fmt::format("{}:{}:{}:{}:{}:{}:{}:", record, std::to_underlying(entry.zone()),
+                    std::to_underlying(entry.slot()), rect.x, rect.y, rect.w, rect.h) + itemBytes(*entry);
+            } else {
+                value += fmt::format("{}:vacant:", record) + itemBytes(body.inventory.vacantItem(record));
+            }
+        }
+        result.push_back(std::move(value));
+    }
+    return result;
+}
+
+static std::vector<std::string> inspectedStock(HouseId house) {
+    std::vector<std::string> result;
+    for (const auto &bank : {pParty->standartItemsInShops[house], pParty->specialItemsInShops[house]})
+        for (const Item &item : bank)
+            result.push_back(itemBytes(item));
+    return result;
+}
+
+static void enterDialogueShop(EngineController &game, HouseId house) {
+    pack_test::enterOutdoorHouse(game, "out01.odm", house);
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs.at(currentHouseNpc).type, HOUSE_PROPRIETOR);
+}
+
+static void checkExitFlip(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    const bool previous = engine->config->settings.FlipOnExit.value();
+    ScopeGuard restore([&] { engine->config->settings.FlipOnExit.setValue(previous); });
+    for (bool flip : {false, true}) {
+        SCOPED_TRACE(flip);
+        engine->config->settings.FlipOnExit.setValue(flip);
+        ASSERT_NO_FATAL_FAILURE(enterTempleWithSpace(game));
+        auto yaw = tapes.custom([] { return pParty->_viewYaw; });
+        auto camera = tapes.custom([] { return pCamera3D->_viewYaw; });
+        auto owners = tapes.custom(inspectionOwners);
+        auto gold = tapes.gold();
+        auto screens = tapes.screen();
+        auto paused = tapes.custom([] { return gameTimer->isPaused(); });
+        auto movie = tapes.custom([] { return pMovie_Track != nullptr; });
+        const int before = pParty->_viewYaw;
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(leaveHouse(game, HOUSE_EXIT_INPUT_ESCAPE));
+        game.tick(2);
+        test.stopTaping();
+        const int after = flip ? ((before + 1024) & 2047) : before;
+        if (flip) {
+            EXPECT_EQ(yaw, tape(before, after));
+            EXPECT_EQ(camera.back(), after);
+        } else {
+            EXPECT_EQ(yaw, tape(before));
+        }
+        EXPECT_EQ(owners, tape(owners.front()));
+        EXPECT_EQ(gold, tape(gold.front()));
+        EXPECT_EQ(screens, tape(SCREEN_HOUSE, SCREEN_GAME));
+        EXPECT_EQ(paused, tape(true, false));
+        EXPECT_EQ(movie, tape(true, false));
+    }
+}
+
+static void checkShopVisitSpeech(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                 const TestMultiTape<SoundId> &sounds) {
+    auto popup = tapes.titleLines();
+    // Gold and Merchant are declared quote prerequisites. All stock inspection and purchases use ordinary input.
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+    currentLocationInfo().reputation = 0;
+    for (int number : {29, 42}) {
+        const HouseId house = static_cast<HouseId>(number);
+        const bool alchemy = number == 42;
+        const auto room = houseAnimation(houseTable[house].uAnimationID);
+        ASSERT_EQ(room.uBuildingType, alchemy ? HOUSE_TYPE_ALCHEMY_SHOP : HOUSE_TYPE_MAGIC_SHOP);
+        ASSERT_GT(room.uRoomSoundId, 0);
+        const int baseSound = 30000 + 100 * room.uRoomSoundId;
+        for (int visit = 0; visit < 4; ++visit) {
+            SCOPED_TRACE(fmt::format("house={} visit={} room={} type={}", number, visit,
+                houseTable[house].uAnimationID, std::to_underlying(room.uBuildingType)));
+            pParty->SetGold(visit == 1 ? 10001 : 10000);
+            ASSERT_NO_FATAL_FAILURE(enterDialogueShop(game, house));
+            ASSERT_LE(pParty->PartyTimes.shopBanTimes[house], pParty->GetPlayingTime());
+            ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+            if (visit == 2) {
+                game.pressGuiButton("HouseDialogue_Option0");
+                game.tick();
+                const int slot = alchemy ? 6 : 0;
+                const Item item = pParty->standartItemsInShops[house][slot];
+                ASSERT_NE(item.itemId, ITEM_NULL);
+                const auto icon = shop_ui_items_in_store[slot];
+                ASSERT_NE(icon, nullptr);
+                const Pointi point = alchemy ? Pointi(40, 300) : Pointi(40, std::clamp(152 - icon->height() / 2, 8, 152));
+                auto owners = tapes.custom(inspectionOwners);
+                auto stock = tapes.custom([house] { return inspectedStock(house); });
+                auto gold = tapes.gold();
+                const size_t popupStart = popup.size();
+                test.startTaping();
+                game.moveMouse(point);
+                game.tick();
+                game.pressButton(BUTTON_RIGHT, point);
+                game.tick(2);
+                game.releaseButton(BUTTON_RIGHT, point);
+                game.tick();
+                test.stopTaping();
+                EXPECT_EQ(owners, tape(owners.front()));
+                EXPECT_EQ(stock, tape(stock.front()));
+                EXPECT_EQ(gold, tape(10000));
+                bool sawTitle = false;
+                for (size_t frame = popupStart; frame < popup.size(); ++frame)
+                    sawTitle |= popup[frame].contains([&item](const DrawnLine &line) { return line.text == item.GetDisplayName(); });
+                EXPECT_TRUE(sawTitle);
+                const int price = PriceCalculator::itemBuyingPriceForPlayer(&hero, item.GetValue(), houseTable[house].fPriceMultiplier);
+                ASSERT_GT(price, 0);
+                ASSERT_LE(price, 10000);
+                auto purchaseGold = tapes.gold();
+                auto purchaseStock = tapes.custom([house] { return inspectedStock(house); });
+                auto itemCount = tapes.custom([&hero] { return hero.inventory.size(); });
+                const int beforeCount = hero.inventory.size();
+                const auto beforeStock = inspectedStock(house);
+                test.startTaping();
+                game.tick();
+                game.pressAndReleaseButton(BUTTON_LEFT, point);
+                game.tick();
+                test.stopTaping();
+                EXPECT_EQ(purchaseGold, tape(10000, 10000 - price));
+                EXPECT_EQ(itemCount, tape(beforeCount, beforeCount + 1));
+                ASSERT_EQ(purchaseStock.size(), 2u);
+                EXPECT_EQ(purchaseStock.front(), beforeStock);
+                for (size_t record = 0; record < beforeStock.size(); ++record)
+                    if (record != static_cast<size_t>(slot))
+                        EXPECT_EQ(purchaseStock.back()[record], beforeStock[record]);
+                EXPECT_EQ(pParty->standartItemsInShops[house][slot].itemId, ITEM_NULL);
+                EXPECT_TRUE(static_cast<bool>(hero.inventory.find(item.itemId)));
+            }
+            const size_t firstSpeechFrame = sounds.size();
+            auto exitOwners = tapes.custom(inspectionOwners);
+            auto exitGold = tapes.gold();
+            test.startTaping();
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(leaveHouse(game, visit % 2 ? HOUSE_EXIT_INPUT_BUTTON : HOUSE_EXIT_INPUT_ESCAPE));
+            test.stopTaping();
+            std::vector<SoundId> farewell;
+            for (size_t frame = firstSpeechFrame; frame < sounds.size(); ++frame)
+                for (SoundId id : sounds[frame])
+                    if (std::to_underlying(id) > baseSound && std::to_underlying(id) < baseSound + 100)
+                        farewell.push_back(id);
+            if (!alchemy && (visit == 1 || visit == 2)) {
+                EXPECT_EQ(farewell, tape(static_cast<SoundId>(baseSound + (visit == 2 ? 4 : 3))));
+            } else {
+                EXPECT_TRUE(farewell.empty());
+            }
+            EXPECT_EQ(exitOwners, tape(exitOwners.front()));
+            EXPECT_EQ(exitGold, tape(exitGold.front()));
+        }
+    }
+}
+
 GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReoffersARecruit) {
     // House returns retain greeting progression, room playback and recruit ownership.
     // The opening clock, doorstep placement and enabled room video are declared prerequisites.
@@ -207,6 +390,17 @@ GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReof
     EXPECT_EQ(greeted, tape(std::string("none"), std::string("first"), std::string("second")));
 
     // The Cleric's house: recruited through ordinary dialogue, then entered twice more.
+    const auto remaining = findGreetingResident({deliveryNpc, clericNpc, resident.npc});
+    ASSERT_NE(remaining.house, HOUSE_INVALID);
+    pNPCStats->pNPCData[remaining.npc].house = clericHouse; // Declared co-resident placement, retaining its original identity and program.
+    auto refreshMovie = tapes.custom([] { return pMovie_Track != nullptr; });
+    auto remainingGreeting = tapes.custom([npc = remaining.npc] { return greetedState(pNPCStats->pNPCData[npc]); });
+    auto residualOffer = tapes.custom([npc = remaining.npc] {
+        return std::ranges::any_of(houseNpcs, [npc](const HouseNpcDesc &desc) { return desc.npc == &pNPCStats->pNPCData[npc]; });
+    });
+    auto refreshRoom = tapes.custom([] {
+        return window_SpeakInHouse && window_SpeakInHouse->houseId() == clericHouse ? uCurrentHouse_Animation : -1;
+    });
     NPCData &cleric = pNPCStats->pNPCData[clericNpc];
     auto partySize = tapes.custom([] { return static_cast<int>(pParty->pCharacters.size()); });
     auto roster = tapes.custom([] {
@@ -229,6 +423,11 @@ GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReof
         ASSERT_NO_FATAL_FAILURE(leaveHouse(game, HOUSE_EXIT_INPUT_ESCAPE));
     }
     test.stopTaping();
+    EXPECT_EQ(remainingGreeting, tape(std::string("none"), std::string("first"), std::string("second")));
+    EXPECT_EQ(residualOffer, tape(false, true, false, true, false, true, false));
+    const int clericAnimation = houseTable[clericHouse].uAnimationID;
+    EXPECT_EQ(refreshRoom, tape(-1, clericAnimation, -1, clericAnimation, -1, clericAnimation, -1));
+    EXPECT_EQ(refreshMovie, tape(false, true, false, true, false, true, false, true, false));
     EXPECT_EQ(partySize, tape(1, 2));
     EXPECT_EQ(roster, tape(std::vector<int>{0}, std::vector<int>{0, 2}));
     EXPECT_EQ(hired, tape(false, true));
@@ -236,6 +435,11 @@ GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReof
     EXPECT_EQ(offered, tape(false, true, false));
     EXPECT_EQ(visits, tape(HOUSE_INVALID, deliveryHouse, HOUSE_INVALID, clericHouse, HOUSE_INVALID, clericHouse,
                            HOUSE_INVALID, clericHouse, HOUSE_INVALID));
+    ASSERT_NO_FATAL_FAILURE(checkExitFlip(game, test, tapes));
+    ASSERT_NO_FATAL_FAILURE(checkShopVisitSpeech(game, test, tapes, sounds));
+    testing::Test::RecordProperty("shop_farewell_visits", 8);
+    testing::Test::RecordProperty("exit_flip_contexts", 2);
+    testing::Test::RecordProperty("nonempty_recruit_refresh", 1);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("proprietor_visits", 2);
     testing::Test::RecordProperty("resident_visits", 3);

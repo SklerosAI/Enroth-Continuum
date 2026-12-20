@@ -279,6 +279,10 @@ next shared integration checkpoint. The preceding full source checkpoint remains
 
 The installed app and owner profiles remain unchanged.
 
+The owner directs twenty-five additional fixed requirements between full rebuild/regression checkpoints.
+The last full checkpoint supports fifty-five of 200 accepted requirements. The next full target is eighty of 200.
+Incremental compiles and focused checks continue inside the batch.
+
 Current work uses one representative offscreen capture for each work area, replacing timed captures.
 Source checkpoints, the full ordered queue, per-ID evidence and continuation state stay on the SSD.
 See the [systems-first execution order](mm8-validation-plan.md#next-session-systems-first-objective).

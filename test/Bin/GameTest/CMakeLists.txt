@@ -39,6 +39,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8BorderTravel.cpp
         GameTests_MM8DungeonTravel.cpp
         GameTests_MM8TravelSpells.cpp
+        GameTests_MM8TravelBoundaryJourney.cpp
+        GameTests_MM8ProjectileJourney.cpp
         GameTests_MM8Houses.cpp
         GameTests_MM8OpusDialogue.cpp
         GameTests_MM8Shops.cpp

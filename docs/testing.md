@@ -27,6 +27,10 @@ paths, including indirect shared callers, rather than from the branch name or th
 | Save/world/event milestone | Fresh-process continuation and relevant campaign chains in addition to affected subsystem checks. |
 | Frozen candidate or app replacement | Full unit and affected regular title suites, applicable save/campaign gates and installed acceptance. |
 
+For the active MM8 systems objective, the owner directs full rebuild and full regression checkpoints after
+**25 additional fixed checklist requirements**. Use incremental compiles and focused checks within that batch.
+The status page and SSD continuation state record the current counter and next full-checkpoint trigger.
+
 Batch **3–4 coherent implementation steps before routine test rounds**. Keep small reversible commits and build/review
 as needed. A completed shorter task, actual failure or shared ABI/save consistency issue can justify an earlier
 focused round. Record that reason. Do not turn each helper, commit or documentation edit into a suite cycle.

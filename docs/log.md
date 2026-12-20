@@ -669,3 +669,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Accept five MM8 school contracts by finite source/consumer and typed-file composition after two focused test-only appendices, reaching 48 additional fixed requirements.
 - 2026-12-20: Accept seven MM8 native combat and complete-spell contracts after the combined checkpoint and actual
   turn-travel save refusal, reaching 55 additional fixed requirements.
+- 2026-12-20: Set the active MM8 full rebuild/regression cadence to 25 additional fixed requirements at the owner's direction.

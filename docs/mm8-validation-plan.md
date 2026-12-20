@@ -144,6 +144,10 @@ The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and
 explicit substitutions. Reconcile against the live checklist if another session changes it.
 
+The current full-checkpoint baseline is fifty-five accepted requirements in this objective. The owner requests
+25 additional fixed requirements between full rebuild/regression checkpoints, so the next target is eighty of 200.
+Continue incremental compiles and focused checks within that batch. Scenario rows do not advance that counter.
+
 Keep the existing batched learning/casting test and reuse one initialization for coherent systems matrices.
 Continue using targeted warps after intermediate steps have evidence, with production travel/autosave boundaries
 and declared fixture prerequisites. Remain headless and checkpoint frequently on the SSD. Show one current

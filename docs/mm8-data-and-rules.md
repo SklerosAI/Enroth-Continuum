@@ -363,6 +363,20 @@ actor receivers use the packet's special dice. Those two damage routes must rema
 parser examines the whole quoted source cell, so the selected death sources retain physical damage despite their
 trailing elemental labels. See [earned native program consumers](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp).
 
+Native actor dice damage (`0x439B44`) halves primary dice for Dark Grasp, divides the dice by active Shrink power,
+clamps that subtotal to at least one, then adds bonuses. Secondary and special dice share Shrink and the minimum,
+while spell abilities return their separate spell calculation. Direct melee and actor-to-actor receiving divide
+by Shrink again after that calculator. Projectile receiving does not have this second division
+(`0x438AAE..0x438C45`). The different complete paths retain the original double application where present.
+See [paid receiver controls](../test/Bin/GameTest/GameTests_MM8Overlays.cpp).
+
+Wing Buffet uses the original integer-root remainder adjustment (`0x4516C1`) before making its normalization
+divisor odd and taking the fixed-point inverse. Some vectors mask that adjustment while others change the actual
+push. Actor and world-sprite receivers share it. Existing source, local collector bounds, line of sight and the
+sprite's absolute-height quirk remain separate. See
+[paid Wing consumers](../test/Bin/GameTest/GameTests_MM8SpellsB.cpp).
+
+
 `gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
 Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
 
@@ -993,9 +1007,11 @@ See [periodic rules](../src/Engine/MM8/MM8RegenerationRules.h),
 [actual special attacks](../test/Bin/GameTest/GameTests_MM8ConditionEquipment.cpp) and
 [fresh-file continuation](../test/Bin/GameTest/GameTests_MM8RegenerationProfile.cpp).
 Fixtures declare legal equipment/skill/promotion prerequisites, survivable HP and repeated condition onsets.
-Original Sleep/Fear special-attack rows are absent, so those two equipment rules have table-level controls rather
-than invented natural monster exposure. Source authoring does not establish executed acceptance, full condition
-coverage, a complete artifact catalog or natural acquisition.
+Original Sleep special-attack rows are absent. Sleep/Fear equipment rules have table-level controls, while
+original Fear sources have separate actual onset witnesses. The remaining original special sources use actual
+melee onsets with declared legal victim prerequisites and exact retained ownership. Disease severities retain
+the selected inherited M29 correction rather than the original Disease1/severe and Disease2/no-effect bugs.
+These witnesses do not establish natural acquisition or every artifact and condition combination.
 
 ## Merchant pricing
 

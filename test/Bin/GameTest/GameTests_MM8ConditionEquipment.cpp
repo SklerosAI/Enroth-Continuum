@@ -84,8 +84,8 @@ GAME_TEST(MM8ConditionEquipment, NativeArtifactsBlockRealOriginalEnemySpecialsWi
         ASSERT_NO_FATAL_FAILURE(encounter(game, specials, row.special, row.condition, row.nativeGear, false, true, false));
         ASSERT_NO_FATAL_FAILURE(encounter(game, specials, row.special, row.condition, row.alias, false, false, false));
     }
-    // Original MM8 has no authored Sleep/Fear special-attack rows. Their exact native equipment dispatch is covered
-    // by independent rule units, not a newly invented monster or a claim of natural campaign exposure.
+    // Original MM8 has no authored Sleep special row. Sleep/Fear equipment dispatch has independent rule units.
+    // Authored Fear onsets are covered separately by MM8NativeActorPrograms.
 }
 
 GAME_TEST(MM8ProtectionPoison, ActualProtectionChargesKeepCorrectedDefaultAndVerifiedNativePoisonPolicyDistinct) {

@@ -243,7 +243,7 @@ static void isolateNativeActors() {
 static void prepareCaster(int native, Mastery mastery, int level) {
     const SpellId spell = *mm8::engineSpell(native);
     Character &caster = pParty->pCharacters[0];
-    caster.classType = native == 59 ? CLASS_MM8_PRIEST_OF_LIGHT : CLASS_MM8_LICH;
+    caster.classType = native == 56 ? CLASS_MM8_PRIEST_OF_LIGHT : CLASS_MM8_LICH;
     caster.mm8ClassForm.reset();
     caster.setSkillValue(skillForSpell(spell), CombinedSkillValue(level, mastery));
     caster.setSpellKnown(spell);
@@ -271,6 +271,7 @@ static void emit(EngineController &game, const TestTape<Frame> &timeline, int na
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // Ordinary selection after the previous source advanced focus.
     game.tick(2); // Taped prepared baseline precedes this actual source input.
     out->baseline = timeline.size() - 1;
+    ASSERT_EQ(timeline[out->baseline].owners.active, 0); // Admission focus, before native recovery advances it.
     out->native = native;
     out->spell = *mm8::engineSpell(native);
     out->source = mm8::worldCharacterSource(pParty->pCharacters, 0);
@@ -293,7 +294,6 @@ static void emit(EngineController &game, const TestTape<Frame> &timeline, int na
     const auto &before = timeline[out->baseline];
     const auto &observed = out->sourceObservation;
     expectOwners(observed.owners, before.owners, out->fee);
-    EXPECT_EQ(observed.owners.active, 0);
     EXPECT_GT(observed.owners.recovery[0], 0_ticks);
     if (quick)
         EXPECT_EQ(observed.owners.quick[0], out->spell);
@@ -387,6 +387,10 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     isolateNativeActors();
     pParty->_viewYaw = pParty->_viewPitch = 0;
     const MapId island = engine->_currentLoadedMapId;
+    ASSERT_EQ(mm8::engineSpell(56), SPELL_MIND_TELEPATHY);
+    ASSERT_EQ(mm8::engineSpell(20), SPELL_AIR_IMPLOSION);
+    ASSERT_EQ(mm8::engineSpell(15), SPELL_AIR_SPARKS);
+    ASSERT_EQ(mm8::engineSpell(2), SPELL_FIRE_FIRE_BOLT);
     auto timeline = tapes.custom([serial = 0]() mutable { return projectile_journey_test::sampleFrame(++serial); });
     test.startTaping();
     game.tick();
@@ -395,14 +399,22 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     // Taped actor motion and its preceding-frame head offset distinguish attachment from a stationary birth point.
     const int target = game.spawnMonster(pParty->pos + Vec3f(1400, 0, 0), static_cast<MonsterId>(4), SPAWN_NO_RESISTANCES | SPAWN_FRIENDLY)->id;
     pActors[target].hp = pActors[target].monsterInfo.hp = 10000;
+    game.tick(); // Retain the spawned actor before waiting for ordinary AI motion.
+    const size_t movementBaseline = timeline.size() - 1;
+    for (int frame = 0; frame < 1000 &&
+         (timeline.back().actors[target].state != Tethered ||
+          timeline.back().actors[target].pos == timeline[movementBaseline].actors[target].pos); ++frame)
+        game.tick();
+    ASSERT_EQ(timeline.back().actors[target].state, Tethered);
+    ASSERT_NE(timeline.back().actors[target].pos, timeline[movementBaseline].actors[target].pos);
     Emission attached;
-    ASSERT_NO_FATAL_FAILURE(emit(game, timeline, 59, MASTERY_NOVICE, 10, target, false, &attached));
+    ASSERT_NO_FATAL_FAILURE(emit(game, timeline, 56, MASTERY_NOVICE, 10, target, false, &attached));
     ++paidSources;
     const size_t visual = attached.indices.front();
     const Packet &attachedBirth = attached.sourceObservation.sprites[visual];
     ASSERT_TRUE(attachedBirth.flags & SPRITE_ATTACHED_TO_HEAD);
-    ASSERT_EQ(attachedBirth.sprite, static_cast<SpriteId>(6030));
-    ASSERT_EQ(attachedBirth.defaultLifetime, 768_ticks);
+    ASSERT_EQ(attachedBirth.sprite, static_cast<SpriteId>(6000));
+    ASSERT_EQ(attachedBirth.defaultLifetime, 64_ticks);
     for (int frame = 0; frame < 1000 && timeline.back().sprites[visual].descriptor; ++frame)
         game.tick();
     const size_t attachedEnd = timeline.size() - 1;
@@ -416,7 +428,7 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
         expectMetadata(packet, attachedBirth);
         EXPECT_EQ(packet.sprite, attachedBirth.sprite);
         EXPECT_TRUE(packet.flags & SPRITE_ATTACHED_TO_HEAD);
-        EXPECT_LT(packet.age, 768_ticks);
+        EXPECT_LT(packet.age, 64_ticks);
         if (now.serial > attached.sourceObservation.serial) {
             const auto &actorBefore = timeline[i - 1].actors[target];
             EXPECT_EQ(packet.pos, actorBefore.pos + Vec3f(0, 0, actorBefore.height));
@@ -427,7 +439,7 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     EXPECT_TRUE(moved);
     EXPECT_TRUE(aged);
     EXPECT_EQ(timeline.back().sprites[visual].descriptor, 0);
-    EXPECT_GE(timeline.back().sprites[visual].age, 768_ticks);
+    EXPECT_GE(timeline.back().sprites[visual].age, 64_ticks);
     EXPECT_EQ(timeline.back().sprites[visual].sprite, attachedBirth.sprite);
     expectPhaseOwners(timeline, attached, attachedEnd);
     isolateNativeActors();
@@ -471,14 +483,14 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     pParty->_viewYaw = 0;
     pParty->_viewPitch = 128;
     Emission sparks;
-    ASSERT_NO_FATAL_FAILURE(emit(game, timeline, 18, MASTERY_EXPERT, 10, -1, true, &sparks));
+    ASSERT_NO_FATAL_FAILURE(emit(game, timeline, 15, MASTERY_EXPERT, 10, -1, true, &sparks));
     ++paidSources;
     const size_t spark = sparks.indices.front();
     const Packet &sparkBirth = sparks.sourceObservation.sprites[spark];
-    ASSERT_EQ(sparkBirth.sprite, static_cast<SpriteId>(2060));
-    ASSERT_EQ(sparkBirth.defaultLifetime, 128_ticks);
+    ASSERT_EQ(sparkBirth.sprite, static_cast<SpriteId>(2030));
+    ASSERT_EQ(sparkBirth.defaultLifetime, 768_ticks);
     ASSERT_TRUE(sparkBirth.descriptorFlags & OBJECT_DESC_INTERACTABLE);
-    for (int frame = 0; frame < 300 && timeline.back().sprites[spark].descriptor; ++frame)
+    for (int frame = 0; frame < 1000 && timeline.back().sprites[spark].descriptor; ++frame)
         game.tick();
     bool expiredIntoImpact = false;
     bool sparkMoved = false;
@@ -488,10 +500,15 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
             continue;
         const Packet &packet = frame.sprites[spark];
         expectMetadata(packet, sparkBirth);
+        if (packet.sprite == static_cast<SpriteId>(2031) && packet.descriptor) {
+            EXPECT_EQ(packet.defaultLifetime, 64_ticks);
+            EXPECT_FALSE(packet.descriptorFlags & OBJECT_DESC_INTERACTABLE);
+            EXPECT_LT(packet.age, 64_ticks);
+        }
         sparkMoved |= packet.pos != sparkBirth.pos;
         const Frame &before = timeline[i - 1];
-        if (before.sprites.size() > spark && before.sprites[spark].sprite == sparkBirth.sprite && packet.sprite == static_cast<SpriteId>(2061)) {
-            EXPECT_GE(before.sprites[spark].age + frame.dt, 128_ticks);
+        if (before.sprites.size() > spark && before.sprites[spark].sprite == sparkBirth.sprite && packet.sprite == static_cast<SpriteId>(2031)) {
+            EXPECT_GE(before.sprites[spark].age + frame.dt, 768_ticks);
             EXPECT_EQ(packet.velocity, Vec3f());
             expiredIntoImpact = true;
         }

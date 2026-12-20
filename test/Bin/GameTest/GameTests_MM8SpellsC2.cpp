@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -18,6 +19,11 @@
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/Timer.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Vis.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Character.h"
@@ -28,6 +34,7 @@
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
 
 #include "Utility/Math/TrigLut.h"
@@ -562,4 +569,192 @@ GAME_TEST(MM8SpellsC2, ActualWispCapsCountNativeStatesAndRetainedOwnersAcrossSou
     EXPECT_EQ(rows, 58);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_wisp_cap_state_source_rows", rows);
+}
+
+
+namespace pet_profile_test {
+constexpr uint32_t reanimatedGroup = 260212;
+constexpr size_t summonBuff = std::to_underlying(ACTOR_BUFF_SUMMONED) - std::to_underlying(ACTOR_BUFF_FIRST);
+
+void pointAtCorpse(EngineController &game, int actor) {
+    try {
+        game.pointMouseAtActor(actor);
+        return;
+    } catch (const Exception &) {
+        // A native dead sprite lies below its standing center, so try its actual physical viewport pixels.
+    }
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const Recti rect = (*viewport)->rect;
+    for (int y = rect.y + rect.h - 3; y >= rect.y; y -= 4) {
+        for (int x = rect.x + 2; x < rect.x + rect.w; x += 4) {
+            if (engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), x, y, &vis_anything_filter, &vis_face_filter).pid != Pid::actor(actor))
+                continue;
+            game.moveMouse({x, y});
+            game.tick();
+            if (engine->PickMouseForTargeting().pid == Pid::actor(actor))
+                return;
+        }
+    }
+    throw Exception("No physical native corpse pixel for actor{}", actor);
+}
+
+std::pair<int, int> livePets() {
+    int wisp = -1;
+    int reanimated = -1;
+    for (const auto &actor : pActors) {
+        if (actor.monsterInfo.id == static_cast<MonsterId>(98) && actor.summonerId == Pid(OBJECT_Character, 49) && actor.aiState != Removed && wisp < 0)
+            wisp = actor.id;
+        if (actor.group == reanimatedGroup)
+            reanimated = actor.id;
+    }
+    if (wisp < 0 || reanimated < 0)
+        throw Exception("Missing paired native pets wisp{} reanimated{}", wisp, reanimated);
+    return {wisp, reanimated};
+}
+
+std::array<Actor_MM7, 2> savedPets(const MM8StagedSession &session) {
+    if (!session.outdoorDelta())
+        throw Exception("Paired pet continuation needs its original outdoor delta");
+    const auto &actors = session.outdoorDelta()->actors;
+    const auto wisp = std::ranges::find_if(actors, [](const auto &actor) {
+        return actor.monsterInfo.id == 98 && actor.summonerId == Pid(OBJECT_Character, 49).packed() && actor.aiState != std::to_underlying(Removed);
+    });
+    const auto reanimated = std::ranges::find(actors, reanimatedGroup, &Actor_MM7::group);
+    if (wisp == actors.end() || reanimated == actors.end())
+        throw Exception("Saved ordinary delta lost a paired native pet");
+    return {*wisp, *reanimated};
+}
+
+void expectMembership(const Party &party) {
+    ASSERT_EQ(party.pCharacters.size(), 4u);
+    for (size_t slot = 0; slot < 4; ++slot)
+        EXPECT_EQ(party.pCharacters.rosterIdAt(slot), pet_contract_test::roster[slot]);
+    EXPECT_FALSE(party.pCharacters.activeIndexForRoster(49));
+}
+
+void expectLive(const std::array<Actor_MM7, 2> &saved) {
+    EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, Pid(OBJECT_Character, 49)), &pParty->pCharacters.rosterAt(49));
+    const auto [wispIndex, reanimatedIndex] = livePets();
+    auto &wisp = pActors[wispIndex];
+    auto &reanimated = pActors[reanimatedIndex];
+    EXPECT_EQ(wisp.summonerId.packed(), saved[0].summonerId);
+    EXPECT_EQ(wisp.buffs[ACTOR_BUFF_SUMMONED].power, 49);
+    EXPECT_EQ(wisp.buffs[ACTOR_BUFF_SUMMONED].power, saved[0].buffs[summonBuff].power);
+    EXPECT_EQ(wisp.buffs[ACTOR_BUFF_SUMMONED].skillMastery, MASTERY_MASTER);
+    EXPECT_EQ(wisp.buffs[ACTOR_BUFF_SUMMONED].expireTime.ticks(), static_cast<int64_t>(saved[0].buffs[summonBuff].expireTime));
+    EXPECT_TRUE(wisp.buffs[ACTOR_BUFF_SUMMONED].Active());
+    EXPECT_EQ(wisp.GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+    EXPECT_EQ(wisp.hostilityGroup, MONSTER_TYPE_INVALID);
+    EXPECT_EQ(reanimated.monsterInfo.id, static_cast<MonsterId>(4));
+    EXPECT_EQ(reanimated.summonerId.packed(), saved[1].summonerId); // Reanimate does not bind a new personal summoner.
+    EXPECT_EQ(reanimated.summonerId, Pid());
+    EXPECT_EQ(reanimated.group, reanimatedGroup);
+    EXPECT_EQ(reanimated.hostilityGroup, MONSTER_TYPE_INVALID);
+    EXPECT_EQ(reanimated.GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+    EXPECT_EQ(reanimated.hp, saved[1].hp);
+    EXPECT_GT(reanimated.hp, 0);
+    EXPECT_EQ(reanimated.monsterInfo.treasureDropChance, 0);
+    EXPECT_EQ(reanimated.monsterInfo.goldDiceRolls, 0);
+}
+} // namespace pet_profile_test
+
+GAME_TEST(MM8PetProfile, DISABLED_WriteProfile) {
+    namespace pc = pet_contract_test;
+    namespace pp = pet_profile_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(pc::start(game));
+    pc::prerequisites.clear();
+    for (auto &actor : pActors)
+        actor.aiState = Disabled; // Retain every original index and reference while isolating this actor-source scene.
+    ASSERT_NO_FATAL_FAILURE(pc::cast(game, 4, MASTERY_MASTER, true));
+    auto &caster = pParty->pCharacters.rosterAt(49);
+    caster.classType = CLASS_MM8_LICH;
+    caster.mm8ClassForm.reset();
+    caster.setSkillValue(SKILL_DARK, CombinedSkillValue(5, MASTERY_MASTER));
+    caster.setSpellKnown(SPELL_DARK_REANIMATE);
+    caster.mana = 1000;
+    caster.timeToRecovery = 0_ticks;
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int corpse = game.spawnMonster(pParty->pos + forward * 600, static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
+    pActors[corpse].hp = 0;
+    pActors[corpse].aiState = Dead; // Declared original corpse prerequisite, not an earned combat/loot claim.
+    pActors[corpse].UpdateAnimation();
+    {
+        pc::CastBoundary boundary(false, Pid(OBJECT_Character, 49));
+        game.castSpell(4, SPELL_DARK_REANIMATE);
+        game.tick();
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_NO_FATAL_FAILURE(pp::pointAtCorpse(game, corpse));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        ASSERT_EQ(boundary.hits, 1);
+    }
+    ASSERT_GT(pActors[corpse].hp, 0);
+    ASSERT_EQ(pActors[corpse].hostilityGroup, MONSTER_TYPE_INVALID);
+    ASSERT_EQ(pActors[corpse].summonerId, Pid());
+    pActors[corpse].group = pp::reanimatedGroup; // Declared saved-row locator after the original effect succeeded.
+    caster.timeToRecovery = 0_ticks;
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    game.pressGuiButton("Game_Character5");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(pp::expectMembership(*pParty));
+    const auto pets = pp::livePets();
+    EXPECT_EQ(pActors[pets.first].summonerId, Pid(OBJECT_Character, 49));
+    EXPECT_EQ(pActors[pets.second].hostilityGroup, MONSTER_TYPE_INVALID);
+    game.goToGame();
+    engine->config->debug.NoActors.setValue(false);
+    gameTimer->setPaused(true);
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const auto saved = fortune_test::saved("save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(pp::expectMembership(saved->party()));
+    const auto rows = pp::savedPets(*saved);
+    EXPECT_EQ(rows[0].summonerId, Pid(OBJECT_Character, 49).packed());
+    EXPECT_EQ(rows[1].summonerId, 0u);
+    EXPECT_EQ(rows[0].hostilityGroup, 9999u);
+    EXPECT_EQ(rows[1].hostilityGroup, 9999u);
+    EXPECT_EQ(rows[0].buffs[pp::summonBuff].power, 49);
+    EXPECT_GT(static_cast<int64_t>(rows[0].buffs[pp::summonBuff].expireTime), saved->party().playing_time.ticks());
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_pet_types_written_after_actual_owner_dismissal", 2);
+}
+
+GAME_TEST(MM8PetProfile, DISABLED_LoadProfile) {
+    namespace pc = pet_contract_test;
+    namespace pp = pet_profile_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto before = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto saved = fortune_test::saved("save000.mm8");
+    const auto rows = pp::savedPets(*saved);
+    ASSERT_NO_FATAL_FAILURE(pp::expectMembership(saved->party()));
+    ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
+    ASSERT_NO_FATAL_FAILURE(pp::expectMembership(*pParty));
+    ASSERT_NO_FATAL_FAILURE(pp::expectLive(rows));
+    const auto originalPets = pp::livePets();
+    const auto originalWispExpiry = pActors[originalPets.first].buffs[ACTOR_BUFF_SUMMONED].expireTime;
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, pParty->pCharacters.rosterAt(49).name));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 5u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 49u);
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(pp::expectLive(rows));
+    EXPECT_EQ(pc::count(Pid(OBJECT_Character, 49)), 1);
+    ASSERT_NO_FATAL_FAILURE(pc::cast(game, 4, MASTERY_MASTER, true, true));
+    ASSERT_NO_FATAL_FAILURE(pc::cast(game, 4, MASTERY_MASTER, true, true));
+    ASSERT_NO_FATAL_FAILURE(pc::cast(game, 4, MASTERY_MASTER, false, true));
+    EXPECT_EQ(pc::count(Pid(OBJECT_Character, 49)), 3);
+    EXPECT_EQ(pActors[originalPets.first].buffs[ACTOR_BUFF_SUMMONED].expireTime, originalWispExpiry);
+    EXPECT_EQ(pActors[originalPets.second].hostilityGroup, MONSTER_TYPE_INVALID);
+    EXPECT_EQ(pActors[originalPets.second].summonerId, Pid());
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), before.str());
+    EXPECT_FALSE(ufs->exists("saves/save000.mm8.bak"));
+    testing::Test::RecordProperty("initialized_games", 0);
+    testing::Test::RecordProperty("native_pet_types_restored_after_owner_dismissal", 2);
 }

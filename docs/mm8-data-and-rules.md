@@ -342,6 +342,14 @@ integer arithmetic. MM7 keeps its existing formulas. MM6 returns through its sep
 table doesn't. Three efreeti rows have "0" in the fly column. MM8-Rel.exe at `0x454256` compares that cell with "n"
 only, so they fly. `placemon.txt` numbers unique monsters to 130.
 
+Original target selection at `0x425AC2` matches native class pairs and current portrait sex, excluding paralyzed,
+unconscious, dead, petrified and eradicated occupied members. Sleeping members remain eligible. At `0x425BC7`
+each set preference bit replaces the candidate bank, so the last recognized bit wins for combined masks. If that
+bank is empty, the original rebuilds it from every eligible occupied member. Authored preferences have one bit,
+while declared combined masks exercise the supported rule separately. MM8 applies this replacement without
+changing MM6/MM7 collection. See [native actor consumers](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp).
+
+
 MM8-Rel.exe's monster spell routine (`0x404E2F`) casts Poison Spray as one bolt at novice and a spray of 3, 5 or 7
 above it, Heal as 5 + skill times d(mastery + 1), and Spirit Lash, Inferno and Prismatic Light as one hit on every
 party member or on the target monster. Implosion, Mass Distortion, Paralyze and Day of the Gods have no case and lose

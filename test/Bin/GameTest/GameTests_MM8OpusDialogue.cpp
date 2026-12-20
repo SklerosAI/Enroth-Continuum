@@ -371,8 +371,14 @@ static void checkRecruitTimedRefill(EngineController &game, TestController &test
     ScopeGuard restore([&] { engine->config->debug.NoDamage.setValue(noDamage); });
     engine->config->debug.NoDamage.setValue(true); // Explicit protection during original-door placement and refill.
     ASSERT_FALSE(engine->config->debug.NoActors.value());
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
+    game.goToGame();
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
     for (const auto &member : pParty->pCharacters)
         ASSERT_EQ(member.timeToRecovery, 0_ticks);
     auto &cleric = pParty->pCharacters.rosterAt(2);

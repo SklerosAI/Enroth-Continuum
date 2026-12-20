@@ -646,6 +646,7 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     ASSERT_FALSE(timeline[beforeDoor].timerPaused);
     ASSERT_EQ(timeline[beforeDoor].keyboardPick.type(), OBJECT_Face);
     ASSERT_EQ(timeline[beforeDoor].keyboardEvent, 501);
+    observeDoor = false; // The picker is a settled pre-input observation, not a loading-screen observer.
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     const MapId temple = pMapTable->GetMapInfo("d05.blv");

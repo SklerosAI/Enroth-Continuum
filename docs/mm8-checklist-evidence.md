@@ -2963,6 +2963,41 @@ Source: [native bookshelf matrix](../test/Bin/GameTest/GameTests_MM8FortunesTurn
 Limit: Placement, gates, bag capacity and isolated actors are declared fixtures. They do not establish natural
 travel or authored prerequisite acquisition. No generated artwork or optional Fortune behavior changes.
 
+### MAGIC-16
+
+Every usable native spell's four cost/recovery fields match independent original addresses. One initialized
+matrix exercises every supported learned mastery through actual spellbook/target input, with an insufficient-SP
+attempt for each positive-cost context and a separate funded or zero-cost attempt. Native staged target recovery
+composes with the final max setter. Divine Intervention restoration and its daily counter are observed without
+claiming a frame-isolated debit. Current native class/cap/topic, paid teacher and stored-school consumers supply
+the separate acquisition-eligibility and historical ownership contracts.
+
+Source: [mastery resource matrix](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp),
+[native class and caps](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp),
+[actual teachers](../test/Bin/GameTest/GameTests_MM8MasteryTeachers.cpp),
+[stored school ownership](../test/Bin/GameTest/GameTests_MM8NativeClassConsistency.cpp).
+
+Limit: Class, known source, rank, funding, scene and nonfree-hour state are declared fixtures. They do not add
+natural learning credit. Complete per-spell power, target and lifecycle predicates remain separate. A historical
+learned school is not rejected solely because the current class cannot acquire it.
+
+### MAGIC-18
+
+Actual first/fifth actor, character and item target cancellation covers free/occupied cursor and full-pack
+publication with complete retained owners, mana and recovery. Declared phase/full-port-queue refusal conserves
+all sources. Admitted last-charge and empty-Wand policies spend exactly once. The narrow MM8 admission guard
+leaves successful native debit and MM6/MM7 behavior unchanged. Existing complete scroll-source cancellation and
+school/target exit controls compose with current fresh-file cancellation/recast after membership compaction.
+
+Source: [queue/cancel matrix](../test/Bin/GameTest/GameTests_MM8SpellSources.cpp),
+[Wand admission](../src/Engine/Objects/Character.cpp),
+[complete scroll catalogue](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp),
+[fresh membership/control continuation](../test/Bin/GameTest/GameTests_MM8WorldControlProfile.cpp).
+
+Limit: Injected phase/queue boundaries are not natural turn progression. Original queue admission clears its old
+slots, so saturation is a port-state boundary rather than a naturally available original-game refusal bug.
+Precommit source conservation does not invent refunds for costs already committed before closing a travel book.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

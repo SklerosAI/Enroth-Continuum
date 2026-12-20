@@ -480,10 +480,10 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
   selection.
 - [x] **MAGIC-15** Exercise ordinary casts, scrolls, wands, racial abilities, event casts and monster casts
   separately.
-- [ ] **MAGIC-16** Verify all supported mastery ranks, costs, recovery, insufficient resources and class eligibility.
+- [x] **MAGIC-16** Verify all supported mastery ranks, costs, recovery, insufficient resources and class eligibility.
 - [x] **MAGIC-17** Exercise actor, character, item, area, self and party targeting, including the fifth member and
   inactive source identities.
-- [ ] **MAGIC-18** Verify cancellation and queue rejection conserve scrolls, wand charges, mana, recovery and held
+- [x] **MAGIC-18** Verify cancellation and queue rejection conserve scrolls, wand charges, mana, recovery and held
   items.
 - [ ] **MAGIC-19** Verify school buffs, personal buffs, actor buffs, overlays and potion-produced metadata across
   their full lifecycle.

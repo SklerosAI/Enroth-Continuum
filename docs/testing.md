@@ -71,6 +71,13 @@ once and declares class, known-spell, rank, scene and nonfree-hour fixtures. It 
 confirmation recovery from final recovery and does not infer a frame-isolated Divine Intervention debit from
 its composite full restoration. The ordinary learning catalogue remains the acquisition witness.
 
+The MM8 queue-conservation matrix uses real learned, scroll and Wand inputs with explicit first/fifth and held
+owner/capacity prerequisites. Its observer supplies and immediately restores declared phase/full-queue states
+at the actual consumer. Those states are not credited as natural turn progression. Successful last-charge and
+empty-Wand policy controls retain separate observations. The supported monster Dispel matrix uses a declared
+program because the original catalogue has no authored caster. It observes actual AI windup/completion, complete
+native personal/party records, physical overlays and signed save boundaries without natural encounter credit.
+
 `MM8NativeClassDomains` reconciles all native class/form creation fields against the selected original executable,
 checks actual vital getters at three level endpoints, enumerates class/topic eligibility and exercises paid repeated
 training through ordinary house input. Each matrix initializes once. Supplied class, ranks, resources and placement

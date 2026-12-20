@@ -1129,6 +1129,23 @@ much of that work has no MM8 counterpart. Where MM6 paid for a choice MM8 can av
 Worth copying unchanged: the `MM6` suite prefix and runner filter, input-driven game tests, rules read from the
 player's own executable, and `gameplay.fix_*` flags for patch fixes.
 
+MM8 water-hazard exemption at `0x494480` names its own functional artifact identity, not the MM7 identity with
+the corresponding role. Ordinary Water Walking equipment and the personal buff keep their independent gates.
+The MM8 branch does not inherit MM7's wetsuit exemption. Original Water-resistance and corrected water-damage
+policy remain separate from the equipment exemption.
+
+MM8 monster Dispel admission scans all native personal buff slots, including the three racial extensions.
+Its completion clears the party bank and each failed-save member's complete personal bank. The native save
+bound halves the combined Personality/Intelligence bonuses with arithmetic signed shift, rather than halving
+each bonus separately. The original selected monster catalogue contains no authored Dispel caster. Supported
+branch tests therefore declare a Dispel program on an original native body and retain actual AI completion,
+without claiming a natural encounter. MM6/MM7 keep their existing branches.
+
+MM8 wand attacks conserve their source when the port queue refuses admission. Successful dispatch retains the
+native one-charge debit. Original queue admission clears its old entries, and public attack guards reject
+unavailable turn phases before dispatch. A saturated port queue is therefore an explicit port-state boundary,
+not a naturally available original-game refusal path.
+
 Native MM8 chest opening checks the trap flag and twice the current map's Disarm difficulty. After the trap bit
 clears, it does not require a separate persistent lock. Trap damage at `0x43726D` uses all four native elements,
 base damage plus the map's D20 dice and the strict Perception roll boundary. Its inclusive range check at

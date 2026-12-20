@@ -145,8 +145,15 @@ full run for these test-only additions. Installed apps and owner profiles remain
 The next native mastery resource matrix passes all 318 supported contexts, 444 original cost/recovery field
 comparisons, 317 insufficient-SP inputs and one zero-cost context after one initialization. Its exact recovery
 oracle includes native staged target confirmation. The scoped source check and headless spellbook capture pass.
-Whole MAGIC-16 acceptance awaits the combined spell-system integration with the separately verified water,
-queue-refusal and supported monster Dispel repairs. No new requirement is counted at this intermediate point.
+The native water, queue-refusal and supported monster Dispel repairs integrate with compound equipment controls.
+Their focused checkpoint passes thirty-one cases, including two relevant MM6 controls, with no skips. Seven
+scoped translation units pass. The shared full checkpoint passes 2,115 units, 967 MM8 cases, 844 MM7 cases,
+seventeen enabled MM8 complements and the enabled Harmondale control. Forty-five declared conditional skips
+retain exact enabling triggers, and the source review defers the unaffected full MM6 suite. Five current
+fresh-process Enslave control/combat/loot phases pass, preserving exact retained files across membership changes.
+MAGIC-16 and MAGIC-18 close by these source-linked resource, cancellation and ownership consumers. The active goal
+reaches thirty-five of 200 requirements, leaving 365 formal items open. ITEM-12, actor buff lifecycle and summon
+contracts continue in parallel. Installed apps and owner profiles remain unchanged.
 
 
 
@@ -555,13 +562,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 211 | 445 |
+| Main delivery | 78 | 162 | 213 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 293 | 660 |
+| Total | 154 | 244 | 295 | 660 |
 
-The current census is **293 of 660**, or 44.4%, with **367 open**. Excluding foundations and separately deferred
-work gives **278 of 634 active delivery/GrayFace requirements**, or 43.8%. These are fixed requirement counts,
+The current census is **295 of 660**, or 44.7%, with **365 open**. Excluding foundations and separately deferred
+work gives **280 of 634 active delivery/GrayFace requirements**, or 44.2%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

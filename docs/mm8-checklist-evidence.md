@@ -3136,6 +3136,47 @@ Limit: Supplied classes, ranks, resources and scenes are declared prerequisites.
 campaign acquisition remain separate. The shared MM7 monster Heal witness is not a natural MM8 caster claim.
 Light and Dark retain their remaining unique consumer obligations.
 
+### COMBAT-05 and COMBAT-13 through COMBAT-15
+
+The finite actor audit verifies variant identity, relation orientation, class/current-face preferences and actual
+preferred victims. Native multi-bit preference replaces each prior candidate bank. Exact nominal morale equality
+retains its separate precision question. Ordinary, reanimated and lethal-reflection deaths award live actor XP,
+while original Armageddon deliberately retains static-template XP. Existing corpse, award and loot receipt
+transactions compose with actual earned deaths and repeated-death guards.
+
+One initialized mixed-effects journey acquires a Wisp, party and personal buffs and a temporary weapon effect,
+dismisses the caster through the Inn, earns victory and suffers real enemy defeat. Passive tapes retain all fifty
+owner identities, resources, condition clocks, buff banks and item records. The Wisp has no competing attack or
+packet before the weapon victory. Independent pet expiry and lazy weapon cleanup follow the native skipped week.
+
+The finite save admission table composes the existing ordinary-file and in-flight packet witnesses. Pending frame,
+cast, turn and UI queues remain explicit refusals. A real turn-based Town Portal additionally preserves autosave,
+backup and receipt bytes while parking its source in RAM. Its ordinary real-time return then commits the parked
+state. Arrival is observed in turn mode without claiming original-game parity.
+
+Source: [actor programs](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp),
+[combat owners](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp),
+[mixed-effects journey](../test/Bin/GameTest/GameTests_MM8Overlays.cpp),
+[save boundaries](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp),
+[turn travel](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp).
+
+### MAGIC-01, MAGIC-09 and MAGIC-10
+
+Light and Dark close by finite source, effect and typed-file composition. Joined actual inputs distinguish Dispel
+banks and exclusions, Prismatic eligibility, Sunray admission, Shrapmetal fan geometry, personal and actor Pain
+Reflection, Grasp and complete melee/projectile Shrink ordering. A legitimate floor stop remains distinct from a
+missile target hit. Armageddon keeps its location, pending-timer and daily-limit guards.
+
+The complete catalog combines all ninety-nine school spells with twelve racial abilities and their thirty legal
+mastery contexts. Wing Buffet retains the original integer-root remainder adjustment, native caps and source
+ownership. Existing learning, legal source/cost/recovery, downstream effect and typed ordinary-file owners compose.
+Declared sources and classes are not natural campaign acquisition. No per-spell file replay is required.
+
+Source: [school source catalog](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp),
+[joined effects](../test/Bin/GameTest/GameTests_MM8Overlays.cpp),
+[racial effects](../test/Bin/GameTest/GameTests_MM8SpellsB.cpp),
+[Wing normalization](../src/Engine/Spells/MM8DragonSpells.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

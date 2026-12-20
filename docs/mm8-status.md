@@ -193,6 +193,18 @@ file owners. MAGIC-04 through MAGIC-08 close, reaching forty-eight of 200 requir
 Production is unchanged from the preceding full checkpoint. No full, unit or profile round repeats for test-only
 extensions or read-only Mind reconciliation. Light/Dark unique consumers and native actor behavior continue.
 
+The native combat and complete-spell batch closes seven further contracts after one combined shared checkpoint.
+It passes 2,121 unit, 1,001 MM8 and 844 MM7 regular checks, seventeen enabled MM8 complements and the Harmondale
+storage control, with forty-five explicit optional/reference skips. Scoped static checks and current hidden armor
+and house frames pass. An additional fresh native-profile case verifies real turn-based departure autosave refusal,
+RAM parking and ordinary retry. It complements the existing source-labelled ordinary-file phases.
+
+COMBAT-05, COMBAT-13 through COMBAT-15, MAGIC-01, MAGIC-09 and MAGIC-10 close, reaching fifty-five of the requested
+200 requirements and 345 formal items open. Original morale precision and turn-based arrival parity remain
+explicit reference limits. Supported monster-program and projectile/travel work continues in COMBAT-07 and
+COMBAT-08. The new house dialogue journey passes but SERVICE-05 retains its separate whole-contract review.
+
+
 
 
 
@@ -605,13 +617,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 226 | 445 |
+| Main delivery | 78 | 162 | 233 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 308 | 660 |
+| Total | 154 | 244 | 315 | 660 |
 
-The current census is **308 of 660**, or 46.7%, with **352 open**. Excluding foundations and separately deferred
-work gives **293 of 634 active delivery/GrayFace requirements**, or 46.2%. These are fixed requirement counts,
+The current census is **315 of 660**, or 47.7%, with **345 open**. Excluding foundations and separately deferred
+work gives **300 of 634 active delivery/GrayFace requirements**, or 47.3%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

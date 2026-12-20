@@ -423,7 +423,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 - [x] **COMBAT-02** Verify hit, armor, shields, blocking, resistance, luck, damage reduction and immunity behavior.
 - [x] **COMBAT-03** Verify attack, shoot, pass, recovery, movement and interruption in real time and turn-based mode.
 - [x] **COMBAT-04** Exercise all occupied positions, changing party sizes and incapacitated/recovering members.
-- [ ] **COMBAT-05** Audit native monster variants, hostility, target preferences, factions and actor-to-actor behavior
+- [x] **COMBAT-05** Audit native monster variants, hostility, target preferences, factions and actor-to-actor behavior
   through a finite catalog.
   Native factions, immobility and class/current-face preferences have representative controls, including a
   deterministic Dragon candidate-count oracle before combat. The finite variant catalog audit remains open.
@@ -443,10 +443,10 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
   occupied-body revival and independent-owner controls pass, including both ordinary-file continuation routes.
 - [x] **COMBAT-12** Implement and verify MM8 respawn HP/SP, destination, elapsed time, economy, quest and hire/recruit
   effects.
-- [ ] **COMBAT-13** Verify XP, awards, corpse ownership, loot receipts and repeated kills.
-- [ ] **COMBAT-14** Exercise victory/defeat with summons, active buffs, temporary equipment and dismissed spell
+- [x] **COMBAT-13** Verify XP, awards, corpse ownership, loot receipts and repeated kills.
+- [x] **COMBAT-14** Exercise victory/defeat with summons, active buffs, temporary equipment and dismissed spell
   sources.
-- [ ] **COMBAT-15** Verify save/load at every supported combat boundary and explicit native refusal for unsupported
+- [x] **COMBAT-15** Verify save/load at every supported combat boundary and explicit native refusal for unsupported
   boundaries.
 
 Native party-defeat controls now exercise actual lethal combat, island and Ravenshore revival, native week/gold/vital
@@ -462,7 +462,7 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 
 ## 8. Spells, abilities and spell sources
 
-- [ ] **MAGIC-01** Close every native spell/ability against its catalog entry, effect, cost, mastery and target
+- [x] **MAGIC-01** Close every native spell/ability against its catalog entry, effect, cost, mastery and target
   contract.
 - [x] **MAGIC-02** Verify Fire school learning, casting, sources, lifecycle and persistence.
 - [x] **MAGIC-03** Verify Air school learning, casting, sources, lifecycle and persistence.
@@ -471,8 +471,8 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 - [x] **MAGIC-06** Verify Spirit school learning, casting, sources, lifecycle and persistence.
 - [x] **MAGIC-07** Verify Mind school learning, casting, sources, lifecycle and persistence.
 - [x] **MAGIC-08** Verify Body school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-09** Verify Light school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-10** Verify Dark school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-09** Verify Light school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-10** Verify Dark school learning, casting, sources, lifecycle and persistence.
 - [x] **MAGIC-11** Verify Dark Elf abilities and their distinct native school/skill mapping.
 - [x] **MAGIC-12** Verify Vampire abilities and their distinct native school/skill mapping.
 - [x] **MAGIC-13** Verify Dragon abilities, basic attacks, summons and flight rules.

@@ -665,3 +665,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 summon caps, retained ownership and paired pet file continuation after focused actor and item integration.
 - 2026-12-20: Close MM8 item-effect, buff transaction, protected healing/control and travel contracts after the combined native-source and additional-character save checkpoint.
 - 2026-12-20: Close MM8 typed buff lifecycle and actor acquisition after the combined native producer, projectile and additional-character source-save checkpoint.
+- 2026-12-20: Close MM8 Fire and Air school contracts by finite source/effect and shared-file composition after one initialized focused remainder, without another full suite.

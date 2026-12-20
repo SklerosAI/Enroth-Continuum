@@ -3086,6 +3086,29 @@ Limit: Native retained identity and unused auxiliary power-zero behavior remain 
 wire owners and actual file transactions compose persistence without a source-by-file Cartesian replay. Original
 save imports, complete school effects and installed play acceptance remain separate predicates.
 
+### MAGIC-02 and MAGIC-03
+
+Every Fire and Air spell has a finite source and consumer disposition. Actual utility casts cover native payloads,
+replacement, physical consequences and ordinary expiry. The offensive matrix retains one initialized game across
+Sparks fans and muzzle geometry, Fire Spike caps, susceptible and immune contacts, Fireball collateral, visible
+Inferno and environmental refusals, four Fire Aura item records, three falling-source groups, grounded/airborne
+Jump and both legal Fly duration/expiry rows. Numerical, resource and learning evidence keep their distinct scope.
+
+Original falling actor contacts continue toward terrain impact. Native area receiving needs actual three-dimensional
+distance, actor radius and line of sight. An arbitrary horizontal offset or narrow rendered-height sample cannot
+establish a positive receiver requirement. Those earlier failed observations remain explicitly dispositioned.
+The existing uncapped viewport remains a port policy. Typed bank, item, sprite and session owners compose saved
+state with existing actual file journeys, without repeating a file matrix for every spell.
+
+Source: [actual Fire/Air consumers](../test/Bin/GameTest/GameTests_MM8SpellsC1.cpp),
+[one-game learning catalogue](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp),
+[shared source dispatch](../src/Engine/Spells/CastSpellInfo.cpp).
+
+Limit: Declared source, class, mastery, funds and spatial prerequisites are not natural acquisition. Methods and
+resource inputs are not per-mastery effect casts. The final extension is test-only, so current focused evidence
+composes the unchanged production checkpoint and existing file owners. Original imports and complete presentation
+acceptance remain separate.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

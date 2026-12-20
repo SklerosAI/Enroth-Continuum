@@ -178,6 +178,14 @@ Boon and Hour of Power. The actor acquisition and complete typed buff lifecycle 
 bringing this run to forty-one of 200 requirements and 359 formal items open. A current hidden Water spellbook
 frame passes. Earth and Water effect composition, Fire/Air remainders and Spirit/Body effect audits continue.
 
+The final Fire/Air remainder extends the existing initialized matrix with native falling-source records and
+ordinary impacts, actual airborne Jump refusal, and legal Fly payloads and waited expiry. The current focused
+case passes with no skips, and exact lane static evidence applies. Production is unchanged from the preceding
+full checkpoint and nine file phases, so neither repeats for this test-only extension. MAGIC-02 and MAGIC-03
+close by finite source and shared-consumer composition, reaching forty-three of 200 requirements and 357 formal
+items open. Water item-target utilities, Earth remote decoration admission and joined Spirit/Body effects continue.
+
+
 
 
 
@@ -588,13 +596,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 219 | 445 |
+| Main delivery | 78 | 162 | 221 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 301 | 660 |
+| Total | 154 | 244 | 303 | 660 |
 
-The current census is **301 of 660**, or 45.6%, with **359 open**. Excluding foundations and separately deferred
-work gives **286 of 634 active delivery/GrayFace requirements**, or 45.1%. These are fixed requirement counts,
+The current census is **303 of 660**, or 45.9%, with **357 open**. Excluding foundations and separately deferred
+work gives **288 of 634 active delivery/GrayFace requirements**, or 45.4%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

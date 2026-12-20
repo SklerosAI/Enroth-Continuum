@@ -464,8 +464,8 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 
 - [ ] **MAGIC-01** Close every native spell/ability against its catalog entry, effect, cost, mastery and target
   contract.
-- [ ] **MAGIC-02** Verify Fire school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-03** Verify Air school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-02** Verify Fire school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-03** Verify Air school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-04** Verify Water school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-05** Verify Earth school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-06** Verify Spirit school learning, casting, sources, lifecycle and persistence.

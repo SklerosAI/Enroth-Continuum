@@ -9,7 +9,9 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ItemEffectTestHelpers.h"
 #include "MM8PassiveEffectsTestHelpers.h"
+#include "MM8MissileDataTestHelpers.h"
 #include "Engine/AttackList.h"
+#include "Engine/Localization.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
@@ -1626,4 +1628,187 @@ GAME_TEST(MM8CompoundConsumers, RemainingElevenNativeVectorsReachStatsCapsAndLea
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_compound_definitions", cc::rows.size());
     testing::Test::RecordProperty("actual_stat_publication_source_states", states);
+}
+
+namespace compound_consumer_test {
+void source(EngineController &game, const Row &row, int rank, int state) {
+    ASSERT_NO_FATAL_FAILURE(reset(game, row, rank));
+    auto &hero = pParty->pCharacters[0];
+    const auto special = static_cast<ItemEnchantment>(row.special);
+    const ItemId id = carrier(hero, special);
+    ASSERT_NE(id, ITEM_NULL);
+    Item item = effect_test::nativeItem(id);
+    item.specialEnchantment = special; // Declared source acquisition on a legal native chance-positive carrier.
+    if (state == 1)
+        item.SetBroken();
+    if (state == 2)
+        ASSERT_TRUE(hero.inventory.tryAdd(item));
+    else
+        ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, item));
+}
+
+ItemId identifyingTarget(ItemId gear) {
+    for (int native = 1; native <= 151; ++native) {
+        const auto id = static_cast<ItemId>(native);
+        if (id != gear && pItemTable->items[id].identifyAndRepairDifficulty == 4)
+            return id;
+    }
+    return ITEM_NULL;
+}
+
+MonsterId identifyingMonster() {
+    for (MonsterId id : pMonsterStats->infos.indices())
+        if (std::to_underlying(id) <= 219 && pMonsterStats->infos[id].level > 11 && pMonsterStats->infos[id].level <= 14)
+            return id;
+    return MONSTER_INVALID;
+}
+} // namespace compound_consumer_test
+
+GAME_TEST(MM8CompoundActions, OceanBrewingIdentifyingPopupsAndIsolatedStormArrowsUseTheirPhysicalSourcesFromOneGame) {
+    namespace cc = compound_consumer_test;
+    const bool oldDamage = engine->config->debug.NoDamage.value();
+    const bool oldFullId = engine->config->debug.FullMonsterID.value();
+    const bool oldExtended = engine->config->settings.ExtendedMonsterInfo.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(oldDamage); engine->config->debug.FullMonsterID.setValue(oldFullId);
+        engine->config->settings.ExtendedMonsterInfo.setValue(oldExtended));
+    ASSERT_NO_FATAL_FAILURE(create(game, CLASS_MM8_DARK_ELF));
+    const auto ocean = std::ranges::find(cc::rows, 70, &cc::Row::special);
+    const auto identifying = std::ranges::find(cc::rows, 62, &cc::Row::special);
+    const auto storm = std::ranges::find(cc::rows, 69, &cc::Row::special);
+    ASSERT_NE(ocean, cc::rows.end());
+    ASSERT_NE(identifying, cc::rows.end());
+    ASSERT_NE(storm, cc::rows.end());
+    int brews = 0;
+    for (int rank : {0, 1, 5}) {
+        for (int state : {0, 1, 2}) {
+            SCOPED_TRACE(fmt::format("Ocean brew stored{} state{}", rank, state));
+            ASSERT_NO_FATAL_FAILURE(cc::source(game, *ocean, rank, state));
+            auto &hero = pParty->pCharacters[0];
+            const auto bottle = hero.inventory.tryAdd(effect_test::nativeItem(ITEM_POTION_BOTTLE));
+            ASSERT_TRUE(bottle);
+            const auto before = ore_test::nativeItem(*bottle);
+            Item reagent = effect_test::nativeItem(ITEM_REAGENT_WIDOWSWEEP_BERRIES);
+            const int power = reagent.GetReagentPower() + rank + (rank && state == 0 ? 2 : 0);
+            pParty->setHoldingItem(reagent);
+            auto expected = before;
+            expected.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(ITEM_POTION_CURE_WOUNDS));
+            expected.setRawDword(MM8ItemDword::ENCHANTMENT, power);
+            auto owners = ore_test::ownedItems(*pParty);
+            ASSERT_EQ(owners[0].back(), before);
+            owners[0].back() = expected;
+            const auto skill = hero.getSkillValue(SKILL_ALCHEMY);
+            const int gold = pParty->GetGold();
+            game.goToInventory(0);
+            ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, effect_test::point(bottle)));
+            EXPECT_EQ(ore_test::nativeItem(*bottle), expected);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            EXPECT_EQ(hero.getSkillValue(SKILL_ALCHEMY), skill);
+            EXPECT_EQ(hero.health, 1);
+            EXPECT_EQ(hero.mana, 1);
+            EXPECT_EQ(pParty->GetGold(), gold);
+            ++brews;
+        }
+    }
+    int itemPopups = 0;
+    for (int rank : {0, 1}) {
+        for (int state : {0, 1, 2}) {
+            SCOPED_TRACE(fmt::format("Identifying item stored{} state{}", rank, state));
+            ASSERT_NO_FATAL_FAILURE(cc::source(game, *identifying, rank, state));
+            auto &hero = pParty->pCharacters[0];
+            const ItemId gear = cc::carrier(hero, ITEM_ENCHANTMENT_OF_IDENTIFYING);
+            const ItemId id = cc::identifyingTarget(gear);
+            ASSERT_NE(id, ITEM_NULL);
+            Item item = effect_test::nativeItem(id);
+            item.flags &= ~ITEM_IDENTIFIED;
+            const auto target = hero.inventory.tryAdd(item);
+            ASSERT_TRUE(target);
+            auto expected = ore_test::nativeItem(*target);
+            const bool revealed = rank && state == 0;
+            if (revealed)
+                expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) | std::to_underlying(ITEM_IDENTIFIED));
+            auto owners = ore_test::ownedItems(*pParty);
+            ASSERT_EQ(owners[0].back(), ore_test::nativeItem(*target));
+            owners[0].back() = expected;
+            const auto skill = hero.getSkillValue(SKILL_ITEM_ID);
+            game.goToInventory(0);
+            ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, effect_test::point(target)));
+            EXPECT_EQ(target->IsIdentified(), revealed);
+            EXPECT_EQ(ore_test::nativeItem(*target), expected);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+            EXPECT_EQ(hero.getSkillValue(SKILL_ITEM_ID), skill);
+            EXPECT_EQ(hero.health, 1);
+            EXPECT_EQ(hero.mana, 1);
+            ++itemPopups;
+        }
+    }
+    engine->config->debug.FullMonsterID.setValue(false);
+    engine->config->settings.ExtendedMonsterInfo.setValue(false);
+    const MonsterId monster = cc::identifyingMonster();
+    ASSERT_NE(monster, MONSTER_INVALID);
+    const int level = pMonsterStats->infos[monster].level;
+    ASSERT_GT(level, 1 + 10);
+    ASSERT_LE(level, 1 + 3 + 10);
+    auto text = tapes.drawnTexts();
+    int monsterPopups = 0;
+    test.startTaping();
+    for (int rank : {0, 1}) {
+        for (int state : {0, 1, 2}) {
+            SCOPED_TRACE(fmt::format("Identifying monster stored{} state{} native{}", rank, state, std::to_underlying(monster)));
+            ASSERT_NO_FATAL_FAILURE(cc::source(game, *identifying, rank, state));
+            auto &hero = pParty->pCharacters[0];
+            game.goToGame();
+            for (Actor &actor : pActors)
+                actor.aiState = Removed;
+            const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            const int id = game.spawnMonster(pParty->pos + forward * 300, monster, SPAWN_STATIONARY)->id;
+            ASSERT_EQ(pActors[id].monsterInfo.level, level); // SPAWN_DUMMY would overwrite the original threshold level.
+            ASSERT_TRUE(pActors[id].buffs[ACTOR_BUFF_PARALYZED].Apply(
+                pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1)); // Declared popup scene quiescence.
+            const int nativeHp = pActors[id].monsterInfo.hp;
+            const auto owners = ore_test::ownedItems(*pParty);
+            const auto skill = hero.getSkillValue(SKILL_MONSTER_ID);
+            ASSERT_NO_FATAL_FAILURE(aimAtExpiryTarget(game, id)); // Reuse accepted real opaque actor pixels for held popup input.
+            game.pressButton(BUTTON_RIGHT);
+            game.tick(2);
+            const auto label = std::ranges::find(text.back(), localization->str(LSTR_HIT_POINTS), &DrawnText::text);
+            ASSERT_NE(label, text.back().end());
+            const auto data = std::ranges::find(text.back(), label->position + Pointi(91, 0), &DrawnText::position);
+            ASSERT_NE(data, text.back().end());
+            EXPECT_EQ(data->text, rank && state == 0 ? std::to_string(nativeHp) : localization->str(LSTR_UNKNOWN_VALUE));
+            game.releaseButton(BUTTON_RIGHT);
+            game.tick();
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+            EXPECT_EQ(hero.getSkillValue(SKILL_MONSTER_ID), skill);
+            EXPECT_EQ(hero.health, 1);
+            EXPECT_EQ(hero.mana, 1);
+            pActors[id].aiState = Removed;
+            ++monsterPopups;
+        }
+    }
+    test.stopTaping();
+    int arrows = 0;
+    for (int state : {0, 1, 2, 3}) { // Ordinary baseline, functional Storm, broken Storm and backpack Storm.
+        SCOPED_TRACE(fmt::format("Isolated Storm arrow state{}", state));
+        ASSERT_NO_FATAL_FAILURE(cc::source(game, *storm, 0, state ? state - 1 : 0));
+        auto &hero = pParty->pCharacters[0];
+        const ItemId gear = cc::carrier(hero, ITEM_ENCHANTMENT_OF_STORM);
+        if (!state)
+            hero.inventory.find(gear)->specialEnchantment = ITEM_ENCHANTMENT_NULL;
+        ASSERT_GT(pItemTable->specialEnchantments[ITEM_ENCHANTMENT_OF_STORM].chanceByItemType[pItemTable->items[gear].type], 0);
+        hero.uLevel = 100; // Explicit survival reserve for the accepted255-point actual arrow fixture.
+        hero.health = hero.GetMaxHealth();
+        ASSERT_GT(hero.health, 255);
+        ASSERT_NO_FATAL_FAILURE(missile_data_test::arrow(game, state == 1 ? 127 : 255));
+        ++arrows;
+    }
+    EXPECT_EQ(brews, 9);
+    EXPECT_EQ(itemPopups, 6);
+    EXPECT_EQ(monsterPopups, 6);
+    EXPECT_EQ(arrows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_Ocean_brews", brews);
+    testing::Test::RecordProperty("actual_Identifying_item_popups", itemPopups);
+    testing::Test::RecordProperty("actual_Identifying_monster_popups", monsterPopups);
+    testing::Test::RecordProperty("actual_isolated_Storm_arrow_contacts", arrows);
 }

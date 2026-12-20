@@ -1068,7 +1068,9 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
             object->vVelocity = Vec3f(0, 0, 0);
             int yaw = object->uFacing - TrigLUT.uIntegerDoublePi;
             SpriteObject temp = *object;
-            for (int i = 0; i < 8; i++) {
+            // MM8-Rel.exe46C405..46C462 creates seven children before removing the original parent.
+            const int blossomParticles = engine->gameTitle() == GameTitle::MM8 ? 7 : 8;
+            for (int i = 0; i < blossomParticles; i++) {
                 int yawRandomDelta = grng->randomInSegment(-128, 128);
                 int randomSpeed = grng->randomInSegment(5, 500);
                 yaw += TrigLUT.uIntegerQuarterPi;

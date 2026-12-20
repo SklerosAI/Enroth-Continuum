@@ -517,13 +517,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 197 | 445 |
+| Main delivery | 78 | 162 | 198 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 279 | 660 |
+| Total | 154 | 244 | 280 | 660 |
 
-The current census is **279 of 660**, or 42.3%, with **381 open**. Excluding foundations and separately deferred
-work gives **264 of 634 active delivery/GrayFace requirements**, or 41.6%. These are fixed requirement counts,
+The current census is **280 of 660**, or 42.4%, with **380 open**. Excluding foundations and separately deferred
+work gives **265 of 634 active delivery/GrayFace requirements**, or 41.8%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

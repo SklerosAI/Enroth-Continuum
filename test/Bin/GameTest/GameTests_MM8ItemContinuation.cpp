@@ -1,3 +1,8 @@
+#include <algorithm>
+#include <sstream>
+#include <string>
+#include <tuple>
+
 #include "Testing/Game/GameTest.h"
 #include "MM8ItemContinuationTestHelpers.h"
 #include "MM8PassiveEffectsTestHelpers.h"
@@ -5,6 +10,9 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Spells/MM8RacialSpells.h"
+#include "Engine/PriceCalculator.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "GUI/UI/Houses/Shops.h"
 
 namespace it = item_continuation_test;
 
@@ -198,4 +206,120 @@ GAME_TEST(MM8WaterEquipmentProbe, Native528AndWaterWalkingProtectRealHazardsWhil
     EXPECT_EQ(rows, 18);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_water_equipment_source_state_policy_rows", rows);
+}
+
+namespace antique_consumer_test {
+int rawNativeValue() {
+    std::istringstream rows(std::string(engine->resources()->eventsData("spcitems.txt").str()));
+    std::string line;
+    for (int index = 0; index <= 3 + 58; ++index)
+        if (!std::getline(rows, line))
+            throw Exception("Native Antique source row is missing");
+    std::istringstream fields(line);
+    std::string value;
+    for (int index = 0; index <= 14; ++index)
+        if (!std::getline(fields, value, '\t'))
+            throw Exception("Native Antique value field is missing");
+    std::erase(value, '"');
+    if (!value.empty() && (value.front() == 'x' || value.front() == 'X'))
+        value.erase(value.begin());
+    return std::stoi(value);
+}
+
+void sellScreen(EngineController &game) {
+    constexpr auto house = static_cast<HouseId>(1);
+    pack_test::enterOutdoorHouse(game, "out01.odm", house); // Original door input with declared placement.
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+}
+} // namespace antique_consumer_test
+
+GAME_TEST(MM8AntiqueConsumer, NativeValueOnlyPremiumReachesRealRenderedOffersAndExactlyOneSaleFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_KNIGHT));
+    auto &hero = pParty->pCharacters[0];
+    const auto id = static_cast<ItemId>(1);
+    const auto witness = static_cast<ItemId>(2);
+    ASSERT_EQ(pItemTable->items[id].rarity, RARITY_COMMON);
+    ASSERT_EQ(pItemTable->items[id].type, ITEM_TYPE_SINGLE_HANDED);
+    ASSERT_GT(pItemTable->specialEnchantments[ITEM_ENCHANTMENT_ANTIQUE].chanceByItemType[pItemTable->items[id].type], 0);
+    const int rawValue = antique_consumer_test::rawNativeValue();
+    ASSERT_GT(rawValue, 1);
+    const int base = pItemTable->items[id].baseValue;
+    // Native 0x4550E5..0x45513B uses the raw value as a multiplier through10 and as an addition above10.
+    const int antiqueValue = rawValue <= 10 ? base * rawValue : base + rawValue;
+    ASSERT_GT(antiqueValue, base);
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue::none());
+    hero.setSkillValue(SKILL_ITEM_ID, CombinedSkillValue::none());
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    int rows = 0;
+    auto offers = tapes.allGUIWindowsText(); // DrawTitleText publishes here, independently of plain DrawText calls.
+    for (const auto [antique, identified, broken] : std::array{std::tuple{false, true, false},
+        std::tuple{true, true, false}, std::tuple{true, false, false}, std::tuple{true, true, true}}) {
+        SCOPED_TRACE(fmt::format("antique{} identified{} broken{}", antique, identified, broken));
+        game.goToGame();
+        pParty->takeHoldingItem();
+        hero.inventory.clear(); // Declared source acquisition and break/identification states.
+        ASSERT_TRUE(hero.inventory.tryAdd(effect_test::nativeItem(witness)));
+        const auto retained = ore_test::ownedItems(*pParty);
+        Item item = effect_test::nativeItem(id);
+        item.specialEnchantment = antique ? ITEM_ENCHANTMENT_ANTIQUE : ITEM_ENCHANTMENT_NULL;
+        item.flags = ItemFlags((identified ? 1 : 0) | (broken ? 2 : 0));
+        ASSERT_TRUE(hero.inventory.tryAdd(item));
+        const int value = antique ? antiqueValue : base;
+        EXPECT_EQ(hero.inventory.find(id)->GetValue(), value);
+        ASSERT_NO_FATAL_FAILURE(antique_consumer_test::sellScreen(game));
+        currentLocationInfo().reputation = 0;
+        pParty->SetGold(100000); // Explicit sale ledger reserve, not earned currency.
+        ASSERT_EQ(PriceCalculator::playerMerchant(&hero), 0);
+        auto entry = hero.inventory.find(id);
+        ASSERT_TRUE(entry);
+        ASSERT_EQ(houseTable[static_cast<HouseId>(1)].fPriceMultiplier, 1.5f);
+        const int sale = broken ? 1 : std::max(1, static_cast<int>(value / 3.5));
+        EXPECT_EQ(hero.SelectPhrasesTransaction(entry.get(), HOUSE_TYPE_WEAPON_SHOP, static_cast<HouseId>(1), SHOP_SCREEN_SELL),
+            MERCHANT_PHRASE_PRICE);
+        const auto owned = ore_test::ownedItems(*pParty);
+        const auto cursor = ore_test::nativeItem(pParty->pPickedItem);
+        const Time time = pParty->GetPlayingTime();
+        const int hp = hero.health;
+        const int sp = hero.mana;
+        const auto merchant = hero.getSkillValue(SKILL_MERCHANT);
+        const Pointi point = effect_test::point(entry);
+        test.startTaping();
+        game.moveMouse(point);
+        game.tick(); // Actual shop hover publishes the offer through the quote consumer.
+        EXPECT_TRUE(std::ranges::any_of(offers.back(), [sale](const std::string &line) {
+            return line.find(std::to_string(sale)) != std::string::npos;
+        }));
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        EXPECT_EQ(pParty->GetGold(), 100000);
+        game.pressAndReleaseButton(BUTTON_LEFT, point);
+        game.tick();
+        EXPECT_FALSE(hero.inventory.find(id));
+        EXPECT_EQ(ore_test::ownedItems(*pParty), retained);
+        EXPECT_EQ(pParty->GetGold(), 100000 + sale);
+        EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), cursor);
+        game.pressAndReleaseButton(BUTTON_LEFT, point);
+        game.tick(); // The consumed owner cannot sell twice.
+        test.stopTaping();
+        EXPECT_EQ(pParty->GetGold(), 100000 + sale);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), retained);
+        EXPECT_EQ(pParty->GetPlayingTime(), time);
+        EXPECT_EQ(hero.health, hp);
+        EXPECT_EQ(hero.mana, sp);
+        EXPECT_EQ(hero.getSkillValue(SKILL_MERCHANT), merchant);
+        ++rows;
+    }
+    EXPECT_EQ(rows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_Antique_value_offer_sale_source_states", rows);
 }

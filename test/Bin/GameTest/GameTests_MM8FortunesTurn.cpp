@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <cmath>
+#include <numbers>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -16,6 +18,9 @@
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
+#include "Engine/Timer.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
@@ -1135,4 +1140,327 @@ GAME_TEST(MM8NativeRewardConflicts, OriginalOreTopicsPublishOnceWithIndependentH
     EXPECT_EQ(rows, 6);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_native_reward_capacity_held_cursor_rows", rows);
+}
+
+
+namespace native_shelf_test {
+struct Source {
+    const char *map;
+    int event;
+    int gate;
+    int limit;
+    int tier;
+    int kind; // Mixed, fixed, authored scroll, authored book, random scroll.
+    std::array<int, 5> items;
+};
+
+// Independent numeric projection of the owned original map scripts, not the Fortune recognizer.
+constexpr std::array<Source, 22> sources = {{
+    {"d09.blv", 452, 52, 1, 3, 0, {401, 412, 414, 479, 467}},
+    {"d09.blv", 453, 39, 1, 0, 1, {744}},
+    {"d09.blv", 454, 49, 1, 3, 0, {401, 412, 414, 479, 467}},
+    {"d09.blv", 455, 50, 1, 5, 0, {401, 412, 414, 479, 467}},
+    {"d09.blv", 456, 51, 1, 2, 0, {401, 412, 414, 479, 467}},
+    {"d09.blv", 457, 53, 1, 2, 0, {401, 412, 414, 479, 467}},
+    {"d09.blv", 458, 40, 1, 0, 1, {747}},
+    {"d20.blv", 452, 39, 3, 5, 2, {368, 357, 346, 335, 302}},
+    {"d20.blv", 453, 40, 3, 5, 2, {334, 355, 356, 357, 367}},
+    {"d20.blv", 454, 41, 1, 0, 3, {424, 435, 446, 457, 468}},
+    {"d20.blv", 455, 42, 1, 0, 3, {401, 412, 411, 423, 434}},
+    {"d40.blv", 451, 39, 3, 5, 4, {}}, {"d40.blv", 452, 40, 3, 5, 4, {}},
+    {"d40.blv", 454, 41, 3, 5, 4, {}}, {"d40.blv", 456, 42, 3, 5, 4, {}},
+    {"d40.blv", 457, 43, 3, 5, 4, {}}, {"d40.blv", 458, 44, 3, 5, 4, {}},
+    {"d40.blv", 459, 45, 3, 5, 4, {}}, {"d40.blv", 460, 46, 3, 5, 4, {}},
+    {"d40.blv", 461, 47, 3, 5, 4, {}}, {"d40.blv", 462, 48, 3, 5, 4, {}},
+    {"d44.blv", 451, 39, 3, 5, 4, {}}
+}};
+
+int weight(int id, int tier) {
+    const int school = (id - 300) / 11;
+    const int rank = (id - 300) % 11;
+    if (tier == 2)
+        return school < 7 && rank < 7 ? 2 : 0;
+    if (tier == 3)
+        return school < 7 ? (rank >= 4 && rank < 10 ? 2 : 0) : (rank < 4 ? 1 : 0);
+    return school < 7 ? (rank == 10 ? 1 : 0) : (rank >= 4 && rank <= 9 ? (rank >= 7 ? 2 : 1) : 0);
+}
+
+int total(int tier) { return tier == 2 ? 98 : tier == 3 ? 92 : 25; }
+
+int selected(int tier, int roll, bool fixed) {
+    int cumulative = 0;
+    for (int id = 300; id <= 398; ++id) {
+        cumulative += weight(id, tier);
+        if (cumulative >= roll + fixed)
+            return id;
+    }
+    throw Exception("Original scroll weight fixture exhausted");
+}
+
+class Random : public RandomEngine {
+ public:
+    explicit Random(std::vector<std::pair<int, int>> choices) : _old(grng), _choices(std::move(choices)) { grng = this; }
+    ~Random() override { grng = _old; }
+    float randomFloat() override { return _old->randomFloat(); }
+    int random(int bound) override {
+        bounds.push_back(bound);
+        if (_next >= _choices.size() || bound != _choices[_next].first)
+            throw Exception("Unexpected native shelf draw{} at{}", bound, _next);
+        return _choices[_next++].second;
+    }
+    int peek(int bound) const override {
+        if (_next >= _choices.size() || bound != _choices[_next].first)
+            throw Exception("Unexpected native shelf peek{} at{}", bound, _next);
+        return _choices[_next].second;
+    }
+    void seed(int value) override { _old->seed(value); }
+    bool consumed() const { return _next == _choices.size(); }
+    std::vector<int> bounds;
+ private:
+    RandomEngine *_old;
+    std::vector<std::pair<int, int>> _choices;
+    size_t _next = 0;
+};
+
+void point(EngineController &game, int event) {
+    for (int index = 0; index < std::ssize(pIndoor->faces); ++index) {
+        const BLVFace &face = pIndoor->faces[index];
+        if (face.eventId != event || !face.Clickable() || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, pIndoor->vertices[vertex].z);
+        for (int side : {1, -1}) {
+            for (int distance : {100, 180, 250, 320}) {
+                const Vec3f stand(center.x + side * normal.x * distance, center.y + side * normal.y * distance, floor + 1);
+                if (!pIndoor->GetSector(stand))
+                    continue;
+                const Vec2f delta = center.xy() - stand.xy();
+                const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+                const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                    180 / std::numbers::pi), -40, 40);
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                try {
+                    game.pointMouseAtFace(index);
+                } catch (const Exception &) {
+                    continue;
+                }
+                if (engine->PickMouseForInteraction().pid == Pid::face(index))
+                    return;
+            }
+        }
+    }
+    throw Exception("No in-range original shelf face for{}", event);
+}
+
+MM8ItemRecord record(int id, bool identified = false) {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, id);
+    result.setRawDword(MM8ItemDword::FLAGS, identified ? 1 : 0);
+    return result;
+}
+
+std::string bytes(const MM8ItemRecord &item) {
+    return std::string(reinterpret_cast<const char *>(item.bytes().data()), item.bytes().size());
+}
+
+std::vector<MM8ItemRecord> world() {
+    std::vector<MM8ItemRecord> result;
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.containing_item.itemId != ITEM_NULL)
+            result.push_back(ore_test::nativeItem(sprite.containing_item));
+    std::ranges::sort(result, {}, bytes);
+    return result;
+}
+
+void verifySource(const Source &source) {
+    const auto &program = engine->_localEventMap;
+    const auto &guard = program.instruction(source.event, 0);
+    ASSERT_EQ(guard.opcode, EVENT_Compare);
+    EXPECT_EQ(guard.data.variable_descr.type, static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + source.gate));
+    EXPECT_EQ(guard.data.variable_descr.value, source.limit);
+    const auto verifyGrant = [&](int step, int id, bool generated) {
+        const auto &grant = program.instruction(source.event, step);
+        ASSERT_EQ(grant.opcode, generated ? EVENT_GiveItem : EVENT_Add);
+        if (generated) {
+            EXPECT_EQ(std::to_underlying(grant.data.give_item_descr.treasure_level), source.tier);
+            EXPECT_EQ(grant.data.give_item_descr.treasure_type, RANDOM_ITEM_SPELL_SCROLL);
+            EXPECT_EQ(std::to_underlying(grant.data.give_item_descr.item_id), id);
+        } else {
+            EXPECT_EQ(grant.data.variable_descr.type, VAR_PlayerItemInHands);
+            EXPECT_EQ(grant.data.variable_descr.value, id);
+        }
+    };
+    if (source.kind == 1) {
+        verifyGrant(1, source.items[0], false);
+    } else if (source.kind == 0) {
+        verifyGrant(2, 0, true);
+        for (int edge = 0; edge < 5; ++edge)
+            verifyGrant(5 + 2 * edge, source.items[edge], false);
+    } else if (source.kind == 4) {
+        verifyGrant(3, 0, true);
+    } else {
+        for (int edge = 0; edge < 5; ++edge)
+            verifyGrant(3 + 2 * edge, source.items[edge], source.kind == 2);
+    }
+}
+} // namespace native_shelf_test
+
+GAME_TEST(MM8FortunesTurn, NativeBookshelfCataloguePoolsPrerequisitesAndFullPackDeliveryWorkWithoutFortune) {
+    using native_shelf_test::Source;
+    using native_shelf_test::Random;
+    using native_shelf_test::point;
+    using native_shelf_test::record;
+    using native_shelf_test::bytes;
+    using native_shelf_test::world;
+    using native_shelf_test::verifySource;
+    using native_shelf_test::sources;
+    using native_shelf_test::total;
+    using native_shelf_test::selected;
+    using native_shelf_test::weight;
+    const char *oldFlag = std::getenv("ENROTH_MM8_MONSTER_LOOT_REROLL");
+    const std::optional<std::string> old = oldFlag ? std::optional<std::string>(oldFlag) : std::nullopt;
+    ::unsetenv("ENROTH_MM8_MONSTER_LOOT_REROLL");
+    MM_AT_SCOPE_EXIT({
+        if (old)
+            ::setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", old->c_str(), 1);
+        else
+            ::unsetenv("ENROTH_MM8_MONSTER_LOOT_REROLL");
+    });
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    EXPECT_FALSE(mm8::mods::monsterLootRerollEnabled(GameTitle::MM8));
+    engine->config->debug.NoActors.setValue(true);
+    const std::array<size_t, 5> roster = {0, 7, 11, 28, 49};
+    pack_test::setOrder(roster, 0); // Declared five occupied native recipients, not recruitment evidence.
+    const bool wasPaused = gameTimer->isPaused();
+    MM_AT_SCOPE_EXIT(gameTimer->setPaused(wasPaused));
+    const auto fortune = pParty->mm8Fortune;
+    int rows = 0;
+    int poolRows = 0;
+    std::vector<SpriteObject> sceneSprites;
+    const auto input = [&](const Source &source, int beforeGate, int afterGate, int expectedId, bool identified,
+                           std::vector<std::pair<int, int>> draws, int conflict) {
+        SCOPED_TRACE(fmt::format("{} event{} row{} conflict{}", source.map, source.event, rows, conflict));
+        gameTimer->setPaused(false);
+        pParty->takeHoldingItem();
+        pSpriteObjects = sceneSprites; // Reset earlier declared row fixtures before the measured ownership baseline.
+        ASSERT_NO_FATAL_FAILURE(point(game, source.event));
+        gameTimer->setPaused(true);
+        pParty->takeHoldingItem();
+        for (auto &body : pParty->pCharacters) {
+            body.inventory.clear(); // Capacity fixture, all50 retained body records are compared below.
+            if (conflict == 2)
+                while (mm8::addItemById(&body.inventory, static_cast<ItemId>(200), 1)) {}
+        }
+        engine->_persistentVariables.mapVars[source.gate] = beforeGate;
+        Item held;
+        const auto heldRecord = record(2, true);
+        if (conflict) {
+            applyMM8WorldItem(heldRecord, mm8::liveInventoryContext(), &held);
+            pParty->setHoldingItem(held);
+        }
+        const auto before = ore_test::ownedItems(*pParty);
+        auto expected = before;
+        auto expectedWorld = world();
+        const auto gold = pParty->GetGold();
+        const auto generated = pParty->mm8GeneratedArtifacts;
+        const auto collected = pParty->mm8ArtifactCollection;
+        if (expectedId && conflict == 1)
+            expected[0].push_back(heldRecord);
+        if (expectedId && conflict == 2)
+            expectedWorld.push_back(heldRecord);
+        std::ranges::sort(expectedWorld, {}, bytes);
+        {
+            Random random(std::move(draws));
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(2);
+            EXPECT_TRUE(random.consumed());
+        }
+        EXPECT_EQ(engine->_persistentVariables.mapVars[source.gate], afterGate);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        EXPECT_EQ(world(), expectedWorld);
+        if (expectedId)
+            EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), record(expectedId, identified));
+        else if (conflict)
+            EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), heldRecord);
+        else
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
+        EXPECT_EQ(pParty->mm8ArtifactCollection, collected);
+        EXPECT_EQ(pParty->mm8Fortune, fortune);
+        EXPECT_FALSE(monsterLootPopupOpen());
+        ++rows;
+    };
+    for (const Source &source : sources) {
+        gameTimer->setPaused(false);
+        pParty->takeHoldingItem();
+        game.teleportTo(pMapTable->GetMapInfo(source.map), Vec3f(), 0);
+        sceneSprites = pSpriteObjects;
+        ASSERT_NO_FATAL_FAILURE(verifySource(source));
+        engine->config->gameplay.FixItemGeneration.setValue(true);
+        for (int conflict : {0, 1, 2}) {
+            if (source.kind == 1) {
+                ASSERT_NO_FATAL_FAILURE(input(source, 0, 1, source.items[0], true, {}, conflict));
+            } else if (source.kind == 0) {
+                for (int outer : {0, 1, 2, 4, 5}) {
+                    const bool generated = outer < 3;
+                    std::vector<std::pair<int, int>> draws = {{6, outer}};
+                    if (generated)
+                        draws.emplace_back(total(source.tier), 0);
+                    ASSERT_NO_FATAL_FAILURE(input(source, 0, outer == 5 ? 0 : 1,
+                        generated ? selected(source.tier, 0, true) : 0, false, draws, conflict));
+                }
+                for (int edge = 0; edge < 6; ++edge) {
+                    ASSERT_NO_FATAL_FAILURE(input(source, 0, edge < 4 ? 1 : 0, edge < 5 ? source.items[edge] : 0,
+                        true, {{6, 3}, {6, edge}, {6, edge}}, conflict));
+                }
+            } else {
+                for (int edge = 0; edge < 6; ++edge) {
+                    const bool grant = edge < 5;
+                    std::vector<std::pair<int, int>> draws = {{6, edge}};
+                    if (grant && source.tier)
+                        draws.emplace_back(total(source.tier), 0);
+                    const int id = grant ? (source.kind == 4 ? selected(source.tier, 0, true) : source.items[edge]) : 0;
+                    ASSERT_NO_FATAL_FAILURE(input(source, source.limit - 1, source.limit, id, source.kind == 3, draws, conflict));
+                }
+            }
+            // Native d20/d40/d44 exhausted branches still fall through StatusText to the counter increment.
+            const int exhaustedGate = source.kind <= 1 ? source.limit : source.limit + 1;
+            ASSERT_NO_FATAL_FAILURE(input(source, source.limit, exhaustedGate, 0, false, {}, conflict));
+        }
+        pSpriteObjects = sceneSprites;
+    }
+    for (int tier : {2, 3, 5}) {
+        const auto source = *std::ranges::find_if(sources, [tier](const Source &value) { return value.tier == tier && value.kind == 0; });
+        gameTimer->setPaused(false);
+        pParty->takeHoldingItem();
+        game.teleportTo(pMapTable->GetMapInfo(source.map), Vec3f(), 0);
+        sceneSprites = pSpriteObjects;
+        int sum = 0;
+        for (int id = 300; id <= 398; ++id) {
+            ASSERT_EQ(pItemTable->items[static_cast<ItemId>(id)].type, ITEM_TYPE_SPELL_SCROLL);
+            EXPECT_EQ(pItemTable->items[static_cast<ItemId>(id)].uChanceByTreasureLvl[static_cast<ItemTreasureLevel>(tier)], weight(id, tier));
+            sum += weight(id, tier);
+        }
+        ASSERT_EQ(sum, total(tier));
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (int roll = 0; roll < total(tier); ++roll) {
+                ASSERT_NO_FATAL_FAILURE(input(source, 0, 1, selected(tier, roll, fixed), false, {{6, 0}, {total(tier), roll}}, 0));
+                ++poolRows;
+            }
+        }
+        pSpriteObjects = sceneSprites;
+    }
+    testing::Test::RecordProperty("native_shelf_reward_sources", sources.size());
+    testing::Test::RecordProperty("native_shelf_actual_input_rows", rows);
+    testing::Test::RecordProperty("native_shelf_original_and_fixed_pool_rows", poolRows);
+    EXPECT_EQ(poolRows, 430);
 }

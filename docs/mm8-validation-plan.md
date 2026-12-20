@@ -134,10 +134,10 @@ assertions, fixture setup or repeated accepted checks. Preserve every requiremen
 | 9 | Complete class creation, promotion, equipment and retained journeys | 5 |
 | 10 | Native data, startup, events, services, books, saves, UI, media, campaign and custom consumers | 100 |
 
-The initial slice covers CLASS-01, CLASS-06, CLASS-07 and CLASS-08. CLASS-01, CLASS-06 and CLASS-07 now close.
-Continue the remaining CLASS-08 teaching predicates. Reconcile authored topics, costs, class/mastery ceilings
-and stat, quest, access and membership prerequisites against existing source and evidence. Add only
-missing native consumers or acceptance branches. The local SSD queue preserves all 200 literal requirements,
+The initial CLASS-01, CLASS-06, CLASS-07 and CLASS-08 slice closes. Continue CLASS-11 and CLASS-12 with a finite
+native species-consumer census, followed by cross-state vital/cache acceptance and class/UI/save consistency.
+Reuse accepted native growth, teacher, regeneration and spell witnesses. Add only missing consumers or branches.
+The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and
 explicit substitutions. Reconcile against the live checklist if another session changes it.
 

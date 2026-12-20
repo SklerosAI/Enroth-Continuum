@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -8,11 +11,22 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/SaveLoad.h"
 
 #include "Engine/Data/HouseEnums.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Character.h"
@@ -40,6 +54,9 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Split.h"
+#include "Utility/String/Transformations.h"
+#include "Library/Serialization/Serialization.h"
 
 static constexpr int poorReply = 124; // Indexes into pNPCTopics.
 static constexpr int requirementsReply = 127; // Rank, mastery or stat below the step's prerequisite.
@@ -98,10 +115,84 @@ static NPCData &teacherFor(int topic) {
     return *teacher;
 }
 
+static bool tryIndoorTeacherHouse(EngineController &game, std::string_view map, HouseId house) {
+    game.goToGame();
+    Vec3f arrival;
+    int yaw = 0;
+    if (map == "d24.blv") {
+        arrival = {-4458, -1472, -3007}; // Native door225, sector16, above the floor.
+        yaw = 180;
+    } else if (map == "eleme.blv") {
+        arrival = {0, 0, 49}; // Native out01.event505 incoming placement.
+        yaw = 90;
+    } else if (map == "d17.blv") {
+        arrival = {223, -8, 170}; // Native Dragon cave arrival.
+        yaw = 191;
+    } else {
+        throw Exception("No verified native arrival for teacher map {}", map);
+    }
+    game.teleportTo(pMapTable->GetMapInfo(map), arrival, yaw);
+    game.goToGame();
+    const auto correct = [&] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
+    };
+    for (size_t index = 0; index < pIndoor->faces.size(); ++index) {
+        const BLVFace face = pIndoor->faces[index];
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.isInteractive(face.eventId) ||
+            face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
+                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
+            }))
+            continue;
+        const auto center = face.boundingBox.center();
+        const auto normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, pIndoor->vertices[vertex].z);
+        for (int side : {1, -1}) {
+            Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, floor + 1);
+            int sector = pIndoor->GetSector(stand);
+            int floorFace = -1;
+            const float floorZ = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
+            if (!sector || floorFace < 0 || floorZ == -30000)
+                continue;
+            stand.z = floorZ + 1;
+            const auto delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aim, 0, -20, 20}) {
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (correct())
+                    return true;
+                game.goToGame();
+                try {
+                    game.pointMouseAtFace(index);
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                } catch (const Exception &) {
+                    // A face can be occluded from one side.
+                }
+                if (correct())
+                    return true;
+                game.goToGame();
+            }
+        }
+    }
+    return false;
+}
+
 static void talkToTeacher(EngineController &game, std::string_view map, int topic) {
     // Enters the house of the NPC that owns the topic and picks that resident.
     NPCData &teacher = teacherFor(topic);
-    pack_test::enterOutdoorHouse(game, map, teacher.house);
+    if (map.ends_with(".blv")) {
+        ASSERT_TRUE(tryIndoorTeacherHouse(game, map, teacher.house));
+    } else {
+        pack_test::enterOutdoorHouse(game, map, teacher.house);
+    }
     const auto resident = std::ranges::find(houseNpcs, &teacher, &HouseNpcDesc::npc);
     ASSERT_NE(resident, houseNpcs.end());
     if (currentHouseNpc != resident - houseNpcs.begin()) {
@@ -176,6 +267,62 @@ static void checkStatGate(EngineController &game, TestController &test, CommonTa
     EXPECT_EQ(goldTape, tape(10000, 10000 - fee));
     EXPECT_EQ(skillTape, tape(CombinedSkillValue(7, MASTERY_EXPERT), CombinedSkillValue(7, MASTERY_MASTER)));
     EXPECT_EQ(labelTape, tape(std::string(), reply(requirementsReply), std::string(), offer(MASTERY_MASTER, skill, fee), std::string()));
+}
+
+static MapId teacherHouseLocation(HouseId house) {
+    const Blob text = engine->resources()->eventsData("2devents.txt");
+    for (std::string_view line : split(text.str()).by("\r\n").drop(2).skip("")) {
+        const std::array<std::string_view, 24> fields = split(line).by('\t').resize(24, "");
+        if (fromString<int>(fields[0]) == std::to_underlying(house))
+            return static_cast<MapId>(fromString<int>(trim(fields[3]))); // Native building location, not its exit-map column.
+    }
+    throw Exception("Native teacher house has no building location");
+}
+
+static std::array<int, 3> nativeTeacherFees(int skill) {
+    // Fee families are pinned against the original instruction immediates.
+    if (skill < 8 || skill == 25 || skill == 35 || skill == 38)
+        return {2000, 5000, 8000};
+    if (skill <= 11)
+        return {1000, 3000, 7000};
+    if (skill <= 23)
+        return {1000, 4000, 8000};
+    if (skill == 30)
+        return {500, 5000, 8000};
+    return {500, 2500, 6000};
+}
+
+static std::vector<uint64_t> teacherOwnerState(const Character &body) {
+    std::vector<uint64_t> result = {static_cast<uint64_t>(body.classType), body.experience,
+        static_cast<uint64_t>(body.uLevel), static_cast<uint64_t>(body.uSkillPoints)};
+    for (int native = 0; native < 39; ++native)
+        result.push_back(body.getSkillValue(*mm8::engineSkill(native)).joined());
+    const auto packBits = [&](const auto &bits) {
+        uint64_t word = 0;
+        int shift = 0;
+        for (auto index : bits.indices()) {
+            word |= static_cast<uint64_t>(bits[index]) << shift;
+            if (++shift == 64) {
+                result.push_back(word);
+                word = 0;
+                shift = 0;
+            }
+        }
+        if (shift)
+            result.push_back(word);
+    };
+    packBits(body.bHaveSpell);
+    packBits(body.mm8KnownSpells);
+    packBits(body._achievedAwardsBits);
+    packBits(body._characterEventBits);
+    return result;
+}
+
+static std::vector<std::vector<uint64_t>> teacherRetainedState() {
+    std::vector<std::vector<uint64_t>> result;
+    for (size_t owner = 0; owner < 50; ++owner)
+        result.push_back(teacherOwnerState(pParty->pCharacters.rosterAt(owner)));
+    return result;
 }
 
 GAME_TEST(MM8MasteryTeachers, MerchantExpertRefusesOneGoldShortAndTakesTheExactFee) {
@@ -498,4 +645,222 @@ GAME_TEST(MM8MasteryTeachers, RequotedOfferRefusesAfterACloseAMovedTeacherOrNewR
     EXPECT_EQ(labelTape, tape(std::string(), offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), std::string(),
                               offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), reply(requirementsReply), std::string(),
                               offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), reply(requirementsReply), std::string()));
+}
+
+GAME_TEST(MM8MasteryTeachers, EveryAuthoredTeacherEnforcesPrerequisitesAndSettlesExactlyOnceWithoutMembership) {
+    ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_KNIGHT));
+    const bool damage = engine->config->debug.NoDamage.value();
+    ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(damage); });
+    engine->config->debug.NoDamage.setValue(true); // Late-map damage protection fixture.
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    std::map<HouseId, std::set<std::string>> doors;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const auto &file = pMapTable->pInfos[map].fileName;
+        if (!file.ends_with(".odm") && !file.ends_with(".blv"))
+            continue;
+        auto events = EvtProgram::load(engine->resources()->eventsData(file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
+        for (auto trigger : events.enumerateTriggers(EVENT_SpeakInHouse))
+            doors[events.instruction(trigger.eventId, trigger.eventStep).data.house_id].insert(file);
+    }
+    struct Route {
+        int event;
+        std::string map;
+    };
+    std::vector<Route> routes;
+    std::set<int> owned;
+    const auto &rules = mm8::masteryTrainingRules();
+    for (const auto &npc : pNPCStats->pNPCData) {
+        for (unsigned event : topics(npc)) {
+            if (!mm8::decodeMasteryTrainingTopic(rules, event))
+                continue;
+            ASSERT_TRUE(owned.insert(event).second);
+            ASSERT_FALSE(doors[npc.house].empty());
+            const auto &map = pMapTable->pInfos[teacherHouseLocation(npc.house)].fileName;
+            ASSERT_TRUE(doors[npc.house].contains(map));
+            routes.push_back({static_cast<int>(event), map});
+        }
+    }
+    ASSERT_EQ(owned.size(), 105);
+    ASSERT_EQ(routes.size(), 105);
+    for (int event = 300; event <= 416; ++event)
+        EXPECT_EQ(owned.contains(event), mm8::decodeMasteryTrainingTopic(rules, event).has_value());
+    std::ranges::sort(routes, {}, &Route::map);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero._stats.fill(50);
+    hero._statBonuses.fill(0);
+    hero._achievedAwardsBits.reset();
+    hero._characterEventBits.reset();
+    hero.conditions.resetAll();
+    hero.mm8ClassForm.reset();
+    const auto &exe = mm8::executable();
+    constexpr std::array<int, 3> minimumRanks = {4, 7, 10};
+    auto owners = tapes.custom(teacherRetainedState);
+    auto purse = tapes.gold();
+    auto clock = tapes.time();
+    auto quests = tapes.custom([] { return pParty->_questBits; });
+    auto label = tapes.custom(learnLabel);
+    std::vector<decltype(teacherRetainedState())> expectedOwners;
+    std::vector<int> expectedGold;
+    std::vector<Time> expectedTime;
+    std::vector<decltype(pParty->_questBits)> expectedQuests;
+    std::vector<std::string> expectedLabels;
+    const auto append = [](auto &values, const auto &value) {
+        if (values.empty() || values.back() != value)
+            values.push_back(value);
+    };
+    int paid = 0;
+    int refused = 0;
+    for (const Route &route : routes) {
+        SCOPED_TRACE(route.event);
+        const auto topic = *mm8::decodeMasteryTrainingTopic(rules, route.event);
+        const int mastery = std::to_underlying(topic.mastery);
+        const int rank = minimumRanks[mastery - 2];
+        const int fee = nativeTeacherFees(topic.nativeSkill)[mastery - 2];
+        int allowed = -1;
+        int forbidden = -1;
+        for (int cls = 0; cls < 16; ++cls) {
+            const int cap = exe.u8(0x4FFD24 + cls * 39 + topic.nativeSkill);
+            if (cap >= mastery && allowed < 0)
+                allowed = cls;
+            if (cap < mastery && forbidden < 0)
+                forbidden = cls;
+        }
+        ASSERT_GE(allowed, 0);
+        const auto previous = static_cast<Mastery>(mastery - 1);
+        // Unlearned, low rank, skipped mastery, poor, exact, repeat and class/promotion refusal.
+        for (int scenario = 0; scenario < 7; ++scenario) {
+            if ((scenario == 2 && mastery == 2) || (scenario == 6 && forbidden < 0))
+                continue;
+            SCOPED_TRACE(scenario);
+            game.goToGame();
+            hero.classType = *mm8::engineClass(scenario == 6 ? forbidden : allowed);
+            hero.conditions.resetAll();
+            pParty->setActiveCharacterIndex(0);
+            hero.health = hero.GetMaxHealth();
+            hero.mana = hero.GetMaxMana();
+            hero.timeToRecovery = Duration();
+            CombinedSkillValue value(rank, previous);
+            if (scenario == 0)
+                value = CombinedSkillValue::none();
+            if (scenario == 1)
+                value = CombinedSkillValue(rank - 1, previous);
+            if (scenario == 2)
+                value = CombinedSkillValue(rank, static_cast<Mastery>(mastery - 2));
+            if (scenario == 5)
+                value = CombinedSkillValue(rank, topic.mastery);
+            hero.setSkillValue(topic.skill, value);
+            if (topic.nativeSkill >= 21 && topic.nativeSkill <= 23)
+                hero.setSpellKnown(*mm8::engineSpell(100 + (topic.nativeSkill - 21) * 11 + mastery - 1), false);
+            const int gold = scenario == 3 ? fee - 1 : fee;
+            pParty->SetGold(gold, true);
+            if (route.map == "d24.blv")
+                pParty->_questBits.set(static_cast<QuestBit>(23)); // Declared drained-lair access prerequisite.
+            autoSave(); // Preserve production parking before each explicit map placement.
+            ASSERT_NO_FATAL_FAILURE(askTeacher(game, route.map, route.event));
+            const bool success = scenario == 4;
+            auto initial = teacherRetainedState();
+            auto final = initial;
+            if (success) {
+                Character changed = hero;
+                changed.setSkillValue(topic.skill, CombinedSkillValue(rank, topic.mastery));
+                if (topic.nativeSkill >= 21 && topic.nativeSkill <= 23)
+                    changed.setSpellKnown(*mm8::engineSpell(100 + (topic.nativeSkill - 21) * 11 + mastery - 1));
+                final[0] = teacherOwnerState(changed);
+            }
+            std::string expected;
+            if (scenario == 0)
+                expected = reply(unlearnedReply);
+            if (scenario == 1 || scenario == 2)
+                expected = reply(requirementsReply);
+            if (scenario == 3)
+                expected = reply(poorReply);
+            if (scenario == 4)
+                expected = offer(topic.mastery, topic.skill, fee);
+            if (scenario == 5)
+                expected = reply(128 + mastery - 2);
+            if (scenario == 6) {
+                const int promoted = forbidden / 2 * 2 + 1;
+                if (exe.u8(0x4FFD24 + promoted * 39 + topic.nativeSkill) >= mastery)
+                    expected = localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_TO_LEARN,
+                        localization->className(*mm8::engineClass(promoted)));
+                else
+                    expected = localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY, localization->className(hero.classType));
+            }
+            append(expectedOwners, initial);
+            append(expectedGold, gold);
+            append(expectedTime, pParty->GetPlayingTime());
+            append(expectedQuests, pParty->_questBits);
+            append(expectedLabels, expected);
+            if (success) {
+                append(expectedOwners, final);
+                append(expectedGold, 0);
+                append(expectedLabels, std::string());
+            }
+            test.startTaping();
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN));
+            test.stopTaping();
+            if (success)
+                ++paid;
+            else
+                ++refused;
+        }
+    }
+    EXPECT_EQ(std::vector(owners.begin(), owners.end()), expectedOwners);
+    EXPECT_EQ(std::vector(purse.begin(), purse.end()), expectedGold);
+    EXPECT_EQ(std::vector(clock.begin(), clock.end()), expectedTime);
+    EXPECT_EQ(std::vector(quests.begin(), quests.end()), expectedQuests);
+    EXPECT_EQ(std::vector(label.begin(), label.end()), expectedLabels);
+    EXPECT_EQ(paid, 105);
+    EXPECT_EQ(refused, 595);
+    ::testing::Test::RecordProperty("native_paid_teacher_routes", paid);
+    ::testing::Test::RecordProperty("native_refused_teacher_routes", refused);
+}
+
+GAME_TEST(MM8MasteryTeachers, DISABLED_CaptureNativeTeacherOffer) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_KNIGHT));
+    pParty->pCharacters[0].setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice(4));
+    pParty->SetGold(2000, true);
+    ASSERT_NO_FATAL_FAILURE(askTeacher(game, "out01.odm", 375));
+    ASSERT_EQ(learnLabel(), offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000));
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+}
+
+GAME_TEST(MM8MasteryTeachers, DrainedLairQuestFlagGatesEveryNativeTeacherDoorWithoutChargingOrTeaching) {
+    ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_KNIGHT));
+    const bool damage = engine->config->debug.NoDamage.value();
+    ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(damage); });
+    engine->config->debug.NoDamage.setValue(true);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    std::set<HouseId> houses;
+    for (const auto &npc : pNPCStats->pNPCData)
+        if (std::ranges::any_of(topics(npc), [](unsigned event) {
+                return mm8::decodeMasteryTrainingTopic(mm8::masteryTrainingRules(), event).has_value();
+            }) && pMapTable->pInfos[teacherHouseLocation(npc.house)].fileName == "d24.blv")
+            houses.insert(npc.house);
+    ASSERT_EQ(houses.size(), 5);
+    for (HouseId house : houses) {
+        SCOPED_TRACE(std::to_underlying(house));
+        game.goToGame();
+        pParty->_questBits.reset(static_cast<QuestBit>(23));
+        autoSave();
+        auto owners = tapes.custom(teacherRetainedState);
+        auto gold = tapes.gold();
+        auto entered = tapes.custom([house] {
+            return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
+        });
+        test.startTaping();
+        const bool opened = tryIndoorTeacherHouse(game, "d24.blv", house);
+        test.stopTaping();
+        EXPECT_FALSE(opened);
+        EXPECT_EQ(entered, tape(false));
+        EXPECT_EQ(owners.size(), 1);
+        EXPECT_EQ(gold.size(), 1);
+    }
 }

@@ -31,20 +31,27 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
-Scoped style, static analysis and hidden skills, combat and training frames pass. CLASS-01, CLASS-06 and CLASS-07 close,
-completing three of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
+Scoped style, static analysis and hidden skills, combat and training frames pass. CLASS-01, CLASS-06, CLASS-07 and CLASS-08 close,
+completing four of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
 reset and repairs it against the original native signed64 addition and four-billion cap. The frozen repair at
 `8d2ef3472` passes 2,105 units, 858 MM8, 843 MM7, 674 MM6 and 17 enabled MM8 complements. Three external-reference
 unit skips, 42 optional MM7 skips and eleven optional MM6 skips retain their exact enabling triggers.
 
 The progression matrix covers XP exclusions in every occupied position, all Learning masteries, native training
 factors, authored halls, time/point branches and Merchant/reputation fee boundaries. Temporary stat boosts fail
-to bypass the three native Master teacher base-stat gates. Full teacher requirements remain open.
+to bypass the three native Master teacher base-stat gates. Full native teacher prerequisites now pass the authored census below.
 
 The next growth batch verifies native floors and mana-stat selection for every form, all seven age/condition stat
 consumers, actual equipment terms at final HP/SP and rest reset/refill from permanent stats. Existing actual age,
 Rejuvenation and regeneration controls pass on that source. Scoped style/static analysis, shared test-admission
 controls and the current hidden growth frame pass. Complete cross-state saved-vital caches remain separate.
+The teacher census reconciles every native class/skill ceiling, all 105 actual teacher routes and their original
+fees, rank/mastery requirements, class/promotion limits and repeated-payment refusals. One initialized matrix
+covers paid and negative lesson cases while conserving all fifty retained owners. A separate one-game matrix
+verifies all five quest-gated teacher doors. The native lesson has no additional guild-membership requirement.
+Current novice acquisition, actual three Master base-stat gates, scoped style/static analysis, required shared
+admission controls and a hidden teacher frame pass. The formal census reaches 264 checked and 396 open.
+
 The installed app and owner profiles remain unchanged.
 
 Current work uses one representative offscreen capture for each work area, replacing timed captures.
@@ -385,13 +392,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 181 | 445 |
+| Main delivery | 78 | 162 | 182 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 263 | 660 |
+| Total | 154 | 244 | 264 | 660 |
 
-The current census is **263 of 660**, or 39.8%, with **397 open**. Excluding foundations and separately deferred
-work gives **248 of 634 active delivery/GrayFace requirements**, or 39.1%. These are fixed requirement counts,
+The current census is **264 of 660**, or 40.0%, with **396 open**. Excluding foundations and separately deferred
+work gives **249 of 634 active delivery/GrayFace requirements**, or 39.3%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

@@ -306,7 +306,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   temporary bonuses.
 - [x] **CLASS-07** Verify XP distribution, level thresholds, training time/cost, skill points, Learning and repeated
   training.
-- [ ] **CLASS-08** Verify every class/skill mastery ceiling and all trainer attribute, quest, cost and membership
+- [x] **CLASS-08** Verify every class/skill mastery ceiling and all trainer attribute, quest, cost and membership
   prerequisites.
 - [ ] **CLASS-09** Exercise every native promotion through its actual prerequisite and reward path, including authored
   followups, NPC relocations, 1–5-member parties, refusals and repeats.

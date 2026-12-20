@@ -223,7 +223,15 @@ past the deadline, the buy-menu selection regenerates standard stock before spec
 refresh from the current clock and the venue interval. Unused physical tail slots remain untouched. Weapon-shelf
 placement uses its own random draws even when no stock refresh is due.
 
-Guild membership costs are keyed by NPC topic 400 to 410, not by house. A guild's spell count is how many
+The decoded membership-cost table retains topic keys 400 to 410 rather than house keys. Those inherited keys
+are not mastery prerequisites in MM8. Native mastery topics 300 to 416 take the title-owned teacher route first,
+including the overlapping numbers. Original teacher requirements check class, ability to act, learned skill,
+rank/mastery, three Master base-stat thresholds and carried gold. Promotion affects the class ceiling. Authored
+map doors can impose separate quest access. Membership-free mastery and novice guild learning have actual input
+controls in [teacher tests](../test/Bin/GameTest/GameTests_MM8MasteryTeachers.cpp) and
+[service tests](../test/Bin/GameTest/GameTests_MM8Services.cpp).
+
+A guild's spell count is how many
 spells of each school it sells, not a mastery: every house of type 12 to 15 stocks books for all twelve schools from
 the first that-many spells. The training cap is read unsigned, so the no-limit hall decodes as 65535, and a character
 trains while below it. The `2dEvents.txt` parser at `0x4414E8` types a house by the first three letters of its Type

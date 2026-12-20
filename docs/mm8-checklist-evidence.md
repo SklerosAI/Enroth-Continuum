@@ -407,7 +407,50 @@ Executed witnesses:
 
 Policy: Current native/default focused and full shared-runtime checks, declared fixtures, scoped style/static
 analysis and hidden training
-capture. Full source, binary, data, XML and receipt identities stay on the SSD. CLASS-06 and CLASS-08 remain open.
+capture. Full source, binary, data, XML and receipt identities stay on the SSD.
+
+### CLASS-08
+
+Every native class/skill ceiling is reconciled with the original executable. Actual door, resident and topic
+input reaches all 105 mastery teachers. One initialized game covers exact native fees, unlearned and low-rank
+refusals, previous-mastery requirements, poor purses, promoted-class guidance, unavailable classes, successful
+payment and already-learned refusal. Only the selected skill and its native racial unlock change. All fifty
+retained owners conserve XP, levels, points, other skills/spells, awards and character flags. Teaching preserves
+the quest flags and clock.
+
+All three Master attribute thresholds use base stats and refuse temporary boosts. Original building locations
+exclude unused cross-map EVT templates. The five drained-lair teacher doors refuse without their access flag and
+open with it. The lesson transaction has no separate quest-bit or membership-award requirement. Promotion matters
+through the native class ceiling. Membership-free novice guild learning and the full batched novice purchase
+matrix pass on the same source. Inherited membership-topic keys do not override MM8 mastery topic dispatch.
+
+Limit: Native trainer prerequisites and transactions. Class, rank, stat, purse, door-access and protected-warp
+prerequisites are declared fixtures. Actual promotion acquisition, natural travel and installed long play remain
+separate requirements.
+
+Source owners:
+
+- [Mastery rules](../src/Engine/MM8/MM8MasteryTraining.cpp), [NPC teaching](../src/GUI/UI/NPCTopics.cpp)
+- [Native class caps](../src/Engine/MM8/MM8ClassRules.cpp), [guild learning](../src/GUI/UI/Houses/MagicGuild.cpp)
+
+Executed witnesses:
+
+- `MM8MasteryTeachers.EveryAuthoredTeacherEnforcesPrerequisitesAndSettlesExactlyOnceWithoutMembership`,
+  `DrainedLairQuestFlagGatesEveryNativeTeacherDoorWithoutChargingOrTeaching`, `MerchantMasterNeedsFiftyPersonality`,
+  `BodybuildingMasterNeedsFiftyEndurance` and `LearningMasterNeedsFiftyIntellect`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MasteryTeachers.cpp)).
+- `MM8NativeClassDomains.SelectedCatalogMatchesEveryNativeFamilyFormAndCreationField` and
+  `EverySelectedMasteryCeilingAndTopicUsesItsNativePrerequisiteOrder`
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp)).
+- `MM8MasteryTraining` owner, stale-quote, racial unlock and unsigned gold controls
+  ([definition](../test/Bin/GameTest/GameTests_MM8MasteryTraining.cpp)).
+- `MM8SystemsTraining.NewNovicePurchasesAndHighLevelPointBandsUseNativeInput`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsTraining.cpp)) and `MM8Guilds.LearnSkill`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Services.cpp)).
+
+Policy: Current native/default focused input checks, required shared admission baseline, scoped style/static
+analysis and one exact hidden teacher offer frame. Full source, binary, data, XML and receipt identities stay on
+the SSD. Scenario totals do not count as additional fixed requirement closures.
 
 ## 5. Native roster, recruitment and the Inn
 

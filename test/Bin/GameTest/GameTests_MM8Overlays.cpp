@@ -22,6 +22,7 @@
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -1516,3 +1517,208 @@ void additional50Read(EngineController &game, bool quick) {
     testing::Test::RecordProperty("additional50_fresh_reader", quick ? 2 : 1);
 }
 } // namespace mm8_metadata_profile
+
+namespace actor_self_buff_acquisition {
+struct Program {
+    int monster;
+    int slot;
+    SpellId spell;
+    ActorBuff buff;
+    int nativeSlot;
+    int rank;
+    Mastery mastery;
+    int chance;
+    int64_t nativeTicks;
+    int power;
+};
+// Independent original completion arithmetic, including its native Day of the Gods parser alias.
+constexpr std::array<Program, 11> programs = {{
+    {47, 1, SPELL_LIGHT_DAY_OF_PROTECTION, ACTOR_BUFF_DAY_OF_PROTECTION, 12, 7, MASTERY_EXPERT, 15, 25344, 7},
+    {52, 2, SPELL_SPIRIT_BLESS, ACTOR_BUFF_BLESS, 16, 4, MASTERY_EXPERT, 10, 21504, 9},
+    {53, 2, SPELL_SPIRIT_HEROISM, ACTOR_BUFF_HEROISM, 17, 4, MASTERY_EXPERT, 10, 21504, 9},
+    {54, 2, SPELL_SPIRIT_HEROISM, ACTOR_BUFF_HEROISM, 17, 7, MASTERY_MASTER, 10, 43264, 12},
+    {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 10, MASTERY_MASTER, 10, 29184, 0},
+    {64, 1, SPELL_SPIRIT_BLESS, ACTOR_BUFF_BLESS, 16, 5, MASTERY_MASTER, 10, 35584, 10},
+    {65, 1, SPELL_SPIRIT_HEROISM, ACTOR_BUFF_HEROISM, 17, 7, MASTERY_MASTER, 15, 43264, 12},
+    {66, 1, SPELL_SPIRIT_HEROISM, ACTOR_BUFF_HEROISM, 17, 10, MASTERY_MASTER, 20, 54784, 15},
+    {74, 1, SPELL_FIRE_HASTE, ACTOR_BUFF_HASTE, 18, 9, MASTERY_MASTER, 30, 22272, 0},
+    {101, 1, SPELL_AIR_SHIELD, ACTOR_BUFF_SHIELD, 14, 4, MASTERY_EXPERT, 10, 21504, 0},
+    {102, 1, SPELL_AIR_SHIELD, ACTOR_BUFF_SHIELD, 14, 7, MASTERY_MASTER, 10, 43264, 0},
+}};
+constexpr std::array zeroAuthored = {
+    SPELL_EARTH_STONESKIN, SPELL_SPIRIT_FATE, SPELL_BODY_HAMMERHANDS,
+    SPELL_LIGHT_HOUR_OF_POWER, SPELL_LIGHT_DISPEL_MAGIC
+};
+bool acquiredKind(SpellId spell) {
+    return std::ranges::any_of(programs, [spell](const Program &row) { return row.spell == spell; });
+}
+} // namespace actor_self_buff_acquisition
+
+GAME_TEST(MM8ActorBuffMetadata, OriginalAuthoredSelfBuffProgramsCompleteNativeAIAndEmitWholeRecordsFromOneGame) {
+    namespace a = actor_self_buff_acquisition;
+    namespace m = actor_metadata_boundary;
+    createCaster(game);
+    clearMonsters(game);
+    engine->config->debug.NoDamage.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    std::vector<std::pair<int, int>> discovered;
+    for (const auto &info : pMonsterStats->infos) {
+        if (info.name.empty())
+            continue;
+        if (info.spell1UseChance && a::acquiredKind(info.spell1Id))
+            discovered.emplace_back(std::to_underlying(info.id), 1);
+        if (info.spell2UseChance && a::acquiredKind(info.spell2Id))
+            discovered.emplace_back(std::to_underlying(info.id), 2);
+        for (SpellId absent : a::zeroAuthored) {
+            EXPECT_FALSE(info.spell1UseChance && info.spell1Id == absent);
+            EXPECT_FALSE(info.spell2UseChance && info.spell2Id == absent);
+        }
+    }
+    std::vector<std::pair<int, int>> expectedPrograms;
+    for (const auto &row : a::programs)
+        expectedPrograms.emplace_back(row.monster, row.slot);
+    ASSERT_EQ(discovered, expectedPrograms);
+    int acquired = 0;
+    int retainedFlags = 0;
+    int actualWindups = 0;
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    for (const auto &row : a::programs) {
+        SCOPED_TRACE(fmt::format("original body={} slot={} spell={}", row.monster, row.slot, std::to_underlying(row.spell)));
+        for (auto &actor : pActors)
+            actor.aiState = Removed;
+        for (auto &body : pParty->pCharacters)
+            body.conditions.resetAll();
+        // Only scene, hostility, movement and survival are fixtures. Both original spell programs remain untouched.
+        Actor *source = game.spawnMonster(pParty->pos + facing * 300, static_cast<MonsterId>(row.monster), SPAWN_STATIONARY);
+        const int id = source->id;
+        const auto originalSpell1 = source->monsterInfo.spell1Id;
+        const auto originalSpell2 = source->monsterInfo.spell2Id;
+        const auto originalSkill1 = source->monsterInfo.spell1SkillMastery;
+        const auto originalSkill2 = source->monsterInfo.spell2SkillMastery;
+        const auto originalChance1 = source->monsterInfo.spell1UseChance;
+        const auto originalChance2 = source->monsterInfo.spell2UseChance;
+        ASSERT_EQ(row.slot == 1 ? originalSpell1 : originalSpell2, row.spell);
+        ASSERT_EQ(row.slot == 1 ? originalSkill1 : originalSkill2, CombinedSkillValue(row.rank, row.mastery));
+        ASSERT_EQ(row.slot == 1 ? originalChance1 : originalChance2, row.chance);
+        ASSERT_TRUE(source->buffs[row.buff].Inactive());
+        // Stored inactive FLAG is declared metadata only. No active buff, setter call or completed AI state is supplied.
+        const bool storedFlag = acquired % 2 != 0;
+        source->buffs[row.buff].isGM = storedFlag;
+        const AIState casting = row.slot == 1 ? AttackingRanged3 : AttackingRanged4;
+        bool windup = false;
+        for (int frame = 0; frame < 6000 && pActors[id].buffs[row.buff].Inactive(); ++frame) {
+            game.tick();
+            windup |= pActors[id].aiState == casting;
+        }
+        ASSERT_TRUE(windup);
+        ++actualWindups;
+        ASSERT_TRUE(pActors[id].buffs[row.buff].Active());
+        ASSERT_NE(pActors[id].aiState, casting);
+        const auto &actor = pActors[id];
+        const Time acquiredAt = pParty->GetPlayingTime();
+        const auto &buff = actor.buffs[row.buff];
+        EXPECT_EQ(buff.expireTime.ticks(), acquiredAt.ticks() + row.nativeTicks);
+        EXPECT_EQ(buff.power, row.power);
+        EXPECT_EQ(buff.skillMastery, row.mastery);
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_EQ(buff.caster, -1); // Native external caster byte zero uses the engine's generic plus-one wire conversion.
+        EXPECT_EQ(buff.isGM, storedFlag);
+        EXPECT_EQ(actor.monsterInfo.spell1Id, originalSpell1);
+        EXPECT_EQ(actor.monsterInfo.spell2Id, originalSpell2);
+        EXPECT_EQ(actor.monsterInfo.spell1SkillMastery, originalSkill1);
+        EXPECT_EQ(actor.monsterInfo.spell2SkillMastery, originalSkill2);
+        EXPECT_EQ(actor.monsterInfo.spell1UseChance, originalChance1);
+        EXPECT_EQ(actor.monsterInfo.spell2UseChance, originalChance2);
+        EXPECT_FALSE(pActors[id]._427102_IsOkToCastSpell(row.spell, 300));
+        const auto native = m::capturedActors();
+        ASSERT_EQ(native.size(), pActors.size());
+        EXPECT_EQ(m::state(native[id].actorBuffZeroUnused), (m::NativeState{}));
+        for (int slot = 1; slot <= 29; ++slot) {
+            SCOPED_TRACE(fmt::format("native actor buff slot={}", slot));
+            m::NativeState expected{};
+            if (slot == row.nativeSlot)
+                expected = {acquiredAt.ticks() + row.nativeTicks, row.power, std::to_underlying(row.mastery), 0, 0, storedFlag};
+            EXPECT_EQ(m::state(native[id].buffs[slot - 1]), expected);
+        }
+        ++acquired;
+        retainedFlags += storedFlag;
+    }
+    EXPECT_EQ(acquired, 11);
+    EXPECT_EQ(actualWindups, 11);
+    EXPECT_EQ(retainedFlags, 5);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("original_authored_self_buff_programs", acquired);
+    testing::Test::RecordProperty("actual_native_ai_windups_and_completions", actualWindups);
+    testing::Test::RecordProperty("native_self_buff_kinds", 6);
+    testing::Test::RecordProperty("complete_native_actor_buff_records", acquired * 30);
+    testing::Test::RecordProperty("actual_self_buff_stored_flag_retention", retainedFlags);
+    testing::Test::RecordProperty("zero_authored_supported_branch_dispositions", a::zeroAuthored.size());
+}
+
+GAME_TEST(MM8ActorBuffMetadata, DeclaredMissingSelfBuffMasteriesCompleteNativeAIAtLegalRankEndpointsFromOneGame) {
+    namespace a = actor_self_buff_acquisition;
+    namespace m = actor_metadata_boundary;
+    // These legal skill fixtures cover groups absent from the original eleven authored programs, not natural encounters.
+    constexpr std::array<a::Program, 8> endpoints = {{
+        {74, 1, SPELL_FIRE_HASTE, ACTOR_BUFF_HASTE, 18, 1, MASTERY_GRANDMASTER, 30, 16384, 0},
+        {74, 1, SPELL_FIRE_HASTE, ACTOR_BUFF_HASTE, 18, 63, MASTERY_GRANDMASTER, 30, 79872, 0},
+        {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 1, MASTERY_NOVICE, 10, 17664, 0},
+        {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 63, MASTERY_NOVICE, 10, 97024, 0},
+        {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 1, MASTERY_EXPERT, 10, 17664, 0},
+        {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 63, MASTERY_EXPERT, 10, 97024, 0},
+        {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 1, MASTERY_GRANDMASTER, 10, 20224, 0},
+        {57, 2, SPELL_DARK_PAIN_REFLECTION, ACTOR_BUFF_PAIN_REFLECTION, 19, 63, MASTERY_GRANDMASTER, 10, 258304, 0},
+    }};
+    createCaster(game);
+    clearMonsters(game);
+    engine->config->debug.NoDamage.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    int completed = 0;
+    for (const auto &row : endpoints) {
+        SCOPED_TRACE(fmt::format("declared rank={} mastery={} spell={}", row.rank, std::to_underlying(row.mastery), std::to_underlying(row.spell)));
+        for (auto &actor : pActors)
+            actor.aiState = Removed;
+        for (auto &body : pParty->pCharacters)
+            body.conditions.resetAll();
+        Actor *source = game.spawnMonster(pParty->pos + facing * 300, static_cast<MonsterId>(row.monster), SPAWN_STATIONARY);
+        const int id = source->id;
+        ASSERT_EQ(row.slot == 1 ? source->monsterInfo.spell1Id : source->monsterInfo.spell2Id, row.spell);
+        ASSERT_EQ(row.slot == 1 ? source->monsterInfo.spell1UseChance : source->monsterInfo.spell2UseChance, row.chance);
+        auto &skill = row.slot == 1 ? source->monsterInfo.spell1SkillMastery : source->monsterInfo.spell2SkillMastery;
+        skill = CombinedSkillValue(row.rank, row.mastery); // Only the missing legal mastery and rank endpoints are declared.
+        ASSERT_TRUE(source->buffs[row.buff].Inactive());
+        const bool storedFlag = completed % 2 != 0;
+        source->buffs[row.buff].isGM = storedFlag;
+        const AIState casting = row.slot == 1 ? AttackingRanged3 : AttackingRanged4;
+        bool windup = false;
+        for (int frame = 0; frame < 6000 && pActors[id].buffs[row.buff].Inactive(); ++frame) {
+            game.tick();
+            windup |= pActors[id].aiState == casting;
+        }
+        ASSERT_TRUE(windup);
+        ASSERT_TRUE(pActors[id].buffs[row.buff].Active());
+        ASSERT_NE(pActors[id].aiState, casting);
+        const auto &buff = pActors[id].buffs[row.buff];
+        const Time castAt = pParty->GetPlayingTime();
+        EXPECT_EQ(buff.expireTime.ticks(), castAt.ticks() + row.nativeTicks);
+        EXPECT_EQ(buff.power, 0);
+        EXPECT_EQ(buff.skillMastery, row.mastery);
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_EQ(buff.caster, -1);
+        EXPECT_EQ(buff.isGM, storedFlag);
+        const auto native = m::capturedActors();
+        ASSERT_EQ(native.size(), pActors.size());
+        const m::NativeState expected{castAt.ticks() + row.nativeTicks, 0, std::to_underlying(row.mastery), 0, 0, storedFlag};
+        EXPECT_EQ(m::state(native[id].buffs[row.nativeSlot - 1]), expected);
+        EXPECT_FALSE(pActors[id]._427102_IsOkToCastSpell(row.spell, 300));
+        ++completed;
+    }
+    EXPECT_EQ(completed, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("declared_legal_missing_mastery_contexts", 4);
+    testing::Test::RecordProperty("actual_ai_rank_endpoint_completions", completed);
+    testing::Test::RecordProperty("natural_authored_program_credit", 0);
+}

@@ -415,10 +415,10 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     spellLength = Duration::fromHours(1) + Duration::fromMinutes(realPoints);
                     break;
                 case MASTERY_MASTER:
-                    spellLength = Duration::fromMinutes(40 + 2 * realPoints);
+                    spellLength = Duration::fromMinutes(engine->gameTitle() == GameTitle::MM8 ? 60 + 3 * realPoints : 40 + 2 * realPoints);
                     break;
                 case MASTERY_GRANDMASTER:
-                    spellLength = Duration::fromMinutes(45 + 3 * realPoints);
+                    spellLength = Duration::fromMinutes(engine->gameTitle() == GameTitle::MM8 ? 60 + 4 * realPoints : 45 + 3 * realPoints);
                     break;
                 default:
                     assert(false);
@@ -792,10 +792,10 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                 case MASTERY_NOVICE:
                 case MASTERY_EXPERT:
                 case MASTERY_MASTER:
-                    spellLength = Duration::fromMinutes(64) + Duration::fromSeconds(5 * 30 * realPoints);
+                    spellLength = Duration::fromMinutes(64) + Duration::fromSeconds(5 * (engine->gameTitle() == GameTitle::MM8 ? 60 : 30) * realPoints);
                     break;
                 case MASTERY_GRANDMASTER:
-                    spellLength = Duration::fromMinutes(64) + Duration::fromSeconds(15 * 30 * realPoints);
+                    spellLength = Duration::fromMinutes(64) + Duration::fromSeconds(15 * (engine->gameTitle() == GameTitle::MM8 ? 60 : 30) * realPoints);
                     break;
                 default:
                     assert(false);

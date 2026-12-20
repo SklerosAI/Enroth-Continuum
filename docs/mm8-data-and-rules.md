@@ -985,6 +985,16 @@ GrayFace patch does, it refuses zero-value sales while allowing eligible identif
 option restores the native cutoff. Category refusal precedes stolen-item feedback. The corrected zero-value sale
 refusal follows category validation and precedes stolen-item feedback.
 
+An independent held cursor survives poor, full-inventory, paid and repeated shelf clicks across all four native
+shop families and both banks. Script Set/Add/GiveItem publication first stows an old held source in an active
+member's inventory with space, or drops that exact record when none fits, before publishing the new reward cursor.
+Kernel matrices cover occupied sizes one through five and every available-recipient position. Original ore topic
+input composes the same conservation with native prerequisite consumption and a no-ore repeat that grants nothing.
+These source/transaction fixtures do not establish natural campaign acquisition. See
+[shop controls](../test/Bin/GameTest/GameTests_MM8Shops.cpp),
+[publication kernels](../test/Bin/GameTest/GameTests_MM8ItemProducers.cpp) and
+[native topic input](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp).
+
 The original alchemy recipe quote and action gates disagree. A native recipe can receive a sale quote while the
 transaction handler refuses it. This quirk remains separate from the artifact correction. The original alchemist
 stock-level table overlap described above is also preserved.

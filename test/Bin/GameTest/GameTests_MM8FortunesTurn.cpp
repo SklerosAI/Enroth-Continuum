@@ -28,6 +28,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -1058,4 +1059,80 @@ GAME_TEST(MM8FortunesTurn, NativeAnyArtifactPreviewDefersReservationUntilItsFirs
     EXPECT_EQ(pActors[actors[0]].aiState, Removed);
     EXPECT_FALSE(pParty->mm8Fortune.offers.contains(source.first));
     gameTimer->setPaused(false);
+}
+
+
+GAME_TEST(MM8NativeRewardConflicts, OriginalOreTopicsPublishOnceWithIndependentHeldSourcesInFreeAndFullBags) {
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    const auto context = mm8::liveInventoryContext();
+    Item filler;
+    for (int native = 2; native < 500; ++native) {
+        Item candidate;
+        mm8::setItemIdIntoNull(&candidate, static_cast<ItemId>(native), 1);
+        if (candidate.type() != ITEM_TYPE_GOLD && candidate.inventorySize() == Sizei(1, 1)) {
+            filler = candidate;
+            break;
+        }
+    }
+    ASSERT_NE(filler.itemId, ITEM_NULL);
+    int rows = 0;
+    for (int providerIndex : {0, 1, 2}) {
+        ASSERT_NO_FATAL_FAILURE(ore_test::enter(game, ore_test::providers[providerIndex]));
+        for (bool full : {false, true}) {
+            SCOPED_TRACE(fmt::format("provider{} full{}", providerIndex, full));
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            ASSERT_TRUE(mm8::addItemById(&hero.inventory, static_cast<ItemId>(686), 1));
+            if (full) {
+                while (hero.inventory.tryAdd(filler)) {}
+                ASSERT_FALSE(hero.inventory.findSpace(filler));
+            }
+            Item held;
+            mm8::setItemIdIntoNull(&held, static_cast<ItemId>(1), 0x80000105u);
+            held.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+            held.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xB0 + rows);
+            pParty->setHoldingItem(held); // Declared independent owner, ore prerequisite is physically in the bag.
+            const auto source = captureMM8WorldItem(held, context);
+            const size_t sprites = pSpriteObjects.size();
+            const auto gold = pParty->GetGold();
+            const auto fortune = pParty->mm8Fortune;
+            ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
+            ASSERT_FALSE(popup());
+            ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+            EXPECT_LT(std::to_underlying(pParty->pPickedItem.itemId), 500);
+            EXPECT_EQ(ore_test::countItem(*pParty, static_cast<ItemId>(686)), 0);
+            EXPECT_EQ(pParty->GetGold(), gold);
+            EXPECT_EQ(pParty->mm8Fortune, fortune);
+            int preserved = 0;
+            for (auto entry : hero.inventory.entries())
+                preserved += ore_test::nativeItem(*entry) == source;
+            int dropped = 0;
+            for (size_t i = sprites; i < pSpriteObjects.size(); ++i) {
+                if (pSpriteObjects[i].uObjectDescID && pSpriteObjects[i].containing_item.itemId != ITEM_NULL) {
+                    EXPECT_EQ(ore_test::nativeItem(pSpriteObjects[i].containing_item), source);
+                    preserved += ore_test::nativeItem(pSpriteObjects[i].containing_item) == source;
+                    ++dropped;
+                }
+            }
+            EXPECT_EQ(preserved, 1);
+            EXPECT_EQ(dropped, full ? 1 : 0);
+            const auto gifted = ore_test::nativeItem(pParty->pPickedItem);
+            const auto inventory = ore_test::ownedItems(*pParty);
+            const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
+            const auto worldCount = pSpriteObjects.size();
+            ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
+            EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), gifted);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), inventory);
+            EXPECT_EQ(pSpriteObjects.size(), worldCount);
+            EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+            EXPECT_EQ(pParty->GetGold(), gold);
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 6);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_native_reward_capacity_held_cursor_rows", rows);
 }

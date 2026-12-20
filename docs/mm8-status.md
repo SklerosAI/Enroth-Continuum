@@ -109,6 +109,11 @@ repair and potion/spell curse removal that preserves fixed penalties and opaque 
 pass without skips, alongside scoped static checks. Production remains unchanged from the passing artifact
 integration. ITEM-08 closes at twenty of the requested 200 requirements, leaving 380 formal items open.
 Continue ITEM-09 services/acquisition conflicts, ITEM-10 actual use and ITEM-11 consumable behavior.
+The open service-conflict batch adds held-source conservation for every native shop family/bank, complete occupied
+party capacity and event-publication kernel rows, and original ore-topic reward/full-bag input. Nine focused
+checks, scoped static checks and one hidden shop frame pass. Kernel observations remain distinct from actual UI.
+ITEM-09 stays open for its remaining domain audit and parallel theft lane. The source runtime and installed apps
+remain unchanged.
 
 
 

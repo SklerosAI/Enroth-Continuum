@@ -1,8 +1,11 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -13,6 +16,8 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "MM8OreTestHelpers.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
@@ -368,4 +373,93 @@ GAME_TEST(MM8ItemProducers, OrdinaryMixUsesNativePowerArithmeticAndReturnedBottl
     EXPECT_EQ(returned.rawByte(MM8ItemByte::MAX_CHARGES), 13);
     EXPECT_EQ(returned.rawByte(MM8ItemByte::PADDING), 71);
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+}
+
+
+GAME_TEST(MM8RewardCursorConflicts, EveryNativeEventPublicationOpcodeKeepsHeldOwnersAcrossAllOccupiedPartyCapacities) {
+    ASSERT_NO_FATAL_FAILURE(createProducerHero(game));
+    const std::array<size_t, 5> roster = {0, 7, 11, 28, 49};
+    const auto context = mm8::liveInventoryContext();
+    Item filler;
+    for (int native = 2; native < 500; ++native) {
+        Item candidate;
+        mm8::setItemIdIntoNull(&candidate, static_cast<ItemId>(native), 1);
+        if (candidate.type() != ITEM_TYPE_GOLD && candidate.inventorySize() == Sizei(1, 1)) {
+            filler = candidate;
+            break;
+        }
+    }
+    ASSERT_NE(filler.itemId, ITEM_NULL);
+    int rows = 0;
+    for (int size = 1; size <= 5; ++size) {
+        pParty->pCharacters.setActiveRosterIds(std::span(roster).first(size));
+        pParty->setActiveCharacterIndex(0);
+        for (int freeSlot = -1; freeSlot < size; ++freeSlot) {
+            for (int opcode = 0; opcode < 3; ++opcode) {
+                for (bool held : {false, true}) {
+                    SCOPED_TRACE(fmt::format("size{} free{} opcode{} held{}", size, freeSlot, opcode, held));
+                    pParty->takeHoldingItem();
+                    for (int slot = 0; slot < size; ++slot) {
+                        auto &body = pParty->pCharacters[slot];
+                        body.conditions.resetAll();
+                        body.inventory.clear();
+                        body.health = body.GetMaxHealth();
+                        if (slot != freeSlot) {
+                            while (body.inventory.tryAdd(filler)) {}
+                            ASSERT_FALSE(body.inventory.findSpace(filler));
+                        }
+                    }
+                    Item source;
+                    mm8::setItemIdIntoNull(&source, static_cast<ItemId>(1), 0x80000105u);
+                    source.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+                    source.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 16 + rows);
+                    const auto sourceRecord = captureMM8WorldItem(source, context);
+                    if (held)
+                        pParty->setHoldingItem(source);
+                    const auto before = ore_test::ownedItems(*pParty);
+                    const size_t sprites = pSpriteObjects.size();
+                    const auto gold = pParty->GetGold();
+                    const auto generated = pParty->mm8GeneratedArtifacts;
+                    const auto collected = pParty->mm8ArtifactCollection;
+                    if (opcode == 0) {
+                        setEvtVariable(pParty->pCharacters[0], VAR_PlayerItemInHands, 617);
+                    } else if (opcode == 1) {
+                        addEvtVariable(pParty->pCharacters[0], VAR_PlayerItemInHands, 617);
+                    } else {
+                        EvtInstruction reward(EVENT_GiveItem);
+                        reward.data.give_item_descr.treasure_level = ITEM_TREASURE_LEVEL_1;
+                        reward.data.give_item_descr.treasure_type = RANDOM_ITEM_SWORD;
+                        reward.data.give_item_descr.item_id = static_cast<ItemId>(617);
+                        EXPECT_EQ(EvtInterpreter().executeInstruction(reward).type, EVT_FLOW_NEXT);
+                    }
+                    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(617));
+                    EXPECT_EQ(pParty->GetGold(), gold);
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
+                    EXPECT_EQ(pParty->mm8ArtifactCollection, collected);
+                    auto after = ore_test::ownedItems(*pParty);
+                    for (size_t body = 0; body < before.size(); ++body) {
+                        auto expected = before[body];
+                        if (held && freeSlot >= 0 && body == roster[freeSlot])
+                            expected.push_back(sourceRecord);
+                        std::ranges::sort(expected, {}, [](const auto &r) { return producerBytes(r); });
+                        std::ranges::sort(after[body], {}, [](const auto &r) { return producerBytes(r); });
+                        EXPECT_EQ(after[body], expected) << body;
+                    }
+                    int dropped = 0;
+                    for (size_t index = sprites; index < pSpriteObjects.size(); ++index) {
+                        if (pSpriteObjects[index].uObjectDescID && pSpriteObjects[index].containing_item.itemId != ITEM_NULL) {
+                            ++dropped;
+                            EXPECT_EQ(ore_test::nativeItem(pSpriteObjects[index].containing_item), sourceRecord);
+                        }
+                    }
+                    EXPECT_EQ(dropped, held && freeSlot < 0 ? 1 : 0);
+                    ++rows;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(rows, 120);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_reward_opcode_capacity_cursor_rows", rows);
+    testing::Test::RecordProperty("actual_ui", false); // Kernel matrix composes with original NPC-input witnesses.
 }

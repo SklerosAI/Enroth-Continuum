@@ -436,8 +436,11 @@ static Pointi shelfPixel(HouseType type, int slot, GraphicsImage *icon) {
     return {40 + 75 * slot, std::clamp(152 - icon->height() / 2, 8, 152)};
 }
 
-static void checkPurchase(EngineController &game, HouseId house, bool special, int slot) {
+static void checkPurchase(EngineController &game, HouseId house, bool special, int slot, bool heldCursor = false,
+                          const std::function<void()> &captureFull = {}) {
     auto &hero = pParty->pCharacters[0];
+    if (heldCursor)
+        pParty->takeHoldingItem();
     hero.inventory.clear(); // Disposable test resource fixture; native stock is not replaced.
     enterShop(game, house);
     currentLocationInfo().reputation = 0;
@@ -459,12 +462,22 @@ static void checkPurchase(EngineController &game, HouseId house, bool special, i
     const auto otherBefore = bankBytes(other);
     const auto deadline = pParty->PartyTimes.shopNextRefreshTime[house];
     const Time time = pParty->GetPlayingTime();
+    if (heldCursor) {
+        Item held;
+        mm8::setItemIdIntoNull(&held, static_cast<ItemId>(617), 0x80000105u);
+        held.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        held.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xBD);
+        pParty->setHoldingItem(held); // Declared independent held source, never shop stock or payment.
+    }
+    const auto cursor = bytes(pParty->pPickedItem);
+    const auto expectCursor = [&] { EXPECT_EQ(bytes(pParty->pPickedItem), cursor); };
     // All four fixture houses have exact binary multipliers1.5/2; no Merchant/rep bonus.
     const int price = std::max(1, static_cast<int>(static_cast<double>(item.GetValue()) * houseTable[house].fPriceMultiplier));
     ASSERT_GT(price, 0);
     pParty->SetGold(price - 1);
     const auto emptyInventory = inventoryBytes(hero);
     clickItem(game, point);
+    expectCursor();
     EXPECT_EQ(bankBytes(selected), selectedBefore);
     EXPECT_EQ(bankBytes(other), otherBefore);
     EXPECT_EQ(inventoryBytes(hero), emptyInventory);
@@ -483,6 +496,7 @@ static void checkPurchase(EngineController &game, HouseId house, bool special, i
     const auto fullInventory = inventoryBytes(hero);
     pParty->SetGold(price);
     clickItem(game, point);
+    expectCursor();
     EXPECT_EQ(bankBytes(selected), selectedBefore);
     EXPECT_EQ(bankBytes(other), otherBefore);
     EXPECT_EQ(inventoryBytes(hero), fullInventory);
@@ -491,8 +505,11 @@ static void checkPurchase(EngineController &game, HouseId house, bool special, i
     EXPECT_EQ(pParty->GetPlayingTime(), time);
     EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
 
+    if (captureFull)
+        captureFull();
     hero.inventory.clear();
     clickItem(game, point);
+    expectCursor();
     ASSERT_EQ(selected[slot].itemId, ITEM_NULL);
     EXPECT_EQ(pParty->GetGold(), 0);
     EXPECT_EQ(pParty->GetBankGold(), 777);
@@ -513,6 +530,7 @@ static void checkPurchase(EngineController &game, HouseId house, bool special, i
     EXPECT_EQ(bankBytes(other), otherBefore);
     const auto boughtInventory = inventoryBytes(hero);
     clickItem(game, point);
+    expectCursor();
     EXPECT_EQ(inventoryBytes(hero), boughtInventory);
     EXPECT_EQ(bankBytes(selected), expectedSelected);
     EXPECT_EQ(bankBytes(other), otherBefore);
@@ -605,6 +623,23 @@ GAME_TEST(MM8Shops, SpecialShelvesConserveBothBanksOnFundsAndSpaceRefusalAndPurc
         SCOPED_TRACE(houseNumber);
         shop_stock_test::checkPurchase(game, static_cast<HouseId>(houseNumber), true, houseNumber == 15 ? 4 : 0);
     }
+}
+
+GAME_TEST(MM8ShopCursorConflicts, EveryNativeShopFamilyAndBothBanksKeepTheHeldOwnerAcrossPoorFullAndSuccessfulPurchase) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    int groups = 0;
+    for (int house : {1, 15, 29, 42}) {
+        for (bool special : {false, true}) {
+            SCOPED_TRACE(fmt::format("house{} special{}", house, special));
+            ASSERT_NO_FATAL_FAILURE(shop_stock_test::checkPurchase(game, static_cast<HouseId>(house), special,
+                house == 15 ? 4 : 0, true));
+            ++groups;
+        }
+    }
+    EXPECT_EQ(groups, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("held_cursor_shop_bank_groups", groups);
+    testing::Test::RecordProperty("actual_poor_full_paid_and_repeat_shelf_clicks", groups * 4);
 }
 
 GAME_TEST(MM8Shops, StandardArmorLowerRowConservesBothBanksOnRefusalAndPurchaseOnce) {
@@ -721,6 +756,14 @@ GAME_TEST(MM8Shops, DISABLED_ArtifactServiceCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    if (const char *path = std::getenv("MM8_SHOP_CURSOR_CAPTURE_PATH")) {
+        ASSERT_TRUE(isOffscreenCapturePath(path));
+        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+        ASSERT_NO_FATAL_FAILURE(shop_stock_test::checkPurchase(game, static_cast<HouseId>(1), true, 0, true, [&] {
+            writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+        }));
+        return;
+    }
     const char *stem = std::getenv("MM8_SHOP_CAPTURE_STEM");
     ASSERT_NE(stem, nullptr);
     const auto capture = [&](const char *name) {

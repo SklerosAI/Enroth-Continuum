@@ -150,7 +150,8 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
             return 8;
             break;
         case ITEM_ENCHANTMENT_OF_ACID:
-            *damage_type = DAMAGE_BODY;
+            // MM8-Rel.exe 0x43859B uses native kind2/Water for Acid15.
+            *damage_type = engine->gameTitle() == GameTitle::MM8 ? DAMAGE_WATER : DAMAGE_BODY;
             return 12;
             break;
         case ITEM_ENCHANTMENT_VAMPIRIC:

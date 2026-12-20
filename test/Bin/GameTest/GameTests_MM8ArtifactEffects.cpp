@@ -534,3 +534,83 @@ GAME_TEST(MM8CarnageConsumers, OrdinaryAndFixed542ArrowsReachNativeFireBurstsWit
     testing::Test::RecordProperty("native_carnage_source_state_rows", rows);
     testing::Test::RecordProperty("actual_collateral_positive_contacts", collateralContacts);
 }
+
+GAME_TEST(MM8AcidConsumerProbe, NativeAcidUsesWaterAtActualHitsWhileVenomRetainsBodyAndInactiveSourcesRefuse) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    struct Row {
+        int enchantment;
+        int state;
+        bool waterImmune;
+        bool bodyImmune;
+        int damage;
+    };
+    // Owned original43859B sets kind2/Water and12 for15. Poison13 and Venom14 use kind8/Body.
+    constexpr std::array rows = {
+        Row{15, 0, false, false, 12}, Row{15, 0, true, false, 0}, Row{15, 0, false, true, 12},
+        Row{15, 1, false, false, 0}, Row{15, 2, false, false, 0},
+        Row{14, 0, true, false, 8}, Row{14, 0, false, true, 0}
+    };
+    int observed = 0;
+    for (const auto &row : rows) {
+        SCOPED_TRACE(fmt::format("special{} state{} water{} body{}", row.enchantment, row.state, row.waterImmune, row.bodyImmune));
+        ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+        game.goToInventory(0);
+        pParty->takeHoldingItem();
+        hero.inventory.clear();
+        const auto sword = static_cast<ItemId>(1);
+        ASSERT_EQ(pItemTable->items[sword].type, ITEM_TYPE_SINGLE_HANDED);
+        ASSERT_EQ(pItemTable->items[sword].skill, SKILL_SWORD);
+        Item source = effect_test::nativeItem(sword); // Explicit legal source and placement fixtures, not natural acquisition.
+        source.specialEnchantment = static_cast<ItemEnchantment>(row.enchantment);
+        if (row.state == 2) {
+            ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(sword)));
+            ASSERT_TRUE(hero.inventory.tryAdd(source));
+        } else {
+            ASSERT_NO_FATAL_FAILURE(equip(game, source));
+            if (row.state == 1)
+                hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->SetBroken(); // Declared consumer refusal state.
+        }
+        const auto owned = ore_test::ownedItems(*pParty);
+        const auto skill = hero.getSkillValue(SKILL_SWORD);
+        const int health = hero.health;
+        const int mana = hero.mana;
+        const int id = target(game); // Physical immunity leaves only the tested native enchantment element.
+        pActors[id].monsterInfo.resWater = row.waterImmune ? 200 : 0;
+        pActors[id].monsterInfo.resBody = row.bodyImmune ? 200 : 0;
+        int hits = 0;
+        int maximum = 0;
+        auto hp = actorTapes.hp(id);
+        test.startTaping();
+        for (int attempt = 0; attempt < 12; ++attempt) {
+            const int before = pActors[id].hp;
+            ASSERT_NO_FATAL_FAILURE(attack(game, id)); // Ordinary A input and actual recovery, no hit or damage bypass.
+            const int damage = before - pActors[id].hp;
+            maximum = std::max(maximum, damage);
+            if (damage) {
+                ++hits;
+                EXPECT_EQ(damage, row.damage);
+            }
+        }
+        test.stopTaping();
+        if (row.damage) {
+            EXPECT_GT(hits, 0); // Positive element and Venom control rows must reach real target HP.
+            EXPECT_LT(hp.delta(), 0);
+        } else {
+            EXPECT_EQ(maximum, 0);
+            EXPECT_EQ(hp.delta(), 0);
+        }
+        EXPECT_EQ(hero.health, health);
+        EXPECT_EQ(hero.mana, mana);
+        EXPECT_EQ(hero.getSkillValue(SKILL_SWORD), skill);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        pActors[id].aiState = Removed;
+        ++observed;
+    }
+    EXPECT_EQ(observed, 7);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_acid_venom_actual_source_state_rows", observed);
+}

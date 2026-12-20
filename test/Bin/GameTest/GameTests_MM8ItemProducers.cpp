@@ -1,13 +1,17 @@
 #include <algorithm>
 #include <array>
+#include <memory>
+#include <vector>
 #include <cstdint>
 #include <limits>
 #include <span>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8EnvironmentTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -15,9 +19,10 @@
 #include "Engine/Evt/EvtVariables.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
-#include "Engine/Party.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
-#include "MM8OreTestHelpers.h"
+#include "Engine/Timer.h"
+#include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
@@ -29,6 +34,8 @@
 #include "GUI/UI/UIPopup.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static void createProducerHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -462,4 +469,246 @@ GAME_TEST(MM8RewardCursorConflicts, EveryNativeEventPublicationOpcodeKeepsHeldOw
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_reward_opcode_capacity_cursor_rows", rows);
     testing::Test::RecordProperty("actual_ui", false); // Kernel matrix composes with original NPC-input witnesses.
+}
+
+namespace provenance_test {
+constexpr EvtVariable gateVariable = static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + 74);
+class ZeroRandom : public RandomEngine {
+ public:
+    float randomFloat() override { bounds.push_back(-1); return 0; }
+    int random(int hi) override {
+        if (hi <= 0)
+            throw Exception("Invalid provenance random bound {}", hi);
+        bounds.push_back(hi);
+        return 0;
+    }
+    int peek(int) const override { return 0; }
+    void seed(int) override { bounds.push_back(-2); }
+    std::vector<int> bounds;
+};
+
+MM8ItemRecord record(int native, bool retained = false) {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, native);
+    result.setRawDword(MM8ItemDword::FLAGS, retained ? 0x80000001u : 1u);
+    if (retained) {
+        result.setRawByte(MM8ItemByte::MAX_CHARGES, 23);
+        result.setRawByte(MM8ItemByte::OWNER, 201);
+        result.setRawByte(MM8ItemByte::PADDING, 0xA5);
+    }
+    return result;
+}
+
+MM8ItemRecord reward(int native, EvtOpcode opcode) {
+    auto result = record(native);
+    if (opcode == EVENT_Add && native == 152) {
+        result.setRawDword(MM8ItemDword::CHARGES, 36); // Owned native Wand152 has damage modifier35.
+        result.setRawByte(MM8ItemByte::MAX_CHARGES, 36);
+    } else if (opcode == EVENT_GiveItem) {
+        // Native level2 Ring137 factory source has Might1, then only NUMBER is rebound to the authored reward.
+        result.setRawDword(MM8ItemDword::FLAGS, 0);
+        result.setRawDword(MM8ItemDword::ENCHANTMENT, 1);
+        result.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 1);
+    }
+    return result;
+}
+
+void install(int event, EvtOpcode opcode, int native, bool authored) {
+    EvtInstruction gate(EVENT_Compare);
+    gate.data.variable_descr = {gateVariable, 1};
+    gate.target_step = 3;
+    engine->_localEventMap.add(event, gate);
+    EvtInstruction source(opcode);
+    source.step = 1;
+    if (opcode == EVENT_GiveItem)
+        source.data.give_item_descr = {ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, authored ? static_cast<ItemId>(native) : ITEM_NULL};
+    else
+        source.data.variable_descr = {VAR_PlayerItemInHands, native};
+    engine->_localEventMap.add(event, source);
+    EvtInstruction paid(EVENT_Set);
+    paid.step = 2;
+    paid.data.variable_descr = {gateVariable, 1};
+    engine->_localEventMap.add(event, paid);
+    EvtInstruction end(EVENT_Exit);
+    end.step = 3;
+    engine->_localEventMap.add(event, end);
+}
+
+std::vector<MM8ItemRecord> worldItems() {
+    std::vector<MM8ItemRecord> result;
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.containing_item.itemId != ITEM_NULL)
+            result.push_back(ore_test::nativeItem(sprite.containing_item));
+    std::ranges::sort(result, {}, producerBytes);
+    return result;
+}
+} // namespace provenance_test
+
+GAME_TEST(MM8ItemProducers, NativeProducerProvenanceAndActualEventRewardsKeepSourceRulesAndPhysicalOwnersDistinct) {
+    ASSERT_NO_FATAL_FAILURE(createProducerHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // Declared event-only scene, native actor AI is outside the measured reward transaction.
+    const auto context = mm8::liveInventoryContext();
+    ASSERT_EQ(pItemTable->itemSizes[static_cast<ItemId>(200)], Sizei(1, 1));
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(152)].type, ITEM_TYPE_WAND);
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(152)].damageMod, 35);
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(222)].type, ITEM_TYPE_POTION);
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(538)].rarity, RARITY_SPECIAL);
+    ASSERT_EQ(pItemTable->items[static_cast<ItemId>(538)].specialEnchantment, ITEM_ENCHANTMENT_ELF_SLAYING);
+    int sourceRows = 0;
+    game.runGameRoutine([&] {
+        for (int native : {152, 222, 538}) {
+            for (ItemSource source : {ITEM_SOURCE_MONSTER, ITEM_SOURCE_CHEST}) {
+                SCOPED_TRACE(fmt::format("native{} source{}", native, std::to_underlying(source)));
+                const auto before = provenance_test::record(native, true);
+                Item item;
+                applyMM8WorldItem(before, context, &item);
+                auto expected = before;
+                std::vector<int> bounds;
+                if (native == 152) {
+                    const int charges = source == ITEM_SOURCE_MONSTER ? 36 : 10;
+                    expected.setRawDword(MM8ItemDword::CHARGES, charges);
+                    expected.setRawByte(MM8ItemByte::MAX_CHARGES, charges);
+                    bounds.push_back(source == ITEM_SOURCE_MONSTER ? 6 : 21);
+                } else if (native == 222) {
+                    expected.setRawDword(MM8ItemDword::ENCHANTMENT, source == ITEM_SOURCE_MONSTER ? 2 : 5);
+                    bounds.push_back(source == ITEM_SOURCE_MONSTER ? 4 : 15);
+                } else {
+                    expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 63);
+                }
+                provenance_test::ZeroRandom random;
+                {
+                    ScopedRollback<RandomEngine *> restore(&grng, &random);
+                    item.postGenerate(source);
+                }
+                EXPECT_EQ(captureMM8WorldItem(item, context), expected);
+                EXPECT_EQ(random.bounds, bounds);
+                ++sourceRows;
+            }
+        }
+    });
+    int face = -1;
+    for (int index = 0; index < std::ssize(pOutdoor->faces); ++index)
+        if (pOutdoor->faces[index].eventId == 102 && pOutdoor->faces[index].Clickable()) {
+            face = index;
+            break;
+        }
+    ASSERT_GE(face, 0);
+    int event = 60000;
+    while (event <= 65000 && (engine->_localEventMap.hasEvent(event) ||
+        std::ranges::any_of(pOutdoor->faces, [event](const BLVFace &value) { return value.eventId == event; })))
+        ++event;
+    ASSERT_LE(event, 65000);
+    const int savedFaceEvent = pOutdoor->faces[face].eventId;
+    const auto savedEvents = engine->_localEventMap;
+    const auto savedVariables = engine->_persistentVariables.mapVars;
+    const auto savedSprites = pSpriteObjects;
+    const bool paused = gameTimer->isPaused();
+    provenance_test::ZeroRandom random;
+    std::unique_ptr<ScopedRollback<RandomEngine *>> randomGuard;
+    ScopeGuard restore([&] {
+        if (test.isTaping())
+            test.stopTaping();
+        game.runGameRoutine([&] {
+            randomGuard.reset();
+            pOutdoor->faces[face].eventId = savedFaceEvent;
+            engine->_localEventMap = savedEvents;
+            engine->_persistentVariables.mapVars = savedVariables;
+            pSpriteObjects = savedSprites;
+            gameTimer->setPaused(paused);
+        });
+    });
+    auto messages = tapes.uiMessages();
+    test.startTaping();
+    int eventRows = 0;
+    for (int producer : {0, 1, 2, 3}) {
+        const EvtOpcode opcode = producer == 0 ? EVENT_Set : producer == 1 ? EVENT_Add : EVENT_GiveItem;
+        const std::vector<int> sources = producer == 3 ? std::vector<int>{137} : std::vector<int>{152, 222, 538};
+        for (int native : sources) {
+            for (int conflict : {0, 1, 2}) { // Empty cursor, held/free bags, held/full bags.
+                SCOPED_TRACE(fmt::format("opcode{} native{} conflict{}", std::to_underlying(opcode), native, conflict));
+                game.goToGame();
+                game.runGameRoutine([&] {
+                    pParty->takeHoldingItem();
+                    for (auto &body : pParty->pCharacters) {
+                        body.inventory.clear();
+                        if (conflict == 2)
+                            while (mm8::addItemById(&body.inventory, static_cast<ItemId>(200), std::to_underlying(ITEM_IDENTIFIED))) {}
+                    }
+                    pSpriteObjects = savedSprites;
+                    engine->_localEventMap = savedEvents;
+                    engine->_persistentVariables.mapVars[74] = 0;
+                    engine->_localEventMap.add(event, EvtInstruction(EVENT_Exit));
+                    pOutdoor->faces[face].eventId = static_cast<uint16_t>(event);
+                    if (conflict) {
+                        Item prior;
+                        applyMM8WorldItem(provenance_test::record(2, true), context, &prior);
+                        pParty->setHoldingItem(prior);
+                    }
+                });
+                // Position through an Exit-only event before freezing the measured source transaction.
+                ASSERT_NO_FATAL_FAILURE(clickEventFace(game, event));
+                game.runGameRoutine([&] {
+                    engine->_localEventMap = savedEvents;
+                    provenance_test::install(event, opcode, native, producer != 3);
+                    for (Actor &actor : pActors)
+                        actor.aiState = Removed;
+                    gameTimer->setPaused(true);
+                    random.bounds.clear();
+                    randomGuard = std::make_unique<ScopedRollback<RandomEngine *>>(&grng, &random);
+                });
+                const auto before = ore_test::ownedItems(*pParty);
+                const auto world = provenance_test::worldItems();
+                const auto witness = provenance_test::record(2, true);
+                const auto expected = provenance_test::reward(native, opcode);
+                const auto messageCount = messages.flatten().size();
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick(2);
+                EXPECT_GT(messages.flatten().size(), messageCount);
+                EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), expected);
+                EXPECT_EQ(engine->_persistentVariables.mapVars[74], 1);
+                auto expectedOwned = before;
+                if (conflict == 1) {
+                    expectedOwned[pParty->pCharacters.rosterIdAt(0)].push_back(witness);
+                }
+                EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwned);
+                auto expectedWorld = world;
+                if (conflict == 2) {
+                    expectedWorld.push_back(witness);
+                    std::ranges::sort(expectedWorld, {}, producerBytes);
+                }
+                EXPECT_EQ(provenance_test::worldItems(), expectedWorld);
+                if (opcode == EVENT_GiveItem)
+                    EXPECT_EQ(random.bounds, (std::vector<int>{35, 100, 205, 5}));
+                else
+                    EXPECT_EQ(random.bounds, opcode == EVENT_Add && native == 152 ? std::vector<int>{6} : std::vector<int>{});
+                random.bounds.clear();
+                game.pressAndReleaseButton(BUTTON_LEFT); // Declared gate proves no second source publication.
+                game.tick(2);
+                EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), expected);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwned);
+                EXPECT_EQ(provenance_test::worldItems(), expectedWorld);
+                EXPECT_TRUE(random.bounds.empty());
+                game.runGameRoutine([&] { randomGuard.reset(); });
+                game.pressGuiButton("Game_Character1");
+                game.tick();
+                if (conflict == 2) {
+                    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), expected);
+                } else {
+                    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                    expectedOwned[pParty->pCharacters.rosterIdAt(0)].push_back(expected);
+                }
+                EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwned);
+                EXPECT_EQ(provenance_test::worldItems(), expectedWorld);
+                ++eventRows;
+            }
+        }
+    }
+    EXPECT_EQ(sourceRows, 6);
+    EXPECT_EQ(eventRows, 30);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_monster_chest_source_rows", sourceRows);
+    testing::Test::RecordProperty("actual_event_reward_conflict_rows", eventRows);
 }

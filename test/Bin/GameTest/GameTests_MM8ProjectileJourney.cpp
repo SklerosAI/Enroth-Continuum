@@ -893,6 +893,10 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
         ASSERT_EQ(timeline.back().sprites[index].descriptor, 0);
 
     pj::isolateNativeActors();
+    // Declared fall protection and elevated source geometry, not Feather Fall acquisition or a flight outcome.
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Apply(
+        pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+    game.teleportTo(island, Vec3f(13858, -19595, 5000), 0);
     pj::prepareCaster(2, MASTERY_NOVICE, 10); // Declared legal source, no class/learning-acquisition credit.
     pParty->_viewYaw = 108;
     pParty->_viewPitch = 75;

@@ -735,6 +735,14 @@ The [MM8 reward consumer](../src/Engine/Party.cpp) preserves valid high-bit bala
 narrowing through the shared signed32 setter. Actual kill controls cross the signed32 boundary, reach the cap
 exactly, exceed it and repeat a kill at the cap. They compare every retained XP owner.
 
+Ordinary party damage and both lethal Pain Reflection paths pass the live actor EXP dword to that allocator
+(`0x438106`, `0x4388FC`, `0x438D82`). A different live amount therefore changes the reward. Native Reanimate
+preserves that field, so another earned death can award XP again. Stable dead-world updates cannot.
+Armageddon deliberately differs: `0x401BE5` tests the live field as a gate, then `0x401BEB..0x401BF5` reloads the
+monster-table reward before the allocator call. Its amount remains static. See
+[distinguishing earned-death consumers](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp).
+
+
 The rules that follow from the executable tables:
 
 - Each class has one promotion, so families have two tiers.

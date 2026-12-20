@@ -1479,6 +1479,12 @@ equipment for Special17 only. Native relic533 shares the MM7 Elven Chainmail num
 recovery effect. The MM7 numeric shortcut therefore does not apply to MM8. Special17 has zero native generation
 weight, so an injected Special17 item is a consumer fixture rather than evidence of natural acquisition.
 
+The authored temple no-floor sprite retains the original automatic-removal behavior. Native physics first checks
+its stored sector (`0x47171A..0x471733`), recovers a sector and retries the floor (`0x471735..0x471791`), then calls
+removal at `0x47203D`. The removal consumer at `0x42EE3B` clears the object descriptor. Original candidate floor
+geometry has no containing polygon at that source, without an edge tie. Normal entrance reaches the removal.
+This disposition does not mark the item definition globally unused or create a replacement reward.
+
 ## Native vitality state and derived values
 
 Current native HP/SP are signed32 stored resources. Their maxima are queried from the reconstructed native class,

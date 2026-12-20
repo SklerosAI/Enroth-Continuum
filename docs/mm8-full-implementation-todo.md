@@ -393,8 +393,8 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [x] **ITEM-15** Verify native generated-artifact flags separately from mod-owned collected uniqueness.
 - [ ] **ITEM-16** Exercise repeat looting, corpse removal, map return/refill and fresh reload without duplication or
   loss.
-- [ ] **ITEM-17** Verify item conservation across refused transactions and interrupted saves.
-- [ ] **ITEM-18** Investigate the authored indoor sprite that reaches no-floor item removal, establish native
+- [x] **ITEM-17** Verify item conservation across refused transactions and interrupted saves.
+- [x] **ITEM-18** Investigate the authored indoor sprite that reaches no-floor item removal, establish native
   intent/reachability and close the resulting disposition.
 - [x] **ITEM-19** Native chest selection, opening, closing, reopening, grids and placement pass mouse and keyboard
   input at `0ed811186`. All eight geometry rows match the original executable. First-fit/no-room controls, a hidden

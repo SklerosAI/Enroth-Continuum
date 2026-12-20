@@ -222,9 +222,6 @@ mandatory headless acceptance gates.
 - **Autonote persistence.** MM8 has separate runtime storage through note 300. MM6/MM7 retain their original 208 bits
   and the MM7 26-byte snapshot contract. Native MM8 Party capture and the whole-session codec compose all 300 notes.
   Remaining campaign/event completeness is tracked independently of this completed owner.
-- **Authored indoor item placement.** A shipped dungeon sprite reaches the shared no-floor deletion branch in
-  [SpriteObject::updateObjectBLV](../src/Engine/Objects/SpriteObject.cpp). Its native intent, reachability and possible
-  unused status remain unproven. The loss is independent of the new save path and needs the full P6 item/map audit.
 - **Date-trigger verification.** The source bank now owns registration, enablement, polling and full session
   persistence, with the recognized executable's operand behavior. The owned campaign script census finds no date
   instructions. Synthetic live-input and fresh-process bank checks pass at their recorded source checkpoints.

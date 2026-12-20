@@ -2822,6 +2822,43 @@ Limit: Pools, gear, funds, placement and loss are declared fixtures. This source
 consumers from the passing integrated checkpoint. Natural campaign acquisition and complete mod combinations stay
 separate. No new gameplay execution is claimed.
 
+### ITEM-17
+
+Actual refused item transactions compose with complete live-owner admission controls and the shared atomic writer.
+Quicksave/manual-save and failed-load observations retain the held cursor, every retained physical inventory and
+placement, maps, RNG, receipt, selected slot and all save bytes. The common writer's pre-primary fault states retain
+the exact old primary, phase-correct backup and no leaked temporary file. Post-primary uncertainty truthfully
+retains the complete new primary and old backup. The shared MM7 wrapper exercises the same writer boundaries.
+
+The owning writer, MM8 file/persistence and SaveBoundaries sources remain unchanged from their executed ordinary
+file gate. Existing phase/source identities are retained. Current integrated atomic and item-refusal controls pass.
+A cross product of every producer route with every writer fault is not added to the fixed requirement.
+
+Source: [atomic writer](../src/Engine/AtomicSaveFile.cpp),
+[writer faults](../src/Engine/Tests/AtomicSaveFile_ut.cpp),
+[shared wrapper](../src/Engine/MM7/Tests/MM7AtomicSaveFile_ut.cpp),
+[MM8 file publication](../src/Engine/MM8/MM8SessionFile.cpp),
+[complete live/file refusal owners](../test/Bin/GameTest/GameTests_MM8SaveBoundaries.cpp).
+
+Limit: Fault injection models declared transaction states. It does not claim physical device failure. Historical
+fresh-process evidence retains its original identity, without claiming a new save run for this source reconciliation.
+
+### ITEM-18
+
+The original positive temple sprite is removed during normal entrance before ordinary player pickup. Its stored
+sector is empty. Independent integer projection over the original candidate floor geometry finds no containing
+polygon and no boundary tie. The native sector-recovery and repeated floor check reach the original removal
+consumer, matching the actual port physics replay of the exact source. The disposition preserves that automatic
+removal. No relocation, restored reward or production physics repair is introduced.
+
+Source: [original-source and actual-physics witness](../test/Bin/GameTest/GameTests_MM8Saves.cpp),
+[physics removal](../src/Engine/Objects/SpriteObject.cpp),
+[sector and floor queries](../src/Engine/Graphics/Indoor.cpp).
+
+Limit: This establishes the particular authored placement and original removal behavior. It does not classify the
+item definition or every other provider as unused, and original functional-code reasoning is distinct from running
+the original game. The ordinary entrance and declared exact-source replay retain separate evidence modes.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

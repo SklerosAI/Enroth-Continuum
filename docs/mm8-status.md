@@ -125,6 +125,12 @@ A read-only source reconciliation also closes ITEM-15. The native reservation, c
 physical acquisition, loss and mode-switch witnesses already passed in the integrated checkpoint, and their
 relevant source is unchanged. No new test run is claimed. The goal reaches twenty-four of 200 requirements,
 leaving 376 formal items open. ITEM-12 through ITEM-14 remain the active parallel systems slice.
+ITEM-17 then closes by unchanged complete-owner and common-writer evidence composition. ITEM-18 closes after
+original-code/geometry review and actual temple entrance and physics replay preserve its native no-floor removal.
+The focused integrated batch passes thirty-four enabled cases across all three titles, with no skips, and scoped
+static checks pass. The goal reaches twenty-six of 200 requirements, leaving 374 formal items open. Native actor
+level-seven Scroll generation and indoor refill are separate active red-green investigations. Their next shared
+integration checkpoint will rerun full affected suites and ordinary-file gates.
 
 
 
@@ -533,13 +539,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 202 | 445 |
+| Main delivery | 78 | 162 | 204 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 284 | 660 |
+| Total | 154 | 244 | 286 | 660 |
 
-The current census is **284 of 660**, or 43.0%, with **376 open**. Excluding foundations and separately deferred
-work gives **269 of 634 active delivery/GrayFace requirements**, or 42.4%. These are fixed requirement counts,
+The current census is **286 of 660**, or 43.3%, with **374 open**. Excluding foundations and separately deferred
+work gives **271 of 634 active delivery/GrayFace requirements**, or 42.7%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <functional>
 #include <numbers>
+#include <optional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -31,6 +32,7 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
@@ -78,6 +80,7 @@
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Lod/LodReader.h"
+#include "Library/LodFormats/LodFormats.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/ScopedRollback.h"
@@ -1237,4 +1240,110 @@ GAME_TEST(MM8Saves, DISABLED_FreshProcessMainMenuRestore) {
         EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
         EXPECT_FALSE(gameTimer->isPaused());
     }
+}
+
+
+GAME_TEST(MM8AuthoredItemPlacement, OriginalTempleNoFloorSourceIsRemovedByProductionPhysicsWithoutInventoryPublication) {
+    IndoorLocation_MM8 base;
+    deserialize(lod::decodeMaybeCompressed(pGames_LOD->read("d05.blv")), &base);
+    IndoorDelta_MM8 delta;
+    deserialize(lod::decodeMaybeCompressed(pGames_LOD->read("d05.dlv")), &delta,
+        tags::context(static_cast<const IndoorLocation_MM7 &>(base)));
+    const Vec3i authoredPosition(11776, 2432, -384);
+    const auto original = std::ranges::find(delta.spriteObjects, authoredPosition, &SpriteObject_MM7::position);
+    ASSERT_NE(original, delta.spriteObjects.end());
+    ASSERT_NE(original->objectDescId, 0);
+    ASSERT_GT(original->containing_item.itemId, 0);
+    const size_t sourceIndex = original - delta.spriteObjects.begin();
+    ASSERT_NO_FATAL_FAILURE(createHero(game));
+    ASSERT_NO_FATAL_FAILURE(travel(game, 501)); // Actual native entrance after one initialized game.
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+    const auto context = mm8::liveInventoryContext();
+    const auto countOwned = [&] {
+        int count = pParty->pPickedItem.itemId == static_cast<ItemId>(original->containing_item.itemId);
+        for (const Character &body : pParty->pCharacters.roster())
+            for (const auto entry : body.inventory.entries())
+                count += entry->itemId == static_cast<ItemId>(original->containing_item.itemId);
+        return count;
+    };
+    const int owned = countOwned();
+    const auto activeAtSource = [&] {
+        return std::ranges::count_if(pSpriteObjects, [&](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.vPosition == authoredPosition.toFloat();
+        });
+    };
+    EXPECT_EQ(activeAtSource(), 0); // Normal entry has already advanced the first actual world update.
+    game.runGameRoutine([&] {
+        SpriteObject probe;
+        const auto opaque = delta.opaqueSpriteSpellIds.empty() ? std::nullopt : delta.opaqueSpriteSpellIds.at(sourceIndex);
+        reconstructMM8SpriteObject(*original, &probe, context, opaque);
+        EXPECT_EQ(probe.vPosition, authoredPosition.toFloat());
+        EXPECT_EQ(probe.containing_item.itemId, static_cast<ItemId>(original->containing_item.itemId));
+        int boundingCandidates = 0;
+        for (size_t index = 1; index < base.sectors.size(); ++index) {
+            const auto &box = base.sectors[index].boundingBox;
+            if (authoredPosition.x + 5 >= box.x1 && authoredPosition.x - 5 <= box.x2 &&
+                authoredPosition.y + 5 >= box.y1 && authoredPosition.y - 5 <= box.y2 &&
+                authoredPosition.z + 64 >= box.z1 && authoredPosition.z - 64 <= box.z2)
+                ++boundingCandidates;
+        }
+        int nativeCandidateFaces = 0;
+        int nativeContainingFaces = 0;
+        int sourceOnEdge = 0;
+        for (size_t index = 1; index < pIndoor->sectors.size(); ++index) {
+            const auto &sector = pIndoor->sectors[index];
+            if (!sector.boundingBox.intersectsCuboid(authoredPosition.toFloat(), Vec3f(5, 5, 64)))
+                continue;
+            // Native499F5F admits only floor/in-between-floor projections from a bounding candidate sector.
+            for (const auto ids : {sector.floorIds, sector.portalIds}) {
+                for (uint16_t id : ids) {
+                    const auto &candidate = pIndoor->faces[id];
+                    if (candidate.polygonType != POLYGON_Floor && candidate.polygonType != POLYGON_InBetweenFloorAndWall)
+                        continue;
+                    ++nativeCandidateFaces;
+                    bool inside = false;
+                    for (size_t v = 0; v < candidate.vertexIds.size(); ++v) {
+                        const auto &a = base.vertices[candidate.vertexIds[v]];
+                        const auto &b = base.vertices[candidate.vertexIds[(v + 1) % candidate.vertexIds.size()]];
+                        const int64_t dx = b.x - a.x, dy = b.y - a.y;
+                        const int64_t px = authoredPosition.x - a.x, py = authoredPosition.y - a.y;
+                        const int64_t cross = dx * py - dy * px;
+                        if (!cross && authoredPosition.x >= std::min(a.x, b.x) && authoredPosition.x <= std::max(a.x, b.x) &&
+                            authoredPosition.y >= std::min(a.y, b.y) && authoredPosition.y <= std::max(a.y, b.y))
+                            ++sourceOnEdge;
+                        if ((a.y > authoredPosition.y) != (b.y > authoredPosition.y)) {
+                            if (dy > 0 ? px * dy < py * dx : px * dy > py * dx)
+                                inside = !inside;
+                        }
+                    }
+                    nativeContainingFaces += inside;
+                }
+            }
+        }
+        EXPECT_EQ(nativeContainingFaces, 0); // Independent integer projection, not the port's Contains/floor oracle.
+        EXPECT_EQ(sourceOnEdge, 0); // No floating versus native boundary tie can explain the missing floor.
+        testing::Test::RecordProperty("original_sector_bounding_candidates", boundingCandidates);
+        testing::Test::RecordProperty("native_candidate_floor_faces", nativeCandidateFaces);
+        testing::Test::RecordProperty("native_containing_floor_faces", nativeContainingFaces);
+        testing::Test::RecordProperty("native_source_on_polygon_edges", sourceOnEdge);
+        testing::Test::RecordProperty("original_stored_sector", original->uSectorID);
+        int sector = probe.uSectorID;
+        int face = -1;
+        const float floor = GetIndoorFloorZ(probe.vPosition, &sector, &face);
+        testing::Test::RecordProperty("resolved_source_sector", sector);
+        EXPECT_LE(floor, -30000); // Original authored source is below/outside a supported floor at this exact position.
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        const auto collection = pParty->mm8ArtifactCollection;
+        const size_t index = pSpriteObjects.size();
+        pSpriteObjects.push_back(probe); // Declared replay of the exact original source, not a relocated repair.
+        SpriteObject::updateObjectBLV(index);
+        EXPECT_EQ(pSpriteObjects[index].uObjectDescID, 0);
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+        EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
+        EXPECT_EQ(countOwned(), owned);
+    });
+    EXPECT_EQ(activeAtSource(), 0);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("authored_positive_source_index", sourceIndex);
+    testing::Test::RecordProperty("authored_native_item_number", original->containing_item.itemId);
 }

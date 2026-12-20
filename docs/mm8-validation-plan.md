@@ -138,7 +138,7 @@ The initial CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14
 COMBAT-02, COMBAT-03, COMBAT-04, COMBAT-05, COMBAT-09, COMBAT-10, COMBAT-13 through COMBAT-15, ITEM-01, ITEM-02, ITEM-03, ITEM-06, ITEM-07, ITEM-08,
 ITEM-09, ITEM-10, ITEM-11, ITEM-13, ITEM-14, ITEM-15, ITEM-16, ITEM-17, ITEM-18, ITEM-20, ITEM-21, ITEM-22, ITEM-23,
 ITEM-12, MAGIC-01 through MAGIC-10, MAGIC-16, MAGIC-18, MAGIC-19, MAGIC-20, MAGIC-21, MAGIC-22 and MAGIC-23 requirements close.
-SERVICE-05, WORLD-16, INN-01 and INN-11 also close. Continue monster/projectile boundaries, timed recruit refill and inactive inspection.
+COMBAT-07, SERVICE-05, WORLD-16, INN-01 and INN-11 also close. Continue projectile boundaries, timed recruit refill and inactive inspection.
 Reuse accepted native growth, teacher, regeneration and spell witnesses. Add only missing consumers or branches.
 The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and

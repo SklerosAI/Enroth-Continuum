@@ -226,6 +226,15 @@ unchanged focused source, fan, contact, wand and legacy controls with scoped sta
 monster review continues. Timed recruit refill and inactive inspection retain their remaining boundaries. The last
 full checkpoint still supports fifty-five, and the next full checkpoint remains eighty.
 
+The finite monster program review closes COMBAT-07, reaching sixty of 200 accepted requirements and 340 formal
+items open. Its current one-game source matrix passes all thirty-four contexts. Original table programs,
+supported declared programs, receiving effects, summons, pets and target selection compose with existing exact
+source/file witnesses. Parsed target-count metadata retains native single-recipient primary behavior. The same
+focused round passes the unchanged five-role projectile journey and seven shared controls, while two independent
+new projectile/refill prerequisites still fail. That aggregate is not reported as all passing. Scoped static
+checks pass. The next full checkpoint remains eighty.
+
+
 
 
 
@@ -645,13 +654,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 237 | 445 |
+| Main delivery | 78 | 162 | 238 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 319 | 660 |
+| Total | 154 | 244 | 320 | 660 |
 
-The current census is **319 of 660**, or 48.3%, with **341 open**. Excluding foundations and separately deferred
-work gives **304 of 634 active delivery/GrayFace requirements**, or 47.9%. These are fixed requirement counts,
+The current census is **320 of 660**, or 48.5%, with **340 open**. Excluding foundations and separately deferred
+work gives **305 of 634 active delivery/GrayFace requirements**, or 48.1%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

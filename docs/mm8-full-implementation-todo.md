@@ -433,7 +433,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
   input verifies prior-effect replacement, immunity, allied combat, two enslaved aggressors and frame-driven expiry.
   The caster uses a declared native promoted-Cleric/GM fixture. Four positive controls fail when only buff publication
   is withheld, then pass after byte-exact restoration. Catalog, acquisition and save requirements remain separate.
-- [ ] **COMBAT-07** Verify monster primary/secondary attacks, spells, specials, summons, pets and target selection.
+- [x] **COMBAT-07** Verify monster primary/secondary attacks, spells, specials, summons, pets and target selection.
 - [ ] **COMBAT-08** Verify projectile lifetime, collisions, area damage, explosions and queued attacks around travel
   and reload.
 - [x] **COMBAT-09** Verify every relevant condition, stacking/priority, immunity, duration, cure and temple

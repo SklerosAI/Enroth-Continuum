@@ -3226,6 +3226,32 @@ Source: [native field projection](../src/Engine/Snapshots/MM8PartyFieldProjectio
 [recovering owner continuation](../test/Bin/GameTest/GameTests_MM8EventOwnerProfile.cpp),
 [actual Inn cycles](../test/Bin/GameTest/GameTests_MM8SystemsRoster.cpp).
 
+### COMBAT-07
+
+Monster primary and secondary attacks, offensive and defensive spell branches, specials, summons, pets and target
+selection have a finite source and receiving map. Original authored source witnesses compose shared arithmetic,
+geometry, faction, condition and owner consumers. Supported programs absent from the original table retain
+explicitly declared source credit, including buff/heal/carrier programs, indoor and outdoor summons, second-shot
+shape and six additional special onsets. Native no-effect branches and selected fallback/projectile extensions
+keep their distinct settings and behavior.
+
+One initialized source case observes buff payload and clock, actual receiving consequences, child identity,
+materialization and quota, terminal and nonterminal conditions, and four primary target-count contrasts. Original
+melee and ranged primaries each affect one of five eligible recipients with their parsed digit or a declared zero
+contrast. The original call graph gives ordinary attacks one recipient. Area and multishot shapes use independent
+consumers, so the preserved numeric suffix does not introduce extra targets.
+
+Existing actual pet, corpse, membership, faction and fresh-file witnesses supply identity and lifetime boundaries.
+Method-level catalogs remain distinct from actual attacks. Exact native morale equality precision, arbitrary
+invalid mod programs and whole original-save compatibility remain separately scoped. Historical full results keep
+their original source labels, and the current source matrix and scoped static checks pass. No scenario count is
+added to the fixed checklist denominator.
+
+Source: [monster programs](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp),
+[actor and target consumers](../src/Engine/Objects/Actor.cpp),
+[monster impact controls](../test/Bin/GameTest/GameTests_MM8MonsterSpells.cpp),
+[pet lifecycle](../test/Bin/GameTest/GameTests_MM8SpellsC2.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

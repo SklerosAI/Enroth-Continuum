@@ -367,6 +367,13 @@ current elevation (`0x44E9ED..0x44EA33`). The 64-unit indoor summon radius contr
 floor-query height. MM8 keeps the source-height rule on elevated and deep floors. See
 [declared actor program consumers](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp).
 
+The original monster preference parser preserves a numeric suffix (`0x45442F..0x45444F`). Ordinary queued melee
+selects one recipient and dispatches damage once (`0x437526..0x437545`), while an ordinary projectile resolves one
+explicit or selected recipient (`0x438A83..0x438AA9`). Queued area and instant spell paths iterate the occupied-party
+count (`0x437707..0x43775B`, `0x405ED5..0x405EFE`). Multishot uses separate special-ability fields. MM8 retains the
+numeric suffix as compatibility metadata without adding a primary-attack fanout rule. See
+[target and program controls](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp).
+
 Native death clears the actor buff bank before creating its explosion packet (`0x40315D..0x403169`). The packet
 retains the dead actor source and special ability. Party splash instead queues the primary ability, while hostile
 actor receivers use the packet's special dice. Those two damage routes must remain distinct. The original special

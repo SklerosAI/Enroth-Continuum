@@ -647,3 +647,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Restore MM8 native second-Gem selector47 through generation and active saved actor admission, with affected integration and fresh-file continuation.
 
 - 2026-12-20: Closed MM8 native item catalog acceptance with separate base/live overlays, complete family matrices, selector29 fallback repair and fresh restored-selector consumers.
+- 2026-12-20: Closed MM8 item role and mutation ownership acceptance with complete positive/opaque carrier matrices, native whole-record mutation endpoints and unchanged actual-input/file witnesses.

@@ -129,6 +129,12 @@ unavailable Unconscious/Eradication specials from their separate public onset an
 Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
 Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
 
+`MM8ItemRoles` exhausts positive/opaque entity and chest leaves, direct removed-carrier cleanup and positive-only
+refusals. `MM8ItemMutations` checks complete record conservation across copy/move, native Reset, flag edits and
+native weapon expiry endpoints. Each matrix initializes once. Wire fixtures and direct APIs remain distinct from
+actual UI/spell and fresh-file witnesses in the item producer/effect/continuation suites. These matrices cover
+storage and mutation ownership, while complete effect and transaction catalogs retain their separate requirements.
+
 `MM8ItemCatalog.NativeTemplatesClassificationAndGenerationFamiliesUseOneInitializedGame` checks original base
 and effective live item catalogs separately, including the three declared Arcomage overlays. One initialization
 covers complete template/enchantment definitions, scalar classification, InitSpecial and finite native-family

@@ -74,6 +74,12 @@ sibling Club behavior. Focused, three fresh file phases, scoped static checks an
 pass. The full checkpoint passes 2,112 unit, 903 MM8, 844 MM7 and seventeen enabled MM8 checks, with forty-five
 explicit optional/reference skips. ITEM-01 closes at fifteen of the requested 200 requirements, leaving 385 formal
 items open. Continue ITEM-02 roles, ITEM-03 mutations and ITEM-06 transfers.
+The role/mutation batch adds complete positive/opaque actor, chest and sprite leaf conservation, real removed-carrier
+cleanup, positive-only refusals and whole-record flag/reset/copy/expiry matrices. Ninety-one focused checks pass
+without skips, together with scoped static analysis. The audited production runtime and every pre-existing test
+body remain unchanged, retaining the passing catalog integration, actual file phases and inventory frame.
+ITEM-02 and ITEM-03 close at seventeen of the requested 200 requirements, leaving 383 formal items open.
+Continue ITEM-06 transfer inputs and refused/cursor-conflict routes.
 
 
 
@@ -482,13 +488,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 193 | 445 |
+| Main delivery | 78 | 162 | 195 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 275 | 660 |
+| Total | 154 | 244 | 277 | 660 |
 
-The current census is **275 of 660**, or 41.7%, with **385 open**. Excluding foundations and separately deferred
-work gives **260 of 634 active delivery/GrayFace requirements**, or 41.0%. These are fixed requirement counts,
+The current census is **277 of 660**, or 42.0%, with **383 open**. Excluding foundations and separately deferred
+work gives **262 of 634 active delivery/GrayFace requirements**, or 41.3%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

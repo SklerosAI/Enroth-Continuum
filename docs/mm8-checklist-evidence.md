@@ -805,6 +805,66 @@ do not establish the original CRT stream or every producer quantity. Complete mu
 original-save import, installed play and natural campaign acquisition retain their separate requirements.
 Focused, full affected integration, enabled MM8 complements, scoped static checks and the current headless frame pass.
 
+### ITEM-02
+
+Every positive native item and all eight NULL/random-marker forms pass actor, chest and active/removed sprite
+leaf conservation. A direct production Remove, arrange, initialize and compact sequence retains the dormant
+payload while its descriptor remains zero, then removes the inactive carrier without generation. Chest physical
+stash owners retain markers. Character grid/equipment and extra-record owners require positive definitions.
+All seven markers and NULL refuse positive-only links and definition/mutation APIs before publication.
+
+Source owners:
+
+- [Leaf roles](../src/Engine/Snapshots/MM8ItemSnapshot.cpp),
+  [entity leaves](../src/Engine/Snapshots/EntitySnapshots.cpp)
+- [Inventory graph](../src/Engine/Snapshots/MM8InventorySnapshot.cpp),
+  [chest graph](../src/Engine/Snapshots/MM8ChestSnapshot.cpp),
+  [removed carriers](../src/Engine/Objects/SpriteObject.cpp)
+
+Executed witnesses:
+
+- `MM8ItemRoles.*` ([definition](../test/Bin/GameTest/GameTests_MM8ItemWire.cpp))
+- `MM8ItemLeaves.*`, `MM8InventoryRecord.*`, `MM8InventorySnapshot.*`, `MM8ChestSnapshot.*`,
+  `MM8PartyItemStores.*`, both native delta formats, actual by-ID and chest producer controls
+
+Limit: Entity/chest role matrices are declared wire fixtures. Direct removal is identified separately from actual
+pickup input. Unsupported active markers are never ticked or credited as playable positive owners. Their owning
+chest generation and positive-only refusals are explicit. Original-save import and expanded admission stay separate.
+
+### ITEM-03
+
+All positive templates have whole-record flag mutations at low/high flag endpoints, preserving both type-dependent
+union meanings, signed scalar fields, charges, maximum charges, expiry and opaque body/owner/padding bytes.
+All positive and opaque roles retain backing through copy/move and native Reset at current-MAX byte endpoints.
+Reset intentionally clears its native words while retaining current MAX and padding. Every native weapon template
+has strict before/equal/after expiry observations. Unrelated strength, expiry and opaque bytes remain owned.
+
+The source audit separates scalar edits, zero-seeded generation, by-ID/rebind transformation, alchemy, enchantment,
+charge use/recharge, consumption/vacating, equipment body changes, transfers, world removal and snapshot publication.
+Actual UI/spell, wand, brewing/catalyst/mixing, hardening, recharge, shop/inspection, event, paperdoll and Inn witnesses
+compose with the finite storage checks. Three actual file phases retain the same production mutation owners.
+
+Source owners:
+
+- [Item mutations](../src/Engine/Objects/Item.cpp), [native union publication](../src/Engine/Snapshots/MM8LiveItems.cpp)
+- [Alchemy/inspection](../src/GUI/UI/UIPopup.cpp), [spell mutations](../src/Engine/Spells/CastSpellInfo.cpp)
+- [Inventory ownership](../src/Engine/Objects/Inventory.cpp),
+  [field capture](../src/Engine/Snapshots/MM8ItemSnapshot.cpp)
+
+Executed witnesses:
+
+- `MM8ItemMutations.NativeUnionsAndOpaqueOwnersSurviveFlagExpiryCopyAndResetConsumersForEveryTemplate`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemWire.cpp))
+- `MM8ItemProducers.*`, `MM8ItemEffects.*`, `MM8ItemContinuation.*`, `MM8ItemLifecycle.*`, `MM8Shops.*`
+- `MM8ItemWire.*`, native field/graph/party-store units and `MM8ItemContinuationProfile` actual file phases
+- Complete wand-use, event removal, retained transfer, scroll refund and paperdoll ownership controls
+
+Limit: Whole-record mutation conservation does not close every item effect, bonus, use, random quantity or input
+transaction requirement. Temporary expiry uses native weapon producers, without invented potion/gold temporary
+bonuses. Source/backing fixtures and direct APIs remain distinct from actual UI. Current focused and scoped static
+checks pass. Production and all pre-existing test bodies remain unchanged from the passing full catalog checkpoint,
+whose full integration, fresh files and representative inventory frame remain explicitly retained evidence.
+
 ### ITEM-04
 
 Native definition footprints, grid anchors, physical record positions, equipment links and vacant

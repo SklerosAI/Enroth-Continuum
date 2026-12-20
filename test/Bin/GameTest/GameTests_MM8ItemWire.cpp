@@ -24,6 +24,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
@@ -696,4 +697,237 @@ GAME_TEST(MM8ItemWire, TimerTailIsRetainedWhenCorrectionIsDisabledAndOutdoorRefu
     EXPECT_EQ(outdoor.lastVisitTime.ticks(), 876);
 
     // Actual unload/return exercises Release in the affected profile gate, without invalidating this live renderer.
+}
+
+
+GAME_TEST(MM8ItemRoles, EveryConcreteNullAndRandomLeafKeepsItsOwnerAcrossEntitiesChestAndRemoval) {
+    createHero(game);
+    ScopedMM8WireOwners owners;
+    const auto context = mm8::liveInventoryContext();
+    pActors.resize(1);
+    pActors[0].monsterInfo.id = static_cast<MonsterId>(1);
+    pActors[0].monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_1;
+    pActors[0].monsterInfo.treasureType = static_cast<RandomItemType>(47);
+    const auto artifacts = pParty->mm8GeneratedArtifacts;
+    int concrete = 0;
+    int opaque = 0;
+    int actorLeaves = 0;
+    int chestLeaves = 0;
+    int spriteLeaves = 0;
+    for (int number = -7; number <= 802; ++number) {
+        SCOPED_TRACE(number);
+        auto source = nativeLeaf(number);
+        if (number > 0) {
+            const auto type = context.definition(static_cast<ItemId>(number)).fields.type;
+            source.setRawDword(MM8ItemDword::ENCHANTMENT, type == ITEM_TYPE_POTION ? 42 : 1);
+            source.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, type == ITEM_TYPE_GOLD ? 345678 : 5);
+        }
+        Item item;
+        applyMM8WorldItem(source, context, &item);
+        ASSERT_EQ(captureMM8WorldItem(item, context), source);
+        EXPECT_EQ(isRandomItem(item.itemId), number < 0);
+        for (Item &leaf : pActors[0].items)
+            leaf = item;
+        Actor_MM7 actorWire{};
+        snapshotMM8Actor(pActors[0], &actorWire, context);
+        Actor restored;
+        reconstructMM8Actor(actorWire, &restored, context);
+        for (const Item &leaf : restored.items) {
+            EXPECT_EQ(captureMM8WorldItem(leaf, context), source);
+            ++actorLeaves;
+        }
+        Chest_MM7 chestWire{};
+        for (int slot : {0, 31, 138, 139})
+            putLeaf(source, &chestWire.items[slot]);
+        Chest chest;
+        applyMM8Chest(chestWire, Sizei(2, 2), context, &chest);
+        Chest_MM7 capturedChest{};
+        captureMM8Chest(chest, context, &capturedChest);
+        for (int slot : {0, 31, 138, 139}) {
+            EXPECT_EQ(leafBytes(capturedChest.items[slot]), leafBytes(chestWire.items[slot]));
+            EXPECT_EQ(static_cast<bool>(chest.inventory.entry(slot)), number != 0);
+            ++chestLeaves;
+        }
+        SpriteObject sprite;
+        sprite.uObjectDescID = 432;
+        sprite.containing_item = item;
+        SpriteObject_MM7 spriteWire{};
+        snapshotMM8SpriteObject(sprite, &spriteWire, context);
+        SpriteObject restoredSprite;
+        reconstructMM8SpriteObject(spriteWire, &restoredSprite, context);
+        EXPECT_EQ(captureMM8WorldItem(restoredSprite.containing_item, context), source);
+        EXPECT_EQ(restoredSprite.uObjectDescID, 432);
+        ++spriteLeaves;
+        // Synthetic owner fixture, direct real removal/arrangement pipeline. No invalid active marker is ticked.
+        pSpriteObjects = {restoredSprite};
+        SpriteObject::Remove(0);
+        ASSERT_EQ(pSpriteObjects[0].uObjectDescID, 0);
+        arrangeSpriteObjects();
+        SpriteObject::InitializeSpriteObjects();
+        EXPECT_EQ(captureMM8WorldItem(pSpriteObjects[0].containing_item, context), source);
+        snapshotMM8SpriteObject(pSpriteObjects[0], &spriteWire, context);
+        reconstructMM8SpriteObject(spriteWire, &restoredSprite, context);
+        EXPECT_EQ(restoredSprite.uObjectDescID, 0);
+        EXPECT_EQ(captureMM8WorldItem(restoredSprite.containing_item, context), source);
+        ++spriteLeaves;
+        CompactLayingItemsList();
+        EXPECT_TRUE(pSpriteObjects.empty());
+        concrete += number > 0;
+        opaque += number <= 0;
+    }
+    EXPECT_EQ(concrete, 802);
+    EXPECT_EQ(opaque, 8);
+    EXPECT_EQ(actorLeaves, 3240);
+    EXPECT_EQ(chestLeaves, 3240);
+    EXPECT_EQ(spriteLeaves, 1620);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, artifacts);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("concrete_roles", concrete);
+    testing::Test::RecordProperty("opaque_roles", opaque);
+    testing::Test::RecordProperty("actor_leaf_owners", actorLeaves);
+    testing::Test::RecordProperty("chest_leaf_owners", chestLeaves);
+    testing::Test::RecordProperty("active_removed_sprite_roles", spriteLeaves);
+}
+
+GAME_TEST(MM8ItemRoles, EveryRandomMarkerRefusesPositiveOnlyConsumersWithoutChangingItsOpaqueSource) {
+    createHero(game);
+    const auto context = mm8::liveInventoryContext();
+    int refused = 0;
+    for (int number = -7; number <= 0; ++number) {
+        SCOPED_TRACE(number);
+        const auto original = nativeLeaf(number);
+        Item item;
+        applyMM8WorldItem(original, context, &item);
+        auto special = original;
+        EXPECT_THROW(mm8::initializeSpecialItem(&special, item.itemId), Exception);
+        EXPECT_EQ(special, original);
+        EXPECT_THROW(mm8::liveItemDefinition(item.itemId), Exception);
+        EXPECT_THROW(captureMM8DefaultNullItem(item), Exception);
+        // Positive inventory links cannot reinterpret either a NULL seed or a chest marker as equipment.
+        for (int slot : {0, 125, 126, 137}) {
+            MM8CharacterRecord character;
+            character.replaceRawItem(slot, original);
+            character.setRawInventoryCell(0, slot + 1);
+            CharacterInventory destination;
+            applyMM8Inventory(MM8CharacterRecord(), context, &destination);
+            EXPECT_THROW(applyMM8Inventory(character, context, &destination), Exception);
+            EXPECT_EQ(destination.size(), 0);
+            Chest_MM7 wire{};
+            putLeaf(original, &wire.items[slot]);
+            wire.inventoryMatrix[0] = slot + 1;
+            Chest chest;
+            EXPECT_THROW(applyMM8Chest(wire, Sizei(2, 2), context, &chest), Exception);
+            EXPECT_EQ(chest.inventory.size(), 0);
+        }
+        if (number) {
+            EXPECT_THROW(item.postGenerate(ITEM_SOURCE_MAP), Exception);
+            EXPECT_THROW(mm8::setItemIdIntoNull(&item, static_cast<ItemId>(1)), Exception);
+            EXPECT_THROW(mm8::replaceItemIdPreservingUnion(&item, static_cast<ItemId>(1)), Exception);
+            for (int slot : {126, 137}) {
+                MM8CharacterRecord character;
+                character.replaceRawItem(slot, original);
+                CharacterInventory destination;
+                EXPECT_THROW(applyMM8Inventory(character, context, &destination), Exception);
+            }
+            ++refused;
+        } else {
+            item.postGenerate(ITEM_SOURCE_MAP);
+        }
+        EXPECT_EQ(std::to_underlying(item.itemId), number);
+        EXPECT_EQ(captureMM8WorldItem(item, context), original);
+    }
+    EXPECT_EQ(refused, 7);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("refused_positive_only_markers", refused);
+    testing::Test::RecordProperty("opaque_positive_graph_refusal_rows", 32);
+}
+
+
+GAME_TEST(MM8ItemMutations, NativeUnionsAndOpaqueOwnersSurviveFlagExpiryCopyAndResetConsumersForEveryTemplate) {
+    createHero(game);
+    const auto context = mm8::liveInventoryContext();
+    int flagRows = 0;
+    int expiryRows = 0;
+    int resetRows = 0;
+    int copied = 0;
+    for (int number = -7; number <= 802; ++number) {
+        SCOPED_TRACE(number);
+        auto source = nativeLeaf(number);
+        ItemType type = ITEM_TYPE_INVALID;
+        if (number > 0) {
+            type = context.definition(static_cast<ItemId>(number)).fields.type;
+            source.setRawDword(MM8ItemDword::ENCHANTMENT, type == ITEM_TYPE_POTION ? 0xA1B2C3D4 : 24);
+            source.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, type == ITEM_TYPE_GOLD ? 0x81726354 : 72);
+            source.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 0x80000000);
+            source.setRawDword(MM8ItemDword::CHARGES, 0x80000000);
+        }
+        Item original;
+        applyMM8WorldItem(source, context, &original);
+        Item copy = original;
+        Item moved = std::move(copy);
+        EXPECT_EQ(captureMM8WorldItem(moved, context), source);
+        EXPECT_EQ(captureMM8WorldItem(original, context), source);
+        ++copied;
+        for (int maximum : {0, 1, 127, 255}) {
+            Item item = original;
+            item.maxCharges = maximum;
+            item.Reset();
+            MM8ItemRecord expected;
+            expected.setRawByte(MM8ItemByte::MAX_CHARGES, maximum);
+            expected.setRawByte(MM8ItemByte::PADDING, 0xA5);
+            EXPECT_EQ(item.itemId, ITEM_NULL);
+            EXPECT_EQ(captureMM8WorldItem(item, context), expected);
+            ++resetRows;
+        }
+        if (number <= 0)
+            continue;
+        for (uint32_t flags : {0x80000000u, UINT32_MAX}) {
+            auto marked = source;
+            marked.setRawDword(MM8ItemDword::FLAGS, flags);
+            for (int operation = 0; operation < 5; ++operation) {
+                Item item;
+                applyMM8WorldItem(marked, context, &item);
+                auto expected = marked;
+                switch (operation) {
+                case 0: item.SetBroken(); expected.setRawDword(MM8ItemDword::FLAGS, flags | 0x2); break;
+                case 1: item.SetRepaired(); expected.setRawDword(MM8ItemDword::FLAGS, flags & ~0x2u); break;
+                case 2: item.SetIdentified(); expected.setRawDword(MM8ItemDword::FLAGS, flags | 0x1); break;
+                case 3: item.SetStolen(); expected.setRawDword(MM8ItemDword::FLAGS, flags | 0x100); break;
+                case 4: item.ResetEnchantAnimation(); expected.setRawDword(MM8ItemDword::FLAGS, flags & ~0xF0u); break;
+                }
+                EXPECT_EQ(captureMM8WorldItem(item, context), expected);
+                EXPECT_EQ(*item.mm8RawRecord, marked); // Current scalar edits never rewrite a shared source copy.
+                ++flagRows;
+            }
+        }
+        // Temporary equipment effects have native weapon producers. Other item unions keep their separate roles.
+        if (type >= ITEM_TYPE_SINGLE_HANDED && type <= ITEM_TYPE_BOW) {
+            for (int delta : {-1, 0, 1}) {
+                auto temporary = source;
+                temporary.setRawDword(MM8ItemDword::FLAGS, 0x80000009);
+                temporary.setExpirationBits(77);
+                Item item;
+                applyMM8WorldItem(temporary, context, &item);
+                item.UpdateTempBonus(Time::fromTicks(77 + delta));
+                auto expected = temporary;
+                if (delta > 0) {
+                    expected.setRawDword(MM8ItemDword::ENCHANTMENT, 0);
+                    expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 0);
+                    expected.setRawDword(MM8ItemDword::FLAGS, 0x80000001);
+                }
+                EXPECT_EQ(captureMM8WorldItem(item, context), expected);
+                ++expiryRows;
+            }
+        }
+        EXPECT_EQ(captureMM8WorldItem(original, context), source);
+    }
+    EXPECT_EQ(copied, 810);
+    EXPECT_EQ(flagRows, 8020);
+    EXPECT_EQ(resetRows, 3240);
+    EXPECT_GT(expiryRows, 0);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("copied_moved_native_roles", copied);
+    testing::Test::RecordProperty("whole_record_flag_mutations", flagRows);
+    testing::Test::RecordProperty("whole_record_reset_mutations", resetRows);
+    testing::Test::RecordProperty("native_weapon_expiry_endpoints", expiryRows);
 }

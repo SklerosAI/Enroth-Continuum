@@ -254,6 +254,7 @@ static constexpr std::array<std::string_view, 3> mm8TravelSpellProfileFilters = 
     mm8TravelSpellProfileWriteFilter, "MM8TravelSpellProfile.DISABLED_ContinueProfile", "MM8TravelSpellProfile.DISABLED_VerifyRetainedProfile",
 };
 static constexpr std::string_view mm8TurnTravelBoundaryProfileWriteFilter = "MM8TurnTravelBoundaryProfile.DISABLED_WriteProfile";
+static constexpr std::string_view mm8WriteFailureTravelProfileWriteFilter = "MM8WriteFailureTravelProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8HeldTownPortalProfileWriteFilter = "MM8HeldTownPortalProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8HeldTownPortalProfileFilters = {
     mm8HeldTownPortalProfileWriteFilter, "MM8HeldTownPortalProfile.DISABLED_ContinueProfile", "MM8HeldTownPortalProfile.DISABLED_VerifyRetainedProfile",
@@ -1065,6 +1066,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
+            filter == mm8WriteFailureTravelProfileWriteFilter ||
             filter == mm8TurnTravelBoundaryProfileWriteFilter ||
             filter == mm8TravelSpellProfileWriteFilter || filter == mm8HeldTownPortalProfileWriteFilter ||
             filter == mm8HourOfPowerProfileWriteFilter || filter == mm8PrivateCosmeticsProfileWriteFilter ||

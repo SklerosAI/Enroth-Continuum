@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <filesystem>
+#include <system_error>
 #include <map>
 #include <memory>
 #include <vector>
@@ -1933,4 +1935,118 @@ GAME_TEST(MM8TurnTravelBoundaryProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(retried->header().mapName(), "out02.odm");
     EXPECT_EQ(retried->party().pCharacters[0].mana, mana - 20);
     EXPECT_TRUE(retried->originalPacket().read(departureDelta).str() == deltas->at(1)) << "Retry must publish the refused hop's parked departure";
+}
+
+GAME_TEST(MM8WriteFailureTravelProfile, DISABLED_WriteProfile) {
+    // A failed ordinary departure write preserves durable bytes and still parks its source for the next retry.
+    namespace tt = turn_travel_boundary_test;
+    const auto profile = mm8::startupSessionProfile();
+    ASSERT_TRUE(profile);
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_TOWN_PORTAL));
+    engine->config->debug.NoDamage.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    pParty->_questBits.set(static_cast<QuestBit>(nativeRavenshore.questBit));
+    pParty->_questBits.set(static_cast<QuestBit>(nativeDaggerWound.questBit)); // Declared fountain permissions, not walked acquisition.
+    const MapId departure = static_cast<MapId>(nativeDaggerWound.map);
+    const MapId destination = static_cast<MapId>(nativeRavenshore.map);
+    ASSERT_EQ(engine->_currentLoadedMapId, departure);
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
+
+    // Two settled real-time hops give the refusal an existing autosave, backup and backing receipt.
+    for (const mm8::TownPortalTown *town : {&nativeRavenshore, &nativeDaggerWound}) {
+        ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+        ASSERT_NO_FATAL_FAILURE(clickTown(game, *town));
+        game.skipLoadingScreen();
+        ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(town->map));
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    }
+    ASSERT_EQ(hero.mana, 60); // Two learned Grandmaster destination payments.
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
+    const auto baseline = fortune_test::saved("autosave.mm8");
+    ASSERT_EQ(baseline->header().mapName(), "out02.odm");
+
+    const std::string departureDelta = "out01.ddm";
+    const auto autosave = tt::saveBytes("autosave.mm8");
+    const auto backup = tt::saveBytes("autosave.mm8.bak");
+    const auto receipt = tt::receiptBytes();
+    const auto parked = tt::parkedBytes(departureDelta);
+    ASSERT_TRUE(autosave && backup && receipt && parked);
+    const auto files = std::make_shared<tt::Interned>();
+    const auto receipts = std::make_shared<tt::Interned>();
+    const auto deltas = std::make_shared<tt::Interned>();
+    ASSERT_EQ((*files)(autosave), 0);
+    ASSERT_EQ((*files)(backup), 1);
+    ASSERT_EQ((*receipts)(receipt), 0);
+    ASSERT_EQ((*deltas)(parked), 0);
+    const uint64_t generation = mm8SessionBackingGeneration();
+    const std::string selection = engine->_lastLoadedSaveFileName;
+    const auto items = ore_test::ownedItems(*pParty);
+    const Time settled = pParty->GetPlayingTime();
+    const int mana = hero.mana;
+    const std::string refused = "MM8 save could not be confirmed.";
+
+    // Autosave, backup, receipt and parked departure identities, numbered in first-seen order.
+    auto durableTape = tapes.custom([files, receipts, deltas, departureDelta] {
+        return std::tuple((*files)(tt::saveBytes("autosave.mm8")), (*files)(tt::saveBytes("autosave.mm8.bak")),
+                          (*receipts)(tt::receiptBytes()), (*deltas)(tt::parkedBytes(departureDelta)));
+    });
+    auto generationTape = tapes.custom([] { return mm8SessionBackingGeneration(); });
+    auto selectionTape = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    auto itemsTape = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+    auto mapTape = tapes.map();
+    auto turnTape = tapes.turnBasedMode();
+    auto timeTape = tapes.time();
+    auto statusTape = tapes.statusBar();
+    auto manaTape = charTapes.mp(0);
+    test.startTaping();
+    game.tick(); // Record the settled baseline before the input changes it.
+
+    const auto saves = *profile / "saves";
+    ASSERT_TRUE(std::filesystem::is_directory(std::filesystem::symlink_status(saves)));
+    const auto originalMode = std::filesystem::status(saves).permissions();
+    ScopeGuard restoreMode([&] {
+        std::error_code ignored;
+        std::filesystem::permissions(saves, originalMode, ignored);
+    });
+    const auto writeBits = std::filesystem::perms::owner_write | std::filesystem::perms::group_write | std::filesystem::perms::others_write;
+    std::filesystem::permissions(saves, originalMode & ~writeBits);
+    ASSERT_EQ(std::filesystem::status(saves).permissions() & writeBits, std::filesystem::perms::none);
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore));
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, destination);
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    std::filesystem::permissions(saves, originalMode);
+    ASSERT_EQ(std::filesystem::status(saves).permissions(), originalMode);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeDaggerWound)); // Ordinary real-time retry from the refused arrival.
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, departure);
+
+    EXPECT_EQ(durableTape, tape(std::tuple(0, 1, 0, 0), std::tuple(0, 1, 0, 1), std::tuple(2, 0, 1, 1)));
+    EXPECT_EQ(generationTape.size(), 2u);
+    EXPECT_EQ(generationTape.front(), generation);
+    EXPECT_EQ(selectionTape, tape(selection));
+    EXPECT_EQ(itemsTape, tape(items));
+    EXPECT_EQ(mapTape, tape(departure, destination, departure));
+    EXPECT_EQ(turnTape, tape(false));
+    EXPECT_TRUE(timeTape.front() >= settled);
+    EXPECT_TRUE(std::is_sorted(timeTape.begin(), timeTape.end()));
+    EXPECT_EQ(statusTape.count(refused), 1u);
+    EXPECT_EQ(manaTape, tape(mana, mana - 20, mana - 40)); // Each committed destination pays after its departure boundary.
+
+    const auto retried = fortune_test::saved("autosave.mm8");
+    EXPECT_EQ(retried->header().mapName(), "out02.odm");
+    EXPECT_EQ(retried->party().pCharacters[0].mana, mana - 20);
+    EXPECT_TRUE(retried->originalPacket().read(departureDelta).str() == deltas->at(1)) << "Retry must publish the refused hop's parked departure";
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_paid_portal_commits", 4);
+    testing::Test::RecordProperty("ordinary_write_failure_windows", 1);
 }

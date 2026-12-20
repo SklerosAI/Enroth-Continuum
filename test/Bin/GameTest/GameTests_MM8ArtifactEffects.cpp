@@ -2,13 +2,16 @@
 #include <array>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ItemEffectTestHelpers.h"
+#include "Engine/AttackList.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Timer.h"
 #include "GUI/MM8HudLayout.h"
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -396,4 +399,138 @@ GAME_TEST(MM8NativeRecoveryProbe, Native533DoesNotBorrowMm7RecoveryWhileSyntheti
     EXPECT_EQ(rows, 7);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_recovery_source_state_rows", rows);
+}
+
+GAME_TEST(MM8CarnageConsumers, OrdinaryAndFixed542ArrowsReachNativeFireBurstsWithCollateralAndSourceStateControls) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    const int oldRadius = engine->config->gameplay.AoeDamageDistance.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.AoeDamageDistance.setValue(oldRadius));
+    engine->config->gameplay.AoeDamageDistance.setValue(512); // Original46C058 radius, not a widened collision fixture.
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_GE(hero.maxSkillMastery(SKILL_BOW), MASTERY_NOVICE);
+    hero.setSkillValue(SKILL_BOW, CombinedSkillValue::novice()); // One arrow, no Grandmaster damage increment.
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    ItemId ordinary = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == ITEM_TYPE_BOW && pItemTable->items[id].rarity == RARITY_COMMON) {
+            ordinary = id;
+            break;
+        }
+    ASSERT_NE(ordinary, ITEM_NULL);
+    const auto fixed = static_cast<ItemId>(542);
+    ASSERT_EQ(pItemTable->items[fixed].type, ITEM_TYPE_BOW);
+    ASSERT_EQ(pItemTable->items[fixed].rarity, RARITY_SPECIAL);
+    int rows = 0;
+    int collateralContacts = 0;
+    for (ItemId source : {ordinary, fixed}) {
+        // Functional versus physical immunity, functional versus Fire immunity, backpack and broken equipment.
+        for (int mode : {0, 1, 2, 3}) {
+            SCOPED_TRACE(fmt::format("source{} mode{}", std::to_underlying(source), mode));
+            ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+            for (Actor &actor : pActors)
+                actor.aiState = Removed;
+            pSpriteObjects.clear(); // Explicit independent scene reset after the previous bounded witness.
+            attackList.clear();
+            game.goToInventory(0);
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            Item enchanted = effect_test::nativeItem(source); // Acquisition fixture, not a drop or reward claim.
+            if (source == fixed)
+                mm8::initializeSpecialItem(&enchanted);
+            else
+                enchanted.specialEnchantment = ITEM_ENCHANTMENT_OF_CARNAGE;
+            ASSERT_EQ(enchanted.specialEnchantment, ITEM_ENCHANTMENT_OF_CARNAGE);
+            if (mode == 2) {
+                ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(ordinary)));
+                ASSERT_TRUE(hero.inventory.tryAdd(enchanted));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(equip(game, enchanted));
+                if (mode == 3)
+                    hero.inventory.entry(ITEM_SLOT_BOW)->SetBroken(); // Declared failure state, not break acquisition.
+            }
+            const auto owned = ore_test::ownedItems(*pParty);
+            const auto storedBow = hero.getSkillValue(SKILL_BOW);
+            const int mana = hero.mana;
+            const int health = hero.health;
+            const auto &definition = pItemTable->items[source];
+            const int minimum = definition.damageDice + definition.damageMod;
+            const int maximum = definition.damageDice * definition.damageRoll + definition.damageMod;
+            ASSERT_GT(minimum, 0);
+            ASSERT_GE(maximum, minimum);
+            ASSERT_EQ(hero.GetSkillBonus(ATTRIBUTE_RANGED_DMG_BONUS), 0);
+            const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            const Vec3f side(-forward.y, forward.x, 0);
+            std::array<int, 3> targets;
+            for (int index = 0; index < 3; ++index) {
+                const float offset = index == 0 ? 0 : index == 1 ? 300 : 850;
+                Actor *actor = game.spawnMonster(pParty->pos + forward * 1200 + side * offset,
+                    static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+                ASSERT_NE(actor, nullptr);
+                targets[index] = actor->id;
+                actor->hp = actor->monsterInfo.hp = 10000;
+                actor->monsterInfo.ac = 0;
+                actor->monsterInfo.resPhysical = mode == 0 || mode == 2 ? 200 : 0;
+                actor->monsterInfo.resFire = mode == 1 ? 200 : 0;
+                ASSERT_TRUE(actor->buffs[ACTOR_BUFF_PARALYZED].Apply(
+                    pParty->playing_time + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+            }
+            ASSERT_GT((pActors[targets[0]].pos - pParty->pos).length() - pActors[targets[0]].radius, 407.2f);
+            std::vector<MM8ItemRecord> expectedCopies;
+            if (const auto bow = hero.inventory.functionalEntry(ITEM_SLOT_BOW))
+                expectedCopies.push_back(ore_test::nativeItem(*bow));
+            auto arrows = tapes.custom([] {
+                std::vector<MM8ItemRecord> records;
+                for (const auto &sprite : pSpriteObjects)
+                    if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid == Pid::character(0))
+                        records.push_back(ore_test::nativeItem(sprite.containing_item));
+                return records;
+            });
+            auto sprites = tapes.sprites();
+            auto direct = actorTapes.hp(targets[0]);
+            auto nearby = actorTapes.hp(targets[1]);
+            auto distant = actorTapes.hp(targets[2]);
+            test.startTaping();
+            game.goToGame();
+            game.pointMouseAtActor(targets[0]);
+            ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(targets[0]));
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick(150); // Bounded actual projectile flight, impact and native queued AoE, not direct damage dispatch.
+            test.stopTaping();
+            if (mode == 0 || mode == 1) {
+                EXPECT_CONTAINS(arrows, expectedCopies);
+                EXPECT_CONTAINS(sprites.flatten(), SPRITE_OBJECT_EXPLODE);
+                EXPECT_CONTAINS(sprites.flatten(), SPRITE_OBJECT_EXPLODE_IMPACT);
+            } else {
+                EXPECT_FALSE(sprites.flatten().contains(SPRITE_OBJECT_EXPLODE));
+                EXPECT_FALSE(sprites.flatten().contains(SPRITE_OBJECT_EXPLODE_IMPACT));
+                if (mode == 2)
+                    EXPECT_CONTAINS(arrows, expectedCopies); // Actual plain shot cannot borrow the backpack Carnage source.
+                else
+                    EXPECT_EQ(arrows.flatten().size(), 0); // Broken bow never publishes a missile.
+            }
+            if (mode == 0) {
+                EXPECT_GE(-direct.delta(), minimum);
+                EXPECT_LE(-direct.delta(), maximum);
+                EXPECT_GE(-nearby.delta(), minimum);
+                EXPECT_LE(-nearby.delta(), maximum);
+                ++collateralContacts;
+            } else {
+                EXPECT_EQ(direct.delta(), 0);
+                EXPECT_EQ(nearby.delta(), 0);
+            }
+            EXPECT_EQ(distant.delta(), 0); // Beyond the original radius even after accounting for actor size.
+            EXPECT_EQ(hero.health, health);
+            EXPECT_EQ(hero.mana, mana);
+            EXPECT_EQ(hero.getSkillValue(SKILL_BOW), storedBow);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 8);
+    EXPECT_EQ(collateralContacts, 2);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_carnage_source_state_rows", rows);
+    testing::Test::RecordProperty("actual_collateral_positive_contacts", collateralContacts);
 }

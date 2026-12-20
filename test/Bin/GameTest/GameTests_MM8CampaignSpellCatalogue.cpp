@@ -1504,3 +1504,136 @@ GAME_TEST(MM8ControlConsumers, NativeTargetedControlMasteriesPreserveProtectedAn
     EXPECT_EQ(reanimated, 64);
     testing::Test::RecordProperty("actual_Reanimate_level_state_and_HP_cap_inputs", reanimated);
 }
+
+
+namespace native_damage_test {
+class Rolls : public RandomEngine {
+ public:
+    int mode = 0;
+    bool diceOnly = false;
+    std::vector<int> bounds;
+    float randomFloat() override { return 0.5f; }
+    int random(int bound) override {
+        if (diceOnly && bound != 4 && bound != 7)
+            return bound - 1;
+        const size_t index = bounds.size();
+        bounds.push_back(bound);
+        if (diceOnly)
+            return index % 2 ? 3 : 0; // Literal interior sequence is legal for both native d4 and inherited d7.
+        return mode == 0 ? 0 : mode == 1 ? bound - 1 : index % 2 ? bound - 1 : 0;
+    }
+    int peek(int bound) const override { return mode == 0 ? 0 : mode == 1 ? bound - 1 : bounds.size() % 2 ? bound - 1 : 0; }
+    void seed(int) override {}
+};
+} // namespace native_damage_test
+
+GAME_TEST(MM8SpellDamageConsumers, OriginalScalarDamageRulesAndActualSpiritLashDistributionUseOneInitializedGame) {
+    namespace sc = spell_catalogue_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const auto &original = mm8::executable();
+    int metadata = 0, methods = 0;
+    for (const auto row : sc::rows) {
+        const SpellId spell = *mm8::engineSpell(row.native);
+        const uint32_t address = 0x4F6860 + 20 * row.native; // Original4396C6 generic damage table addressing.
+        const int add = original.u8(address + 16);
+        const int sides = original.u8(address + 17);
+        EXPECT_EQ(pSpellDatas[spell].baseDamage, add);
+        EXPECT_EQ(pSpellDatas[spell].bonusSkillDamage, sides);
+        metadata += 2;
+        if (row.effect != sc::Effect::Damage && row.effect != sc::Effect::Mine && row.effect != sc::Effect::Projectile)
+            continue;
+        const int place = row.native <= 99 ? (row.native - 1) % 11 + 1 : (row.native - 100) % 11 + 1;
+        const int firstMastery = row.native <= 99 ? (place <= 4 ? 1 : place <= 7 ? 2 : place <= 10 ? 3 : 4) : place;
+        const std::array<int, 4> hpValues = {1, 99, 101, 65535};
+        for (int rank = firstMastery; rank <= 4; ++rank) {
+            for (int level : {1, 10, 63}) {
+                for (int hpIndex = 0; hpIndex < (row.native == 44 ? 4 : 1); ++hpIndex) {
+                    for (int mode : {0, 1, 2}) {
+                        SCOPED_TRACE(fmt::format("nativeDamage{} mastery{} level{} hp{} mode{}", row.native, rank, level, hpValues[hpIndex], mode));
+                        int base = add, faces = sides, count = level, factor = 1;
+                        switch (row.native) {
+                        case 7: base = 0; faces = rank == 4 ? 10 : 8; break;
+                        case 10: base = 12 + 2 * level; count = 0; break;
+                        case 43: base = 20 + 2 * level; count = 0; break;
+                        case 44: base = (add + 2 * level) * hpValues[hpIndex] / 100; count = 0; break;
+                        case 52: base = 10; faces = 4; count = 2; factor = level; break; // Original43969B rolls2d4, multiplies by skill level, adds10.
+                        case 111: faces = rank <= 2 ? 3 : rank == 3 ? 5 : 7; base = faces; break;
+                        case 123: faces = rank <= 2 ? 10 : rank == 3 ? 11 : 12; base = faces; break;
+                        default: break;
+                        }
+                        const int dice = !faces ? 0 : mode == 0 ? count : mode == 1 ? count * faces : (count + 1) / 2 + count / 2 * faces;
+                        const int expected = base + factor * dice;
+                        native_damage_test::Rolls rolls;
+                        rolls.mode = mode;
+                        RandomEngine *previous = grng;
+                        MM_AT_SCOPE_EXIT(grng = previous);
+                        grng = &rolls;
+                        EXPECT_EQ(CalcSpellDamage(spell, level, static_cast<Mastery>(rank), hpValues[hpIndex]), expected);
+                        EXPECT_EQ(rolls.bounds, std::vector<int>(faces ? count : 0, faces));
+                        ++methods;
+                    }
+                }
+            }
+        }
+    }
+    EXPECT_EQ(metadata, 222);
+    EXPECT_EQ(methods, 882);
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t id : {0u, 7u, 11u, 28u, 49u}) {
+        auto &body = pParty->pCharacters.rosterAt(id);
+        body = prototype;
+        body.uLevel = 30;
+        body._stats[ATTRIBUTE_PERSONALITY] = 100;
+    }
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 7, 11, 28, 49});
+    GameUI_LoadPlayerPortraitsAndVoices();
+    int casts = 0;
+    for (int caster : {0, 4}) {
+        for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+            SCOPED_TRACE(fmt::format("actualSpiritLash caster{} mastery{}", caster, std::to_underlying(mastery)));
+            ASSERT_NO_FATAL_FAILURE(remaining_healing_test::ready(game, SPELL_SPIRIT_SPIRIT_LASH, mastery, caster, CLASS_MM8_PRIEST_OF_LIGHT));
+            const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            const Vec3f left(-forward.y, forward.x, 0);
+            std::array<int, 3> targets;
+            for (int index = 0; index < 3; ++index) {
+                const Vec3f offset = index == 2 ? forward * 600 : forward * 200 + left * (index ? 80 : -80);
+                targets[index] = game.spawnMonster(pParty->pos + offset, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+                auto &actor = pActors[targets[index]];
+                actor.hp = 10000;
+                actor.buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 0, 0, -1);
+            }
+            const auto owned = ore_test::ownedItems(*pParty);
+            remaining_healing_test::Boundary boundary([] {}); // Pause after the real book prefix, without substituting source or damage.
+            game.castSpell(caster, SPELL_SPIRIT_SPIRIT_LASH);
+            game.tick();
+            ASSERT_EQ(boundary.hits, 1);
+            ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+            ASSERT_NO_FATAL_FAILURE(sc::pointAtPhysicalActor(game, targets[0]));
+            native_damage_test::Rolls rolls;
+            rolls.mode = 2;
+            rolls.diceOnly = true; // Only the declared4/7-face damage requests alternate, all other gameplay draws retain a legal upper endpoint.
+            RandomEngine *previous = grng;
+            MM_AT_SCOPE_EXIT(grng = previous);
+            grng = &rolls;
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(3);
+            ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_EQ(pActors[targets[0]].hp, 9940); // Native2d4=(1+4), times skill10, plus10.
+            EXPECT_EQ(pActors[targets[1]].hp, 9940);
+            EXPECT_EQ(pActors[targets[2]].hp, 10000);
+            EXPECT_EQ(rolls.bounds, std::vector<int>(4, 4)); // Two actual receivers, each owns its native two-die roll.
+            EXPECT_EQ(pParty->pCharacters[caster].mana, 1000 - pSpellDatas[SPELL_SPIRIT_SPIRIT_LASH].mana_per_skill[mastery]);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            ++casts;
+        }
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(casts, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_damage_table_fields", metadata);
+    testing::Test::RecordProperty("direct_production_damage_rule_endpoint_observations", methods);
+    testing::Test::RecordProperty("actual_SpiritLash_book_and_target_inputs", casts);
+    testing::Test::RecordProperty("actual_SpiritLash_near_receiver_contacts", casts * 2);
+}

@@ -34,7 +34,7 @@ enum class EnchantResult {
 using enum EnchantResult;
 
 /**
- * @param spell                         Engine spell, one of MM8's numbers 1 to 44.
+ * @param spell                         Engine spell from MM8's shared damage consumers.
  * @param spellLevel                    Caster's level in the spell's skill.
  * @param mastery                       Caster's mastery in the spell's skill.
  * @param targetHp                      Hit points of the monster hit.

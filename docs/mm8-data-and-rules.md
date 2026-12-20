@@ -1168,6 +1168,11 @@ Berserk and Enslave/Control Undead clear their conflicting control banks, while 
 retain them after native payment. Reanimate accepts nonpositive-HP Dead/Dying actors at its mastery level cap,
 clips restored HP to ten times that cap and does not assign a new personal summoner.
 
+Native Spirit Lash damage at `0x43969B` rolls two four-sided dice once, multiplies their sum by skill level and
+adds ten. MM8 uses that scalar rule while MM6/MM7 retain their own consumers. Its endpoints can match the inherited
+per-skill dice formula even when interior damage and the number of random requests differ. Bounded method checks
+remain separate from actual book, target and area-effect contacts.
+
 Native target confirmation sets 300 ticks of recovery at `0x4314FC..0x431503`. The setter at `0x48FBFD` clamps
 negative input and only increases current recovery. Final spell recovery at `0x42DE28..0x42DE88` uses that same
 setter after its own nonnegative clamp and mode scaling. A confirmed target can therefore retain the staged

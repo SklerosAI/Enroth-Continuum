@@ -73,6 +73,8 @@ std::optional<int> sharedSpellDamage(SpellId spell, int spellLevel, Mastery mast
         return 20 + 2 * spellLevel;
     case SPELL_EARTH_MASS_DISTORTION:
         return (pSpellDatas[spell].baseDamage + 2 * spellLevel) * targetHp / 100;
+    case SPELL_SPIRIT_SPIRIT_LASH:
+        return 10 + spellLevel * grng->randomDice(2, 4); // Native43969B multiplies one two-die roll, not one roll per skill point.
     default:
         return std::nullopt;
     }

@@ -1,12 +1,15 @@
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <numbers>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "MM8OreTestHelpers.h"
+#include "MM8EnvironmentTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/Timer.h"
@@ -25,6 +28,7 @@
 #include "Engine/Random/Random.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIRest.h"
+#include "GUI/UI/ItemGrid.h"
 #include "Utility/ScopeGuard.h"
 #include "Library/Random/RandomEngine.h"
 
@@ -578,6 +582,232 @@ void telekinesis(EngineController &game, int caster, int kind) {
 }
 } // namespace water_earth_test
 
+
+namespace water_utility_test {
+namespace we = water_earth_test;
+using Draw = std::pair<int, int>;
+class Rolls : public RandomEngine {
+ public:
+    explicit Rolls(std::vector<Draw> draws) : draws(std::move(draws)) {}
+    int random(int hi) override {
+        if (used >= draws.size()) {
+            ADD_FAILURE() << "Unexpected gameplay draw bound " << hi;
+            return hi - 1;
+        }
+        const auto [bound, value] = draws[used++];
+        EXPECT_EQ(hi, bound);
+        EXPECT_GE(value, 0);
+        EXPECT_LT(value, hi);
+        return std::clamp(value, 0, hi - 1);
+    }
+    float randomFloat() override { return 0.5f; }
+    int peek(int hi) const override { return hi - 1; }
+    void seed(int) override {}
+    std::vector<Draw> draws;
+    size_t used = 0;
+};
+Item physical(int native) {
+    Item item;
+    mm8::setItemIdIntoNull(&item, static_cast<ItemId>(native), 0x80000001u);
+    item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+    item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xE8);
+    return item;
+}
+void supply(EngineController &game, int caster, const Item &item) {
+    ASSERT_NO_FATAL_FAILURE(we::scene(game));
+    for (auto &body : pParty->pCharacters)
+        ASSERT_TRUE(body.inventory.tryAdd(physical(200)));
+    auto &absent = pParty->pCharacters.rosterAt(42);
+    absent.inventory.clear();
+    ASSERT_TRUE(absent.inventory.tryAdd(physical(201))); // Retained unavailable owner must conserve its entire record too.
+    ASSERT_TRUE(pParty->pCharacters[caster].inventory.tryAdd(item));
+}
+void apply(EngineController &game, int caster, int native, Mastery mastery, int level, ItemId item,
+           const MM8ItemRecord &expected, std::vector<Draw> draws) {
+    auto &body = pParty->pCharacters[caster];
+    const auto entry = body.inventory.find(item);
+    ASSERT_TRUE(entry);
+    const auto before = ore_test::nativeItem(*entry);
+    auto owners = ore_test::ownedItems(*pParty);
+    const auto owner = we::roster[caster];
+    ASSERT_EQ(std::ranges::count(owners[owner], before), 1);
+    std::ranges::replace(owners[owner], before, expected);
+    const auto cursor = ore_test::nativeItem(pParty->pPickedItem);
+    const int gold = pParty->GetGold();
+    we::Cast source;
+    ASSERT_NO_FATAL_FAILURE(we::begin(game, caster, native, mastery, false, &source, level));
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(body.mana, 1000); // Native payment follows the real inventory target commit.
+    RandomEngine *old = grng;
+    Rolls scripted(std::move(draws));
+    MM_AT_SCOPE_EXIT(grng = old);
+    grng = &scripted;
+    game.pressAndReleaseButton(BUTTON_LEFT,
+        characterInventoryGridOrigin(GameTitle::MM8) + entry.geometry().topLeft() * 32 + Pointi(16, 16));
+    game.tick(2);
+    EXPECT_EQ(scripted.used, scripted.draws.size());
+    we::paid(caster, native, mastery, false);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), cursor);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    for (int slot = 0; slot < 5; ++slot)
+        if (slot != caster) {
+            EXPECT_EQ(pParty->pCharacters[slot].mana, 1000);
+            EXPECT_EQ(pParty->pCharacters[slot].timeToRecovery, 0_ticks);
+        }
+    // Inventory enchantment feedback retains its window until the ordinary aura/escape timeout.
+    for (int frame = 0; frame < 600 && ItemEnchantmentTimer > 0_ticks; ++frame)
+        game.tick();
+    EXPECT_EQ(ItemEnchantmentTimer, 0_ticks);
+    game.goToGame();
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+}
+void recharge(EngineController &game) {
+    const auto &exe = mm8::executable();
+    const double slope = std::bit_cast<float>(exe.u32(0x4EA554));
+    int row = 0;
+    for (auto [mastery, address, levels] : std::array<std::tuple<Mastery, uint32_t, std::array<int, 4>>, 3>{{
+            {MASTERY_EXPERT, 0x4EA508, {1, 49, 50, 51}},
+            {MASTERY_MASTER, 0x4EA498, {1, 29, 30, 31}},
+            {MASTERY_GRANDMASTER, 0x4EA550, {1, 19, 20, 21}}}})
+        for (int level : levels) {
+            SCOPED_TRACE(fmt::format("Recharge mastery{} level{}", std::to_underlying(mastery), level));
+            Item item = physical(152);
+            item.maxCharges = item.numCharges = 19;
+            const int caster = row++ % 2 ? 4 : 0;
+            ASSERT_NO_FATAL_FAILURE(supply(game, caster, item));
+            auto expected = ore_test::nativeItem(*pParty->pCharacters[caster].inventory.find(item.itemId));
+            // 4295AE..429609 reads binary32 operands then4DC4BC temporarily selects x87 chop rounding.
+            const double factor = std::min(1.0, level * slope + std::bit_cast<float>(exe.u32(address)));
+            const int charges = static_cast<int>(19 * factor);
+            expected.setRawDword(MM8ItemDword::CHARGES, charges);
+            expected.setRawByte(MM8ItemByte::MAX_CHARGES, charges);
+            expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) | 64);
+            ASSERT_NO_FATAL_FAILURE(apply(game, caster, 28, mastery, level, item.itemId, expected, {}));
+        }
+    EXPECT_EQ(row, 12);
+}
+void enchant(EngineController &game) {
+    // Native items86/89 are armor450/400 and24/36 are weapon250/225. No table/value mutation.
+    EXPECT_EQ(pItemTable->items[static_cast<ItemId>(86)].baseValue, 450);
+    EXPECT_EQ(pItemTable->items[static_cast<ItemId>(89)].baseValue, 400);
+    EXPECT_EQ(pItemTable->items[static_cast<ItemId>(24)].baseValue, 250);
+    EXPECT_EQ(pItemTable->items[static_cast<ItemId>(36)].baseValue, 225);
+    int row = 0;
+    auto one = [&](Mastery mastery, int kind, bool high = false) {
+        const int caster = row++ % 2 ? 4 : 0;
+        SCOPED_TRACE(fmt::format("Enchant mastery{} kind{} high{}", std::to_underlying(mastery), kind, high));
+        Item item = physical(kind == 3 ? 24 : kind == 5 ? 36 : kind == 6 ? 89 : kind == 7 ? 152 : 86);
+        if (kind == 4)
+            item.flags |= ITEM_HARDENED;
+        if (kind == 8)
+            item.specialEnchantment = ITEM_ENCHANTMENT_OF_PROTECTION;
+        if (kind == 9)
+            item.standardEnchantment = ATTRIBUTE_MIGHT;
+        if (kind == 10)
+            item.standardEnchantmentStrength = 3;
+        if (kind == 11)
+            item.SetBroken();
+        ASSERT_NO_FATAL_FAILURE(supply(game, caster, item));
+        auto expected = ore_test::nativeItem(*pParty->pCharacters[caster].inventory.find(item.itemId));
+        std::vector<Draw> draws;
+        int level = kind == 3 || kind == 4 ? 1 : 10;
+        if (kind <= 6) {
+            draws.emplace_back(100, kind == 3 ? (high ? 10 : 9) : kind == 4 ? 10 : 0);
+            const bool failed = (kind == 3 && high) || kind == 4 || kind == 5 || kind == 6;
+            if (failed) {
+                if (kind != 4)
+                    expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) | 2);
+            } else {
+                const bool standard = kind == 0;
+                draws.emplace_back(100, standard ? 79 : 80);
+                if (standard) {
+                    // Native armor weights sum145. The original >= comparison admits roll0 as bonus1.
+                    draws.emplace_back(145, high ? 144 : 0);
+                    const int low = mastery == MASTERY_MASTER ? 6 : 10;
+                    const int top = mastery == MASTERY_MASTER ? 12 : 17;
+                    draws.emplace_back(top - low + 1, high ? top - low : 0);
+                    expected.setRawDword(MM8ItemDword::ENCHANTMENT, high ? 22 : 1);
+                    expected.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, high ? top : low);
+                } else {
+                    const int sum = kind == 3 ? 245 : 130;
+                    draws.emplace_back(sum, high ? sum - 1 : 0);
+                    expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, kind == 3 ? 4 : high ? 72 : 1);
+                }
+                expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) | 32);
+            }
+        }
+        ASSERT_NO_FATAL_FAILURE(apply(game, caster, 30, mastery, level, item.itemId, expected, std::move(draws)));
+    };
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER})
+        for (bool high : {false, true})
+            ASSERT_NO_FATAL_FAILURE(one(mastery, 0, high));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_MASTER, 1));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_GRANDMASTER, 1, true));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_MASTER, 3));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_GRANDMASTER, 3, true));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_MASTER, 4));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_MASTER, 5));
+    ASSERT_NO_FATAL_FAILURE(one(MASTERY_GRANDMASTER, 6));
+    for (int kind : {7, 8, 9, 10, 11})
+        ASSERT_NO_FATAL_FAILURE(one(kind % 2 ? MASTERY_MASTER : MASTERY_GRANDMASTER, kind));
+    EXPECT_EQ(row, 16);
+}
+void decorations(EngineController &game) {
+    game.goToGame();
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {3744, 14332, 544}, 90);
+    ASSERT_NO_FATAL_FAILURE(we::scene(game));
+    const int barrel = decorationAt({3744, 14632, 544});
+    auto &decoration = pLevelDecorations[barrel];
+    ASSERT_TRUE(decoration.IsInteractive());
+    for (bool local : {false, true}) {
+        SCOPED_TRACE(fmt::format("Telekinesis decoration local{}", local));
+        ASSERT_NO_FATAL_FAILURE(we::scene(game));
+        ASSERT_FALSE(engine->_localEventMap.function(102).empty());
+        decoration.uEventID = local ? 102 : 0; // Original Luck-well program on a declared event-field fixture.
+        decoration.uFlags &= ~LEVEL_DECORATION_INVISIBLE;
+        engine->_persistentVariables.decorVars[decoration.eventVarId] = decorationEventState(269);
+        for (auto &body : pParty->pCharacters) {
+            body._stats[ATTRIBUTE_MIGHT] = 14;
+            body._stats[ATTRIBUTE_LUCK] = 14;
+        }
+        bool visible = false;
+        for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
+            const Vec3f pos = decoration.vPosition;
+            game.teleportTo(engine->_currentLoadedMapId, pos + Vec3f(side.x * 300, side.y * 300, 0),
+                std::lround(std::atan2(-side.y, -side.x) * 180 / std::numbers::pi));
+            try {
+                game.pointMouseAtDecoration(barrel);
+                visible = true;
+                break;
+            } catch (const Exception &) {}
+        }
+        ASSERT_TRUE(visible);
+        const auto owners = ore_test::ownedItems(*pParty);
+        const auto gold = pParty->GetGold();
+        we::Cast source;
+        const int caster = local ? 4 : 0;
+        ASSERT_NO_FATAL_FAILURE(we::begin(game, caster, 42, MASTERY_MASTER, false, &source));
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        game.pointMouseAtDecoration(barrel);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        we::paid(caster, 42, MASTERY_MASTER, false);
+        int might = 0, luck = 0;
+        for (const auto &body : pParty->pCharacters) {
+            might += body._stats[ATTRIBUTE_MIGHT];
+            luck += body._stats[ATTRIBUTE_LUCK];
+        }
+        EXPECT_EQ(might, 70 + (local ? 0 : 2));
+        EXPECT_EQ(luck, 70 + (local ? 2 : 0));
+        EXPECT_EQ(decorationEvent(barrel), local ? 269 : 268);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+        EXPECT_EQ(pParty->GetGold(), gold);
+    }
+}
+} // namespace water_utility_test
+
 GAME_TEST(MM8WaterEarthConsumers, ActualGeometryFragmentsBuffsAndRemotePickupUseOneInitializedGame) {
     namespace we = water_earth_test;
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
@@ -658,4 +888,12 @@ GAME_TEST(MM8WaterEarthConsumers, ActualGeometryFragmentsBuffsAndRemotePickupUse
     EXPECT_EQ(we::attempts, 83);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_Water_Earth_input_attempts", we::attempts);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(water_utility_test::recharge(game));
+    ASSERT_NO_FATAL_FAILURE(water_utility_test::enchant(game));
+    ASSERT_NO_FATAL_FAILURE(water_utility_test::decorations(game));
+    EXPECT_EQ(we::attempts, 113);
+    testing::Test::RecordProperty("actual_utility_appendix_attempts", we::attempts - 83);
+    testing::Test::RecordProperty("actual_total_input_attempts", we::attempts);
 }

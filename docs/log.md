@@ -639,3 +639,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 CLASS-12 with independent native family consumers, actual retained-body and class-artifact input, item ownership conservation and all-form consumable reactions.
 - 2026-12-20: Close MM8 CLASS-14 with all-form current/maximum vitals across actual travel, rest and combat defeat, then fresh-process save/load and immediate equipped-item derived values.
 - 2026-12-20: Close MM8 CLASS-16 with all-form metadata/eligibility/help/book input and fresh saved progression, retained historical learning and actual paid skill-rank continuation.
+- 2026-12-20: Close MM8 COMBAT-01 with native slaying repair, one-game physical/wand consumers, unused Blaster disposition and full shared damage integration.

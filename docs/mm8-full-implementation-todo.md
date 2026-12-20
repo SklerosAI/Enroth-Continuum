@@ -418,7 +418,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 
 ## 7. Combat, monsters, conditions and defeat
 
-- [ ] **COMBAT-01** Verify melee, ranged, unarmed, Dragon attacks and all native damage categories against original
+- [x] **COMBAT-01** Verify melee, ranged, unarmed, Dragon attacks and all native damage categories against original
   consumers.
 - [ ] **COMBAT-02** Verify hit, armor, shields, blocking, resistance, luck, damage reduction and immunity behavior.
 - [ ] **COMBAT-03** Verify attack, shoot, pass, recovery, movement and interruption in real time and turn-based mode.

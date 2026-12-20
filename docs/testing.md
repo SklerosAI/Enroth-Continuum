@@ -83,6 +83,12 @@ native slaying branch and its MM7-numbered negative control through main-hand, o
 initializes once, supplies legal body/item and encounter fixtures, and conserves mana, owner HP, experience and
 all fifty physical inventories. `MM8WeaponSlaying.*` separately checks original operand decoding, malformed input,
 artifact role and branch precedence. These bounded controls do not establish all combat or gear combinations.
+The remaining physical-consumer matrix covers legal one/two-dagger threshold endpoints, spear occupancy and
+historical Unarmed masteries through actual attacks. A separate one-game wand matrix reads all original native
+spell identities independently, then observes damage or control effects, charge debit, unchanged SP and unchanged
+learning. Native bow identities sharing MM7 blaster numbers still deliver actual arrows. These matrices each use
+one initialized game and retain their explicit prerequisites.
+
 
 
 

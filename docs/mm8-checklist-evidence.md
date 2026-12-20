@@ -807,6 +807,43 @@ Source and executed witnesses:
 
 ## 7. Combat, monsters, conditions and defeat
 
+### COMBAT-01
+
+Native melee, bow, unarmed and Dragon primary attacks compose with the one-initialization complete spell
+catalogue and actual native damage channels. Ordinary attacks exercise ten weapon styles, legal single/dual
+dagger proc thresholds, spear occupancy, historical Unarmed masteries and all native wand effects. Expected wand
+spell identities come independently from the selected original table. Damage, Stun, Berserk, Paralyze and Shrink
+observations distinguish their effects while each wand spends one charge without teaching a spell or spending SP.
+
+The native slaying repair reads original creature, enchantment and artifact operands, preserving branch precedence
+and physical hand exceptions. Actual positive and negative attacks exercise each native branch through main-hand,
+offhand and bow delivery after the wrong MM7 classification is reproduced. No native item supplies a Blaster skill,
+and the two native bow identities sharing MM7 blaster numbers still launch ordinary arrows from their bow slot.
+The existing selected dagger correction uses skill-percent odds and Master eligibility in both hands, distinct
+from the original flat-rate and offhand bug. Supplied historical Unarmed learning is separate from acquisition.
+
+Source owners:
+
+- [Weapon damage](../src/Engine/Objects/Character.cpp), [actual impacts](../src/Engine/Objects/Actor.cpp),
+  [native slaying operands](../src/Engine/MM8/MM8WeaponSlaying.cpp)
+- [Native spell data](../src/Engine/Spells/MM8SpellData.cpp),
+  [Dragon primary](../src/Engine/Spells/MM8DragonSpells.cpp),
+  [typed artifact effects](../src/Engine/MM8/MM8ArtifactEffects.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsCombat.*` ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp)),
+  `MM8WeaponSlaying.*` ([definition](../src/Engine/MM8/Tests/MM8WeaponSlaying_ut.cpp))
+- `MM8GrayFaceCombat.GrandmasterBowItemBonusReachesDisplayedDamageAndRealArrowImpact`,
+  native artifact impacts, hybrid Darkfire, physical Mistform and small-target Dragon controls
+- `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp))
+
+Limit: Explicit class, equipment, rank, encounter, RNG and position fixtures isolate native consumers. Complete
+gear combinations, each spell's mastery/target lifecycle, defenses, actor variants, conditions, queued projectiles
+and saved-combat boundaries retain their own requirements. Full unit and affected-title suites, enabled MM8
+complements, scoped static checks and the hidden native impact frame pass. Private identities stay on the SSD.
+
 ### COMBAT-12
 
 Native defeat restores occupied maxHP/SP and destination, advances week/clears carried gold, preserves

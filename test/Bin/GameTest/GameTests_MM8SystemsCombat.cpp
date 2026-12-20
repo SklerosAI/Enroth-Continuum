@@ -20,6 +20,8 @@
 #include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -277,6 +279,25 @@ void incoming(EngineController& game, TestController& test, CommonTapeRecorder& 
     systemsAction(id, "real native melee hit consumes the specified incoming damage channel and occupied victim policy");
     pActors[actor].aiState = Removed;
 }
+class PercentileRollsRandom final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return hi == 100 ? percentile : hi - 1; }
+    int peek(int hi) const override { return hi == 100 ? percentile : hi - 1; }
+    void seed(int) override {}
+    int percentile = 99;
+};
+
+std::vector<std::vector<MM8ItemRecord>> physicalItems() {
+    std::vector<std::vector<MM8ItemRecord>> result;
+    for (size_t roster = 0; roster < 50; ++roster) {
+        auto &items = result.emplace_back();
+        for (auto entry : pParty->pCharacters.rosterAt(roster).inventory.entries())
+            items.push_back(captureMM8WorldItem(*entry, mm8::liveInventoryContext()));
+    }
+    return result;
+}
+
 void aimAtNativeBody(EngineController &game, int actor) {
     // Native large-body centers can be transparent. Aim at a visible opaque region through the ordinary picker.
     const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
@@ -913,4 +934,236 @@ GAME_TEST(MM8SystemsCombat, NativeSlayingEnchantmentsUseOriginalMonsterKindsOnAc
     }
     EXPECT_EQ(contacts, 24);
     ::testing::Test::RecordProperty("actual_native_slaying_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeDaggerSpearAndHistoricalUnarmedConsumeActualUpperDamageEndpoints) {
+    // Master daggers use the selected skill-percent correction in either hand, and native spear occupancy adds one die.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    struct Row {
+        int kind;
+        int hands;
+        int rank;
+        Mastery mastery;
+        int percentile;
+    };
+    std::vector<Row> rows;
+    for (int hands : {1, 2})
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+            for (int rank : {10, 30})
+                for (int endpoint : {0, 1})
+                    if (hands == 1 || mastery >= MASTERY_EXPERT)
+                        rows.push_back({0, hands, rank, mastery, rank - 1 + endpoint});
+    for (int offhand : {0, 1, 2})
+        rows.push_back({1, offhand, 7, MASTERY_MASTER, 99});
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+        for (int rank : {10, 30})
+            rows.push_back({2, 0, rank, mastery, 99});
+    int contacts = 0;
+    for (const auto &row : rows) {
+        SCOPED_TRACE(fmt::format("kind{} hands{} rank{} mastery{} percentile{}", row.kind, row.hands, row.rank,
+            std::to_underlying(row.mastery), row.percentile));
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        int expected = 0;
+        if (row.kind == 0) {
+            hero.classType = CLASS_MM8_NOSFERATU;
+            const ItemId dagger = static_cast<ItemId>(21);
+            ASSERT_GE(hero.maxSkillMastery(SKILL_DAGGER), row.mastery);
+            ASSERT_NO_FATAL_FAILURE(sc::equip(hero, dagger, ITEM_SLOT_MAIN_HAND));
+            if (row.hands == 2)
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, dagger, ITEM_SLOT_OFF_HAND));
+            hero.setSkillValue(SKILL_DAGGER, CombinedSkillValue(row.rank, row.mastery));
+            const Item descriptor(dagger);
+            const int base = descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+            const bool triples = row.mastery >= MASTERY_MASTER && row.percentile < row.rank;
+            expected = row.hands * base * (triples ? 3 : 1) + (row.mastery == MASTERY_GRANDMASTER ? row.rank : 0);
+        } else if (row.kind == 1) {
+            const ItemId spear = static_cast<ItemId>(41);
+            ASSERT_NO_FATAL_FAILURE(sc::equip(hero, spear, ITEM_SLOT_MAIN_HAND));
+            if (row.hands == 1) {
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, sc::nativeType(ITEM_TYPE_SHIELD), ITEM_SLOT_OFF_HAND));
+            } else if (row.hands == 2) {
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(21), ITEM_SLOT_OFF_HAND));
+                hero.setSkillValue(SKILL_SPEAR, CombinedSkillValue(7, MASTERY_MASTER));
+                hero.setSkillValue(SKILL_DAGGER, CombinedSkillValue(4, MASTERY_EXPERT));
+                const Item dagger(static_cast<ItemId>(21));
+                expected += dagger.GetDamageDice() * dagger.GetDamageRoll() + dagger.GetDamageMod();
+            }
+            const Item descriptor(spear);
+            expected += (descriptor.GetDamageDice() + (row.hands == 0 ? 1 : 0)) * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+        } else {
+            ASSERT_EQ(hero.maxSkillMastery(SKILL_UNARMED), MASTERY_NONE);
+            hero.setSkillValue(SKILL_UNARMED, CombinedSkillValue(row.rank, row.mastery)); // Declared historical learned state.
+            expected = 3 + row.rank * (row.mastery == MASTERY_NOVICE ? 0 : row.mastery == MASTERY_EXPERT ? 1 : 2);
+        }
+        const int actor = sc::target(game, 300);
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        auto hp = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto ownerHp = charTapes.hp(0);
+        auto recovery = charTapes.isRecovering(0);
+        auto xp = tapes.custom(sc::experience);
+        auto items = tapes.custom(sc::physicalItems);
+        sc::PercentileRollsRandom random;
+        random.percentile = row.percentile;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &random;
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        EXPECT_EQ(hp, tape(10000, 10000 - expected));
+        EXPECT_CONTAINS(recovery, true);
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(ownerHp, tape(10000));
+        EXPECT_EQ(xp, tape(xp.front()));
+        EXPECT_EQ(items, tape(items.front()));
+        test.stopTaping();
+        ++contacts;
+    }
+    EXPECT_EQ(contacts, 39);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_physical_endpoint_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, EveryNativeWandUsesItsOriginalSpellChargeAndActualEffectInOneGame) {
+    // Every native wand spends one charge for its own original spell, with no learned-school or mana prerequisite.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int contacts = 0;
+    for (int nativeItem = 152; nativeItem <= 176; ++nativeItem) {
+        SCOPED_TRACE(nativeItem);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        const ItemId id = static_cast<ItemId>(nativeItem);
+        Item wand;
+        mm8::setItemIdIntoNull(&wand, id, std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_EQ(wand.type(), ITEM_TYPE_WAND);
+        ASSERT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(id));
+        wand.numCharges = wand.maxCharges = 5;
+        ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, wand, {id, mm8::liveInventoryContext().definition(id).footprint}));
+        const int nativeSpell = mm8::executable().i32(0x4F72C4 + 4 * (nativeItem - 152));
+        const auto expectedSpell = mm8::engineSpell(nativeSpell);
+        ASSERT_TRUE(expectedSpell);
+        ASSERT_EQ(mm8::spellForWand(id), *expectedSpell);
+        ASSERT_FALSE(hero.knowsSpell(*expectedSpell));
+        const int actor = sc::target(game, 200);
+        pActors[actor].buffs[ACTOR_BUFF_PARALYZED].Reset();
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        auto hp = actorTapes.hp(actor);
+        auto effect = tapes.custom([actor, expectedSpell] {
+            const auto &target = pActors[actor];
+            switch (*expectedSpell) {
+            case SPELL_EARTH_STUN: return target.aiState == InPain && target.velocity.length() > 20;
+            case SPELL_MIND_BERSERK: return target.buffs[ACTOR_BUFF_BERSERK].Active();
+            case SPELL_LIGHT_PARALYZE: return target.buffs[ACTOR_BUFF_PARALYZED].Active();
+            case SPELL_DARK_SHRINKING_RAY: return target.buffs[ACTOR_BUFF_SHRINK].Active();
+            default: return target.hp < 10000;
+            }
+        });
+        auto mana = charTapes.mp(0);
+        auto recovery = charTapes.isRecovering(0);
+        auto charges = tapes.custom([] { return pParty->pCharacters[0].inventory.entry(ITEM_SLOT_MAIN_HAND)->numCharges; });
+        auto known = tapes.custom([expectedSpell] { return pParty->pCharacters[0].knowsSpell(*expectedSpell); });
+        const Pid caster = mm8::worldCharacterSource(pParty->pCharacters, 0);
+        auto spells = tapes.custom([caster] {
+            AccessibleVector<SpellId> result;
+            for (const auto &sprite : pSpriteObjects)
+                if (sprite.uObjectDescID && sprite.spriteId != SPRITE_NULL && sprite.uSpellID != SPELL_NONE && sprite.spell_caster_pid == caster)
+                    result.push_back(sprite.uSpellID);
+            return result;
+        });
+        sc::UpperIntegerRollsRandom upper;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &upper;
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 300 && !effect.back(); ++frame)
+            game.tick();
+        EXPECT_CONTAINS(effect, true);
+        const bool control = *expectedSpell == SPELL_EARTH_STUN || *expectedSpell == SPELL_MIND_BERSERK ||
+            *expectedSpell == SPELL_LIGHT_PARALYZE || *expectedSpell == SPELL_DARK_SHRINKING_RAY;
+        if (control)
+            EXPECT_EQ(hp, tape(10000));
+        else
+            EXPECT_LT(hp.delta(), 0);
+        EXPECT_EQ(charges, tape(5, 4));
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(known, tape(false));
+        EXPECT_CONTAINS(recovery, true);
+        const auto observed = spells.flatten();
+        if (!control && *expectedSpell != SPELL_SPIRIT_SPIRIT_LASH)
+            EXPECT_CONTAINS(observed, *expectedSpell);
+        EXPECT_TRUE(std::ranges::all_of(observed, [expectedSpell](SpellId spell) { return spell == *expectedSpell; }));
+        test.stopTaping();
+        ++contacts;
+    }
+    EXPECT_EQ(contacts, 25);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_native_wand_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeItemsHaveNoBlasterSkillAndMm7AncientNumbersStillShootNativeArrows) {
+    // Native bow identities that share MM7's blaster numbers still occupy the bow slot and launch ordinary arrows.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    for (ItemId id : pItemTable->items.indices())
+        EXPECT_NE(pItemTable->items[id].skill, SKILL_BLASTER) << std::to_underlying(id);
+    int contacts = 0;
+    for (int nativeItem : {64, 65}) {
+        SCOPED_TRACE(nativeItem);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        const ItemId id = static_cast<ItemId>(nativeItem);
+        const Item descriptor(id);
+        ASSERT_EQ(descriptor.type(), ITEM_TYPE_BOW);
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, id, ITEM_SLOT_BOW));
+        ASSERT_FALSE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+        const int actor = sc::target(game, 1200);
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        auto hp = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto items = tapes.custom(sc::physicalItems);
+        auto arrows = tapes.custom([] {
+            return std::ranges::any_of(pSpriteObjects, [](const auto &sprite) {
+                return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW;
+            });
+        });
+        auto blasters = tapes.custom([] {
+            return std::ranges::any_of(pSpriteObjects, [](const auto &sprite) {
+                return sprite.uObjectDescID && sprite.uSpellID == SPELL_BLASTER_PROJECTILE;
+            });
+        });
+        sc::UpperIntegerRollsRandom upper;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &upper;
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 160 && hp.delta() == 0; ++frame)
+            game.tick();
+        const int expected = descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+        EXPECT_EQ(hp, tape(10000, 10000 - expected));
+        EXPECT_CONTAINS(arrows, true);
+        EXPECT_EQ(blasters, tape(false));
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(items, tape(items.front()));
+        test.stopTaping();
+        ++contacts;
+    }
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_nonblaster_arrow_contacts", contacts);
 }

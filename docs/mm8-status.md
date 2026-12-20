@@ -32,8 +32,8 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
 Scoped style, static analysis and hidden skills, combat and training frames pass.
-CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14 and CLASS-16 close,
-completing eight of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
+CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14, CLASS-16 and COMBAT-01 close,
+completing nine of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
 reset and repairs it against the original native signed64 addition and four-billion cap. The frozen repair at
 `8d2ef3472` passes 2,105 units, 858 MM8, 843 MM7, 674 MM6 and 17 enabled MM8 complements. Three external-reference
 unit skips, 42 optional MM7 skips and eleven optional MM6 skips retain their exact enabling triggers.
@@ -80,8 +80,10 @@ both scoped static translation units and the hidden class-help frame pass. CLASS
 MM7 creature classifications in MM8 slaying damage. The title-owned original-operand repair passes all four native
 branches through actual main-hand, offhand and bow hits in one initialized game. Synthetic decoding/refusal,
 MM7 baseline and weapon controls, MM6 weapon controls, scoped static checks and the hidden impact frame pass.
-This repair does not close the broader COMBAT-01 requirement. The next coherent batch covers remaining dagger,
-historical Unarmed and wand consumers, followed by the shared integration checkpoint.
+The remaining consumer batch passes legal dagger/spear and historical Unarmed endpoints, every native wand effect
+and the native bow identities sharing MM7 blaster numbers. Each coherent matrix initializes once. The shared
+integration checkpoint passes full unit, MM8, MM7 and MM6 suites plus enabled MM8 complements. COMBAT-01 closes,
+reaching nine of 200. Hit, armor, shield, blocking, resistance, Luck, reduction and immunity acceptance is next.
 
 The installed app and owner profiles remain unchanged.
 
@@ -423,13 +425,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 186 | 445 |
+| Main delivery | 78 | 162 | 187 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 268 | 660 |
+| Total | 154 | 244 | 269 | 660 |
 
-The current census is **268 of 660**, or 40.6%, with **392 open**. Excluding foundations and separately deferred
-work gives **253 of 634 active delivery/GrayFace requirements**, or 39.9%. These are fixed requirement counts,
+The current census is **269 of 660**, or 40.8%, with **391 open**. Excluding foundations and separately deferred
+work gives **254 of 634 active delivery/GrayFace requirements**, or 40.1%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

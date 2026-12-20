@@ -110,6 +110,12 @@ distance calculation before its expected hit result. Finite direct monster damag
 ten resistance channels and native immunity projection, with separate actual physical contacts. These consumers
 complete the declared headless defense predicate, leaving other fixed requirements at their separate scope.
 
+The action matrices share one initialization per coherent consumer: real-time melee/bow/Pass recovery and repeated
+input, turn attack/movement phase gates and movement completion, and paused learned actor/character targeting in
+both modes. Spellbook confirmation queues a cast for the next frame, so targeting observations wait for that
+normal dispatch. The hidden weapon-impact filter also supports an actions capture after an actual movement step.
+
+
 
 
 

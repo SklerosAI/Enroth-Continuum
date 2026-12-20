@@ -34,6 +34,8 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Timer.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -368,6 +370,27 @@ void aimAtNativeBody(EngineController &game, int actor) {
     FAIL() << "No stable visible native actor pixel for actual attack input";
 }
 
+void leaveTurns(EngineController &game) {
+    for (int frame = 0; frame < 500 && pParty->bTurnBasedModeOn; ++frame) {
+        if (pTurnEngine->turn_stage == TE_MOVEMENT ||
+            (!pTurnEngine->pQueue.empty() && pTurnEngine->pQueue.front().uPackedID.type() == OBJECT_Character))
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+    }
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_NONE);
+    ASSERT_TRUE(pTurnEngine->pQueue.empty());
+}
+
+void movementPhase(EngineController &game) {
+    for (int frame = 0; frame < 500 && pTurnEngine->turn_stage != TE_MOVEMENT; ++frame) {
+        if (pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery)
+            game.pressAndReleaseKey(PlatformKey::KEY_B);
+        game.tick();
+    }
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
+}
+
 }  // namespace systems_combat
 
 GAME_TEST(MM8SystemsCombat, TenWeaponStylesCommitRealtimeBrokenAndTurnBasedInputsInOneGame) {
@@ -563,6 +586,28 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
     auto &hero = pParty->pCharacters[0];
     sc::body(hero);
+    if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "actions") {
+        hero.uLevel = 20;
+        hero.health = hero.GetMaxHealth();
+        hero.mana = hero.GetMaxMana();
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+        (void)sc::target(game, 1000);
+        ASSERT_NO_FATAL_FAILURE(sc::enterPlayerTurn(game));
+        ASSERT_NO_FATAL_FAILURE(sc::movementPhase(game));
+        ASSERT_EQ(pTurnEngine->uActionPointsLeft, 130);
+        const Vec3f before = pParty->pos;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        ASSERT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
+        ASSERT_EQ(pTurnEngine->uActionPointsLeft, 104);
+        EXPECT_GT(std::hypot(pParty->pos.x - before.x, pParty->pos.y - before.y), 0);
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+        EXPECT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
+        EXPECT_EQ(pTurnEngine->uActionPointsLeft, 104);
+        return;
+    }
     if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "evasion") {
         hero.uLevel = 20;
         hero.health = hero.GetMaxHealth();
@@ -1990,4 +2035,215 @@ GAME_TEST(MM8SystemsCombat, ProjectedNativeMonsterResistancesKeepAllDamageAndEff
     ::testing::Test::RecordProperty("native_monster_damage_consumer_cases", consumers);
     ::testing::Test::RecordProperty("native_monster_effect_consumer_cases", consumers);
     ::testing::Test::RecordProperty("actual_projected_monster_resistance_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, RealtimeActionsRecoverOnceRejectRepeatedInputAndAllowMovement) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    sc::UpperIntegerRollsRandom upper;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &upper;
+    int actions = 0;
+    for (int kind = 0; kind < 3; ++kind) {
+        SCOPED_TRACE(kind);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        const bool bow = kind == 1;
+        const ItemId id = bow ? sc::nativeType(ITEM_TYPE_BOW) : static_cast<ItemId>(1);
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, id, bow ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND));
+        const int actor = sc::target(game, bow ? 1200 : 300);
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        const Item descriptor(id);
+        const int damage = kind == 2 ? 0 : descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+        const PlatformKey action = kind == 2 ? PlatformKey::KEY_B : PlatformKey::KEY_A;
+        auto hp = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto health = charTapes.hp(0);
+        auto recovery = charTapes.isRecovering(0);
+        auto items = tapes.custom(sc::physicalItems);
+        auto xp = tapes.custom(sc::experience);
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
+        game.pressAndReleaseKey(action);
+        game.tick();
+        ASSERT_GT(hero.timeToRecovery, 0_ticks);
+        const Duration initialRecovery = hero.timeToRecovery;
+        for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_B}) {
+            ASSERT_GT(hero.timeToRecovery, 0_ticks);
+            game.pressAndReleaseKey(key);
+            game.tick();
+            EXPECT_LE(hero.timeToRecovery, initialRecovery);
+        }
+        const Vec3f before = pParty->pos;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(3);
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        EXPECT_GT(std::hypot(pParty->pos.x - before.x, pParty->pos.y - before.y), 0);
+        EXPECT_LE(hero.timeToRecovery, initialRecovery);
+        ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+        for (int frame = 0; frame < 200 && kind != 2 && hp.delta() == 0; ++frame)
+            game.tick();
+        EXPECT_EQ(hp, damage ? tape(10000, 10000 - damage) : tape(10000));
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
+        game.pressAndReleaseKey(action);
+        game.tick();
+        EXPECT_GT(hero.timeToRecovery, 0_ticks);
+        for (int frame = 0; frame < 200 && kind != 2 && hp.back() == 10000 - damage; ++frame)
+            game.tick();
+        EXPECT_EQ(hp, damage ? tape(10000, 10000 - damage, 10000 - 2 * damage) : tape(10000));
+        EXPECT_CONTAINS(recovery, true);
+        EXPECT_CONTAINS(recovery, false);
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(health, tape(10000));
+        EXPECT_EQ(items, tape(items.front()));
+        EXPECT_EQ(xp, tape(xp.front()));
+        test.stopTaping();
+        ++actions;
+    }
+    EXPECT_EQ(actions, 3);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("realtime_action_recovery_rows", actions);
+}
+
+GAME_TEST(MM8SystemsCombat, TurnMovementBudgetAndFinishingInputsDoNotCommitAttackOrShoot) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int scenarios = 0;
+    for (int kind = 0; kind < 5; ++kind) {
+        SCOPED_TRACE(kind);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        const bool bow = kind == 3;
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, bow ? sc::nativeType(ITEM_TYPE_BOW) : static_cast<ItemId>(1), bow ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND));
+        const int actor = sc::target(game, bow ? 1200 : 300);
+        ASSERT_NO_FATAL_FAILURE(sc::enterPlayerTurn(game));
+        const Vec3f attackPosition = pParty->pos;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        EXPECT_EQ(pParty->pos.x, attackPosition.x);
+        EXPECT_EQ(pParty->pos.y, attackPosition.y);
+        ASSERT_NO_FATAL_FAILURE(sc::movementPhase(game));
+        ASSERT_EQ(pTurnEngine->uActionPointsLeft, 130);
+        auto hp = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto items = tapes.custom(sc::physicalItems);
+        auto xp = tapes.custom(sc::experience);
+        auto arrows = tapes.custom([] {
+            return std::ranges::any_of(pSpriteObjects, [](const auto &sprite) {
+                return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW;
+            });
+        });
+        test.startTaping();
+        game.tick();
+        if (kind == 0) {
+            const Vec3f before = pParty->pos;
+            for (int step = 1; step <= 5; ++step) {
+                game.pressKey(PlatformKey::KEY_UP);
+                game.tick();
+                game.releaseKey(PlatformKey::KEY_UP);
+                game.tick();
+                EXPECT_EQ(pTurnEngine->uActionPointsLeft, 130 - 26 * step);
+                if (step < 5)
+                    EXPECT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
+            }
+            EXPECT_GT(std::hypot(pParty->pos.x - before.x, pParty->pos.y - before.y), 0);
+        } else {
+            game.pointMouseAtActor(actor);
+            game.pressAndReleaseKey(kind == 1 ? PlatformKey::KEY_B : kind == 4 ? PlatformKey::KEY_RETURN : PlatformKey::KEY_A);
+            game.tick(2);
+        }
+        EXPECT_NE(pTurnEngine->turn_stage, TE_MOVEMENT);
+        if (kind == 4) {
+            EXPECT_FALSE(pParty->bTurnBasedModeOn);
+            EXPECT_EQ(pTurnEngine->turn_stage, TE_NONE);
+            EXPECT_TRUE(pTurnEngine->pQueue.empty());
+        }
+        EXPECT_EQ(hp, tape(10000));
+        EXPECT_EQ(arrows, tape(false));
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(items, tape(items.front()));
+        EXPECT_EQ(xp, tape(xp.front()));
+        test.stopTaping();
+        ASSERT_NO_FATAL_FAILURE(sc::leaveTurns(game));
+        ++scenarios;
+    }
+    EXPECT_EQ(scenarios, 5);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("turn_movement_scenarios", scenarios);
+}
+
+GAME_TEST(MM8SystemsCombat, AttackAndPassPreservePausedLearnedTargetingUntilEscapeInBothModes) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int interruptions = 0;
+    for (SpellId spell : {SPELL_MIND_BERSERK, SPELL_SPIRIT_BLESS}) {
+        for (bool turns : {false, true}) {
+            for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_B}) {
+                SCOPED_TRACE(fmt::format("spell{} turns{} key{}", std::to_underlying(spell), turns, std::to_underlying(key)));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::body(hero);
+                const Skill school = spell == SPELL_MIND_BERSERK ? SKILL_MIND : SKILL_SPIRIT;
+                const Mastery mastery = spell == SPELL_MIND_BERSERK ? MASTERY_MASTER : MASTERY_NOVICE;
+                bool eligible = false;
+                for (int nativeClass = 0; nativeClass < 16; ++nativeClass) {
+                    hero.classType = *mm8::engineClass(nativeClass);
+                    if (hero.maxSkillMastery(school) >= mastery) {
+                        eligible = true;
+                        break;
+                    }
+                }
+                ASSERT_TRUE(eligible);
+                hero.setSkillValue(school, CombinedSkillValue(10, mastery));
+                hero.setSpellKnown(spell);
+                hero.mana = 100;
+                const int actor = sc::target(game, 1200);
+                if (turns)
+                    ASSERT_NO_FATAL_FAILURE(sc::enterPlayerTurn(game));
+                game.castSpell(0, spell);
+                game.tick();
+                ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                ASSERT_TRUE(gameTimer->isPaused());
+                ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                auto hp = actorTapes.hp(actor);
+                auto mana = charTapes.mp(0);
+                auto recovery = charTapes.isRecovering(0);
+                auto items = tapes.custom(sc::physicalItems);
+                auto xp = tapes.custom(sc::experience);
+                test.startTaping();
+                game.tick();
+                game.pressAndReleaseKey(key);
+                game.tick(2);
+                EXPECT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                EXPECT_TRUE(gameTimer->isPaused());
+                EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                EXPECT_EQ(pParty->bTurnBasedModeOn, turns);
+                game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game.tick(2);
+                EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                EXPECT_FALSE(gameTimer->isPaused());
+                EXPECT_EQ(pParty->bTurnBasedModeOn, turns);
+                EXPECT_EQ(hp, tape(10000));
+                EXPECT_EQ(mana, tape(100));
+                EXPECT_EQ(recovery, tape(false));
+                EXPECT_EQ(items, tape(items.front()));
+                EXPECT_EQ(xp, tape(xp.front()));
+                test.stopTaping();
+                ASSERT_NO_FATAL_FAILURE(sc::leaveTurns(game));
+                ++interruptions;
+            }
+        }
+    }
+    EXPECT_EQ(interruptions, 8);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("paused_targeting_interruptions", interruptions);
 }

@@ -421,7 +421,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 - [x] **COMBAT-01** Verify melee, ranged, unarmed, Dragon attacks and all native damage categories against original
   consumers.
 - [x] **COMBAT-02** Verify hit, armor, shields, blocking, resistance, luck, damage reduction and immunity behavior.
-- [ ] **COMBAT-03** Verify attack, shoot, pass, recovery, movement and interruption in real time and turn-based mode.
+- [x] **COMBAT-03** Verify attack, shoot, pass, recovery, movement and interruption in real time and turn-based mode.
 - [ ] **COMBAT-04** Exercise all occupied positions, changing party sizes and incapacitated/recovering members.
 - [ ] **COMBAT-05** Audit native monster variants, hostility, target preferences, factions and actor-to-actor behavior
   through a finite catalog.

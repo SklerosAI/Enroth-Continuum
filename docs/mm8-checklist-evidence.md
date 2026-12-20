@@ -888,6 +888,41 @@ refusal. All gear combinations, actor variants, conditions, spell lifecycles, qu
 separate requirements. Full units, affected MM8/MM7 suites, enabled MM8 complements, scoped static analysis and a
 current headless range capture pass. The unchanged MM6 paths retain the passing parent integration evidence.
 
+### COMBAT-03
+
+Actual melee, bow and Pass inputs compose with the existing real-time and turn-based weapon and queue witnesses.
+New one-game matrices observe recovery, repeated-input refusal, movement during recovery and exactly one second
+action after readiness. Existing native artifact-bow controls retain effective/stored-rank recovery behavior.
+
+Turn-based input refuses movement during the attack phase. The movement phase spends its five-step budget and
+ends on exhaustion, Pass, melee/bow attack input or the ordinary turn toggle. Finishing movement commits no attack,
+arrow or SP/item cost. Existing solo, five-position and native membership queue controls retain their evidence.
+Paused learned Berserk and Bless targeting cover actor and character windows in both modes. A/B preserve the
+pending cast, while Escape releases it without source cost, recovery or a mode change. Existing inventory-target
+and Town Portal cancellation/commit controls retain their separate semantics. Actual positive/zero incoming-hit
+recovery witnesses connect damage interruption to selected-owner behavior.
+
+Source owners:
+
+- [Input](../src/Io/KeyboardInputHandler.cpp), [dispatch](../src/Application/Game.cpp),
+  [combat](../src/Engine/Objects/Character.cpp), [turn queue](../src/Engine/TurnEngine/TurnEngine.cpp)
+- [Spell queue](../src/Engine/Spells/CastSpellInfo.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsCombat.RealtimeActionsRecoverOnceRejectRepeatedInputAndAllowMovement`,
+  `MM8SystemsCombat.TurnMovementBudgetAndFinishingInputsDoNotCommitAttackOrShoot`,
+  `MM8SystemsCombat.AttackAndPassPreservePausedLearnedTargetingUntilEscapeInBothModes`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp))
+- `MM8TurnBased.*`, `MM8WeaponRecovery.*`, `MM8ReadyActions.*`, selected native membership/selection,
+  inventory-target and Town Portal cancellation controls
+
+Limit: Fixtures establish skills, resources, equipment and safe positions. They do not establish natural
+acquisition. Production runtime and pre-existing regular combat tests are unchanged from the passing integration,
+which is retained explicitly. Current focused tests, scoped static analysis and a hidden movement-phase capture
+pass. Complete occupied-state participation, actor variants, spell lifecycles, conditions, queued projectiles,
+saved-combat and installed play remain separate requirements.
+
 ### COMBAT-12
 
 Native defeat restores occupied maxHP/SP and destination, advances week/clears carried gold, preserves

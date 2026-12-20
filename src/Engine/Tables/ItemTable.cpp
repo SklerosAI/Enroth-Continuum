@@ -420,7 +420,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
     auto &specialEnchantmentChanceForEquipment = table->specialEnchantmentChanceForEquipment;
     auto &standardEnchantmentChanceSumByItemType = table->standardEnchantmentChanceSumByItemType;
     auto &standardEnchantmentRangeByTreasureLevel = table->standardEnchantmentRangeByTreasureLevel;
-    assert(isRandomTreasureLevel(treasureLevel));
+    const bool mm8LevelSevenScroll = engine && engine->gameTitle() == GameTitle::MM8 &&
+        treasureLevel == ITEM_TREASURE_LEVEL_7 && uTreasureType == RANDOM_ITEM_SPELL_SCROLL;
+    assert(isRandomTreasureLevel(treasureLevel) || mm8LevelSevenScroll);
 
     std::vector<ItemId> possibleItems;
     std::vector<ItemEnchantment> possibleEnchantments;
@@ -440,8 +442,11 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         for (ItemId itemId : allSpawnableItems()) {
             const bool skillMatches = requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill || (clubIsMisc && items[itemId].skill == SKILL_CLUB);
             if (!emptyNativeClub && (requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && skillMatches) {
-                if (mm8Typed || items[itemId].uChanceByTreasureLvl[treasureLevel]) {
-                    weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
+                // GOG455459/455491 reads IdRepSt for authored L7 Scroll, then returns before tier-indexed enchantment tables.
+                const int weight = mm8LevelSevenScroll ? static_cast<uint8_t>(items[itemId].identifyAndRepairDifficulty) :
+                    items[itemId].uChanceByTreasureLvl[treasureLevel];
+                if (mm8Typed || weight) {
+                    weightSum += weight;
                     possibleItems.push_back(itemId);
                     cumulativeWeights.push_back(weightSum);
                 }
@@ -449,6 +454,8 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         }
 
         if (mm8Typed) {
+            if (mm8LevelSevenScroll && possibleItems.empty())
+                throw Exception("MM8 level-seven scroll generation requires a spell-scroll candidate");
             const auto mode = engine->config->gameplay.FixItemGeneration.value()
                 ? mm8::TypedItemGenerationMode::FIXED : mm8::TypedItemGenerationMode::VANILLA;
             outItem->itemId = mm8::selectTypedItem(possibleItems, cumulativeWeights, *grng, mode);

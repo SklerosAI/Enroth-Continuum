@@ -26,6 +26,26 @@ static void expectNativeSelectorActor(int family) {
     EXPECT_EQ(item.mm8RawRecord->rawDword(MM8ItemDword::NUMBER), std::to_underlying(item.itemId));
 }
 
+static void expectNativeLevelSevenScrollActor() {
+    const auto source = std::ranges::find_if(pActors, [](const Actor &actor) {
+        return actor.aiState != Removed && actor.monsterInfo.id == static_cast<MonsterId>(108);
+    });
+    ASSERT_NE(source, pActors.end());
+    EXPECT_EQ(source->monsterInfo.goldDiceRolls, 10);
+    EXPECT_EQ(source->monsterInfo.goldDiceSides, 10);
+    EXPECT_EQ(source->monsterInfo.treasureDropChance, 35);
+    ASSERT_EQ(source->monsterInfo.treasureLevel, ITEM_TREASURE_LEVEL_7);
+    ASSERT_EQ(source->monsterInfo.treasureType, RANDOM_ITEM_SPELL_SCROLL);
+    Item item;
+    pItemTable->generateItem(source->monsterInfo.treasureLevel, source->monsterInfo.treasureType, &item);
+    ASSERT_EQ(item.type(), ITEM_TYPE_SPELL_SCROLL);
+    EXPECT_GE(std::to_underlying(item.itemId), 300);
+    EXPECT_LE(std::to_underlying(item.itemId), 398);
+    MM8ItemRecord expected;
+    expected.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(item.itemId));
+    EXPECT_EQ(it::raw(item), expected);
+}
+
 static void expectNativeAttributeRing() {
     auto &hero = pParty->pCharacters.rosterAt(0);
     const auto ring = hero.inventory.find(static_cast<ItemId>(535));
@@ -135,6 +155,10 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
     ASSERT_NO_FATAL_FAILURE(spawnWorldArtifact(game));
+    // Original row108 retains its authored L7 Scroll tuple through ordinary map actor storage.
+    source = game.spawnMonster(pParty->pos + Vec3f(-900, -500, 0), static_cast<MonsterId>(108), SPAWN_DUMMY | SPAWN_FRIENDLY);
+    ASSERT_NE(source, nullptr);
+    ASSERT_NO_FATAL_FAILURE(expectNativeLevelSevenScrollActor());
     const auto owned = ore_test::ownedItems(*pParty);
     gameTimer->setPaused(false);
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
@@ -146,6 +170,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
+    ASSERT_NO_FATAL_FAILURE(expectNativeLevelSevenScrollActor());
 }
 
 GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
@@ -158,6 +183,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
+    ASSERT_NO_FATAL_FAILURE(expectNativeLevelSevenScrollActor());
     const auto before = ore_test::ownedItems(*pParty);
     game.runGameRoutine([&] { pParty->pCharacters.rosterAt(0).ItemsPotionDmgBreak(0); });
     EXPECT_EQ(ore_test::ownedItems(*pParty), before); // Same already-broken ordinary controls; hardening remains effective.
@@ -190,6 +216,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
+    ASSERT_NO_FATAL_FAILURE(expectNativeLevelSevenScrollActor());
     EXPECT_EQ(it::tagged(0, it::potionWandTag)->numCharges, 5);
     EXPECT_EQ(it::tagged(0, it::potionWandTag)->maxCharges, 7);
     EXPECT_EQ(it::tagged(0, it::spellWandTag)->numCharges, 7);

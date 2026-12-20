@@ -14,6 +14,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
@@ -2177,7 +2178,7 @@ GAME_TEST(MM8ItemLifecycle, NativeActorTreasureConfigurationsKeepChanceThreshold
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TelepathyLoot.setValue(old));
     game.runGameRoutine([&] {
         const auto ledger = pParty->mm8GeneratedArtifacts;
-        int rows = 0, delegated = 0, undefinedLevelRows = 0;
+        int rows = 0, delegated = 0, levelSevenDelegated = 0;
         for (const auto &[chance, level, type] : configurations) {
             const std::set<int> rolls = {0, std::max(0, chance - 1), std::min(99, chance), 99};
             for (bool fixed : {false, true}) {
@@ -2185,11 +2186,6 @@ GAME_TEST(MM8ItemLifecycle, NativeActorTreasureConfigurationsKeepChanceThreshold
                 for (int roll : rolls) {
                     SCOPED_TRACE(fmt::format("chance={} level={} type={} fixed={} roll={}", chance,
                         std::to_underlying(level), std::to_underlying(type), fixed, roll));
-                    if (!fixed && roll < chance && level == ITEM_TREASURE_LEVEL_7) {
-                        // Original row108 requests L7 Scroll. Native overreads the six-column table, so no ordinary-tier oracle is invented here.
-                        ++undefinedLevelRows;
-                        continue;
-                    }
                     Actor actor;
                     // Native treasure tuple with gold inhibited here. Gold dice domains have their own full endpoint matrix.
                     actor.monsterInfo.treasureDropChance = chance;
@@ -2216,6 +2212,7 @@ GAME_TEST(MM8ItemLifecycle, NativeActorTreasureConfigurationsKeepChanceThreshold
                             script.emplace_back(bound, bound == 100 ? 99 : 0);
                         }
                         ++delegated;
+                        levelSevenDelegated += level == ITEM_TREASURE_LEVEL_7;
                     }
                     const auto expected = captureMM8WorldItem(expectedItem, mm8::liveInventoryContext());
                     forced_generation_test::ScriptRandom random(script);
@@ -2238,7 +2235,8 @@ GAME_TEST(MM8ItemLifecycle, NativeActorTreasureConfigurationsKeepChanceThreshold
         testing::Test::RecordProperty("native_treasure_configurations", configurations.size());
         testing::Test::RecordProperty("native_treasure_threshold_mode_rows", rows);
         testing::Test::RecordProperty("actual_early_factory_delegations", delegated);
-        testing::Test::RecordProperty("undefined_native_level_seven_generation_rows_deferred", undefinedLevelRows);
+        EXPECT_EQ(levelSevenDelegated, 2);
+        testing::Test::RecordProperty("native_level_seven_positive_factory_rows", levelSevenDelegated);
     });
 }
 
@@ -2276,4 +2274,193 @@ GAME_TEST(MM8ItemLifecycle, NativeChestMarkerPermutationsConsumePhysicalSourceOr
         testing::Test::RecordProperty("initialized_games", 1);
         testing::Test::RecordProperty("native_marker_order_permutations", 2);
     });
+}
+
+
+
+
+GAME_TEST(MM8ItemLifecycle, NativeLevelSevenScrollUsesAllOriginalIdRepStEndpointsAndAtomicEmptyPoolRefusal) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    const bool old = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(old));
+    game.runGameRoutine([&] {
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        // Owned column9 loader writes the L7 weight byte. Each original school repeats these eleven IdRepSt values.
+        constexpr std::array<int, 11> weights = {1, 1, 1, 1, 2, 2, 2, 5, 5, 5, 10};
+        std::vector<ItemId> candidates;
+        int total = 0;
+        for (ItemId id : allSpawnableItems()) {
+            if (pItemTable->items[id].type != ITEM_TYPE_SPELL_SCROLL)
+                continue;
+            EXPECT_EQ(std::to_underlying(id), 300 + static_cast<int>(candidates.size()));
+            const int weight = weights[candidates.size() % 11];
+            EXPECT_EQ(pItemTable->items[id].identifyAndRepairDifficulty, weight);
+            candidates.push_back(id);
+            total += weight;
+        }
+        ASSERT_EQ(candidates.size(), 99u);
+        ASSERT_EQ(total, 315);
+        int rows = 0;
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (bool forced : {false, true}) {
+                for (int raw = 0; raw < 315; ++raw) {
+                    SCOPED_TRACE(fmt::format("fixed={} forced={} raw={}", fixed, forced, raw));
+                    const int target = raw + (fixed ? 1 : 0);
+                    int sum = 0, selected = 300;
+                    for (int index = 0; index < 99; ++index) {
+                        sum += weights[index % 11];
+                        selected = 300 + index;
+                        if (sum >= target)
+                            break;
+                    }
+                    Item item;
+                    forced_generation_test::ScriptRandom random({{315, raw}});
+                    {
+                        ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                        if (forced)
+                            pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_7, RANDOM_ITEM_SPELL_SCROLL, &item);
+                        else
+                            pItemTable->generateItem(ITEM_TREASURE_LEVEL_7, RANDOM_ITEM_SPELL_SCROLL, &item);
+                    }
+                    EXPECT_TRUE(random.consumed());
+                    EXPECT_EQ(random.bounds, random.expectedBounds());
+                    EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()),
+                        forced_generation_test::expectedItem(selected, 0, 0, 0, 0));
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                    ++rows;
+                }
+            }
+        }
+        {
+            auto &first = pItemTable->items[static_cast<ItemId>(300)].identifyAndRepairDifficulty;
+            ScopedRollback restoreFirst(&first, 0);
+            for (bool fixed : {false, true}) {
+                engine->config->gameplay.FixItemGeneration.setValue(fixed);
+                Item item;
+                forced_generation_test::ScriptRandom random({{314, 0}});
+                {
+                    ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                    pItemTable->generateItem(ITEM_TREASURE_LEVEL_7, RANDOM_ITEM_SPELL_SCROLL, &item);
+                }
+                EXPECT_TRUE(random.consumed());
+                EXPECT_EQ(random.bounds, random.expectedBounds());
+                EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()),
+                    forced_generation_test::expectedItem(fixed ? 301 : 300, 0, 0, 0, fixed ? 0 : 1));
+            }
+        }
+        std::vector<int> originalWeights;
+        for (ItemId id : candidates) {
+            originalWeights.push_back(pItemTable->items[id].identifyAndRepairDifficulty);
+            pItemTable->items[id].identifyAndRepairDifficulty = 0;
+        }
+        MM_AT_SCOPE_EXIT(for (size_t i = 0; i < candidates.size(); ++i)
+            pItemTable->items[candidates[i]].identifyAndRepairDifficulty = originalWeights[i]);
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            Item item;
+            forced_generation_test::ScriptRandom random({});
+            {
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                pItemTable->generateItem(ITEM_TREASURE_LEVEL_7, RANDOM_ITEM_SPELL_SCROLL, &item);
+            }
+            EXPECT_TRUE(random.consumed());
+            EXPECT_TRUE(random.bounds.empty());
+            EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()), forced_generation_test::expectedItem(300, 0, 0, 0, 1));
+        }
+        for (ItemId id : candidates)
+            pItemTable->items[id].type = ITEM_TYPE_MESSAGE_SCROLL;
+        MM_AT_SCOPE_EXIT(for (ItemId id : candidates) pItemTable->items[id].type = ITEM_TYPE_SPELL_SCROLL);
+        Item retained;
+        const auto retainedRecord = forced_generation_test::expectedItem(137, 1, 3, 0, 0x80000001);
+        applyMM8WorldItem(retainedRecord, mm8::liveInventoryContext(), &retained);
+        forced_generation_test::ScriptRandom noDraw({});
+        {
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &noDraw);
+            EXPECT_THROW(pItemTable->generateItem(ITEM_TREASURE_LEVEL_7, RANDOM_ITEM_SPELL_SCROLL, &retained), Exception);
+        }
+        EXPECT_TRUE(noDraw.bounds.empty());
+        EXPECT_EQ(captureMM8WorldItem(retained, mm8::liveInventoryContext()), retainedRecord);
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+        EXPECT_EQ(rows, 1260);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_level_seven_scroll_candidates", 99);
+        testing::Test::RecordProperty("native_level_seven_scroll_weight", 315);
+        testing::Test::RecordProperty("native_level_seven_scroll_endpoint_rows", rows);
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, AuthoredLevelSevenScrollCorpseInputPreservesGoldTypeAndWholeLootInBothTelepathyModes) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90);
+    engine->config->debug.NoActors.setValue(false);
+    ASSERT_TRUE(pActors.empty());
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    const bool old = engine->config->gameplay.FixMM8TelepathyLoot.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TelepathyLoot.setValue(old));
+    auto &hero = pParty->pCharacters[0];
+    hero._stats[ATTRIBUTE_MIGHT] = 255;
+    hero._stats[ATTRIBUTE_ACCURACY] = 255;
+    int rows = 0;
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8TelepathyLoot.setValue(fixed);
+        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        // Original native body and unchanged treasure tuple. Combat eligibility alone is reduced to earn the corpse promptly.
+        Actor *source = game.spawnMonster(pParty->pos + forward * 300, static_cast<MonsterId>(108), SPAWN_DUMMY);
+        ASSERT_NE(source, nullptr);
+        const int actor = source->id;
+        ASSERT_EQ(source->monsterInfo.goldDiceRolls, 10);
+        ASSERT_EQ(source->monsterInfo.goldDiceSides, 10);
+        ASSERT_EQ(source->monsterInfo.treasureDropChance, 35);
+        ASSERT_EQ(source->monsterInfo.treasureLevel, ITEM_TREASURE_LEVEL_7);
+        ASSERT_EQ(source->monsterInfo.treasureType, RANDOM_ITEM_SPELL_SCROLL);
+        source->hp = source->monsterInfo.hp = 1;
+        source->monsterInfo.ac = 0;
+        ASSERT_EQ(source->carriedItemId, ITEM_NULL);
+        ASSERT_FALSE(source->ActorHasItem());
+        game.pointMouseAtActor(actor);
+        for (int frame = 0; frame < 600 && !pActors[actor].IsNotAlive(); ++frame) {
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        for (int frame = 0; frame < 100 && pActors[actor].aiState != Dead; ++frame)
+            game.tick();
+        ASSERT_EQ(pActors[actor].aiState, Dead);
+        ASSERT_FALSE(pActors[actor].ActorHasItem());
+        ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, actor));
+        const int gold = pParty->GetGold();
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        const auto before = ore_test::ownedItems(*pParty);
+        gameTimer->setPaused(true);
+        std::vector<std::pair<int, int>> script(10, {10, 0});
+        script.insert(script.end(), {{100, 0}, {315, 0}, {100, 0}});
+        forced_generation_test::ScriptRandom random(script);
+        {
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(2);
+        }
+        EXPECT_TRUE(random.consumed());
+        EXPECT_EQ(random.bounds, random.expectedBounds());
+        ASSERT_EQ(pActors[actor].aiState, Removed);
+        EXPECT_EQ(pParty->GetGold(), gold + 10);
+        EXPECT_EQ(pActors[actor].monsterInfo.treasureLevel, ITEM_TREASURE_LEVEL_7);
+        EXPECT_EQ(pActors[actor].monsterInfo.treasureType, RANDOM_ITEM_SPELL_SCROLL);
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+        auto expected = before;
+        const auto record = forced_generation_test::expectedItem(300, 0, 0, 0, 0);
+        expected[0].push_back(record);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        EXPECT_EQ(pParty->GetGold(), gold + 10);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        gameTimer->setPaused(false);
+        ++rows;
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_authored_level_seven_corpse_modes", rows);
 }

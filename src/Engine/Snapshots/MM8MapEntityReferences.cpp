@@ -206,7 +206,10 @@ static void requireActorEnums(const MonsterInfo_MM7 &info) {
     };
     requireEntityReference(projectile(info.attack1MissileType) && projectile(info.attack2MissileType), "monster missile enum");
     // These are the domains accepted by the current generator, not a claim about every native treasure code.
-    requireEntityReference(info.treasureLevel <= std::to_underlying(ITEM_TREASURE_LEVEL_LAST_RANDOM), "monster treasure level");
+    const bool levelSevenScroll = info.treasureLevel == std::to_underlying(ITEM_TREASURE_LEVEL_7) &&
+        info.treasureType == std::to_underlying(RANDOM_ITEM_SPELL_SCROLL);
+    requireEntityReference(info.treasureLevel <= std::to_underlying(ITEM_TREASURE_LEVEL_LAST_RANDOM) || levelSevenScroll,
+        "monster treasure level");
     if (info.treasureLevel)
         requireEntityReference(info.treasureType <= mm8::kSecondGemItemFamily, "monster treasure selector");
 }

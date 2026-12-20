@@ -380,3 +380,21 @@ UNIT_TEST(MM8MapEntityReferences, NativeSecondGemSelectorRemainsAnActiveActorCon
         EXPECT_EQ(actors[0].monsterInfo.treasureLevel, tier);
     }
 }
+
+
+UNIT_TEST(MM8MapEntityReferences, NativeLevelSevenScrollTupleRetainsItsMetadataWithoutAdmittingOtherSeventhTierKinds) {
+    const MM8MapEntityContext context(GameTitle::MM8, referenceBindings());
+    auto actor = referenceActor();
+    actor.monsterInfo.treasureLevel = 7;
+    actor.monsterInfo.treasureType = 43;
+    const auto original = actor;
+    EXPECT_NO_THROW(validateMM8MapEntityReferences(std::array{actor}, {}, context, referenceShape()));
+    EXPECT_EQ(std::memcmp(&actor, &original, sizeof(actor)), 0);
+    for (int type : {0, 1, 42, 44, 47}) {
+        actor.monsterInfo.treasureType = type;
+        EXPECT_THROW(validateMM8MapEntityReferences(std::array{actor}, {}, context, referenceShape()), Exception);
+    }
+    actor.monsterInfo.treasureType = 43;
+    actor.monsterInfo.treasureLevel = 8;
+    EXPECT_THROW(validateMM8MapEntityReferences(std::array{actor}, {}, context, referenceShape()), Exception);
+}

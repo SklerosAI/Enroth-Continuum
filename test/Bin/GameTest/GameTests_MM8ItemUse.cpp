@@ -11,6 +11,8 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8HorseshoeTestHelpers.h"
+#include "MM8SystemsEquipmentHelpers.h"
+#include "GUI/UI/UIMessageScroll.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
@@ -843,4 +845,211 @@ GAME_TEST(MM8Horseshoe, DISABLED_CaptureChoice) {
     game.pressGuiButton("Horseshoe_Cancel");
     game.tick();
     EXPECT_EQ(pParty->pPickedItem.itemId, kHorseshoe);
+}
+
+
+GAME_TEST(MM8ItemUseCatalogue, EveryNonconsumableAndEmptyBottleRefusesActualPortraitUseWithoutChangingAnyOwner) {
+    namespace se = mm8_systems_equipment;
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    const auto context = mm8::liveInventoryContext();
+    int definitions = 0;
+    int excluded = 0;
+    int rows = 0;
+    for (int native = 1; native <= 802; ++native) {
+        const ItemId id = static_cast<ItemId>(native);
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, 0x80000005u);
+        const auto &definition = pItemTable->items[id];
+        if (native >= 800 || definition.iconName.empty() || definition.iconName == "0" || definition.iconName == "null" || definition.name == "0") {
+            ++excluded; // Raw positive placeholders are not playable item-use fixtures. Live ring overlays retain their own definitions.
+            continue;
+        }
+        const bool itemTargetPotion = native == 233 || native == 236 || (native >= 246 && native <= 250) || native == 263;
+        if (item.isReagent() || item.isBook() || item.isSpellScroll() || item.isMessageScroll() ||
+            (item.isPotion() && id != ITEM_POTION_BOTTLE && !itemTargetPotion) || native == 634 || native == 653 ||
+            native == 655 || native == 656 || native == 657)
+            continue;
+        ++definitions;
+        item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xB7);
+        for (int target : {0, 4}) {
+            for (bool dead : {false, true}) {
+                SCOPED_TRACE(fmt::format("native{} target{} dead{}", native, target, dead));
+                game.goToInventory(0);
+                auto &recipient = pParty->pCharacters[target];
+                recipient.conditions.resetAll();
+                recipient.health = dead ? 0 : recipient.GetMaxHealth();
+                if (dead)
+                    recipient.conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+                pParty->setHoldingItem(item); // Declared physical acquisition, actual portrait use below.
+                const auto source = captureMM8WorldItem(pParty->pPickedItem, context);
+                const auto bodies = se::bodies();
+                const auto gold = pParty->GetGold();
+                const auto food = pParty->GetFood();
+                useOnPortrait(game, target);
+                EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), source);
+                EXPECT_EQ(se::bodies(), bodies);
+                EXPECT_EQ(pParty->GetGold(), gold);
+                EXPECT_EQ(pParty->GetFood(), food);
+                pParty->takeHoldingItem();
+                recipient.conditions.resetAll();
+                recipient.health = recipient.GetMaxHealth();
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(definitions, 303);
+    EXPECT_EQ(excluded, 182);
+    EXPECT_EQ(rows, definitions * 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_refused_use_definitions", definitions);
+    testing::Test::RecordProperty("excluded_nonvisual_or_unused_definitions", excluded);
+    testing::Test::RecordProperty("actual_portrait_refusal_rows", rows);
+}
+
+GAME_TEST(MM8ItemUseCatalogue, EveryNativeReagentUsesItsOriginalEdibleOrRefusalActionOnEveryOccupiedRecipient) {
+    namespace se = mm8_systems_equipment;
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    const auto context = mm8::liveInventoryContext();
+    int definitions = 0;
+    int rows = 0;
+    for (int native = 1; native <= 802; ++native) {
+        const ItemId id = static_cast<ItemId>(native);
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, 0x80000005u);
+        if (!item.isReagent())
+            continue;
+        ++definitions;
+        item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xC7);
+        for (int target = 0; target < 5; ++target) {
+            SCOPED_TRACE(fmt::format("native{} target{}", native, target));
+            game.goToInventory(0);
+            auto &recipient = pParty->pCharacters[target];
+            recipient.conditions.resetAll();
+            recipient.health = 10;
+            recipient.mana = 1;
+            ASSERT_GT(recipient.GetMaxHealth(), 12);
+            ASSERT_GT(recipient.GetMaxMana(), 3);
+            pParty->setHoldingItem(item);
+            const auto source = captureMM8WorldItem(pParty->pPickedItem, context);
+            const int food = pParty->GetFood();
+            const int gold = pParty->GetGold();
+            useOnPortrait(game, target);
+            const bool edible = native == 200 || native == 205 || native == 210;
+            EXPECT_EQ(pParty->pPickedItem.itemId, edible ? ITEM_NULL : id);
+            if (!edible)
+                EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), source);
+            EXPECT_EQ(recipient.health, native == 200 ? 12 : 10);
+            EXPECT_EQ(recipient.mana, native == 205 ? 3 : 1);
+            EXPECT_EQ(recipient.conditions.has(CONDITION_POISON_WEAK), native == 210);
+            EXPECT_EQ(pParty->GetFood(), food);
+            EXPECT_EQ(pParty->GetGold(), gold);
+            pParty->takeHoldingItem();
+            ++rows;
+        }
+    }
+    EXPECT_EQ(definitions, 20);
+    EXPECT_EQ(rows, 100);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_reagent_recipient_rows", rows);
+}
+
+GAME_TEST(MM8ItemUseCatalogue, EveryNativeMessageScrollReadsWithoutConsumptionAndUnavailableRecipientsRefuseTheSameRecord) {
+    namespace se = mm8_systems_equipment;
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    const auto context = mm8::liveInventoryContext();
+    int definitions = 0;
+    int rows = 0;
+    for (int native = 1; native <= 802; ++native) {
+        const ItemId id = static_cast<ItemId>(native);
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, 0x80000005u);
+        if (!item.isMessageScroll())
+            continue;
+        ++definitions;
+        item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xD7);
+        for (bool dead : {false, true}) {
+            SCOPED_TRACE(fmt::format("native{} dead{}", native, dead));
+            game.goToInventory(0);
+            auto &recipient = pParty->pCharacters[4];
+            recipient.conditions.resetAll();
+            recipient.health = dead ? 0 : recipient.GetMaxHealth();
+            if (dead)
+                recipient.conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+            pParty->setHoldingItem(item);
+            const auto source = captureMM8WorldItem(pParty->pPickedItem, context);
+            game.pressButton(BUTTON_RIGHT, mm8HudPortraitPosition(4) + Pointi(31, 40));
+            game.tick();
+            EXPECT_EQ(static_cast<bool>(pGUIWindow_ScrollWindow), !dead);
+            if (pGUIWindow_ScrollWindow)
+                EXPECT_EQ(pGUIWindow_ScrollWindow->scroll_type, id);
+            EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), source);
+            game.releaseButton(BUTTON_RIGHT);
+            game.tick();
+            if (pGUIWindow_ScrollWindow) {
+                game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game.tick();
+            }
+            ASSERT_EQ(pGUIWindow_ScrollWindow, nullptr);
+            pParty->takeHoldingItem();
+            recipient.conditions.resetAll();
+            recipient.health = recipient.GetMaxHealth();
+            ++rows;
+        }
+    }
+    EXPECT_EQ(definitions, 51);
+    EXPECT_EQ(rows, 102);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_message_scroll_read_refusal_rows", rows);
+}
+
+
+GAME_TEST(MM8ItemUseCatalogue, AllSixInstantPotionSourcesReachBothPortraitOwnersAndResourceCapsOrNativeAgeRecovery) {
+    namespace se = mm8_systems_equipment;
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    int rows = 0;
+    for (int native : {221, 222, 223, 253, 254, 271}) {
+        for (int target : {0, 4}) {
+            for (bool nearCap : {false, true}) {
+                SCOPED_TRACE(fmt::format("native{} target{} nearCap{}", native, target, nearCap));
+                game.goToInventory(0);
+                for (auto &body : pParty->pCharacters)
+                    body.conditions.resetAll();
+                auto &recipient = pParty->pCharacters[target];
+                recipient.sAgeModifier = 17; // Explicit rejuvenation prerequisite, still below the first age-stat threshold.
+                ASSERT_GT(recipient.GetMaxHealth(), 30);
+                ASSERT_GT(recipient.GetMaxMana(), 21);
+                recipient.health = nearCap ? recipient.GetMaxHealth() - 1 : 10;
+                recipient.mana = nearCap ? recipient.GetMaxMana() - 1 : 1;
+                const int health = recipient.health;
+                const int mana = recipient.mana;
+                const int maximumHealth = recipient.GetMaxHealth();
+                const int maximumMana = recipient.GetMaxMana();
+                const int food = pParty->GetFood();
+                const int gold = pParty->GetGold();
+                Item potion;
+                mm8::setItemIdIntoNull(&potion, static_cast<ItemId>(native), 0x80000005u);
+                potion.potionPower = 4; // Physical potency fixture, native drinking code owns the resulting effect.
+                potion.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+                potion.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xF7);
+                pParty->setHoldingItem(potion);
+                useOnPortrait(game, target);
+                EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                const int healing = native == 222 ? 14 : native == 253 ? 20 : 0;
+                const int restoration = native == 223 ? 14 : native == 254 ? 20 : 0;
+                EXPECT_EQ(recipient.health, std::min(maximumHealth, health + healing));
+                EXPECT_EQ(recipient.mana, std::min(maximumMana, mana + restoration));
+                EXPECT_EQ(recipient.sAgeModifier, native == 271 ? 0 : 17);
+                EXPECT_EQ(recipient.conditions.has(CONDITION_POISON_WEAK), native == 221);
+                EXPECT_EQ(pParty->GetFood(), food);
+                EXPECT_EQ(pParty->GetGold(), gold);
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 24);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("instant_potion_owner_resource_endpoint_rows", rows);
 }

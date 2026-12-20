@@ -20,6 +20,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/mm7_data.h"
@@ -224,6 +225,7 @@ struct Context {
     Duration recoveryStart;
     int divineAgeBefore = 0;
     int divineCastsBefore = 0;
+    bool viaScroll = false;
 };
 
 bool needsActor(Effect e) {
@@ -351,17 +353,18 @@ void learnRacial(EngineController &game, TestController &test, CommonTapeRecorde
     actor->aiState = Removed;
 }
 
-ItemId valuableWeapon() {
+ItemId valuableWeapon(int minimum = 250) {
     for (int id = 1; id <= 151; ++id) {
         Item item(static_cast<ItemId>(id));
-        if (item.type() == ITEM_TYPE_SINGLE_HANDED && item.GetValue() >= 250)
+        if (item.type() == ITEM_TYPE_SINGLE_HANDED && item.GetValue() >= minimum)
             return item.itemId;
     }
     throw Exception("No native valuable weapon for catalogue inventory cast");
 }
 
-Context prepare(EngineController &game, Row row, size_t caster) {
+Context prepare(EngineController &game, Row row, size_t caster, bool viaScroll = false) {
     Context c{row, *mm8::engineSpell(row.native), caster};
+    c.viaScroll = viaScroll;
     ASSERT_NO_FATAL_FAILURE(neutral(game, row.native == 10 || row.native == 84));
     ASSERT_NO_FATAL_FAILURE(selectRoster(game, caster));
     auto &body = pParty->pCharacters.rosterAt(caster);
@@ -387,8 +390,8 @@ Context prepare(EngineController &game, Row row, size_t caster) {
             member.mana = member.GetMaxMana() / 2;
             member.conditions.set(CONDITION_FEAR, pParty->GetPlayingTime()); // Can act; no Curse fizzle or timed damage.
         }
-        const auto mastery = body.getActualSkillValue(skillForSpell(c.spell)).mastery();
-        const int fee = pSpellDatas[c.spell].mana_per_skill[mastery];
+        const auto mastery = viaScroll ? SCROLL_OR_NPC_SPELL_SKILL_VALUE.mastery() : body.getActualSkillValue(skillForSpell(c.spell)).mastery();
+        const int fee = viaScroll ? 0 : pSpellDatas[c.spell].mana_per_skill[mastery];
         ASSERT_GT(body.GetMaxMana(), fee);
         body.mana = body.GetMaxMana() - 1; // Funded below maximum, so restoration must increase caster SP.
         ASSERT_GE(body.mana, fee);
@@ -404,7 +407,7 @@ Context prepare(EngineController &game, Row row, size_t caster) {
     }
     if (row.effect == Effect::FireAura || row.effect == Effect::Vampiric || row.effect == Effect::Enchant || row.effect == Effect::Recharge) {
         body.inventory.clear();
-        c.item = row.effect == Effect::Recharge ? static_cast<ItemId>(152) : valuableWeapon();
+        c.item = row.effect == Effect::Recharge ? static_cast<ItemId>(152) : valuableWeapon(viaScroll ? 500 : 250);
         Item item;
         mm8::setItemIdIntoNull(&item, c.item, std::to_underlying(ITEM_IDENTIFIED));
         if (row.effect == Effect::Recharge) {
@@ -419,7 +422,7 @@ Context prepare(EngineController &game, Row row, size_t caster) {
         // Close-area spells need their native512-unit neighborhood; ordinary targeted spells get a clear600-unit ray.
         const bool closeArea = row.native == 48 || row.native == 52 || row.native == 63 || row.native == 122;
         const bool indoorArea = row.native == 10 || row.native == 84;
-        const float distance = indoorArea ? 150.0f : closeArea ? 300.0f : 600.0f;
+        const float distance = indoorArea ? 150.0f : viaScroll && row.native == 52 ? 200.0f : closeArea ? 300.0f : 600.0f;
         auto *actor = game.spawnMonster(pParty->pos + forward * distance, static_cast<MonsterId>(undead ? 52 : 4), SPAWN_DUMMY);
         actor->hp = actor->monsterInfo.hp = 10000;
         actor->monsterInfo.aiType = MONSTER_AI_WIMP;
@@ -521,10 +524,40 @@ bool effect(const Context &c) {
 void commit(EngineController &game, const Context &c) {
     const auto slot = pParty->pCharacters.activeIndexForRoster(c.caster);
     ASSERT_TRUE(slot);
-    game.castSpell(*slot, c.spell);
-    game.tick();
+    if (c.viaScroll) {
+        Item scroll;
+        mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(299 + c.row.native), 0x80000005u);
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xE7);
+        ASSERT_EQ(mm8::spellForScroll(scroll.itemId), c.spell);
+        pParty->setHoldingItem(scroll); // Physical source acquisition fixture, ordinary portrait input below.
+        const auto source = captureMM8WorldItem(scroll, mm8::liveInventoryContext());
+        game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(*slot) + Pointi(31, 40));
+        game.tick(2);
+        if (pGUIWindow_CastTargetedSpell) {
+            const auto *pending = pGUIWindow_CastTargetedSpell->spellInfo();
+            EXPECT_EQ(pending->uSpellID, c.spell);
+            EXPECT_EQ(pending->overrideSkillValue, SCROLL_OR_NPC_SPELL_SKILL_VALUE);
+            EXPECT_TRUE(pending->flags & ON_CAST_CastViaScroll);
+            const int mana = pParty->pCharacters.rosterAt(c.caster).mana;
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+            ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            ASSERT_EQ(captureMM8WorldItem(pParty->pPickedItem, mm8::liveInventoryContext()), source);
+            EXPECT_EQ(pParty->pCharacters.rosterAt(c.caster).mana, mana);
+            // Retry the same returned physical source, without generating a replacement.
+            game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(*slot) + Pointi(31, 40));
+            game.tick(2);
+            ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        }
+    } else {
+        game.castSpell(*slot, c.spell);
+        game.tick();
+    }
     if (c.row.effect == Effect::Portal) {
         game.tick();
+        if (c.viaScroll && !pGUIWindow_CurrentMenu)
+            return; // Native Master5 portal rolls can fail. A later actual scroll attempt retries this source.
         ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
         ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
         game.pressGuiButton("TownPortalBook_Marker0");
@@ -562,8 +595,10 @@ void commit(EngineController &game, const Context &c) {
     }
 }
 
-void castAndProve(EngineController &game, TestController &test, CommonTapeRecorder &tapes, Row row, size_t caster) {
-    const Context c = prepare(game, row, caster);
+void castAndProve(EngineController &game, TestController &test, CommonTapeRecorder &tapes, Row row, size_t caster, bool viaScroll = false) {
+    const Context c = prepare(game, row, caster, viaScroll);
+    if (viaScroll)
+        pParty->pCharacters.rosterAt(caster).mana = 0;
     if (::testing::Test::HasFatalFailure())
         return;
     ASSERT_FALSE(effect(c)) << "fixture already satisfied the effect oracle";
@@ -575,7 +610,8 @@ void castAndProve(EngineController &game, TestController &test, CommonTapeRecord
     // Native hit/effect rolls may resist Stun and control. Retry actual paid casts in this same session;
     // neither the target's saved statistics nor its resulting effect is substituted after an attempt.
     const bool resistedEffect = row.effect == Effect::Stun || row.effect == Effect::ActorBuff ||
-        row.effect == Effect::ActorExtraBuff || row.effect == Effect::Wing;
+        row.effect == Effect::ActorExtraBuff || row.effect == Effect::Wing ||
+        (viaScroll && (row.effect == Effect::Enchant || row.effect == Effect::Dispel || row.effect == Effect::Portal));
     const int attemptsAllowed = resistedEffect ? 20 : 1;
     int attempts = 0;
     for (; attempts < attemptsAllowed && !effect(c); ++attempts) {
@@ -599,7 +635,7 @@ void castAndProve(EngineController &game, TestController &test, CommonTapeRecord
         EXPECT_EQ(pActors[c.actor].hp, 10000);
     }
     const auto mastery = pParty->pCharacters.rosterAt(caster).getSkillValue(skillForSpell(c.spell)).mastery();
-    const int nativeFee = pSpellDatas[c.spell].mana_per_skill[mastery];
+    const int nativeFee = viaScroll ? 0 : pSpellDatas[c.spell].mana_per_skill[mastery];
     if (row.effect == Effect::Divine) {
         // Native debit and full-party SP restoration share one update; frame tapes cannot isolate that debit.
         EXPECT_GT(mana.back(), mana.front());
@@ -610,7 +646,7 @@ void castAndProve(EngineController &game, TestController &test, CommonTapeRecord
     } else {
         EXPECT_LT(mana.min(), mana.front());
     }
-    EXPECT_TRUE(pParty->pCharacters.rosterAt(caster).knowsSpell(c.spell));
+    EXPECT_EQ(pParty->pCharacters.rosterAt(caster).knowsSpell(c.spell), !viaScroll);
     test.stopTaping();
     game.goToGame();
 }
@@ -701,4 +737,47 @@ GAME_TEST(MM8CampaignSpellCatalogue, LearnAndCastEveryNativeSpellFromOneInitiali
     ::testing::Test::RecordProperty("authored_innate_spells", 3);
     ::testing::Test::RecordProperty("committed_spell_effects", 111);
     ::testing::Test::RecordProperty("unused_native_slots", 21);
+}
+
+
+GAME_TEST(MM8CampaignScrollCatalogue, EveryNativeScrollCommitsItsOwnSpellWithoutLearningOrManaAndRefundsActualTargetCancellation) {
+    namespace sc = spell_catalogue_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 7, 11, 28, 49});
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    for (auto &body : pParty->pCharacters) {
+        body.classType = CLASS_MM8_PRIEST_OF_LIGHT;
+        body.mm8ClassForm.reset();
+        body.uLevel = 50; // Declared survivable scene prerequisite, no earned progression credit.
+        body._stats[ATTRIBUTE_ACCURACY] = 2000;
+        for (int skill = 0; skill < 39; ++skill)
+            body.setSkillValue(*mm8::engineSkill(skill), CombinedSkillValue());
+        for (int native = 1; native <= 99; ++native)
+            body.setSpellKnown(*mm8::engineSpell(native), false);
+    }
+    for (const auto &town : mm8::travelRules().townPortal)
+        pParty->_questBits.set(static_cast<QuestBit>(town.questBit));
+    std::vector<sc::Row> ordered = {*std::ranges::find(sc::rows, 87, &sc::Row::native)};
+    for (const auto row : sc::rows)
+        if (row.native <= 99 && row.native != 87)
+            ordered.push_back(row);
+    std::set<int> committed;
+    for (const auto row : ordered) {
+        SCOPED_TRACE(row.native);
+        testing::Test::RecordProperty("scroll_catalogue_current_native", row.native);
+        ASSERT_NO_FATAL_FAILURE(sc::castAndProve(game, test, tapes, row, 0, true));
+        ASSERT_FALSE(testing::Test::HasFailure());
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).getSkillValue(skillForSpell(*mm8::engineSpell(row.native))), CombinedSkillValue());
+        EXPECT_NE(pParty->pPickedItem.itemId, static_cast<ItemId>(299 + row.native));
+        committed.insert(row.native);
+    }
+    EXPECT_EQ(committed.size(), 99u);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("committed_native_scroll_sources", committed.size());
 }

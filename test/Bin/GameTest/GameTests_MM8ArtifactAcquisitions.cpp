@@ -384,3 +384,71 @@ GAME_TEST(MM8ArtifactAcquisitions, NativeShopBanksRefusePoorOrFullPackAndRecordO
         ASSERT_NO_FATAL_FAILURE(loseAndProveUnavailable(game, artifact));
     }
 }
+
+
+GAME_TEST(MM8ArtifactAcquisitions, HeldCursorGroundClickConservesBothRecordsUntilActualPortraitTransferAllowsPickup) {
+    AcquisitionMods mods;
+    ASSERT_NO_FATAL_FAILURE(createHero(game));
+    const Item artifact = generatedArtifact(game);
+    const auto collection = pParty->mm8ArtifactCollection;
+    const auto generated = pParty->mm8GeneratedArtifacts;
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0, -15);
+    const bool wasPaused = gameTimer->isPaused();
+    gameTimer->setPaused(true);
+    MM_AT_SCOPE_EXIT(gameTimer->setPaused(wasPaused));
+    SpriteObject object;
+    object.containing_item = artifact;
+    object.spriteId = pItemTable->items[artifact.itemId].spriteId;
+    object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);
+    object.vPosition = pParty->pos + Vec3f(384, 0, 24);
+    bool onWater = false;
+    int groundFace = 0;
+    object.vPosition.z = ODM_GetFloorLevel(object.vPosition, &onWater, &groundFace) + 1;
+    ASSERT_FALSE(onWater);
+    const int sprite = object.Create(0, 0, 0, 0);
+    ASSERT_GE(sprite, 0);
+    game.tick();
+    const Pointi pickup = pointAtArtifactPixel(game, sprite);
+    MM8ItemRecord held;
+    held.setRawDword(MM8ItemDword::NUMBER, 1);
+    held.setRawDword(MM8ItemDword::FLAGS, 0x40000001);
+    held.setRawByte(MM8ItemByte::MAX_CHARGES, 13);
+    held.setRawByte(MM8ItemByte::OWNER, 201);
+    held.setRawByte(MM8ItemByte::PADDING, 0xA6);
+    Item cursor;
+    applyMM8WorldItem(held, mm8::liveInventoryContext(), &cursor);
+    pParty->setHoldingItem(cursor); // Declared second-item provenance. Its transfer still uses ordinary input.
+    const auto before = ore_test::ownedItems(*pParty);
+    const auto ground = ore_test::nativeItem(artifact);
+    gameTimer->setPaused(wasPaused);
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        game.pressAndReleaseButton(BUTTON_LEFT, pickup);
+        game.tick();
+        ASSERT_NE(pSpriteObjects[sprite].uObjectDescID, 0);
+        EXPECT_EQ(ore_test::nativeItem(pSpriteObjects[sprite].containing_item), ground);
+        EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), held);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), before);
+        EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
+    }
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    const auto transferred = ore_test::ownedItems(*pParty);
+    EXPECT_EQ(std::ranges::count(transferred[0], held), 1);
+    EXPECT_EQ(ore_test::nativeItem(pSpriteObjects[sprite].containing_item), ground);
+    game.pressAndReleaseButton(BUTTON_LEFT, pickup);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectPhysicalAcquisition(artifact, collection));
+    EXPECT_EQ(pSpriteObjects[sprite].uObjectDescID, 0);
+    EXPECT_EQ(std::ranges::count(ore_test::ownedItems(*pParty)[0], held), 1);
+    game.pressAndReleaseButton(BUTTON_LEFT, pickup);
+    game.tick();
+    EXPECT_EQ(ore_test::countItem(*pParty, artifact.itemId), 1);
+    EXPECT_EQ(std::ranges::count(ore_test::ownedItems(*pParty)[0], held), 1);
+    EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("held_cursor_ground_refusals", 2);
+    testing::Test::RecordProperty("actual_portrait_then_ground_transfers", 2);
+}

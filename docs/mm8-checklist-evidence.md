@@ -901,6 +901,44 @@ Source and executed witnesses:
 - `MM8InventoryOwnershipProfile.DISABLED_ContinueProfile`
   ([definition](../test/Bin/GameTest/GameTests_MM8InventoryOwnership.cpp)).
 
+### ITEM-06
+
+Actual cursor/portrait transfers cover every occupied position at party sizes one through five, free/full packs
+and ready, recovering or unconscious recipients. Whole native records are conserved on success and refusal, with
+all other retained inventories unchanged. A sole unconscious fixture is excluded from world advancement.
+Inactive-member inspection refuses grid, doll, portrait, keyboard and right-click transfer attempts without
+changing the held record, any retained inventory, occupied order or selection. Ordinary recruitment, active
+backing transfer, dismissal and rehire retain their existing actual-input ownership witness.
+
+Actual billboard-pixel clicks refuse pickup while another item is held. Both whole records survive repeated
+attempts. Actual portrait transfer clears the cursor before later pickup, and retry cannot duplicate the source.
+Actual failed grid swaps, boundary and overlap placements conserve both owners. Freeing a valid footprint then
+permits placement. Existing chest pickup/drop-back/first-fit/full refusal and bulk controls, cursor world drops,
+both native map parking routes, paperdoll equip/unequip and full-inventory armor replacement compose with these
+missing transfer branches.
+
+Source owners:
+
+- [Inventory input](../src/Engine/Objects/Character.cpp), [portrait input](../src/GUI/UI/UIGame.cpp)
+- [Ground interaction](../src/Engine/Interaction.cpp), [cursor ownership](../src/Engine/Party.cpp)
+- [Chest input](../src/Engine/Objects/Chest.cpp), [retained inspection](../src/GUI/UI/UICharacter.cpp)
+
+Executed witnesses:
+
+- `MM8ItemTransfers.*` ([definition](../test/Bin/GameTest/GameTests_MM8Inn.cpp))
+- `MM8ArtifactAcquisitions.HeldCursorGroundClickConservesBothRecordsUntilActualPortraitTransferAllowsPickup`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ArtifactAcquisitions.cpp))
+- `MM8Inn.*`, `MM8ChestTransactions.*`, `MM8ChestBulk.*`, complete native graph and role controls
+- `MM8ItemWire.GeneratedInventoryCursorDropsSurviveBothLiveMapParkingRoutes`,
+  `MM8ItemWire.PaperdollSwapClearsDepartingBodyWhileSimpleUnequipAndGridInsertionRetainIt`
+- Native paperdoll boundary, pointed swap, full armor owner replacement, species refusal and stale dismissal controls
+
+Limit: Occupied identities, readiness, physical space, safe placement and item provenance are declared prerequisites.
+Inactive inspection is read-only, with transfer occurring after ordinary hire. Current focused and scoped static
+checks pass. Production, pre-existing tests and the representative Inn capture helper remain unchanged, retaining
+the full catalog integration and fresh-file evidence explicitly. Complete equipment legality combinations, effects,
+original-save import, natural acquisition and installed play retain their separate requirements.
+
 ## 7. Combat, monsters, conditions and defeat
 
 ### COMBAT-01

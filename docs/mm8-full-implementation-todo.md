@@ -368,7 +368,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [x] **ITEM-04** Verify ordinary grid footprints, physical slots, equipment links and retained empty-slot metadata.
 - [x] **ITEM-05** Resolve runtime/import semantics for native records outside the ordinary allocator without silently
   discarding them.
-- [ ] **ITEM-06** Exercise cursor pickup/drop, ground and chest pickup, portrait transfer, equip/unequip and
+- [x] **ITEM-06** Exercise cursor pickup/drop, ground and chest pickup, portrait transfer, equip/unequip and
   inactive-member transfer.
 - [ ] **ITEM-07** Verify two-handed/offhand rules, weapon families, armor, rings and species-specific equipment
   constraints.

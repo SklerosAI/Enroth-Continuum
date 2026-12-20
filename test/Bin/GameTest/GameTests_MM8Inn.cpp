@@ -25,6 +25,8 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/NPCTable.h"
@@ -1063,4 +1065,197 @@ GAME_TEST(MM8Inn, RetainedRecoveringMemberCanUsePotionAndBeSelectedAfterDismissa
     EXPECT_GT(pParty->pCharacters[0].timeToRecovery, Duration());
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
     exitNativeRecruitHouse(game);
+}
+
+
+static Item transferRecord(int tag) {
+    MM8ItemRecord record;
+    record.setRawDword(MM8ItemDword::NUMBER, 1);
+    record.setRawDword(MM8ItemDword::ENCHANTMENT, 1);
+    record.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 19);
+    record.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 5);
+    record.setRawDword(MM8ItemDword::CHARGES, 37);
+    record.setRawDword(MM8ItemDword::FLAGS, 0x40000001);
+    record.setRawByte(MM8ItemByte::BODY_SLOT, 17);
+    record.setRawByte(MM8ItemByte::MAX_CHARGES, 13);
+    record.setRawByte(MM8ItemByte::OWNER, 201);
+    record.setRawByte(MM8ItemByte::PADDING, tag);
+    record.setExpirationBits(0x8000000000000000ULL);
+    Item result;
+    applyMM8WorldItem(record, mm8::liveInventoryContext(), &result);
+    return result;
+}
+
+static std::vector<std::vector<std::string>> allRetainedTransferInventories() {
+    std::vector<std::vector<std::string>> result;
+    for (const Character &character : pParty->pCharacters.roster())
+        result.push_back(inventorySignature(character.inventory));
+    return result;
+}
+
+GAME_TEST(MM8ItemTransfers, EveryOccupiedPortraitKeepsTheWholeCursorOwnerOnSuccessOrFullPackRefusal) {
+    createHero(game);
+    const auto context = mm8::liveInventoryContext();
+    const std::array<int, 4> additions = {2, 20, 24, 49};
+    int rows = 0;
+    int accepted = 0;
+    int refused = 0;
+    for (size_t size = 1; size <= 5; ++size) {
+        if (size > 1)
+            recruitFixture(additions[size - 2]); // Declared nonadjacent occupied identities, not natural recruitment.
+        ASSERT_EQ(pParty->pCharacters.size(), size);
+        for (size_t target = 0; target < size; ++target) {
+            for (int state = 0; state < 3; ++state) {
+                if (size == 1 && state == 2)
+                    continue; // Never advance a sole unconscious fixture into world defeat.
+                for (bool full : {false, true}) {
+                    SCOPED_TRACE(fmt::format("size{} target{} state{} full{}", size, target, state, full));
+                    for (Character &character : pParty->pCharacters) {
+                        character.conditions.resetAll();
+                        character.timeToRecovery = 0_ticks;
+                    }
+                    game.goToInventory(0); // Pause world updates before setting inspection-only incapacity.
+                    auto &recipient = pParty->pCharacters[target];
+                    recipient.inventory.clear();
+                    if (full) {
+                        ASSERT_EQ(pItemTable->itemSizes[static_cast<ItemId>(137)], Sizei(1, 1));
+                        while (mm8::addItemById(&recipient.inventory, static_cast<ItemId>(137))) {}
+                        ASSERT_EQ(recipient.inventory.size(), 126);
+                    }
+                    if (state == 1)
+                        recipient.timeToRecovery = Duration::fromMinutes(1);
+                    else if (state == 2)
+                        recipient.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+                    const auto before = allRetainedTransferInventories();
+                    const Item source = transferRecord(0xA5);
+                    const auto raw = captureMM8WorldItem(source, context);
+                    pParty->setHoldingItem(source);
+                    game.pressGuiButton(fmt::format("Game_Character{}", target + 1));
+                    game.tick();
+                    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+                    if (full) {
+                        EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), raw);
+                        EXPECT_EQ(allRetainedTransferInventories(), before);
+                        ++refused;
+                    } else {
+                        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                        ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+                        EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::MAX_CHARGES), 13);
+                        EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+                        ASSERT_EQ(recipient.inventory.size(), 1);
+                        EXPECT_EQ(captureMM8WorldItem(**recipient.inventory.entries().begin(), context), raw);
+                        const auto after = allRetainedTransferInventories();
+                        for (size_t roster = 0; roster < before.size(); ++roster)
+                            if (roster != pParty->pCharacters.rosterIdAt(target))
+                                EXPECT_EQ(after[roster], before[roster]);
+                        ++accepted;
+                    }
+                    pParty->takeHoldingItem();
+                    recipient.conditions.resetAll();
+                    recipient.timeToRecovery = 0_ticks;
+                    ++rows;
+                }
+            }
+        }
+        game.goToGame();
+    }
+    EXPECT_EQ(rows, 88);
+    EXPECT_EQ(accepted, 44);
+    EXPECT_EQ(refused, 44);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("portrait_transfer_rows", rows);
+    testing::Test::RecordProperty("successful_whole_record_transfers", accepted);
+    testing::Test::RecordProperty("full_pack_whole_record_refusals", refused);
+}
+
+GAME_TEST(MM8ItemTransfers, InactiveInspectionRefusesCursorGridDollAndPortraitTransfersWithoutChangingAnyRetainedOwner) {
+    enterInspectionFixture(game);
+    const auto context = mm8::liveInventoryContext();
+    game.pressGuiButton("CharacterWindow_Inventory");
+    game.tick();
+    const auto before = allRetainedTransferInventories();
+    const auto occupied = rosterIds();
+    const auto selected = pParty->activeCharacterIndex();
+    const Item source = transferRecord(0xA6);
+    const auto raw = captureMM8WorldItem(source, context);
+    pParty->setHoldingItem(source);
+    int rows = 0;
+    const auto unchanged = [&] {
+        EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), raw);
+        EXPECT_EQ(allRetainedTransferInventories(), before);
+        EXPECT_EQ(rosterIds(), occupied);
+        EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    };
+    for (Pointi point : {Pointi(16, 40), Pointi(510, 180),
+            mm8HudPortraitPosition(0) + Pointi(31, 40), mm8HudPortraitPosition(1) + Pointi(31, 40)}) {
+        game.pressAndReleaseButton(BUTTON_LEFT, point);
+        game.tick();
+        unchanged();
+        ++rows;
+    }
+    for (PlatformKey key : {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_TAB}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        unchanged();
+        ++rows;
+    }
+    game.pressAndReleaseButton(BUTTON_RIGHT, Pointi(16, 40));
+    game.tick();
+    unchanged();
+    ++rows;
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    unchanged();
+    pParty->takeHoldingItem();
+    EXPECT_EQ(rows, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("inactive_inspection_transfer_refusals", rows);
+}
+
+
+GAME_TEST(MM8ItemTransfers, FailedGridSwapAndEmptyCellPlacementKeepBothWholeOwnersUntilSpaceIsActuallyFreed) {
+    createHero(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const auto context = mm8::liveInventoryContext();
+    const Item source = transferRecord(0xA7);
+    const auto raw = captureMM8WorldItem(source, context);
+    const Sizei size = source.inventorySize();
+    ASSERT_GT(size.h, 1);
+    ASSERT_EQ(size.w, 1);
+    while (mm8::addItemById(&hero.inventory, static_cast<ItemId>(137))) {}
+    ASSERT_EQ(hero.inventory.size(), 126);
+    game.goToInventory(0);
+    pParty->setHoldingItem(source);
+    int refusals = 0;
+    const auto refuseAt = [&](Pointi point) {
+        const auto before = allRetainedTransferInventories();
+        game.pressAndReleaseButton(BUTTON_LEFT, point);
+        game.tick();
+        EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), raw);
+        EXPECT_EQ(allRetainedTransferInventories(), before);
+        ++refusals;
+    };
+    refuseAt(Pointi(22, 48)); // Occupied cell: taking its1x1owner still cannot fit the held weapon anywhere.
+    hero.inventory.take(hero.inventory.entry(Pointi(13, 8)));
+    refuseAt(Pointi(438, 304)); // Empty corner: held footprint would cross the native grid boundary.
+    hero.inventory.take(hero.inventory.entry(Pointi(0, 0)));
+    refuseAt(Pointi(7, 33)); // In-bounds empty anchor still overlaps occupied cells below it.
+    for (int y = 1; y < size.h; ++y)
+        hero.inventory.take(hero.inventory.entry(Pointi(0, y)));
+    const auto before = allRetainedTransferInventories();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(7, 33));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(hero.inventory.entry(Pointi(0, 0)));
+    EXPECT_EQ(captureMM8WorldItem(*hero.inventory.entry(Pointi(0, 0)), context), raw);
+    EXPECT_EQ(hero.inventory.entry(Pointi(0, 0)).geometry().size(), size);
+    const auto after = allRetainedTransferInventories();
+    for (size_t roster = 1; roster < before.size(); ++roster)
+        EXPECT_EQ(after[roster], before[roster]);
+    EXPECT_EQ(refusals, 3);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("whole_record_grid_refusals", refusals);
+    testing::Test::RecordProperty("actual_freed_space_placement", 1);
 }

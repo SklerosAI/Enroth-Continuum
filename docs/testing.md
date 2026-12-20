@@ -129,6 +129,12 @@ unavailable Unconscious/Eradication specials from their separate public onset an
 Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
 Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
 
+`MM8ItemTransfers` batches actual whole-record portrait transfers and full-pack refusals across occupied sizes and
+positions. It checks read-only inactive inspection, failed grid swap/boundary/overlap placement and recovery after
+space is freed. Each matrix initializes once. The additional artifact acquisition case checks held-cursor ground
+refusal, actual portrait transfer, later pickup and source exhaustion. Existing actual chest, paperdoll, retained
+hire/dismiss/rehire and parked-map witnesses retain their separate input/file boundaries.
+
 `MM8ItemRoles` exhausts positive/opaque entity and chest leaves, direct removed-carrier cleanup and positive-only
 refusals. `MM8ItemMutations` checks complete record conservation across copy/move, native Reset, flag edits and
 native weapon expiry endpoints. Each matrix initializes once. Wire fixtures and direct APIs remain distinct from

@@ -1585,7 +1585,7 @@ void CastSpellInfoHelpers::castSpell() {
                     while (spell_spray_angle_start <= spell_spray_angle_end) {
                         // vPosition is modified by Create so reset for each loop
                         pSpellSprite.vPosition = pos;
-                        pSpellSprite.timeSinceCreated = Duration::randomRealtimeMilliseconds(grng, 500);
+                        pSpellSprite.timeSinceCreated = engine->gameTitle() == GameTitle::MM8 ? 0_ticks : Duration::randomRealtimeMilliseconds(grng, 500);
                         if (engine->gameTitle() == GameTitle::MM8)
                             pSpellSprite.uFacing = static_cast<short>(spell_spray_angle_start + target_direction.uYawAngle); // Native428BEB uses each ray for its muzzle too.
                         if (pSpellSprite.Create(spell_spray_angle_start + target_direction.uYawAngle, target_direction.uPitchAngle, spell_speed, pCastSpell->casterCharacterIndex + 1) != -1 &&

@@ -380,6 +380,12 @@ by Shrink again after that calculator. Projectile receiving does not have this s
 (`0x438AAE..0x438C45`). The different complete paths retain the original double application where present.
 See [paid receiver controls](../test/Bin/GameTest/GameTests_MM8Overlays.cpp).
 
+Native party Sparks starts every ray at age zero (`0x428B81`) before the mastery fan loop
+(`0x428BDD..0x428C3C`). The creation routine copies that source age before computing muzzle position and velocity.
+There is no per-ray random age draw. MM8 preserves this full default lifetime and the resulting gameplay RNG
+trajectory. MM7 keeps its existing randomized birth age. See
+[paid lifetime and travel consumers](../test/Bin/GameTest/GameTests_MM8ProjectileJourney.cpp).
+
 Wing Buffet uses the original integer-root remainder adjustment (`0x4516C1`) before making its normalization
 divisor odd and taking the fixed-point inverse. Some vectors mask that adjustment while others change the actual
 push. Actor and world-sprite receivers share it. Existing source, local collector bounds, line of sight and the

@@ -10,6 +10,8 @@
 #include "Engine/AttackList.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -974,4 +976,280 @@ GAME_TEST(MM8PeriodicEquipmentConsumers, AllEightOrdinarySourcesReachRealWaitTic
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("ordinary_periodic_enchantment_definitions", rows.size());
     testing::Test::RecordProperty("actual_five_minute_waits", waits);
+}
+
+namespace {
+void legalArtifactCombatFixture(EngineController &game, ItemId id, int might = 13) {
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    game.goToInventory(0);
+    pParty->takeHoldingItem();
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    const auto &definition = pItemTable->items[id];
+    ASSERT_TRUE(isWeapon(definition.type));
+    bool legal = false;
+    // Checked native class/body prerequisites, not earned class changes, promotions or artifact acquisition.
+    for (int cls = 0; cls < 16 && !legal; ++cls) {
+        hero.classType = *mm8::engineClass(cls);
+        for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+            const int body = mm8::portraitRules().nativeClasses[face];
+            if (body != cls && body != (cls & ~1))
+                continue;
+            hero.uCurrentFace = face;
+            if (hero.maxSkillMastery(definition.skill) != MASTERY_NONE && hero.CanEquip_RaceAndAlignmentCheck(id)) {
+                legal = true;
+                break;
+            }
+        }
+    }
+    ASSERT_TRUE(legal) << std::to_underlying(id);
+    for (int native = 0; native < 39; ++native)
+        hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::none());
+    hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+    hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+    hero.setSkillValue(definition.skill, CombinedSkillValue::novice());
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero._stats.fill(13);
+    hero._statBonuses.fill(0);
+    hero._stats[ATTRIBUTE_MIGHT] = might;
+    hero._stats[ATTRIBUTE_ACCURACY] = 200;
+    hero.uLevel = 40; // Declared survivable resource reserve.
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    hero.sAgeModifier = 0;
+    hero.health = hero.GetMaxHealth();
+    hero.mana = hero.GetMaxMana();
+    GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace);
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    pSpriteObjects.clear();
+    attackList.clear();
+}
+
+int artifactContactTarget(EngineController &game, bool ranged, int health, bool physicalImmune) {
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *actor = game.spawnMonster(pParty->pos + forward * (ranged ? 1200 : 250),
+        static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+    ASSERT_NE(actor, nullptr);
+    actor->hp = actor->monsterInfo.hp = health;
+    actor->monsterInfo.ac = 0;
+    actor->monsterInfo.resPhysical = physicalImmune ? 200 : 0;
+    ASSERT_TRUE(actor->buffs[ACTOR_BUFF_PARALYZED].Apply(
+        pParty->playing_time + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+    return actor->id;
+}
+} // namespace
+
+GAME_TEST(MM8NativeArtifactContacts, EveryNativeDamageIdentityUsesActualLegalContactsAndPreHitLeechCapsFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    const bool oldRanges = engine->config->gameplay.FixMM8ArtifactDamageRanges.value();
+    const bool oldElderaxe = engine->config->gameplay.FixMM8ElderaxeDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8ArtifactDamageRanges.setValue(oldRanges);
+        engine->config->gameplay.FixMM8ElderaxeDamage.setValue(oldElderaxe));
+    auto &hero = pParty->pCharacters[0];
+    struct Row { int item; DamageType type; int minimum; int bound; };
+    // Native500-based dispatch438403..43849B, separately decoded before this actual contact cohort.
+    constexpr std::array rows = {
+        Row{500, DAMAGE_LIGHT, 10, 10}, Row{501, DAMAGE_DARK, 10, 10}, Row{504, DAMAGE_FIRE, 6, 6},
+        Row{505, DAMAGE_FIRE, 10, 10}, Row{507, DAMAGE_BODY, 10, 10}, Row{508, DAMAGE_BODY, 10, 0},
+        Row{510, DAMAGE_BODY, 10, 10}, Row{525, DAMAGE_FIRE, 10, 10}, Row{527, DAMAGE_FIRE, 0, 0},
+        Row{529, DAMAGE_AIR, 4, 6}
+    };
+    int states = 0;
+    int missileRows = 0;
+    for (const auto &row : rows) {
+        const auto id = static_cast<ItemId>(row.item);
+        ASSERT_NO_FATAL_FAILURE(legalArtifactCombatFixture(game, id));
+        const auto &definition = pItemTable->items[id];
+        ASSERT_TRUE(definition.rarity == RARITY_ARTIFACT || definition.rarity == RARITY_RELIC);
+        const bool ranged = definition.type == ITEM_TYPE_BOW;
+        ItemId plain = ITEM_NULL;
+        for (ItemId candidate : pItemTable->items.indices()) {
+            const auto &carrier = pItemTable->items[candidate];
+            if (carrier.rarity == RARITY_COMMON && carrier.type == definition.type && carrier.skill == definition.skill &&
+                hero.CanEquip_RaceAndAlignmentCheck(candidate)) {
+                plain = candidate;
+                break;
+            }
+        }
+        ASSERT_NE(plain, ITEM_NULL);
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixMM8ArtifactDamageRanges.setValue(fixed);
+            engine->config->gameplay.FixMM8ElderaxeDamage.setValue(fixed);
+            const DamageType element = row.item == 504 && fixed ? DAMAGE_WATER : row.type;
+            const int maximum = row.minimum + (row.bound ? row.bound - 1 + static_cast<int>(fixed) : 0);
+            for (int state : {0, 1, 2, 3}) { // Functional, matching elemental immunity, broken, backpack with plain weapon.
+                SCOPED_TRACE(fmt::format("native{} fixed{} state{}", row.item, fixed, state));
+                ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+                game.goToInventory(0);
+                pParty->takeHoldingItem();
+                hero.inventory.clear();
+                if (state == 3) {
+                    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(plain)));
+                    ASSERT_TRUE(hero.inventory.tryAdd(effect_test::nativeItem(id)));
+                } else {
+                    ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(id)));
+                    if (state == 2)
+                        hero.inventory.find(id)->SetBroken();
+                }
+                const auto owned = ore_test::ownedItems(*pParty);
+                const auto skill = hero.getSkillValue(definition.skill);
+                hero.health = hero.GetMaxHealth() - 20; // Observe that zero physical damage cannot fund leech.
+                const int health = hero.health;
+                const int mana = hero.mana;
+                const int targetId = artifactContactTarget(game, ranged, 10000, true);
+                if (state == 1) {
+                    switch (element) {
+                    case DAMAGE_FIRE: pActors[targetId].monsterInfo.resFire = 200; break;
+                    case DAMAGE_AIR: pActors[targetId].monsterInfo.resAir = 200; break;
+                    case DAMAGE_WATER: pActors[targetId].monsterInfo.resWater = 200; break;
+                    case DAMAGE_BODY: pActors[targetId].monsterInfo.resBody = 200; break;
+                    case DAMAGE_LIGHT: pActors[targetId].monsterInfo.resLight = 200; break;
+                    case DAMAGE_DARK: pActors[targetId].monsterInfo.resDark = 200; break;
+                    default: FAIL() << "unmapped independent native artifact element";
+                    }
+                }
+                std::vector<MM8ItemRecord> expectedCopies;
+                if (ranged && state != 2)
+                    expectedCopies.push_back(ore_test::nativeItem(*hero.inventory.functionalEntry(ITEM_SLOT_BOW)));
+                auto copies = tapes.custom([] {
+                    std::vector<MM8ItemRecord> result;
+                    for (const auto &sprite : pSpriteObjects)
+                        if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid == Pid::character(0))
+                            result.push_back(ore_test::nativeItem(sprite.containing_item));
+                    return result;
+                });
+                auto hp = actorTapes.hp(targetId);
+                int hits = 0;
+                int largest = 0;
+                test.startTaping();
+                for (int attempt = 0; attempt < 12; ++attempt) {
+                    const int before = pActors[targetId].hp;
+                    ASSERT_NO_FATAL_FAILURE(attack(game, targetId));
+                    if (ranged)
+                        game.tick(150); // Complete the actual projectile, including immunity and miss rows.
+                    const int damage = before - pActors[targetId].hp;
+                    largest = std::max(largest, damage);
+                    if (damage) {
+                        ++hits;
+                        EXPECT_EQ(state, 0);
+                        EXPECT_GE(damage, row.minimum);
+                        EXPECT_LE(damage, maximum);
+                    }
+                }
+                test.stopTaping();
+                if (state == 0 && maximum) {
+                    EXPECT_GT(hits, 0);
+                    EXPECT_LT(hp.delta(), 0);
+                } else {
+                    EXPECT_EQ(largest, 0);
+                    EXPECT_EQ(hp.delta(), 0);
+                }
+                if (ranged) {
+                    if (state == 2)
+                        EXPECT_EQ(copies.flatten().size(), 0);
+                    else
+                        EXPECT_CONTAINS(copies, expectedCopies);
+                    ++missileRows;
+                }
+                EXPECT_EQ(hero.health, health);
+                EXPECT_EQ(hero.mana, mana);
+                EXPECT_EQ(hero.getSkillValue(definition.skill), skill);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                pActors[targetId].aiState = Removed;
+                ++states;
+            }
+        }
+    }
+    ItemId strongBow = ITEM_NULL;
+    int bowMinimum = 0;
+    for (ItemId id : pItemTable->items.indices()) {
+        const auto &definition = pItemTable->items[id];
+        const int minimum = definition.damageDice + definition.damageMod;
+        if (definition.type == ITEM_TYPE_BOW && definition.rarity == RARITY_COMMON && minimum > bowMinimum) {
+            strongBow = id;
+            bowMinimum = minimum;
+        }
+    }
+    ASSERT_NE(strongBow, ITEM_NULL);
+    ASSERT_GT(bowMinimum, 10); // A legal novice arrow overkills pre-hit HP10 without a synthetic damage bonus.
+    struct Source { ItemId item; int enchantment; };
+    const std::array sources = {
+        Source{static_cast<ItemId>(1), 16}, Source{static_cast<ItemId>(1), 41},
+        Source{strongBow, 16}, Source{strongBow, 41},
+        Source{static_cast<ItemId>(508), 0}, Source{static_cast<ItemId>(527), 0}
+    };
+    int boundaries = 0;
+    for (const auto &source : sources) {
+        for (int mode : {0, 1, 2, 3}) { // Durable, pre-hit4, pre-hit14/melee or10/bow, owner missing one HP.
+            SCOPED_TRACE(fmt::format("leech native{} special{} mode{}", std::to_underlying(source.item), source.enchantment, mode));
+            ASSERT_NO_FATAL_FAILURE(legalArtifactCombatFixture(game, source.item, 200));
+            Item item = effect_test::nativeItem(source.item);
+            item.specialEnchantment = static_cast<ItemEnchantment>(source.enchantment);
+            ASSERT_NO_FATAL_FAILURE(equip(game, item));
+            const bool ranged = pItemTable->items[source.item].type == ITEM_TYPE_BOW;
+            const int minimum = ranged ? hero.GetRangedDamageMin() : hero.GetMeleeDamageMinimal();
+            ASSERT_GE(minimum, ranged ? 11 : 15);
+            ASSERT_GT(hero.GetMaxHealth(), 60);
+            hero.health = hero.GetMaxHealth() - (mode == 3 ? 1 : 50);
+            const int health = hero.health;
+            const int mana = hero.mana;
+            const auto owned = ore_test::ownedItems(*pParty);
+            const auto skill = hero.getSkillValue(item.skill());
+            const int lowHp = ranged ? 10 : 14;
+            const int preHitHp = mode == 1 ? 4 : mode == 2 ? lowHp : 10000;
+            const int targetId = artifactContactTarget(game, ranged, preHitHp, false);
+            // Isolate physical leech funding. Native508's Body10 is separately witnessed above, not counted twice here.
+            auto &monster = pActors[targetId].monsterInfo;
+            monster.resFire = monster.resAir = monster.resWater = monster.resEarth = 200;
+            monster.resMind = monster.resSpirit = monster.resBody = monster.resLight = monster.resDark = 200;
+            auto ownerHp = charTapes.custom(0, [](const Character &character) { return character.health; });
+            auto targetHp = actorTapes.hp(targetId);
+            test.startTaping();
+            for (int attempt = 0; attempt < 12 && pActors[targetId].hp == preHitHp; ++attempt) {
+                ASSERT_NO_FATAL_FAILURE(attack(game, targetId));
+                if (ranged) {
+                    for (int frame = 0; frame < 150 && pActors[targetId].hp == preHitHp; ++frame)
+                        game.tick();
+                }
+            }
+            test.stopTaping();
+            ASSERT_LT(pActors[targetId].hp, preHitHp);
+            int expected = 0;
+            if (mode == 0) {
+                ASSERT_GT(pActors[targetId].hp, 0); // Durable control, so the observed HP delta is physical hit damage.
+                expected = (preHitHp - pActors[targetId].hp) / 5;
+                EXPECT_GE(expected, ranged ? 2 : 3);
+            } else if (mode == 1) {
+                expected = 1; // Original min1 after floor(pre-hit4/5), not inferred from post-kill HP0.
+            } else if (mode == 2) {
+                expected = 2; // Original floor(pre-hit14 or10/5), before target HP publication.
+            } else {
+                expected = 1; // Unclipped physical fifth is at least2, so this observes owner maximum-HP clipping.
+                ASSERT_GT(pActors[targetId].hp, 0);
+            }
+            if (mode == 1 || mode == 2)
+                EXPECT_LE(pActors[targetId].hp, 0);
+            EXPECT_EQ(hero.health, health + expected);
+            EXPECT_EQ(ownerHp.delta(), expected);
+            EXPECT_LT(targetHp.delta(), 0);
+            EXPECT_EQ(hero.mana, mana);
+            EXPECT_EQ(hero.getSkillValue(item.skill()), skill);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            pActors[targetId].aiState = Removed;
+            ++boundaries;
+        }
+    }
+    EXPECT_EQ(states, 80);
+    EXPECT_EQ(boundaries, 24);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_damage_definition_rows", rows.size());
+    testing::Test::RecordProperty("actual_artifact_source_state_policy_rows", states);
+    testing::Test::RecordProperty("artifact_missile_source_state_policy_rows", missileRows);
+    testing::Test::RecordProperty("actual_pre_hit_leech_boundary_rows", boundaries);
 }

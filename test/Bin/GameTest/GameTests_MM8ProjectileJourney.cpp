@@ -340,6 +340,33 @@ static void expectPhaseOwners(const TestTape<Frame> &timeline, const Emission &e
     }
 }
 
+static bool casterTurnReady(const Frame &frame) {
+    return frame.queues.turnBased && frame.queues.stage == TE_ATTACK && (frame.queues.flags & TE_PLAYER_TURN) &&
+        frame.queues.pending == 0 && frame.owners.active == 0 && frame.owners.recovery[0] == 0_ticks &&
+        !frame.queues.turnEntries.empty() && std::get<0>(frame.queues.turnEntries.front()) == Pid::character(0);
+}
+
+static void awaitCasterTurn(EngineController &game, const TestTape<Frame> &timeline) {
+    for (int step = 0; step < 1000 && !casterTurnReady(timeline.back()); ++step) {
+        const Frame &frame = timeline.back();
+        ASSERT_TRUE(frame.queues.turnBased);
+        const bool anotherReadyBody = frame.queues.stage == TE_ATTACK && frame.owners.active > 0 &&
+            frame.owners.recovery[frame.owners.occupied[frame.owners.active]] == 0_ticks && frame.queues.pending == 0;
+        if (frame.queues.stage == TE_MOVEMENT || anotherReadyBody)
+            game.pressAndReleaseKey(PlatformKey::KEY_B); // Ordinary pass advances movement or the other body's action.
+        game.tick();
+    }
+    const Frame &ready = timeline.back();
+    ASSERT_TRUE(ready.queues.turnBased);
+    ASSERT_EQ(ready.queues.stage, TE_ATTACK);
+    ASSERT_TRUE(ready.queues.flags & TE_PLAYER_TURN);
+    ASSERT_EQ(ready.queues.pending, 0);
+    ASSERT_EQ(ready.owners.active, 0);
+    ASSERT_EQ(ready.owners.recovery[0], 0_ticks);
+    ASSERT_FALSE(ready.queues.turnEntries.empty());
+    ASSERT_EQ(std::get<0>(ready.queues.turnEntries.front()), Pid::character(0));
+}
+
 static int nativeDistance(Vec3f delta) {
     std::array<int, 3> axis = {std::abs(static_cast<int>(delta.x)), std::abs(static_cast<int>(delta.y)), std::abs(static_cast<int>(delta.z))};
     std::ranges::sort(axis, std::greater());
@@ -526,6 +553,8 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     game.tick();
     ASSERT_FALSE(timeline[beforeTurn].queues.turnBased);
     ASSERT_TRUE(timeline.back().queues.turnBased);
+    // Start enters the AI wait stage. Preserve that actual queue and wait/pass until the caster owns a ready action.
+    ASSERT_NO_FATAL_FAILURE(projectile_journey_test::awaitCasterTurn(game, timeline));
     Emission turnBolt;
     ASSERT_NO_FATAL_FAILURE(emit(game, timeline, 2, MASTERY_NOVICE, 10, -1, true, &turnBolt));
     ++paidSources;

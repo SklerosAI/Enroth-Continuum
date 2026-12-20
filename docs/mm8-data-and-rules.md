@@ -1135,6 +1135,12 @@ base damage plus the map's D20 dice and the strict Perception roll boundary. Its
 `0x43730F` uses the original integer octagonal approximation. The MM8 consumer retains this approximation rather
 than substituting Euclidean distance. MM6/MM7 retain their prior range branch.
 
+Native target confirmation sets 300 ticks of recovery at `0x4314FC..0x431503`. The setter at `0x48FBFD` clamps
+negative input and only increases current recovery. Final spell recovery at `0x42DE28..0x42DE88` uses that same
+setter after its own nonnegative clamp and mode scaling. A confirmed target can therefore retain the staged
+recovery even when a later ordinary spell-point check refuses the effect. Target cancellation before confirmation
+is a separate boundary.
+
 Native MM8 Telekinesis target confirmation starts caster recovery and selects the next ready member before its
 chest event. The selected member supplies the Disarm score. With no ready member, the native chest handler refuses
 before trap handling. Original target confirmation at `0x4314FC..0x431503`, recovery selection at

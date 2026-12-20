@@ -8,7 +8,10 @@
 #include <vector>
 #include <utility>
 
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -33,6 +36,7 @@
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UISpell.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "Testing/Game/GameTest.h"
@@ -521,7 +525,7 @@ bool effect(const Context &c) {
     return false;
 }
 
-void commit(EngineController &game, const Context &c) {
+void commit(EngineController &game, const Context &c, bool *confirmationRecovery = nullptr) {
     const auto slot = pParty->pCharacters.activeIndexForRoster(c.caster);
     ASSERT_TRUE(slot);
     if (c.viaScroll) {
@@ -554,6 +558,9 @@ void commit(EngineController &game, const Context &c) {
         game.castSpell(*slot, c.spell);
         game.tick();
     }
+    if (confirmationRecovery)
+        *confirmationRecovery = pGUIWindow_CastTargetedSpell &&
+            !dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get());
     if (c.row.effect == Effect::Portal) {
         game.tick();
         if (c.viaScroll && !pGUIWindow_CurrentMenu)
@@ -780,4 +787,151 @@ GAME_TEST(MM8CampaignScrollCatalogue, EveryNativeScrollCommitsItsOwnSpellWithout
     EXPECT_EQ(committed.size(), 99u);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("committed_native_scroll_sources", committed.size());
+}
+
+
+GAME_TEST(MM8SpellMasteryConsumers, OriginalCostsRecoveryAndInsufficientManaUseEverySupportedNativeMasteryFromOneGame) {
+    namespace sc = spell_catalogue_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true); // Encounter survival only, outgoing effects and resource consumers stay real.
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    const std::array<size_t, 5> order = {0, 7, 11, 28, 49};
+    pParty->pCharacters.setActiveRosterIds(order); // Declared occupied sources, not a recruitment or promotion journey.
+    GameUI_LoadPlayerPortraitsAndVoices();
+    for (auto &member : pParty->pCharacters) {
+        member.classType = CLASS_MM8_PRIEST_OF_LIGHT;
+        member.mm8ClassForm.reset();
+        member.uLevel = 50;
+        member._stats[ATTRIBUTE_INTELLIGENCE] = member._stats[ATTRIBUTE_PERSONALITY] = 200;
+        member._stats[ATTRIBUTE_ENDURANCE] = 200;
+        member.inventory.clear();
+    }
+    for (const auto &town : mm8::travelRules().townPortal)
+        pParty->_questBits.set(static_cast<QuestBit>(town.questBit));
+    const auto &exe = mm8::executable();
+    int metadata = 0, contexts = 0, insufficient = 0, free = 0, divine = 0;
+    for (const auto row : sc::rows) {
+        const SpellId spell = *mm8::engineSpell(row.native);
+        const int place = row.native <= 99 ? (row.native - 1) % 11 + 1 : (row.native - 100) % 11 + 1;
+        const int minimum = row.native <= 99 ? (place <= 4 ? 1 : place <= 7 ? 2 : place <= 10 ? 3 : 4) : place;
+        const uint32_t address = 0x4F6860 + 20 * row.native; // Independent original row/field addresses, not decodeSpellRules.
+        for (int rank = 1; rank <= 4; ++rank) {
+            const auto mastery = static_cast<Mastery>(rank);
+            EXPECT_EQ(pSpellDatas[spell].mana_per_skill[mastery], exe.i16(address + 2 * (rank - 1)));
+            EXPECT_EQ(pSpellDatas[spell].recovery_per_skill[mastery], Duration::fromTicks(exe.i16(address + 8 + 2 * (rank - 1))));
+            ++metadata;
+        }
+        for (int rank = minimum; rank <= 4; ++rank) {
+            SCOPED_TRACE(fmt::format("native{} mastery{}", row.native, rank));
+            const auto mastery = static_cast<Mastery>(rank);
+            auto &beforePrepare = pParty->pCharacters.rosterAt(0);
+            if (row.native <= 99) {
+                const int school = (row.native - 1) / 11;
+                beforePrepare.classType = school <= 3 || school == 8 ? CLASS_MM8_LICH : CLASS_MM8_PRIEST_OF_LIGHT;
+            } else {
+                beforePrepare.classType = static_cast<Class>(std::to_underlying(CLASS_MM8_PATRIARCH) + 2 * ((row.native - 100) / 11));
+            }
+            beforePrepare.mm8ClassForm.reset();
+            beforePrepare.inventory.clear();
+            beforePrepare.setSkillValue(skillForSpell(spell), CombinedSkillValue(10, mastery));
+            beforePrepare.setSpellKnown(spell); // Declared known-source prerequisite. The existing111 catalogue owns real learning.
+            ASSERT_GE(beforePrepare.maxSkillMastery(skillForSpell(spell)), mastery);
+            const sc::Context c = sc::prepare(game, row, 0);
+            ASSERT_FALSE(::testing::Test::HasFatalFailure());
+            auto &body = pParty->pCharacters.rosterAt(0);
+            // Fixed nonfree-hour resource fixture. No natural elapsed-time or daily-reset credit is taken.
+            pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) +
+                Duration::fromHours(9) + Duration::fromMinutes(1);
+            _494035_timed_effects__water_walking_damage__etc(0_ticks);
+            ASSERT_EQ(pParty->uCurrentHour, 9);
+            ASSERT_EQ(body.getActualSkillValue(skillForSpell(spell)), CombinedSkillValue(10, mastery));
+            const int fee = exe.i16(address + 2 * (rank - 1));
+            int recoveryTicks = exe.i16(address + 8 + 2 * (rank - 1));
+            // Native spell80 subtracts skill once. Native88 subtracts five times skill after its complete restoration.
+            if (row.native == 80)
+                recoveryTicks -= 10;
+            if (row.native == 88)
+                recoveryTicks -= 50;
+            const Duration charged = Duration::fromTicks(std::max(0, recoveryTicks)) *
+                debug_combat_recovery_mul * flt_debugrecmod3;
+            if (fee > 0) {
+                body.mana = fee - 1;
+                body.timeToRecovery = 0_ticks;
+                pParty->setActiveCharacterIndex(0);
+                const auto owned = ore_test::ownedItems(*pParty);
+                const auto held = captureMM8WorldItem(pParty->pPickedItem, mm8::liveInventoryContext());
+                const auto gold = pParty->GetGold();
+                auto mana = charTapes.mp(0);
+                auto recovery = charTapes.custom(0, [](const Character &member) { return member.timeToRecovery; });
+                bool staged = false;
+                test.startTaping();
+                game.tick();
+                if (row.effect == sc::Effect::Portal || row.effect == sc::Effect::Beacon) {
+                    game.castSpell(0, spell);
+                    game.tick(2); // Insufficient SP prevents these books from opening, so no marker input is fabricated.
+                } else {
+                    ASSERT_NO_FATAL_FAILURE(sc::commit(game, c, &staged));
+                }
+                // Native item targeting keeps its normal two-second UI close timer even when SP is insufficient.
+                for (int frame = 0; frame < 300 && pGUIWindow_CastTargetedSpell; ++frame)
+                    game.tick();
+                test.stopTaping();
+                EXPECT_EQ(mana, tape(fee - 1));
+                const Duration refusedRecovery = std::max(staged ? 300_ticks : 0_ticks, row.native < 100 ? 0_ticks : charged);
+                // Original confirmation sets300 before the later SP check. Refusal adds no ordinary recovery.
+                EXPECT_LE(recovery.max(), refusedRecovery);
+                EXPECT_GE(recovery.max(), refusedRecovery - gameTimer->dt() * 3);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, mm8::liveInventoryContext()), held);
+                EXPECT_EQ(pParty->GetGold(), gold);
+                ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                ++insufficient;
+            } else {
+                ++free;
+            }
+            game.goToGame();
+            body.timeToRecovery = 0_ticks; // Explicit independent funded-row readiness after native racial refusal recovery.
+            pParty->setActiveCharacterIndex(0);
+            const int funded = row.effect == sc::Effect::Divine ? body.GetMaxMana() - 1 : fee + 500;
+            ASSERT_GE(funded, fee);
+            body.mana = funded;
+            const int divineCount = body.uNumDivineInterventionCastsThisDay;
+            auto mana = charTapes.mp(0);
+            auto recovery = charTapes.custom(0, [](const Character &member) { return member.timeToRecovery; });
+            bool staged = false;
+            test.startTaping();
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(sc::commit(game, c, &staged));
+            for (int frame = 0; frame < 300 && pGUIWindow_CastTargetedSpell; ++frame)
+                game.tick();
+            test.stopTaping();
+            if (row.effect == sc::Effect::Divine) {
+                // Debit and restoration share one update. Do not claim a frame-isolated debit from the final SP value.
+                EXPECT_EQ(body.mana, body.GetMaxMana());
+                EXPECT_EQ(body.uNumDivineInterventionCastsThisDay, divineCount + 1);
+                ++divine;
+            } else {
+                EXPECT_EQ(mana.min(), funded - fee);
+            }
+            const Duration effectiveRecovery = std::max(staged ? 300_ticks : 0_ticks, charged);
+            EXPECT_LE(recovery.max(), effectiveRecovery);
+            EXPECT_GE(recovery.max(), effectiveRecovery - gameTimer->dt() * 3);
+            ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_TRUE(body.knowsSpell(spell));
+            ++contexts;
+        }
+    }
+    EXPECT_EQ(metadata, 444);
+    EXPECT_EQ(contexts, 318);
+    EXPECT_EQ(insufficient + free, contexts);
+    EXPECT_EQ(divine, 1);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_spell_mastery_metadata_rows", metadata);
+    testing::Test::RecordProperty("actual_supported_spell_mastery_contexts", contexts);
+    testing::Test::RecordProperty("actual_insufficient_mana_inputs", insufficient);
+    testing::Test::RecordProperty("actual_zero_cost_mastery_inputs", free);
+    testing::Test::RecordProperty("composite_divine_debit_restoration_contexts", divine);
 }

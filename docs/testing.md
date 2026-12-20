@@ -64,6 +64,13 @@ classes, ranks, available books, targets, funds and scene placement are declared
 unused cells are reported separately from learned spells. Actor observations are bounded across scene replacement.
 
 
+`MM8SpellMasteryConsumers` compares every usable native spell's four cost/recovery fields with independent
+original executable addresses, then exercises each supported learned mastery through spellbook and target input.
+Positive-cost rows include an insufficient-SP attempt before an independent funded attempt. The matrix initializes
+once and declares class, known-spell, rank, scene and nonfree-hour fixtures. It distinguishes native target
+confirmation recovery from final recovery and does not infer a frame-isolated Divine Intervention debit from
+its composite full restoration. The ordinary learning catalogue remains the acquisition witness.
+
 `MM8NativeClassDomains` reconciles all native class/form creation fields against the selected original executable,
 checks actual vital getters at three level endpoints, enumerates class/topic eligibility and exercises paid repeated
 training through ordinary house input. Each matrix initializes once. Supplied class, ranks, resources and placement

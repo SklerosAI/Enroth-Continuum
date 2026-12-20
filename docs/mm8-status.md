@@ -142,6 +142,11 @@ native bookshelf source census and actual delivery matrix without Fortune. The g
 200 requirements, leaving 367 formal items open. ITEM-12 water equipment and remaining spell-system contracts
 continue in parallel. The prior shared full checkpoint retains its exact source identity, without a duplicate
 full run for these test-only additions. Installed apps and owner profiles remain unchanged by this source milestone.
+The next native mastery resource matrix passes all 318 supported contexts, 444 original cost/recovery field
+comparisons, 317 insufficient-SP inputs and one zero-cost context after one initialization. Its exact recovery
+oracle includes native staged target confirmation. The scoped source check and headless spellbook capture pass.
+Whole MAGIC-16 acceptance awaits the combined spell-system integration with the separately verified water,
+queue-refusal and supported monster Dispel repairs. No new requirement is counted at this intermediate point.
 
 
 

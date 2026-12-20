@@ -320,7 +320,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 - [x] **CLASS-14** Verify current and maximum HP/SP, conditions, buffs and derived caches after rest, travel, death
   and load.
 - [ ] **CLASS-15** Exercise creation-to-training-to-promotion-to-fresh-reload for each native family.
-- [ ] **CLASS-16** Keep class metadata, eligibility queries, spellbooks, tooltips, UI and saved progression
+- [x] **CLASS-16** Keep class metadata, eligibility queries, spellbooks, tooltips, UI and saved progression
   consistent.
 - [x] **CLASS-17** Preserve native Set-to-Lich stored resistance, face/voice and appearance history without healing
   or resetting learning. Keep Add and custom promotion semantics separate, stop stale callback tails, and verify

@@ -168,6 +168,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SystemsSkills.cpp
         GameTests_MM8NativeClassDomains.cpp
         GameTests_MM8NativeClassJourneys.cpp
+        GameTests_MM8NativeClassConsistency.cpp
         GameTests_MM8SystemsTraining.cpp
         GameTests_MM8SystemsCombat.cpp
         GameTests_MM8SystemsEquipment.cpp

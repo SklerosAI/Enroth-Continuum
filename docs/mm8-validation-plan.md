@@ -134,8 +134,9 @@ assertions, fixture setup or repeated accepted checks. Preserve every requiremen
 | 9 | Complete class creation, promotion, equipment and retained journeys | 5 |
 | 10 | Native data, startup, events, services, books, saves, UI, media, campaign and custom consumers | 100 |
 
-The initial CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12 and CLASS-14 requirements close. Continue
-CLASS-16 metadata, eligibility, spellbook, tooltip, UI and saved-progression consistency.
+The initial CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14 and CLASS-16 requirements close.
+Continue COMBAT-01 native melee/ranged/unarmed/Dragon attacks and damage-category consumers, then COMBAT-02
+hit, armor, shields, blocking, resistance, Luck, reduction and immunity.
 Reuse accepted native growth, teacher, regeneration and spell witnesses. Add only missing consumers or branches.
 The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and

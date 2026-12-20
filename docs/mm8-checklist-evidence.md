@@ -582,6 +582,49 @@ acquisition, complete creation/promotion journeys, original-game imports and ins
 Focused native/default cases, shared admission controls, scoped static checks, fresh files and the hidden revived
 vitals frame pass. Complete source/binary/data/XML identities and original references remain on the SSD.
 
+### CLASS-16
+
+All native forms keep resolved metadata, acquisition queries, learned spellbook ownership and displayed UI
+consistent. Actual Stats input shows each native class header and class description. Actual skill help shows the
+original current, promotion and unavailable mastery colors. Every form opens its retained learned page and known
+spell, with the correct school help and unchanged quickspell/current resources.
+
+Acquisition ceilings and historical learned state are separate contracts. Knight/Troll Fire is an explicit
+historical stored-state fixture. Its class mastery help remains unavailable for training while its stored school
+and spell remain owned. Existing missing-school, lost-skill, queued-book and registered zero-effective-rank controls
+retain their refusal boundaries. The accepted one-game complete spell catalogue remains the learning/casting proof.
+
+Three fresh-process phases use ordinary Save and Load input for all native forms. Class/name/identity, XP, level,
+points, learned skills, defined known spells, remembered page, quickspell and current resources survive. After load,
+actual skill-row input buys one rank for each retained owner without changing other progression. A final fresh UI
+read shows every paid rank and leaves retained primary/backup files unchanged. One writer initializes the matrix.
+
+Source owners:
+
+- [Resolved display metadata](../src/Engine/Localization.cpp),
+  [class policies and eligibility](../src/Engine/MM8/MM8CharacterClass.cpp)
+- [Mastery help colors](../src/GUI/GUIWindow.cpp), [class UI](../src/GUI/UI/UICharacter.cpp),
+  [tooltips](../src/GUI/UI/UIPopup.cpp), [native spellbook](../src/GUI/UI/MM8Spellbook.cpp)
+- [Native saved progression](../src/Engine/Snapshots/MM8CharacterSnapshot.cpp)
+
+Executed witnesses:
+
+- `MM8NativeClassConsistency.EveryNativeClassKeepsItsHeaderTooltipSkillHelpAndStoredSpellbookOwnership` and
+  the three exact `MM8NativeClassConsistencyProfile` phases
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassConsistency.cpp)).
+- Accepted native catalog/caps and paid teaching in CLASS-01/08. Existing registered getters, effective-rank
+  refusal and class-header bounds retain their counterexamples
+  ([class rules](../test/Bin/GameTest/GameTests_MM8RegisteredClassRules.cpp),
+  [header](../test/Bin/GameTest/GameTests_MM8ClericPromotions.cpp)).
+- Original page/button/help ownership, unavailable-school and stale learned-state refusals
+  ([definition](../test/Bin/GameTest/GameTests_MM8Spellbook.cpp)), plus the accepted one-initialization complete
+  spell catalogue ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+
+Limit: Explicit prerequisites isolate class/UI/persistence consistency. This does not establish natural acquisition,
+complete native creation/promotion journeys, every required-mod combination or installed play. Focused default/native
+and shared controls, scoped static checks, fresh files and the hidden class-help frame pass. Complete private
+source/binary/data/XML identities remain on the SSD.
+
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03

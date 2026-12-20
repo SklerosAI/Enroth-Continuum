@@ -182,6 +182,11 @@ static constexpr std::string_view mm8MissileDataProfileWriteFilter = "MM8Missile
 static constexpr std::array<std::string_view, 3> mm8MissileDataProfileFilters = {
     mm8MissileDataProfileWriteFilter, "MM8MissileDataProfile.DISABLED_ContinueProfile", "MM8MissileDataProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8NativeClassConsistencyWriteFilter = "MM8NativeClassConsistencyProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8NativeClassConsistencyFilters = {
+    mm8NativeClassConsistencyWriteFilter, "MM8NativeClassConsistencyProfile.DISABLED_ContinueProfile",
+    "MM8NativeClassConsistencyProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8NativeClassJourneyWriteFilter = "MM8NativeClassJourneyProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8NativeClassJourneyFilters = {
     mm8NativeClassJourneyWriteFilter, "MM8NativeClassJourneyProfile.DISABLED_TravelAndRestProfile",
@@ -663,6 +668,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8SystemsSkills.DISABLED_CaptureMaxRankPanel" ||
                filter == "MM8NativeClassDomains.DISABLED_CaptureNativeGrowthAfterRest" ||
                filter == "MM8NativeClassJourneys.DISABLED_CaptureNativeVitalsAfterDefeat" ||
+               filter == "MM8NativeClassConsistency.DISABLED_CaptureNativeClassHelp" ||
                filter == "MM8MasteryTeachers.DISABLED_CaptureNativeTeacherOffer" ||
                filter == "MM8FinalQuest.DISABLED_NativeNpcCapture" ||
                filter == "MM8ItemTint.DISABLED_RepairTintCapture" ||
@@ -1059,7 +1065,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8HourOfPowerProfileWriteFilter || filter == mm8PrivateCosmeticsProfileWriteFilter ||
             filter == mm8FinalQuestProfileWriteFilter || filter == mm8StolenRecoveryProfileWriteFilter || filter == mm8NewDayProfileWriteFilter ||
             filter == mm8QuestRepairsProfileWriteFilter || filter == mm8TurnMovementProfileWriteFilter || filter == mm8MissileDataProfileWriteFilter ||
-            filter == mm8RegenerationProfileWriteFilter || filter == mm8NativeClassJourneyWriteFilter ||
+            filter == mm8RegenerationProfileWriteFilter || filter == mm8NativeClassJourneyWriteFilter || filter == mm8NativeClassConsistencyWriteFilter ||
             filter == mm8EventOwnerProfileWriteFilter || filter == mm8DefeatLeaveProfileWriteFilter ||
             filter == mm8PortalSnapshotProfileWriteFilter || filter == mm8LloydDepartureProfileWriteFilter ||
             filter == mm8AgeProfileWriteFilter ||
@@ -1092,6 +1098,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8StolenRecoveryProfileFilters, filter) || std::ranges::contains(mm8NewDayProfileFilters, filter) || std::ranges::contains(mm8QuestRepairsProfileFilters, filter) ||
             std::ranges::contains(mm8TurnMovementProfileFilters, filter) || std::ranges::contains(mm8MissileDataProfileFilters, filter) ||
             std::ranges::contains(mm8RegenerationProfileFilters, filter) || std::ranges::contains(mm8NativeClassJourneyFilters, filter) ||
+            std::ranges::contains(mm8NativeClassConsistencyFilters, filter) ||
             std::ranges::contains(mm8EventOwnerProfileFilters, filter) ||
             std::ranges::contains(mm8DefeatLeaveProfileFilters, filter) || std::ranges::contains(mm8PortalSnapshotProfileFilters, filter) ||
             std::ranges::contains(mm8LloydDepartureProfileFilters, filter) ||

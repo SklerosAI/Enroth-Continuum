@@ -32,8 +32,8 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
 Scoped style, static analysis and hidden skills, combat and training frames pass.
-CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12 and CLASS-14 close,
-completing seven of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
+CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14 and CLASS-16 close,
+completing eight of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
 reset and repairs it against the original native signed64 addition and four-billion cap. The frozen repair at
 `8d2ef3472` passes 2,105 units, 858 MM8, 843 MM7, 674 MM6 and 17 enabled MM8 complements. Three external-reference
 unit skips, 42 optional MM7 skips and eleven optional MM6 skips retain their exact enabling triggers.
@@ -71,7 +71,12 @@ vital tapes distinguish the native rest reset from preserved temporary growth af
 remain unchanged. Four fresh-file processes preserve partial resources, conditions, buffs, exact backups and
 immediate equipment-derived maxima without load healing. Thirteen MM8 focused cases, three shared MM7 controls,
 both scoped static translation units and the hidden revived-vitals frame pass. CLASS-14 closes, reaching seven of
-200. Class metadata, eligibility, spellbooks, tooltips, UI and saved progression are next.
+200. The class-consistency matrix then checks actual headers, class/skill/spell help, original cap colors and
+stored spellbook ownership for all sixteen forms. Three fresh processes retain class, learning and spellbook state,
+then buy one rank through actual input for each selected owner and verify the saved result. Historical learned
+state remains separate from class acquisition ceilings. Four MM8 focused cases, three shared MM7 controls,
+both scoped static translation units and the hidden class-help frame pass. CLASS-16 closes, reaching eight of
+200. Native attack and damage-category consumer reconciliation is next.
 
 The installed app and owner profiles remain unchanged.
 
@@ -406,20 +411,20 @@ state is required. A new crash, lost save, blocked quest or unusable surface tak
 
 The December 17 read-only reconciliation accepts ninety additional narrow contracts from existing evidence.
 The later native-owner and save-boundary checkpoint adds sixteen literal requirements at `1029176dc`.
-The December 20 native catalog and progression checkpoints add CLASS-01, CLASS-06 and CLASS-07 through the growth and high-XP repair checkpoints. These steps preserve fixed requirement wording
-and denominators. The [evidence record](mm8-checklist-evidence.md)
+The December 20 systems checkpoints add native catalog, growth, teaching, racial/family, vital-transition and
+class/UI/saved-progression acceptance. These steps preserve fixed requirement wording and denominators. The [evidence record](mm8-checklist-evidence.md)
 owns accepted scope and modes, and detailed source/receipt identities stay private on the SSD.
 
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 185 | 445 |
+| Main delivery | 78 | 162 | 186 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 267 | 660 |
+| Total | 154 | 244 | 268 | 660 |
 
-The current census is **267 of 660**, or 40.5%, with **393 open**. Excluding foundations and separately deferred
-work gives **252 of 634 active delivery/GrayFace requirements**, or 39.7%. These are fixed requirement counts,
+The current census is **268 of 660**, or 40.6%, with **392 open**. Excluding foundations and separately deferred
+work gives **253 of 634 active delivery/GrayFace requirements**, or 39.9%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

@@ -712,6 +712,13 @@ sixteen-class mastery table grants none of them. Their supplied-grant skill-pane
 compatibility. They do not establish ordinary native learning or class eligibility. See
 [batched skill consumers](../test/Bin/GameTest/GameTests_MM8SystemsSkills.cpp).
 
+Training ceilings, stored learning and runtime spell access remain separate. Class queries and mastery help
+show current and promoted acquisition ceilings. Native spellbook tabs use the stored school skill, while learned
+book/quickspell use has its own known-spell and effective-mastery checks. A class ceiling does not erase historical
+stored learning. Class, learned skills, known flags, remembered page and quickspell have independent native saved
+fields. See [native spellbook](../src/GUI/UI/MM8Spellbook.cpp) and
+[progression projection](../src/Engine/Snapshots/MM8CharacterSnapshot.cpp).
+
 Native starting-skill codes are unavailable, optional and required (`0`, `1`, `2`). Independent owned units bind
 all eight families and 39 skills. The seven ordinary starting families each have two required and nine optional
 choices. Actual creation input selects and removes every optional row, keeps required skills, refuses a third

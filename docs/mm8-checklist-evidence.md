@@ -2931,6 +2931,38 @@ Limit: Historical receipts retain their exact phase and source identities. Later
 and the shared travel-helper replacement are identified separately. No unexecuted whole-helper equivalence or
 new historical execution is claimed.
 
+### ITEM-13
+
+The independent native catalogue and weighted-pool endpoints compose with source-specific exclusions,
+artifact reservation/exhaustion, gold, producer quantities, treasure ranges and conditional draw order. Actual
+world publication and the native level-seven Scroll corpse retain complete owners through fresh ordinary files.
+Real vendor callbacks bind original stock metadata, both banks and whole records. The downstream matrix covers
+equipment category, tier and force mode with standard/special cumulative endpoints and potion/Wand quantities.
+
+Source: [catalogue](../test/Bin/GameTest/GameTests_MM8ItemCatalog.cpp),
+[producer and downstream contracts](../test/Bin/GameTest/GameTests_MM8ItemLifecycle.cpp),
+[actual stock callbacks](../test/Bin/GameTest/GameTests_MM8Shops.cpp),
+[world/corpse file continuation](../test/Bin/GameTest/GameTests_MM8ItemContinuationProfile.cpp).
+
+Limit: Bounded RNG domains, order, short circuits and serialized port continuation are verified. Exact original
+global CRT-stream identity remains an unproved stronger follow-up. The fixed normative sentence is unchanged.
+Historical following annotations are preserved rather than added as new checkbox conditions. Delegated factory
+outputs in the stock witness compose the independent catalogue proof and do not claim an independent oracle.
+
+### ITEM-23
+
+Every rewarding native bookshelf source uses its original face input without Fortune. Independent original
+script projections bind reward pools, prerequisites, exhaustion, delivery and complete owner conservation.
+The one-game matrix covers original/corrected weighted remainders, empty and occupied cursors, free bags and
+full five-member capacity with a retained world drop. Native exhausted counters keep their original behavior.
+The separate nonreward source census does not receive actual reward execution credit.
+
+Source: [native bookshelf matrix](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp),
+[event reward ownership](../test/Bin/GameTest/GameTests_MM8ItemProducers.cpp).
+
+Limit: Placement, gates, bag capacity and isolated actors are declared fixtures. They do not establish natural
+travel or authored prerequisite acquisition. No generated artwork or optional Fortune behavior changes.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

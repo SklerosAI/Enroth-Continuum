@@ -659,3 +659,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Reconcile MM8 native artifact reservations and mod-collected history against unchanged executed consumers, closing ITEM-15.
 - 2026-12-20: Close MM8 ITEM-17 save/refusal conservation by unchanged evidence composition and ITEM-18 with the original authored no-floor disposition.
 - 2026-12-20: Close MM8 item provenance, repeated loot and chest transaction/refill requirements after native repairs and shared/file checkpoints.
+- 2026-12-20: Close MM8 finite item generation and native bookshelf delivery after integrated endpoint, stock and original-source matrices.

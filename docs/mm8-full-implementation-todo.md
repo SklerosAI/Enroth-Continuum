@@ -380,7 +380,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [x] **ITEM-11** Close potion mixing, hardening, recharging, enchantment and special consumable behavior.
 - [ ] **ITEM-12** Verify every weapon enchantment, artifact/relic bonus and temporary equipment effect at its actual
   consumer.
-- [ ] **ITEM-13** Verify native random pools, exclusions, gold, quantity, treasure level and RNG draw behavior.
+- [x] **ITEM-13** Verify native random pools, exclusions, gold, quantity, treasure level and RNG draw behavior.
   Typed selection has default-on GrayFace and explicit vanilla endpoint controls, including zero/empty pools.
   ANY/standard endpoints, the generated special-enchantment limit and three forced-mode producers have bounded
   factory/caller evidence. A default-on profile retains authored initial owners through an ordinary chest/save
@@ -408,7 +408,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   travel, fresh reload and native refill rules.
   The natural temple-book journey passes consumed-chest retention through exit, fresh outside reload and re-entry.
   Native refill and other chest families remain open.
-- [ ] **ITEM-23** Verify bookshelf-produced books and other items use the correct native item pool, prerequisites,
+- [x] **ITEM-23** Verify bookshelf-produced books and other items use the correct native item pool, prerequisites,
   delivery route and full-inventory behavior independently of Fortune's Turn.
 
 Source and existing controls: [items](../src/Engine/Objects/Item.cpp), [inventory

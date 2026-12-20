@@ -135,8 +135,13 @@ Four relevant MM6 controls passed in the immediately preceding focused round, an
 keeps their full suite deferred. Current three-process item continuation and the headless chest capture pass.
 The final trap source also passes scoped static checks and twelve focused controls after two test-only brace fixes.
 ITEM-14, ITEM-16, ITEM-20, ITEM-21 and ITEM-22 close by source-linked consumer and exact file-phase composition.
-The goal reaches thirty-one of 200 requirements, leaving 369 formal items open. ITEM-12, ITEM-13 and ITEM-23 remain
-active in parallel. Installed apps and owner profiles remain unchanged by this source milestone.
+The item producer, native bookshelf and temporary-expiry test-only integration then passes ten focused cases,
+with no skips, and four scoped translation units. ITEM-13 closes finite native pool, quantity and draw behavior.
+Exact original global CRT-stream identity remains a separate stronger follow-up. ITEM-23 closes the rewarding
+native bookshelf source census and actual delivery matrix without Fortune. The goal reaches thirty-three of
+200 requirements, leaving 367 formal items open. ITEM-12 water equipment and remaining spell-system contracts
+continue in parallel. The prior shared full checkpoint retains its exact source identity, without a duplicate
+full run for these test-only additions. Installed apps and owner profiles remain unchanged by this source milestone.
 
 
 
@@ -545,13 +550,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 209 | 445 |
+| Main delivery | 78 | 162 | 211 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 291 | 660 |
+| Total | 154 | 244 | 293 | 660 |
 
-The current census is **291 of 660**, or 44.1%, with **369 open**. Excluding foundations and separately deferred
-work gives **276 of 634 active delivery/GrayFace requirements**, or 43.5%. These are fixed requirement counts,
+The current census is **293 of 660**, or 44.4%, with **367 open**. Excluding foundations and separately deferred
+work gives **278 of 634 active delivery/GrayFace requirements**, or 43.8%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

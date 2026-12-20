@@ -43,6 +43,9 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ProjectileJourney.cpp
         GameTests_MM8Houses.cpp
         GameTests_MM8OpusDialogue.cpp
+        GameTests_MM8OpusGroupNews.cpp
+        GameTests_MM8OpusServiceIdentity.cpp
+        GameTests_MM8RecruitOfferMatrix.cpp
         GameTests_MM8Shops.cpp
         GameTests_MM8Rest.cpp
     GameTests_MM8NewDay.cpp

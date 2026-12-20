@@ -134,7 +134,7 @@ assertions, fixture setup or repeated accepted checks. Preserve every requiremen
 | 9 | Complete class creation, promotion, equipment and retained journeys | 5 |
 | 10 | Native data, startup, events, services, books, saves, UI, media, campaign and custom consumers | 100 |
 
-The initial slice covers CLASS-01, CLASS-06, CLASS-07 and CLASS-08. CLASS-01 closes. CLASS-07 is reopened for the high-XP mutation boundary.
+The initial slice covers CLASS-01, CLASS-06, CLASS-07 and CLASS-08. CLASS-01 and CLASS-07 close after the native high-XP repair checkpoint.
 Continue the remaining growth and teaching predicates. Reconcile growth and vitals,
 XP/Learning/training, mastery ceilings and teacher prerequisites against existing source and evidence. Add only
 missing native consumers or acceptance branches. The local SSD queue preserves all 200 literal requirements,

@@ -8,6 +8,11 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Tables/IconFrameTable.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/MM8SkillScreen.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
 namespace {
@@ -131,4 +136,123 @@ GAME_TEST(MM8StolenRecovery, EarnedStolenOnlyCorpseReportsFirstSlotAndCursorFall
             EXPECT_EQ(stolen_test::owned(second), 1);
         }
     }
+}
+
+
+GAME_TEST(MM8StolenRecovery, ActualAiCandidateDomainsKeepEquippedCursorAndInactiveOwnersDistinctFromNonregularItems) {
+    const int id = stolen_test::create(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.classType = CLASS_MM8_KNIGHT;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.uCurrentFace = 0;
+    hero.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice());
+    GameUI_ReloadPlayerPortraits(0, 0);
+    engine->config->gameplay.FixMM8StolenItemRecovery.setValue(true);
+    const auto context = mm8::liveInventoryContext();
+    auto specials = tapes.specialAttacks();
+    int rows = 0;
+    for (int role : {0, 1, 2, 3, 4}) { // Ordinary bag, ordinary equipped, empty, Artifact, quest item.
+        SCOPED_TRACE(role);
+        pParty->takeHoldingItem();
+        // Quiesce only the attack source during row setup, then let real recovery expire before opening inventory.
+        pActors[id].aiState = Removed;
+        game.goToGame();
+        for (int frame = 0; frame < 600 && hero.timeToRecovery > 0_ticks; ++frame)
+            game.tick();
+        ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+        game.goToInventory(0);
+        hero.inventory.clear();
+        pActors[id].items[0] = Item();
+        pActors[id].items[1] = Item(); // Declared empty thief capacity for each independent real-hit row.
+        auto &inactive = pParty->pCharacters.rosterAt(7);
+        inactive.inventory.clear();
+        ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(7));
+        ASSERT_TRUE(inactive.inventory.tryAdd(stolen_test::physical(3)));
+        const auto inactiveBefore = ore_test::ownedItems(*pParty)[7];
+        pParty->setHoldingItem(stolen_test::physical(2));
+        const auto held = ore_test::nativeItem(pParty->pPickedItem);
+        const auto number = role < 2 ? 1 : role == 3 ? 500 : 617;
+        if (role != 2) {
+            Item item;
+            mm8::setItemIdIntoNull(&item, static_cast<ItemId>(number), std::to_underlying(ITEM_IDENTIFIED));
+            item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xA3);
+            item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+            ASSERT_TRUE(hero.inventory.tryAdd(item));
+        }
+        if (role == 1) {
+            // Temporarily park the independent cursor witness through normal portrait transfer, then equip.
+            game.pressGuiButton("Game_Character1");
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            const auto bag = hero.inventory.find(static_cast<ItemId>(1));
+            game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) +
+                bag.geometry().topLeft() * 32 + Pointi(16, 16));
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(1));
+            game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_TRUE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+            const auto parked = hero.inventory.find(static_cast<ItemId>(2));
+            ASSERT_TRUE(parked);
+            game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) +
+                parked.geometry().topLeft() * 32 + Pointi(16, 16));
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(2));
+        }
+        const auto before = ore_test::ownedItems(*pParty);
+        const auto source = role != 2 ? std::optional(ore_test::nativeItem(*hero.inventory.find(static_cast<ItemId>(number)))) : std::nullopt;
+        const int health = hero.health;
+        const size_t attempts = specials.flatten().size();
+        pActors[id].aiState = Standing;
+        pActors[id].currentActionTime = 0_ticks;
+        pActors[id].currentActionLength = 0_ticks;
+        pActors[id].UpdateAnimation(); // Declared active source restored before every observed real AI attempt.
+        test.startTaping();
+        game.goToGame();
+        for (int frame = 0; frame < 1800 && specials.flatten().size() == attempts; ++frame)
+            game.tick();
+        ASSERT_GT(specials.flatten().size(), attempts);
+        EXPECT_EQ(specials.flatten().back(), SPECIAL_ATTACK_STEAL);
+        ASSERT_LT(hero.health, health);
+        test.stopTaping();
+        EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), held);
+        EXPECT_EQ(ore_test::ownedItems(*pParty)[7], inactiveBefore);
+        if (role < 2) {
+            ASSERT_TRUE(source);
+            EXPECT_EQ(ore_test::nativeItem(pActors[id].items[0]), *source);
+            EXPECT_EQ(pActors[id].items[1].itemId, ITEM_NULL);
+            EXPECT_FALSE(hero.inventory.find(static_cast<ItemId>(1)));
+            auto after = ore_test::ownedItems(*pParty);
+            auto expected = before;
+            const auto position = std::ranges::find(expected[0], *source);
+            ASSERT_NE(position, expected[0].end());
+            expected[0].erase(position);
+            EXPECT_EQ(after, expected);
+        } else {
+            EXPECT_EQ(pActors[id].items[0].itemId, ITEM_NULL);
+            EXPECT_EQ(pActors[id].items[1].itemId, ITEM_NULL);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), before);
+        }
+        ++rows;
+    }
+    EXPECT_EQ(rows, 5);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_ai_theft_candidate_domain_rows", rows);
+}
+
+GAME_TEST(MM8StolenRecovery, OriginalStealingCeilingsAndNativeVisibleRowsKeepPlayerTheftUnavailableWithoutForgedSkills) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_EQ(mm8::engineSkill(36), SKILL_STEALING);
+    for (int native = 0; native < 16; ++native)
+        EXPECT_EQ(mm8::executable().u8(0x4FFD24 + native * 39 + 36), 0) << native;
+    EXPECT_EQ(mm8SkillPurchaseLimit(SKILL_STEALING), 0);
+    for (auto group : {CharacterSkillGroup::Weapons, CharacterSkillGroup::Magic, CharacterSkillGroup::Armor, CharacterSkillGroup::Misc})
+        EXPECT_FALSE(std::ranges::contains(characterSkillGroup(GameTitle::MM8, group), SKILL_STEALING));
+    for (auto &body : pParty->pCharacters) {
+        EXPECT_FALSE(body.getSkillValue(SKILL_STEALING));
+        EXPECT_FALSE(body.CanSteal());
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
 }

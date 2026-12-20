@@ -2,10 +2,17 @@
 #include "MM8HourOfPowerTestHelpers.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 
+namespace mm8_metadata_profile {
+void write(EngineController &game);
+void continued(EngineController &game);
+void retained(EngineController &game);
+} // namespace mm8_metadata_profile
+
 GAME_TEST(MM8HourOfPowerProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(hour_of_power_test::exercise(game));
+    ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::write(game));
     const auto expected = hour_of_power_test::live(*pParty);
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     EXPECT_EQ(hour_of_power_test::saved("save000.mm8"), expected);
@@ -18,6 +25,7 @@ GAME_TEST(MM8HourOfPowerProfile, DISABLED_ContinueProfile) {
     engine->config->debug.NoDamage.setValue(true);
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
     EXPECT_EQ(hour_of_power_test::live(*pParty), expected);
+    ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::continued(game));
     hour_of_power_test::order({28, 49, 7});
     pParty->pCharacters.rosterAt(7).conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
     ASSERT_NO_FATAL_FAILURE(hour_of_power_test::cast(game, 0, 12, MASTERY_GRANDMASTER, true));
@@ -52,4 +60,5 @@ GAME_TEST(MM8HourOfPowerProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+    ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::retained(game));
 }

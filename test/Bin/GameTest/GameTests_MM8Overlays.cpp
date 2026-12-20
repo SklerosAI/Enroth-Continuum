@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FortuneTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -28,6 +29,7 @@
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8OverlaySnapshot.h"
+#include "Engine/Snapshots/MM8PartyBuffs.h"
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -38,6 +40,7 @@
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UIRest.h"
 
 #include "Io/Mouse.h"
 
@@ -941,3 +944,250 @@ GAME_TEST(MM8ActorBuffMetadata, ActualBlindDarkGraspAndExpiryEmitNativeMapRecord
     testing::Test::RecordProperty("native_map_wire_observations", 12);
     testing::Test::RecordProperty("all_native_actor_slots_checked", 120);
 }
+
+namespace mm8_metadata_profile {
+namespace a = actor_extension_lifecycle;
+namespace m = actor_metadata_boundary;
+constexpr uint32_t blindGroup = 250719, graspGroup = 250720;
+constexpr std::array<PartyBuff, 3> partyKeys = {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_WATER_WALK};
+constexpr std::array<size_t, 3> nativeKeys = {5, 6, 18};
+
+int target(uint32_t group) {
+    const auto found = std::ranges::find(pActors, group, &Actor::group);
+    if (found == pActors.end())
+        throw Exception("Saved native metadata actor group {} is missing", group);
+    return found->id;
+}
+MM8PartyBuff partyState(const SpellBuff &buff) {
+    int64_t time = buff.expireTime.ticks();
+    if (time == -1 && buff.power == 0 && buff.skillMastery == MASTERY_NONE && buff.overlayId == 0)
+        time = 0;
+    return {time, buff.power, static_cast<uint64_t>(std::to_underlying(buff.skillMastery)), buff.overlayId,
+        static_cast<uint64_t>(buff.caster + 1), buff.isGM};
+}
+std::array<MM8PartyBuff, 3> partyStates() {
+    std::array<MM8PartyBuff, 3> result;
+    for (size_t i = 0; i < result.size(); ++i)
+        result[i] = partyState(pParty->pPartyBuffs[partyKeys[i]]);
+    return result;
+}
+MM8OverlayRecord overlayRecord() {
+    MM8OverlayRecord result(Blob::fromString(std::string(MM8OverlayRecord::byteSize, '\0')));
+    captureMM8Overlays(*pActiveOverlayList, result, MM8OverlayContext(GameTitle::MM8, pOverlayTable->overlays.size()), &result);
+    return result;
+}
+std::string overlayBytes(const MM8OverlayRecord &record) {
+    return {reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size()};
+}
+void expectCanary(const MM8OverlayRecord &record) {
+    EXPECT_EQ(record.word(1, 0), 0xBEEF);
+    EXPECT_EQ(record.word(1, 2), 0);
+    EXPECT_EQ(record.word(1, 4), 171);
+    EXPECT_EQ(record.word(1, 6), 0); // Dormant physical record, not an active spell acquisition claim.
+    EXPECT_EQ(record.word(1, 8), static_cast<uint16_t>(-71));
+    EXPECT_EQ(record.word(1, 10), 129);
+    EXPECT_EQ(record.word(1, 14), 6);
+    EXPECT_EQ(record.damageBits(1), static_cast<uint32_t>(-123));
+    EXPECT_EQ(record.tail(0), 0x13579BDFu);
+}
+void potion(EngineController &game, int slot) {
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_NO_FATAL_FAILURE(a::ready(game, slot));
+    mm8::setItemIdIntoNull(&pParty->pPickedItem, ITEM_POTION_MIGHT_BOOST); // Declared native consumable source, not an acquisition journey.
+    pParty->pPickedItem.potionPower = 100;
+    const Time before = pParty->GetPlayingTime();
+    const Pointi portrait = mm8HudPortraitPosition(slot) + Pointi(31, 40);
+    game.pressAndReleaseButton(BUTTON_RIGHT, portrait.x, portrait.y);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    const auto &buff = pParty->pCharacters[slot].pCharacterBuffs[CHARACTER_BUFF_STRENGTH];
+    EXPECT_EQ(buff.expireTime, before + Duration::fromMinutes(3000));
+    EXPECT_EQ(buff.power, 300);
+    EXPECT_EQ(buff.skillMastery, MASTERY_NONE);
+    EXPECT_EQ(buff.overlayId, 0);
+    EXPECT_EQ(buff.caster, 0); // Literal personal metadata is distinct from actor/party external-source conventions.
+    EXPECT_FALSE(buff.isGM);
+}
+void paid(EngineController &game, int slot, SpellId spell, Mastery mastery) {
+    ASSERT_NO_FATAL_FAILURE(a::ready(game, slot));
+    const int before = pParty->pCharacters[slot].mana;
+    game.castSpell(slot, spell);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->pCharacters[slot].mana, before - pSpellDatas[spell].mana_per_skill[mastery]);
+}
+void verify(std::string_view file) {
+    const auto saved = fortune_test::saved(file);
+    const MM8PartyRecord record(saved->originalPacket().read("party.bin"));
+    const auto bank = readMM8PartyBuffs(record);
+    for (size_t i = 0; i < partyKeys.size(); ++i)
+        EXPECT_EQ(partyState(pParty->pPartyBuffs[partyKeys[i]]), bank.buffs[nativeKeys[i]]);
+    EXPECT_EQ(bank.buffs[5].power, 1u); // Source retained0+1 lives in POWER.
+    EXPECT_EQ(bank.buffs[5].overlayId, 0u);
+    EXPECT_EQ(bank.buffs[5].caster, 0u);
+    EXPECT_EQ(bank.buffs[6].overlayId, 1u); // Same source lives in OVERLAY for the protection bank.
+    EXPECT_EQ(bank.buffs[6].caster, 0u);
+    EXPECT_EQ(bank.buffs[18].caster, 1u); // Water Walk stores the retained source in its own byte.
+    EXPECT_EQ(bank.buffs[18].flags, 1u); // Actual grandmaster cast, independent of later occupied compaction.
+    EXPECT_EQ(bank.buffs[18].overlayId, 0u);
+    const auto nativePersonal = readMM8CharacterBuffs(record.character(12));
+    EXPECT_EQ(captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(12)), nativePersonal);
+    EXPECT_GT(nativePersonal.buffs[19].expireTimeTicks, 0);
+    EXPECT_EQ(nativePersonal.buffs[19].power, 300);
+    EXPECT_EQ(nativePersonal.buffs[19].mastery, 0);
+    EXPECT_EQ(nativePersonal.buffs[19].caster, 0);
+    EXPECT_EQ(nativePersonal.buffs[24].power, 22);
+    EXPECT_EQ(nativePersonal.buffs[24].mastery, std::to_underlying(MASTERY_MASTER));
+    EXPECT_EQ(nativePersonal.buffs[24].caster, 0);
+    EXPECT_EQ(nativePersonal.buffs[24].flags, 0);
+    const MM8OverlayRecord overlay(saved->originalPacket().read("overlay.bin"));
+    EXPECT_EQ(overlayBytes(overlayRecord()), overlayBytes(overlay));
+    ASSERT_NO_FATAL_FAILURE(expectCanary(overlay));
+    const auto nativeActors = m::nativeActors(saved->mapDeltas().at("pbp.ddm"));
+    const int blind = target(blindGroup), grasp = target(graspGroup);
+    ASSERT_NO_FATAL_FAILURE(m::expectRecords(nativeActors, blind, grasp, false));
+    for (int index : {blind, grasp})
+        for (const auto &buff : pActors[index].mm8Buffs)
+            EXPECT_EQ(buff.caster, -1); // Generic reconstruction of native actor byte0 is the external runtime source.
+}
+
+void write(EngineController &game) {
+    // Append one representative cohort to the existing Hour of Power game. Its original four-party/all-roster receipt remains intact.
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{49, 7, 28, 0, 12});
+    auto &lich = pParty->pCharacters.rosterAt(0);
+    auto &elf = pParty->pCharacters.rosterAt(12);
+    lich.classType = CLASS_MM8_LICH;
+    elf.classType = CLASS_MM8_PATRIARCH;
+    for (auto *body : {&lich, &elf}) {
+        body->mm8ClassForm.reset();
+        body->conditions.resetAll();
+        body->uLevel = 40;
+        body->_stats[ATTRIBUTE_INTELLIGENCE] = 100;
+        body->health = body->GetMaxHealth();
+        body->mana = body->GetMaxMana();
+        body->timeToRecovery = 0_ticks;
+    }
+    lich.setSkillValue(SKILL_DARK, CombinedSkillValue(40, MASTERY_MASTER));
+    for (Skill skill : {SKILL_FIRE, SKILL_AIR, SKILL_WATER})
+        lich.setSkillValue(skill, CombinedSkillValue(40, MASTERY_GRANDMASTER));
+    for (SpellId spell : {SPELL_DARK_DARK_GRASP, SPELL_AIR_FEATHER_FALL, SPELL_FIRE_PROTECTION_FROM_FIRE, SPELL_WATER_WATER_WALK})
+        lich.setSpellKnown(spell);
+    elf.setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(40, MASTERY_MASTER));
+    elf.setSpellKnown(SPELL_DARK_ELF_BLIND);
+    elf.setSpellKnown(SPELL_DARK_ELF_GLAMOUR);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90); // Native map loading, declared destination rather than natural travel.
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    ASSERT_NO_FATAL_FAILURE(paid(game, 3, SPELL_AIR_FEATHER_FALL, MASTERY_GRANDMASTER));
+    ASSERT_NO_FATAL_FAILURE(paid(game, 3, SPELL_FIRE_PROTECTION_FROM_FIRE, MASTERY_GRANDMASTER));
+    ASSERT_NO_FATAL_FAILURE(paid(game, 3, SPELL_WATER_WATER_WALK, MASTERY_GRANDMASTER));
+    ASSERT_NO_FATAL_FAILURE(paid(game, 4, SPELL_DARK_ELF_GLAMOUR, MASTERY_MASTER));
+    ASSERT_NO_FATAL_FAILURE(potion(game, 4));
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const Vec3f left(-facing.y, facing.x, 0);
+    const int blind = game.spawnMonster(pParty->pos + facing * 700 + left * 200, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    const int grasp = game.spawnMonster(pParty->pos + facing * 700 - left * 200, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    pActors[blind].group = blindGroup;
+    pActors[grasp].group = graspGroup; // Declared retained identity markers, no replacement of acquired effect truth.
+    pActors[blind].hp = pActors[grasp].hp = 10000;
+    ASSERT_NO_FATAL_FAILURE(a::cast(game, 4, SPELL_DARK_ELF_BLIND, blind));
+    ASSERT_NO_FATAL_FAILURE(a::cast(game, 3, SPELL_DARK_DARK_GRASP, grasp));
+    ASSERT_NO_FATAL_FAILURE(m::expectRecords(m::capturedActors(), blind, grasp, false));
+    auto &canary = pActiveOverlayList->pOverlays[1];
+    canary.Reset();
+    canary.mm8OpaqueWord = 0xBEEF;
+    canary.spriteFrameTime = 171;
+    canary.screenSpaceX = -71;
+    canary.screenSpaceY = 129;
+    canary.projSize = 6;
+    canary.fpDamageMod = -123;
+    pActiveOverlayList->mm8OpaqueTail = 0x13579BDF;
+    pActiveOverlayList->mm8Redraw = 0x2468ACE0; // Declared dormant physical/control backing canary, not generated visual art.
+    ASSERT_NO_FATAL_FAILURE(expectCanary(overlayRecord()));
+    testing::Test::RecordProperty("metadata_initialized_games", 1);
+    testing::Test::RecordProperty("metadata_actual_sources", 7);
+    testing::Test::RecordProperty("metadata_actual_actor_records", 6);
+}
+void continued(EngineController &) {
+    ASSERT_NO_FATAL_FAILURE(verify("save000.mm8"));
+    testing::Test::RecordProperty("metadata_fresh_reader", 1);
+}
+void retained(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(verify("quicksave0.mm8"));
+    const Blob primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const Blob quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const auto party = partyStates();
+    const auto inactive = captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(12));
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(0));
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(12));
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {0, 0, 1000}, 0);
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    EXPECT_EQ(partyStates(), party);
+    EXPECT_EQ(captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(12)), inactive);
+    ASSERT_NO_FATAL_FAILURE(m::expectRecords(m::capturedActors(), target(blindGroup), target(graspGroup), false));
+    ASSERT_NO_FATAL_FAILURE(expectCanary(overlayRecord()));
+    // The explicit next-day clock is a boundary prerequisite. Native frame/rest consumers perform every observed transaction.
+    pParty->playing_time = Time::fromDays(pParty->GetPlayingTime().toDays() + 1) + Duration::fromHours(2) + Duration::fromMinutes(50);
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(m::expectRecords(m::capturedActors(), target(blindGroup), target(graspGroup), true));
+    for (auto &actor : pActors)
+        actor.aiState = Removed; // Retire the already-measured scene before actual rest input, not an earned-death claim.
+    pParty->days_played_without_rest = 1;
+    for (auto &body : pParty->pCharacters)
+        body.uNumDivineInterventionCastsThisDay = 2;
+    pParty->pCharacters.rosterAt(12).uNumDivineInterventionCastsThisDay = 2;
+    pParty->SetFood(10);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    game.pressGuiButton("Rest_WaitTillDawn");
+    game.tick();
+    ASSERT_GT(remainingRestTime, 0_ticks);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->uCurrentHour, 5);
+    EXPECT_EQ(pParty->days_played_without_rest, 2);
+    for (auto &body : pParty->pCharacters)
+        EXPECT_EQ(body.uNumDivineInterventionCastsThisDay, 0);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(12).uNumDivineInterventionCastsThisDay, 2);
+    EXPECT_EQ(partyStates(), party); // 3AM resets daily counters, not live school/source/flag metadata.
+    EXPECT_EQ(captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(12)), inactive);
+    ASSERT_NO_FATAL_FAILURE(potion(game, 0)); // The occupied first body receives a fresh actual potion before heal-rest.
+    const auto &active = pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_STRENGTH];
+    ASSERT_TRUE(active.Active());
+    engine->config->debug.NoActors.setValue(true); // Declared encounter suppression for this metadata rest boundary.
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    pParty->SetFood(foodRequiredToRest);
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    ASSERT_EQ(currentRestType, REST_HEAL);
+    for (auto &body : pParty->pCharacters) {
+        for (const auto &buff : body.pCharacterBuffs)
+            EXPECT_FALSE(buff.Active());
+        for (const auto &buff : body.mm8CharacterBuffs)
+            EXPECT_FALSE(buff.Active());
+    }
+    for (const auto &buff : pParty->pPartyBuffs)
+        EXPECT_FALSE(buff.Active());
+    EXPECT_EQ(captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(12)), inactive);
+    for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+        game.tick();
+    ASSERT_EQ(remainingRestTime, 0_ticks);
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(expectCanary(overlayRecord()));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
+    EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+    testing::Test::RecordProperty("metadata_fresh_reader", 2);
+    testing::Test::RecordProperty("metadata_map_crossings", 2);
+    testing::Test::RecordProperty("metadata_day_transactions", 1);
+    testing::Test::RecordProperty("metadata_paid_rest_transactions", 1);
+}
+} // namespace mm8_metadata_profile

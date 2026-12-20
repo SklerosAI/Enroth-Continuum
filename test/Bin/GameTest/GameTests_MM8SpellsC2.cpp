@@ -1,10 +1,25 @@
 #include <string>
+#include <algorithm>
+#include <array>
+#include <span>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ProfileTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8RosterActions.h"
+#include "Engine/MM8/MM8RecruitCatalog.h"
+#include "Engine/Timer.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -13,6 +28,7 @@
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 
 #include "Utility/Math/TrigLut.h"
 
@@ -349,4 +365,201 @@ GAME_TEST(MM8SpellsC2, TelepathyNamesFirstItem) {
 
     ASSERT_NE(cyclops->items[0].GetDisplayName(), cyclops->items[2].GetDisplayName());
     EXPECT_CONTAINS(statusTape, fmt::format("({})", cyclops->items[0].GetDisplayName()));
+}
+
+
+namespace pet_contract_test {
+constexpr std::array<size_t, 5> roster = {0, 7, 11, 28, 49};
+std::vector<std::pair<int, AIState>> prerequisites;
+
+void start(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    pack_test::setOrder(roster, 0); // Explicit original retained-body occupancy, not recruitment credit.
+    for (auto &body : pParty->pCharacters) {
+        body.classType = CLASS_MM8_PRIEST_OF_LIGHT;
+        body.mm8ClassForm.reset();
+        body.conditions.resetAll();
+        body.health = 1000;
+        body.mana = 1000;
+        body.inventory.clear();
+        body.setSpellKnown(SPELL_LIGHT_SUMMON_WISP);
+    }
+    game.goToGame();
+}
+
+void reset(EngineController &game) {
+    game.goToGame();
+    pParty->takeHoldingItem();
+    pActors.clear(); // Declared independent actor-state rows, never a map-return or acquired-pet removal claim.
+    prerequisites.clear();
+    pSpriteObjects.clear();
+    for (auto &body : pParty->pCharacters) {
+        body.mana = 1000;
+        body.timeToRecovery = 0_ticks;
+    }
+    gameTimer->setPaused(true);
+}
+
+bool counts(const Actor &actor, Pid owner) {
+    return actor.aiState != Dead && actor.aiState != Removed && actor.aiState != Disabled && actor.summonerId == owner;
+}
+
+int count(Pid owner) {
+    return std::ranges::count_if(pActors, [owner](const Actor &actor) { return counts(actor, owner); });
+}
+
+void fixture(EngineController &game, Pid owner, AIState state = Standing) {
+    Actor *actor = game.spawnMonster(pParty->pos + Vec3f(0, 256, 0), static_cast<MonsterId>(97), SPAWN_DUMMY | SPAWN_FRIENDLY);
+    actor->summonerId = owner;
+    actor->aiState = Standing;
+    prerequisites.emplace_back(actor->id, state); // Install only at the effect boundary, after the ordinary UI prefix.
+}
+
+class CastBoundary : public EngineCallObserver {
+ public:
+    CastBoundary(bool scroll, Pid owner) : _old(engine->callObserver), _message(scroll ? UIMSG_SpellScrollUse : UIMSG_CastSpellFromBook), _owner(owner) {
+        engine->callObserver = this;
+    }
+    ~CastBoundary() override { engine->callObserver = _old; }
+    int hits = 0;
+    int beforeCount = 0;
+    Time time;
+    GameplayRandomState random;
+
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call != CALL_PROCESS_UIMSG || type != typeid(UIMessageType) || *static_cast<const UIMessageType *>(data) != _message)
+            return;
+        ++hits;
+        gameTimer->setPaused(true); // Freeze at the real effect source, after ordinary book/portrait input.
+        for (const auto [actor, state] : prerequisites)
+            pActors[actor].aiState = state;
+        beforeCount = count(_owner);
+        time = pParty->GetPlayingTime();
+        random = application->component<EngineRandomComponent>()->captureGameplayState();
+    }
+    EngineCallObserver *_old;
+    UIMessageType _message;
+    Pid _owner;
+};
+
+void cast(EngineController &game, int caster, Mastery learned, bool allowed, bool scroll = false) {
+    auto &body = pParty->pCharacters[caster];
+    body.setSkillValue(SKILL_LIGHT, CombinedSkillValue(5, learned));
+    body.mana = 1000;
+    body.timeToRecovery = 0_ticks;
+    pParty->setActiveCharacterIndex(caster);
+    const Pid owner = mm8::worldCharacterSource(pParty->pCharacters, caster);
+    const auto bags = ore_test::ownedItems(*pParty);
+    const auto gold = pParty->GetGold();
+    CastBoundary boundary(scroll, owner);
+    if (scroll) {
+        Item item;
+        mm8::setItemIdIntoNull(&item, static_cast<ItemId>(381), 0x80000005u);
+        item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xE1);
+        pParty->setHoldingItem(item);
+        game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(caster) + Pointi(31, 40));
+        game.tick(3);
+    } else {
+        game.castSpell(caster, SPELL_LIGHT_SUMMON_WISP);
+        game.tick();
+    }
+    ASSERT_EQ(boundary.hits, 1);
+    const Mastery sourceMastery = scroll ? MASTERY_MASTER : learned;
+    EXPECT_EQ(count(owner), boundary.beforeCount + allowed);
+    EXPECT_EQ(body.mana, scroll || !allowed ? 1000 : 975);
+    EXPECT_EQ(body.timeToRecovery > 0_ticks, allowed);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), bags);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // An admitted cap-refused scroll is consumed, unlike queue rejection.
+    if (!allowed) {
+        EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), boundary.random);
+        return;
+    }
+    auto &pet = pActors.back();
+    EXPECT_EQ(pet.summonerId, owner);
+    EXPECT_EQ(std::to_underlying(pet.monsterInfo.id), sourceMastery == MASTERY_GRANDMASTER ? 99 : sourceMastery == MASTERY_MASTER ? 98 : 97);
+    EXPECT_EQ(pet.aiState, Summoned);
+    EXPECT_EQ(pet.monsterInfo.goldDiceRolls, 0);
+    EXPECT_EQ(pet.monsterInfo.exp, 0u);
+    EXPECT_EQ(pet.group, 0u);
+    EXPECT_EQ(pet.hostilityGroup, MONSTER_TYPE_INVALID);
+    EXPECT_EQ(pet.GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+    const auto &buff = pet.buffs[ACTOR_BUFF_SUMMONED];
+    EXPECT_EQ(buff.skillMastery, sourceMastery);
+    EXPECT_EQ(buff.power, owner.id());
+    EXPECT_EQ(buff.caster, 0);
+    EXPECT_EQ(buff.expireTime, boundary.time + Duration::fromMinutes((sourceMastery >= MASTERY_MASTER ? 15 : 5) * 5));
+}
+} // namespace pet_contract_test
+
+GAME_TEST(MM8SpellsC2, ActualWispCapsCountNativeStatesAndRetainedOwnersAcrossSourceAndMembershipChanges) {
+    namespace pc = pet_contract_test;
+    ASSERT_NO_FATAL_FAILURE(pc::start(game));
+    int rows = 0;
+    for (Mastery mastery : {MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        const int cap = mastery == MASTERY_EXPERT ? 1 : mastery == MASTERY_MASTER ? 3 : 5;
+        for (int caster : {0, 4}) {
+            ASSERT_NO_FATAL_FAILURE(pc::reset(game));
+            for (int existing = 0; existing <= cap; ++existing) {
+                SCOPED_TRACE(fmt::format("cap mastery{} caster{} existing{}", std::to_underlying(mastery), caster, existing));
+                ASSERT_NO_FATAL_FAILURE(pc::cast(game, caster, mastery, existing < cap));
+                ++rows;
+            }
+        }
+    }
+    for (int state = 0; state < 20; ++state) {
+        SCOPED_TRACE(fmt::format("nativeAIstate{}", state));
+        ASSERT_NO_FATAL_FAILURE(pc::reset(game));
+        pc::fixture(game, mm8::worldCharacterSource(pParty->pCharacters, 0), static_cast<AIState>(state));
+        ASSERT_NO_FATAL_FAILURE(pc::cast(game, 0, MASTERY_EXPERT, state == 5 || state == 11 || state == 19));
+        ++rows;
+    }
+    for (Pid source : {Pid(OBJECT_Character, 49), Pid::character(0), Pid::actor(0), Pid()}) {
+        SCOPED_TRACE(fmt::format("candidateOwner{}", source.packed()));
+        ASSERT_NO_FATAL_FAILURE(pc::reset(game));
+        pc::fixture(game, Pid(OBJECT_Character, 49));
+        pc::fixture(game, Pid(OBJECT_Character, 49));
+        pc::fixture(game, source);
+        ASSERT_NO_FATAL_FAILURE(pc::cast(game, 4, MASTERY_MASTER, source != Pid(OBJECT_Character, 49)));
+        ++rows;
+    }
+    ASSERT_NO_FATAL_FAILURE(pc::reset(game));
+    for (int index = 0; index < 3; ++index)
+        pc::fixture(game, Pid(OBJECT_Character, 49));
+    const auto retained = *mm8::resolveNativeRecruitOffer(649);
+    ASSERT_EQ(mm8::dismissRosterMember(*pParty, retained, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_DISMISSED); // Service-kernel fixture composes actual Inn input in INN10.
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(49));
+    ASSERT_NO_FATAL_FAILURE(pc::cast(game, 3, MASTERY_MASTER, true));
+    EXPECT_EQ(pc::count(Pid(OBJECT_Character, 49)), 3);
+    EXPECT_EQ(pc::count(Pid(OBJECT_Character, 28)), 1);
+    ASSERT_EQ(mm8::recruitRosterCharacter(*pParty, retained, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_JOINED);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 49u);
+    ASSERT_NO_FATAL_FAILURE(pc::cast(game, 4, MASTERY_MASTER, false));
+    EXPECT_EQ(pc::count(Pid(OBJECT_Character, 49)), 3);
+    rows += 2;
+    for (Mastery learned : {MASTERY_EXPERT, MASTERY_GRANDMASTER}) {
+        for (int caster : {0, 4}) {
+            for (int existing : {2, 3}) {
+                SCOPED_TRACE(fmt::format("scroll learned{} caster{} existing{}", std::to_underlying(learned), caster, existing));
+                ASSERT_NO_FATAL_FAILURE(pc::reset(game));
+                for (int index = 0; index < existing; ++index)
+                    pc::fixture(game, mm8::worldCharacterSource(pParty->pCharacters, caster));
+                ASSERT_NO_FATAL_FAILURE(pc::cast(game, caster, learned, existing < 3, true));
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 58);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_wisp_cap_state_source_rows", rows);
 }

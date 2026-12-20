@@ -986,7 +986,7 @@ GAME_TEST(MM8PeriodicEquipmentConsumers, AllEightOrdinarySourcesReachRealWaitTic
 }
 
 namespace {
-void legalArtifactCombatFixture(EngineController &game, ItemId id, int might = 13) {
+void legalArtifactCombatFixture(EngineController &game, ItemId id, int might = 13, bool bothStyles = false) {
     ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
     game.goToInventory(0);
     pParty->takeHoldingItem();
@@ -995,7 +995,7 @@ void legalArtifactCombatFixture(EngineController &game, ItemId id, int might = 1
     hero.mm8ClassForm.reset();
     hero.mm8Appearance.reset();
     const auto &definition = pItemTable->items[id];
-    ASSERT_TRUE(isWeapon(definition.type));
+    ASSERT_TRUE(isWeapon(definition.type) || (bothStyles && definition.type == ITEM_TYPE_ARMOUR));
     bool legal = false;
     // Checked native class/body prerequisites, not earned class changes, promotions or artifact acquisition.
     for (int cls = 0; cls < 16 && !legal; ++cls) {
@@ -1005,7 +1005,8 @@ void legalArtifactCombatFixture(EngineController &game, ItemId id, int might = 1
             if (body != cls && body != (cls & ~1))
                 continue;
             hero.uCurrentFace = face;
-            if (hero.maxSkillMastery(definition.skill) != MASTERY_NONE && hero.CanEquip_RaceAndAlignmentCheck(id)) {
+            if (hero.maxSkillMastery(definition.skill) != MASTERY_NONE && hero.CanEquip_RaceAndAlignmentCheck(id) &&
+                (!bothStyles || hero.maxSkillMastery(SKILL_BOW) >= MASTERY_NOVICE)) {
                 legal = true;
                 break;
             }
@@ -1811,4 +1812,144 @@ GAME_TEST(MM8CompoundActions, OceanBrewingIdentifyingPopupsAndIsolatedStormArrow
     testing::Test::RecordProperty("actual_Identifying_item_popups", itemPopups);
     testing::Test::RecordProperty("actual_Identifying_monster_popups", monsterPopups);
     testing::Test::RecordProperty("actual_isolated_Storm_arrow_contacts", arrows);
+}
+
+namespace {
+ItemId swiftOrdinaryWeapon(const Character &hero, bool bow, Skill sameSkill = SKILL_INVALID) {
+    for (int number = 1; number <= 151; ++number) {
+        const auto id = static_cast<ItemId>(number);
+        const auto &definition = pItemTable->items[id];
+        if (!isWeapon(definition.type) || (definition.type == ITEM_TYPE_BOW) != bow || definition.rarity != RARITY_COMMON)
+            continue;
+        if (sameSkill != SKILL_INVALID && definition.skill != sameSkill)
+            continue;
+        if (hero.CanEquip_RaceAndAlignmentCheck(id) && hero.maxSkillMastery(definition.skill) >= MASTERY_NOVICE)
+            return id;
+    }
+    return ITEM_NULL;
+}
+} // namespace
+
+GAME_TEST(MM8NativeSwiftConsumers, FourSelectedWeaponsAndOriginalPlateKeepActualRecoveryAndUnselectedRoleBoundaries) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    // Independent original unsigned-word table0x4FFF94, native weapon/armor skill0 through11.
+    constexpr std::array bases = {100, 90, 60, 100, 80, 100, 80, 30, 10, 10, 20, 30};
+    int rows = 0;
+    int arrows = 0;
+    for (int number : {504, 506, 512, 515, 532}) {
+        const auto id = static_cast<ItemId>(number);
+        const auto &definition = pItemTable->items[id];
+        const bool nativeBow = definition.type == ITEM_TYPE_BOW;
+        const bool selectedEligible = isWeapon(definition.type);
+        ASSERT_EQ(nativeBow, number == 512 || number == 532);
+        ASSERT_EQ(selectedEligible, number != 515); // Original515 is Plate,518 is Boots. Neither can enter the native selected pointer.
+        if (!selectedEligible) {
+            ASSERT_EQ(definition.type, ITEM_TYPE_ARMOUR);
+            ASSERT_EQ(definition.skill, SKILL_PLATE);
+        }
+        for (int state : {0, 1, 2, 3}) { // Functional selected, broken, backpack and functional unselected other attack role.
+            SCOPED_TRACE(fmt::format("nativeSwift{} state{}", number, state));
+            ASSERT_NO_FATAL_FAILURE(legalArtifactCombatFixture(game, id, 13, true));
+            auto &hero = pParty->pCharacters[0];
+            Item source = effect_test::nativeItem(id); // Synthetic legal artifact acquisition, not a generation claim.
+            if (state == 1)
+                source.SetBroken();
+            if (state == 2) {
+                ASSERT_TRUE(hero.inventory.tryAdd(source));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, source));
+            }
+            bool usesBow = nativeBow;
+            if (state == 1 && nativeBow)
+                usesBow = false; // A broken bow supplies no shot, so the actual comparison uses legal ordinary melee.
+            if (state == 3)
+                usesBow = !nativeBow;
+            if (!selectedEligible || state == 2 || state == 3 || (state == 1 && nativeBow)) {
+                const ItemId ordinary = swiftOrdinaryWeapon(hero, usesBow, selectedEligible && state == 2 ? definition.skill : SKILL_INVALID);
+                ASSERT_NE(ordinary, ITEM_NULL);
+                ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, effect_test::nativeItem(ordinary)));
+            }
+            const auto selected = hero.inventory.functionalEntry(usesBow ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND);
+            const Skill skill = selected ? selected->skill() : SKILL_STAFF;
+            const auto nativeSkill = mm8::nativeSkill(skill);
+            ASSERT_TRUE(nativeSkill);
+            ASSERT_LT(*nativeSkill, bases.size());
+            if (selected)
+                ASSERT_EQ(hero.getActualSkillValue(skill).mastery(), MASTERY_NOVICE);
+            const auto armor = hero.inventory.functionalEntry(ITEM_SLOT_ARMOUR);
+            int armorPenalty = 0;
+            if (armor) {
+                ASSERT_EQ(armor->skill(), SKILL_PLATE);
+                ASSERT_EQ(hero.getSkillValue(SKILL_PLATE), CombinedSkillValue::novice());
+                armorPenalty = bases[*mm8::nativeSkill(SKILL_PLATE)];
+            }
+            ASSERT_FALSE(hero.inventory.functionalEntry(ITEM_SLOT_OFF_HAND));
+            const auto armsmaster = hero.getActualSkillValue(SKILL_ARMSMASTER);
+            const int armsReduction = usesBow ? 0 : armsmaster.level() * (armsmaster.mastery() == MASTERY_GRANDMASTER ? 2 : 1);
+            // Generic Speed and Armsmaster already have independent native attribute witnesses. Only the selected20 bucket is new.
+            const int expectedTicks = bases[*nativeSkill] + armorPenalty - hero.GetParameterBonus(hero.GetActualSpeed()) - armsReduction -
+                (selectedEligible && state == 0 ? 20 : 0);
+            const int floor = usesBow ? engine->config->gameplay.MinRecoveryRanged.value() : engine->config->gameplay.MinRecoveryMelee.value();
+            ASSERT_GT(expectedTicks, floor);
+            const Duration expectedRecovery = Duration::fromTicks(expectedTicks);
+            EXPECT_EQ(hero.GetAttackRecoveryTime(usesBow), expectedRecovery);
+            const Duration charged = expectedRecovery * flt_debugrecmod3 *
+                (usesBow ? debug_combat_recovery_mul : debug_non_combat_recovery_mul);
+            const auto owned = ore_test::ownedItems(*pParty);
+            const auto sourceRecord = ore_test::nativeItem(*hero.inventory.find(id));
+            std::array<CombinedSkillValue, 39> skills;
+            for (int index = 0; index < 39; ++index)
+                skills[index] = hero.getSkillValue(*mm8::engineSkill(index));
+            const int health = hero.health;
+            const int mana = hero.mana;
+            const int targetId = artifactContactTarget(game, usesBow, 10000, false);
+            std::vector<MM8ItemRecord> expectedCopies;
+            if (usesBow)
+                expectedCopies.push_back(ore_test::nativeItem(*hero.inventory.functionalEntry(ITEM_SLOT_BOW)));
+            auto copies = tapes.custom([] {
+                std::vector<MM8ItemRecord> result;
+                for (const auto &sprite : pSpriteObjects)
+                    if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid == Pid::character(0))
+                        result.push_back(ore_test::nativeItem(sprite.containing_item));
+                return result;
+            });
+            auto timer = charTapes.custom(0, [](const Character &body) { return body.timeToRecovery; });
+            ExpiryUpperIntegerRolls upper; // Accepted integer-endpoint control retains native hit, dice and attack dispatch.
+            RandomEngine *previous = grng;
+            MM_AT_SCOPE_EXIT(grng = previous);
+            grng = &upper;
+            test.startTaping();
+            ASSERT_NO_FATAL_FAILURE(aimAtExpiryTarget(game, targetId));
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick(2);
+            for (int frame = 0; frame < 160 && pActors[targetId].hp == 10000; ++frame)
+                game.tick();
+            test.stopTaping();
+            EXPECT_LT(pActors[targetId].hp, 10000);
+            EXPECT_LE(timer.max(), charged);
+            EXPECT_GE(timer.max(), charged - gameTimer->dt() * 2);
+            if (usesBow) {
+                EXPECT_CONTAINS(copies, expectedCopies);
+                ++arrows;
+            } else {
+                EXPECT_EQ(copies, tape(std::vector<MM8ItemRecord>{}));
+            }
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            EXPECT_EQ(ore_test::nativeItem(*hero.inventory.find(id)), sourceRecord);
+            EXPECT_EQ(hero.health, health);
+            EXPECT_EQ(hero.mana, mana);
+            for (int index = 0; index < 39; ++index)
+                EXPECT_EQ(hero.getSkillValue(*mm8::engineSkill(index)), skills[index]);
+            pActors[targetId].aiState = Removed;
+            ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 20);
+    testing::Test::RecordProperty("initialized_games", 1);
+    EXPECT_EQ(arrows, 7);
+    testing::Test::RecordProperty("actual_nativeSwift_domain_source_state_role_contacts", rows);
+    testing::Test::RecordProperty("actual_nativeSwift_arrow_contacts", arrows);
+    testing::Test::RecordProperty("native_selected_weapon_definitions", 4);
+    testing::Test::RecordProperty("native_plate_unselected_role_controls", 4);
 }

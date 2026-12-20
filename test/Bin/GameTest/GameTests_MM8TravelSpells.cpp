@@ -1,12 +1,15 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <map>
+#include <memory>
 #include <vector>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -28,6 +31,8 @@
 #include "Engine/Snapshots/MM8BeaconResources.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Character.h"
@@ -1762,4 +1767,170 @@ GAME_TEST(MM8TravelSpells, ActualEnvironmentalEncounterAndDestinationInputsKeepN
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_travel_cast_attempts", tr::attempts);
     testing::Test::RecordProperty("native_locked_and_unlocked_town_choices", choices);
+}
+
+namespace turn_travel_boundary_test {
+class Interned {
+ public:
+    int operator()(std::optional<std::string> bytes) {
+        if (!bytes)
+            return -1;
+        const auto found = std::ranges::find(_values, *bytes);
+        if (found != _values.end())
+            return static_cast<int>(found - _values.begin());
+        _values.push_back(std::move(*bytes));
+        return static_cast<int>(_values.size()) - 1;
+    }
+
+    const std::string &at(int id) const {
+        return _values.at(id);
+    }
+
+ private:
+    std::vector<std::string> _values;
+};
+
+static std::optional<std::string> saveBytes(std::string_view name) {
+    const auto path = fmt::format("saves/{}", name);
+    return ufs->exists(path) ? std::optional<std::string>(ufs->read(path).str()) : std::nullopt;
+}
+
+static std::optional<std::string> receiptBytes() {
+    const auto packet = retainMM8SessionPacket(*pParty);
+    if (!packet)
+        return std::nullopt;
+    Blob bytes;
+    serialize(*packet, &bytes);
+    return std::string(bytes.str());
+}
+
+static std::optional<std::string> parkedBytes(const std::string &name) {
+    const auto found = pMapDeltas.find(name);
+    return found == pMapDeltas.end() ? std::nullopt : std::optional<std::string>(found->second.str());
+}
+
+static void enterReadyTurn(EngineController &game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    const auto ready = [] {
+        return pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->turns_count > 0 && !pTurnEngine->pQueue.empty() &&
+            pTurnEngine->pQueue.front().uPackedID == Pid::character(0) && pTurnEngine->pQueue.front().actor_initiative == 0 &&
+            pParty->pCharacters[0].timeToRecovery == 0_ticks;
+    };
+    for (int frame = 0; frame < 200 && !ready(); ++frame)
+        game.tick(); // The native queue hands the turn to the ready caster.
+    ASSERT_TRUE(ready());
+}
+
+static void leaveTurn(EngineController &game) {
+    for (int frame = 0; frame < 200 && pParty->bTurnBasedModeOn; ++frame) {
+        if (current_screen_type == SCREEN_GAME && (pTurnEngine->turn_stage == TE_MOVEMENT ||
+            (!pTurnEngine->pQueue.empty() && pTurnEngine->pQueue.front().uPackedID.type() == OBJECT_Character)))
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+    }
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+}
+} // namespace turn_travel_boundary_test
+
+GAME_TEST(MM8TurnTravelBoundaryProfile, DISABLED_WriteProfile) {
+    // A cross-map Town Portal chosen in turn-based combat refuses its durable autosave, keeps the earlier autosave,
+    // backup and backing receipt, and still parks the departing map in RAM for the next admitted autosave.
+    namespace tt = turn_travel_boundary_test;
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_TOWN_PORTAL));
+    engine->config->debug.NoDamage.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    pParty->_questBits.set(static_cast<QuestBit>(nativeRavenshore.questBit));
+    pParty->_questBits.set(static_cast<QuestBit>(nativeDaggerWound.questBit)); // Declared fountain permissions, not walked acquisition.
+    const MapId departure = static_cast<MapId>(nativeDaggerWound.map);
+    const MapId destination = static_cast<MapId>(nativeRavenshore.map);
+    ASSERT_EQ(engine->_currentLoadedMapId, departure);
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
+
+    // Two settled real-time hops give the refusal an existing autosave, backup and backing receipt.
+    for (const mm8::TownPortalTown *town : {&nativeRavenshore, &nativeDaggerWound}) {
+        ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+        ASSERT_NO_FATAL_FAILURE(clickTown(game, *town));
+        game.skipLoadingScreen();
+        ASSERT_EQ(engine->_currentLoadedMapId, static_cast<MapId>(town->map));
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+    }
+    ASSERT_EQ(hero.mana, 60); // Two learned Grandmaster destination payments.
+    ASSERT_NO_FATAL_FAILURE(held_portal_test::safeSite(game));
+    const auto baseline = fortune_test::saved("autosave.mm8");
+    ASSERT_EQ(baseline->header().mapName(), "out02.odm");
+
+    const std::string departureDelta = "out01.ddm";
+    const auto autosave = tt::saveBytes("autosave.mm8");
+    const auto backup = tt::saveBytes("autosave.mm8.bak");
+    const auto receipt = tt::receiptBytes();
+    const auto parked = tt::parkedBytes(departureDelta);
+    ASSERT_TRUE(autosave && backup && receipt && parked);
+    const auto files = std::make_shared<tt::Interned>();
+    const auto receipts = std::make_shared<tt::Interned>();
+    const auto deltas = std::make_shared<tt::Interned>();
+    ASSERT_EQ((*files)(autosave), 0);
+    ASSERT_EQ((*files)(backup), 1);
+    ASSERT_EQ((*receipts)(receipt), 0);
+    ASSERT_EQ((*deltas)(parked), 0);
+    const uint64_t generation = mm8SessionBackingGeneration();
+    const std::string selection = engine->_lastLoadedSaveFileName;
+    const auto items = ore_test::ownedItems(*pParty);
+    const Time settled = pParty->GetPlayingTime();
+    const int mana = hero.mana;
+    const std::string refused = "MM8 save could not be confirmed.";
+
+    // Autosave, backup, receipt and parked departure identities, numbered in first-seen order.
+    auto durableTape = tapes.custom([files, receipts, deltas, departureDelta] {
+        return std::tuple((*files)(tt::saveBytes("autosave.mm8")), (*files)(tt::saveBytes("autosave.mm8.bak")),
+                          (*receipts)(tt::receiptBytes()), (*deltas)(tt::parkedBytes(departureDelta)));
+    });
+    auto generationTape = tapes.custom([] { return mm8SessionBackingGeneration(); });
+    auto selectionTape = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    auto itemsTape = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+    auto mapTape = tapes.map();
+    auto turnTape = tapes.turnBasedMode();
+    auto timeTape = tapes.time();
+    auto statusTape = tapes.statusBar();
+    auto manaTape = charTapes.mp(0);
+    test.startTaping();
+    game.tick(); // Record the settled baseline before the input changes it.
+
+    ASSERT_NO_FATAL_FAILURE(tt::enterReadyTurn(game));
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeRavenshore));
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, destination);
+    testing::Test::RecordProperty("turn_based_after_refused_arrival", pParty->bTurnBasedModeOn ? 1 : 0);
+    ASSERT_NO_FATAL_FAILURE(tt::leaveTurn(game));
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::settle(game));
+
+    ASSERT_NO_FATAL_FAILURE(openTownPortalBook(game));
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+    ASSERT_NO_FATAL_FAILURE(clickTown(game, nativeDaggerWound)); // Ordinary real-time retry from the refused arrival.
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, departure);
+
+    EXPECT_EQ(durableTape, tape(std::tuple(0, 1, 0, 0), std::tuple(0, 1, 0, 1), std::tuple(2, 0, 1, 1)));
+    EXPECT_EQ(generationTape.size(), 2u);
+    EXPECT_EQ(generationTape.front(), generation);
+    EXPECT_EQ(selectionTape, tape(selection));
+    EXPECT_EQ(itemsTape, tape(items));
+    EXPECT_EQ(mapTape, tape(departure, destination, departure));
+    EXPECT_EQ(turnTape, tape(false, true, false));
+    EXPECT_TRUE(timeTape.front() >= settled);
+    EXPECT_TRUE(std::is_sorted(timeTape.begin(), timeTape.end()));
+    EXPECT_EQ(statusTape.count(refused), 1u);
+    EXPECT_EQ(manaTape, tape(mana, mana - 20, mana - 40)); // Each committed destination pays after its departure boundary.
+
+    const auto retried = fortune_test::saved("autosave.mm8");
+    EXPECT_EQ(retried->header().mapName(), "out02.odm");
+    EXPECT_EQ(retried->party().pCharacters[0].mana, mana - 20);
+    EXPECT_TRUE(retried->originalPacket().read(departureDelta).str() == deltas->at(1)) << "Retry must publish the refused hop's parked departure";
 }

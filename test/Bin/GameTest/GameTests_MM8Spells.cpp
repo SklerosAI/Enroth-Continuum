@@ -787,20 +787,29 @@ void decorations(EngineController &game) {
         const auto gold = pParty->GetGold();
         we::Cast source;
         const int caster = local ? 4 : 0;
+        const int recipient = local ? 0 : 1;
+        // Native4314FC confirmation recovers the caster before the event's ordinary active selector runs.
+        // Make the other ready member unique, independent of prior picked history or equal speed bonuses.
+        for (int slot = 0; slot < 5; ++slot)
+            pParty->pCharacters[slot].timeToRecovery = slot == recipient ? 0_ticks : 1000_ticks;
+        std::vector<decltype(pParty->pCharacters[0]._stats)> expectedStats;
+        for (size_t id = 0; id < pParty->pCharacters.rosterSize(); ++id)
+            expectedStats.push_back(pParty->pCharacters.rosterAt(id)._stats);
+        expectedStats[we::roster[recipient]][local ? ATTRIBUTE_LUCK : ATTRIBUTE_MIGHT] += 2;
         ASSERT_NO_FATAL_FAILURE(we::begin(game, caster, 42, MASTERY_MASTER, false, &source));
+        ASSERT_EQ(pParty->activeCharacterIndex(), caster);
         ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
         game.pointMouseAtDecoration(barrel);
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick(2);
         ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
         we::paid(caster, 42, MASTERY_MASTER, false);
-        int might = 0, luck = 0;
-        for (const auto &body : pParty->pCharacters) {
-            might += body._stats[ATTRIBUTE_MIGHT];
-            luck += body._stats[ATTRIBUTE_LUCK];
+        ASSERT_EQ(pParty->activeCharacterIndex(), recipient);
+        EXPECT_EQ(pParty->pCharacters.rosterIdAt(recipient), local ? 0u : 7u);
+        for (size_t id = 0; id < expectedStats.size(); ++id) {
+            SCOPED_TRACE(fmt::format("retained reward owner{}", id));
+            EXPECT_EQ(pParty->pCharacters.rosterAt(id)._stats, expectedStats[id]);
         }
-        EXPECT_EQ(might, 70 + (local ? 0 : 2));
-        EXPECT_EQ(luck, 70 + (local ? 2 : 0));
         EXPECT_EQ(decorationEvent(barrel), local ? 269 : 268);
         EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
         EXPECT_EQ(pParty->GetGold(), gold);

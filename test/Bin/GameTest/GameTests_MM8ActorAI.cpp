@@ -3,9 +3,12 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8FortuneArtifactTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 
 #include "OffscreenCaptureForTest.h"
 
@@ -884,4 +887,130 @@ GAME_TEST(MM8ActorAI, TwoLearnedEnslavesBefriendBothNativeAggressors) {
         writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game));
         test.startTaping();
     }
+}
+
+
+namespace corpse_lifetime_test {
+class ScriptRandom : public RandomEngine {
+ public:
+    explicit ScriptRandom(std::vector<std::pair<int, int>> values) : script(std::move(values)) {}
+    float randomFloat() override { throw Exception("Unexpected corpse float draw"); }
+    int random(int hi) override {
+        bounds.push_back(hi);
+        if (next >= script.size() || script[next].first != hi)
+            throw Exception("Unexpected corpse draw{} at{}", hi, next);
+        return script[next++].second;
+    }
+    int peek(int) const override { return next < script.size() ? script[next].second : 0; }
+    void seed(int) override { throw Exception("Unexpected corpse RNG reseed"); }
+    bool consumed() const { return next == script.size(); }
+    std::vector<int> bounds;
+
+ private:
+    std::vector<std::pair<int, int>> script;
+    size_t next = 0;
+};
+
+MM8ItemRecord generatedSword() {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, 1);
+    return result;
+}
+} // namespace corpse_lifetime_test
+
+GAME_TEST(MM8ActorAI, ActualRandomCorpseRemovalBoundaryAndRetainedRepeatConserveEachPhysicalGeneration) {
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game));
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero._stats[ATTRIBUTE_MIGHT] = 255;
+    hero._stats[ATTRIBUTE_ACCURACY] = 255;
+    ASSERT_GT(pItemTable->items[static_cast<ItemId>(1)].identifyAndRepairDifficulty, 0);
+    int publications = 0;
+    int clicks = 0;
+    for (int removal : {89, 90}) {
+        SCOPED_TRACE(removal);
+        gameTimer->setPaused(false);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        Actor *target = game.spawnMonster(ahead(250), MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+        ASSERT_NE(target, nullptr);
+        const int id = target->id;
+        target->hp = target->monsterInfo.hp = 1; // Declared encounter/drop fixture, death still requires real attack input.
+        target->monsterInfo.ac = 0;
+        target->attributes &= ~ACTOR_HAS_ITEM;
+        target->carriedItemId = ITEM_NULL;
+        for (Item &item : target->items)
+            item.Reset();
+        target->monsterInfo.goldDiceRolls = target->monsterInfo.goldDiceSides = 0;
+        target->monsterInfo.treasureDropChance = 100;
+        target->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_1;
+        target->monsterInfo.treasureType = RANDOM_ITEM_SWORD;
+        game.pointMouseAtActor(id);
+        for (int frame = 0; frame < 600 && pActors[id].aiState != Dead; ++frame) {
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        ASSERT_EQ(pActors[id].aiState, Dead);
+        ASSERT_NO_FATAL_FAILURE(artifact_test::pointAtCorpse(game, id));
+        const auto before = ore_test::ownedItems(*pParty);
+        const auto gold = pParty->GetGold();
+        auto expected = before;
+        expected[pParty->pCharacters.rosterIdAt(0)].push_back(corpse_lifetime_test::generatedSword());
+        {
+            gameTimer->setPaused(true);
+            corpse_lifetime_test::ScriptRandom random({{100, 0}, {20, 0}, {100, removal}});
+            ScopedRollback<RandomEngine *> restore(&grng, &random);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(2);
+            EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, (std::vector<int>{100, 20, 100}));
+        }
+        ++clicks;
+        ++publications;
+        EXPECT_EQ(pActors[id].aiState, removal == 89 ? Removed : Dead);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        if (removal == 90) {
+            auto entries = hero.inventory.entries(static_cast<ItemId>(1));
+            const auto old = std::ranges::find_if(entries, [](const auto entry) {
+                return entry->mm8RawRecord->rawByte(MM8ItemByte::PADDING) == 0;
+            });
+            ASSERT_NE(old, entries.end());
+            (*old)->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xB1); // Retained old-generation witness before the new native roll.
+            expected = ore_test::ownedItems(*pParty);
+            expected[pParty->pCharacters.rosterIdAt(0)].push_back(corpse_lifetime_test::generatedSword());
+            corpse_lifetime_test::ScriptRandom random({{100, 0}, {20, 0}, {100, 89}});
+            ScopedRollback<RandomEngine *> restore(&grng, &random);
+            game.pressAndReleaseButton(BUTTON_LEFT); // Native surviving corpse legitimately generates a second source item.
+            game.tick(2);
+            ++clicks;
+            ++publications;
+            EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, (std::vector<int>{100, 20, 100}));
+            EXPECT_EQ(pActors[id].aiState, Removed);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+            EXPECT_EQ(pParty->GetGold(), gold);
+        }
+        const auto exhausted = ore_test::ownedItems(*pParty);
+        corpse_lifetime_test::ScriptRandom none({});
+        {
+            ScopedRollback<RandomEngine *> restore(&grng, &none);
+            game.pressAndReleaseButton(BUTTON_LEFT); // Actual former-corpse click cannot acquire another item.
+            game.tick(2);
+            ++clicks;
+            game.runGameRoutine([&] { pActors[id].LootActor(); }); // Independent stale native callback also refuses.
+        }
+        EXPECT_TRUE(none.bounds.empty());
+        EXPECT_EQ(ore_test::ownedItems(*pParty), exhausted);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_EQ(pParty->GetGold(), gold);
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(publications, 3);
+    EXPECT_EQ(clicks, 5);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_corpse_removal_endpoints", 2);
+    testing::Test::RecordProperty("native_generation_publications", publications);
+    testing::Test::RecordProperty("actual_corpse_and_exhausted_clicks", clicks);
 }

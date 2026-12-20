@@ -5,22 +5,31 @@
 #include <numbers>
 #include <iterator>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/PartyPlacement.h"
+#include "Engine/Snapshots/MM8ChestSnapshot.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ItemTable.h"
@@ -29,6 +38,7 @@
 #include "GUI/MM8HudLayout.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopedRollback.h"
 
 static constexpr ItemId kPowerStone = static_cast<ItemId>(618); // MM8's Power Stone, authored in Dagger Wound chest 0.
 static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
@@ -648,4 +658,175 @@ GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     writeOffscreenCapture(path, frame);
+}
+
+
+namespace chest_lifetime_test {
+std::string wire(int chest) {
+    Chest_MM7 result{};
+    captureMM8Chest(vChests[chest], mm8::liveInventoryContext(), &result);
+    Blob bytes;
+    serialize(result, &bytes);
+    return std::string(bytes.str());
+}
+
+void warp(EngineController &game, MapId map) {
+    // Declared targeted journey routing, ordinary native transition/load and complete original map material.
+    game.goToGame();
+    game.runGameRoutine([&] {
+        autoSave(); // The native transition boundary parks the departing map even without an ordinary disk profile.
+        engine->_pendingTransition = MapDestination(map, MAP_START_POINT_PARTY);
+        engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+        uGameState = GAME_STATE_CHANGE_LOCATION;
+        onMapLeave();
+    });
+    game.tick();
+    game.skipLoadingScreen();
+    game.goToGame();
+    ASSERT_EQ(engine->_currentLoadedMapId, map);
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // Encounter isolation retains every native actor record for map parking.
+}
+
+void open(EngineController &game, int chest, int event) {
+    vChests[chest].flags &= ~CHEST_TRAPPED; // Declared trap isolation, not a Disarm or trap-owner acceptance claim.
+    for (int index = 0; index < std::ssize(pIndoor->faces); ++index) {
+        const BLVFace &face = pIndoor->faces[index];
+        if (face.eventId != event || !face.Clickable() || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, pIndoor->vertices[vertex].z);
+        for (int side : {1, -1}) {
+            for (int distance : {100, 180, 250, 320}) {
+                const Vec3f stand(center.x + side * normal.x * distance, center.y + side * normal.y * distance, floor + 1);
+                if (!pIndoor->GetSector(stand))
+                    continue;
+                const Vec2f delta = center.xy() - stand.xy();
+                const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+                const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                    180 / std::numbers::pi), -40, 40);
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                try {
+                    game.pointMouseAtFace(index);
+                } catch (const Exception &) {
+                    continue;
+                }
+                if (engine->PickMouseForInteraction().pid != Pid::face(index))
+                    continue;
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick(2);
+                ASSERT_EQ(chestWindow(), chest);
+                return;
+            }
+        }
+    }
+    throw Exception("No in-range original indoor face for chest{} event{}", chest, event);
+}
+
+std::pair<int, int> firstOriginalChest(EngineController &game) {
+    const auto events = engine->_localEventMap.enumerateTriggers(EVENT_OpenChest);
+    for (int chest = 0; chest < std::ssize(vChests); ++chest) {
+        for (const auto &trigger : events) {
+            if (engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.chest_id != chest)
+                continue;
+            if (std::ranges::none_of(pIndoor->faces, [&](const BLVFace &face) {
+                return face.eventId == trigger.eventId && face.Clickable() && face.facePlane.normal.xy().length() >= 0.5f;
+            }))
+                continue;
+            open(game, chest, trigger.eventId);
+            if (std::ranges::any_of(vChests[chest].inventory.entries(), [](const auto entry) {
+                    return !entry->isGold();
+                }))
+                return {chest, trigger.eventId};
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+    }
+    throw Exception("Native indoor map has no reachable original non-gold chest source");
+}
+
+MM8ItemRecord take(EngineController &game, int chest, int padding) {
+    auto entries = vChests[chest].inventory.entries();
+    const auto source = std::ranges::find_if(entries, [](const auto entry) { return !entry->isGold(); });
+    ASSERT_NE(source, entries.end());
+    const auto entry = *source;
+    if (padding)
+        entry->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, padding); // Canary tags an actual original chest item before acquisition.
+    const auto expected = ore_test::nativeItem(*entry);
+    const int index = entry.index();
+    clickChestCell(game, chest, entry.geometry().topLeft());
+    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), expected);
+    EXPECT_FALSE(vChests[chest].inventory.entry(index));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    return expected;
+}
+} // namespace chest_lifetime_test
+
+GAME_TEST(MM8ChestTransactions, ActualNativeIndoorRefillPreservesAcquiredOwnersAndRestoresDistinctSourceGenerations) {
+    ASSERT_NO_FATAL_FAILURE(enterAbandonedTemple(game));
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(false);
+    const auto island = pMapTable->GetMapInfo("out01.odm");
+    const std::array maps = {pMapTable->GetMapInfo("d05.blv"), pMapTable->GetMapInfo("d10.blv")};
+    ASSERT_EQ(std::to_underlying(maps[0]), 16);
+    ASSERT_EQ(std::to_underlying(maps[1]), 21);
+    int rows = 0;
+    for (MapId map : maps) {
+        SCOPED_TRACE(std::to_underlying(map));
+        if (engine->_currentLoadedMapId != map)
+            ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, map));
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        ScopedRollback interval(&pMapTable->pInfos[map].respawnIntervalDays, 2u);
+        const auto [chest, event] = chest_lifetime_test::firstOriginalChest(game);
+        const auto before = ore_test::ownedItems(*pParty);
+        const auto acquired = chest_lifetime_test::take(game, chest, 0xC0 + rows);
+        auto expected = before;
+        expected[pParty->pCharacters.rosterIdAt(0)].push_back(acquired);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        const auto depleted = chest_lifetime_test::wire(chest);
+        const int generation = pIndoor->dlv.respawnCount;
+        const int last = pIndoor->dlv.lastRespawnDay;
+        ASSERT_GT(last, 0);
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, island));
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, map));
+        EXPECT_EQ(pIndoor->dlv.respawnCount, generation);
+        EXPECT_EQ(pIndoor->dlv.lastRespawnDay, last);
+        EXPECT_EQ(chest_lifetime_test::wire(chest), depleted);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, island));
+        // Declared elapsed-time eligibility. Native loader receives exactly its equality boundary, not a forced refill result.
+        pParty->GetPlayingTime() = Time::fromDays(last + 1);
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, map));
+        ASSERT_EQ(pIndoor->dlv.respawnCount, generation + 1);
+        EXPECT_EQ(pIndoor->dlv.lastRespawnDay, last + 2);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        for (const Chest &source : vChests)
+            for (const auto entry : source.inventory.entries())
+                EXPECT_NE(ore_test::nativeItem(*entry), acquired); // A retained acquired owner is not copied into the refilled map.
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::open(game, chest, event));
+        const auto fresh = chest_lifetime_test::take(game, chest, 0);
+        expected[pParty->pCharacters.rosterIdAt(0)].push_back(fresh);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        const auto secondDepleted = chest_lifetime_test::wire(chest);
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, island));
+        ASSERT_NO_FATAL_FAILURE(chest_lifetime_test::warp(game, map));
+        EXPECT_EQ(pIndoor->dlv.respawnCount, generation + 1);
+        EXPECT_EQ(chest_lifetime_test::wire(chest), secondDepleted);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expected);
+        ++rows;
+    }
+    EXPECT_EQ(rows, 2);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_native_indoor_refill_rows", rows);
 }

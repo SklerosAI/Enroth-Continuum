@@ -136,8 +136,8 @@ assertions, fixture setup or repeated accepted checks. Preserve every requiremen
 
 The initial CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14, CLASS-16, COMBAT-01,
 COMBAT-02, COMBAT-03, COMBAT-04, COMBAT-09, COMBAT-10, ITEM-01, ITEM-02, ITEM-03, ITEM-06, ITEM-07, ITEM-08,
-ITEM-09, ITEM-10, ITEM-11, ITEM-15, ITEM-17 and ITEM-18 requirements close.
-Continue ITEM-12 effects, ITEM-13 producer/RNG domains and ITEM-14 provenance.
+ITEM-09, ITEM-10, ITEM-11, ITEM-14, ITEM-15, ITEM-16, ITEM-17, ITEM-18, ITEM-20, ITEM-21 and ITEM-22 requirements close.
+Continue ITEM-12 effects, ITEM-13 producer/RNG domains and ITEM-23 bookshelf rewards.
 Reuse accepted native growth, teacher, regeneration and spell witnesses. Add only missing consumers or branches.
 The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and

@@ -2859,6 +2859,78 @@ Limit: This establishes the particular authored placement and original removal b
 item definition or every other provider as unused, and original functional-code reasoning is distinct from running
 the original game. The ordinary entrance and declared exact-source replay retain separate evidence modes.
 
+### ITEM-14
+
+Native corpse and chest producers retain distinct post-generation contracts. Direct full-record controls separate
+Wand charge, potion power and special-template behavior. Actual event-face input distinguishes Set, Add,
+generated reward overrides and ordinary generated rewards, including occupied-cursor and full-pack delivery.
+Existing authored corpse/chest and fixed reward controls preserve their separate source rules.
+
+Source: [producer and actual reward witnesses](../test/Bin/GameTest/GameTests_MM8ItemProducers.cpp),
+[native source and marker consumers](../test/Bin/GameTest/GameTests_MM8ItemLifecycle.cpp).
+
+Limit: The declared script-face fixtures test native publication and source ownership. They do not count as
+natural quest completion, and direct post-generation calls remain distinct from actual input.
+
+### ITEM-16
+
+Actual corpse-removal endpoints distinguish exhausted-source refusal from legitimate new generation on a retained
+corpse. Actual indoor return/refill journeys retain acquired owners before the deadline and through equality,
+new-source acquisition and postrefill return. MM8 no longer inherits MM7's ordinal-specific refill exemption.
+Current fresh-process item continuation retains world and corpse sources, including native level-seven Scroll
+loot. Prior chest and world phases preserve consumed owners across ordinary files.
+
+Source: [corpse boundaries](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp),
+[native return/refill](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp),
+[file continuation](../test/Bin/GameTest/GameTests_MM8ItemContinuationProfile.cpp).
+
+Limit: Placement, clocks and prerequisites are declared fixtures. Retained native corpses can legitimately produce
+another generation. This does not label that native behavior duplication or claim natural campaign travel.
+
+### ITEM-20
+
+Original trap-bit and map-difficulty rules determine chest opening. There is no additional persistent lock field.
+Actual input covers below-threshold failure, equality disarm, equipment bonus once, retry and selected-member
+Telekinesis. The trap matrix covers all native elements, damage-dice endpoints, strict Perception avoidance and
+resistance protection. Separate public-consumer probes establish the inclusive native integer range. MM8 uses the
+original octagonal approximation, while MM6/MM7 retain their existing branch.
+
+Source: [native input](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp),
+[Telekinesis, damage and range](../test/Bin/GameTest/GameTests_MM8ChestBulk.cpp),
+[trap consumer](../src/Engine/Objects/SpriteObject.cpp).
+
+Limit: The rearmed chest matrix explicitly resets its healthy, ready recipient. Direct spatial probes are not
+misreported as ordinary input, and nearby Telekinesis does not confer remote trap immunity.
+
+### ITEM-21
+
+Individual item, fixed/rolled gold and take-all input preserve complete source, bag and cursor ownership. A full
+pack leaves one cursor fallback and stops. Held-cursor replay refuses, while supported deposits use native first
+fit and retain the held owner on geometric failure. Actual portrait transfers preserve acquired records.
+
+Source: [individual input and deposits](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp),
+[take-all and full-pack continuation](../test/Bin/GameTest/GameTests_MM8ChestBulk.cpp).
+
+Limit: The unchanged early physical-slot-full deposit branch has source evidence. It is not credited as a separate
+actual UI row. Finite consumer coverage does not require every template in every bag configuration.
+
+### ITEM-22
+
+Full native chest records, flags, grid and opaque backing persist with consumed loot through exit/re-entry,
+travel and fresh ordinary-file phases. Native return/refill input covers retained acquired owners and distinct
+new generations. A transient open chest window is an unsupported save boundary, and there is no separate native
+serialized lock field. The current integrated item file gate composes with the retained chest/world/storage phases.
+
+Source: [chest file phases](../test/Bin/GameTest/GameTests_MM8ChestProfile.cpp),
+[take-all file phases](../test/Bin/GameTest/GameTests_MM8ChestBulkProfile.cpp),
+[world file phases](../test/Bin/GameTest/GameTests_MM8WorldControlProfile.cpp),
+[storage phases](../test/Bin/GameTest/GameTests_MM8StorageProfile.cpp),
+[native refill input](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp).
+
+Limit: Historical receipts retain their exact phase and source identities. Later forced-initial roster controls
+and the shared travel-helper replacement are identified separately. No unexecuted whole-helper equivalence or
+new historical execution is claimed.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

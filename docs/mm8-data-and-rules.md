@@ -1129,6 +1129,12 @@ much of that work has no MM8 counterpart. Where MM6 paid for a choice MM8 can av
 Worth copying unchanged: the `MM6` suite prefix and runner filter, input-driven game tests, rules read from the
 player's own executable, and `gameplay.fix_*` flags for patch fixes.
 
+Native MM8 chest opening checks the trap flag and twice the current map's Disarm difficulty. After the trap bit
+clears, it does not require a separate persistent lock. Trap damage at `0x43726D` uses all four native elements,
+base damage plus the map's D20 dice and the strict Perception roll boundary. Its inclusive range check at
+`0x43730F` uses the original integer octagonal approximation. The MM8 consumer retains this approximation rather
+than substituting Euclidean distance. MM6/MM7 retain their prior range branch.
+
 Native MM8 Telekinesis target confirmation starts caster recovery and selects the next ready member before its
 chest event. The selected member supplies the Disarm score. With no ready member, the native chest handler refuses
 before trap handling. Original target confirmation at `0x4314FC..0x431503`, recovery selection at

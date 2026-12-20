@@ -388,10 +388,10 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   pairs have independent bounded controls and affected ordinary-file continuation. Complete pools/exclusions,
   other producer quantities, marker-reordering policy and original CRT stream parity remain open. See
   [generation](mm8-data-and-rules.md#typed-item-generation).
-- [ ] **ITEM-14** Verify corpse generation, chest generation, event rewards and fixed rewards have distinct
+- [x] **ITEM-14** Verify corpse generation, chest generation, event rewards and fixed rewards have distinct
   provenance.
 - [x] **ITEM-15** Verify native generated-artifact flags separately from mod-owned collected uniqueness.
-- [ ] **ITEM-16** Exercise repeat looting, corpse removal, map return/refill and fresh reload without duplication or
+- [x] **ITEM-16** Exercise repeat looting, corpse removal, map return/refill and fresh reload without duplication or
   loss.
 - [x] **ITEM-17** Verify item conservation across refused transactions and interrupted saves.
 - [x] **ITEM-18** Investigate the authored indoor sprite that reaches no-floor item removal, establish native
@@ -400,11 +400,11 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   input at `0ed811186`. All eight geometry rows match the original executable. First-fit/no-room controls, a hidden
   native-border pixel check and three-process ordinary-file chest continuation pass. Trap/Telekinesis, take-all and
   refill requirements remain separately open below.
-- [ ] **ITEM-20** Verify locked and trapped chests, Disarm Trap checks, trap damage, protection and Telekinesis
+- [x] **ITEM-20** Verify locked and trapped chests, Disarm Trap checks, trap damage, protection and Telekinesis
   against native rules, including failed attempts.
-- [ ] **ITEM-21** Verify taking individual items, gold and all available loot, occupied-cursor/full-inventory
+- [x] **ITEM-21** Verify taking individual items, gold and all available loot, occupied-cursor/full-inventory
   refusals and any supported deposits without duplication or loss.
-- [ ] **ITEM-22** Preserve chest contents, lock/trap/open state and consumed loot across dungeon exit/re-entry,
+- [x] **ITEM-22** Preserve chest contents, lock/trap/open state and consumed loot across dungeon exit/re-entry,
   travel, fresh reload and native refill rules.
   The natural temple-book journey passes consumed-chest retention through exit, fresh outside reload and re-entry.
   Native refill and other chest families remain open.

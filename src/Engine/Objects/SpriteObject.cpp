@@ -567,7 +567,10 @@ void SpriteObject::explosionTraps() {
     int dir_x = pParty->pos.x - this->vPosition.x;
     int dir_y = pParty->pos.y - this->vPosition.y;
     int dir_z = pParty->pos.z + pParty->eyeLevel - this->vPosition.z;
-    if (Vec3i(dir_x, dir_y, dir_z).length() <= 768) {
+    const Vec3i delta(dir_x, dir_y, dir_z);
+    // Native MM8 0x4372D0..0x43730F uses its integer approximation before the inclusive768 trap gate.
+    const int distance = engine->gameTitle() == GameTitle::MM8 ? delta.octagonalLength() : delta.length();
+    if (distance <= 768) {
         int trapDamage = 5;
         if (mapData->trapDamageD20DiceCount) {
             trapDamage += grng->randomDice(mapData->trapDamageD20DiceCount, 20);

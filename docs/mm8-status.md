@@ -128,9 +128,15 @@ leaving 376 formal items open. ITEM-12 through ITEM-14 remain the active paralle
 ITEM-17 then closes by unchanged complete-owner and common-writer evidence composition. ITEM-18 closes after
 original-code/geometry review and actual temple entrance and physics replay preserve its native no-floor removal.
 The focused integrated batch passes thirty-four enabled cases across all three titles, with no skips, and scoped
-static checks pass. The goal reaches twenty-six of 200 requirements, leaving 374 formal items open. Native actor
-level-seven Scroll generation and indoor refill are separate active red-green investigations. Their next shared
-integration checkpoint will rerun full affected suites and ordinary-file gates.
+static checks pass. The native level-seven Scroll crash, indoor ordinal refill and diagonal trap-range repairs
+then pass the shared checkpoint with 2,115 units, 957 MM8 cases, 844 MM7 cases, seventeen enabled MM8 complements
+and the enabled Harmondale storage control. Forty-five declared conditional skips retain exact enabling triggers.
+Four relevant MM6 controls passed in the immediately preceding focused round, and the unaffected-title review
+keeps their full suite deferred. Current three-process item continuation and the headless chest capture pass.
+The final trap source also passes scoped static checks and twelve focused controls after two test-only brace fixes.
+ITEM-14, ITEM-16, ITEM-20, ITEM-21 and ITEM-22 close by source-linked consumer and exact file-phase composition.
+The goal reaches thirty-one of 200 requirements, leaving 369 formal items open. ITEM-12, ITEM-13 and ITEM-23 remain
+active in parallel. Installed apps and owner profiles remain unchanged by this source milestone.
 
 
 
@@ -539,13 +545,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 204 | 445 |
+| Main delivery | 78 | 162 | 209 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 286 | 660 |
+| Total | 154 | 244 | 291 | 660 |
 
-The current census is **286 of 660**, or 43.3%, with **374 open**. Excluding foundations and separately deferred
-work gives **271 of 634 active delivery/GrayFace requirements**, or 42.7%. These are fixed requirement counts,
+The current census is **291 of 660**, or 44.1%, with **369 open**. Excluding foundations and separately deferred
+work gives **276 of 634 active delivery/GrayFace requirements**, or 43.5%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

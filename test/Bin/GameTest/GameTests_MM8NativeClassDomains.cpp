@@ -1,0 +1,245 @@
+#include <array>
+#include <string>
+#include <tuple>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8BankTempleTestHelpers.h"
+
+#include "Engine/Localization.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "GUI/UI/UICharacter.h"
+
+static void neutralNativeBody(Character &hero, int nativeClass) {
+    hero.classType = *mm8::engineClass(nativeClass);
+    hero.mm8ClassForm.reset();
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero._stats.fill(13);
+    hero._statBonuses.fill(0);
+    hero.sLevelModifier = 0;
+    hero.sAgeModifier = 0;
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    for (int skill = 0; skill < mm8::kSkillCount; ++skill)
+        hero.setSkillValue(*mm8::engineSkill(skill), CombinedSkillValue::none());
+}
+
+GAME_TEST(MM8NativeClassDomains, SelectedCatalogMatchesEveryNativeFamilyFormAndCreationField) {
+    // Every selected native class field retains the original executable identity and independent display metadata.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    const auto &exe = mm8::executable();
+    const auto &catalog = *engine->_mm8SessionResources->view().classForms;
+    ASSERT_EQ(catalog.nativeForms().size(), 16);
+    auto &hero = pParty->pCharacters[0];
+    for (int cls = 0; cls < 16; ++cls) {
+        SCOPED_TRACE(cls);
+        const Class id = *mm8::engineClass(cls);
+        const auto &form = catalog.resolve(cls);
+        const auto &rules = form.rules;
+        EXPECT_EQ(mm8::nativeClass(id), cls);
+        EXPECT_EQ(form.identity, (mm8::ClassFormIdentity{cls, std::nullopt}));
+        EXPECT_FALSE(form.playerCreation);
+        EXPECT_EQ(rules.name, localization->className(id));
+        EXPECT_EQ(rules.description, localization->classDescription(id));
+        EXPECT_FALSE(rules.name.empty());
+        EXPECT_FALSE(rules.description.empty());
+        EXPECT_EQ(rules.hpBase, exe.u8(0x4FF9EC + cls));
+        EXPECT_EQ(rules.spBase, exe.u8(0x4FF9FC + cls));
+        EXPECT_EQ(rules.hpPerLevel, exe.u8(0x4FFA0C + cls));
+        EXPECT_EQ(rules.spPerLevel, exe.u8(0x4FFA1C + cls));
+        EXPECT_EQ(std::to_underlying(rules.manaAttribute), exe.u8(0x48F6AE + cls));
+        EXPECT_EQ(rules.minimumMana, 0);
+        EXPECT_EQ(rules.trainingFactor, cls % 2 ? 2 : 1);
+        for (int stat = 0; stat < 7; ++stat) {
+            const auto &actual = rules.startingStats[stat];
+            const unsigned address = 0x4FFA2C + (cls * 7 + stat) * 4;
+            EXPECT_EQ(actual.base, exe.i8(address));
+            EXPECT_EQ(actual.max, exe.i8(address + 1));
+            EXPECT_EQ(actual.cost, exe.i8(address + 2));
+            EXPECT_EQ(actual.gain, exe.i8(address + 3));
+        }
+        neutralNativeBody(hero, cls);
+        for (int skill = 0; skill < 39; ++skill) {
+            const Skill translated = *mm8::engineSkill(skill);
+            EXPECT_EQ(mm8::nativeSkill(translated), skill);
+            EXPECT_EQ(rules.startingSkills[skill], exe.u8(0x4FFBEC + cls / 2 * 39 + skill));
+            const int cap = exe.u8(0x4FFD24 + cls * 39 + skill);
+            EXPECT_EQ(rules.masteryCaps[skill], cap);
+            EXPECT_EQ(std::to_underlying(hero.maxSkillMastery(translated)), cap);
+        }
+        EXPECT_EQ(form.promotions.size(), cls % 2 ? 0 : 1);
+        if (cls % 2 == 0) {
+            ASSERT_EQ(form.promotions.size(), 1);
+            EXPECT_EQ(form.promotions.front().target, (mm8::ClassFormIdentity{cls + 1, std::nullopt}));
+            EXPECT_EQ(form.promotions.front().vitals, mm8::ClassPromotionVitalsPolicy::CLASS_PROMOTION_VITALS_PRESERVE_CURRENT);
+        }
+        EXPECT_EQ(localization->className(hero), rules.name);
+        EXPECT_EQ(localization->classDescription(hero), rules.description);
+    }
+}
+
+GAME_TEST(MM8NativeClassDomains, AllSixteenFormsExposeExactNativeVitalsAtThreeLevelEndpoints) {
+    // Class growth reaches the character sheet without healing or borrowing another family's mana stat.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    struct Row { int level; std::array<int, 16> health; std::array<int, 16> mana; };
+    const std::array rows = {
+        Row{1, {22, 23, 32, 33, 40, 43, 50, 53, 34, 36, 28, 29, 33, 34, 60, 60},
+               {28, 30, 18, 20, 0, 0, 0, 0, 6, 7, 12, 14, 12, 14, 55, 60}},
+        Row{10, {40, 50, 50, 60, 85, 115, 95, 125, 70, 90, 55, 65, 60, 70, 150, 150},
+                {55, 75, 45, 65, 0, 0, 0, 0, 15, 25, 30, 50, 30, 50, 100, 150}},
+        Row{200, {420, 620, 430, 630, 1035, 1635, 1045, 1645, 830, 1230, 625, 825, 630, 830, 2050, 2050},
+                 {625, 1025, 615, 1015, 0, 0, 0, 0, 205, 405, 410, 810, 410, 810, 1050, 2050}}
+    };
+    auto &hero = pParty->pCharacters[0];
+    for (int cls = 0; cls < 16; ++cls) {
+        for (const auto &row : rows) {
+            SCOPED_TRACE(fmt::format("class{} level{}", cls, row.level));
+            neutralNativeBody(hero, cls);
+            hero.uLevel = row.level;
+            hero.health = 1;
+            hero.mana = 0;
+            game.goToInventory(0);
+            game.pressGuiButton("CharacterWindow_Stats");
+            auto vitals = tapes.custom([&] { return std::tuple{hero.GetMaxHealth(), hero.GetMaxMana(), hero.health, hero.mana}; });
+            test.startTaping();
+            game.tick();
+            EXPECT_EQ(vitals, tape(std::tuple{row.health[cls], row.mana[cls], 1, 0}));
+            test.stopTaping();
+            game.goToGame();
+        }
+    }
+}
+
+GAME_TEST(MM8NativeClassDomains, EverySelectedMasteryCeilingAndTopicUsesItsNativePrerequisiteOrder) {
+    // Native eligibility covers every class/topic, including promotion guidance and exact resource thresholds.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    const auto &catalog = *engine->_mm8SessionResources->view().classForms;
+    const auto &rules = mm8::masteryTrainingRules();
+    const auto &exe = mm8::executable();
+    auto &hero = pParty->pCharacters[0];
+    int acceptedTopics = 0;
+    for (int event = 300; event <= 416; ++event) {
+        const auto topic = mm8::decodeMasteryTrainingTopic(rules, event);
+        if (!topic)
+            continue;
+        ++acceptedTopics;
+        const int mastery = std::to_underlying(topic->mastery);
+        for (int cls = 0; cls < 16; ++cls) {
+            SCOPED_TRACE(fmt::format("class{} topic{}", cls, event));
+            neutralNativeBody(hero, cls);
+            const int cap = exe.u8(0x4FFD24 + cls * 39 + topic->nativeSkill);
+            const int promotedCap = exe.u8(0x4FFD24 + (cls / 2 * 2 + 1) * 39 + topic->nativeSkill);
+            mm8::MasteryTrainingStudent student{"native-domain-student", cls,
+                CombinedSkillValue(rules.minimumRanks[mastery - 2], static_cast<Mastery>(mastery - 1)), 50, 50, 50,
+                rules.fees[topic->nativeSkill][mastery - 2], true};
+            const auto evaluate = [&] { return mm8::evaluateMasteryTraining(rules, *topic, student, catalog); };
+            const auto expected = cap >= mastery ? mm8::MasteryTrainingStatus::TRAINING_ALLOWED :
+                promotedCap >= mastery ? mm8::MasteryTrainingStatus::TRAINING_NEEDS_PROMOTION : mm8::MasteryTrainingStatus::TRAINING_UNAVAILABLE;
+            EXPECT_EQ(evaluate().status, expected);
+            EXPECT_EQ(std::to_underlying(hero.maxSkillMastery(topic->skill)), cap);
+            if (cap < mastery) {
+                student.canAct = false;
+                student.learned = CombinedSkillValue::none();
+                student.gold = 0;
+                EXPECT_EQ(evaluate().status, expected);
+                continue;
+            }
+            student.canAct = false;
+            EXPECT_EQ(evaluate().status, mm8::MasteryTrainingStatus::TRAINING_CANNOT_ACT);
+            student.canAct = true;
+            const auto learned = student.learned;
+            student.learned = CombinedSkillValue::none();
+            EXPECT_EQ(evaluate().status, mm8::MasteryTrainingStatus::TRAINING_UNLEARNED);
+            student.learned = CombinedSkillValue(learned.level(), topic->mastery);
+            EXPECT_EQ(evaluate().status, mm8::MasteryTrainingStatus::TRAINING_ALREADY_MASTERED);
+            student.learned = CombinedSkillValue(learned.level() - 1, learned.mastery());
+            EXPECT_EQ(evaluate().status, mm8::MasteryTrainingStatus::TRAINING_REQUIREMENTS);
+            student.learned = learned;
+            if (student.gold > 0) {
+                --student.gold;
+                EXPECT_EQ(evaluate().status, mm8::MasteryTrainingStatus::TRAINING_POOR);
+                ++student.gold;
+            }
+            EXPECT_EQ(evaluate().status, mm8::MasteryTrainingStatus::TRAINING_ALLOWED);
+        }
+    }
+    EXPECT_EQ(acceptedTopics, 105);
+}
+
+GAME_TEST(MM8NativeClassDomains, EveryNativeFormPaysForRepeatedLevelsAndRefusesPoorOrInsufficientExperience) {
+    // Actual training input preserves gold, XP and skill points on poor and insufficient-XP refusals.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    engine->config->debug.NoDamage.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    for (int cls = 0; cls < 16; ++cls) {
+        SCOPED_TRACE(cls);
+        neutralNativeBody(hero, cls);
+        hero.uLevel = 1;
+        hero.uSkillPoints = 0;
+        hero.experience = 3000;
+        hero.health = 1;
+        hero.mana = 0;
+        pParty->SetGold(10000);
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out06.odm", static_cast<HouseId>(93)));
+        currentLocationInfo().reputation = 0;
+        const int firstFee = cls % 2 ? 60 : 30;
+        pParty->SetGold(firstFee - 1);
+        auto level = charTapes.custom(0, [](const Character &body) { return body.uLevel; });
+        auto points = charTapes.custom(0, [](const Character &body) { return body.uSkillPoints; });
+        auto xp = charTapes.custom(0, [](const Character &body) { return body.experience; });
+        auto gold = tapes.gold();
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick(2);
+        EXPECT_EQ(level, tape(1));
+        EXPECT_EQ(points, tape(0));
+        EXPECT_EQ(xp, tape(3000));
+        EXPECT_EQ(gold, tape(firstFee - 1));
+        test.stopTaping();
+        pParty->SetGold(firstFee);
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick(2);
+        EXPECT_EQ(level, tape(1, 2));
+        EXPECT_EQ(points, tape(0, 5));
+        EXPECT_EQ(xp, tape(3000));
+        EXPECT_EQ(gold, tape(firstFee - 1, firstFee, 0));
+        EXPECT_EQ(hero.health, hero.GetMaxHealth());
+        EXPECT_EQ(hero.mana, hero.GetMaxMana());
+        test.stopTaping();
+        pParty->SetGold(2 * firstFee);
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick(2);
+        EXPECT_EQ(level, tape(1, 2, 3));
+        EXPECT_EQ(points, tape(0, 5, 10));
+        EXPECT_EQ(xp, tape(3000));
+        EXPECT_EQ(gold, tape(firstFee - 1, firstFee, 0, 2 * firstFee, 0));
+        test.stopTaping();
+        pParty->SetGold(10000);
+        test.startTaping();
+        game.tick();
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick(2);
+        EXPECT_EQ(level, tape(1, 2, 3));
+        EXPECT_EQ(points, tape(0, 5, 10));
+        EXPECT_EQ(xp, tape(3000));
+        EXPECT_EQ(gold, tape(firstFee - 1, firstFee, 0, 2 * firstFee, 0, 10000));
+        test.stopTaping();
+        game.goToGame();
+    }
+}

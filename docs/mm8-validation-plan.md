@@ -115,7 +115,8 @@ Do not turn these bounded backstops into a claim that all ordinary saves, shops,
 
 ## Next-session systems-first objective
 
-The December 18 next-session plan selects 100 currently open fixed requirements from the reconciled checklist.
+The active owner objective selects 200 currently open fixed requirements from the reconciled checklist.
+The December 18 first hundred retain their order. A further hundred extends native systems and campaign coverage.
 The [status page](mm8-status.md#completion-accounting) owns the starting census. Preparation adds no completion
 credit. Count a whole fixed requirement only after its literal predicate passes, rather than counting scenarios,
 assertions, fixture setup or repeated accepted checks. Preserve every requirement ID and its wording.
@@ -131,17 +132,18 @@ assertions, fixture setup or repeated accepted checks. Preserve every requiremen
 | 7 | Native shops, teaching and special services | 11 |
 | 8 | Geometry, movement, travel and parked worlds | 22 |
 | 9 | Complete class creation, promotion, equipment and retained journeys | 5 |
+| 10 | Native data, startup, events, services, books, saves, UI, media, campaign and custom consumers | 100 |
 
 Start with CLASS-01, CLASS-06, CLASS-07 and CLASS-08. Reconcile the native family/form catalog, growth and vitals,
 XP/Learning/training, mastery ceilings and teacher prerequisites against existing source and evidence. Add only
-missing native consumers or acceptance branches. The local SSD queue preserves all 100 literal requirements,
+missing native consumers or acceptance branches. The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and
 explicit substitutions. Reconcile against the live checklist if another session changes it.
 
 Keep the existing batched learning/casting test and reuse one initialization for coherent systems matrices.
 Continue using targeted warps after intermediate steps have evidence, with production travel/autosave boundaries
-and declared fixture prerequisites. Remain headless, checkpoint frequently on the SSD and show current offscreen
-captures about every five to ten minutes during active development, retaining the latest hundred progress frames.
+and declared fixture prerequisites. Remain headless and checkpoint frequently on the SSD. Show one current
+offscreen capture representing each work area instead of timed captures, retaining the latest hundred frames.
 
 Use the [required regression cadence](testing.md#required-regression-cadence) and the regular-suite guard.
 Batch three or four coherent implementation steps before focused checks. Isolated MM8 changes need no unrelated

@@ -21,12 +21,22 @@ and staged app copies are removed. Graphical input, heard media and long play re
 This installs previously completed work. It does not start the queued next hundred requirements or change the
 fixed checklist census below. Installed source/build records and the complete private transaction stay on the SSD.
 
-The next session targets **100 additional fixed checklist requirements**, with systems first. The current
-baseline remains **260 of 660 checked and 400 open**. Reaching the full objective would leave 300 open.
-The [next-session execution order](mm8-validation-plan.md#next-session-systems-first-objective) starts with class,
-skill, growth and training consumers, then combat. A prepared local queue contains exactly 100 still-open IDs,
-their literal acceptance text, existing evidence locators and remaining predicates. This is a future objective,
-not new completion credit. The December 18 handoff changes documentation and private planning only.
+The owner resumes development toward **200 additional fixed checklist requirements**, with systems first.
+The starting census remains **260 of 660 checked and 400 open**. Completing the full objective would leave
+200 open. The saved first hundred retain their order, starting with class, skill, growth and training consumers.
+A second hundred covers native data, startup, event, service, book, save, UI, media, campaign and custom-class
+requirements. Each whole literal predicate needs evidence before its checkbox changes.
+
+The initial class-domain batch adds selected original-catalog reconciliation for all sixteen native forms,
+624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
+paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
+Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
+Scoped style, static analysis and a current hidden skills frame pass. These are partial witnesses for the open
+class requirements, not new whole-requirement credit. The installed app and owner profiles remain unchanged.
+
+Current work uses one representative offscreen capture for each work area, replacing timed captures.
+Source checkpoints, the full ordered queue, per-ID evidence and continuation state stay on the SSD.
+See the [systems-first execution order](mm8-validation-plan.md#next-session-systems-first-objective).
 
 The December 17 native-owner and save-boundary checkpoint at `1029176dc` supports sixteen additional fixed
 requirements. Native inventory retains all physical records while keeping the ordinary allocator separate.

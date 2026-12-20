@@ -64,6 +64,11 @@ classes, ranks, available books, targets, funds and scene placement are declared
 unused cells are reported separately from learned spells. Actor observations are bounded across scene replacement.
 
 
+`MM8NativeClassDomains` reconciles all native class/form creation fields against the selected original executable,
+checks actual vital getters at three level endpoints, enumerates class/topic eligibility and exercises paid repeated
+training through ordinary house input. Each matrix initializes once. Supplied class, ranks, resources and placement
+are declared fixtures. These bounded witnesses do not imply complete growth, teaching or progression acceptance.
+
 `MM8SystemsSkills`, `MM8SystemsTraining`, `MM8SystemsCombat`, `MM8SystemsEquipment`, `MM8SystemsConditions`,
 `MM8SystemsMagic` and `MM8SystemsRoster` provide batched consumer matrices. Each case initializes once and declares
 its row fixtures. `MM8SystemsJourney` instead uses five exact disposable-profile phases for actual file boundaries.

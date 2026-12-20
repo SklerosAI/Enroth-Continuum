@@ -625,3 +625,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-19 UTC: Current MM8 source8468b48ab is installed in the rebuilt trilogy Atlas after full guarded checks,
   native profile/campaign gates, original/upscaled copied-save rendering and installed headless/Play-route checks.
   Protected saves/recordings remain exact. The next100-requirement plan remains unstarted.
+
+- 2026-12-20: Resume the MM8 systems-first 200-requirement objective and verify the first native class-domain batch with focused controls and hidden capture.

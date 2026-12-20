@@ -532,7 +532,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-14** Verify restored worlds avoid unintended generation, respawn, compaction, sprite replacement or RNG
   reinitialization.
 - [ ] **WORLD-15** Verify travel failure preserves the departure state and cannot publish half a destination.
-- [ ] **WORLD-16** Verify RAM parking remains correct when disk autosave is disabled, refused or fails.
+- [x] **WORLD-16** Verify RAM parking remains correct when disk autosave is disabled, refused or fails.
 - [ ] **WORLD-17** Verify fresh-process load on both indoor/outdoor maps and after substantial multi-map progression.
 - [ ] **WORLD-18** Exercise actual dungeon entrance and exit interactions, confirmation/cancel paths, locked or
   quest-gated entrances, and return to the correct outdoor location and facing.
@@ -618,7 +618,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   requires them.
 - [ ] **SERVICE-04** Resolve additional/generated NPC namespaces and reject only genuinely unsupported or foreign
   shapes.
-- [ ] **SERVICE-05** Verify dialogue entry, greetings, inspection, exit, house animation and re-entry behavior.
+- [x] **SERVICE-05** Verify dialogue entry, greetings, inspection, exit, house animation and re-entry behavior.
 - [ ] **SERVICE-06** Exercise weapon, armor, magic and alchemy buy/sell/identify/repair/steal services.
   Representative weapon/armor/magic/alchemy buy and sell-back input, artifact identification/repair/sale, native
   cutoff and corrected-default controls pass. Wrong-shop, stolen-item, recipe-action and insufficient-payment

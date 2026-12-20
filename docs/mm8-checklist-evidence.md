@@ -3177,6 +3177,30 @@ Source: [school source catalog](../test/Bin/GameTest/GameTests_MM8CampaignSpellC
 [racial effects](../test/Bin/GameTest/GameTests_MM8SpellsB.cpp),
 [Wing normalization](../src/Engine/Spells/MM8DragonSpells.cpp).
 
+### SERVICE-05 and WORLD-16
+
+The dialogue contract combines the finite native room/type dispatch with existing street, service and retained-owner
+inspection. One initialized journey adds repeated room playback, greeting text progression, stock popup ownership,
+real purchases, transaction reset, both exit-rotation settings and a nonempty resident refresh joined to actual
+recruitment. Native alchemy closes without a farewell or delayed rude reaction. Shared shop controls preserve the
+other titles. Heard media and the broader imported/custom/platform inspection contract remain separate.
+
+RAM parking is verified in its three durable-save modes. With no native profile, actual door and border input
+parks only the departure map before travel time and rest. A turn-state refusal preserves the old save and receipt
+while still parking. A separate real-time departure encounters an actual pre-publication filesystem write error,
+keeps its old primary, backup and receipt, then publishes the parked state after an ordinary retry. The directory
+belongs to a fresh disposable test profile and its original permissions are restored.
+
+Post-publication uncertainty is distinct. Existing actual atomic fault tests and the unchanged MM8 exception/parking
+call path compose that failure class. A possibly replaced primary is never described as rolled back. Failed
+world loading and native leave/pursuer order retain their own requirements.
+
+Source: [dialogue journey](../test/Bin/GameTest/GameTests_MM8OpusDialogue.cpp),
+[travel boundary journey](../test/Bin/GameTest/GameTests_MM8TravelBoundaryJourney.cpp),
+[turn and write-failure profiles](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp),
+[autosave and RAM parking](../src/Engine/SaveLoad.cpp),
+[atomic uncertainty](../src/Engine/Tests/AtomicSaveFile_ut.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

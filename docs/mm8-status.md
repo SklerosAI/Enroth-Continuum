@@ -204,6 +204,18 @@ COMBAT-05, COMBAT-13 through COMBAT-15, MAGIC-01, MAGIC-09 and MAGIC-10 close, r
 explicit reference limits. Supported monster-program and projectile/travel work continues in COMBAT-07 and
 COMBAT-08. The new house dialogue journey passes but SERVICE-05 retains its separate whole-contract review.
 
+The first two contracts of the next twenty-five-item interval now close. SERVICE-05 composes ordinary service,
+inspection and media-loop owners with the expanded one-game dialogue journey and native alchemy farewell repair.
+WORLD-16 adds actual disabled, refused and pre-publication write-error parking, with an ordinary successful retry.
+Post-publication uncertainty retains its separate atomic/source disposition. Current required service and parking
+cases and six shared controls pass. The grouped source probe still exposes an independent open projectile finding,
+so it is not reported as an all-passing batch.
+
+The objective reaches fifty-seven of 200 accepted requirements and 343 formal items open. The last full checkpoint
+still supports fifty-five, and the next scheduled full checkpoint remains eighty. Native monster special/target-count
+and projectile source work continue with focused checks and incremental compiles.
+
+
 
 
 
@@ -621,13 +633,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 233 | 445 |
+| Main delivery | 78 | 162 | 235 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 315 | 660 |
+| Total | 154 | 244 | 317 | 660 |
 
-The current census is **315 of 660**, or 47.7%, with **345 open**. Excluding foundations and separately deferred
-work gives **300 of 634 active delivery/GrayFace requirements**, or 47.3%. These are fixed requirement counts,
+The current census is **317 of 660**, or 48.0%, with **343 open**. Excluding foundations and separately deferred
+work gives **302 of 634 active delivery/GrayFace requirements**, or 47.6%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

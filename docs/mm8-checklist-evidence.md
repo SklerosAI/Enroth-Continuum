@@ -3065,6 +3065,27 @@ Targeted placement is not credited as natural route traversal.
 Source: [travel input and file witnesses](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp),
 [native travel owner](../src/Engine/MM8/MM8TravelRules.cpp).
 
+### MAGIC-19
+
+The finite party, personal, actor and physical overlay owners compose actual school, racial, composite and potion
+acquisition with the accepted lifecycle transactions. Every positive original actor self-buff program completes
+real AI windup and application with whole native record checks. Native Haste and Pain Reflection timing is corrected.
+Unused supported branches retain explicit source dispositions, with no natural encounter credit for declared programs.
+
+Day of Protection retains all eight source words. A factory-created additional Priest of Light hires through the
+Inn, casts Master and overwrites a verified baseline. A fresh reader casts Grandmaster, preserves the stored flag,
+dismisses the retained caster and quicksaves. A final reader restores every effect with that source inactive.
+Existing Boon and Hour of Power file journeys pass again on the same source. All-key storage, physical ownership,
+exclusive identity, neutral-placeholder and opaque-entry guards remain intact, with no schema change.
+
+Source: [actual acquisition and native records](../test/Bin/GameTest/GameTests_MM8Overlays.cpp),
+[typed composite source roles](../src/Engine/Snapshots/MM8ExtendedRoster.cpp),
+[session and overlay guards](../src/Engine/Snapshots/Tests/MM8ExtendedSession_ut.cpp).
+
+Limit: Native retained identity and unused auxiliary power-zero behavior remain explicit port policies. Shared
+wire owners and actual file transactions compose persistence without a source-by-file Cartesian replay. Original
+save imports, complete school effects and installed play acceptance remain separate predicates.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

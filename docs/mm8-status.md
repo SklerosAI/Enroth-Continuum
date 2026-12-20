@@ -171,6 +171,14 @@ and one selected hidden Spirit spellbook frame pass. ITEM-12, MAGIC-20, MAGIC-22
 run to forty of 200 requirements and 360 formal items open. School-specific effects and native actor self-buff
 acquisition continue in isolated lanes. The installed apps and owner profiles remain unchanged.
 
+The following combined producer and additional-source checkpoint passes 2,121 unit, 991 MM8 and 844 MM7 tests,
+seventeen enabled MM8 complements and the enabled Harmondale control. Forty-five conditional skips retain their
+exact triggers. Two new typed-source units execute, and nine current fresh-file phases pass for Day of Protection,
+Boon and Hour of Power. The actor acquisition and complete typed buff lifecycle contract closes as MAGIC-19,
+bringing this run to forty-one of 200 requirements and 359 formal items open. A current hidden Water spellbook
+frame passes. Earth and Water effect composition, Fire/Air remainders and Spirit/Body effect audits continue.
+
+
 
 
 
@@ -580,13 +588,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 218 | 445 |
+| Main delivery | 78 | 162 | 219 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 300 | 660 |
+| Total | 154 | 244 | 301 | 660 |
 
-The current census is **300 of 660**, or 45.5%, with **360 open**. Excluding foundations and separately deferred
-work gives **285 of 634 active delivery/GrayFace requirements**, or 45.0%. These are fixed requirement counts,
+The current census is **301 of 660**, or 45.6%, with **359 open**. Excluding foundations and separately deferred
+work gives **286 of 634 active delivery/GrayFace requirements**, or 45.1%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

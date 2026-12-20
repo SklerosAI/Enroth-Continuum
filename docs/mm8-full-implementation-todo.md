@@ -485,7 +485,7 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
   inactive source identities.
 - [x] **MAGIC-18** Verify cancellation and queue rejection conserve scrolls, wand charges, mana, recovery and held
   items.
-- [ ] **MAGIC-19** Verify school buffs, personal buffs, actor buffs, overlays and potion-produced metadata across
+- [x] **MAGIC-19** Verify school buffs, personal buffs, actor buffs, overlays and potion-produced metadata across
   their full lifecycle.
 - [x] **MAGIC-20** Verify stronger/weaker/shorter/longer/equal reapplication, expiry, dispel, rest, day reset and map
   transitions.

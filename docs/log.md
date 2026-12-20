@@ -664,3 +664,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 native mastery resources and cancellation/queue conservation after shared runtime repairs and current file continuation.
 - 2026-12-20: Close MM8 summon caps, retained ownership and paired pet file continuation after focused actor and item integration.
 - 2026-12-20: Close MM8 item-effect, buff transaction, protected healing/control and travel contracts after the combined native-source and additional-character save checkpoint.
+- 2026-12-20: Close MM8 typed buff lifecycle and actor acquisition after the combined native producer, projectile and additional-character source-save checkpoint.

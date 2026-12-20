@@ -1,6 +1,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ItemContinuationTestHelpers.h"
 #include "Engine/Tables/ItemTable.h"
+#include "GUI/UI/UICharacter.h"
 
 namespace it = item_continuation_test;
 
@@ -20,12 +21,48 @@ static void expectNativeSelectorActor(int family) {
     EXPECT_EQ(item.mm8RawRecord->rawDword(MM8ItemDword::NUMBER), std::to_underlying(item.itemId));
 }
 
+static void expectNativeAttributeRing() {
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto ring = hero.inventory.find(static_cast<ItemId>(535));
+    ASSERT_TRUE(ring);
+    ASSERT_EQ(ring.zone(), INVENTORY_ZONE_EQUIPMENT);
+    EXPECT_EQ(ring.slot(), ITEM_SLOT_RING1);
+    EXPECT_FALSE(ring->IsBroken());
+    EXPECT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue(63, MASTERY_EXPERT));
+    EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_WATER), 31);
+    EXPECT_EQ(hero.getActualSkillValue(SKILL_WATER), CombinedSkillValue(60, MASTERY_EXPERT));
+    EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_ALCHEMY), 5);
+    EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_INTELLIGENCE), 40);
+    EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_ENDURANCE), -20);
+}
+
+static void equipNativeAttributeRing(EngineController &game) {
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    ASSERT_GE(hero.maxSkillMastery(SKILL_WATER), MASTERY_EXPERT);
+    ASSERT_GE(hero.maxSkillMastery(SKILL_ALCHEMY), MASTERY_NOVICE);
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(63, MASTERY_EXPERT));
+    hero.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::novice(2));
+    const auto ring = it::give(static_cast<ItemId>(535), 0x9A); // Declared native Relic acquisition and raw-rank endpoint.
+    game.goToInventory(*pParty->pCharacters.activeIndexForRoster(0));
+    game.pressAndReleaseButton(BUTTON_LEFT, it::cell(ring));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(535));
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    // BODY is the native equip role byte. All other record bytes remain with this retained owner.
+    EXPECT_EQ(it::raw(*hero.inventory.find(static_cast<ItemId>(535))).rawByte(MM8ItemByte::PADDING), 0x9A);
+    ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
+    game.goToGame();
+}
+
 GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_NO_FATAL_FAILURE(it::create(game));
     ASSERT_NO_FATAL_FAILURE(it::harden(game));
     ASSERT_NO_FATAL_FAILURE(it::recharge(game));
     ASSERT_NO_FATAL_FAILURE(it::permanent(game, true));
+    ASSERT_NO_FATAL_FAILURE(equipNativeAttributeRing(game));
     // Explicit native actor/treasure prerequisite. The saved active selector is consumed again after fresh loads.
     Actor *source = game.spawnMonster(pParty->pos + Vec3f(-500, -500, 0), static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_FRIENDLY);
     source->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_1;
@@ -41,6 +78,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     const auto saved = fortune_test::saved("save000.mm8");
     EXPECT_EQ(ore_test::ownedItems(saved->party()), owned);
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
+    ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
 }
@@ -50,6 +88,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
     const auto saved = fortune_test::saved("save000.mm8");
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved)); // Pre-event raw item/mana/recovery equality.
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
+    ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
     const auto before = ore_test::ownedItems(*pParty);
@@ -68,6 +107,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
     const auto next = fortune_test::saved("save000.mm8");
     EXPECT_EQ(ore_test::ownedItems(next->party()), continued);
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*next));
+    ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
 }
 
 GAME_TEST(MM8ItemContinuationProfile, DISABLED_VerifyRetainedProfile) {
@@ -76,6 +116,7 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_VerifyRetainedProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
+    ASSERT_NO_FATAL_FAILURE(expectNativeAttributeRing());
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
     ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
     EXPECT_EQ(it::tagged(0, it::potionWandTag)->numCharges, 5);

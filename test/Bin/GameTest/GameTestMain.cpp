@@ -665,6 +665,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8SystemsCombat.DISABLED_CaptureWeaponImpact" ||
                filter == "MM8SystemsCombat.DISABLED_CaptureNativeDragonPrimaryAttack" ||
                filter == "MM8EquipmentSelection.DISABLED_CaptureNativeMinotaurBodyRestriction" ||
+               filter == "MM8NativeRelicState.DISABLED_CaptureNativeAdverseAttributePanel" ||
                filter == "MM8SystemsSkills.DISABLED_CaptureMaxRankPanel" ||
                filter == "MM8NativeClassDomains.DISABLED_CaptureNativeGrowthAfterRest" ||
                filter == "MM8NativeClassJourneys.DISABLED_CaptureNativeVitalsAfterDefeat" ||

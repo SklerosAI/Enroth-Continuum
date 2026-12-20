@@ -245,15 +245,16 @@ GAME_TEST(MM8ArtifactEffects, HeraldBootsOrdinaryEquipAndActualAttacksShareOneSw
     EXPECT_EQ(hero.GetAttackRecoveryTime(false), 100_ticks); // Backpack does not grant Swift.
     hero.inventory.take(hero.inventory.find(static_cast<ItemId>(518)));
     ASSERT_NO_FATAL_FAILURE(equip(game, effect_test::nativeItem(static_cast<ItemId>(518))));
+    EXPECT_EQ(hero.GetActualSpeed(), 43); // Native518 adds30 to the unbuffed13 independently of its Swift correction.
     for (bool fixed : {true, false}) {
         engine->config->gameplay.FixMM8HeraldBoots.setValue(fixed);
-        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, fixed ? 80_ticks : 100_ticks));
+        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, fixed ? 72_ticks : 92_ticks));
         hero.inventory.find(static_cast<ItemId>(518))->SetBroken();
         ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 100_ticks));
         hero.inventory.find(static_cast<ItemId>(518))->flags &= ~ITEM_BROKEN;
         // Declared genuine Swift-enchantment fixture on an ordinary weapon. It is not a new artifact-stat rule.
         hero.inventory.find(static_cast<ItemId>(34))->specialEnchantment = ITEM_ENCHANTMENT_SWIFT;
-        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 80_ticks)); // Boots and Swift remain one20-tick bucket in both modes.
+        ASSERT_NO_FATAL_FAILURE(recoveryAttack(game, 72_ticks)); // Native Speed43 subtracts8 in addition to the one Swift20 bucket.
         hero.inventory.find(static_cast<ItemId>(34))->specialEnchantment = ITEM_ENCHANTMENT_NULL;
     }
     hero.inventory.clear();

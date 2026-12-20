@@ -5,6 +5,7 @@
 #include <map>
 #include <numbers>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -14,6 +15,8 @@
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
+#include "MM8ArtifactAttributeTestReference.h"
+#include "Engine/MM8/MM8SkillItemBonuses.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -1308,4 +1311,236 @@ GAME_TEST(MM8ItemStates, ZeroDifficultyNativeFamiliesIdentifyAndRepairThroughAct
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("zero_difficulty_item_types", families.size());
     testing::Test::RecordProperty("actual_untrained_identify_repair_rows", rows);
+}
+
+
+GAME_TEST(MM8NativeRelicState, OriginalAdverseStatEffectsReachActualEquipInEveryIdentificationAndBrokenState) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    const ItemId id = static_cast<ItemId>(523);
+    ASSERT_EQ(pItemTable->items[id].rarity, RARITY_RELIC);
+    ASSERT_EQ(pItemTable->items[id].type, ITEM_TYPE_SINGLE_HANDED);
+    ASSERT_EQ(pItemTable->items[id].skill, SKILL_SWORD);
+    hero.classType = CLASS_MM8_KNIGHT;
+    hero.uCurrentFace = 0;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero._stats.fill(100);
+    hero._statBonuses.fill(0);
+    hero.sResWaterBase = 100;
+    hero.sResWaterBonus = 0;
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    hero.sAgeModifier = 0;
+    for (int native = 0; native < 39; ++native)
+        hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue());
+    hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+    hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+    hero.setSkillValue(SKILL_SWORD, CombinedSkillValue(10, MASTERY_NOVICE));
+    ASSERT_GE(hero.maxSkillMastery(SKILL_SWORD), MASTERY_NOVICE);
+    hero.health = hero.GetMaxHealth();
+    hero.mana = hero.GetMaxMana();
+    GameUI_ReloadPlayerPortraits(0, 0);
+    game.goToInventory(0);
+    int rows = 0;
+    for (bool identified : {false, true}) {
+        for (bool broken : {false, true}) {
+            SCOPED_TRACE(fmt::format("identified{} broken{}", identified, broken));
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            ASSERT_EQ(hero.GetActualPersonality(), 100);
+            ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_WATER), 100);
+            Item item = effect_test::nativeItem(id);
+            item.flags = ItemFlags((identified ? 1 : 0) | (broken ? 2 : 0));
+            ASSERT_TRUE(hero.inventory.tryAdd(Pointi(0, 0), item));
+            const auto before = equipment_selection::owned();
+            ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, id));
+            ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_TRUE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+            EXPECT_EQ(equipment_selection::owned(), before);
+            // Original500-based dispatch523 ->49042A: Personality2 subtracts15, Water12 subtracts50.
+            EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_PERSONALITY), broken ? 0 : -15);
+            EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_RESIST_WATER), broken ? 0 : -50);
+            EXPECT_EQ(hero.GetActualPersonality(), broken ? 100 : 85);
+            EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_WATER), broken ? 100 : 50);
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_native_relic_state_rows", rows);
+}
+
+
+GAME_TEST(MM8NativeArtifactAttributes, EveryNativeArtifactAndRelicDefinitionUsesActualLegalEquipmentInputAndIndependentAttributeLeaves) {
+    namespace reference = artifact_attribute_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    int rows = 0;
+    int getters = 0;
+    std::set<std::pair<int, int>> nonzeroLeaves;
+    int groups = 0;
+    for (int native = 500; native <= 537; ++native) {
+        const ItemId id = static_cast<ItemId>(native);
+        const auto &definition = pItemTable->items[id];
+        ASSERT_TRUE(definition.rarity == RARITY_ARTIFACT || definition.rarity == RARITY_RELIC);
+        ASSERT_TRUE(mm8::equipSlot(definition.type));
+        pParty->takeHoldingItem();
+        hero.inventory.clear();
+        std::vector<Skill> focuses = {SKILL_INVALID};
+        for (const auto &effect : reference::effects) {
+            if (effect.item != native)
+                continue;
+            auto skill = mm8::standardSkillItemAttribute(static_cast<Attribute>(effect.attribute));
+            if (effect.halfSkill != SKILL_INVALID)
+                skill = effect.halfSkill;
+            if (effect.attribute == 44)
+                skill = SKILL_BOW;
+            if (skill && std::ranges::find(focuses, *skill) == focuses.end())
+                focuses.push_back(*skill);
+        }
+        for (Skill focus : focuses) {
+            ++groups;
+            bool legal = false;
+            // Each native class/body supports the selected skill domain. Acquisition/promotion remain fixtures.
+            for (int cls = 0; cls < 16 && !legal; ++cls) {
+                hero.classType = *mm8::engineClass(cls);
+                for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+                    const int bodyClass = mm8::portraitRules().nativeClasses[face];
+                    if (bodyClass != cls && bodyClass != (cls & ~1))
+                        continue;
+                    hero.uCurrentFace = face;
+                    const bool needsSkill = isWeapon(definition.type) || definition.type == ITEM_TYPE_ARMOUR ||
+                        definition.type == ITEM_TYPE_SHIELD;
+                    if (!hero.CanEquip_RaceAndAlignmentCheck(id) || (needsSkill && hero.maxSkillMastery(definition.skill) == MASTERY_NONE))
+                        continue;
+                    if (focus != SKILL_INVALID && hero.maxSkillMastery(focus) == MASTERY_NONE)
+                        continue;
+                    legal = true;
+                    break;
+                }
+            }
+            ASSERT_TRUE(legal) << native << " focus" << std::to_underlying(focus);
+            hero.conditions.resetAll();
+            hero.pCharacterBuffs.fill(SpellBuff{});
+            hero.mm8CharacterBuffs.fill(SpellBuff{});
+            hero._stats.fill(100);
+            hero._statBonuses.fill(0);
+            hero.uBirthYear = pParty->uCurrentYear - 20;
+            hero.sAgeModifier = 0;
+            GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace);
+            game.goToInventory(0);
+            for (int rank : {0, 1, 60, 63}) {
+                for (int index = 0; index < 39; ++index) {
+                    const Skill skill = *mm8::engineSkill(index);
+                    hero.setSkillValue(skill, rank && hero.maxSkillMastery(skill) != MASTERY_NONE ?
+                        CombinedSkillValue(rank, MASTERY_NOVICE) : CombinedSkillValue());
+                }
+                hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+                hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+                if (mm8::nativeSkill(definition.skill) && !hero.getSkillValue(definition.skill))
+                    hero.setSkillValue(definition.skill, CombinedSkillValue::novice()); // Equip prerequisite, target bonuses remain gated.
+                for (bool identified : {false, true}) {
+                    for (bool broken : {false, true}) {
+                        SCOPED_TRACE(fmt::format("native{} rank{} identified{} broken{}", native, rank, identified, broken));
+                        pParty->takeHoldingItem();
+                        hero.inventory.clear();
+                        std::array<int, 47> before{};
+                        std::array<int, 7> stats{};
+                        for (int a = 0; a < 47; ++a)
+                            before[a] = hero.GetItemsBonus(static_cast<Attribute>(a));
+                        for (int a = 0; a < 7; ++a)
+                            stats[a] = hero.GetActualStat(static_cast<Attribute>(a));
+                        hero.health = hero.GetMaxHealth();
+                        hero.mana = hero.GetMaxMana();
+                        Item item = effect_test::nativeItem(id);
+                        item.flags = ItemFlags((identified ? 1 : 0) | (broken ? 2 : 0));
+                        ASSERT_TRUE(hero.inventory.tryAdd(item));
+                        const auto owned = equipment_selection::owned();
+                        ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, id));
+                        ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+                        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                        ASSERT_EQ(hero.inventory.find(id).zone(), INVENTORY_ZONE_EQUIPMENT);
+                        EXPECT_EQ(equipment_selection::owned(), owned);
+                        for (int a = 0; a < 47; ++a) {
+                            // Native combat attributes24..32 have separate selected-weapon consumers.
+                            if (a >= 24 && a <= 32)
+                                continue;
+                            const auto attr = static_cast<Attribute>(a);
+                            const auto effect = reference::effect(native, a);
+                            int delta = 0;
+                            if (!broken && effect) {
+                                delta = effect->flat + effect->independent;
+                                if (effect->halfSkill != SKILL_INVALID)
+                                    delta += hero.getSkillValue(effect->halfSkill).level() / 2;
+                                auto skill = mm8::standardSkillItemAttribute(attr);
+                                if (a == 44)
+                                    skill = SKILL_BOW;
+                                if (skill && !hero.getSkillValue(*skill))
+                                    delta = 0;
+                            }
+                            if (!broken && a == 9 && isPassiveEquipment(definition.type))
+                                delta += item.GetDamageDice() + item.GetDamageMod();
+                            EXPECT_EQ(hero.GetItemsBonus(attr), before[a] + delta) << a;
+                            if (a < 7)
+                                EXPECT_EQ(hero.GetActualStat(attr), stats[a] + delta);
+                            ++getters;
+                            if (!broken && effect && rank == 63 && identified && delta != 0)
+                                nonzeroLeaves.emplace(native, a);
+                        }
+                        ++rows;
+                    }
+                }
+            }
+        }
+    }
+    EXPECT_EQ(rows, groups * 4 * 4);
+    EXPECT_EQ(nonzeroLeaves.size(), reference::effects.size());
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_artifact_equipment_state_rows", rows);
+    testing::Test::RecordProperty("actual_attribute_getter_rows", getters);
+    testing::Test::RecordProperty("independent_nonzero_attribute_leaves", nonzeroLeaves.size());
+    testing::Test::RecordProperty("legal_native_class_skill_groups", groups);
+}
+
+
+GAME_TEST(MM8NativeRelicState, DISABLED_CaptureNativeAdverseAttributePanel) {
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.classType = CLASS_MM8_KNIGHT;
+    hero.uCurrentFace = 0;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero._stats.fill(100);
+    hero._statBonuses.fill(0);
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    hero.sAgeModifier = 0;
+    hero.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(10));
+    hero.health = hero.GetMaxHealth();
+    hero.mana = hero.GetMaxMana();
+    GameUI_ReloadPlayerPortraits(0, 0);
+    game.goToInventory(0);
+    const auto id = static_cast<ItemId>(523);
+    ASSERT_TRUE(hero.inventory.tryAdd(effect_test::nativeItem(id)));
+    ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, id));
+    ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+    ASSERT_EQ(hero.GetActualPersonality(), 85);
+    game.pressGuiButton("CharacterWindow_Stats");
+    game.tick();
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }

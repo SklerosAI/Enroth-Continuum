@@ -2,9 +2,19 @@
 
 #include <optional>
 
+#include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/ItemEnums.h"
 
 namespace mm8 {
+struct ArtifactAttributeRule {
+    int flat = 0;
+    int independent = 0;
+    std::optional<Skill> halfSkill;
+};
+
+// Native500-based switch at GOG490954. Half-rank sources replace the separate half-skill pool.
+ArtifactAttributeRule artifactAttributeRule(ItemId id, Attribute attribute);
+
 struct ArtifactDamageRule {
     DamageType type;
     int minimum;

@@ -461,3 +461,69 @@ GAME_TEST(MM8ProjectileOwner, NativeLastBodyKeepsImpactEquipmentThroughRealAirbo
     EXPECT_EQ(pParty->pCharacters.rosterAt(7).mana, 17);
     EXPECT_FALSE(pParty->pCharacters.rosterAt(7).inventory.entry(ITEM_SLOT_BOW));
 }
+
+
+GAME_TEST(MM8SkillItems, Native502IndependentArmsmasterComposesWith517AndOrdinaryMaximumInBothPolicies) {
+    create(game, CLASS_MM8_KNIGHT);
+    promote(5);
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_GE(hero.maxSkillMastery(SKILL_ARMSMASTER), MASTERY_GRANDMASTER);
+    hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    ASSERT_NO_FATAL_FAILURE(equip(game, 0, effect_test::nativeItem(static_cast<ItemId>(502))));
+    ASSERT_NO_FATAL_FAILURE(equip(game, 0, effect_test::nativeItem(static_cast<ItemId>(517))));
+    ASSERT_NO_FATAL_FAILURE(equip(game, 0, ordinaryBonus(ITEM_TYPE_BOOTS, ATTRIBUTE_SKILL_ARMSMASTER, 10)));
+    const auto source = chest_bulk::pack(*pParty);
+    for (bool correction : {false, true}) {
+        engine->config->gameplay.FixMM8ArtifactSkillStacking.setValue(correction);
+        // Native502+7 stays independent, while517+8 precedes the ordinary boots maximum10.
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_ARMSMASTER), correction ? 25 : 17);
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(correction ? 35 : 27, MASTERY_GRANDMASTER));
+        hero.inventory.find(static_cast<ItemId>(502))->SetBroken();
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_ARMSMASTER), correction ? 18 : 10);
+        hero.inventory.find(static_cast<ItemId>(502))->flags &= ~ITEM_BROKEN;
+        EXPECT_EQ(chest_bulk::pack(*pParty), source);
+    }
+    hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
+    EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_ARMSMASTER), 0);
+    EXPECT_FALSE(hero.getActualSkillValue(SKILL_ARMSMASTER));
+    testing::Test::RecordProperty("initialized_games", 1);
+}
+
+
+GAME_TEST(MM8SkillItems, LegalNativeAndSpecialWaterSourcesReplaceOneRawHalfRankPoolWithoutGrantingOrTruncatingStoredSkill) {
+    create(game, CLASS_MM8_NECROMANCER);
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_GE(hero.maxSkillMastery(SKILL_WATER), MASTERY_NOVICE);
+    ASSERT_NO_FATAL_FAILURE(equip(game, 0, effect_test::nativeItem(static_cast<ItemId>(530))));
+    ASSERT_NO_FATAL_FAILURE(equip(game, 0, effect_test::nativeItem(static_cast<ItemId>(535))));
+    Item ring = effect_test::nativeItem(normalItem(ITEM_TYPE_RING));
+    ring.specialEnchantment = ITEM_ENCHANTMENT_OF_WATER_MAGIC; // Declared legal native special-enchantment acquisition.
+    ASSERT_NO_FATAL_FAILURE(equip(game, 0, ring));
+    const auto sources = std::array{static_cast<ItemId>(530), static_cast<ItemId>(535), ring.itemId};
+    const auto original = chest_bulk::pack(*pParty);
+    int rows = 0;
+    for (int rank : {0, 1, 2, 59, 60, 61, 62, 63}) {
+        const auto stored = rank ? CombinedSkillValue(rank, MASTERY_NOVICE) : CombinedSkillValue();
+        hero.setSkillValue(SKILL_WATER, stored);
+        for (int mask = 0; mask < 8; ++mask) {
+            SCOPED_TRACE(fmt::format("rank{} brokenMask{}", rank, mask));
+            for (size_t index = 0; index < sources.size(); ++index) {
+                auto item = hero.inventory.find(sources[index]);
+                item->flags &= ~ITEM_BROKEN;
+                if (mask & (1 << index))
+                    item->SetBroken();
+            }
+            const int half = mask == 7 ? 0 : rank / 2;
+            EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_WATER), half);
+            EXPECT_EQ(hero.getActualSkillValue(SKILL_WATER), rank ?
+                CombinedSkillValue(std::min(60, rank + half), MASTERY_NOVICE) : CombinedSkillValue());
+            EXPECT_EQ(hero.getSkillValue(SKILL_WATER), stored);
+            ++rows;
+        }
+    }
+    for (ItemId id : sources)
+        hero.inventory.find(id)->flags &= ~ITEM_BROKEN;
+    EXPECT_EQ(chest_bulk::pack(*pParty), original);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_special_half_pool_states", rows);
+}

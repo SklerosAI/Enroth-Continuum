@@ -31,3 +31,27 @@ UNIT_TEST(MM8ArtifactEffects, NativeSwiftBelongsToSelectedWeaponIdsAndExcludesMm
         EXPECT_EQ(mm8::weaponHasNativeSwift(static_cast<ItemId>(id)), native) << id;
     }
 }
+
+
+UNIT_TEST(MM8ArtifactAttributes, NativeIndependentAndHalfRankPoolsCannotAliasOrdinaryBonuses) {
+    const auto spear = mm8::artifactAttributeRule(static_cast<ItemId>(502), ATTRIBUTE_SKILL_ARMSMASTER);
+    EXPECT_EQ(spear.flat, 0);
+    EXPECT_EQ(spear.independent, 7);
+    EXPECT_FALSE(spear.halfSkill);
+    const auto gauntlets = mm8::artifactAttributeRule(static_cast<ItemId>(517), ATTRIBUTE_SKILL_ARMSMASTER);
+    EXPECT_EQ(gauntlets.flat, 8);
+    EXPECT_EQ(gauntlets.independent, 0);
+    EXPECT_FALSE(gauntlets.halfSkill);
+    const auto water = mm8::artifactAttributeRule(static_cast<ItemId>(535), ATTRIBUTE_SKILL_WATER);
+    EXPECT_EQ(water.flat, 0);
+    EXPECT_EQ(water.independent, 0);
+    EXPECT_EQ(water.halfSkill, SKILL_WATER);
+    for (int id : {-1, 0, 1, 499, 538, 539, 540, 541, 542, 543, 802}) {
+        for (int a = -1; a <= 49; ++a) {
+            const auto rule = mm8::artifactAttributeRule(static_cast<ItemId>(id), static_cast<Attribute>(a));
+            EXPECT_EQ(rule.flat, 0);
+            EXPECT_EQ(rule.independent, 0);
+            EXPECT_FALSE(rule.halfSkill);
+        }
+    }
+}

@@ -390,27 +390,32 @@ stores rows up to `ITEM_LAST_TABLE_ROW` (802) for every title, and MM8 item ids 
 `ITEM_LAST_VALID` stays 799 for shared legacy ranges. MM8's explicit live definitions and typed item, graph and world
 codecs admit native IDs through802. MM7's wetsuit patch and general artifact bonus table are not applied to MM8.
 
-MM8's native Bow-skill equipment bonuses have a separate lookup: functional equipped artifact IDs 512, 517 and
-531 add 4, 8 and 5 ranks respectively, and an unlearned Bow skill gains none. The original `MM8-Rel.exe` artifact
-switch at `0x490954` selects the Bow attribute checks at `0x490343`, `0x4903C0` and `0x4904E9`. Backpack and broken
-items supply no bonus. These source rules feed the existing effective-rank Bow damage calculation; they do not
-establish other artifact effects or an original-bug comparison mode.
+MM8's generic artifact and Relic attribute switch at `MM8-Rel.exe` `0x490954` owns native definitions500..537.
+The title-owned typed rules preserve flat stat/resistance changes, the independent Armsmaster contribution and
+replacing half-rank magic-school sources. Adverse Relic effects apply while equipped even before identification.
+Broken and backpack items supply none. The later five Special definitions use `initializeSpecialItem` and their
+ordinary/special enchantment fields instead of this switch. MM7's artifact map remains separate.
 
-MM8 native standard skill attributes 16..23 take the largest functional ordinary enchantment strength, rather than
-adding them (`MM8-Rel.exe` `0x490590..0x4905C1`). Native item 517 adds 8 to Disarm18 and Armsmaster21
-(`0x4903BB..0x4903D1`); its separately implemented Bow44 effect stays independent. The bounded
-`MM8SkillItemBonuses` lookup supplies these two missing native effects without importing MM7 artifact identities.
-Other native artifact stat and skill entries remain outside this lookup. An unlearned skill, broken equipment or a
-backpack item contributes none at the live consumer.
+Native Bow attribute44 adds4,8,5 for the three selected artifact sources. Its live caller uses the same typed
+rules and retains the learned-skill gate. Native standard skill attributes16..23 take the largest functional
+ordinary enchantment strength rather than adding sources (`0x490590..0x4905C1`). Artifact flat contributions fold
+in equipment order under the original policy. Native502's Armsmaster contribution already has an independent
+accumulator in the original and remains independent in either policy. Half-rank school contributions replace one
+separate pool shared with special enchantments. They read stored raw rank, so a saved63 contributes31 before the
+separate effective-rank cap. An unlearned skill gains no equipment bonus.
 
-Default-on `gameplay.fix_mm8_artifact_skill_stacking` keeps that artifact delta independent of the ordinary maximum.
-GrayFace's MM8 `FixArtifactBonuses1/2` hooks (1.1 `0x48E659` and `0x48EC2D`) save the accumulator before the artifact,
-then move its delta to a separate pool. Disabling the option restores the original ordered fold: for example, an
-artifact+8 followed by an ordinary+10 yields10 instead of18. Native ordinary maximum selection and the native517
-bonus itself remain active in either mode. Existing nonstandard skill-enchantment handling is preserved. Authored
-`MM8SkillItems` controls use legal native equipment input, the original Abandoned Temple trap, ordinary maximum
-checks and actual Champion/Grandmaster-Armsmaster melee with explicit progression prerequisites. These bounded
-controls pass. Complete artifact catalogues and natural item/progression acquisition remain separate.
+Default-on `gameplay.fix_mm8_artifact_skill_stacking` keeps artifact flat skill deltas independent of the ordinary
+maximum. GrayFace's `FixArtifactBonuses1/2` hooks (1.1 `0x48E659` and `0x48EC2D`) save the accumulator before the
+artifact, then move its delta to a separate pool. Disabling the option restores the original ordered fold. For
+example, artifact+8 followed by ordinary+10 yields10 instead of18. The native skill effects remain active in either
+mode. Actual equipment controls cover legal class/body/skill prerequisites, identification/broken states, native
+attribute leaves, raw-rank endpoints and mixed ordinary/artifact pools. Ordinary-file continuation retains the
+selected Relic owner and derives its effects after fresh loading. Natural acquisition and complete weapon,
+enchantment, temporary-effect and campaign catalogues remain separate.
+See [native rules](../src/Engine/MM8/MM8ArtifactEffects.cpp),
+[attribute controls](../test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp),
+[skill consumers](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp) and
+[file continuation](../test/Bin/GameTest/GameTests_MM8ItemContinuationProfile.cpp).
 
 Default-on `gameplay.fix_mm8_monster_corpse_attack` implements GrayFace H12 only for real-time actor-target melee.
 The original GOG routine queues the completed blow at `0x402244` and falls through `0x40224E` into another decision
@@ -1440,7 +1445,8 @@ unlearned inspection controls.
 The public [MMExtension Item schema](https://grayface.github.io/mm/ext/ref/#structs.Item) lists item metadata
 separately from Player condition fields such as Cursed, checked December 20, 2026. It does not name a separate
 cursed-item field. Unknown item bits remain opaque, without claiming that every unknown bit is unused. Harmful
-item sources and adverse Relic effects retain their own unfinished disposition under ITEM-08.
+item sources and the remaining Special-item/repair/expiry composition stay open under ITEM-08. Generic native
+Relic attributes have actual equipment and fresh-file controls as described above.
 
 ## Native vitality state and derived values
 

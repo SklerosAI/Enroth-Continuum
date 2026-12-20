@@ -2589,14 +2589,8 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
             return 0;
         int bonus = 0;
         for (InventoryConstEntry entry : inventory.functionalEquipment()) {
-            // MM8-Rel.exe's jump table at 0x490954 selects Bow attribute44 bonuses at 0x490343,
-            // 0x4903C0 and 0x4904E9. MM7's artifact numbers and Bow bonuses have different identities.
-            switch (std::to_underlying(entry->itemId)) {
-            case 512: bonus += 4; break;
-            case 517: bonus += 8; break;
-            case 531: bonus += 5; break;
-            default: break;
-            }
+            if (entry->rarity() == RARITY_ARTIFACT || entry->rarity() == RARITY_RELIC)
+                bonus += mm8::artifactAttributeRule(entry->itemId, attr).flat;
         }
         return bonus;
     }
@@ -2609,8 +2603,9 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
             int halfSkill = 0;
             for (InventoryConstEntry entry : inventory.functionalEquipment()) {
                 if (entry->rarity() == RARITY_ARTIFACT || entry->rarity() == RARITY_RELIC) {
-                    pool.addArtifact(mm8::native517SkillBonus(entry->itemId, attr),
-                        engine->config->gameplay.FixMM8ArtifactSkillStacking.value());
+                    const auto rule = mm8::artifactAttributeRule(entry->itemId, attr);
+                    pool.addArtifact(rule.flat, engine->config->gameplay.FixMM8ArtifactSkillStacking.value());
+                    pool.artifact += rule.independent; // Native502 already uses a separate accumulator in vanilla.
                 } else if (entry->standardEnchantment == attr) {
                     pool.addOrdinary(entry->standardEnchantmentStrength);
                 } else {
@@ -2860,6 +2855,11 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
                 if (entry->rarity() == RARITY_ARTIFACT || entry->rarity() == RARITY_RELIC) {
                     if (engine->gameTitle() == GameTitle::MM6) {
                         v62 += mm6::artifactAttributeBonus(entry->itemId, attr);
+                    } else if (engine->gameTitle() == GameTitle::MM8) {
+                        const auto rule = mm8::artifactAttributeRule(entry->itemId, attr);
+                        v62 += rule.flat + rule.independent;
+                        if (rule.halfSkill)
+                            v61 = getSkillValue(*rule.halfSkill).level() / 2;
                     } else {
                         entry->GetItemBonusArtifact(this, attr, &v62);
                     }

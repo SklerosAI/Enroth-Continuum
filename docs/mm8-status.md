@@ -97,6 +97,13 @@ re-equipping through three native-eligible specialists. A separate zero-difficul
 inspection. Twelve focused cases and scoped static checks pass. Whole records and stored resources remain
 conserved, and repair does not recharge an empty Wand. ITEM-08 remains open for harmful/Relic state disposition,
 so the requested goal stays at nineteen complete. Production and earlier full/file evidence remain unchanged.
+The native artifact-attribute dependency then reproduces missing adverse Relic penalties and repairs the title-owned
+flat, independent and half-skill pools. The actual native catalogue, mixed-skill consumers, fresh-file continuation
+and hidden Relic frame pass. The full integration passes 2,113 unit, 919 MM8, 844 MM7 and seventeen enabled MM8
+checks. Forty-five declared optional/reference skips retain their exact triggers. Scoped static checks pass.
+MM6 retains its unchanged legacy reachability and historical passing evidence. ITEM-08 remains open for the
+remaining Special-item and recovery composition. ITEM-12 still owns the complete weapon/enchantment effect
+catalogue. The goal remains nineteen complete, with installed apps and owner profiles unchanged.
 
 
 

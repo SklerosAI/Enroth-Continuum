@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -22,6 +23,7 @@
 
 #include "Application/GameConfig.h"
 
+#include "Engine/AttackList.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -1346,4 +1348,270 @@ GAME_TEST(MM8NativeActorDomains, FiniteTemplatesFactionsPreferenceCandidatesAndA
     testing::Test::RecordProperty("actual_native_and_declared_preference_contacts", contacts);
     testing::Test::RecordProperty("actual_dual_mode_morale_rows", moraleRows);
     testing::Test::RecordProperty("native_integer_equality_morale_boundary_disposition", "open until native precision control is pinned");
+}
+
+
+namespace native_actor_programs {
+class ProgramRandom final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return peek(hi); }
+    int peek(int hi) const override { return hi <= 10 ? std::min(1, hi - 1) : hi - 1; }
+    void seed(int) override {}
+};
+struct Packet {
+    SpriteId type;
+    Vec3f position, velocity;
+    int facing;
+    friend bool operator==(const Packet &, const Packet &) = default;
+};
+void reset(EngineController &game) {
+    ASSERT_TRUE(attackList.empty());
+    ASSERT_NO_FATAL_FAILURE(native_actor_domains::reset(game));
+    engine->config->debug.NoDamage.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.conditions.resetAll();
+    hero.inventory.clear();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    hero._stats.fill(13);
+    hero._statBonuses.fill(0);
+    hero._stats[ATTRIBUTE_ACCURACY] = 2000;
+    hero._melee_dmg_bonus = 100; // Declared deterministic lethal input, not earned equipment or training.
+    hero.health = 1000000;
+    hero.timeToRecovery = 0_ticks;
+    pParty->setActiveCharacterIndex(0);
+}
+void ready(int id) {
+    auto &actor = pActors[id];
+    actor.monsterInfo.recoveryTime = 0_ticks;
+    actor.currentActionTime = actor.currentActionLength = 0_ticks;
+    actor.aiState = Standing;
+    actor.velocity = {};
+}
+void hold(int id) {
+    ASSERT_TRUE(pActors[id].buffs[ACTOR_BUFF_PARALYZED].Apply(
+        pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+}
+} // namespace native_actor_programs
+
+GAME_TEST(MM8NativeActorPrograms, OriginalHealAdmissionMultishotAndEarnedDeathSourcesShareOneGame) {
+    namespace np = native_actor_programs;
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game, CLASS_MM8_KNIGHT));
+    np::ProgramRandom random;
+    ScopedRollback<RandomEngine *> guard(&grng, &random);
+    int healRows = 0, shotRows = 0, deathRows = 0;
+    struct Heal { int native, rank; Mastery mastery; };
+    const std::array heals = {Heal{46, 5, MASTERY_EXPERT}, Heal{47, 7, MASTERY_MASTER}, Heal{48, 11, MASTERY_GRANDMASTER}};
+    for (const auto &row : heals) {
+        for (int mode = 0; mode < 3; ++mode) {
+            SCOPED_TRACE(fmt::format("Original Heal body{} mode{}", row.native, mode));
+            ASSERT_NO_FATAL_FAILURE(np::reset(game));
+            const int actor = game.spawnMonster(ahead(1000), static_cast<MonsterId>(row.native), SPAWN_STATIONARY)->id;
+            auto &source = pActors[actor];
+            ASSERT_EQ(source.monsterInfo.spell2Id, SPELL_BODY_FIRST_AID);
+            ASSERT_EQ(source.monsterInfo.spell2SkillMastery, CombinedSkillValue(row.rank, row.mastery));
+            ASSERT_GT(source.monsterInfo.spell2UseChance, 0);
+            source.monsterInfo.spell1UseChance = source.monsterInfo.attack2Chance = 0;
+            source.monsterInfo.spell2UseChance = 100; // Isolate the original second-slot payload, not its natural random chance.
+            const int full = source.monsterInfo.hp;
+            const int healing = 5 + row.rank * 2; // Native405A20/451720 rolls rank dice, scripted interior face2.
+            ASSERT_GT(full, healing + 5);
+            const int before = mode == 0 ? full - healing - 3 : mode == 1 ? full - 1 : full;
+            source.hp = before;
+            np::ready(actor); // Supply readiness after the HP fixture, before the next ordinary AI decision.
+            auto state = actorTapes.aiState(actor);
+            auto health = actorTapes.hp(actor);
+            auto partyHealth = charTapes.hp(0);
+            test.startTaping();
+            game.tick();
+            for (int frame = 0; frame < 1200; ++frame) {
+                if (mode < 2 ? health.back() != before : partyHealth.back() < partyHealth.front())
+                    break;
+                game.tick();
+            }
+            if (mode < 2) {
+                EXPECT_CONTAINS(state, AttackingRanged4);
+                EXPECT_EQ(health, tape(before, std::min(full, before + healing)));
+            } else {
+                EXPECT_FALSE(state.contains(AttackingRanged4));
+                EXPECT_CONTAINS(state, AttackingRanged1);
+                EXPECT_EQ(health, tape(full));
+                EXPECT_LT(partyHealth.delta(), 0); // Healthy refusal must reach a real primary fallback, not an idle fixture.
+            }
+            test.stopTaping();
+            pActors[actor].aiState = Removed;
+            ++healRows;
+        }
+    }
+    for (int native : {110, 111}) {
+        SCOPED_TRACE(fmt::format("Original primary shot body{}", native));
+        ASSERT_NO_FATAL_FAILURE(np::reset(game));
+        const int actor = game.spawnMonster(ahead(1400), static_cast<MonsterId>(native), SPAWN_STATIONARY)->id;
+        auto &source = pActors[actor];
+        const int count = native == 111 ? 3 : 1;
+        const auto missile = source.monsterInfo.attack1MissileType;
+        ASSERT_EQ(missile, native == 111 ? MONSTER_PROJECTILE_AIR_BOLT : MONSTER_PROJECTILE_FIRE_BOLT);
+        const auto projectile = spriteForMonsterProjectile(missile);
+        ASSERT_EQ(source.monsterInfo.specialAbilityType, count == 3 ? MONSTER_SPECIAL_ABILITY_MULTI_SHOT : MONSTER_SPECIAL_ABILITY_NONE);
+        if (count == 3)
+            ASSERT_EQ(source.monsterInfo.specialAbilityDamageDiceBonus, 3);
+        source.monsterInfo.spell1UseChance = source.monsterInfo.spell2UseChance = source.monsterInfo.attack2Chance = 0;
+        np::ready(actor);
+        auto state = actorTapes.aiState(actor);
+        auto health = charTapes.hp(0);
+        auto flights = tapes.custom([actor, projectile] {
+            std::vector<np::Packet> result;
+            for (const auto &sprite : pSpriteObjects) {
+                if (sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(actor) && sprite.spriteId == projectile) {
+                    EXPECT_EQ(sprite.spellCasterAbility, ABILITY_ATTACK1);
+                    EXPECT_EQ(sprite.uSpellID, SPELL_NONE);
+                    result.push_back({sprite.spriteId, sprite.vPosition, sprite.vVelocity, sprite.uFacing});
+                }
+            }
+            return result;
+        });
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1200 && flights.back().size() != count; ++frame)
+            game.tick();
+        ASSERT_EQ(flights.back().size(), count);
+        EXPECT_CONTAINS(state, AttackingRanged1);
+        const auto launch = flights.back();
+        ASSERT_NO_FATAL_FAILURE(np::hold(actor)); // Freeze only later volleys, first launch and flying packets remain runtime-owned.
+        const int facing = launch[0].facing;
+        for (int ray = 0; ray < count; ++ray) {
+            const auto &packet = launch[ray];
+            const int yaw = facing + (ray == 1 ? 30 : ray == 2 ? -30 : 0);
+            const float horizontal = std::hypot(packet.velocity.x, packet.velocity.y);
+            ASSERT_GT(horizontal, 0);
+            EXPECT_NEAR(packet.velocity.x / horizontal, TrigLUT.cos(yaw), 0.02f);
+            EXPECT_NEAR(packet.velocity.y / horizontal, TrigLUT.sin(yaw), 0.02f);
+            EXPECT_EQ(packet.facing, facing); // Original packet facing stays central while Create receives each ray's yaw.
+        }
+        for (int frame = 0; frame < 1200 && health.delta() == 0; ++frame)
+            game.tick();
+        EXPECT_LT(health.delta(), 0);
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++shotRows;
+    }
+    for (int native : {142, 143, 144, 160, 161, 162, 110}) {
+        SCOPED_TRACE(fmt::format("Earned original death body{}", native));
+        ASSERT_NO_FATAL_FAILURE(np::reset(game));
+        const bool explosive = native != 110;
+        const auto original = pMonsterStats->infos[static_cast<MonsterId>(native)];
+        ASSERT_EQ(original.specialAbilityType, explosive ? MONSTER_SPECIAL_ABILITY_EXPLODE : MONSTER_SPECIAL_ABILITY_NONE);
+        if (explosive)
+            ASSERT_EQ(original.field_3C_some_special_attack, std::to_underlying(DAMAGE_PHYSICAL));
+        const int actor = game.spawnMonster(ahead(200), static_cast<MonsterId>(native), SPAWN_STATIONARY)->id;
+        ASSERT_NO_FATAL_FAILURE(np::hold(actor));
+        pActors[actor].monsterInfo.spell1UseChance = pActors[actor].monsterInfo.spell2UseChance = 0;
+        pActors[actor].group = 900;
+        const Vec3f center = pActors[actor].pos + Vec3f(0, 0, pActors[actor].height * .75f);
+        std::array<int, 4> observers{};
+        for (int role = 0; role < observers.size(); ++role) {
+            const Vec3f position = aside(role == 2 ? 2000 : 250, role == 0 ? 180 : role == 1 ? -180 : role == 3 ? 300 : 0);
+            const int observer = game.spawnMonster(position, MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+            observers[role] = observer;
+            auto &body = pActors[observer];
+            body.hp = body.monsterInfo.hp = 10000; // Durable, zero-AC/resistance receiving fixtures, not natural monster growth.
+            body.monsterInfo.ac = body.monsterInfo.resPhysical = 0;
+            ASSERT_NO_FATAL_FAILURE(np::hold(observer));
+            if (role == 3) {
+                body.group = 900; // Same-group friendly negative, with no Berserk state.
+            } else {
+                ASSERT_TRUE(body.buffs[ACTOR_BUFF_BERSERK].Apply(
+                    pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+            }
+            if (role == 1)
+                body.monsterInfo.resPhysical = 200; // Native monster physical immunity sentinel.
+            EXPECT_EQ(pActors[actor].GetActorsRelation(&body) != HOSTILITY_FRIENDLY, role != 3);
+            const float distance = (body.pos + Vec3f(0, 0, body.height / 2) - center).length();
+            if (role == 2) {
+                EXPECT_GT(distance, 512 + body.radius);
+            } else {
+                EXPECT_LT(distance, 512 + body.radius);
+                ASSERT_TRUE(Check_LineOfSight(body.pos + Vec3f(0, 0, 50), center));
+            }
+        }
+        pActors[actor].hp = 1; // Softening prerequisite, only the ordinary player input below earns death.
+        pActors[actor].monsterInfo.ac = 0;
+        pActors[actor].monsterInfo.resPhysical = 0;
+        auto state = actorTapes.aiState(actor);
+        auto health = charTapes.hp(0);
+        auto receivers = tapes.custom([observers] {
+            std::vector<int> result;
+            for (int id : observers)
+                result.push_back(pActors[id].hp);
+            return result;
+        });
+        auto deliveries = tapes.custom([observers] {
+            std::vector<Pid> result;
+            for (int id : observers)
+                result.push_back(pActors[id].lastCharacterIdToHit);
+            return result;
+        });
+        auto packets = tapes.custom([actor, center] {
+            std::vector<SpriteId> result;
+            for (const auto &sprite : pSpriteObjects) {
+                if (sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(actor) &&
+                    (sprite.spriteId == SPRITE_OBJECT_EXPLODE || sprite.spriteId == SPRITE_OBJECT_EXPLODE_IMPACT)) {
+                    EXPECT_EQ(sprite.spellCasterAbility, ABILITY_SPECIAL);
+                    EXPECT_EQ(sprite.uSpellID, SPELL_NONE);
+                    EXPECT_NEAR((sprite.vPosition - center).length(), 0, 1);
+                    result.push_back(sprite.spriteId);
+                }
+            }
+            return result;
+        });
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        for (int frame = 0; frame < 300 && pActors[actor].aiState != Dying && pActors[actor].aiState != Dead; ++frame)
+            game.tick();
+        ASSERT_TRUE(pActors[actor].aiState == Dying || pActors[actor].aiState == Dead);
+        game.tick(120); // Ordinary zero-speed sprite expiry/impact and frame-owned AoE settlement.
+        EXPECT_TRUE(state.contains(Dying) || state.contains(Dead));
+        const auto emitted = packets.flatten();
+        if (explosive) {
+            // Frame-end tapes can first see601 after earned death and zero-speed impact settle in the same tick.
+            // Native403169/404A87 proves the600producer, this observation claims only its retained601packet.
+            EXPECT_CONTAINS(emitted, SPRITE_OBJECT_EXPLODE_IMPACT);
+            const int damage = original.specialAbilityDamageDiceRolls * 2 + original.specialAbilityDamageDiceBonus;
+            EXPECT_EQ(receivers.back()[0], 10000 - damage); // Native437880 passes retained packet4 to the hostile actor consumer.
+            const int primary = original.attack1DamageDiceRolls * 2 + original.attack1DamageBonus;
+            EXPECT_EQ(health.delta(), -primary); // Native46C042 queues ability0 for party receiving, distinct from actor4.
+        } else {
+            EXPECT_TRUE(emitted.empty());
+            EXPECT_EQ(receivers.back()[0], 10000);
+            EXPECT_EQ(health.delta(), 0);
+        }
+        for (int role = 0; role < observers.size(); ++role) {
+            EXPECT_FALSE(deliveries.front()[role]);
+            EXPECT_EQ(deliveries.back()[role], explosive && role < 2 ? Pid::actor(actor) : Pid());
+            if (role)
+                EXPECT_EQ(receivers.back()[role], 10000); // Physical-immune, far hostile and friendly each remain untouched.
+        }
+        EXPECT_EQ(pActors[actor].monsterInfo.specialAbilityDamageDiceRolls, original.specialAbilityDamageDiceRolls);
+        EXPECT_EQ(pActors[actor].monsterInfo.specialAbilityDamageDiceSides, original.specialAbilityDamageDiceSides);
+        ASSERT_TRUE(attackList.empty());
+        const auto settled = receivers.back();
+        const int partySettled = health.back();
+        game.tick(80);
+        EXPECT_EQ(receivers.back(), settled);
+        EXPECT_EQ(health.back(), partySettled);
+        test.stopTaping();
+        ++deathRows;
+    }
+    EXPECT_EQ(healRows, 9);
+    EXPECT_EQ(shotRows, 2);
+    EXPECT_EQ(deathRows, 7);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_authored_heal_admission_and_cap_rows", healRows);
+    testing::Test::RecordProperty("actual_authored_multishot_and_single_source_rows", shotRows);
+    testing::Test::RecordProperty("actual_earned_original_death_source_rows", deathRows);
+    testing::Test::RecordProperty("actual_native_program_source_episodes", healRows + shotRows + deathRows);
+    testing::Test::RecordProperty("faction_prerequisite", "Declared Berserk receiving actors, not natural family48 hostility");
 }

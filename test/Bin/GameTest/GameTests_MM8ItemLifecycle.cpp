@@ -2,6 +2,10 @@
 #include <array>
 #include <deque>
 #include <cstring>
+#include <cmath>
+#include <numbers>
+#include <set>
+#include <tuple>
 #include <memory>
 #include <initializer_list>
 #include <string>
@@ -2005,5 +2009,271 @@ GAME_TEST(MM8WorldTreasureProbe, EveryNativeRangeEndpointReachesItsActualPotionT
         testing::Test::RecordProperty("initialized_games", 1);
         testing::Test::RecordProperty("native_world_range_cells", 49);
         testing::Test::RecordProperty("native_world_range_endpoint_rows", rows);
+    });
+}
+
+
+GAME_TEST(MM8ItemLifecycle, ParsedSummonByteCountsGenerateOnceBeforeWholeRecordCopiesAndNativeRotationDraws) {
+    ASSERT_TRUE(engine->config->gameplay.FixItemGeneration.value());
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreSprites(&pSpriteObjects, std::vector<SpriteObject>());
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        int rows = 0, emitted = 0;
+        for (bool encoded : {false, true}) {
+            for (int count : {0, 1, 255}) {
+                for (bool rotate : {false, true}) {
+                    SCOPED_TRACE(fmt::format("encoded={} count={} rotate={}", encoded, count, rotate));
+                    pSpriteObjects.clear();
+                    // Native event offsets25/26 are zero-extended bytes at GOG4453BA/4453B3.
+                    std::string wire(27, '\0');
+                    wire[0] = 26;
+                    wire[1] = static_cast<char>(0xE8);
+                    wire[2] = static_cast<char>(0xFD);
+                    wire[4] = 34;
+                    const auto dword = [&](int offset, uint32_t value) {
+                        for (int byte = 0; byte < 4; ++byte)
+                            wire[offset + byte] = static_cast<char>((value >> (8 * byte)) & 255);
+                    };
+                    dword(5, encoded ? 2138 : 138);
+                    dword(9, static_cast<uint32_t>(static_cast<int>(pParty->pos.x)));
+                    dword(13, static_cast<uint32_t>(static_cast<int>(pParty->pos.y)));
+                    dword(17, static_cast<uint32_t>(static_cast<int>(pParty->pos.z) + 100));
+                    dword(21, 64);
+                    wire[25] = static_cast<char>(count);
+                    wire[26] = rotate ? 1 : 0;
+                    const auto program = EvtProgram::load(Blob::fromString(wire), GameTitle::MM8);
+                    const auto &instruction = program.instruction(65000, 0);
+                    ASSERT_EQ(instruction.data.summon_item_descr.count, count);
+                    ASSERT_EQ(instruction.data.summon_item_descr.random_rotate, rotate);
+                    std::vector<std::pair<int, int>> script;
+                    if (encoded)
+                        script = {{35, 0}, {100, 99}, {40, 0}, {205, 0}, {5, 0}};
+                    if (rotate) {
+                        for (int i = 0; i < count; ++i) {
+                            script.emplace_back(2048, i % 2 ? 0 : 2047);
+                            script.emplace_back(512, i % 2 ? 0 : 511);
+                        }
+                    }
+                    forced_generation_test::ScriptRandom random(script);
+                    ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                    EvtInterpreter interpreter;
+                    EXPECT_EQ(interpreter.executeInstruction(instruction).type, EVT_FLOW_NEXT);
+                    EXPECT_TRUE(random.consumed());
+                    EXPECT_EQ(random.bounds, random.expectedBounds());
+                    ASSERT_EQ(pSpriteObjects.size(), static_cast<size_t>(count));
+                    const auto expected = forced_generation_test::expectedItem(138, encoded ? 1 : 0, encoded ? 1 : 0, 0, 1);
+                    for (int i = 0; i < count; ++i) {
+                        const auto &sprite = pSpriteObjects[i];
+                        EXPECT_NE(sprite.uObjectDescID, 0);
+                        EXPECT_EQ(captureMM8WorldItem(sprite.containing_item, mm8::liveInventoryContext()), expected);
+                        const int yaw = rotate ? (i % 2 ? 0 : 2047) : 0;
+                        const int pitch = rotate ? 256 + (i % 2 ? 0 : 511) / 2 : 512;
+                        EXPECT_EQ(sprite.uFacing, yaw);
+                        const double yawRadians = yaw * (2 * std::numbers::pi / 2048);
+                        const double pitchRadians = pitch * (2 * std::numbers::pi / 2048);
+                        EXPECT_NEAR(sprite.vVelocity.x, 64 * std::cos(yawRadians) * std::cos(pitchRadians), 0.001);
+                        EXPECT_NEAR(sprite.vVelocity.y, 64 * std::sin(yawRadians) * std::cos(pitchRadians), 0.001);
+                        EXPECT_NEAR(sprite.vVelocity.z, 64 * std::sin(pitchRadians), 0.001);
+                        EXPECT_EQ(sprite.vPosition, sprite.initialPosition);
+                    }
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                    emitted += count;
+                    ++rows;
+                }
+            }
+        }
+        EXPECT_EQ(rows, 12);
+        EXPECT_EQ(emitted, 1024);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_summon_byte_count_rows", rows);
+        testing::Test::RecordProperty("whole_summon_copies", emitted);
+    });
+}
+
+
+GAME_TEST(MM8ItemLifecycle, NativeActorGoldConfigurationsUseDiceEndpointsAndKeepTheirCachedWholeOwner) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    auto native = std::make_unique<MonsterStats>();
+    native->Initialize(engine->resources()->eventsData("monsters.txt"), GameTitle::MM8, MONSTER_MISSILE_NAMES_VANILLA);
+    std::set<std::pair<int, int>> configurations;
+    for (const MonsterInfo &info : native->infos)
+        if (!info.internalName.empty())
+            configurations.emplace(info.goldDiceRolls, info.goldDiceSides);
+    ASSERT_FALSE(configurations.empty());
+    const bool old = engine->config->gameplay.FixMM8TelepathyLoot.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TelepathyLoot.setValue(old));
+    game.runGameRoutine([&] {
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        int rows = 0;
+        for (const auto &[rolls, sides] : configurations) {
+            for (bool fixed : {false, true}) {
+                engine->config->gameplay.FixMM8TelepathyLoot.setValue(fixed);
+                for (bool maximum : {false, true}) {
+                    SCOPED_TRACE(fmt::format("rolls={} sides={} fixed={} maximum={}", rolls, sides, fixed, maximum));
+                    Actor actor;
+                    actor.monsterInfo.goldDiceRolls = rolls;
+                    actor.monsterInfo.goldDiceSides = sides;
+                    // Suppress treasure only in this gold-pair domain. Its native chance draw still occurs when M36 is off.
+                    actor.monsterInfo.treasureDropChance = 0;
+                    MM8ItemRecord seed;
+                    seed.setRawDword(MM8ItemDword::FLAGS, 0x80000000);
+                    seed.setRawByte(MM8ItemByte::MAX_CHARGES, 17);
+                    seed.setRawByte(MM8ItemByte::OWNER, 13);
+                    seed.setRawByte(MM8ItemByte::PADDING, 0xA4);
+                    applyMM8WorldItem(seed, MM8InventoryContext({}), &actor.items[3]);
+                    std::vector<std::pair<int, int>> script;
+                    if (rolls && sides)
+                        script.assign(rolls, {sides, maximum ? sides - 1 : 0});
+                    if (!fixed)
+                        script.emplace_back(100, 99);
+                    forced_generation_test::ScriptRandom random(script);
+                    {
+                        ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                        actor.SetRandomGoldIfTheresNoItem();
+                    }
+                    EXPECT_TRUE(random.consumed());
+                    EXPECT_EQ(random.bounds, random.expectedBounds());
+                    auto expected = seed;
+                    const int amount = sides ? rolls * (maximum ? sides : 1) : 0;
+                    if (amount) {
+                        expected.setRawDword(MM8ItemDword::NUMBER, 187);
+                        expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, amount);
+                    }
+                    EXPECT_EQ(captureMM8WorldItem(actor.items[3], mm8::liveInventoryContext()), expected);
+                    EXPECT_TRUE(actor.ActorHasItem());
+                    // A repeat inspection keeps the same complete gold owner and never rerolls a cached positive amount.
+                    forced_generation_test::ScriptRandom cached(fixed ? std::vector<std::pair<int, int>>() :
+                        std::vector<std::pair<int, int>>{{100, 99}});
+                    {
+                        ScopedRollback<RandomEngine *> restoreRandom(&grng, &cached);
+                        actor.SetRandomGoldIfTheresNoItem();
+                    }
+                    EXPECT_TRUE(cached.consumed());
+                    EXPECT_EQ(cached.bounds, cached.expectedBounds());
+                    EXPECT_EQ(captureMM8WorldItem(actor.items[3], mm8::liveInventoryContext()), expected);
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                    ++rows;
+                }
+            }
+        }
+        EXPECT_EQ(rows, static_cast<int>(configurations.size()) * 4);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_gold_configurations", configurations.size());
+        testing::Test::RecordProperty("native_gold_endpoint_mode_rows", rows);
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, NativeActorTreasureConfigurationsKeepChanceThresholdDrawsAndDeferOnlyTheEarlyFactory) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    auto native = std::make_unique<MonsterStats>();
+    native->Initialize(engine->resources()->eventsData("monsters.txt"), GameTitle::MM8, MONSTER_MISSILE_NAMES_VANILLA);
+    std::set<std::tuple<int, ItemTreasureLevel, RandomItemType>> configurations;
+    for (const MonsterInfo &info : native->infos)
+        if (!info.internalName.empty())
+            configurations.emplace(info.treasureDropChance, info.treasureLevel, info.treasureType);
+    ASSERT_FALSE(configurations.empty());
+    const bool old = engine->config->gameplay.FixMM8TelepathyLoot.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TelepathyLoot.setValue(old));
+    game.runGameRoutine([&] {
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        int rows = 0, delegated = 0, undefinedLevelRows = 0;
+        for (const auto &[chance, level, type] : configurations) {
+            const std::set<int> rolls = {0, std::max(0, chance - 1), std::min(99, chance), 99};
+            for (bool fixed : {false, true}) {
+                engine->config->gameplay.FixMM8TelepathyLoot.setValue(fixed);
+                for (int roll : rolls) {
+                    SCOPED_TRACE(fmt::format("chance={} level={} type={} fixed={} roll={}", chance,
+                        std::to_underlying(level), std::to_underlying(type), fixed, roll));
+                    if (!fixed && roll < chance && level == ITEM_TREASURE_LEVEL_7) {
+                        // Original row108 requests L7 Scroll. Native overreads the six-column table, so no ordinary-tier oracle is invented here.
+                        ++undefinedLevelRows;
+                        continue;
+                    }
+                    Actor actor;
+                    // Native treasure tuple with gold inhibited here. Gold dice domains have their own full endpoint matrix.
+                    actor.monsterInfo.treasureDropChance = chance;
+                    actor.monsterInfo.treasureLevel = level;
+                    actor.monsterInfo.treasureType = type;
+                    MM8ItemRecord seed;
+                    seed.setRawDword(MM8ItemDword::FLAGS, 0x80000000);
+                    seed.setRawByte(MM8ItemByte::MAX_CHARGES, 17);
+                    seed.setRawByte(MM8ItemByte::PADDING, 0xA6);
+                    applyMM8WorldItem(seed, MM8InventoryContext({}), &actor.items[2]);
+                    Item expectedItem = actor.items[2];
+                    std::vector<std::pair<int, int>> script;
+                    if (!fixed)
+                        script.emplace_back(100, roll);
+                    if (!fixed && roll < chance && level != ITEM_TREASURE_LEVEL_INVALID) {
+                        // Compose the already accepted finite factory contract, observing this producer's exact forwarded tuple and prefix.
+                        forced_generation_test::CallerRandom reference;
+                        {
+                            ScopedRollback<RandomEngine *> restoreRandom(&grng, &reference);
+                            pItemTable->generateItem(level, type, &expectedItem);
+                        }
+                        for (int bound : reference.bounds) {
+                            ASSERT_GT(bound, 0);
+                            script.emplace_back(bound, bound == 100 ? 99 : 0);
+                        }
+                        ++delegated;
+                    }
+                    const auto expected = captureMM8WorldItem(expectedItem, mm8::liveInventoryContext());
+                    forced_generation_test::ScriptRandom random(script);
+                    {
+                        ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                        actor.SetRandomGoldIfTheresNoItem();
+                    }
+                    EXPECT_TRUE(random.consumed());
+                    EXPECT_EQ(random.bounds, random.expectedBounds());
+                    EXPECT_EQ(captureMM8WorldItem(actor.items[2], mm8::liveInventoryContext()), expected);
+                    EXPECT_EQ(actor.items[3].itemId, ITEM_NULL);
+                    EXPECT_TRUE(actor.ActorHasItem());
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                    ++rows;
+                }
+            }
+        }
+        ASSERT_GT(delegated, 0);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_treasure_configurations", configurations.size());
+        testing::Test::RecordProperty("native_treasure_threshold_mode_rows", rows);
+        testing::Test::RecordProperty("actual_early_factory_delegations", delegated);
+        testing::Test::RecordProperty("undefined_native_level_seven_generation_rows_deferred", undefinedLevelRows);
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, NativeChestMarkerPermutationsConsumePhysicalSourceOrderWithoutMovingOtherSlots) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreChests(&vChests, vChests);
+        auto &mapLevel = pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel;
+        ScopedRollback restoreMapLevel(&mapLevel, static_cast<MapTreasureLevel>(4));
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        for (bool highFirst : {false, true}) {
+            SCOPED_TRACE(highFirst);
+            Chest seed = chest_choice_test::seedChest({0, 2});
+            Chest_MM7 wire{};
+            captureMM8Chest(seed, mm8::liveInventoryContext(), &wire);
+            wire.items[0].itemId = highFirst ? -6 : -1;
+            wire.items[2].itemId = highFirst ? -1 : -6;
+            applyMM8Chest(wire, mm8::nativeChestSizes()[3], mm8::liveInventoryContext(), &seed);
+            vChests = {seed};
+            auto expected = forced_generation_test::chestRecords(seed);
+            // At native map4 marker -1 maps to1..1 and -6 to5..5. Distinct gold bounds expose source traversal.
+            expected[0] = chest_choice_test::expectedRecord(0, highFirst ? 189 : 187, highFirst ? 1000 : 50, 1);
+            expected[2] = chest_choice_test::expectedRecord(2, highFirst ? 187 : 189, highFirst ? 50 : 1000, 1);
+            forced_generation_test::ScriptRandom random({{100, 20}, {5, 0}, {1, 0}, {highFirst ? 1001 : 51, 0},
+                {5, 0}, {1, 0}, {highFirst ? 51 : 1001, 0}});
+            {
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                GenerateMM8ItemsInChest();
+            }
+            EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, random.expectedBounds());
+            EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+            chest_choice_test::expectChest(vChests[0], expected, 3);
+        }
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_marker_order_permutations", 2);
     });
 }

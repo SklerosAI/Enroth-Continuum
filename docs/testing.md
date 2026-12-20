@@ -88,6 +88,12 @@ historical Unarmed masteries through actual attacks. A separate one-game wand ma
 spell identities independently, then observes damage or control effects, charge debit, unchanged SP and unchanged
 learning. Native bow identities sharing MM7 blaster numbers still deliver actual arrows. These matrices each use
 one initialized game and retain their explicit prerequisites.
+The native hit-boundary matrix injects the declared original RNG bound and the roll immediately below or exactly
+at its threshold, then attacks through ordinary input. Natural/halved armor, native Hour of Power/Shield power,
+greater Stoneskin and standalone Shield have distinct positive and negative controls. Each input observes one
+hit draw, target HP, recovery, mana, owner HP, all experience and all fifty physical inventories. The exact hidden
+weapon-impact filter also supports the declared defense capture mode. This is a bounded COMBAT-02 witness.
+
 
 
 

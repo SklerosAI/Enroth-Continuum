@@ -314,6 +314,12 @@ creature ranges, enchantment comparisons and artifact exceptions. Melee resolves
 while offhand and bow retain their separate native exceptions. The first matching enchantment/artifact branch
 owns the result, including a nonmatching target. MM7 creature ranges and artifact identities remain in the MM7
 consumer. Actual positive and negative hits cover all four native branches in each of the three weapon roles.
+Native outgoing hit rolls succeed at their threshold as well as above it (`0x425F2B..0x425FF4`). MM8 uses that
+inclusive comparison, while MM6/MM7 retain their existing comparison. Native incoming rolls add one before their
+strict comparison (`0x4260F3..0x42618D`). Monster Hour of Power gates armor through its own active flag but reads
+the Shield buff's power. Greater Stoneskin replaces that contribution, and Halved Armor changes natural armor
+before the buff contribution. Native below/equality attacks exercise these distinct armor terms.
+
 
 
 `monsters.txt` writes grandmaster as "GM", has blank rows after its 198 monsters, and names eight spells MM7's monster

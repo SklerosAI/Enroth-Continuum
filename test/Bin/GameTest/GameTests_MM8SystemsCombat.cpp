@@ -279,12 +279,29 @@ void incoming(EngineController& game, TestController& test, CommonTapeRecorder& 
     systemsAction(id, "real native melee hit consumes the specified incoming damage channel and occupied victim policy");
     pActors[actor].aiState = Removed;
 }
+class NativeHitDrawsRandom final : public RandomEngine {
+ public:
+    virtual float randomFloat() override { return 0.5f; }
+    virtual int random(int hi) override {
+        if (hi == bound) {
+            ++hitDraws;
+            return value;
+        }
+        return hi - 1;
+    }
+    virtual int peek(int hi) const override { return hi == bound ? value : hi - 1; }
+    virtual void seed(int) override {}
+    int bound = 0;
+    int value = 0;
+    int hitDraws = 0;
+};
+
 class PercentileRollsRandom final : public RandomEngine {
  public:
-    float randomFloat() override { return 0.5f; }
-    int random(int hi) override { return hi == 100 ? percentile : hi - 1; }
-    int peek(int hi) const override { return hi == 100 ? percentile : hi - 1; }
-    void seed(int) override {}
+    virtual float randomFloat() override { return 0.5f; }
+    virtual int random(int hi) override { return hi == 100 ? percentile : hi - 1; }
+    virtual int peek(int hi) const override { return hi == 100 ? percentile : hi - 1; }
+    virtual void seed(int) override {}
     int percentile = 99;
 };
 
@@ -518,6 +535,28 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
     auto &hero = pParty->pCharacters[0];
     sc::body(hero);
+    if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "defense") {
+        hero._stats[ATTRIBUTE_ACCURACY] = 13;
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+        const int actor = sc::target(game, 300);
+        pActors[actor].monsterInfo.ac = 40;
+        sc::NativeHitDrawsRandom random;
+        random.bound = 40 + 2 * (Item(static_cast<ItemId>(1)).GetDamageMod() + 1) + 30;
+        random.value = 55;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &random;
+        auto hp = actorTapes.hp(actor);
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        EXPECT_EQ(hp, tape(10000, 9991));
+        EXPECT_EQ(random.hitDraws, 1);
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+        return;
+    }
     ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
     hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->specialEnchantment = ITEM_ENCHANTMENT_DRAGON_SLAYING;
     Actor *target = game.spawnMonster(sc::ahead(400), static_cast<MonsterId>(70), SPAWN_DUMMY);
@@ -1166,4 +1205,69 @@ GAME_TEST(MM8SystemsCombat, NativeItemsHaveNoBlasterSkillAndMm7AncientNumbersSti
     }
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("actual_nonblaster_arrow_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeMeleeEqualityHitsAcrossNaturalHalvedAndBuffedArmorWithoutChangingOtherOwners) {
+    // MM8 missed at equality even though the original hit predicate rejects only a roll below its threshold.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int trials = 0;
+    for (bool halved : {false, true}) {
+        for (int buffed = 0; buffed < 5; ++buffed) {
+            for (bool equal : {false, true}) {
+                SCOPED_TRACE(fmt::format("halved{} buffed{} equality{}", halved, buffed, equal));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::body(hero);
+                hero._stats[ATTRIBUTE_ACCURACY] = 13;
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+                const Item descriptor(static_cast<ItemId>(1));
+                const int nativeAttack = descriptor.GetDamageMod() + 1;
+                ASSERT_EQ(hero.GetActualAttack(false), nativeAttack);
+                const int actor = sc::target(game, 300);
+                auto &target = pActors[actor];
+                target.monsterInfo.ac = 40;
+                if (halved)
+                    ASSERT_TRUE(target.buffs[ACTOR_BUFF_HALVED_ARMOR].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+                if (buffed)
+                    ASSERT_TRUE(target.buffs[ACTOR_BUFF_SHIELD].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 7, 0, -1));
+                if (buffed == 1 || buffed == 2)
+                    ASSERT_TRUE(target.buffs[ACTOR_BUFF_HOUR_OF_POWER].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 99, 0, -1));
+                if (buffed == 2 || buffed == 3)
+                    ASSERT_TRUE(target.buffs[ACTOR_BUFF_STONESKIN].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 21, 0, -1));
+                const int nativeArmor = (halved ? 20 : 40) + (buffed == 1 ? 7 : buffed == 2 || buffed == 3 ? 21 : 0);
+                const int threshold = nativeArmor + 15;
+                sc::NativeHitDrawsRandom random;
+                random.bound = nativeArmor + 2 * nativeAttack + 30;
+                random.value = threshold - (equal ? 0 : 1);
+                RandomEngine *previous = grng;
+                ScopeGuard restore([&] { grng = previous; });
+                grng = &random;
+                auto hp = actorTapes.hp(actor);
+                auto mana = charTapes.mp(0);
+                auto ownerHp = charTapes.hp(0);
+                auto recovery = charTapes.isRecovering(0);
+                auto xp = tapes.custom(sc::experience);
+                auto items = tapes.custom(sc::physicalItems);
+                auto draws = tapes.custom([&random] { return random.hitDraws; });
+                test.startTaping();
+                game.tick();
+                game.pointMouseAtActor(actor);
+                game.pressAndReleaseKey(PlatformKey::KEY_A);
+                game.tick();
+                EXPECT_EQ(draws, tape(0, 1));
+                EXPECT_EQ(hp, equal ? tape(10000, 9991) : tape(10000));
+                EXPECT_CONTAINS(recovery, true);
+                EXPECT_EQ(mana, tape(17));
+                EXPECT_EQ(ownerHp, tape(10000));
+                EXPECT_EQ(xp, tape(xp.front()));
+                EXPECT_EQ(items, tape(items.front()));
+                test.stopTaping();
+                ++trials;
+            }
+        }
+    }
+    EXPECT_EQ(trials, 20);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("native_hit_boundary_trials", trials);
 }

@@ -5175,7 +5175,7 @@ bool Character::characterHitOrMiss(Actor *pActor, int distancemod, int skillmod)
         attNegativeMod = effectiveActorArmor + 15;
     }
 
-    return (attPositiveMod > attNegativeMod);  // do the pos outweight the negs
+    return engine->gameTitle() == GameTitle::MM8 ? attPositiveMod >= attNegativeMod : attPositiveMod > attNegativeMod;
 }
 
 //----- (0042ECB5) --------------------------------------------------------

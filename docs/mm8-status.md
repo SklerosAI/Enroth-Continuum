@@ -84,6 +84,12 @@ The remaining consumer batch passes legal dagger/spear and historical Unarmed en
 and the native bow identities sharing MM7 blaster numbers. Each coherent matrix initializes once. The shared
 integration checkpoint passes full unit, MM8, MM7 and MM6 suites plus enabled MM8 complements. COMBAT-01 closes,
 reaching nine of 200. Hit, armor, shield, blocking, resistance, Luck, reduction and immunity acceptance is next.
+The next native outgoing hit probe reproduces misses exactly at the original successful threshold. Its MM8-only
+comparison repair passes twenty below/equality inputs across natural, halved and buffed armor, with retained owner
+and resource conservation. Focused MM8 spell/ranged consumers, shared sibling controls, scoped static checks and
+the hidden equality-hit frame pass. The rest of COMBAT-02 remains open. Its completed defense batch triggers the
+next shared integration checkpoint. The preceding full source checkpoint remains separate from this later repair.
+
 
 The installed app and owner profiles remain unchanged.
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <optional>
@@ -5,7 +6,14 @@
 #include <utility>
 #include <vector>
 
+
 #include "Testing/Game/GameTest.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Portraits.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+#include "Utility/String/Split.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8OreTestHelpers.h"
@@ -1013,4 +1021,329 @@ GAME_TEST(MM8ActorAI, ActualRandomCorpseRemovalBoundaryAndRetainedRepeatConserve
     testing::Test::RecordProperty("actual_corpse_removal_endpoints", 2);
     testing::Test::RecordProperty("native_generation_publications", publications);
     testing::Test::RecordProperty("actual_corpse_and_exhausted_clicks", clicks);
+}
+
+namespace native_actor_domains {
+constexpr std::array<size_t, 5> roster = {0, 49, 7, 12, 28};
+struct PartyModel {
+    std::array<int, 5> classes = {0, 2, 4, 10, 14};
+    std::array<uint8_t, 5> faces = {0, 1, 0, 1, 0};
+    std::array<bool, 5> eligible = {true, true, true, true, true};
+};
+void members(const PartyModel &model, bool legalFaces = false) {
+    for (size_t slot = 0; slot < roster.size(); ++slot) {
+        auto &body = pParty->pCharacters[slot];
+        body.classType = *mm8::engineClass(model.classes[slot]);
+        body.mm8ClassForm.reset();
+        body.conditions.resetAll();
+        body.inventory.clear();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        body._stats.fill(13);
+        body._statBonuses.fill(0);
+        body.health = 1000000; // Explicit durable victim, no earned growth or healing claim.
+        body.timeToRecovery = 0_ticks;
+        body.uCurrentFace = model.faces[slot];
+        if (legalFaces) {
+            for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+                if (mm8::portraitRules().nativeClasses[face] == (model.classes[slot] & ~1)) {
+                    body.uCurrentFace = face;
+                    break;
+                }
+            }
+            GameUI_ReloadPlayerPortraits(slot, body.uCurrentFace);
+        }
+        if (!model.eligible[slot])
+            body.conditions.set(CONDITION_PARALYZED, pParty->GetPlayingTime());
+    }
+    pParty->setActiveCharacterIndex(0);
+}
+std::vector<int> candidates(unsigned mask, const PartyModel &model) {
+    int last = -1;
+    for (int bit = 0; bit < 10; ++bit)
+        if (mask & (1u << bit))
+            last = bit;
+    std::vector<int> result;
+    for (int slot = 0; slot < roster.size(); ++slot) {
+        const bool matches = last < 0 ? false : last < 8 ? model.classes[slot] / 2 == last :
+            (model.faces[slot] == 0) == (last == 8);
+        if (model.eligible[slot] && matches)
+            result.push_back(slot);
+    }
+    if (result.empty()) {
+        for (int slot = 0; slot < roster.size(); ++slot)
+            if (model.eligible[slot])
+                result.push_back(slot);
+    }
+    return result; // Native425BC7 resets the candidates for each set bit, then425C66 supplies fallback.
+}
+class CandidateRandom final : public RandomEngine {
+ public:
+    int requested = 0, calls = 0, bound = 0;
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { ++calls; bound = hi; return std::min(requested, hi - 1); }
+    int peek(int hi) const override { return std::min(requested, hi - 1); }
+    void seed(int) override { calls = bound = 0; }
+};
+class ContactRandom final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return hi <= 5 ? 0 : hi - 1; }
+    int peek(int hi) const override { return hi <= 5 ? 0 : hi - 1; }
+    void seed(int) override {}
+};
+void reset(EngineController &game) {
+    game.goToGame();
+    if (pParty->bTurnBasedModeOn) {
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+    }
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    for (auto &sprite : pSpriteObjects)
+        sprite.uObjectDescID = 0;
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    game.teleportTo(engine->_currentLoadedMapId, {13858, -19595, 1}, 90);
+}
+void preferenceContact(EngineController &game, unsigned mask, int preferred, int slot, bool authored, bool sex = false) {
+    ASSERT_NO_FATAL_FAILURE(reset(game));
+    PartyModel model;
+    model.classes.fill(preferred == 4 ? 0 : 4);
+    model.classes[slot] = preferred;
+    model.faces.fill(sex ? 1 : 0);
+    if (sex) {
+        model.classes.fill(0);
+        model.faces[slot] = mask == 0x100 ? 0 : 1;
+        if (mask == 0x200) {
+            model.faces.fill(0);
+            model.faces[slot] = 1;
+        }
+    }
+    if (mask == 3) {
+        model.classes.fill(4);
+        model.classes[0] = 0;
+        model.classes[slot] = 2;
+    }
+    members(model, !sex);
+    if (sex) {
+        for (int member = 0; member < roster.size(); ++member)
+            GameUI_ReloadPlayerPortraits(member, pParty->pCharacters[member].uCurrentFace);
+    }
+    engine->config->debug.NoDamage.setValue(false);
+    const std::array<std::pair<unsigned, int>, 8> sources = {{{1, 46}, {2, 52}, {4, 190}, {8, 91},
+        {16, 58}, {128, 43}, {256, 100}, {512, 169}}};
+    int native = 4;
+    for (auto [bit, id] : sources)
+        if (mask == bit)
+            native = id;
+    const int actor = game.spawnMonster(ahead(200), static_cast<MonsterId>(native), SPAWN_STATIONARY)->id;
+    auto &source = pActors[actor].monsterInfo;
+    if (authored) {
+        ASSERT_EQ(std::to_underlying(source.attackPreferences), mask);
+    } else {
+        source.attackPreferences = static_cast<MonsterAttackPreference>(mask); // Declared supported mask, no natural source credit.
+    }
+    source.spell1UseChance = source.spell2UseChance = source.attack2Chance = 0; // Isolate the original primary attack, not its spell choice.
+    const auto items = ore_test::ownedItems(*pParty);
+    const auto gold = pParty->GetGold();
+    ContactRandom random;
+    ScopedRollback<RandomEngine *> guard(&grng, &random);
+    for (int frame = 0; frame < 800; ++frame) {
+        game.tick(); // Genuine AI windup, completion and victim selection, no supplied target or impact.
+        const bool hit = std::ranges::any_of(pParty->pCharacters, [](const Character &body) { return body.health < 1000000; });
+        if (hit)
+            break;
+    }
+    for (int member = 0; member < roster.size(); ++member) {
+        if (member == slot) {
+            EXPECT_LT(pParty->pCharacters[member].health, 1000000);
+        } else {
+            EXPECT_EQ(pParty->pCharacters[member].health, 1000000);
+        }
+    }
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    pActors[actor].aiState = Removed;
+}
+void morale(EngineController &game, MonsterId native, int hp, bool flee, bool turns) {
+    ASSERT_NO_FATAL_FAILURE(reset(game));
+    members(PartyModel{}, true);
+    engine->config->debug.NoDamage.setValue(true); // Survival only, target choice, state and movement stay real.
+    const int actor = game.spawnMonster(ahead(1500), native)->id;
+    const auto original = pMonsterStats->infos[native];
+    ASSERT_EQ(pActors[actor].monsterInfo.aiType, original.aiType);
+    pActors[actor].hp = hp; // Explicit morale-health prerequisite, native maximum and AI policy stay unchanged.
+    // spawnMonster draws one full-HP frame. Supply readiness only after HP, before the actual next AI decision.
+    pActors[actor].monsterInfo.recoveryTime = 0_ticks;
+    pActors[actor].currentActionTime = pActors[actor].currentActionLength = 0_ticks;
+    pActors[actor].aiState = Standing;
+    pActors[actor].velocity = {0, 0, 0};
+    pActors[actor].attributes &= ~ACTOR_FLEEING;
+    const float before = (pActors[actor].pos - pParty->pos).length();
+    bool fled = false;
+    if (turns) {
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    }
+    for (int frame = 0; frame < 1000; ++frame) {
+        if (turns && (pTurnEngine->turn_stage == TE_MOVEMENT ||
+            pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery))
+            game.pressAndReleaseKey(PlatformKey::KEY_B); // Ordinary Pass finishes player movement or advances its attack phase.
+        game.tick();
+        fled = fled || pActors[actor].aiState == Fleeing;
+        if (std::abs((pActors[actor].pos - pParty->pos).length() - before) > 128)
+            break;
+    }
+    EXPECT_EQ(fled, flee);
+    EXPECT_EQ((pActors[actor].pos - pParty->pos).length() > before, flee);
+    EXPECT_GT(std::abs((pActors[actor].pos - pParty->pos).length() - before), 128);
+    EXPECT_EQ(pActors[actor].monsterInfo.aiType, original.aiType);
+    EXPECT_EQ(pActors[actor].monsterInfo.hp, original.hp);
+    EXPECT_EQ(pActors[actor].hp, hp);
+    pActors[actor].aiState = Removed;
+    ASSERT_NO_FATAL_FAILURE(reset(game));
+}
+} // namespace native_actor_domains
+
+GAME_TEST(MM8NativeActorDomains, FiniteTemplatesFactionsPreferenceCandidatesAndActualDualModeMoraleShareOneGame) {
+    namespace nd = native_actor_domains;
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game));
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t roster : nd::roster)
+        if (roster)
+            pParty->pCharacters.rosterAt(roster) = prototype; // Explicit retained occupancy, not recruitment.
+    pParty->pCharacters.setActiveRosterIds(nd::roster);
+    GameUI_LoadPlayerPortraitsAndVoices(); // Publish all five HUD owners before any later world frame or portrait swap.
+    int variants = 0;
+    for (const auto &info : pMonsterStats->infos) {
+        if (info.name.empty())
+            continue;
+        ++variants;
+        const int native = std::to_underlying(info.id);
+        EXPECT_GE(native, 1);
+        EXPECT_LE(native, 198);
+        EXPECT_EQ(std::to_underlying(monsterTypeForMonsterId(info.id)), (native - 1) / 3 + 1);
+        EXPECT_EQ(std::to_underlying(monsterTierForMonsterId(info.id)), (native - 1) % 3);
+    }
+    EXPECT_EQ(variants, 198);
+    std::array<std::array<int, 67>, 67> reference{};
+    int rawRow = 0, cells = 0;
+    const Blob original = engine->resources()->eventsData("hostile.txt");
+    for (auto line : split(original.str()).by("\r\n").drop(1).skip("")) {
+        int column = 0;
+        for (auto value : split(line).by('\t').drop(1)) {
+            if (value.empty())
+                break;
+            ASSERT_LT(rawRow, 67);
+            ASSERT_LT(column, 67);
+            reference[column++][rawRow] = std::stoi(std::string(value)); // Original4533C3 advances89bytes per raw column.
+            ++cells;
+        }
+        if (column)
+            ++rawRow;
+    }
+    ASSERT_EQ(rawRow, 67);
+    ASSERT_EQ(cells, 4489);
+    Actor source, target;
+    int relations = 0;
+    for (int from = 0; from < 67; ++from) {
+        source.hostilityGroup = static_cast<MonsterType>(from);
+        for (int to = 0; to < 67; ++to) {
+            SCOPED_TRACE(fmt::format("Direct native relation {}->{}", from, to));
+            target.hostilityGroup = static_cast<MonsterType>(to);
+            const int expected = from == 0 && reference[to][0] != 0 ? 4 : reference[from][to];
+            EXPECT_EQ(std::to_underlying(source.GetActorsRelation(&target)), expected);
+            ++relations;
+        }
+    }
+    nd::PartyModel model;
+    nd::members(model);
+    nd::CandidateRandom random;
+    int methods = 0, classMethods = 0;
+    for (int nativeClass = 0; nativeClass < 16; ++nativeClass) {
+        pParty->pCharacters[0].classType = *mm8::engineClass(nativeClass);
+        for (int bit = 0; bit < 10; ++bit) {
+            const bool expected = bit < 8 ? nativeClass == 2 * bit || nativeClass == 2 * bit + 1 : bit == 8;
+            EXPECT_EQ(pParty->pCharacters[0].matchesAttackPreference(static_cast<MonsterAttackPreference>(1u << bit)), expected);
+            ++classMethods;
+        }
+    }
+    nd::members(model); // Restore the declared candidate-party model after direct base/promotion class observations.
+    game.runGameRoutine([&] {
+        ScopedRollback<RandomEngine *> guard(&grng, &random);
+        Actor selector;
+        for (unsigned mask = 0; mask < 1024; ++mask) {
+            SCOPED_TRACE(fmt::format("Direct supported native mask{}", mask));
+            selector.monsterInfo.attackPreferences = static_cast<MonsterAttackPreference>(mask);
+            const auto expected = nd::candidates(mask, model);
+            for (int index : {0, static_cast<int>(expected.size()) - 1}) {
+                random.requested = index;
+                random.calls = random.bound = 0;
+                const int actual = stru_50C198.which_player_to_attack(&selector);
+                EXPECT_EQ(random.calls, 1);
+                EXPECT_EQ(random.bound, expected.size());
+                EXPECT_EQ(actual, expected[index]);
+                ++methods;
+            }
+        }
+        for (Condition blocked : {CONDITION_PARALYZED, CONDITION_UNCONSCIOUS, CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED}) {
+            SCOPED_TRACE(std::to_underlying(blocked));
+            pParty->pCharacters[1].conditions.set(blocked, pParty->GetPlayingTime());
+            model.eligible[1] = false;
+            for (unsigned mask : {2u, 3u, 0u}) {
+                selector.monsterInfo.attackPreferences = static_cast<MonsterAttackPreference>(mask);
+                const auto expected = nd::candidates(mask, model);
+                random.requested = static_cast<int>(expected.size()) - 1;
+                random.calls = random.bound = 0;
+                EXPECT_EQ(stru_50C198.which_player_to_attack(&selector), expected.back());
+                EXPECT_EQ(random.bound, expected.size());
+                ++methods;
+            }
+            pParty->pCharacters[1].conditions.resetAll();
+            model.eligible[1] = true;
+        }
+    });
+    int contacts = 0;
+    for (const auto [mask, clazz] : {std::pair{1u, 0}, std::pair{2u, 2}, std::pair{4u, 4}, std::pair{8u, 6},
+            std::pair{16u, 8}, std::pair{128u, 14}})
+        for (int slot : {0, 4}) {
+            SCOPED_TRACE(fmt::format("Authored native preference{} occupied{}", mask, slot));
+            ASSERT_NO_FATAL_FAILURE(nd::preferenceContact(game, mask, clazz, slot, true));
+            ++contacts;
+        }
+    for (unsigned mask : {256u, 512u})
+        for (int slot : {0, 4}) {
+            SCOPED_TRACE(fmt::format("Authored native face preference{} occupied{}", mask, slot));
+            ASSERT_NO_FATAL_FAILURE(nd::preferenceContact(game, mask, 0, slot, true, true));
+            ++contacts;
+        }
+    for (const auto [mask, clazz] : {std::pair{32u, 10}, std::pair{64u, 12}, std::pair{3u, 2}}) {
+        SCOPED_TRACE(fmt::format("Declared supported preference{}", mask));
+        ASSERT_NO_FATAL_FAILURE(nd::preferenceContact(game, mask, clazz, 4, false));
+        ++contacts;
+    }
+    struct Morale { int native, health; bool flee; };
+    const std::array rows = {Morale{1, 1, true}, Morale{4, 2, true}, Morale{4, 3, false},
+        Morale{10, 8, true}, Morale{10, 9, false}, Morale{31, 1, false}};
+    int moraleRows = 0;
+    for (bool turns : {false, true})
+        for (const auto &row : rows) {
+            SCOPED_TRACE(fmt::format("Actual native morale body{} hp{} turns{}", row.native, row.health, turns));
+            ASSERT_NO_FATAL_FAILURE(nd::morale(game, static_cast<MonsterId>(row.native), row.health, row.flee, turns));
+            ++moraleRows;
+        }
+    EXPECT_EQ(classMethods, 160);
+    EXPECT_EQ(methods, 2063);
+    EXPECT_EQ(contacts, 19);
+    EXPECT_EQ(moraleRows, 12);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_template_identity_observations", variants);
+    testing::Test::RecordProperty("direct_native_relation_consumer_observations", relations);
+    testing::Test::RecordProperty("direct_native_class_preference_observations", classMethods);
+    testing::Test::RecordProperty("direct_supported_preference_candidate_observations", methods);
+    testing::Test::RecordProperty("actual_native_and_declared_preference_contacts", contacts);
+    testing::Test::RecordProperty("actual_dual_mode_morale_rows", moraleRows);
+    testing::Test::RecordProperty("native_integer_equality_morale_boundary_disposition", "open until native precision control is pinned");
 }

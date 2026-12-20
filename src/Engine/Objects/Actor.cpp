@@ -3732,6 +3732,8 @@ int stru319::which_player_to_attack(Actor *pActor) {
     if (pActor->monsterInfo.attackPreferences) {
         for (MonsterAttackPreference preference : allMonsterAttackPreferences()) {
             if (pActor->monsterInfo.attackPreferences & preference) {
+                if (engine->gameTitle() == GameTitle::MM8)
+                    victimCount = 0; // Native425BC7 replaces candidates at each set preference bit.
                 for (int i = 0; i < pParty->pCharacters.size(); ++i) {
                     if (!pParty->pCharacters[i].matchesAttackPreference(preference))
                         continue;

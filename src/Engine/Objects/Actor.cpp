@@ -2738,7 +2738,7 @@ void Actor::SummonMinion(int summonerId) {
         int sectorId = pIndoor->GetSector(v15, v17, this->pos.z);
         if (sectorId != actorSector) return;
         // v27 is the horizontal summon radius, not the summoner's elevation.
-        float summonHeight = engine->gameTitle() == GameTitle::MM7 ? this->pos.z : v27;
+        float summonHeight = engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8 ? this->pos.z : v27;
         int z = BLV_GetFloorLevel(Vec3f(v15, v17, summonHeight), sectorId);
         if (z == -30000) return;
         if (std::abs(z - summonHeight) > 1024) return;

@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -27,6 +28,8 @@
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Vis.h"
@@ -1844,4 +1847,488 @@ GAME_TEST(MM8NativeActorPrograms, OriginalSparksAndRangedSpecialAdmissionUseThre
     testing::Test::RecordProperty("actual_original_positive_carrier_and_special_admission_sources", sources);
     testing::Test::RecordProperty("actual_original_sparks_master9_fan_count", 7);
     testing::Test::RecordProperty("special_admission_disposition", "Original ranged primary applies Fear, original Toxic Cloud spell does not");
+}
+
+namespace declared_actor_programs {
+class SourceRandom final : public RandomEngine {
+ public:
+    int hitBound = -1, hitValue = 0, hitDraws = 0, angleDraws = 0;
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override {
+        if (hi == 2048)
+            ++angleDraws;
+        if (hi == hitBound) {
+            ++hitDraws;
+            return std::clamp(hitValue, 0, hi - 1);
+        }
+        return 0;
+    }
+    int peek(int hi) const override { return hi == hitBound ? std::clamp(hitValue, 0, hi - 1) : 0; }
+    void seed(int) override {}
+};
+void program(int actor, SpellId spell, Mastery mastery) {
+    auto &info = pActors[actor].monsterInfo;
+    info.spell1Id = spell;
+    info.spell1SkillMastery = CombinedSkillValue(7, mastery);
+    info.spell1UseChance = 100;
+    info.spell2UseChance = info.attack2Chance = 0;
+    info.specialAttackType = SPECIAL_ATTACK_NONE;
+    native_actor_programs::ready(actor);
+}
+std::map<MapId, Vec3f> nativeArrivals() {
+    std::map<MapId, Vec3f> result;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const auto &file = pMapTable->pInfos[map].fileName;
+        if (!file.ends_with(".blv") && !file.ends_with(".odm"))
+            continue;
+        auto program = EvtProgram::load(engine->resources()->eventsData(file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
+        for (const auto &trigger : program.enumerateTriggers(EVENT_MoveToMap)) {
+            const auto &move = program.instruction(trigger.eventId, trigger.eventStep);
+            const auto &placement = move.data.move_map_descr;
+            if (move.str.starts_with('0') || !(placement.x || placement.y || placement.z))
+                continue;
+            const auto target = pMapTable->GetMapInfo(move.str);
+            if (target != MAP_INVALID)
+                result.try_emplace(target, placement.x, placement.y, placement.z);
+        }
+    }
+    return result;
+}
+struct BuffRow {
+    SpellId spell;
+    ActorBuff buff;
+    Mastery mastery;
+    Duration length;
+    int power;
+};
+struct Packet {
+    Vec3f initialPosition, velocity;
+    int facing;
+    friend bool operator==(const Packet &, const Packet &) = default;
+};
+std::vector<Packet> packets(int actor, SpellId spell, ActorAbility ability) {
+    std::vector<Packet> result;
+    for (const auto &sprite : pSpriteObjects) {
+        if (!sprite.uObjectDescID || sprite.spell_caster_pid != Pid::actor(actor) || sprite.uSpellID != spell)
+            continue;
+        const auto flightType = spell == SPELL_NONE ? SPRITE_PROJECTILE_AIR_BOLT : SpellSpriteMapping[spell];
+        if (sprite.spriteId != flightType)
+            continue; // Impact animations retain the spell owner but are not newly launched flight packets.
+        EXPECT_EQ(sprite.spellCasterAbility, ability);
+        EXPECT_EQ(sprite.spell_level, spell == SPELL_NONE ? 0 : 7);
+        EXPECT_EQ(sprite.spell_skill, MASTERY_NONE);
+        result.push_back({sprite.initialPosition, sprite.vVelocity, sprite.uFacing});
+    }
+    return result;
+}
+} // namespace declared_actor_programs
+
+GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrierSourcesReachTheirActualConsumersFromOneGame) {
+    namespace d = declared_actor_programs;
+    namespace n = native_actor_programs;
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game, CLASS_MM8_KNIGHT));
+    d::SourceRandom random;
+    ScopedRollback<RandomEngine *> guard(&grng, &random);
+    // Tapes survive until the test ends. Bounds checks keep old outdoor source IDs safe across the indoor map load.
+    auto stateTape = [&](int actor) {
+        return tapes.custom([actor] { return actor < pActors.size() ? pActors[actor].aiState : Removed; });
+    };
+    auto healthTape = [&](int actor) {
+        return tapes.custom([actor] { return actor < pActors.size() ? pActors[actor].hp : 0; });
+    };
+    int buffRows = 0, buffConsumers = 0, healingRows = 0, meteorRows = 0, summonRows = 0, carrierRows = 0;
+    // These supported programs are declared at rank7. The original198-class source census gives no natural acquisition credit.
+    const std::array rows = {
+        d::BuffRow{SPELL_EARTH_STONESKIN, ACTOR_BUFF_STONESKIN, MASTERY_EXPERT, Duration::fromMinutes(99), 12},
+        d::BuffRow{SPELL_EARTH_STONESKIN, ACTOR_BUFF_STONESKIN, MASTERY_MASTER, Duration::fromMinutes(169), 12},
+        d::BuffRow{SPELL_EARTH_STONESKIN, ACTOR_BUFF_STONESKIN, MASTERY_GRANDMASTER, Duration::fromHours(71), 12},
+        d::BuffRow{SPELL_SPIRIT_FATE, ACTOR_BUFF_FATE, MASTERY_EXPERT, Duration::fromMinutes(5), 54},
+        d::BuffRow{SPELL_SPIRIT_FATE, ACTOR_BUFF_FATE, MASTERY_MASTER, Duration::fromMinutes(5), 81},
+        d::BuffRow{SPELL_SPIRIT_FATE, ACTOR_BUFF_FATE, MASTERY_GRANDMASTER, Duration::fromMinutes(5), 162},
+        d::BuffRow{SPELL_BODY_HAMMERHANDS, ACTOR_BUFF_HAMMERHANDS, MASTERY_MASTER, Duration::fromHours(7), 7},
+        d::BuffRow{SPELL_LIGHT_HOUR_OF_POWER, ACTOR_BUFF_HOUR_OF_POWER, MASTERY_EXPERT, Duration::fromMinutes(99), 12},
+        d::BuffRow{SPELL_LIGHT_HOUR_OF_POWER, ACTOR_BUFF_HOUR_OF_POWER, MASTERY_MASTER, Duration::fromMinutes(169), 12},
+        d::BuffRow{SPELL_LIGHT_HOUR_OF_POWER, ACTOR_BUFF_HOUR_OF_POWER, MASTERY_GRANDMASTER, Duration::fromMinutes(204), 12}
+    };
+    for (const auto &row : rows) {
+        SCOPED_TRACE(fmt::format("Declared buff{} mastery{}", std::to_underlying(row.spell), std::to_underlying(row.mastery)));
+        ASSERT_NO_FATAL_FAILURE(n::reset(game));
+        random.hitBound = -1;
+        const int actor = game.spawnMonster(ahead(400), MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+        d::program(actor, row.spell, row.mastery);
+        ASSERT_EQ(pActors[actor].monsterInfo.attack1DamageDiceRolls, 3);
+        ASSERT_EQ(pActors[actor].monsterInfo.attack1DamageDiceSides, 4);
+        ASSERT_EQ(pActors[actor].monsterInfo.attack1DamageBonus, 0);
+        auto state = stateTape(actor);
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && pActors[actor].buffs[row.buff].Inactive(); ++frame)
+            game.tick();
+        ASSERT_TRUE(pActors[actor].buffs[row.buff].Active());
+        EXPECT_CONTAINS(state, AttackingRanged3);
+        EXPECT_NE(pActors[actor].aiState, AttackingRanged3);
+        const auto &buff = pActors[actor].buffs[row.buff];
+        EXPECT_EQ(buff.expireTime, pParty->GetPlayingTime() + row.length);
+        EXPECT_EQ(buff.power, row.power);
+        EXPECT_EQ(buff.skillMastery, row.mastery);
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_EQ(buff.caster, -1);
+        EXPECT_FALSE(pActors[actor]._427102_IsOkToCastSpell(row.spell, 400)); // Method admission is separate from the actual source above.
+        test.stopTaping();
+        ++buffRows;
+        if (row.mastery != MASTERY_MASTER)
+            continue;
+        pActors[actor].monsterInfo.spell1UseChance = 0; // Keep the acquired buff, stop only future spell choices.
+        if (row.buff == ACTOR_BUFF_STONESKIN) {
+            ASSERT_NO_FATAL_FAILURE(n::hold(actor));
+            pActors[actor].hp = pActors[actor].monsterInfo.hp = 10000;
+            pActors[actor].monsterInfo.ac = pActors[actor].monsterInfo.resPhysical = 0;
+            const int striker = game.spawnMonster(ahead(350), MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+            pActors[striker].monsterInfo.spell1UseChance = pActors[striker].monsterInfo.spell2UseChance = pActors[striker].monsterInfo.attack2Chance = 0;
+            pActors[striker].monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+            ASSERT_TRUE(pActors[striker].buffs[ACTOR_BUFF_BERSERK].Apply(
+                pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+            for (bool protectedByStone : {true, false}) {
+                if (!protectedByStone)
+                    pActors[actor].buffs[ACTOR_BUFF_STONESKIN].Reset(); // Declared negative control, not a dispel or expiry claim.
+                random.hitBound = (protectedByStone ? 12 : 0) + 2 * pActors[striker].monsterInfo.level + 10;
+                random.hitValue = 10;
+                random.hitDraws = 0;
+                n::ready(striker);
+                auto health = healthTape(actor);
+                auto target = tapes.custom([striker] { return ai_near_actors_targets_pid[striker]; });
+                auto windup = stateTape(striker);
+                test.startTaping();
+                game.tick();
+                for (int frame = 0; frame < 1500 && random.hitDraws == 0; ++frame)
+                    game.tick();
+                ASSERT_GT(random.hitDraws, 0);
+                EXPECT_CONTAINS(windup, AttackingMelee);
+                EXPECT_EQ(target.back(), Pid::actor(actor));
+                EXPECT_EQ(health.delta(), protectedByStone ? 0 : -3); // Native armor+5 strict threshold, three native primary dice and zero bonus.
+                test.stopTaping();
+            }
+            pActors[striker].aiState = Removed;
+        } else {
+            auto &hero = pParty->pCharacters[0];
+            hero.sACModifier = 0;
+            ASSERT_EQ(hero.GetActualAC(), 0);
+            pActors[actor].pos = pActors[actor].initialPosition = ahead(200);
+            random.hitBound = 2 * pActors[actor].monsterInfo.level + 10;
+            random.hitValue = row.buff == ACTOR_BUFF_FATE ? 0 : random.hitBound - 1;
+            random.hitDraws = 0;
+            n::ready(actor);
+            auto health = charTapes.hp(0);
+            auto windup = stateTape(actor);
+            test.startTaping();
+            game.tick();
+            for (int frame = 0; frame < 1500 && random.hitDraws == 0; ++frame)
+                game.tick();
+            ASSERT_GT(random.hitDraws, 0);
+            EXPECT_CONTAINS(windup, AttackingMelee);
+            EXPECT_EQ(health.delta(), -(3 + (row.buff == ACTOR_BUFF_FATE ? 0 : row.power)));
+            test.stopTaping();
+            if (row.buff == ACTOR_BUFF_FATE) {
+                EXPECT_TRUE(pActors[actor].buffs[row.buff].Inactive());
+                const int before = hero.health;
+                random.hitDraws = 0;
+                n::ready(actor);
+                for (int frame = 0; frame < 1500 && random.hitDraws == 0; ++frame)
+                    game.tick();
+                ASSERT_GT(random.hitDraws, 0);
+                EXPECT_EQ(hero.health, before); // Same zero roll misses after actual one-use Fate consumption.
+            }
+        }
+        pActors[actor].aiState = Removed;
+        ++buffConsumers;
+    }
+    for (int mode = 0; mode < 3; ++mode) {
+        SCOPED_TRACE(fmt::format("Declared PowerCure mode{}", mode));
+        ASSERT_NO_FATAL_FAILURE(n::reset(game));
+        random.hitBound = -1;
+        const int actor = game.spawnMonster(ahead(200), static_cast<MonsterId>(12), SPAWN_STATIONARY)->id;
+        d::program(actor, SPELL_BODY_POWER_CURE, MASTERY_MASTER);
+        const int full = pActors[actor].monsterInfo.hp;
+        ASSERT_GT(full, 50);
+        const int before = mode == 0 ? full - 50 : mode == 1 ? full - 1 : full;
+        pActors[actor].hp = before;
+        auto state = stateTape(actor);
+        auto hp = healthTape(actor);
+        auto partyHealth = charTapes.hp(0);
+        if (mode == 2) {
+            random.hitBound = 2 * pActors[actor].monsterInfo.level + 10;
+            random.hitValue = random.hitBound - 1;
+        }
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && (mode == 2 ? partyHealth.delta() == 0 : hp.back() == before); ++frame)
+            game.tick();
+        if (mode < 2) {
+            EXPECT_CONTAINS(state, AttackingRanged3);
+            EXPECT_EQ(hp, tape(before, std::min(full, before + 45))); // Native405A81 is5r+10, capped at original maximum.
+        } else {
+            EXPECT_FALSE(state.contains(AttackingRanged3));
+            EXPECT_CONTAINS(state, AttackingMelee);
+            EXPECT_EQ(hp, tape(full));
+            EXPECT_LT(partyHealth.delta(), 0);
+        }
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++healingRows;
+    }
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        SCOPED_TRACE(fmt::format("Declared monster Meteor mastery{}", std::to_underlying(mastery)));
+        ASSERT_NO_FATAL_FAILURE(n::reset(game));
+        random.hitBound = -1;
+        const int actor = game.spawnMonster(ahead(1000), MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+        d::program(actor, SPELL_FIRE_METEOR_SHOWER, mastery);
+        auto flights = tapes.custom([actor] { return d::packets(actor, SPELL_FIRE_METEOR_SHOWER, ABILITY_SPELL1); });
+        auto health = charTapes.hp(0);
+        auto state = stateTape(actor);
+        const int count = 6 + 2 * std::to_underlying(mastery); // Native404EF3..404F14 selects8/10/12/14, distinct from player counts.
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && flights.back().size() != count; ++frame)
+            game.tick();
+        ASSERT_EQ(flights.back().size(), count);
+        EXPECT_CONTAINS(state, AttackingRanged3);
+        ASSERT_NO_FATAL_FAILURE(n::hold(actor));
+        for (const auto &packet : flights.back()) {
+            EXPECT_NEAR(packet.initialPosition.x, pParty->pos.x, 1);
+            EXPECT_NEAR(packet.initialPosition.y, pParty->pos.y, 1);
+            EXPECT_NEAR(packet.initialPosition.z - pParty->pos.z, 2500, 1);
+            EXPECT_GT(packet.velocity.length(), 0);
+        }
+        for (int frame = 0; frame < 2000 && health.delta() == 0; ++frame)
+            game.tick();
+        EXPECT_LT(health.delta(), 0); // The undisplaced first original ray falls onto the party through ordinary terrain/impact handling.
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++meteorRows;
+    }
+    for (SpellId spell : {SPELL_MIND_PSYCHIC_SHOCK, SPELL_DARK_DRAGON_BREATH, SPELL_NONE}) {
+        SCOPED_TRACE(fmt::format("Declared carrier{}", std::to_underlying(spell)));
+        ASSERT_NO_FATAL_FAILURE(n::reset(game));
+        random.hitBound = -1;
+        const bool shot2 = spell == SPELL_NONE;
+        const int actor = game.spawnMonster(ahead(1000), static_cast<MonsterId>(shot2 ? 111 : 4), SPAWN_STATIONARY)->id;
+        if (shot2) {
+            pActors[actor].monsterInfo.spell1UseChance = pActors[actor].monsterInfo.spell2UseChance = pActors[actor].monsterInfo.attack2Chance = 0;
+            ASSERT_EQ(pActors[actor].monsterInfo.specialAbilityType, MONSTER_SPECIAL_ABILITY_MULTI_SHOT);
+            pActors[actor].monsterInfo.specialAbilityDamageDiceBonus = 2; // Supported native404D86 branch, absent from the original class table.
+            n::ready(actor);
+            random.hitBound = 2 * pActors[actor].monsterInfo.level + 10;
+            random.hitValue = random.hitBound - 1; // The ordinary primary contact still needs a successful native accuracy draw.
+        } else {
+            d::program(actor, spell, MASTERY_MASTER);
+        }
+        const auto ability = shot2 ? ABILITY_ATTACK1 : ABILITY_SPELL1;
+        auto flights = tapes.custom([actor, spell, ability] { return d::packets(actor, spell, ability); });
+        auto health = charTapes.hp(0);
+        auto state = stateTape(actor);
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && flights.back().size() != (shot2 ? 2 : 1); ++frame)
+            game.tick();
+        ASSERT_EQ(flights.back().size(), shot2 ? 2 : 1);
+        EXPECT_CONTAINS(state, shot2 ? AttackingRanged1 : AttackingRanged3);
+        const auto launch = flights.back();
+        ASSERT_NO_FATAL_FAILURE(n::hold(actor));
+        if (shot2) {
+            EXPECT_EQ(launch[0].facing, launch[1].facing);
+            EXPECT_NEAR(launch[0].initialPosition.x, launch[1].initialPosition.x, 1);
+            EXPECT_NEAR(launch[0].initialPosition.y, launch[1].initialPosition.y, 1);
+            EXPECT_NEAR(launch[1].initialPosition.z - launch[0].initialPosition.z, 40, 1);
+        }
+        for (int frame = 0; frame < 2000 && health.delta() == 0; ++frame)
+            game.tick();
+        EXPECT_LT(health.delta(), 0);
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++carrierRows;
+    }
+    auto summon = [&](const Vec3f &position, bool randomTier, bool quota) {
+        random.hitBound = -1;
+        engine->config->debug.NoDamage.setValue(true);
+        const int actor = game.spawnMonster(position, MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+        auto &info = pActors[actor].monsterInfo;
+        info.spell1UseChance = info.spell2UseChance = info.attack2Chance = 0;
+        info.specialAbilityType = MONSTER_SPECIAL_ABILITY_SUMMON;
+        info.specialAbilityDamageDiceRolls = randomTier ? 0 : 2;
+        info.specialAbilityDamageDiceBonus = 0;
+        info.field_3C_some_special_attack = 4; // Parsed base-A family with fixed-B selector, or native random-tier route.
+        pActors[actor].group = 777;
+        pActors[actor].attributes |= ACTOR_AGGRESSOR;
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+            pActors[actor].attributes |= ACTOR_NEARBY; // Declared detected-source prerequisite, not portal sensing or target-selection credit.
+        const auto faction = pActors[actor].hostilityGroup;
+        n::ready(actor);
+        random.angleDraws = 0;
+        auto windup = stateTape(actor);
+        const auto startedAt = pParty->GetPlayingTime();
+        test.startTaping();
+        std::vector<int> children;
+        const int goal = quota ? 3 : 1;
+        for (int frame = 0; frame < 6000 && children.size() < goal; ++frame) {
+            game.tick(); // The ordinary ability picker owns the5percent source and lifetime-produced quota.
+            for (const auto &child : pActors) {
+                if (child.aiState == Removed || child.summonerId != Pid::actor(actor) || std::ranges::find(children, child.id) != children.end())
+                    continue;
+                children.push_back(child.id);
+                EXPECT_EQ(child.monsterId, static_cast<MonsterId>(randomTier ? 4 : 5));
+                EXPECT_EQ(child.monsterInfo.id, child.monsterId);
+                EXPECT_EQ(child.hp, pMonsterStats->infos[child.monsterId].hp);
+                EXPECT_EQ(child.monsterInfo.exp, 0);
+                EXPECT_EQ(child.monsterInfo.goldDiceRolls, 0);
+                EXPECT_EQ(child.monsterInfo.treasureType, RANDOM_ITEM_ANY);
+                EXPECT_EQ(child.aiState, Summoned);
+                EXPECT_EQ(child.currentActionLength, 256_ticks);
+                EXPECT_EQ(child.group, 777u);
+                EXPECT_EQ(child.hostilityGroup, faction);
+                EXPECT_TRUE(!!(child.attributes & ACTOR_AGGRESSOR));
+                EXPECT_TRUE(child.buffs[ACTOR_BUFF_SUMMONED].Inactive()); // NPC minions have materialization, not the player Wisp expiry role.
+                const Vec3f delta = child.initialPosition - position;
+                EXPECT_NEAR(std::hypot(delta.x, delta.y), uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 64 : 128, 2);
+                EXPECT_NEAR(delta.z, 0, 1);
+                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+                    EXPECT_NE(child.sectorId, 0);
+                    EXPECT_EQ(child.sectorId, pActors[actor].sectorId);
+                }
+            }
+        }
+        const Vec3f actual = pActors[actor].pos;
+        const Vec3f destination(static_cast<int64_t>(actual.x + (uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 64 : 128)),
+                                static_cast<int64_t>(actual.y), actual.z);
+        const int actualSector = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->GetSector(actual) : 0;
+        const int destinationSector = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->GetSector(destination) : 0;
+        const float floor = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? BLV_GetFloorLevel(Vec3f(destination.x, destination.y, 64), destinationSector) : 0;
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+            EXPECT_GT(pParty->GetPlayingTime(), startedAt);
+            EXPECT_TRUE(!!(pActors[actor].attributes & ACTOR_FULL_AI_STATE));
+            EXPECT_TRUE(pActors[actor].CanAct());
+            EXPECT_CONTAINS(windup, AttackingMelee);
+            EXPECT_GT(random.angleDraws, 0); // A real source decision reached the native random-angle producer, not an idle fixture.
+            ASSERT_NE(actualSector, 0);
+            ASSERT_EQ(destinationSector, actualSector);
+            const float nativeFloor = BLV_GetFloorLevel(destination, destinationSector);
+            ASSERT_NE(nativeFloor, -30000);
+            ASSERT_LE(std::abs(nativeFloor - actual.z), 1024);
+            ASSERT_TRUE(floor == -30000 || std::abs(floor - 64) > 1024); // Explicit source-Z positive versus legacy-radius refusal geometry.
+        }
+        test.stopTaping();
+        ASSERT_EQ(children.size(), goal) << fmt::format("summoner{} indoor{} state{} sectors{}/{}/{} floor{} at({},{},{}) party({},{},{})",
+            actor, uCurrentlyLoadedLevelType == LEVEL_INDOOR, std::to_underlying(pActors[actor].aiState), pActors[actor].sectorId,
+            actualSector, destinationSector, floor, actual.x, actual.y, actual.z, pParty->pos.x, pParty->pos.y, pParty->pos.z);
+        EXPECT_EQ(pActors[actor].monsterInfo.specialAbilityDamageDiceBonus, goal);
+        if (!quota)
+            ASSERT_NO_FATAL_FAILURE(n::hold(actor)); // Only the quota row leaves the parent ready to attempt further summons.
+        for (int frame = 0; frame < 200; ++frame)
+            game.tick(); // Materialization completes through ordinary frames while the ready quota3 source cannot create a fourth.
+        int observedChildren = 0;
+        for (const auto &child : pActors) {
+            if (child.aiState != Removed && child.summonerId == Pid::actor(actor)) {
+                ++observedChildren;
+                EXPECT_NE(child.aiState, Summoned);
+            }
+        }
+        EXPECT_EQ(observedChildren, goal);
+        EXPECT_EQ(pActors[actor].monsterInfo.specialAbilityDamageDiceBonus, goal);
+        for (auto &body : pActors)
+            body.aiState = Removed;
+        ++summonRows;
+    };
+    for (bool randomTier : {false, true}) {
+        SCOPED_TRACE(fmt::format("Declared outdoor NPC summon random{}", randomTier));
+        ASSERT_NO_FATAL_FAILURE(n::reset(game));
+        ASSERT_NO_FATAL_FAILURE(summon(ahead(1000), randomTier, !randomTier));
+    }
+    ASSERT_NO_FATAL_FAILURE(n::reset(game));
+    engine->config->debug.NoActors.setValue(true);
+    std::optional<Vec3f> indoorSource;
+    const auto arrivals = d::nativeArrivals(); // Reuse the finite original EVT placement domain, no guessed dungeon anchor.
+    for (const char *name : {"d10.blv", "d20.blv"}) {
+        const auto map = pMapTable->GetMapInfo(name);
+        const auto arrival = arrivals.find(map);
+        ASSERT_NE(arrival, arrivals.end());
+        game.goToGame();
+        game.teleportTo(map, arrival->second, 90); // Bounded original-room geometry search, one actual source and no natural traversal credit.
+        game.goToGame();
+        for (auto &body : pActors)
+            body.aiState = Removed;
+        for (const auto &face : pIndoor->faces) {
+            if (face.polygonType != POLYGON_Floor || face.Ethereal() || face.eventId != 0 ||
+                face.boundingBox.x2 - face.boundingBox.x1 < 256 || face.boundingBox.y2 - face.boundingBox.y1 < 256)
+                continue;
+            const Vec3f position = face.boundingBox.center() + Vec3f(0, 0, 1);
+            const Vec3f destination(static_cast<int64_t>(position.x + 64), static_cast<int64_t>(position.y), position.z); // Exact native zero-angle integer placement.
+            const Vec3f party = position - Vec3f(0, 128, 0);
+            const int sector = pIndoor->GetSector(position);
+            if (!sector || pIndoor->GetSector(destination) != sector || pIndoor->GetSector(party) != sector)
+                continue;
+            int sourceFace = -1, partyFace = -1;
+            const float sourceFloor = BLV_GetFloorLevel(position, sector, &sourceFace);
+            const float partyFloor = BLV_GetFloorLevel(party, sector, &partyFace);
+            const float nativeFloor = BLV_GetFloorLevel(destination, sector);
+            const float radiusFloor = BLV_GetFloorLevel(Vec3f(destination.x, destination.y, 64), sector);
+            if (sourceFloor == -30000 || partyFloor == -30000 || nativeFloor == -30000 ||
+                std::abs(sourceFloor - position.z) > 2 || std::abs(partyFloor - position.z) > 2 || std::abs(nativeFloor - position.z) > 2)
+                continue;
+            if (sourceFace < 0 || partyFace < 0 || pIndoor->faces[sourceFace].eventId || pIndoor->faces[partyFace].eventId)
+                continue; // No entry/touch script is part of this declared AI programme scene.
+            if (radiusFloor != -30000 && std::abs(radiusFloor - 64) <= 1024)
+                continue;
+            if (!Check_LineOfSight(position + Vec3f(0, 0, 50), party + Vec3f(0, 0, 50)))
+                continue;
+            indoorSource = position;
+            break;
+        }
+        if (indoorSource)
+            break;
+    }
+    ASSERT_TRUE(indoorSource.has_value()) << "Need a wide original source-Z admitted floor rejected by the inherited radius64 query";
+    game.teleportTo(engine->_currentLoadedMapId, *indoorSource - Vec3f(0, 128, 0), 90);
+    engine->config->debug.NoActors.setValue(false);
+    for (int frame = 0; frame < 20; ++frame) {
+        game.goToGame();
+        gameTimer->setPaused(false);
+        game.tick();
+        if (!gameTimer->isPaused() && current_screen_type == SCREEN_GAME)
+            break;
+    }
+    ASSERT_FALSE(gameTimer->isPaused()) << fmt::format("screen{} menu{} gameState{}",
+        std::to_underlying(current_screen_type), std::to_underlying(GetCurrentMenuID()), std::to_underlying(uGameState));
+    ASSERT_GT(gameTimer->dt(), 0_ticks);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    ASSERT_NO_FATAL_FAILURE(summon(*indoorSource, false, false));
+    random.hitBound = -1;
+    const int indoorCaster = game.spawnMonster(*indoorSource, MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_STATIONARY)->id;
+    d::program(indoorCaster, SPELL_FIRE_METEOR_SHOWER, MASTERY_MASTER);
+    auto indoorState = stateTape(indoorCaster);
+    auto indoorFlights = tapes.custom([indoorCaster] { return d::packets(indoorCaster, SPELL_FIRE_METEOR_SHOWER, ABILITY_SPELL1); });
+    bool completed = false;
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 1500; ++frame) {
+        if (indoorState.contains(AttackingRanged3) && pActors[indoorCaster].aiState != AttackingRanged3) {
+            completed = true;
+            break;
+        }
+        game.tick();
+    }
+    EXPECT_TRUE(completed);
+    EXPECT_TRUE(indoorFlights.flatten().empty()); // Real windup completed, original404EBB indoor branch emits no falling packet.
+    test.stopTaping();
+    pActors[indoorCaster].aiState = Removed;
+    ++meteorRows;
+    EXPECT_EQ(buffRows, 10);
+    EXPECT_EQ(buffConsumers, 4);
+    EXPECT_EQ(healingRows, 3);
+    EXPECT_EQ(meteorRows, 5);
+    EXPECT_EQ(carrierRows, 3);
+    EXPECT_EQ(summonRows, 3);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_declared_supported_producer_context_rows", buffRows + healingRows + meteorRows + summonRows + carrierRows);
+    testing::Test::RecordProperty("actual_acquired_buff_receiving_groups", buffConsumers);
+    testing::Test::RecordProperty("declared_supported_program_provenance", "Explicit scene and NPC program prerequisites, no natural class source credit");
 }

@@ -357,6 +357,11 @@ the turn. The spell picker (`0x425DB4`) takes the target distance: Spirit Lash o
 hurt. A skill without mastery bits counts as novice (`0x456F57`). The name parser (`0x453404`) matches monster spells
 by their first word, so "Day of the Gods" reads as Day of Protection, which is what `out07.odm`'s clerics carry.
 
+Native monster summoning checks the destination's indoor sector and compares its floor with the summoner's
+current elevation (`0x44E9ED..0x44EA33`). The 64-unit indoor summon radius controls horizontal placement, not the
+floor-query height. MM8 keeps the source-height rule on elevated and deep floors. See
+[declared actor program consumers](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp).
+
 Native death clears the actor buff bank before creating its explosion packet (`0x40315D..0x403169`). The packet
 retains the dead actor source and special ability. Party splash instead queues the primary ability, while hostile
 actor receivers use the packet's special dice. Those two damage routes must remain distinct. The original special

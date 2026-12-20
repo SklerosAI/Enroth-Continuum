@@ -1615,3 +1615,140 @@ GAME_TEST(MM8NativeActorPrograms, OriginalHealAdmissionMultishotAndEarnedDeathSo
     testing::Test::RecordProperty("actual_native_program_source_episodes", healRows + shotRows + deathRows);
     testing::Test::RecordProperty("faction_prerequisite", "Declared Berserk receiving actors, not natural family48 hostility");
 }
+
+
+namespace native_actor_specials {
+class OnsetRandom final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return peek(hi); }
+    int peek(int hi) const override { return hi == 100 ? 0 : std::min(29, hi - 1); }
+    void seed(int) override {}
+};
+} // namespace native_actor_specials
+
+GAME_TEST(MM8NativeActorPrograms, EightRemainingOriginalSpecialSourcesReachTheirSelectedOnsetAndPhysicalOwnerFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game, CLASS_MM8_CLERIC));
+    native_actor_specials::OnsetRandom random;
+    ScopedRollback<RandomEngine *> guard(&grng, &random);
+    struct Row { int native; MonsterSpecialAttack special; Condition condition; bool broken; };
+    const std::array rows = {Row{10, SPECIAL_ATTACK_BREAK_ANY, CONDITION_GOOD, true},
+        Row{11, SPECIAL_ATTACK_BREAK_ARMOR, CONDITION_GOOD, true},
+        Row{34, SPECIAL_ATTACK_DISEASE_WEAK, CONDITION_DISEASE_WEAK, false},
+        Row{35, SPECIAL_ATTACK_DISEASE_MEDIUM, CONDITION_DISEASE_MEDIUM, false},
+        Row{53, SPECIAL_ATTACK_MANA_DRAIN, CONDITION_GOOD, false},
+        Row{151, SPECIAL_ATTACK_FEAR, CONDITION_FEAR, false},
+        Row{87, SPECIAL_ATTACK_CURSE, CONDITION_CURSED, false},
+        Row{152, SPECIAL_ATTACK_INSANE, CONDITION_INSANE, false}};
+    int onsets = 0;
+    auto delivered = tapes.specialAttacks(); // One call observer for the whole initialized source matrix.
+    for (const auto &row : rows) {
+        SCOPED_TRACE(fmt::format("Original special body{} kind{}", row.native, std::to_underlying(row.special)));
+        ASSERT_NO_FATAL_FAILURE(native_actor_programs::reset(game));
+        auto &hero = pParty->pCharacters[0];
+        hero.uLevel = 40; // Declared legal mana capacity, no training or progression claim.
+        ASSERT_GE(hero.GetMaxMana(), 17);
+        hero.mana = 17;
+        ASSERT_EQ(hero.GetActualLuck(), 13);
+        ASSERT_EQ(hero.GetActualPersonality(), 13);
+        ASSERT_EQ(hero.GetActualEndurance(), 13);
+        ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_MIND), 0);
+        ASSERT_EQ(pParty->pCharacters.rosterIdAt(0), 0);
+        if (row.broken) {
+            ItemId id = static_cast<ItemId>(1);
+            if (row.special == SPECIAL_ATTACK_BREAK_ARMOR) {
+                id = ITEM_NULL;
+                for (int native = 1; native <= 151; ++native) {
+                    const Item candidate(static_cast<ItemId>(native));
+                    if (candidate.type() == ITEM_TYPE_ARMOUR && candidate.skill() == SKILL_LEATHER) {
+                        id = candidate.itemId;
+                        break;
+                    }
+                }
+                ASSERT_NE(id, ITEM_NULL);
+                ASSERT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(id));
+                ASSERT_GE(hero.maxSkillMastery(SKILL_LEATHER), MASTERY_NOVICE);
+                hero.setSkillValue(SKILL_LEATHER, CombinedSkillValue::novice(1)); // Supplied legal armor prerequisite.
+            }
+            Item item;
+            mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+            if (row.special == SPECIAL_ATTACK_BREAK_ARMOR) {
+                ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_ARMOUR, item,
+                    {id, mm8::liveInventoryContext().definition(id).footprint}));
+            } else {
+                ASSERT_TRUE(hero.inventory.tryAdd(item)); // Break Any must reach its real bag candidate, not a substituted worn item.
+            }
+        }
+        const auto owned = ore_test::ownedItems(*pParty);
+        auto expectedOwned = owned;
+        if (row.broken) {
+            ASSERT_EQ(expectedOwned[0].size(), 1);
+            auto &record = expectedOwned[0][0];
+            record.setRawDword(MM8ItemDword::FLAGS, record.rawDword(MM8ItemDword::FLAGS) | std::to_underlying(ITEM_BROKEN));
+        }
+        const auto &original = pMonsterStats->infos[static_cast<MonsterId>(row.native)];
+        ASSERT_EQ(original.specialAttackType, row.special);
+        ASSERT_EQ(original.specialAttackLevel, 1);
+        ASSERT_GT(original.level * original.specialAttackLevel, 0);
+        ASSERT_EQ(original.attack1MissileType, MONSTER_PROJECTILE_NONE);
+        const int actor = game.spawnMonster(ahead(200), original.id, SPAWN_STATIONARY)->id;
+        auto &source = pActors[actor];
+        source.monsterInfo.spell1UseChance = source.monsterInfo.spell2UseChance = source.monsterInfo.attack2Chance = 0;
+        native_actor_programs::ready(actor); // Choice and readiness only, keep original special, multiplier and source level.
+        ASSERT_EQ(source.monsterInfo.specialAttackType, original.specialAttackType);
+        ASSERT_EQ(source.monsterInfo.specialAttackLevel, original.specialAttackLevel);
+        ASSERT_EQ(source.monsterInfo.level, original.level);
+        const size_t priorDeliveries = delivered.flatten().size();
+        auto state = actorTapes.aiState(actor);
+        auto health = charTapes.hp(0);
+        auto mana = charTapes.mp(0);
+        auto inactiveMana = tapes.custom([] {
+            std::vector<int> result;
+            for (size_t roster = 1; roster < pParty->pCharacters.rosterSize(); ++roster)
+                result.push_back(pParty->pCharacters.rosterAt(roster).mana);
+            return result;
+        });
+        auto inactiveConditions = tapes.custom([] {
+            std::vector<Time> result;
+            for (size_t roster = 1; roster < pParty->pCharacters.rosterSize(); ++roster)
+                for (Condition condition : allConditions())
+                    if (condition != CONDITION_GOOD)
+                        result.push_back(pParty->pCharacters.rosterAt(roster).conditions.get(condition));
+            return result;
+        });
+        const Time before = pParty->GetPlayingTime();
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && delivered.flatten().size() == priorDeliveries; ++frame)
+            game.tick();
+        ASSERT_EQ(delivered.flatten().size(), priorDeliveries + 1);
+        EXPECT_EQ(delivered.flatten().back(), row.special);
+        EXPECT_CONTAINS(state, AttackingMelee);
+        EXPECT_LT(health.delta(), 0);
+        ASSERT_NO_FATAL_FAILURE(native_actor_programs::hold(actor));
+        for (Condition condition : allConditions()) {
+            if (condition == CONDITION_GOOD)
+                continue;
+            EXPECT_EQ(hero.conditions.has(condition), condition == row.condition);
+            if (condition == row.condition)
+                EXPECT_GE(hero.conditions.get(condition), before);
+        }
+        // Selected shared M29 corrects original Disease1->severe and Disease2/3->no effect, this is no native-off claim.
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwned);
+        EXPECT_EQ(mana, row.special == SPECIAL_ATTACK_MANA_DRAIN ? tape(17, 0) : tape(17));
+        EXPECT_EQ(inactiveMana, tape(inactiveMana.front()));
+        EXPECT_EQ(inactiveConditions, tape(inactiveConditions.front()));
+        game.tick(10);
+        EXPECT_EQ(delivered.flatten().size(), priorDeliveries + 1);
+        EXPECT_EQ(delivered.flatten().back(), row.special);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwned);
+        test.stopTaping();
+        pActors[actor].aiState = Removed;
+        ++onsets;
+    }
+    EXPECT_EQ(onsets, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_remaining_original_special_source_onsets", onsets);
+    testing::Test::RecordProperty("native_disease_disposition", "Selected inherited M29 correction, no unpatched disease parity claim");
+    testing::Test::RecordProperty("source_scope", "Original special type, source level and multiplier, declared primary choice and legal victim prerequisites");
+}

@@ -6,6 +6,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 #include <utility>
 
@@ -1315,4 +1316,191 @@ GAME_TEST(MM8HealingConsumers, NativeDivineLimitsSoulDistributionAndLifedrainCli
     testing::Test::RecordProperty("actual_Divine_daily_age_terminal_bank_inputs", divine);
     testing::Test::RecordProperty("actual_SoulDrinker_count_distribution_inputs", souls);
     testing::Test::RecordProperty("actual_Lifedrain_pre_hit_and_caster_cap_inputs", drains);
+}
+
+
+GAME_TEST(MM8ControlConsumers, NativeTargetedControlMasteriesPreserveProtectedAndForbiddenKindsFromOneGame) {
+    class Confirmation : public EngineCallObserver {
+     public:
+        Confirmation() : _old(engine->callObserver) { engine->callObserver = this; }
+        ~Confirmation() override { engine->callObserver = _old; }
+        int hits = 0;
+        Time stamp;
+     private:
+        void notify(EngineCall call, const std::type_info &type, const void *data) override {
+            if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) &&
+                (*static_cast<const UIMessageType *>(data) == UIMSG_CastSpell_TargetActor ||
+                 *static_cast<const UIMessageType *>(data) == UIMSG_CastSpell_TargetActorBuff)) {
+                ++hits;
+                gameTimer->setPaused(true);
+                stamp = pParty->GetPlayingTime();
+            }
+        }
+        EngineCallObserver *_old;
+    };
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t id : {0u, 7u, 11u, 28u, 49u}) {
+        auto &body = pParty->pCharacters.rosterAt(id);
+        body = prototype;
+        body.uLevel = 30;
+        body._stats[ATTRIBUTE_INTELLIGENCE] = body._stats[ATTRIBUTE_PERSONALITY] = 100;
+    }
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 7, 11, 28, 49});
+    GameUI_LoadPlayerPortraitsAndVoices();
+    struct Rule { int native; ActorBuff buff; int firstMastery; int kind; };
+    // Independent original dispatch35/60/62/66/81/94, kind0 either,1 living,2 undead.
+    constexpr std::array rules = {Rule{35, ACTOR_BUFF_SLOWED, 1, 0}, Rule{60, ACTOR_BUFF_CHARM, 2, 0},
+        Rule{62, ACTOR_BUFF_BERSERK, 2, 0}, Rule{66, ACTOR_BUFF_ENSLAVED, 4, 1},
+        Rule{81, ACTOR_BUFF_PARALYZED, 1, 0}, Rule{94, ACTOR_BUFF_ENSLAVED, 2, 2}};
+    const auto state = [](const SpellBuff &buff) {
+        return std::tuple(buff.expireTime.ticks(), std::to_underlying(buff.skillMastery), buff.power, buff.overlayId, buff.caster, buff.isGM);
+    };
+    int rows = 0, applied = 0, immuneRefusals = 0, kindRefusals = 0;
+    for (const auto rule : rules) {
+        const SpellId spell = *mm8::engineSpell(rule.native);
+        for (int rank = rule.firstMastery; rank <= 4; ++rank) {
+            const auto mastery = static_cast<Mastery>(rank);
+            for (int caster : {0, 4}) {
+                for (bool undead : {false, true}) {
+                    for (bool immune : {false, true}) {
+                        SCOPED_TRACE(fmt::format("control native{} mastery{} caster{} undead{} immune{}", rule.native, rank, caster, undead, immune));
+                        const Class type = rule.native <= 44 || rule.native >= 89 ? CLASS_MM8_LICH : CLASS_MM8_PRIEST_OF_LIGHT;
+                        ASSERT_NO_FATAL_FAILURE(remaining_healing_test::ready(game, spell, mastery, caster, type));
+                        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+                        const int target = game.spawnMonster(pParty->pos + forward * 600, static_cast<MonsterId>(undead ? 52 : 4), SPAWN_DUMMY)->id;
+                        auto &actor = pActors[target];
+                        actor.hp = 10000;
+                        actor.monsterInfo.resEarth = actor.monsterInfo.resMind = actor.monsterInfo.resLight = actor.monsterInfo.resDark = immune ? 200 : 0;
+                        for (ActorBuff key : {ACTOR_BUFF_CHARM, ACTOR_BUFF_BERSERK, ACTOR_BUFF_ENSLAVED, ACTOR_BUFF_SHIELD})
+                            if (key != rule.buff)
+                                actor.buffs[key].Apply(pParty->GetPlayingTime() + Duration::fromHours(2), MASTERY_MASTER, 31, 0, -1);
+                        auto expected = actor.buffs;
+                        const bool forbidden = rule.kind == 1 ? undead : rule.kind == 2 ? !undead : false;
+                        const bool allowed = !immune && !forbidden;
+                        const auto owned = ore_test::ownedItems(*pParty);
+                        std::array<int, 5> health;
+                        for (int slot = 0; slot < 5; ++slot)
+                            health[slot] = pParty->pCharacters[slot].health;
+                        Time committed;
+                        remaining_healing_test::Boundary boundary([&] { committed = pParty->GetPlayingTime(); });
+                        game.castSpell(caster, spell);
+                        game.tick(); // Native actor target input follows ordinary confirmation dispatch.
+                        ASSERT_EQ(boundary.hits, 1);
+                        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                        Confirmation confirmation;
+                        ASSERT_NO_FATAL_FAILURE(spell_catalogue_test::pointAtPhysicalActor(game, target));
+                        game.pressAndReleaseButton(BUTTON_LEFT);
+                        game.tick(3);
+                        ASSERT_EQ(confirmation.hits, 1);
+                        committed = confirmation.stamp;
+                        ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                        if (allowed) {
+                            Duration duration;
+                            int power = 0;
+                            switch (rule.native) {
+                            case 35:
+                                duration = Duration::fromMinutes((rank == 1 ? 3 : 5) * 10);
+                                power = rank <= 2 ? 2 : rank == 3 ? 4 : 8;
+                                break;
+                            case 60:
+                                duration = rank == 4 ? Duration::fromYears(1) : Duration::fromMinutes((rank == 3 ? 10 : 5) * 10);
+                                break;
+                            case 62:
+                                duration = rank == 4 ? Duration::fromHours(10) : Duration::fromMinutes((rank == 3 ? 10 : 5) * 10);
+                                break;
+                            case 66: duration = Duration::fromMinutes(100); break;
+                            case 81: duration = Duration::fromMinutes(30); break;
+                            case 94:
+                                duration = rank == 4 ? Duration::fromYears(1) : Duration::fromMinutes((rank == 3 ? 5 : 3) * 10);
+                                break;
+                            default: FAIL() << "Unowned independent native control rule";
+                            }
+                            if (rule.native == 60 || rule.native == 62 || rule.native == 66 || rule.native == 94) {
+                                for (ActorBuff key : {ACTOR_BUFF_CHARM, ACTOR_BUFF_BERSERK, ACTOR_BUFF_ENSLAVED})
+                                    expected[key].Reset();
+                            }
+                            expected[rule.buff].expireTime = committed + duration;
+                            expected[rule.buff].skillMastery = mastery;
+                            expected[rule.buff].power = power;
+                            expected[rule.buff].caster = -1;
+                            ++applied;
+                        } else if (forbidden) {
+                            ++kindRefusals;
+                        } else {
+                            ++immuneRefusals;
+                        }
+                        for (ActorBuff key : actor.buffs.indices())
+                            EXPECT_EQ(state(actor.buffs[key]), state(expected[key])) << std::to_underlying(key);
+                        EXPECT_EQ(actor.hp, 10000);
+                        EXPECT_EQ(pParty->pCharacters[caster].mana, 1000 - pSpellDatas[spell].mana_per_skill[mastery]);
+                        EXPECT_GT(pParty->pCharacters[caster].timeToRecovery, 0_ticks);
+                        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                        for (int slot = 0; slot < 5; ++slot)
+                            EXPECT_EQ(pParty->pCharacters[slot].health, health[slot]);
+                        ++rows;
+                    }
+                }
+            }
+        }
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(rows, 144);
+    EXPECT_EQ(applied + immuneRefusals + kindRefusals, rows);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_native_targeted_control_kind_immunity_mastery_inputs", rows);
+    testing::Test::RecordProperty("actual_applied_native_targeted_controls", applied);
+    testing::Test::RecordProperty("actual_immune_targeted_control_refusals", immuneRefusals);
+    testing::Test::RecordProperty("actual_forbidden_kind_targeted_control_refusals", kindRefusals);
+    int reanimated = 0;
+    const SpellId spell = *mm8::engineSpell(89);
+    for (int rank = 1; rank <= 4; ++rank) {
+        const auto mastery = static_cast<Mastery>(rank);
+        const int cap = (rank + 1) * 10; // Original42C927..42C94E coefficients2/3/4/5.
+        for (int caster : {0, 4}) {
+            for (int scene = 0; scene < 8; ++scene) {
+                SCOPED_TRACE(fmt::format("Reanimate mastery{} caster{} scene{}", rank, caster, scene));
+                ASSERT_NO_FATAL_FAILURE(remaining_healing_test::ready(game, spell, mastery, caster, CLASS_MM8_LICH));
+                const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+                const int target = game.spawnMonster(pParty->pos + forward * 600, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+                auto &actor = pActors[target];
+                actor.monsterInfo.level = scene < 6 ? cap + scene / 2 - 1 : cap;
+                actor.monsterInfo.hp = 1000; // Explicit maximum-health fixture exposes original10*cap clipping.
+                const auto owned = ore_test::ownedItems(*pParty);
+                remaining_healing_test::Boundary boundary([] {});
+                game.castSpell(caster, spell);
+                game.tick();
+                ASSERT_EQ(boundary.hits, 1);
+                ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                actor.hp = scene >= 6 ? 1 : 0;
+                actor.aiState = scene == 6 ? Standing : scene < 6 && scene % 2 ? Dying : Dead;
+                actor.UpdateAnimation(); // Declared corpse/live prerequisites at the paused actual target boundary.
+                const bool allowed = scene < 4;
+                Confirmation confirmation;
+                ASSERT_NO_FATAL_FAILURE(spell_catalogue_test::pointAtPhysicalActor(game, target));
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick(3);
+                ASSERT_EQ(confirmation.hits, 1);
+                ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                EXPECT_EQ(actor.hp, allowed ? 10 * cap : scene >= 6 ? 1 : 0);
+                if (allowed) {
+                    EXPECT_EQ(actor.aiState, Resurrected);
+                    EXPECT_EQ(actor.hostilityGroup, MONSTER_TYPE_INVALID);
+                    EXPECT_EQ(actor.GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+                    EXPECT_EQ(actor.monsterInfo.treasureDropChance, 0);
+                    EXPECT_EQ(actor.monsterInfo.goldDiceRolls, 0);
+                    EXPECT_EQ(actor.summonerId, Pid()); // Native existing corpse control does not assign a personal owner.
+                }
+                EXPECT_EQ(pParty->pCharacters[caster].mana, 1000 - pSpellDatas[spell].mana_per_skill[mastery]);
+                EXPECT_GT(pParty->pCharacters[caster].timeToRecovery, 0_ticks);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                ++reanimated;
+            }
+        }
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(reanimated, 64);
+    testing::Test::RecordProperty("actual_Reanimate_level_state_and_HP_cap_inputs", reanimated);
 }

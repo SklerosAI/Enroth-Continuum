@@ -1163,6 +1163,11 @@ bodies untouched. Soul Drinker distributes its visible-target count pool among m
 or overkilled visible target still contributes to that pool. Lifedrain clips healing by pre-hit target health and
 actual damage, each divided by three, with a minimum of one for positive damage and a full maximum-health cap.
 
+Targeted control uses each original damage channel and native living/undead eligibility. Successful Charm,
+Berserk and Enslave/Control Undead clear their conflicting control banks, while immune or forbidden targets
+retain them after native payment. Reanimate accepts nonpositive-HP Dead/Dying actors at its mastery level cap,
+clips restored HP to ten times that cap and does not assign a new personal summoner.
+
 Native target confirmation sets 300 ticks of recovery at `0x4314FC..0x431503`. The setter at `0x48FBFD` clamps
 negative input and only increases current recovery. Final spell recovery at `0x42DE28..0x42DE88` uses that same
 setter after its own nonnegative clamp and mode scaling. A confirmed target can therefore retain the staged

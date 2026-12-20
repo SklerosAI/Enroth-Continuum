@@ -502,7 +502,7 @@ void cast(EngineController &game, int caster, Mastery learned, bool allowed, boo
     const auto &buff = pet.buffs[ACTOR_BUFF_SUMMONED];
     EXPECT_EQ(buff.skillMastery, sourceMastery);
     EXPECT_EQ(buff.power, owner.id());
-    EXPECT_EQ(buff.caster, 0);
+    EXPECT_EQ(buff.caster, -1); // External runtime source maps to native caster byte0.
     EXPECT_EQ(buff.expireTime, boundary.time + Duration::fromMinutes((sourceMastery >= MASTERY_MASTER ? 15 : 5) * 5));
 }
 } // namespace pet_contract_test

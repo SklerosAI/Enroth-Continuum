@@ -4,15 +4,18 @@
 
 namespace it = item_continuation_test;
 
-static void expectSecondGemActor() {
-    const auto source = std::ranges::find_if(pActors, [](const Actor &actor) {
-        return actor.aiState != Removed && actor.monsterInfo.treasureType == static_cast<RandomItemType>(47);
+static void expectNativeSelectorActor(int family) {
+    const auto source = std::ranges::find_if(pActors, [family](const Actor &actor) {
+        return actor.aiState != Removed && actor.monsterInfo.treasureType == static_cast<RandomItemType>(family);
     });
     ASSERT_NE(source, pActors.end());
     EXPECT_EQ(source->monsterInfo.treasureLevel, ITEM_TREASURE_LEVEL_1);
     Item item;
     pItemTable->generateItem(source->monsterInfo.treasureLevel, source->monsterInfo.treasureType, &item);
-    EXPECT_EQ(item.type(), ITEM_TYPE_GEM);
+    if (family == 47)
+        EXPECT_EQ(item.type(), ITEM_TYPE_GEM);
+    else
+        EXPECT_EQ(item.itemId, static_cast<ItemId>(1));
     EXPECT_TRUE(item.mm8RawRecord);
     EXPECT_EQ(item.mm8RawRecord->rawDword(MM8ItemDword::NUMBER), std::to_underlying(item.itemId));
 }
@@ -27,14 +30,19 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_WriteProfile) {
     Actor *source = game.spawnMonster(pParty->pos + Vec3f(-500, -500, 0), static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_FRIENDLY);
     source->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_1;
     source->monsterInfo.treasureType = static_cast<RandomItemType>(47);
-    ASSERT_NO_FATAL_FAILURE(expectSecondGemActor());
+    source = game.spawnMonster(pParty->pos + Vec3f(-700, -500, 0), static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_FRIENDLY);
+    source->monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_1;
+    source->monsterInfo.treasureType = static_cast<RandomItemType>(29);
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
     const auto owned = ore_test::ownedItems(*pParty);
     gameTimer->setPaused(false);
     ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
     const auto saved = fortune_test::saved("save000.mm8");
     EXPECT_EQ(ore_test::ownedItems(saved->party()), owned);
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
-    ASSERT_NO_FATAL_FAILURE(expectSecondGemActor());
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
 }
 
 GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
@@ -42,7 +50,8 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_ContinueProfile) {
     const auto saved = fortune_test::saved("save000.mm8");
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved)); // Pre-event raw item/mana/recovery equality.
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
-    ASSERT_NO_FATAL_FAILURE(expectSecondGemActor());
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
     const auto before = ore_test::ownedItems(*pParty);
     game.runGameRoutine([&] { pParty->pCharacters.rosterAt(0).ItemsPotionDmgBreak(0); });
     EXPECT_EQ(ore_test::ownedItems(*pParty), before); // Same already-broken ordinary controls; hardening remains effective.
@@ -67,7 +76,8 @@ GAME_TEST(MM8ItemContinuationProfile, DISABLED_VerifyRetainedProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(fortune_test::load(game, "save000.mm8", *saved));
     ASSERT_NO_FATAL_FAILURE(it::expectSavedBodies(*saved));
-    ASSERT_NO_FATAL_FAILURE(expectSecondGemActor());
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(47));
+    ASSERT_NO_FATAL_FAILURE(expectNativeSelectorActor(29));
     EXPECT_EQ(it::tagged(0, it::potionWandTag)->numCharges, 5);
     EXPECT_EQ(it::tagged(0, it::potionWandTag)->maxCharges, 7);
     EXPECT_EQ(it::tagged(0, it::spellWandTag)->numCharges, 7);

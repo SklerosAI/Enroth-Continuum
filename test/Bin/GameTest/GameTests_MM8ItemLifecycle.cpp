@@ -1777,3 +1777,49 @@ GAME_TEST(MM8ItemLifecycle, NativeSecondGemFamilyMatchesTheOriginalGemSelectorAc
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("native_second_gem_pairs", pairs);
 }
+
+GAME_TEST(MM8ItemLifecycle, NativeUnmappedClubSelectorKeepsTheOriginalEmptyPoolFallbackAtEveryTreasureTier) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    const bool old = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(old));
+    int rows = 0;
+    game.runGameRoutine([&] {
+        for (int id = 1; id < 500; ++id)
+            ASSERT_NE(pItemTable->items[static_cast<ItemId>(id)].type, ITEM_TYPE_MESSAGE_SCROLL);
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (bool forced : {false, true}) {
+                for (int tier = 1; tier <= 6; ++tier) {
+                    SCOPED_TRACE(fmt::format("fixed{} forced{} tier{}", fixed, forced, tier));
+                    MM8ItemRecord expected;
+                    std::vector<int> expectedBounds;
+                    for (int family : {18, 29}) {
+                        // GOG29 falls through to unmatched type28. Native18 also has an independently empty candidate pool.
+                        ItemLifecycleRandom random;
+                        random.value = 99;
+                        ScopedRollback<RandomEngine *> guard(&grng, &random);
+                        Item item;
+                        if (forced)
+                            pItemTable->generateMM8ItemWithForcedEnchantment(static_cast<ItemTreasureLevel>(tier),
+                                static_cast<RandomItemType>(family), &item);
+                        else
+                            pItemTable->generateItem(static_cast<ItemTreasureLevel>(tier), static_cast<RandomItemType>(family), &item);
+                        EXPECT_EQ(item.itemId, static_cast<ItemId>(1));
+                        const auto raw = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+                        if (family == 18) {
+                            expected = raw;
+                            expectedBounds = random.bounds;
+                        } else {
+                            EXPECT_EQ(raw, expected);
+                            EXPECT_EQ(random.bounds, expectedBounds);
+                        }
+                    }
+                    ++rows;
+                }
+            }
+        }
+    });
+    EXPECT_EQ(rows, 24);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("native_unmapped_club_rows", rows);
+}

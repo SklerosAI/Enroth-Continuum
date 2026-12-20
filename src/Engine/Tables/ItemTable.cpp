@@ -435,9 +435,11 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
         auto [requestedType, requestedSkill] = mm8Typed && std::to_underlying(uTreasureType) == mm8::kSecondGemItemFamily
             ? std::pair(ITEM_TYPE_GEM, SKILL_INVALID) : itemTypeOrSkillForRandomItemType(uTreasureType);
         const bool clubIsMisc = requestedSkill == SKILL_MISC && engine && engine->gameTitle() == GameTitle::MM8; // MM8-Rel.exe parses a club's skill as misc.
+        // GOG455423 maps raw29 to unmatched type28, so MM8 has no candidates for this legacy Club selector.
+        const bool emptyNativeClub = mm8Typed && uTreasureType == RANDOM_ITEM_CLUB;
         for (ItemId itemId : allSpawnableItems()) {
             const bool skillMatches = requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill || (clubIsMisc && items[itemId].skill == SKILL_CLUB);
-            if ((requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && skillMatches) {
+            if (!emptyNativeClub && (requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && skillMatches) {
                 if (mm8Typed || items[itemId].uChanceByTreasureLvl[treasureLevel]) {
                     weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
                     possibleItems.push_back(itemId);

@@ -769,6 +769,42 @@ Source and executed witnesses:
 
 ## 6. Items, inventory, equipment and loot
 
+### ITEM-01
+
+The complete native base catalog is checked independently from the effective live catalog. Every original item
+identity, textual/scalar template field, type/skill classification and six-tier weight row is reconciled against
+owned source tables. The three deliberate Arcomage ring overlays have independent port-owned expectations.
+Standard and special enchantment definitions, chance cells and strength ranges are reconciled separately.
+Every template has opaque and typed InitSpecial observations without discarding source backing.
+
+A single initialized matrix exercises every native selector from0 through47 at all six treasure tiers, both
+selection policies and ordinary/forced modes, including all finite cumulative endpoints. Original selector29
+retains its empty fallback. Selectors46/47 both select Gems. Native Misc22 continues to include Club-tagged
+items. Existing complete footprint and artifact-generation/acquisition controls retain their distinct evidence.
+Three actual file phases consume restored29/47actor selectors through the real factory.
+
+Source owners:
+
+- [Item table](../src/Engine/Tables/ItemTable.cpp), [item classification](../src/Engine/Objects/Item.h)
+- [Native item leaves](../src/Engine/Snapshots/MM8LiveItems.cpp),
+  [native selector rules](../src/Engine/MM8/MM8TypedItemGeneration.h)
+
+Executed witnesses:
+
+- `MM8ItemCatalog.NativeTemplatesClassificationAndGenerationFamiliesUseOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8ItemCatalog.cpp))
+- `MM8ItemLifecycle.NativeUnmappedClubSelectorKeepsTheOriginalEmptyPoolFallbackAtEveryTreasureTier`,
+  `MM8ItemLifecycle.NativeSecondGemFamilyMatchesTheOriginalGemSelectorAcrossEveryTreasureTier`
+- `MM8InventoryOwnership.EveryNativeFootprintAndPhysicalRecordPreservesItsGraphAndVacantBacking`,
+  `MM8ArtifactCollection.*`, native generator and field-codec controls
+- `MM8ItemContinuationProfile` ordinary write, fresh continuation and retained verification
+
+Limit: Scalar/wire checks of the original base catalog use declared positive footprints and do not claim native
+icon geometry. The separate live footprint matrix owns geometry. Candidate endpoints and deliberate mode choices
+do not establish the original CRT stream or every producer quantity. Complete mutation, item-use, bonus-consumer,
+original-save import, installed play and natural campaign acquisition retain their separate requirements.
+Focused, full affected integration, enabled MM8 complements, scoped static checks and the current headless frame pass.
+
 ### ITEM-04
 
 Native definition footprints, grid anchors, physical record positions, equipment links and vacant

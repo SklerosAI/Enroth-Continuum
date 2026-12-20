@@ -840,6 +840,17 @@ verification consume the restored actor selector through the real factory. Unsup
 active actor admission before publication. No save layout or public ABI field changes.
 
 
+The same original dispatch leaves selector29 on an unmatched type28 branch. MM8 therefore keeps its empty-pool
+item1 fallback without a choice draw. It does not inherit the shared MM7 Club selection. Native Misc22 continues
+to include the two Club-tagged templates. Both selectors29 and47 are consumed after actual save/continuation.
+
+The native catalog matrix reconciles every original template and all loaded enchantment definitions against
+independently parsed owned tables. It checks the original base catalog separately from effective templates with
+the three deliberate Arcomage ring overlays. All native selector/tier combinations use independently derived
+candidate families under both selection and forced-enchantment modes. Existing complete footprint, generated-item
+and artifact controls supply their separate owners. This closes ITEM-01 catalog disposition. Full original RNG
+stream parity, producer quantities and acquisition remain separate requirements.
+
 S17 affects only typed positive-total selection. A nonempty zero-total pool selects its first match without a
 choice draw in either setting. An empty pool falls back to native item 1. The separate ANY-item selector and
 standard-enchantment selector use their original raw bounded values in both settings. Standard selection admits

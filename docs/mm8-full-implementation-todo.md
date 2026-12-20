@@ -361,7 +361,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 
 ## 6. Items, equipment, inventory and native loot
 
-- [ ] **ITEM-01** Close the complete native item identity, template, generation and classification catalog.
+- [x] **ITEM-01** Close the complete native item identity, template, generation and classification catalog.
 - [ ] **ITEM-02** Verify positive items, empty records, random markers and removed-object roles without aliasing them.
 - [ ] **ITEM-03** Preserve item unions, flags, charges, maximum charges, ownership, enchantments, expiry and opaque
   backing through mutations.

@@ -129,6 +129,13 @@ unavailable Unconscious/Eradication specials from their separate public onset an
 Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
 Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
 
+`MM8ItemCatalog.NativeTemplatesClassificationAndGenerationFamiliesUseOneInitializedGame` checks original base
+and effective live item catalogs separately, including the three declared Arcomage overlays. One initialization
+covers complete template/enchantment definitions, scalar classification, InitSpecial and finite native-family
+choice endpoints across tiers and generation modes. It composes with the separate footprint and artifact controls.
+`NativeUnmappedClubSelectorKeepsTheOriginalEmptyPoolFallbackAtEveryTreasureTier` preserves the original selector29
+empty pool. The three-phase item continuation profile consumes both29 and47 after actual file restoration.
+
 `MM8ItemLifecycle.NativeSecondGemFamilyMatchesTheOriginalGemSelectorAcrossEveryTreasureTier` compares native
 selectors46/47 at every tier in both selection and forced modes. Active actor admission and both native delta
 formats retain47. The exact existing `MM8ItemContinuationProfile` write/continue/verify filters also retain an

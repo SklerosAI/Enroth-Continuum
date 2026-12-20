@@ -302,7 +302,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   stale-owner refusal pass input controls. Exact ASCII grammar, caret/deletion/overwrite, native scrolling,
   refocus and platform text ownership pass the shared checkpoint. Hidden views cover draft, blank, long-name
   and literal-`null` fields. See [creation name rules](mm8-data-and-rules.md).
-- [ ] **CLASS-06** Verify native base stats, level growth, HP/SP formulas, age, regeneration and permanent versus
+- [x] **CLASS-06** Verify native base stats, level growth, HP/SP formulas, age, regeneration and permanent versus
   temporary bonuses.
 - [x] **CLASS-07** Verify XP distribution, level thresholds, training time/cost, skill points, Learning and repeated
   training.

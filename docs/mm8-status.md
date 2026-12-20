@@ -31,15 +31,20 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
-Scoped style, static analysis and hidden skills, combat and training frames pass. CLASS-01 and CLASS-07 close,
-completing two of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
+Scoped style, static analysis and hidden skills, combat and training frames pass. CLASS-01, CLASS-06 and CLASS-07 close,
+completing three of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
 reset and repairs it against the original native signed64 addition and four-billion cap. The frozen repair at
 `8d2ef3472` passes 2,105 units, 858 MM8, 843 MM7, 674 MM6 and 17 enabled MM8 complements. Three external-reference
 unit skips, 42 optional MM7 skips and eleven optional MM6 skips retain their exact enabling triggers.
 
 The progression matrix covers XP exclusions in every occupied position, all Learning masteries, native training
 factors, authored halls, time/point branches and Merchant/reputation fee boundaries. Temporary stat boosts fail
-to bypass the three native Master teacher base-stat gates. Growth and full teacher requirements remain open.
+to bypass the three native Master teacher base-stat gates. Full teacher requirements remain open.
+
+The next growth batch verifies native floors and mana-stat selection for every form, all seven age/condition stat
+consumers, actual equipment terms at final HP/SP and rest reset/refill from permanent stats. Existing actual age,
+Rejuvenation and regeneration controls pass on that source. Scoped style/static analysis, shared test-admission
+controls and the current hidden growth frame pass. Complete cross-state saved-vital caches remain separate.
 The installed app and owner profiles remain unchanged.
 
 Current work uses one representative offscreen capture for each work area, replacing timed captures.
@@ -373,20 +378,20 @@ state is required. A new crash, lost save, blocked quest or unusable surface tak
 
 The December 17 read-only reconciliation accepts ninety additional narrow contracts from existing evidence.
 The later native-owner and save-boundary checkpoint adds sixteen literal requirements at `1029176dc`.
-The December 20 native catalog and progression checkpoints add CLASS-01 and CLASS-07 after the high-XP repair checkpoint. These steps preserve fixed requirement wording
+The December 20 native catalog and progression checkpoints add CLASS-01, CLASS-06 and CLASS-07 through the growth and high-XP repair checkpoints. These steps preserve fixed requirement wording
 and denominators. The [evidence record](mm8-checklist-evidence.md)
 owns accepted scope and modes, and detailed source/receipt identities stay private on the SSD.
 
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 180 | 445 |
+| Main delivery | 78 | 162 | 181 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 262 | 660 |
+| Total | 154 | 244 | 263 | 660 |
 
-The current census is **262 of 660**, or 39.7%, with **398 open**. Excluding foundations and separately deferred
-work gives **247 of 634 active delivery/GrayFace requirements**, or 39.0%. These are fixed requirement counts,
+The current census is **263 of 660**, or 39.8%, with **397 open**. Excluding foundations and separately deferred
+work gives **248 of 634 active delivery/GrayFace requirements**, or 39.1%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

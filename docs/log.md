@@ -631,3 +631,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 CLASS-07 with complete native XP/Learning, terminal-position, training fee/time, refusal and point-band consumer evidence.
 - 2026-12-20: Reopen MM8 CLASS-07 after finding a signed32 kill-XP reset. Native signed64/cap repair passes red/green and focused sibling XP checks. Full checkpoint remains pending.
 - 2026-12-20: Reclose MM8 CLASS-07 after native high-XP repair and frozen full unit, three-title regular and enabled-MM8 checks pass.
+- 2026-12-20: Close MM8 CLASS-06 with native growth/floor/age, actual item/rest consumers and regeneration evidence. Hidden growth capture and focused checks pass.

@@ -331,6 +331,45 @@ Executed witness:
 Policy: Current native/default data, one initialized game, guarded focused regression, scoped style and static
 analysis. Source, binary, data, XML and receipt identities remain on the SSD. Installed acceptance is separate.
 
+### CLASS-06
+
+All sixteen native forms have exact level growth, vital endpoints, HP/SP floors and mana-attribute controls.
+Original age/condition tables and getter instructions supply independent expected values for all seven stats,
+including sequential truncation and additive bonuses. Actual equipment input verifies direct HP/SP and
+stat-derived contributions at final maxima and deactivates them on removal. Native rest clears temporary
+level/stat/personal-buff terms before refilling from unchanged permanent stats and class growth.
+
+Existing actual paid skill, equipment, Body spell and five-minute waits complete the regeneration consumer domain,
+including mastery rather than rank scaling, terminal HP/SP differences, stacking, overflow and inactive owners.
+Actual Rejuvenation input retains permanent birth data and removes the temporary age field.
+
+Limit: Native growth, formula, age and periodic recovery consumers. Declared class, level, stat, item, spell,
+condition and placement prerequisites are fixtures. All artifact effects, native promotion acquisition, complete
+spell lifecycles and cross-state saved-vital cache acceptance retain their own open requirements.
+
+Source owners:
+
+- [Class rules](../src/Engine/MM8/MM8ClassRules.cpp), [combat tables](../src/Engine/MM8/MM8CombatRules.cpp)
+- [Vital/stat consumers](../src/Engine/Objects/Character.cpp), [rest](../src/Engine/Party.cpp)
+- [Regeneration rules](../src/Engine/MM8/MM8RegenerationRules.cpp)
+
+Executed witnesses:
+
+- `MM8NativeClassDomains.AllSixteenFormsExposeExactNativeVitalsAtThreeLevelEndpoints`,
+  `NativeVitalFloorsAndManaAttributesHoldForEveryForm`, `NativeAgeAndConditionOrderReachAllSevenStatsAndExactVitals`,
+  `ActualRestResetsTemporaryGrowthAndRefillsFromPermanentNativeStatsForEveryForm` and
+  `PhysicalEquipmentTermsReachFinalNativeVitalsAndDeactivateOnRemoval`
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp)).
+- `MM8Age.NativeBirthdayAndSequentialTruncationReachVitalsAndRejuvenationInputWithoutHealing`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Age.cpp)).
+- `MM8Regeneration.PaidNativeSkillAndOrdinaryEquipmentReachFiveMinuteResourceTicks`,
+  `NativeMasteryHealingIsIndependentOfRankOnTheLegalPromotedTroll` and
+  `TerminalHpAndSpHaveDistinctNativeGatesWhileInactiveAndOverflowOwnersStaySeparate`
+  ([definition](../test/Bin/GameTest/GameTests_MM8Regeneration.cpp)).
+
+Policy: Current native/default focused cases, required shared capture-admission baseline, scoped style/static
+analysis and an exact hidden native-rest stats frame. Full receipt/XML/source/data identities stay on the SSD.
+
 ### CLASS-07
 
 Actual kill rewards cover party sizes one through five, every native Learning mastery and all four XP-excluding

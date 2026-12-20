@@ -677,17 +677,17 @@ void CastSpellInfoHelpers::castSpell() {
         } else if (pCastSpell->uSpellID == SPELL_WATER_TOWN_PORTAL) {
             int success_chance_percent = 10 * spell_level;
             bool castSuccessful = true;
-            if (spell_mastery != MASTERY_GRANDMASTER) {
-                if (pParty->GetRedOrYellowAlert()) {
-                    spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                    castSuccessful = false;
-                } else if (grng->random(100) >= success_chance_percent) {
-                    spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                    // Mana was not spent before on failure.
-                    if (engine->gameTitle() != GameTitle::MM8) // MM8-Rel.exe 0x42A092 spends nothing on a failed roll.
-                        pPlayer->SpendMana(uRequiredMana);
-                    castSuccessful = false;
-                }
+            if (spell_mastery != MASTERY_GRANDMASTER && pParty->GetRedOrYellowAlert()) {
+                spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+                castSuccessful = false;
+            } else if ((engine->gameTitle() == GameTitle::MM8 || spell_mastery != MASTERY_GRANDMASTER) &&
+                       grng->random(100) >= success_chance_percent && spell_mastery != MASTERY_GRANDMASTER) {
+                // Native MM8 draws at 0x42A07E before its GM override, after lower-rank encounter refusal.
+                spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+                // Mana was not spent before on failure.
+                if (engine->gameTitle() != GameTitle::MM8) // MM8-Rel.exe 0x42A092 spends nothing on a failed roll.
+                    pPlayer->SpendMana(uRequiredMana);
+                castSuccessful = false;
             }
             if (castSuccessful) {
                 int param2 = std::to_underlying(pCastSpell->flags & ON_CAST_CastViaScroll);

@@ -15,6 +15,7 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8CharacterClass.h"
@@ -28,9 +29,11 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
@@ -40,6 +43,7 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
@@ -1456,4 +1460,306 @@ GAME_TEST(MM8LloydDepartureProfile, DISABLED_VerifyRetainedProfile) {
         EXPECT_EQ(pParty->pCharacters[0].mana, mana); // Loading departure never replays an uncommitted recall.
         ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
     }
+}
+
+
+namespace travel_restriction_test {
+constexpr std::array<size_t, 5> roster = {0, 7, 11, 28, 49};
+int attempts = 0;
+
+class Boundary : public EngineCallObserver {
+ public:
+    Boundary(bool held, PartyFlags flags, unsigned seed)
+        : old(engine->callObserver), message(held ? UIMSG_SpellScrollUse : UIMSG_CastSpellFromBook), flags(flags), seed(seed) {
+        engine->callObserver = this;
+    }
+    ~Boundary() override { engine->callObserver = old; }
+    int hits = 0;
+
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) && *static_cast<const UIMessageType *>(data) == message) {
+            ++hits;
+            gameTimer->setPaused(true); // Install the declared alert/airborne state at the actual effect boundary.
+            pParty->uFlags &= ~(PARTY_FLAG_ALERT_RED_OR_YELLOW | PARTY_FLAG_AIRBORNE | PARTY_FLAG_JUMPING);
+            pParty->uFlags |= flags;
+            engine->_statusBar->clearAll();
+            application->component<EngineRandomComponent>()->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, seed});
+        }
+        if (old)
+            old->dispatch(call, type, data);
+    }
+    EngineCallObserver *old;
+    UIMessageType message;
+    PartyFlags flags;
+    unsigned seed;
+};
+
+class TownCommit : public EngineCallObserver {
+ public:
+    TownCommit() : old(engine->callObserver) { engine->callObserver = this; }
+    ~TownCommit() override { engine->callObserver = old; }
+    int hits = 0;
+    Vec3f position;
+    int yaw = 0;
+    int pitch = 0;
+    int fallStart = 0;
+
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) &&
+            *static_cast<const UIMessageType *>(data) == UIMSG_Escape &&
+            pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType == WINDOW_TOWN_PORTAL) {
+            ++hits; // Observe the committed native placement before closing the book resumes floor collision.
+            position = pParty->pos;
+            yaw = pParty->_viewYaw;
+            pitch = pParty->_viewPitch;
+            fallStart = pParty->uFallStartZ;
+        }
+        if (old)
+            old->dispatch(call, type, data);
+    }
+    EngineCallObserver *old;
+};
+
+void site(EngineController &game, MapId map, Vec3f position) {
+    game.goToGame();
+    pParty->takeHoldingItem();
+    if (engine->_currentLoadedMapId != map) {
+        if (position == Vec3f()) {
+            game.runGameRoutine([map] {
+                engine->_pendingTransition = MapDestination(map, MAP_START_POINT_PARTY);
+                engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+                uGameState = GAME_STATE_CHANGE_LOCATION;
+                onMapLeave();
+            });
+            game.tick();
+            game.skipLoadingScreen();
+        } else {
+            game.teleportTo(map, position, 0); // Declared environmental prerequisite, not a walked route.
+        }
+    }
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Disabled;
+    pSpriteObjects.clear();
+    pParty->bFlying = false;
+    pParty->velocity = {};
+    pParty->uFlags &= ~(PARTY_FLAG_ALERT_RED_OR_YELLOW | PARTY_FLAG_AIRBORNE | PARTY_FLAG_JUMPING);
+    for (PartyBuff key : {PARTY_BUFF_FLY, PARTY_BUFF_WATER_WALK, PARTY_BUFF_FEATHER_FALL})
+        pParty->pPartyBuffs[key].Reset();
+    gameTimer->setPaused(true);
+    EXPECT_FALSE(engine->IsUnderwater()); // The native MM8 map loader never acquires MM7's underwater UI state.
+}
+
+void cast(EngineController &game, int caster, SpellId spell, bool held, Mastery learned, PartyFlags flags,
+          unsigned seed, unsigned draws, WindowType window, int fee, bool recovery, std::optional<LstrId> failure = {}, bool zeroMax = false) {
+    game.goToGame();
+    auto &body = pParty->pCharacters[caster];
+    body.classType = zeroMax ? CLASS_MM8_KNIGHT : CLASS_MM8_LICH;
+    body.mm8ClassForm.reset();
+    body.conditions.resetAll();
+    body.health = 1000;
+    body.mana = zeroMax ? 0 : 1000;
+    body.timeToRecovery = 0_ticks;
+    body.setSkillValue(SKILL_AIR, CombinedSkillValue(5, learned));
+    body.setSkillValue(SKILL_WATER, CombinedSkillValue(5, learned));
+    body.setSpellKnown(spell);
+    pParty->setActiveCharacterIndex(caster);
+    EXPECT_EQ(body.GetMaxMana() == 0, zeroMax);
+    const int mana = body.mana;
+    const auto bags = ore_test::ownedItems(*pParty);
+    const auto beacons = beaconOwnerProbe();
+    const auto files = native_travel_test::files();
+    const MapId map = engine->_currentLoadedMapId;
+    const auto gold = pParty->GetGold();
+    Boundary boundary(held, flags, seed);
+    if (held) {
+        Item scroll;
+        const ItemId source = static_cast<ItemId>(299 + std::to_underlying(spell));
+        ASSERT_EQ(mm8::spellForScroll(source), spell);
+        mm8::setItemIdIntoNull(&scroll, source, 0x80000005u);
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+        scroll.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xC7);
+        pParty->setHoldingItem(scroll); // Declared source acquisition, never an earned-loot claim.
+        game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(caster) + Pointi(31, 40));
+        game.tick(3);
+    } else {
+        game.castSpell(caster, spell);
+        game.tick(2);
+    }
+    ++attempts;
+    ASSERT_EQ(boundary.hits, 1);
+    ASSERT_EQ(pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL, window);
+    EXPECT_EQ(body.mana, mana - fee);
+    EXPECT_EQ(body.timeToRecovery > 0_ticks, recovery);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(),
+              (GameplayRandomState{RANDOM_ENGINE_SEQUENTIAL, {}, seed + draws}));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // Admitted effect failure consumes its source without a queue refund.
+    EXPECT_EQ(ore_test::ownedItems(*pParty), bags);
+    EXPECT_EQ(beaconOwnerProbe(), beacons);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(engine->_currentLoadedMapId, map);
+    ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+    if (failure)
+        EXPECT_EQ(engine->_statusBar->get(), localization->str(*failure));
+}
+} // namespace travel_restriction_test
+
+GAME_TEST(MM8TravelSpells, ActualEnvironmentalEncounterAndDestinationInputsKeepNativeCostsRefusalsAndRandomDraws) {
+    namespace tr = travel_restriction_test;
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_TOWN_PORTAL));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->gameplay.FixMM8TownPortalRecovery.setValue(false); // Native opening-recovery contract, fixed-mode reuse is separate.
+    pack_test::setOrder(tr::roster, 0);
+    for (auto &body : pParty->pCharacters) {
+        body.classType = CLASS_MM8_LICH;
+        body.mm8ClassForm.reset();
+        body.conditions.resetAll();
+        body.health = 1000;
+        body.timeToRecovery = 0_ticks;
+    }
+    auto *random = application->component<EngineRandomComponent>();
+    const auto previous = random->captureGameplayState();
+    MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    tr::attempts = 0;
+    const MapId outdoor = pMapTable->GetMapInfo("out01.odm");
+    const MapId indoor = pMapTable->GetMapInfo("d05.blv");
+    const MapId arena = pMapTable->GetMapInfo("d42.blv");
+    const Vec3f outside = pParty->pos;
+    const Vec3f inside(0, 0, 0); // The controller obtains a native entrance when only the map is material to the cast.
+    ASSERT_NO_FATAL_FAILURE(tr::site(game, outdoor, outside));
+    struct PortalRow { Mastery mastery; PartyFlags alerts; unsigned seed; bool opens; unsigned draws; };
+    const std::array portalRows = {
+        PortalRow{MASTERY_MASTER, {}, 0, true, 1}, PortalRow{MASTERY_MASTER, {}, 60, false, 1},
+        PortalRow{MASTERY_MASTER, PARTY_FLAG_ALERT_RED, 0, false, 0},
+        PortalRow{MASTERY_MASTER, PARTY_FLAG_ALERT_YELLOW, 0, false, 0},
+        PortalRow{MASTERY_GRANDMASTER, {}, 60, true, 1},
+        PortalRow{MASTERY_GRANDMASTER, PARTY_FLAG_ALERT_RED, 60, true, 1},
+        PortalRow{MASTERY_GRANDMASTER, PARTY_FLAG_ALERT_YELLOW, 60, true, 1},
+    };
+    for (int caster : {0, 4})
+        for (bool held : {false, true})
+            for (const auto &row : portalRows) {
+                if (held && row.mastery == MASTERY_GRANDMASTER)
+                    continue; // A native scroll always supplies Master5, regardless of the reader's learned mastery.
+                SCOPED_TRACE(fmt::format("portal caster{} held{} mastery{} alerts{}", caster, held,
+                                        std::to_underlying(row.mastery), static_cast<int>(row.alerts)));
+                ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_WATER_TOWN_PORTAL, held, row.mastery, row.alerts,
+                                                row.seed, row.draws, row.opens ? WINDOW_TOWN_PORTAL : WINDOW_NULL, 0, row.opens,
+                                                row.opens ? std::nullopt : std::optional(LSTR_SPELL_FAILED)));
+                if (row.opens)
+                    ASSERT_NO_FATAL_FAILURE(held_portal_test::close(game));
+            }
+
+    for (const auto &[map, position] : std::array{std::pair(outdoor, outside), std::pair(indoor, inside), std::pair(arena, Vec3f(3840, 2880, 193))}) {
+        ASSERT_NO_FATAL_FAILURE(tr::site(game, map, position));
+        for (int caster : {0, 4})
+            for (bool held : {false, true}) {
+                SCOPED_TRACE(fmt::format("lloyd map{} caster{} held{}", std::to_underlying(map), caster, held));
+                const bool allowed = map != arena;
+                ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_WATER_LLOYDS_BEACON, held, MASTERY_MASTER, {}, 0, 0,
+                                                allowed ? WINDOW_LLOYDS_BEACON : WINDOW_NULL, 0, false,
+                                                allowed ? std::nullopt : std::optional(LSTR_SPELL_FAILED)));
+                if (allowed)
+                    ASSERT_NO_FATAL_FAILURE(native_travel_test::closeLloyd(game));
+            }
+    }
+    ASSERT_NO_FATAL_FAILURE(tr::site(game, outdoor, outside));
+    for (int caster : {0, 4})
+        for (bool held : {false, true})
+            for (bool airborne : {false, true}) {
+                SCOPED_TRACE(fmt::format("jump caster{} held{} airborne{}", caster, held, airborne));
+                pParty->velocity = {};
+                ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_AIR_JUMP, held, MASTERY_MASTER,
+                                                airborne ? PARTY_FLAG_AIRBORNE : PartyFlags(), 0, 0, WINDOW_NULL,
+                                                !held && !airborne ? 5 : 0, true,
+                                                airborne ? std::optional(LSTR_CANT_CAST_JUMP_WHILE_AIRBORNE) : std::nullopt));
+                EXPECT_EQ(pParty->velocity.z, airborne ? 0 : 1000);
+            }
+    for (const auto &[map, position] : std::array{std::pair(outdoor, outside), std::pair(indoor, inside)}) {
+        ASSERT_NO_FATAL_FAILURE(tr::site(game, map, position));
+        for (int caster : {0, 4})
+            for (bool held : {false, true}) {
+                SCOPED_TRACE(fmt::format("movement map{} caster{} held{}", std::to_underlying(map), caster, held));
+                pParty->pPartyBuffs[PARTY_BUFF_FLY].Reset();
+                ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_AIR_FLY, held, MASTERY_MASTER, {}, 0, 0, WINDOW_NULL,
+                                                !held && map == outdoor ? 25 : 0, true,
+                                                map == indoor ? std::optional(LSTR_CAN_NOT_CAST_FLY_INDOORS) : std::nullopt));
+                EXPECT_EQ(pParty->FlyActive(), map == outdoor);
+                pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Reset();
+                ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_WATER_WATER_WALK, held, MASTERY_MASTER, {}, 0, 0,
+                                                WINDOW_NULL, held ? 0 : 5, true));
+                EXPECT_TRUE(pParty->WaterWalkActive()); // Native Water Walk has no indoor restriction.
+                if (map == indoor) {
+                    pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Reset();
+                    ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_AIR_FEATHER_FALL, held, MASTERY_MASTER, {}, 0, 0,
+                                                    WINDOW_NULL, held ? 0 : 2, true));
+                    EXPECT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Active());
+                }
+            }
+    }
+    ASSERT_NO_FATAL_FAILURE(tr::site(game, outdoor, outside));
+    for (int caster : {0, 4})
+        for (SpellId spell : {SPELL_AIR_FLY, SPELL_WATER_WATER_WALK}) {
+            SCOPED_TRACE(fmt::format("zero max SP caster{} spell{}", caster, std::to_underlying(spell)));
+            ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, spell, true, MASTERY_MASTER, {}, 0, 0,
+                                            WINDOW_NULL, 0, true, LSTR_SPELL_FAILED, true));
+        }
+
+    // Independent original six-town table, including the native indoor destination. No fountain acquisition claim.
+    const std::array<mm8::TownPortalTown, 6> towns = {{
+        {{-8, 15447, 448}, 512, 0, 3, 181, {269, 36}}, {{10296, -12283, 1}, 0, 0, 2, 180, {274, 174}},
+        {{-1632, -1630, -2239}, 776, 0, 35, 184, {14, 298}}, {{2579, -1597, 384}, 512, 0, 13, 183, {204, 348}},
+        {{-7088, -15860, 97}, 0, 0, 6, 182, {444, 127}}, {{7924, 5335, 737}, 897, 0, 1, 185, {460, 303}},
+    }};
+    int choices = 0;
+    for (size_t town = 0; town < towns.size(); ++town) {
+        SCOPED_TRACE(town);
+        const auto &expected = towns[town];
+        ASSERT_NO_FATAL_FAILURE(expectNativeTown(mm8::travelRules().townPortal[town], expected));
+        ASSERT_NO_FATAL_FAILURE(tr::site(game, static_cast<MapId>(expected.map), expected.pos.toFloat()));
+        pParty->_questBits.reset(static_cast<QuestBit>(expected.questBit));
+        const int caster = town % 2 ? 4 : 0;
+        auto &source = pParty->pCharacters[caster];
+        ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_WATER_TOWN_PORTAL, false, MASTERY_GRANDMASTER,
+                                        {}, 60, 1, WINDOW_TOWN_PORTAL, 0, true));
+        const auto position = pParty->pos;
+        const auto files = native_travel_test::files();
+        const auto openingRecovery = source.timeToRecovery;
+        ASSERT_NO_FATAL_FAILURE(clickTown(game, expected));
+        ++choices;
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_TOWN_PORTAL);
+        EXPECT_EQ(pParty->pos, position);
+        EXPECT_EQ(source.mana, 1000);
+        EXPECT_EQ(source.timeToRecovery, openingRecovery);
+        ASSERT_NO_FATAL_FAILURE(held_portal_test::close(game));
+        pParty->_questBits.set(static_cast<QuestBit>(expected.questBit));
+        ASSERT_NO_FATAL_FAILURE(tr::cast(game, caster, SPELL_WATER_TOWN_PORTAL, false, MASTERY_GRANDMASTER,
+                                        {}, 60, 1, WINDOW_TOWN_PORTAL, 0, true)); // Reopen to construct the newly available marker.
+        const auto recovery = source.timeToRecovery;
+        tr::TownCommit commit;
+        ASSERT_NO_FATAL_FAILURE(clickTown(game, expected));
+        ++choices;
+        ASSERT_EQ(commit.hits, 1);
+        EXPECT_EQ(commit.position, expected.pos.toFloat());
+        EXPECT_EQ(commit.yaw, expected.yaw);
+        EXPECT_EQ(commit.pitch, expected.pitch);
+        EXPECT_EQ(commit.fallStart, expected.pos.z);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(pParty->pos.xy(), expected.pos.toFloat().xy());
+        EXPECT_EQ(pParty->_viewYaw, expected.yaw);
+        EXPECT_EQ(pParty->_viewPitch, expected.pitch);
+        EXPECT_EQ(source.mana, 980);
+        EXPECT_LE(source.timeToRecovery, recovery);
+        ASSERT_NO_FATAL_FAILURE(native_travel_test::unchanged(files));
+    }
+    EXPECT_EQ(tr::attempts, 78);
+    EXPECT_EQ(choices, 12);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_travel_cast_attempts", tr::attempts);
+    testing::Test::RecordProperty("native_locked_and_unlocked_town_choices", choices);
 }

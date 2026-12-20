@@ -34,6 +34,13 @@ skips. Scoped static analysis and a current headless armor capture pass. The ful
 remains historical evidence. COMBAT-02 stays open for its remaining defense consumers, with nine of the requested
 200 requirements complete and 391 formal items open.
 
+The following defense checkpoint restores native arrow-only historical Unarmed evasion and verifies hit/Fate
+boundaries, defensive weapon/shield AC, historical Dodging and nonphysical armor exclusions. Focused and static
+checks pass. The frozen runtime passes 2,111 unit, 885 MM8, 844 MM7, 674 MM6 and seventeen enabled MM8 checks.
+The 56 declared optional/reference skips retain their enabling triggers. Original projectile distance uses an
+integer approximation where this shared path uses straight-line distance. A pending diagonal-shot probe must
+disposition that difference before COMBAT-02 closes. The installed apps and owner profiles remain unchanged.
+
 The initial class-domain batch adds selected original-catalog reconciliation for all sixteen native forms,
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.

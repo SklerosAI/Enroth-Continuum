@@ -4682,8 +4682,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
         if (uObjID.type() != OBJECT_Actor || !actorPtr->ActorHitOrMiss(playerPtr))
             return;
 
-        // GM unarmed 1% chance to evade attacks per skill point
-        if (playerPtr->getActualSkillValue(SKILL_UNARMED).mastery() >= MASTERY_GRANDMASTER &&
+        // MM8-Rel.exe 0x438678..0x438685 has no melee evasion branch. Its arrow branch retains Unarmed evasion.
+        if (engine->gameTitle() != GameTitle::MM8 && playerPtr->getActualSkillValue(SKILL_UNARMED).mastery() >= MASTERY_GRANDMASTER &&
             grng->random(100) < playerPtr->getActualSkillValue(SKILL_UNARMED).level()) {
             engine->_statusBar->setEvent(LSTR_S_EVADES_DAMAGE, playerPtr->name);
             playerPtr->playReaction(SPEECH_AVOID_DAMAGE);

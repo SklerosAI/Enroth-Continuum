@@ -11,8 +11,10 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Objects/MonsterEnums.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
@@ -25,6 +27,7 @@
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Geometry/Rect.h"
+#include "Utility/ScopeGuard.h"
 
 MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames);
 std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow);
@@ -426,4 +429,48 @@ GAME_TEST(MM7Combat, FateUsesDocumentedBasePower) {
     game.tick();
 
     EXPECT_EQ(pActors[0].buffs[ACTOR_BUFF_FATE].power, 26); // 20 + 2 * Spirit skill.
+}
+
+GAME_TEST(MM7Combat, GrandmasterUnarmedRetainsMeleeEvasionAtRankBoundary) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    game.startNewGame();
+    class Rolls final : public RandomEngine {
+     public:
+        virtual float randomFloat() override { return 0.5f; }
+        virtual int random(int hi) override { return hi == 100 ? percentile : hi - 1; }
+        virtual int peek(int hi) const override { return hi == 100 ? percentile : hi - 1; }
+        virtual void seed(int) override {}
+        int percentile = 99;
+    } random;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &random;
+    ASSERT_FALSE(pActors.empty());
+    auto &enemy = pActors[0];
+    enemy.monsterInfo.level = 100;
+    enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 0;
+    enemy.monsterInfo.attack1DamageBonus = 64;
+    enemy.monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+    enemy.monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+    enemy.buffs.fill(SpellBuff{});
+    engine->config->debug.NoDamage.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero._stats[ATTRIBUTE_SPEED] = 13;
+    hero._statBonuses.fill(0);
+    hero.sACModifier = 0;
+    for (Skill skill : allSkills())
+        hero.setSkillValue(skill, CombinedSkillValue::none());
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        for (int percentile : {9, 10}) {
+            SCOPED_TRACE(fmt::format("mastery{} percentile{}", std::to_underlying(mastery), percentile));
+            hero.conditions.resetAll();
+            hero.setSkillValue(SKILL_UNARMED, CombinedSkillValue(10, mastery));
+            hero.health = 10000;
+            random.percentile = percentile;
+            DamageCharacterFromMonster(Pid::actor(0), ABILITY_ATTACK1, 0);
+            EXPECT_EQ(hero.health, mastery == MASTERY_GRANDMASTER && percentile < 10 ? 10000 : 9936);
+        }
+    }
 }

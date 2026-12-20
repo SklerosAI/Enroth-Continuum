@@ -101,6 +101,12 @@ conserves all fifty physical inventories, XP and unaffected vital owners while s
 whole observation. The hidden weapon-impact filter also supports an armor inventory capture after an actual hit.
 These explicit prerequisites do not prove natural acquisition or complete the remaining defense consumers.
 
+Further one-initialization defense matrices observe ranged and incoming hit thresholds, native Fate consumption,
+historical arrow-only Unarmed evasion, defensive weapon/shield AC and Dodging ownership gates. Actual Fire/Dark
+contacts confirm body armor does not reduce nonphysical damage. Native acquisition ceilings and historical stored
+masteries remain distinct fixtures. The hidden weapon-impact filter also admits an evasion scene after actual
+arrow contact. Full literal defense acceptance still requires the remaining native range disposition.
+
 
 
 

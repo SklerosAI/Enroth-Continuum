@@ -319,6 +319,13 @@ inclusive comparison, while MM6/MM7 retain their existing comparison. Native inc
 strict comparison (`0x4260F3..0x42618D`). Monster Hour of Power gates armor through its own active flag but reads
 the Shield buff's power. Greater Stoneskin replaces that contribution, and Halved Armor changes natural armor
 before the buff contribution. Native below/equality attacks exercise these distinct armor terms.
+Native monster hit accuracy chooses the greater Hour of Power/Bless contribution, adds and consumes monster Fate,
+and uses its plus-one strict boundary. Personal Fate does not change native MM8 hit rolls. Historical Grandmaster
+Unarmed grants rank-percent evasion against arrows even while a weapon is equipped (`0x438B05..0x438B2D`). The native
+melee consumer has no Unarmed evasion branch (`0x438678..0x438685`). MM7 retains its separate melee evasion policy.
+Native defensive skill AC includes Staff from Expert, Sword/Spear at Grandmaster, Shield/Leather doubled from
+Master, and ordinary Chain/Plate rank. Historical Dodging works without armor, and at Grandmaster with Leather.
+Functional shields, Chain and Plate block that Dodging contribution. Broken or carried equipment contributes none.
 Native physical armor reduction uses the original binary32 operands at `0x48EA73` and `0x48EA8F`, followed by
 truncation toward zero. Master Plate uses one half. Grandmaster Chain uses the stored approximation of 0.6667,
 which differs from an exact two-thirds fraction at larger damage values. The title-owned

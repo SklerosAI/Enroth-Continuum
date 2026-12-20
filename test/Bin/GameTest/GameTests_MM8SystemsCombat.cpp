@@ -35,6 +35,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
@@ -306,6 +307,22 @@ class PercentileRollsRandom final : public RandomEngine {
     int percentile = 99;
 };
 
+class EvasionRollsRandom final : public RandomEngine {
+ public:
+    virtual float randomFloat() override { return 0.5f; }
+    virtual int random(int hi) override {
+        if (hi == 100) {
+            ++percentileDraws;
+            return percentile;
+        }
+        return hi - 1;
+    }
+    virtual int peek(int hi) const override { return hi == 100 ? percentile : hi - 1; }
+    virtual void seed(int) override {}
+    int percentile = 99;
+    int percentileDraws = 0;
+};
+
 std::vector<std::vector<MM8ItemRecord>> physicalItems() {
     const auto context = mm8::liveInventoryContext();
     std::vector<std::vector<MM8ItemRecord>> result;
@@ -537,6 +554,37 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
     auto &hero = pParty->pCharacters[0];
     sc::body(hero);
+    if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "evasion") {
+        hero.uLevel = 20;
+        hero.health = hero.GetMaxHealth();
+        hero.mana = hero.GetMaxMana();
+        hero.setSkillValue(SKILL_UNARMED, CombinedSkillValue(10, MASTERY_GRANDMASTER)); // Historical grant only.
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+        engine->config->debug.NoDamage.setValue(false);
+        const int actor = game.spawnMonster(sc::ahead(1000), static_cast<MonsterId>(145), SPAWN_STATIONARY)->id;
+        auto &enemy = pActors[actor];
+        enemy.monsterInfo.level = 100;
+        enemy.monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+        enemy.monsterInfo.attack1MissileType = MONSTER_PROJECTILE_ARROW;
+        enemy.monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+        enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 0;
+        enemy.monsterInfo.attack1DamageBonus = 64;
+        enemy.monsterInfo.attack2Chance = 0;
+        enemy.monsterInfo.spell1UseChance = enemy.monsterInfo.spell2UseChance = 0;
+        sc::EvasionRollsRandom random;
+        random.percentile = 9;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &random;
+        const int health = hero.health;
+        for (int frame = 0; frame < 1500 && random.percentileDraws == 0; ++frame)
+            game.tick();
+        ASSERT_EQ(random.percentileDraws, 1);
+        EXPECT_EQ(hero.health, health);
+        EXPECT_EQ(engine->_statusBar->get(), localization->format(LSTR_S_EVADES_DAMAGE, hero.name));
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+        return;
+    }
     if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "armor") {
         bool eligible = false;
         for (int nativeClass = 0; nativeClass < 16; ++nativeClass) {
@@ -1407,4 +1455,341 @@ GAME_TEST(MM8SystemsCombat, NativeArmorMasteriesKeepOriginalReductionAndActualAC
     EXPECT_EQ(contacts, 111);
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("native_armor_actual_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeRangedHitThresholdsUseActualArrowDistanceAndIgnorePersonalFate) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int trials = 0;
+    for (int distance : {1000, 3200}) {
+        for (bool fate : {false, true}) {
+            for (bool equal : {false, true}) {
+                SCOPED_TRACE(fmt::format("distance{} fate{} equality{}", distance, fate, equal));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::body(hero);
+                hero._stats[ATTRIBUTE_ACCURACY] = 13;
+                const ItemId bow = sc::nativeType(ITEM_TYPE_BOW);
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, bow, ITEM_SLOT_BOW));
+                hero.setSkillValue(SKILL_BOW, CombinedSkillValue(30, MASTERY_NOVICE));
+                const Item descriptor(bow);
+                const int nativeAttack = descriptor.GetDamageMod() + 30;
+                ASSERT_EQ(hero.GetRangedAttack(), nativeAttack);
+                if (fate)
+                    ASSERT_TRUE(hero.pCharacterBuffs[CHARACTER_BUFF_FATE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 1000, 0, 0));
+                const int actor = sc::target(game, distance);
+                pActors[actor].monsterInfo.ac = 40;
+                sc::NativeHitDrawsRandom random;
+                random.bound = 40 + 2 * nativeAttack + 30;
+                const int threshold = distance < 2560 ? 55 : 82;
+                random.value = threshold - (equal ? 0 : 1);
+                ASSERT_LT(random.value, random.bound);
+                RandomEngine *previous = grng;
+                ScopeGuard restore([&] { grng = previous; });
+                grng = &random;
+                auto hp = actorTapes.hp(actor);
+                auto mana = charTapes.mp(0);
+                auto ownerHp = charTapes.hp(0);
+                auto xp = tapes.custom(sc::experience);
+                auto items = tapes.custom(sc::physicalItems);
+                auto draws = tapes.custom([&random] { return random.hitDraws; });
+                auto arrows = tapes.custom([] {
+                    return std::ranges::any_of(pSpriteObjects, [](const auto &sprite) {
+                        return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW;
+                    });
+                });
+                test.startTaping();
+                game.tick();
+                game.pointMouseAtActor(actor);
+                game.pressAndReleaseKey(PlatformKey::KEY_A);
+                game.tick();
+                for (int frame = 0; frame < 300 && random.hitDraws == 0; ++frame)
+                    game.tick();
+                EXPECT_EQ(draws, tape(0, 1));
+                const int damage = descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+                EXPECT_EQ(hp, equal ? tape(10000, 10000 - damage) : tape(10000));
+                EXPECT_CONTAINS(arrows, true);
+                EXPECT_EQ(hero.pCharacterBuffs[CHARACTER_BUFF_FATE].Active(), fate);
+                EXPECT_EQ(mana, tape(17));
+                EXPECT_EQ(ownerHp, tape(10000));
+                EXPECT_EQ(xp, tape(xp.front()));
+                EXPECT_EQ(items, tape(items.front()));
+                test.stopTaping();
+                ++trials;
+            }
+        }
+    }
+    EXPECT_EQ(trials, 8);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_native_ranged_boundaries", trials);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeIncomingHitUsesStrictPlusOneBoundaryAndConsumesOnlyMonsterFate) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    int trials = 0;
+    for (int buffs = 0; buffs < 5; ++buffs) {
+        for (bool above : {false, true}) {
+            SCOPED_TRACE(fmt::format("buffs{} above{}", buffs, above));
+            ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+            auto &hero = pParty->pCharacters[0];
+            sc::victim(hero);
+            hero.sACModifier = 40;
+            ASSERT_EQ(hero.GetActualAC(), 40);
+            ASSERT_TRUE(hero.pCharacterBuffs[CHARACTER_BUFF_FATE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 1000, 0, 0));
+            const int actor = sc::attacker(game, DAMAGE_PHYSICAL);
+            auto &enemy = pActors[actor];
+            if (buffs == 1 || buffs == 2 || buffs == 4)
+                ASSERT_TRUE(enemy.buffs[ACTOR_BUFF_HOUR_OF_POWER].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, buffs == 4 ? 21 : 7, 0, 0));
+            if (buffs >= 2)
+                ASSERT_TRUE(enemy.buffs[ACTOR_BUFF_BLESS].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, buffs == 4 ? 7 : 21, 0, 0));
+            if (buffs >= 3)
+                ASSERT_TRUE(enemy.buffs[ACTOR_BUFF_FATE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 9, 0, 0));
+            const int bonus = buffs == 0 ? 0 : buffs == 1 ? 7 : buffs == 2 ? 21 : 30;
+            sc::NativeHitDrawsRandom random;
+            random.bound = 250;
+            random.value = 45 - bonus - 1 + (above ? 1 : 0);
+            RandomEngine *previous = grng;
+            ScopeGuard restore([&] { grng = previous; });
+            grng = &random;
+            auto hp = charTapes.hp(0);
+            auto mana = charTapes.mp(0);
+            auto xp = tapes.custom(sc::experience);
+            auto items = tapes.custom(sc::physicalItems);
+            auto draws = tapes.custom([&random] { return random.hitDraws; });
+            auto windup = actorTapes.aiState(actor);
+            test.startTaping();
+            game.tick();
+            for (int frame = 0; frame < 1500 && random.hitDraws == 0; ++frame)
+                game.tick();
+            EXPECT_EQ(draws, tape(0, 1));
+            EXPECT_CONTAINS(windup, AttackingMelee);
+            const int damage = 64 + (buffs == 4 ? 21 : buffs == 1 || buffs == 2 ? 7 : 0);
+            EXPECT_EQ(hp, above ? tape(10000, 10000 - damage) : tape(10000));
+            EXPECT_TRUE(enemy.buffs[ACTOR_BUFF_FATE].Inactive());
+            EXPECT_TRUE(hero.pCharacterBuffs[CHARACTER_BUFF_FATE].Active());
+            EXPECT_EQ(mana, tape(17));
+            EXPECT_EQ(xp, tape(xp.front()));
+            EXPECT_EQ(items, tape(items.front()));
+            test.stopTaping();
+            ++trials;
+        }
+    }
+    EXPECT_EQ(trials, 10);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_native_incoming_boundaries", trials);
+}
+
+GAME_TEST(MM8SystemsCombat, HistoricalGrandmasterUnarmedEvadesArrowsAtRankBoundaryButNeverNativeMelee) {
+    // Original MM8 checks retained Unarmed only for arrows. Its melee consumer has no evasion branch.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    int trials = 0;
+    for (bool arrow : {false, true}) {
+        for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+            for (int percentile : {9, 10}) {
+                SCOPED_TRACE(fmt::format("arrow{} mastery{} percentile{}", arrow, std::to_underlying(mastery), percentile));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::victim(hero);
+                hero.sACModifier = 0;
+                ASSERT_EQ(hero.maxSkillMastery(SKILL_UNARMED), MASTERY_NONE);
+                hero.setSkillValue(SKILL_UNARMED, CombinedSkillValue(10, mastery));
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+                ASSERT_EQ(hero.getActualSkillValue(SKILL_UNARMED), CombinedSkillValue(10, mastery));
+                int actor;
+                if (arrow) {
+                    actor = game.spawnMonster(sc::ahead(1000), static_cast<MonsterId>(145), SPAWN_STATIONARY)->id;
+                    auto &enemy = pActors[actor];
+                    enemy.monsterInfo.level = 100;
+                    enemy.monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+                    enemy.monsterInfo.attack1MissileType = MONSTER_PROJECTILE_ARROW;
+                    enemy.monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+                    enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 0;
+                    enemy.monsterInfo.attack1DamageBonus = 64;
+                    enemy.monsterInfo.attack2Chance = 0;
+                    enemy.monsterInfo.spell1UseChance = enemy.monsterInfo.spell2UseChance = 0;
+                } else {
+                    actor = sc::attacker(game, DAMAGE_PHYSICAL);
+                }
+                sc::EvasionRollsRandom random;
+                random.percentile = percentile;
+                RandomEngine *previous = grng;
+                ScopeGuard restore([&] { grng = previous; });
+                grng = &random;
+                const bool evade = arrow && mastery == MASTERY_GRANDMASTER && percentile < 10;
+                auto hp = charTapes.hp(0);
+                auto mana = charTapes.mp(0);
+                auto xp = tapes.custom(sc::experience);
+                auto items = tapes.custom(sc::physicalItems);
+                auto windup = actorTapes.aiState(actor);
+                auto status = tapes.statusBar();
+                auto arrows = tapes.custom([actor] {
+                    return std::ranges::any_of(pSpriteObjects, [actor](const auto &sprite) {
+                        return sprite.uObjectDescID && sprite.spriteId == SPRITE_PROJECTILE_ARROW && sprite.spell_caster_pid == Pid::actor(actor);
+                    });
+                });
+                test.startTaping();
+                game.tick();
+                for (int frame = 0; frame < 1500 && hp.delta() == 0 && !(random.percentileDraws && mastery == MASTERY_GRANDMASTER); ++frame)
+                    game.tick();
+                EXPECT_CONTAINS(windup, arrow ? AttackingRanged1 : AttackingMelee);
+                EXPECT_EQ(hp, evade ? tape(10000) : tape(10000, 9936));
+                EXPECT_EQ(random.percentileDraws, arrow && mastery == MASTERY_GRANDMASTER ? 1 : 0);
+                if (evade)
+                    EXPECT_CONTAINS(status, localization->format(LSTR_S_EVADES_DAMAGE, hero.name));
+                if (arrow)
+                    EXPECT_CONTAINS(arrows, true);
+                EXPECT_EQ(mana, tape(17));
+                EXPECT_EQ(xp, tape(xp.front()));
+                EXPECT_EQ(items, tape(items.front()));
+                test.stopTaping();
+                ++trials;
+            }
+        }
+    }
+    EXPECT_EQ(trials, 8);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_native_evasion_boundaries", trials);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeDefensiveWeaponShieldAndHistoricalDodgeACPreserveOwnershipGates) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    struct Row { Skill skill; Mastery mastery; int state; };
+    std::vector<Row> rows;
+    for (Skill skill : {SKILL_STAFF, SKILL_SWORD, SKILL_SPEAR, SKILL_SHIELD})
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+            for (int state : {0, 1, 2})
+                rows.push_back({skill, mastery, state});
+    int observations = 0;
+    for (const auto &row : rows) {
+        SCOPED_TRACE(fmt::format("skill{} mastery{} state{}", std::to_underlying(row.skill), std::to_underlying(row.mastery), row.state));
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::victim(hero);
+        hero.sACModifier = 0;
+        bool eligible = false;
+        for (int nativeClass = 0; nativeClass < 16; ++nativeClass) {
+            hero.classType = *mm8::engineClass(nativeClass);
+            if (hero.maxSkillMastery(row.skill) >= row.mastery) {
+                eligible = true;
+                break;
+            }
+        }
+        if (!eligible)
+            hero.classType = CLASS_MM8_CHAMPION; // Unsupported mastery is an explicit historical stored-skill fixture.
+        hero.setSkillValue(row.skill, CombinedSkillValue(10, row.mastery));
+        const ItemId id = row.skill == SKILL_SHIELD ? sc::nativeType(ITEM_TYPE_SHIELD) :
+            static_cast<ItemId>(row.skill == SKILL_STAFF ? 79 : row.skill == SKILL_SPEAR ? 41 : 1);
+        Item item;
+        mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(id));
+        if (row.state == 1)
+            item.SetBroken();
+        const auto geometry = InventoryItemGeometry{id, mm8::liveInventoryContext().definition(id).footprint};
+        if (row.state == 2)
+            ASSERT_TRUE(hero.inventory.tryAdd(item, geometry));
+        else
+            ASSERT_TRUE(hero.inventory.tryEquip(row.skill == SKILL_SHIELD ? ITEM_SLOT_OFF_HAND : ITEM_SLOT_MAIN_HAND, item, geometry));
+        const int multiplier = row.skill == SKILL_SHIELD ? (row.mastery >= MASTERY_MASTER ? 2 : 1) :
+            row.skill == SKILL_STAFF ? (row.mastery >= MASTERY_EXPERT ? 1 : 0) : (row.mastery == MASTERY_GRANDMASTER ? 1 : 0);
+        const int expected = row.state == 0 ? 10 * multiplier + (row.skill == SKILL_SHIELD ? item.GetDamageDice() + item.GetDamageMod() : 0) : 0;
+        auto ac = tapes.custom([] { return pParty->pCharacters[0].GetActualAC(); });
+        auto items = tapes.custom(sc::physicalItems);
+        auto xp = tapes.custom(sc::experience);
+        test.startTaping();
+        game.tick(2);
+        EXPECT_EQ(ac, tape(expected));
+        EXPECT_EQ(items, tape(items.front()));
+        EXPECT_EQ(xp, tape(xp.front()));
+        test.stopTaping();
+        ++observations;
+    }
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        for (int armor = 0; armor < 5; ++armor) {
+            for (bool broken : {false, true}) {
+                SCOPED_TRACE(fmt::format("dodge mastery{} armor{} broken{}", std::to_underlying(mastery), armor, broken));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::victim(hero);
+                hero.sACModifier = 0;
+                hero.classType = CLASS_MM8_CHAMPION;
+                ASSERT_EQ(hero.maxSkillMastery(SKILL_DODGE), MASTERY_NONE);
+                hero.setSkillValue(SKILL_DODGE, CombinedSkillValue(10, mastery));
+                int expected = 0;
+                if (armor) {
+                    const Skill skill = armor == 1 ? SKILL_LEATHER : armor == 2 ? SKILL_CHAIN : armor == 3 ? SKILL_PLATE : SKILL_SHIELD;
+                    const ItemId id = sc::nativeType(armor == 4 ? ITEM_TYPE_SHIELD : ITEM_TYPE_ARMOUR, skill);
+                    ASSERT_NO_FATAL_FAILURE(sc::equip(hero, id, armor == 4 ? ITEM_SLOT_OFF_HAND : ITEM_SLOT_ARMOUR, broken));
+                    if (!broken) {
+                        const Item item(id);
+                        expected += item.GetDamageDice() + item.GetDamageMod() + 1;
+                    }
+                }
+                const bool dodge = broken || armor == 0 || (armor == 1 && mastery == MASTERY_GRANDMASTER);
+                if (dodge)
+                    expected += 10 * (mastery == MASTERY_NOVICE ? 1 : mastery == MASTERY_EXPERT ? 2 : 3);
+                auto ac = tapes.custom([] { return pParty->pCharacters[0].GetActualAC(); });
+                auto items = tapes.custom(sc::physicalItems);
+                test.startTaping();
+                game.tick(2);
+                EXPECT_EQ(ac, tape(expected));
+                EXPECT_EQ(items, tape(items.front()));
+                test.stopTaping();
+                ++observations;
+            }
+        }
+    }
+    EXPECT_EQ(observations, 88);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("native_defensive_ac_observations", observations);
+}
+
+GAME_TEST(MM8SystemsCombat, NativePlateAndChainNeverReduceNonphysicalContacts) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    int contacts = 0;
+    for (Skill skill : {SKILL_CHAIN, SKILL_PLATE}) {
+        for (DamageType channel : {DAMAGE_FIRE, DAMAGE_DARK}) {
+            for (int damage : {65, 30000}) {
+                SCOPED_TRACE(fmt::format("armor{} channel{} damage{}", std::to_underlying(skill), std::to_underlying(channel), damage));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::victim(hero);
+                hero.health = 200000;
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, sc::nativeType(ITEM_TYPE_ARMOUR, skill), ITEM_SLOT_ARMOUR));
+                hero.setSkillValue(skill, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+                const int actor = sc::attacker(game, channel);
+                auto &enemy = pActors[actor];
+                enemy.monsterInfo.attack1DamageDiceRolls = damage == 30000 ? 120 : 0;
+                enemy.monsterInfo.attack1DamageDiceSides = damage == 30000 ? 250 : 0;
+                enemy.monsterInfo.attack1DamageBonus = damage == 30000 ? 0 : damage;
+                sc::UpperIntegerRollsRandom upper;
+                RandomEngine *previous = grng;
+                ScopeGuard restore([&] { grng = previous; });
+                grng = &upper;
+                auto hp = charTapes.hp(0);
+                auto mana = charTapes.mp(0);
+                auto items = tapes.custom(sc::physicalItems);
+                auto windup = actorTapes.aiState(actor);
+                test.startTaping();
+                game.tick();
+                for (int frame = 0; frame < 1500 && hp.delta() == 0; ++frame)
+                    game.tick();
+                EXPECT_EQ(hp, tape(200000, 200000 - damage));
+                EXPECT_CONTAINS(windup, AttackingMelee);
+                EXPECT_EQ(mana, tape(17));
+                EXPECT_EQ(items, tape(items.front()));
+                test.stopTaping();
+                ++contacts;
+            }
+        }
+    }
+    EXPECT_EQ(contacts, 8);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_nonphysical_armor_contacts", contacts);
 }

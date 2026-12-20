@@ -1191,3 +1191,109 @@ void retained(EngineController &game) {
     testing::Test::RecordProperty("metadata_paid_rest_transactions", 1);
 }
 } // namespace mm8_metadata_profile
+
+namespace remaining_buff_producers {
+namespace a = actor_extension_lifecycle;
+namespace m = actor_metadata_boundary;
+void targeted(EngineController &game, int slot, SpellId spell, int actor, ActorBuff key, Mastery mastery) {
+    ASSERT_NO_FATAL_FAILURE(a::ready(game, slot));
+    const int mana = pParty->pCharacters[slot].mana;
+    game.castSpell(slot, spell);
+    ASSERT_NO_FATAL_FAILURE(a::point(game, actor));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    for (int frame = 0; frame < 60 && pActors[actor].buffs[key].Inactive(); ++frame)
+        game.tick();
+    ASSERT_TRUE(pActors[actor].buffs[key].Active());
+    EXPECT_EQ(pParty->pCharacters[slot].mana, mana - pSpellDatas[spell].mana_per_skill[mastery]);
+}
+void expectActor(const std::vector<Actor_MM8> &native, int actor, int nativeSlot, ActorBuff key, int power, Mastery mastery) {
+    ASSERT_LT(static_cast<size_t>(actor), native.size());
+    SCOPED_TRACE(fmt::format("producer actor={} native slot={}", actor, nativeSlot));
+    EXPECT_EQ(m::state(native[actor].buffs[nativeSlot - 1]),
+        (m::NativeState{pActors[actor].buffs[key].expireTime.ticks(), power, std::to_underlying(mastery), 0, 0, 0}));
+}
+} // namespace remaining_buff_producers
+
+GAME_TEST(MM8BuffProducerMetadata, ActualFearCharmWispAndTravelersBoonEmitOwnedSourceRolesFromOneGame) {
+    namespace r = remaining_buff_producers;
+    namespace a = actor_extension_lifecycle;
+    namespace m = actor_metadata_boundary;
+    createCaster(game);
+    clearMonsters(game);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    for (size_t roster : {7u, 28u, 12u, 49u})
+        pParty->pCharacters.rosterAt(roster) = pParty->pCharacters.rosterAt(0);
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 7, 28, 12, 49});
+    const std::array<Class, 5> classes = {CLASS_MM8_VAMPIRE, CLASS_MM8_GREAT_WYRM, CLASS_MM8_NOSFERATU,
+        CLASS_MM8_PATRIARCH, CLASS_MM8_PRIEST_OF_LIGHT};
+    for (size_t slot = 0; slot < classes.size(); ++slot) {
+        auto &body = pParty->pCharacters[slot];
+        body.classType = classes[slot];
+        body.mm8ClassForm.reset();
+        body.conditions.resetAll();
+        body.uLevel = 40;
+        body.health = body.GetMaxHealth();
+        body.mana = 50000; // Declared class/learned/rank/resource prerequisites, not progression or training acquisition.
+    }
+    pParty->pCharacters[1].setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(3, MASTERY_NOVICE));
+    pParty->pCharacters[1].setSpellKnown(SPELL_DRAGON_FEAR);
+    pParty->pCharacters[2].setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_MASTER));
+    pParty->pCharacters[2].setSpellKnown(SPELL_VAMPIRE_CHARM);
+    pParty->pCharacters[3].setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(3, MASTERY_EXPERT));
+    pParty->pCharacters[3].setSpellKnown(SPELL_DARK_ELF_TRAVELERS_BOON);
+    pParty->pCharacters[4].setSkillValue(SKILL_LIGHT, CombinedSkillValue(1, MASTERY_MASTER));
+    pParty->pCharacters[4].setSpellKnown(SPELL_LIGHT_SUMMON_WISP);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const Vec3f left(-facing.y, facing.x, 0);
+    const int feared = game.spawnMonster(pParty->pos + facing * 700 + left * 400, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    const int charmed = game.spawnMonster(pParty->pos + facing * 700 - left * 400, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    pActors[feared].hp = pActors[charmed].hp = 10000;
+    ASSERT_NO_FATAL_FAILURE(r::targeted(game, 1, SPELL_DRAGON_FEAR, feared, ACTOR_BUFF_AFRAID, MASTERY_NOVICE));
+    ASSERT_NO_FATAL_FAILURE(r::targeted(game, 2, SPELL_VAMPIRE_CHARM, charmed, ACTOR_BUFF_CHARM, MASTERY_MASTER));
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+        pParty->pPartyBuffs[key] = SpellBuff(); // Empty destination prerequisite isolates the producer metadata contract.
+    const Time beforeBoon = pParty->GetPlayingTime();
+    ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::paid(game, 3, SPELL_DARK_ELF_TRAVELERS_BOON, MASTERY_EXPERT));
+    const Time afterBoon = pParty->GetPlayingTime();
+    ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::paid(game, 4, SPELL_LIGHT_SUMMON_WISP, MASTERY_MASTER));
+    const auto wisp = std::ranges::find_if(pActors, [](const Actor &actor) {
+        return actor.aiState != Removed && actor.summonerId == Pid(OBJECT_Character, 49) && actor.buffs[ACTOR_BUFF_SUMMONED].Active();
+    });
+    ASSERT_NE(wisp, pActors.end());
+    ASSERT_EQ(wisp->GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+    const auto native = m::capturedActors();
+    ASSERT_NO_FATAL_FAILURE(r::expectActor(native, feared, 4, ACTOR_BUFF_AFRAID, 0, MASTERY_NOVICE));
+    ASSERT_NO_FATAL_FAILURE(r::expectActor(native, charmed, 1, ACTOR_BUFF_CHARM, 0, MASTERY_MASTER));
+    // Native wisp power is an active-slot owner. Existing accepted MM8 policy retains roster49 in that owner field.
+    ASSERT_NO_FATAL_FAILURE(r::expectActor(native, wisp->id, 2, ACTOR_BUFF_SUMMONED, 49, MASTERY_MASTER));
+    // This neutral backing is only an owned scalar projection witness, not a claim of a complete original save file.
+    const MM8PartyRecord backing(Blob::fromString(std::string(MM8PartyRecord::byteSize, '\0')));
+    MM8PartyRecord emitted = backing;
+    captureMM8PartyBuffs(*pParty, backing, &emitted);
+    const auto bank = readMM8PartyBuffs(emitted);
+    for (const auto &[key, power] : std::array{std::pair{5, 0u}, std::pair{16, 3u}, std::pair{19, 0u}}) {
+        const auto &buff = bank.buffs[key];
+        SCOPED_TRACE(fmt::format("Travelers Boon native party slot={}", key));
+        const Time applied = Time::fromTicks(buff.expireTimeTicks) - Duration::fromMinutes(90);
+        EXPECT_GE(applied, beforeBoon);
+        EXPECT_LE(applied, afterBoon);
+        EXPECT_EQ(buff.power, power);
+        EXPECT_EQ(buff.mastery, std::to_underlying(MASTERY_EXPERT));
+        // Original active slot3 stores4 in OVERLAY. Existing retained-party source policy maps roster12 to13.
+        EXPECT_EQ(buff.overlayId, 13u);
+        EXPECT_EQ(buff.caster, 0u); // External caster0 is independent of that source WORD and wisp owner power.
+        EXPECT_EQ(buff.flags, 0u);
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("remaining_actual_producer_roles", 4);
+    testing::Test::RecordProperty("actual_native_metadata_records", 6);
+    testing::Test::RecordProperty("original_boon_source_slot_word", 4);
+    testing::Test::RecordProperty("retained_boon_source_word", 13);
+    testing::Test::RecordProperty("original_wisp_owner_slot", 4);
+    testing::Test::RecordProperty("retained_wisp_owner", 49);
+}

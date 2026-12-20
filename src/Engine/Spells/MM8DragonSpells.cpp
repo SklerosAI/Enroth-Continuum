@@ -125,7 +125,7 @@ static Duration fearDuration(int spellLevel, Mastery mastery) {
 static bool frighten(Actor &actor, int spellLevel, Mastery mastery) {
     if (!actor.DoesDmgTypeDoDamage(DAMAGE_MIND))
         return false;
-    actor.buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + fearDuration(spellLevel, mastery), mastery, 0, 0, 0);
+    actor.buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + fearDuration(spellLevel, mastery), mastery, 0, 0, -1);
     actor.attributes |= ACTOR_AGGRESSOR;
     return true;
 }
@@ -207,7 +207,7 @@ static void spawnWisp(int casterIndex, Mastery mastery, Duration duration) {
         return;
     }
     actor->summonerId = worldCharacterSource(pParty->pCharacters, casterIndex);
-    actor->buffs[ACTOR_BUFF_SUMMONED].Apply(pParty->GetPlayingTime() + duration, mastery, actor->summonerId.id(), 0, 0);
+    actor->buffs[ACTOR_BUFF_SUMMONED].Apply(pParty->GetPlayingTime() + duration, mastery, actor->summonerId.id(), 0, -1);
 }
 
 CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana) {

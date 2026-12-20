@@ -140,9 +140,10 @@ CastResult castDarkElfVampireSpell(CastSpellInfo *cast, int spellLevel, Mastery 
     case SPELL_DARK_ELF_TRAVELERS_BOON: {
         const Time expiry = expiryIn(travelersBoonSeconds(mastery, spellLevel));
         EngineIocContainer::ResolveSpellFxRenderer()->SetPartyBuffAnim(SPELL_AIR_FEATHER_FALL);
-        pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Apply(expiry, MASTERY_EXPERT, 0, 0, 0);
-        pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Apply(expiry, MASTERY_EXPERT, 3, 0, 0);
-        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(expiry, MASTERY_EXPERT, 0, 0, 0);
+        const int source = partyBuffCasterFromActiveSlot(pParty->pCharacters, cast->casterCharacterIndex) + 1;
+        pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Apply(expiry, MASTERY_EXPERT, 0, source, -1);
+        pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Apply(expiry, MASTERY_EXPERT, 3, source, -1);
+        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(expiry, MASTERY_EXPERT, 0, source, -1);
         return CAST_RESULT_SUCCEEDED;
     }
     case SPELL_DARK_ELF_BLIND:
@@ -210,7 +211,7 @@ bool charmImpact(int spriteIndex, Pid pid) {
                 continue;
             actor.buffs[ACTOR_BUFF_BERSERK].Reset();
             actor.buffs[ACTOR_BUFF_ENSLAVED].Reset();
-            actor.buffs[ACTOR_BUFF_CHARM].Apply(expiry, object.spell_skill, 0, 0, 0);
+            actor.buffs[ACTOR_BUFF_CHARM].Apply(expiry, object.spell_skill, 0, 0, -1);
             EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&actor, Color());
         }
     }

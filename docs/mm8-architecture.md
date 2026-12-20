@@ -622,6 +622,11 @@ mastery None and three times potion strength. The five Haste, Heroism, Bless, St
 use Master and power five. Shared spell, racial and potion producers retain their separate payloads. Neither a
 source nor a target roster identity is encoded into personal caster zero.
 
+MM8 Sparks uses each ray's spread yaw for both launch and physical muzzle translation. MM6/MM7 retain their
+centered shared-facing policy. Death Blossom creates seven MM8 fragments and removes the parent, while sibling
+titles retain eight. Native actor Haste and Pain Reflection use MM8-specific duration arithmetic, preserving
+external caster metadata and stored flags through actual AI windup and completion.
+
 `MM8CharacterUsage` retains seven 32-bit black-potion receipts in native Luck, Speed, Intelligence, Endurance,
 Personality, Accuracy and Might order, plus unsigned daily Divine Intervention and Armageddon counters. Runtime
 projection requires canonical receipt booleans and counters within the platform's `char` capacity. It does not impose
@@ -858,7 +863,8 @@ beyond the existing fifty-record bank.
 Day of Protection retains its source word on all eight produced party effects, independently of the external
 caster byte. Its Master and Grandmaster forms use the same retained source mapping as other composite producers.
 The shared unused-power-zero policy for Feather Fall and Wizard Eye remains explicit, differing from the original
-rank-plus-five auxiliary power. Additional-character source admission for those two roles has its own save gate.
+rank-plus-five auxiliary power. Those two auxiliary Master/Grandmaster records use validated extended source
+receipts in additional-character saves. Ordinary power-source casts and physical overlay bounds stay separate.
 
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits

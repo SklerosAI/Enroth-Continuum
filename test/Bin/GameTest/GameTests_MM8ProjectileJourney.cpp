@@ -9,10 +9,12 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8CannonTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 
 #include "Engine/AttackList.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -703,6 +705,255 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_paid_source_roles", paidSources);
     testing::Test::RecordProperty("actual_door_transitions", 2);
+    testing::Test::RecordProperty("retained_per_frame_samples", timeline.size());
+    testing::Test::RecordProperty("new_file_phases", 0);
+}
+
+namespace projectile_journey_test {
+struct FlightClearance {
+    size_t index;
+    Vec3f pos;
+    float floor;
+    bool water;
+    bool operator==(const FlightClearance &) const = default;
+};
+
+struct ClearanceFrame {
+    int serial;
+    std::vector<FlightClearance> flights;
+    bool operator==(const ClearanceFrame &) const = default;
+};
+
+static ClearanceFrame sampleClearance(int serial) {
+    ClearanceFrame result{serial, {}};
+    for (size_t index = 0; index < pSpriteObjects.size(); ++index) {
+        const auto &packet = pSpriteObjects[index];
+        if ((packet.uSpellID != SPELL_MM8_CANNONBALL || packet.spriteId != static_cast<SpriteId>(560)) &&
+            (packet.uSpellID != SPELL_FIRE_FIRE_BOLT || packet.spriteId != static_cast<SpriteId>(1010)))
+            continue;
+        bool water = false;
+        int face = 0;
+        const float floor = ODM_GetFloorLevel(packet.vPosition, &water, &face);
+        result.flights.push_back({index, packet.vPosition, floor, water});
+    }
+    return result;
+}
+
+static void expectFlightClearance(const ClearanceFrame &clearance, size_t index, const Packet &packet) {
+    const auto found = std::ranges::find(clearance.flights, index, &FlightClearance::index);
+    ASSERT_NE(found, clearance.flights.end());
+    ASSERT_EQ(found->pos, packet.pos);
+    ASSERT_GT(found->floor, -29000);
+    ASSERT_GT(packet.pos.z - found->floor, 64); // Above native16-unit ball size and the water/floor contact band.
+}
+} // namespace projectile_journey_test
+
+GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNativeTurnRetirementFromOneGame) {
+    namespace pj = projectile_journey_test;
+    test.prepareForNextTest(25, RANDOM_ENGINE_MERSENNE_TWISTER); // Resolve the two distance thresholds by ordinary small frames.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    ASSERT_FALSE(engine->config->debug.NoDamage.value());
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(6)]);
+    const auto crew8 = std::ranges::find(pActors, 8, &Actor::uniqueNameIndex);
+    const auto crew9 = std::ranges::find(pActors, 9, &Actor::uniqueNameIndex);
+    ASSERT_NE(crew8, pActors.end());
+    ASSERT_NE(crew9, pActors.end());
+    ASSERT_TRUE(crew8->CanAct());
+    ASSERT_TRUE(crew9->CanAct());
+    const std::array<int, 2> crew = {crew8->id, crew9->id};
+    for (Actor &actor : pActors)
+        if (std::ranges::find(crew, actor.id) == crew.end())
+            actor.aiState = Removed; // Encounter isolation leaves the two original timer source owners untouched.
+    pParty->pCharacters[0].health = 10000;
+    game.teleportTo(island, Vec3f(13858, -19595, 1), 0); // Declared remote-party geometry before either source exists.
+    ASSERT_EQ(engine->_localEventMap.instruction(460, 0).opcode, EVENT_OnTimer);
+    ASSERT_EQ(engine->_localEventMap.instruction(460, 0).data.timer_descr.alt_halfmin_interval, 30);
+
+    auto timeline = tapes.custom([serial = 0]() mutable { return pj::sampleFrame(++serial); });
+    auto clearance = tapes.custom([serial = 0]() mutable { return pj::sampleClearance(++serial); });
+    test.startTaping();
+    game.tick();
+    const size_t timerBaseline = timeline.size() - 1;
+    const Time deadline = timeline.back().clock + Duration::fromSeconds(960);
+    pj::Frame timerBirth;
+    {
+        pj::SourceObserver observer(static_cast<SoundId>(3), [&] { return pj::sampleFrame(timeline.back().serial); });
+        for (int frame = 0; frame < 1600 && observer.observations.empty() && timeline.back().clock < deadline; ++frame)
+            game.tick(); // Native onTimer polling and ordinary clock advancement, no explicit timer or event invocation.
+        ASSERT_EQ(observer.observations.size(), 2u) << "Registered crew timer source, screen " << std::to_underlying(timeline.back().screen);
+        timerBirth = observer.observations.back();
+    }
+    ASSERT_EQ(timerBirth.map, island);
+    ASSERT_EQ(timerBirth.screen, SCREEN_GAME);
+    ASSERT_FALSE(timerBirth.queues.turnBased);
+    ASSERT_EQ(timerBirth.queues.pending, 0);
+    ASSERT_GT(timerBirth.clock, timeline[timerBaseline].clock);
+    pj::expectOwners(timerBirth.owners, timeline[timerBaseline].owners, 0);
+    std::vector<size_t> balls;
+    for (size_t index = 0; index < timerBirth.sprites.size(); ++index) {
+        const auto &packet = timerBirth.sprites[index];
+        if (packet.descriptor && packet.spell == SPELL_MM8_CANNONBALL && packet.sprite == static_cast<SpriteId>(560))
+            balls.push_back(index);
+    }
+    ASSERT_EQ(balls.size(), 2u);
+    std::vector<Vec3f> authoredMuzzles;
+    for (size_t index : balls) {
+        const auto &packet = timerBirth.sprites[index];
+        ASSERT_TRUE(packet.initial == nativeCannons[0].source || packet.initial == nativeCannons[3].source);
+        authoredMuzzles.push_back(packet.initial);
+        ASSERT_EQ(packet.pos, packet.initial);
+        ASSERT_EQ(packet.age, 0_ticks);
+        ASSERT_EQ(packet.defaultLifetime, 768_ticks);
+        ASSERT_TRUE(packet.descriptorFlags & OBJECT_DESC_TEMPORARY);
+        ASSERT_TRUE(packet.descriptorFlags & OBJECT_DESC_INTERACTABLE);
+        ASSERT_FALSE(packet.descriptorFlags & OBJECT_DESC_NO_GRAVITY);
+        ASSERT_TRUE(packet.flags & SPRITE_IGNORE_RANGE);
+        ASSERT_FALSE(packet.flags & SPRITE_HALT_TURN_BASED);
+        ASSERT_EQ(packet.source, Pid::sprite(1000));
+        ASSERT_EQ(packet.target, Pid());
+        ASSERT_EQ(packet.level, 1);
+        ASSERT_EQ(packet.mastery, MASTERY_EXPERT);
+        ASSERT_EQ(packet.item, MM8ItemRecord{});
+        ASSERT_GT(packet.velocity.length(), 0);
+        ASSERT_GT((packet.pos - timerBirth.party).length(), 5120);
+        ASSERT_GT(pj::nativeDistance(packet.pos - timerBirth.party), 5120);
+    }
+    ASSERT_NE(authoredMuzzles[0], authoredMuzzles[1]);
+    const size_t realTimeStep = timeline.size() - 1;
+    ASSERT_EQ(clearance.back().serial, timeline.back().serial);
+    for (size_t index : balls) {
+        const auto &packet = timeline[realTimeStep].sprites[index];
+        ASSERT_NE(packet.descriptor, 0); // Actual same-world collision-free control before the turn-mode comparison.
+        ASSERT_EQ(packet.sprite, static_cast<SpriteId>(560));
+        ASSERT_GT(packet.age, 0_ticks);
+        ASSERT_LT(packet.age, packet.defaultLifetime);
+        ASSERT_NE(packet.pos, timerBirth.sprites[index].pos);
+        ASSERT_GT(packet.velocity.length(), 0);
+        ASSERT_NO_FATAL_FAILURE(pj::expectFlightClearance(clearance.back(), index, packet));
+        pj::expectMetadata(packet, timerBirth.sprites[index]);
+    }
+
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    const size_t turnStep = timeline.size() - 1;
+    const auto &turned = timeline[turnStep];
+    ASSERT_TRUE(turned.queues.turnBased);
+    ASSERT_EQ(turned.queues.pending, 0);
+    ASSERT_FALSE(turned.queues.turnEntries.empty());
+    ASSERT_EQ(std::get<0>(turned.queues.turnEntries.front()), Pid::character(0));
+    ASSERT_EQ(clearance.back().serial, turned.serial);
+    for (size_t index : balls) {
+        SCOPED_TRACE(fmt::format("Original HALT-clear native timer source{}", index));
+        const auto &packet = turned.sprites[index];
+        const auto &before = timeline[realTimeStep].sprites[index];
+        ASSERT_EQ(packet.sprite, static_cast<SpriteId>(560)); // No impact561 conversion, age expiry or zero-speed stop.
+        ASSERT_GT(packet.age, before.age);
+        ASSERT_LT(packet.age, packet.defaultLifetime);
+        ASSERT_NE(packet.pos, before.pos);
+        ASSERT_GT(packet.velocity.length(), 0);
+        ASSERT_FALSE(packet.flags & SPRITE_HALT_TURN_BASED);
+        ASSERT_GT((packet.pos - turned.party).length(), 5120);
+        ASSERT_GT(pj::nativeDistance(packet.pos - turned.party), 5120);
+        ASSERT_NO_FATAL_FAILURE(pj::expectFlightClearance(clearance.back(), index, packet));
+        pj::expectMetadata(packet, timerBirth.sprites[index]);
+        // Native472C9F skips the far-distance consumer when the actual packet has no HALT bit.
+        EXPECT_NE(packet.descriptor, 0);
+    }
+    for (size_t i = timerBaseline; i <= turnStep; ++i) {
+        ASSERT_EQ(timeline[i].map, island);
+        ASSERT_EQ(timeline[i].screen, SCREEN_GAME);
+        pj::expectOwners(timeline[i].owners, timeline[timerBaseline].owners, 0);
+        EXPECT_TRUE(timeline[i].queues.attacks.empty());
+        EXPECT_EQ(timeline[i].queues.pending, 0);
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(2);
+    ASSERT_FALSE(timeline.back().queues.turnBased);
+    for (int frame = 0; frame < 1000; ++frame) {
+        bool airborne = false;
+        for (size_t index : balls)
+            airborne |= timeline.back().sprites[index].descriptor != 0;
+        if (!airborne)
+            break;
+        game.tick();
+    }
+    for (size_t index : balls)
+        ASSERT_EQ(timeline.back().sprites[index].descriptor, 0);
+
+    pj::isolateNativeActors();
+    pj::prepareCaster(2, MASTERY_NOVICE, 10); // Declared legal source, no class/learning-acquisition credit.
+    pParty->_viewYaw = 108;
+    pParty->_viewPitch = 75;
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(pj::awaitCasterTurn(game, timeline));
+    pj::Emission diagonal;
+    ASSERT_NO_FATAL_FAILURE(pj::emit(game, timeline, 2, MASTERY_NOVICE, 10, -1, true, &diagonal));
+    ASSERT_EQ(diagonal.indices.size(), 1u);
+    const size_t shot = diagonal.indices.front();
+    const auto &birth = diagonal.sourceObservation.sprites[shot];
+    ASSERT_EQ(birth.sprite, static_cast<SpriteId>(1010));
+    ASSERT_EQ(birth.defaultLifetime, 768_ticks);
+    ASSERT_TRUE(birth.flags & SPRITE_HALT_TURN_BASED);
+    ASSERT_TRUE(birth.descriptorFlags & OBJECT_DESC_NO_GRAVITY);
+    ASSERT_GT(birth.velocity.x, 0);
+    ASSERT_GT(birth.velocity.y, 0);
+    ASSERT_GT(birth.velocity.z, 0);
+    ASSERT_EQ(diagonal.sourceObservation.queues.pending, timeline[diagonal.baseline].queues.pending + 1);
+    size_t crossing = 0;
+    for (int frame = 0; frame < 1000; ++frame) {
+        const auto &now = timeline.back();
+        const auto &packet = now.sprites[shot];
+        ASSERT_EQ(packet.sprite, birth.sprite) << "Diagonal source collided before reaching the comparison window";
+        ASSERT_LT(packet.age, birth.defaultLifetime);
+        ASSERT_GT(packet.velocity.length(), 0);
+        if (now.serial > diagonal.sourceObservation.serial && pj::nativeDistance(packet.pos - now.party) > 5120) {
+            crossing = timeline.size() - 1;
+            break;
+        }
+        ASSERT_NE(packet.descriptor, 0);
+        ASSERT_TRUE(packet.flags & SPRITE_HALT_TURN_BASED);
+        ASSERT_EQ(now.queues.pending, diagonal.sourceObservation.queues.pending);
+        game.tick();
+    }
+    ASSERT_GT(crossing, diagonal.baseline);
+    const auto atCrossing = timeline[crossing];
+    const auto &packet = atCrossing.sprites[shot];
+    const auto &prior = timeline[crossing - 1];
+    ASSERT_NE(prior.sprites[shot].descriptor, 0);
+    ASSERT_LE(pj::nativeDistance(prior.sprites[shot].pos - prior.party), 5120);
+    ASSERT_GT(pj::nativeDistance(packet.pos - atCrossing.party), 5120);
+    ASSERT_LT((packet.pos - atCrossing.party).length(), 5120); // Actual unequal consumer predicates, not a placed result.
+    ASSERT_NE(packet.pos, birth.pos);
+    ASSERT_GT(packet.age, 0_ticks);
+    ASSERT_LT(packet.age, birth.defaultLifetime);
+    ASSERT_EQ(clearance.back().serial, atCrossing.serial);
+    ASSERT_NO_FATAL_FAILURE(pj::expectFlightClearance(clearance.back(), shot, packet));
+    pj::expectMetadata(packet, birth);
+    EXPECT_EQ(packet.descriptor, 0); // Native472CDE..472D2C uses the independently pinned integer approximation.
+    EXPECT_FALSE(packet.flags & SPRITE_HALT_TURN_BASED);
+    EXPECT_EQ(atCrossing.queues.pending, diagonal.sourceObservation.queues.pending - 1);
+    for (int frame = 0; frame < 1000 && timeline.back().sprites[shot].descriptor; ++frame)
+        game.tick();
+    EXPECT_EQ(timeline.back().sprites[shot].descriptor, 0);
+    EXPECT_EQ(timeline.back().sprites[shot].sprite, birth.sprite);
+    EXPECT_LT(timeline.back().sprites[shot].age, birth.defaultLifetime);
+    EXPECT_FALSE(timeline.back().sprites[shot].flags & SPRITE_HALT_TURN_BASED);
+    EXPECT_EQ(timeline.back().queues.pending, diagonal.sourceObservation.queues.pending - 1);
+    pj::expectPhaseOwners(timeline, diagonal, timeline.size() - 1);
+    test.stopTaping();
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("frame_time_ms", 25);
+    testing::Test::RecordProperty("actual_registered_timer_cannonballs", balls.size());
+    testing::Test::RecordProperty("actual_paid_diagonal_halt_sources", 1);
+    testing::Test::RecordProperty("native_distance_at_comparison", pj::nativeDistance(packet.pos - atCrossing.party));
+    testing::Test::RecordProperty("euclidean_distance_at_comparison", (packet.pos - atCrossing.party).length());
     testing::Test::RecordProperty("retained_per_frame_samples", timeline.size());
     testing::Test::RecordProperty("new_file_phases", 0);
 }

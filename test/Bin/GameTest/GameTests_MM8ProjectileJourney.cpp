@@ -860,7 +860,7 @@ GAME_TEST(MM8ProjectileJourney, ActualRemoteTimerAndPaidDiagonalFlightsCompareNa
         const auto &before = timeline[realTimeStep].sprites[index];
         ASSERT_EQ(packet.sprite, static_cast<SpriteId>(560)); // No impact561 conversion, age expiry or zero-speed stop.
         ASSERT_GT(packet.age, before.age);
-        ASSERT_LT(packet.age, packet.defaultLifetime);
+        ASSERT_LT(packet.age, before.defaultLifetime);
         ASSERT_NE(packet.pos, before.pos);
         ASSERT_GT(packet.velocity.length(), 0);
         ASSERT_FALSE(packet.flags & SPRITE_HALT_TURN_BASED);

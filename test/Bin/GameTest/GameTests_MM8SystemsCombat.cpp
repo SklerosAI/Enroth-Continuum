@@ -501,3 +501,50 @@ GAME_TEST(MM8SystemsCombat, LearningSplitsKillRewardsAcrossEveryPartySizeAndTerm
         test.stopTaping();
     }
 }
+
+GAME_TEST(MM8SystemsCombat, NativeKillRewardsPreserveHighBitExperienceAndSaturateAtFourBillion) {
+    // Kill XP was narrowed to signed32, erasing a valid high-bit balance instead of retaining the native four-billion cap.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    struct Row { uint64_t before; uint64_t after; };
+    constexpr std::array rows = {Row{2147483632, 2147483688}, Row{3999999944, 4000000000},
+        Row{3999999990, 4000000000}, Row{4000000000, 4000000000}};
+    auto &hero = pParty->pCharacters[0];
+    for (const auto &row : rows) {
+        SCOPED_TRACE(row.before);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        sc::body(hero);
+        hero.experience = row.before;
+        hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(63, MASTERY_GRANDMASTER));
+        hero._stats[ATTRIBUTE_MIGHT] = 200;
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(10), ITEM_SLOT_MAIN_HAND));
+        Actor *spawned = game.spawnMonster(sc::ahead(300), static_cast<MonsterId>(4), SPAWN_DUMMY);
+        spawned->hp = spawned->monsterInfo.hp = 1;
+        ASSERT_EQ(pMonsterStats->infos[static_cast<MonsterId>(4)].exp, 56);
+        const int actor = spawned->id;
+        const auto before = sc::experience();
+        auto after = before;
+        after[0] = row.after;
+        const auto expected = row.before == row.after ? tape(before) : tape(before, after);
+        auto xp = tapes.custom(sc::experience);
+        auto gold = tapes.gold();
+        test.startTaping();
+        game.tick();
+        for (int attempt = 0; attempt < 12 && !pActors[actor].IsNotAlive(); ++attempt) {
+            ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+            ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+            game.pointMouseAtActor(actor);
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        for (int frame = 0; frame < 100 && pActors[actor].aiState == Dying; ++frame)
+            game.tick();
+        ASSERT_EQ(pActors[actor].aiState, Dead);
+        EXPECT_EQ(xp, expected);
+        EXPECT_EQ(gold, tape(gold.front()));
+        game.tick(5);
+        EXPECT_EQ(xp, expected);
+        test.stopTaping();
+    }
+}

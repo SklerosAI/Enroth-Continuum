@@ -1227,7 +1227,13 @@ void Party::GivePartyExp(int pEXPNum) {
             for (Character &player : this->pCharacters) {
                 if (player.conditions.hasNone({CONDITION_UNCONSCIOUS, CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {
                     int playermodexp = perCharXP + perCharXP * player.learningPercent() / 100;
-                    player.setXP(player.experience + playermodexp);
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        // Native0x425678 adds into signed64 XP, then caps nonnegative results at four billion.
+                        if (perCharXP)
+                            player.experience = std::min<uint64_t>(player.experience + playermodexp, UINT64_C(4000000000));
+                    } else {
+                        player.setXP(player.experience + playermodexp);
+                    }
                 }
             }
         }

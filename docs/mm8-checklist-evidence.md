@@ -331,39 +331,6 @@ Executed witness:
 Policy: Current native/default data, one initialized game, guarded focused regression, scoped style and static
 analysis. Source, binary, data, XML and receipt identities remain on the SSD. Installed acceptance is separate.
 
-### CLASS-07
-
-Actual kill rewards cover party sizes one through five, every native Learning mastery and all four XP-excluding
-terminal conditions in every occupied position. The matrix compares all fifty retained XP owners and checks
-single reward settlement after death. Native paid input covers all sixteen forms, every authored hall,
-XP/gold/cap refusals, class factors, Merchant/reputation rounding and the minimum fee. Existing time and point-band
-witnesses cover both dawn branches, sub-minute preservation, shared weeks, repeat levels, reentry and high levels.
-
-Limit: Native progression consumers with explicit class, rank, XP, purse, clock, encounter and placement fixtures.
-These controls do not claim naturally earned campaign levels, original-save imports or installed long play.
-
-Source owners:
-
-- [XP distribution](../src/Engine/Party.cpp), [Learning](../src/Engine/Objects/Character.cpp)
-- [Training](../src/GUI/UI/Houses/Training.cpp), [prices](../src/Engine/PriceCalculator.cpp)
-
-Executed witnesses:
-
-- `MM8SystemsCombat.LearningSplitsKillRewardsAcrossEveryPartySizeAndTerminalExclusion`
-  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp)).
-- `MM8NativeClassDomains.EveryNativeFormPaysForRepeatedLevelsAndRefusesPoorOrInsufficientExperience`
-  and `TrainingQuotesAndPaymentsUseNativeMerchantReputationAndMinimumFee`
-  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp)).
-- `MM8Training.NativeMinuteClockAndParallelMemberWeeks`,
-  `AuthoredHallQuotesChargeExactlyAndRefuseExperienceGoldAndCap` and
-  `ReentryResetsWeeksAndTenthLevelGrantsSixSkillPoints`
-  ([definition](../test/Bin/GameTest/GameTests_MM8Houses.cpp)).
-- `MM8SystemsTraining.NewNovicePurchasesAndHighLevelPointBandsUseNativeInput`
-  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsTraining.cpp)).
-
-Policy: Current native/default focused checks, declared fixtures, scoped style/static analysis and hidden training
-capture. Full source, binary, data, XML and receipt identities stay on the SSD. CLASS-06 and CLASS-08 remain open.
-
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03

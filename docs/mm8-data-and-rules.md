@@ -679,6 +679,13 @@ party records through lossless backing records and separate fork companions behi
 Character backing is `0x1D28` bytes in [MM8CharacterRecord](../src/Engine/Snapshots/MM8CharacterRecord.h). Complete
 imported-native campaign continuation remains unverified.
 
+Native kill XP at `0x4255C0..0x4256B5` first divides the reward among eligible occupied members, then applies
+each member's Learning bonus. Unconscious, dead, petrified and eradicated members receive no share.
+The original adds into signed64 experience and caps nonnegative results at 4,000,000,000 (`0x425678..0x42569D`).
+The [MM8 reward consumer](../src/Engine/Party.cpp) preserves valid high-bit balances and this cap instead of
+narrowing through the shared signed32 setter. Actual kill controls cross the signed32 boundary, reach the cap
+exactly, exceed it and repeat a kill at the cap. They compare every retained XP owner.
+
 The rules that follow from the executable tables:
 
 - Each class has one promotion, so families have two tiers.

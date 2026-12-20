@@ -21,6 +21,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -205,8 +206,19 @@ int attacker(EngineController& game, DamageType channel) {
     return actor->id;
 }
 
+enum class IncomingRolls { SEQUENTIAL, UPPER_INTEGER_BOUND };
+
+class UpperIntegerRollsRandom final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return hi - 1; }
+    int peek(int hi) const override { return hi - 1; }
+    void seed(int) override {}
+};
+
 void nativeIncomingHit(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
-                       EngineRandomComponent *random, DamageType channel, int expected, uint32_t seed = 5000u) {
+                       EngineRandomComponent *random, DamageType channel, int expected, uint32_t seed = 5000u,
+                       IncomingRolls rolls = IncomingRolls::SEQUENTIAL) {
     const int actor = attacker(game, channel);
     auto hp = tapes.custom([] { return pParty->pCharacters[0].health; });
     auto mana = tapes.custom([] { return pParty->pCharacters[0].mana; });
@@ -219,6 +231,11 @@ void nativeIncomingHit(EngineController &game, TestController &test, CommonTapeR
         return result;
     });
     random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, seed});
+    UpperIntegerRollsRandom upper;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    if (rolls == IncomingRolls::UPPER_INTEGER_BOUND)
+        grng = &upper;
     test.startTaping();
     game.tick();
     for (int frame = 0; frame < 1500 && !recovering.back(); ++frame)
@@ -581,6 +598,7 @@ GAME_TEST(MM8SystemsCombat, NativeKillRewardsPreserveHighBitExperienceAndSaturat
 }
 
 GAME_TEST(MM8SystemsCombat, NativeHighLuckDoesNotCreateResistanceForUnresistedActualHits) {
+    // MM8 used to turn Luck alone into resistance against otherwise unresisted hits.
     namespace sc = systems_combat;
     ASSERT_NO_FATAL_FAILURE(sc::create(game));
     engine->config->debug.NoDamage.setValue(false);
@@ -604,6 +622,7 @@ GAME_TEST(MM8SystemsCombat, NativeHighLuckDoesNotCreateResistanceForUnresistedAc
 }
 
 GAME_TEST(MM8SystemsCombat, EveryNativeFormConsumesItsRacialResistanceAndImmunityOnActualHits) {
+    // Racial resistances use ordinary saves, while only Lich negates damage at65000.
     namespace sc = systems_combat;
     ASSERT_NO_FATAL_FAILURE(sc::create(game));
     engine->config->debug.NoDamage.setValue(false);
@@ -612,6 +631,7 @@ GAME_TEST(MM8SystemsCombat, EveryNativeFormConsumesItsRacialResistanceAndImmunit
     ScopeGuard restore([&] { random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); });
     random->setType(RANDOM_ENGINE_SEQUENTIAL);
     ::testing::Test::RecordProperty("initialized_games", 1);
+    constexpr std::array<unsigned, 7> innate = {0x0C00, 0x0C00, 0x0C00, 0x0CC0, 0x033F, 0x0300, 0x03C0};
     int contacts = 0;
     for (int cls = 0; cls < 16; ++cls) {
         for (size_t channel = 0; channel < sc::resisted.size(); ++channel) {
@@ -621,11 +641,14 @@ GAME_TEST(MM8SystemsCombat, EveryNativeFormConsumesItsRacialResistanceAndImmunit
                 auto &hero = pParty->pCharacters[0];
                 sc::victim(hero);
                 hero.classType = *mm8::engineClass(cls);
+                hero._stats[ATTRIBUTE_LUCK] = 13;
                 if (high)
                     hero.*sc::resisted[channel].resistance = static_cast<int16_t>(65000);
                 const bool sentinel = (channel == 5 && (cls == 1 || cls == 12 || cls == 13)) || (channel == 6 && cls == 1);
-                const int expected = cls == 1 && (high || sentinel) ? 0 : high || sentinel ? 4 : 64;
-                ASSERT_NO_FATAL_FAILURE(sc::nativeIncomingHit(game, test, tapes, random, sc::resisted[channel].damage, expected));
+                const bool innateResistance = innate[channel] & (1u << cls);
+                const int expected = cls == 1 && (high || sentinel) ? 0 : high || sentinel || innateResistance ? 4 : 64;
+                ASSERT_NO_FATAL_FAILURE(sc::nativeIncomingHit(game, test, tapes, random, sc::resisted[channel].damage, expected,
+                    5000u, sc::IncomingRolls::UPPER_INTEGER_BOUND));
                 ++contacts;
             }
         }
@@ -636,6 +659,7 @@ GAME_TEST(MM8SystemsCombat, EveryNativeFormConsumesItsRacialResistanceAndImmunit
 }
 
 GAME_TEST(MM8SystemsCombat, EveryNativeFormUsesBareHandsOrItsDragonBoltWithoutSpendingMana) {
+    // Dragons use an unresistable primary bolt. Other native forms use weapons or bare hands.
     namespace sc = systems_combat;
     ASSERT_NO_FATAL_FAILURE(sc::create(game));
     auto *random = application->component<EngineRandomComponent>();
@@ -694,4 +718,73 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureNativeDragonPrimaryAttack) {
     }));
     ASSERT_EQ(hero.mana, 17);
     writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+}
+
+GAME_TEST(MM8SystemsCombat, EveryNativeFormUsesOrdinarySpecialConditionSavesEvenAtTheImmunitySentinel) {
+    // MM8 uses an ordinary save for racial condition protection, including65000.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    engine->config->debug.NoDamage.setValue(false);
+    auto *random = application->component<EngineRandomComponent>();
+    const auto oldRandom = random->captureGameplayState();
+    ScopeGuard restore([&] { random->setType(oldRandom.type); random->restoreGameplayState(oldRandom); });
+    random->setType(RANDOM_ENGINE_SEQUENTIAL);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    struct Save {
+        MonsterSpecialAttack attack;
+        Condition condition;
+    };
+    const std::array saves = {Save{SPECIAL_ATTACK_FEAR, CONDITION_FEAR}, Save{SPECIAL_ATTACK_POISON_WEAK, CONDITION_POISON_WEAK}};
+    auto delivered = tapes.specialAttacks();
+    std::vector<MonsterSpecialAttack> expectedDeliveries;
+    int contacts = 0;
+    for (int cls = 0; cls < 16; ++cls) {
+        for (const auto &save : saves) {
+            for (uint32_t seed : {0u, 5000u}) {
+                SCOPED_TRACE(fmt::format("native={} attack={} seed={}", cls, std::to_underlying(save.attack), seed));
+                ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+                auto &hero = pParty->pCharacters[0];
+                sc::victim(hero);
+                hero.classType = *mm8::engineClass(cls);
+                const int actor = sc::attacker(game, DAMAGE_PHYSICAL);
+                pActors[actor].monsterInfo.attack1DamageBonus = 0;
+                pActors[actor].monsterInfo.specialAttackType = save.attack;
+                pActors[actor].monsterInfo.specialAttackLevel = 1;
+                ASSERT_TRUE(pActors[actor].buffs[ACTOR_BUFF_BLESS].Apply(
+                    pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1000, 0, -1));
+                auto affected = tapes.custom([condition = save.condition] { return pParty->pCharacters[0].conditions.has(condition); });
+                auto recovery = charTapes.isRecovering(0);
+                auto mana = charTapes.mp(0);
+                auto inactive = tapes.custom([] {
+                    std::vector<Time> result;
+                    for (size_t roster = 1; roster < 50; ++roster)
+                        for (Condition condition : {CONDITION_FEAR, CONDITION_POISON_WEAK})
+                            result.push_back(pParty->pCharacters.rosterAt(roster).conditions.get(condition));
+                    return result;
+                });
+                random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, seed});
+                test.startTaping();
+                game.tick();
+                for (int frame = 0; frame < 1500 && !recovery.back(); ++frame)
+                    game.tick();
+                test.stopTaping();
+                expectedDeliveries.push_back(save.attack);
+                EXPECT_EQ(recovery, tape(false, true));
+                const bool sentinel = save.attack == SPECIAL_ATTACK_FEAR ? cls == 1 || cls == 12 || cls == 13 : cls == 1;
+                if (sentinel && seed == 5000u)
+                    EXPECT_EQ(affected, tape(false));
+                else
+                    EXPECT_EQ(affected, tape(false, true));
+                EXPECT_EQ(mana, tape(17));
+                EXPECT_EQ(inactive, tape(inactive.front()));
+                pActors[actor].aiState = Removed;
+                ++contacts;
+            }
+        }
+    }
+    const auto observedDeliveries = delivered.flatten();
+    EXPECT_EQ(std::vector(observedDeliveries.begin(), observedDeliveries.end()), expectedDeliveries);
+    EXPECT_EQ(contacts, 64);
+    ::testing::Test::RecordProperty("native_forms", 16);
+    ::testing::Test::RecordProperty("actual_condition_contacts", contacts);
 }

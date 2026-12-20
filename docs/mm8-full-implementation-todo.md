@@ -312,7 +312,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   followups, NPC relocations, 1–5-member parties, refusals and repeats.
 - [ ] **CLASS-10** Verify promotion changes the correct retained character without resetting inventory, spells, awards
   or identity.
-- [ ] **CLASS-11** Verify racial resistances, immunities, basic attacks, regeneration and ability eligibility for each
+- [x] **CLASS-11** Verify racial resistances, immunities, basic attacks, regeneration and ability eligibility for each
   species.
 - [ ] **CLASS-12** Verify Dragon, Troll, Minotaur, Dark Elf, Vampire, Necromancer/Lich and human-specific consumers
   independently.

@@ -31,8 +31,8 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
-Scoped style, static analysis and hidden skills, combat and training frames pass. CLASS-01, CLASS-06, CLASS-07 and CLASS-08 close,
-completing four of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
+Scoped style, static analysis and hidden skills, combat and training frames pass. CLASS-01, CLASS-06, CLASS-07, CLASS-08 and CLASS-11 close,
+completing five of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
 reset and repairs it against the original native signed64 addition and four-billion cap. The frozen repair at
 `8d2ef3472` passes 2,105 units, 858 MM8, 843 MM7, 674 MM6 and 17 enabled MM8 complements. Three external-reference
 unit skips, 42 optional MM7 skips and eleven optional MM6 skips retain their exact enabling triggers.
@@ -57,8 +57,11 @@ The next native species audit reproduces a damage bug: high Luck reduces actual 
 actual eleven-channel regression, 224 all-form racial resistance/immunity contacts, sixteen basic attack cases
 and focused shared controls. Scoped style/static analysis and a current hidden Dragon primary frame pass.
 Frozen source `71c84de9c` passes 2,105 unit, 867 MM8, 843 MM7, 674 MM6 and seventeen enabled MM8 complement checks.
-The 56 declared optional/reference skips retain their exact enabling triggers. CLASS-11 and CLASS-12 remain open
-while their other predicates are reconciled. No further fixed requirement closes in this repair.
+The 56 declared optional/reference skips retain their exact enabling triggers. The final isolated racial matrices
+add actual innate-bonus HP effects, all-form source-free waits and ordinary special-condition saves. Native caps,
+paid racial unlocks and the one-game whole spell catalogue complete ability eligibility. Focused/static checks
+pass without replaying the unchanged production checkpoint. CLASS-11 closes, reaching five of the requested200
+requirements. CLASS-12 remains for the independent family body/gear and other consumer disposition.
 
 The installed app and owner profiles remain unchanged.
 
@@ -400,13 +403,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 182 | 445 |
+| Main delivery | 78 | 162 | 183 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 264 | 660 |
+| Total | 154 | 244 | 265 | 660 |
 
-The current census is **264 of 660**, or 40.0%, with **396 open**. Excluding foundations and separately deferred
-work gives **249 of 634 active delivery/GrayFace requirements**, or 39.3%. These are fixed requirement counts,
+The current census is **265 of 660**, or 40.2%, with **395 open**. Excluding foundations and separately deferred
+work gives **250 of 634 active delivery/GrayFace requirements**, or 39.4%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

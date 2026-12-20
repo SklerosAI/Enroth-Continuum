@@ -1089,8 +1089,10 @@ MM8 incoming damage at `0x48E967` reads the matching seven-channel resistance ge
 Luck and resistance RNG entirely at `0x48E9D0`. Otherwise the divider is `max(1, resistance + Luck bonus + 30)`,
 and up to four successful saves halve the damage. Light, Dark, Magic and Physical damage have no matching
 character resistance getter. Luck alone supplies no resistance to them. Native Lich damage negation at 65000
-precedes the saves. Vampire Mind's 65000 getter instead retains ordinary saving throws. These rules are separate
-from condition saves, equipment damage reduction and the fork's optional resistance-bonus addition.
+precedes the saves. Vampire Mind's 65000 getter instead retains ordinary saving throws. The special-condition routine at `0x48ED43` instead uses the ordinary Luck-plus-attribute/resistance save,
+including 65000. Neither that route nor the selected SetCondition handler at `0x4933B2` adds a class-only absolute
+condition gate. Equipment protection and Protection from Magic remain separate. Damage reductions and the
+fork's optional resistance-bonus addition retain their own consumers.
 [Actual contact controls](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp) use hit recovery to distinguish
 immunity from a miss and retain the existing MM6/MM7 damage policies.
 

@@ -1,7 +1,10 @@
 #include <array>
+#include <tuple>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8PassiveEffectsTestHelpers.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/SaveLoad.h"
 
 namespace {
 void expectWait(EngineController &game, int hp, int sp) {
@@ -132,4 +135,39 @@ GAME_TEST(MM8Regeneration, TerminalHpAndSpHaveDistinctNativeGatesWhileInactiveAn
     ASSERT_NO_FATAL_FAILURE(passive_test::waitFiveMinutes(game));
     EXPECT_EQ(inactive.health, 20);
     EXPECT_EQ(inactive.mana, 0);
+}
+
+GAME_TEST(MM8Regeneration, EveryNativeFormWaitsWithoutHealingWhenNoRegenerationSourceIsActive) {
+    // Native regeneration comes from learned skill, functional equipment and the Body spell.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_KNIGHT));
+    game.goToGame();
+    autoSave();
+    ASSERT_NO_FATAL_FAILURE(passive_test::emptySite(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    auto &hero = pParty->pCharacters[0];
+    for (int cls = 0; cls < 16; ++cls) {
+        SCOPED_TRACE(cls);
+        hero.classType = *mm8::engineClass(cls);
+        hero.mm8ClassForm.reset();
+        hero.uLevel = 20;
+        hero.conditions.resetAll();
+        hero.inventory.clear();
+        hero.pCharacterBuffs.fill(SpellBuff{});
+        hero.mm8CharacterBuffs.fill(SpellBuff{});
+        pParty->pPartyBuffs.fill(SpellBuff{});
+        hero.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+        hero.health = 20;
+        hero.mana = 0;
+        auto resources = tapes.custom([] {
+            const auto &body = pParty->pCharacters[0];
+            return std::tuple{body.health, body.mana};
+        });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(passive_test::waitFiveMinutes(game));
+        test.stopTaping();
+        EXPECT_EQ(resources, tape(std::tuple{20, 0}));
+    }
+    ::testing::Test::RecordProperty("native_forms", 16);
+    ::testing::Test::RecordProperty("actual_five_minute_waits", 16);
 }

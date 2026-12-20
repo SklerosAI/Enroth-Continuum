@@ -67,7 +67,8 @@ unused cells are reported separately from learned spells. Actor observations are
 `MM8NativeClassDomains` reconciles all native class/form creation fields against the selected original executable,
 checks actual vital getters at three level endpoints, enumerates class/topic eligibility and exercises paid repeated
 training through ordinary house input. Each matrix initializes once. Supplied class, ranks, resources and placement
-are declared fixtures. These bounded witnesses do not imply complete growth, teaching or progression acceptance.
+are declared fixtures. These consumers contribute to accepted native catalog, growth, training and teaching requirements. Natural
+prerequisite acquisition, saved cache journeys and installed play retain their own gates.
 
 `MM8SystemsSkills`, `MM8SystemsTraining`, `MM8SystemsCombat`, `MM8SystemsEquipment`, `MM8SystemsConditions`,
 `MM8SystemsMagic` and `MM8SystemsRoster` provide batched consumer matrices. Each case initializes once and declares

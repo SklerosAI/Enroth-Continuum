@@ -452,6 +452,50 @@ Policy: Current native/default focused input checks, required shared admission b
 analysis and one exact hidden teacher offer frame. Full source, binary, data, XML and receipt identities stay on
 the SSD. Scenario totals do not count as additional fixed requirement closures.
 
+### CLASS-11
+
+All sixteen native forms have original seven-channel racial resistance additions and sentinel masks. Actual
+monster contacts verify the ordinary additions change HP damage, Lich alone negates damage at 65000 and Vampire
+Mind retains ordinary saves. The matrix separates zero-resistance Luck behavior from genuine resistance.
+Actual hit recovery excludes missed attacks from immunity evidence.
+
+Separate actual Mind/Body special attacks verify ordinary condition saves for every form. Their 65000 sentinel
+can still admit a condition on a failed save. Each form also performs its bare-hand attack or Dragon primary
+bolt without spending mana or changing XP. Source-free five-minute waits heal no form. Existing paid Vampire,
+all Troll mastery/rank, equipment, Body spell and terminal/overflow/inactive controls establish the positive
+regeneration sources. All native caps, authored teaching, racial unlocks and the single-game whole spell
+catalogue establish ability eligibility, including lost-skill and stale queued-book refusals.
+
+Limit: Native racial trait consumers with explicit class, stat, skill, resource, encounter, RNG and placement
+fixtures. Complete body/gear combinations, native promotion acquisition, saved cache journeys and installed
+long play retain their separate requirements.
+
+Source owners:
+
+- [Class policies](../src/Engine/MM8/MM8ClassForms.cpp), [resistance](../src/Engine/MM8/MM8Resistance.cpp)
+- [Damage and conditions](../src/Engine/Objects/Character.cpp), [regeneration](../src/Engine/Engine.cpp)
+- [Dragon attacks](../src/Engine/Spells/MM8DragonSpells.cpp), [racial spells](../src/Engine/Spells/MM8RacialSpells.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsCombat.EveryNativeFormConsumesItsRacialResistanceAndImmunityOnActualHits`,
+  `EveryNativeFormUsesBareHandsOrItsDragonBoltWithoutSpendingMana` and
+  `EveryNativeFormUsesOrdinarySpecialConditionSavesEvenAtTheImmunitySentinel`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp)).
+- `MM8Regeneration.EveryNativeFormWaitsWithoutHealingWhenNoRegenerationSourceIsActive` and the existing paid,
+  mastery/rank, equipment/Body and terminal owner controls
+  ([definition](../test/Bin/GameTest/GameTests_MM8Regeneration.cpp)).
+- The native catalog/cap and authored teaching controls in CLASS-01/08, the actual twelve racial abilities in
+  MAGIC-11/12/13, and `MM8CampaignSpellCatalogue.LearnAndCastEveryNativeSpellFromOneInitializedGame`
+  ([definition](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp)).
+- Racial lost-skill and stale queued spellbook controls
+  ([definition](../test/Bin/GameTest/GameTests_MM8Spellbook.cpp)).
+
+Policy: Frozen production passes full unit, three-title and enabled-MM8 checks. Subsequent isolated test additions
+pass focused native/default cases and scoped style/static review without unrelated full reruns. One initialized
+game serves each coherent matrix. The representative hidden Dragon primary frame, original references and
+complete source/binary/data/XML/receipt identities remain on the SSD.
+
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03

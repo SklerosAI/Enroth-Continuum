@@ -635,3 +635,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 CLASS-08 after native teacher, quest-door, mastery and membership prerequisite census with focused input, static analysis and a hidden offer frame.
 - 2026-12-20: Repair native MM8 zero-resistance damage saves against original instructions after actual high-Luck hits reproduce64-to4 reduction. Focused all-form hit/basic-attack controls pass.
 - 2026-12-20: Frozen MM8 damage repair71c84de9c passes the full unit, three-title regular and enabled-MM8 checkpoint. Four accepted class requirements retain current executed proof.
+- 2026-12-20: Close MM8 CLASS-11 after all-form innate damage effects, primary attacks, condition saves, regeneration absence and native ability eligibility pass source-bound checks.

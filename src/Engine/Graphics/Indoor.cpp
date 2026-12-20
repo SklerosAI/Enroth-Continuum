@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8ChestRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
@@ -1960,7 +1961,15 @@ void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn) {
     spawnedObject.containing_item.Reset();
 
     int typeRandom = grng->random(100);
-    ItemTreasureLevel levelRandom = grng->randomSample(RemapTreasureLevel(spawn->treasureLevel, mapData->mapTreasureLevel));
+    ItemTreasureLevel levelRandom;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // GOG44EA87..44EABF shares the native chest range table, including level7 on map levels0/1.
+        const auto range = mm8::chestTreasureRange(-std::to_underlying(spawn->treasureLevel),
+            std::to_underlying(mapData->mapTreasureLevel));
+        levelRandom = static_cast<ItemTreasureLevel>(grng->randomSample(range));
+    } else {
+        levelRandom = grng->randomSample(RemapTreasureLevel(spawn->treasureLevel, mapData->mapTreasureLevel));
+    }
     if (levelRandom != ITEM_TREASURE_LEVEL_7) {
         // TODO(pskelton): configurable thresholds for treasure
         // [0, 20) -- nothing
@@ -1983,7 +1992,8 @@ void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn) {
             return;
         spawnedObject.spriteId = pItemTable->items[spawnedObject.containing_item.itemId].spriteId;
         spawnedObject.uObjectDescID = pObjectTable->ObjectIDByItemID(spawnedObject.spriteId);
-        if (engine->gameTitle() != GameTitle::MM7)
+        // Native MM8 keeps the generated item at44EC0B through sprite publication at44EC8F.
+        if (engine->gameTitle() != GameTitle::MM7 && engine->gameTitle() != GameTitle::MM8)
             spawnedObject.containing_item.Reset();
     }
 

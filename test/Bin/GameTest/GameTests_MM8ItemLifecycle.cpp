@@ -15,6 +15,8 @@
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Data/MapData.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -1822,4 +1824,100 @@ GAME_TEST(MM8ItemLifecycle, NativeUnmappedClubSelectorKeepsTheOriginalEmptyPoolF
     EXPECT_EQ(rows, 24);
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("native_unmapped_club_rows", rows);
+}
+
+
+GAME_TEST(MM8WorldTreasureProbe, FiniteChoiceAndArtifactEndpointsPublishTheirWholeGeneratedOwnerWithoutExtraDraws) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreSprites(&pSpriteObjects, std::vector<SpriteObject>());
+        ScopedRollback restoreLedger(&pParty->mm8GeneratedArtifacts, pParty->mm8GeneratedArtifacts);
+        MapData map;
+        map.mapTreasureLevel = MAP_TREASURE_LEVEL_1;
+        SpawnPoint spawn;
+        spawn.type = OBJECT_Sprite;
+        spawn.position = pParty->pos + Vec3f(0, 0, 100);
+        spawn.treasureLevel = ITEM_TREASURE_LEVEL_1;
+        const auto originalLedger = pParty->mm8GeneratedArtifacts;
+        int rows = 0;
+        for (int choice : {0, 19, 20, 59, 60, 99}) {
+            SCOPED_TRACE(choice);
+            pSpriteObjects.clear();
+            std::vector<std::pair<int, int>> script = {{100, choice}, {1, 0}};
+            int swordWeight = 0;
+            if (choice >= 60) {
+                for (ItemId id : allSpawnableItems())
+                    if (pItemTable->items[id].skill == SKILL_SWORD)
+                        swordWeight += pItemTable->items[id].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1];
+                script.emplace_back(std::to_underlying(RANDOM_ITEM_LAST_SPAWNABLE) -
+                    std::to_underlying(RANDOM_ITEM_FIRST_SPAWNABLE) + 1,
+                    std::to_underlying(RANDOM_ITEM_SWORD) - std::to_underlying(RANDOM_ITEM_FIRST_SPAWNABLE));
+                script.emplace_back(swordWeight, 0);
+            } else if (choice >= 20) {
+                script.emplace_back(51, 0);
+            }
+            forced_generation_test::ScriptRandom random(script);
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+            SpawnRandomTreasure(&map, &spawn);
+            EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(pParty->mm8GeneratedArtifacts, originalLedger);
+            if (choice < 20) {
+                EXPECT_TRUE(pSpriteObjects.empty());
+            } else {
+                ASSERT_EQ(pSpriteObjects.size(), 1u);
+                const auto &item = pSpriteObjects[0].containing_item;
+                EXPECT_EQ(item.itemId, static_cast<ItemId>(choice < 60 ? 187 : 1));
+                if (choice < 60)
+                    EXPECT_EQ(item.goldAmount, 50);
+                EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()), *item.mm8RawRecord);
+            }
+            ++rows;
+        }
+        map.mapTreasureLevel = MAP_TREASURE_LEVEL_3;
+        spawn.treasureLevel = ITEM_TREASURE_LEVEL_7;
+        for (bool exhausted : {false, true}) {
+            SCOPED_TRACE(exhausted);
+            pSpriteObjects.clear();
+            pParty->mm8GeneratedArtifacts.fill(true);
+            pParty->mm8GeneratedArtifacts[0] = exhausted;
+            std::vector<std::pair<int, int>> script = {{100, 19}, {1, 0}};
+            if (!exhausted)
+                script.emplace_back(1, 0);
+            forced_generation_test::ScriptRandom random(script);
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+            SpawnRandomTreasure(&map, &spawn);
+            EXPECT_TRUE(random.consumed());
+            EXPECT_TRUE(pParty->mm8GeneratedArtifacts[0]);
+            if (exhausted) {
+                EXPECT_TRUE(pSpriteObjects.empty());
+            } else {
+                ASSERT_EQ(pSpriteObjects.size(), 1u);
+                const auto &item = pSpriteObjects[0].containing_item;
+                EXPECT_EQ(item.itemId, static_cast<ItemId>(500));
+                MM8ItemRecord expected;
+                expected.setRawDword(MM8ItemDword::NUMBER, 500);
+                EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()), expected);
+            }
+            ++rows;
+        }
+        for (MapTreasureLevel mapLevel : {MAP_TREASURE_LEVEL_1, MAP_TREASURE_LEVEL_2}) {
+            SCOPED_TRACE(std::to_underlying(mapLevel));
+            map.mapTreasureLevel = mapLevel;
+            pSpriteObjects.clear();
+            pParty->mm8GeneratedArtifacts.fill(true);
+            pParty->mm8GeneratedArtifacts[0] = false;
+            // Original44EA87..44EABF table selects7..7 even on the two lowest map levels.
+            forced_generation_test::ScriptRandom random({{100, 19}, {1, 0}, {1, 0}});
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+            SpawnRandomTreasure(&map, &spawn);
+            EXPECT_TRUE(random.consumed());
+            ASSERT_EQ(pSpriteObjects.size(), 1u);
+            EXPECT_EQ(pSpriteObjects[0].containing_item.itemId, static_cast<ItemId>(500));
+            EXPECT_TRUE(pParty->mm8GeneratedArtifacts[0]);
+            ++rows;
+        }
+        EXPECT_EQ(rows, 10);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("world_treasure_choice_artifact_rows", rows);
+    });
 }

@@ -3428,7 +3428,9 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             int d1 = pParty->pos.x - projectileSprite->vPosition.x;
             int d2 = pParty->pos.y - projectileSprite->vPosition.y;
             int d3 = pParty->pos.z - projectileSprite->vPosition.z;
-            v61 = Vec3i(d1, d2, d3).length();
+            const Vec3i delta(d1, d2, d3);
+            // MM8-Rel.exe 0x437A2B..0x437A67 uses its integer distance approximation before the hit-range cutoff.
+            v61 = engine->gameTitle() == GameTitle::MM8 ? delta.octagonalLength() : delta.length();
 
             if (v61 >= 5120 && !(pMonster->attributes & ACTOR_FULL_AI_STATE))  // 0x400
                 return 0;

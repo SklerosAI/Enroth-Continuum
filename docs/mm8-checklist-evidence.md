@@ -844,6 +844,50 @@ gear combinations, each spell's mastery/target lifecycle, defenses, actor varian
 and saved-combat boundaries retain their own requirements. Full unit and affected-title suites, enabled MM8
 complements, scoped static checks and the hidden native impact frame pass. Private identities stay on the SSD.
 
+### COMBAT-02
+
+Original hit consumers distinguish outgoing inclusive equality from incoming strict plus-one rolls, native
+armor buffs and Fate ownership. Actual melee and arrow threshold cases include a diagonal shot that reproduces
+and repairs the wrong range classification. MM8 projectile impact uses the original integer distance estimate.
+Native ordinary impact supplies close or medium hit modes, with no invented far-mode route.
+
+Actual physical contacts cover native body armor masteries, broken/carried owners and odd, even and larger
+representable hits. Original Plate/Chain coefficient multiplication truncates toward zero. Native defensive
+weapon/shield AC and historical Dodging respect functional owners and armor gates. Actual nonphysical contacts
+exclude body armor reduction. Native missile Shield, Shielding, Storm and Grandmaster shields stack separately.
+The original consumer has no additional probabilistic shield-block branch. Historical Grandmaster Unarmed evades
+arrows below its rank, even while armed, but native melee has no evasion check. MM7 keeps its own melee policy.
+
+All-form racial contacts, high-Luck zero-resistance controls, native unsigned words, Lich damage negation and
+physical Mistform compose with those defense consumers. Ordinary special-condition saves remain distinct from
+absolute damage immunity. Finite monster damage and effect-save consumers cover all ten resistance channels,
+native Hour of Power applicability and the native-to-runtime immunity projection. Actual physical contacts,
+complete spell delivery, hybrid Darkfire and attacker-school monster impacts establish the connected paths.
+
+Source owners:
+
+- [Character defenses](../src/Engine/Objects/Character.cpp),
+  [monster impact and resistance](../src/Engine/Objects/Actor.cpp),
+  [armor coefficients](../src/Engine/MM8/MM8ArmorReduction.cpp)
+- [Native resistance words](../src/Engine/MM8/MM8Resistance.h),
+  [actor projection](../src/Engine/Snapshots/EntitySnapshots.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsCombat.*` ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp)),
+  `MM8ArmorReduction.*` ([definition](../src/Engine/MM8/Tests/MM8ArmorReduction_ut.cpp))
+- `MM8MissileMitigation.NativeLayersStackAndOnlyFunctionalEquippedSourcesContribute`
+  ([definition](../test/Bin/GameTest/GameTests_MM8MissileData.cpp))
+- `MM8Resistance.*`, `MM8GrayFaceResistance.*`, physical Mistform, hybrid Darkfire and native monster spell impacts
+- `MM7Combat.GrandmasterUnarmedRetainsMeleeEvasionAtRankBoundary`
+  ([definition](../test/Bin/GameTest/GameTests_MM7Combat.cpp))
+
+Limit: Supplied class, rank, gear, stats, RNG and positions isolate consumers. Direct monster resistance and AC
+queries are distinguished from actual input contacts. Unsupported actor resistance words retain their projection
+refusal. All gear combinations, actor variants, conditions, spell lifecycles, queued physics and saved combat retain
+separate requirements. Full units, affected MM8/MM7 suites, enabled MM8 complements, scoped static analysis and a
+current headless range capture pass. The unchanged MM6 paths retain the passing parent integration evidence.
+
 ### COMBAT-12
 
 Native defeat restores occupied maxHP/SP and destination, advances week/clears carried gold, preserves

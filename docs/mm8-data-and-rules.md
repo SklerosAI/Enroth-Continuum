@@ -319,6 +319,10 @@ inclusive comparison, while MM6/MM7 retain their existing comparison. Native inc
 strict comparison (`0x4260F3..0x42618D`). Monster Hour of Power gates armor through its own active flag but reads
 the Shield buff's power. Greater Stoneskin replaces that contribution, and Halved Armor changes natural armor
 before the buff contribution. Native below/equality attacks exercise these distinct armor terms.
+Native projectile impact estimates current party-to-impact distance with the sorted integer-axis approximation
+at `0x437A2B..0x437A67`. Below 2560 uses close hit accuracy. Longer admitted impacts use medium accuracy, while
+impacts at or beyond 5120 additionally require full actor AI. Ordinary impacts do not supply distance mode three.
+MM8 retains that approximation, since true length changes diagonal hit decisions. MM6/MM7 keep their prior math.
 Native monster hit accuracy chooses the greater Hour of Power/Bless contribution, adds and consumes monster Fate,
 and uses its plus-one strict boundary. Personal Fate does not change native MM8 hit rolls. Historical Grandmaster
 Unarmed grants rank-percent evasion against arrows even while a weapon is equipped (`0x438B05..0x438B2D`). The native

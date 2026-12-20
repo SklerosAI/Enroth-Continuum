@@ -30,6 +30,7 @@
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
@@ -287,6 +288,12 @@ class NativeHitDrawsRandom final : public RandomEngine {
     virtual int random(int hi) override {
         if (hi == bound) {
             ++hitDraws;
+            if (recordImpact) {
+                for (const auto &sprite : pSpriteObjects)
+                    if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid == Pid::character(0))
+                        impactDeltas.emplace_back(static_cast<int>(pParty->pos.x - sprite.vPosition.x),
+                            static_cast<int>(pParty->pos.y - sprite.vPosition.y), static_cast<int>(pParty->pos.z - sprite.vPosition.z));
+            }
             return value;
         }
         return hi - 1;
@@ -296,6 +303,8 @@ class NativeHitDrawsRandom final : public RandomEngine {
     int bound = 0;
     int value = 0;
     int hitDraws = 0;
+    bool recordImpact = false;
+    std::vector<Vec3i> impactDeltas;
 };
 
 class PercentileRollsRandom final : public RandomEngine {
@@ -621,14 +630,22 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
         writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
         return;
     }
-    if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "defense") {
+    if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && (std::string_view(kind) == "defense" || std::string_view(kind) == "range")) {
+        const bool ranged = std::string_view(kind) == "range";
         hero._stats[ATTRIBUTE_ACCURACY] = 13;
-        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
-        const int actor = sc::target(game, 300);
+        const ItemId id = ranged ? sc::nativeType(ITEM_TYPE_BOW) : static_cast<ItemId>(1);
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, id, ranged ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND));
+        if (ranged) {
+            game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 45);
+            hero.setSkillValue(SKILL_BOW, CombinedSkillValue(30, MASTERY_NOVICE));
+        }
+        const int actor = sc::target(game, ranged ? 2660 : 300);
         pActors[actor].monsterInfo.ac = 40;
+        const Item descriptor(id);
         sc::NativeHitDrawsRandom random;
-        random.bound = 40 + 2 * (Item(static_cast<ItemId>(1)).GetDamageMod() + 1) + 30;
+        random.bound = 40 + 2 * (descriptor.GetDamageMod() + (ranged ? 30 : 1)) + 30;
         random.value = 55;
+        random.recordImpact = ranged;
         RandomEngine *previous = grng;
         ScopeGuard restore([&] { grng = previous; });
         grng = &random;
@@ -638,8 +655,15 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
         game.pointMouseAtActor(actor);
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
-        EXPECT_EQ(hp, tape(10000, 9991));
+        for (int frame = 0; frame < 300 && random.hitDraws == 0; ++frame)
+            game.tick();
+        EXPECT_EQ(hp, tape(10000, 10000 - descriptor.GetDamageDice() * descriptor.GetDamageRoll() - descriptor.GetDamageMod()));
         EXPECT_EQ(random.hitDraws, 1);
+        if (ranged) {
+            ASSERT_EQ(random.impactDeltas.size(), 1);
+            EXPECT_LT(random.impactDeltas.front().octagonalLength(), 2560);
+            EXPECT_GE(random.impactDeltas.front().length(), 2560);
+        }
         writeOffscreenCapture(path, drawOffscreenGameFrame(game));
         return;
     }
@@ -1792,4 +1816,178 @@ GAME_TEST(MM8SystemsCombat, NativePlateAndChainNeverReduceNonphysicalContacts) {
     EXPECT_EQ(contacts, 8);
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("actual_nonphysical_armor_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeDiagonalArrowUsesOriginalOctagonalHitRange) {
+    // Native projectile hit range uses its integer approximation. Straight-line distance crosses this threshold early.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int contacts = 0;
+    for (bool equal : {false, true}) {
+        SCOPED_TRACE(equal);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        game.teleportTo(engine->_currentLoadedMapId, {13858, -19595, 1}, 45);
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        hero._stats[ATTRIBUTE_ACCURACY] = 13;
+        const ItemId bow = sc::nativeType(ITEM_TYPE_BOW);
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, bow, ITEM_SLOT_BOW));
+        hero.setSkillValue(SKILL_BOW, CombinedSkillValue(30, MASTERY_NOVICE));
+        const Item descriptor(bow);
+        const int nativeAttack = descriptor.GetDamageMod() + 30;
+        ASSERT_EQ(hero.GetRangedAttack(), nativeAttack);
+        const int actor = sc::target(game, 2660);
+        pActors[actor].monsterInfo.ac = 40;
+        sc::NativeHitDrawsRandom random;
+        random.bound = 40 + 2 * nativeAttack + 30;
+        random.value = equal ? 55 : 54;
+        random.recordImpact = true;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &random;
+        auto hp = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto items = tapes.custom(sc::physicalItems);
+        auto xp = tapes.custom(sc::experience);
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 300 && random.hitDraws == 0; ++frame)
+            game.tick();
+        ASSERT_EQ(random.hitDraws, 1);
+        ASSERT_EQ(random.impactDeltas.size(), 1);
+        const Vec3i delta = random.impactDeltas.front();
+        std::array<int, 3> sides = {std::abs(delta.x), std::abs(delta.y), std::abs(delta.z)};
+        std::ranges::sort(sides);
+        const int nativeDistance = sides[2] + 11 * sides[1] / 32 + sides[0] / 4;
+        ASSERT_LT(nativeDistance, 2560);
+        ASSERT_GE(delta.length(), 2560);
+        const int damage = descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+        EXPECT_EQ(hp, equal ? tape(10000, 10000 - damage) : tape(10000));
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(items, tape(items.front()));
+        EXPECT_EQ(xp, tape(xp.front()));
+        test.stopTaping();
+        ++contacts;
+    }
+    EXPECT_EQ(contacts, 2);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("actual_native_diagonal_range_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, ProjectedNativeMonsterResistancesKeepAllDamageAndEffectSaveConsumersDistinct) {
+    // Native65000 projects to the runtime200 sentinel. Unsupported native words remain a projection refusal.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    struct Channel { DamageType damage; uint8_t MonsterInfo::* live; uint8_t MonsterInfo_MM7::* carrier; bool buffed; };
+    const std::array<Channel, 10> channels = {{
+        {DAMAGE_FIRE, &MonsterInfo::resFire, &MonsterInfo_MM7::resFire, true},
+        {DAMAGE_AIR, &MonsterInfo::resAir, &MonsterInfo_MM7::resAir, true},
+        {DAMAGE_WATER, &MonsterInfo::resWater, &MonsterInfo_MM7::resWater, true},
+        {DAMAGE_EARTH, &MonsterInfo::resEarth, &MonsterInfo_MM7::resEarth, true},
+        {DAMAGE_MIND, &MonsterInfo::resMind, &MonsterInfo_MM7::resMind, true},
+        {DAMAGE_SPIRIT, &MonsterInfo::resSpirit, &MonsterInfo_MM7::resSpirit, false},
+        {DAMAGE_BODY, &MonsterInfo::resBody, &MonsterInfo_MM7::resBody, true},
+        {DAMAGE_LIGHT, &MonsterInfo::resLight, &MonsterInfo_MM7::resLight, false},
+        {DAMAGE_DARK, &MonsterInfo::resDark, &MonsterInfo_MM7::resDark, false},
+        {DAMAGE_PHYSICAL, &MonsterInfo::resPhysical, &MonsterInfo_MM7::resPhysical, false},
+    }};
+    class Rolls final : public RandomEngine {
+     public:
+        virtual float randomFloat() override { return 0.5f; }
+        virtual int random(int hi) override { bounds.push_back(hi); return upper ? hi - 1 : 0; }
+        virtual int peek(int hi) const override { return upper ? hi - 1 : 0; }
+        virtual void seed(int) override {}
+        bool upper = false;
+        std::vector<int> bounds;
+    } random;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &random;
+    const auto owned = sc::physicalItems();
+    const auto xp = sc::experience();
+    Actor supplied;
+    supplied.monsterInfo.level = 100;
+    int consumers = 0;
+    for (const auto &channel : channels) {
+        for (int resistance : {0, 1, 199, 65000}) {
+            MonsterInfo_MM8 native{};
+            native.id = 4;
+            for (auto &word : native.resistances)
+                word = resistance;
+            MonsterInfo_MM7 carrier{};
+            reconstruct(native, &carrier);
+            const int projected = resistance == 65000 ? 200 : resistance;
+            ASSERT_EQ(carrier.*channel.carrier, projected);
+            supplied.monsterInfo.*channel.live = carrier.*channel.carrier;
+            for (bool buff : {false, true}) {
+                supplied.buffs.fill(SpellBuff{});
+                if (buff)
+                    ASSERT_TRUE(supplied.buffs[ACTOR_BUFF_HOUR_OF_POWER].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 31, 0, 0));
+                for (bool upper : {false, true}) {
+                    SCOPED_TRACE(fmt::format("channel{} native{} buff{} upper{}", std::to_underlying(channel.damage), resistance, buff, upper));
+                    random.upper = upper;
+                    random.bounds.clear();
+                    const bool immune = resistance >= 65000;
+                    const int effective = resistance + (buff && channel.buffed ? 31 : 0);
+                    const bool halves = upper && effective > 0;
+                    EXPECT_EQ(supplied.CalcMagicalDamageToActor(channel.damage, 65), immune ? 0 : halves ? 4 : 65);
+                    EXPECT_EQ(random.bounds, std::vector<int>(immune ? 0 : halves ? 4 : 1, effective + 30));
+                    random.bounds.clear();
+                    EXPECT_EQ(supplied.DoesDmgTypeDoDamage(channel.damage), !immune && !upper);
+                    EXPECT_EQ(random.bounds, std::vector<int>(immune ? 0 : 1, 25 + resistance + 30));
+                    ++consumers;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(consumers, 160);
+    EXPECT_EQ(sc::physicalItems(), owned);
+    EXPECT_EQ(sc::experience(), xp);
+    int contacts = 0;
+    for (int resistance : {0, 199, 65000}) {
+        SCOPED_TRACE(resistance);
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        auto &hero = pParty->pCharacters[0];
+        sc::body(hero);
+        hero._melee_dmg_bonus = 64;
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+        const int actor = sc::target(game, 300);
+        MonsterInfo_MM8 native{};
+        native.id = 4;
+        native.resistances[0] = 7; // Separate the zero-damage extra Fire consumer's RNG bound from Physical.
+        native.resistances[9] = resistance;
+        MonsterInfo_MM7 carrier{};
+        reconstruct(native, &carrier);
+        pActors[actor].monsterInfo.resPhysical = carrier.resPhysical;
+        pActors[actor].monsterInfo.resFire = carrier.resFire;
+        const int hitBound = 2 * hero.GetActualAttack(false) + 30;
+        const int resistanceBound = resistance + 30;
+        ASSERT_NE(hitBound, resistanceBound);
+        random.upper = true;
+        random.bounds.clear();
+        auto hp = actorTapes.hp(actor);
+        auto mana = charTapes.mp(0);
+        auto items = tapes.custom(sc::physicalItems);
+        test.startTaping();
+        game.tick();
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        ASSERT_EQ(std::ranges::count(random.bounds, hitBound), 1);
+        const int damage = resistance == 65000 ? 0 : resistance == 199 ? 4 : 73;
+        EXPECT_EQ(hp, damage ? tape(10000, 10000 - damage) : tape(10000));
+        EXPECT_EQ(std::ranges::count(random.bounds, resistanceBound), resistance == 65000 ? 0 : resistance == 199 ? 4 : 1);
+        EXPECT_EQ(mana, tape(17));
+        EXPECT_EQ(items, tape(items.front()));
+        test.stopTaping();
+        ++contacts;
+    }
+    EXPECT_EQ(contacts, 3);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("native_monster_damage_consumer_cases", consumers);
+    ::testing::Test::RecordProperty("native_monster_effect_consumer_cases", consumers);
+    ::testing::Test::RecordProperty("actual_projected_monster_resistance_contacts", contacts);
 }

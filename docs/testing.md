@@ -105,7 +105,10 @@ Further one-initialization defense matrices observe ranged and incoming hit thre
 historical arrow-only Unarmed evasion, defensive weapon/shield AC and Dodging ownership gates. Actual Fire/Dark
 contacts confirm body armor does not reduce nonphysical damage. Native acquisition ceilings and historical stored
 masteries remain distinct fixtures. The hidden weapon-impact filter also admits an evasion scene after actual
-arrow contact. Full literal defense acceptance still requires the remaining native range disposition.
+arrow contact. The diagonal range matrix observes real arrow impact coordinates and checks an independent original integer
+distance calculation before its expected hit result. Finite direct monster damage/effect-save consumers bind all
+ten resistance channels and native immunity projection, with separate actual physical contacts. These consumers
+complete the declared headless defense predicate, leaving other fixed requirements at their separate scope.
 
 
 

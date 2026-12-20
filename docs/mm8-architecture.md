@@ -855,6 +855,11 @@ identity receipt in `ec8chars.bin`, with no schema change. Restore validates tha
 party and refuses ambiguous power and overlay sources. This exception does not widen physical overlay handles
 beyond the existing fifty-record bank.
 
+Day of Protection retains its source word on all eight produced party effects, independently of the external
+caster byte. Its Master and Grandmaster forms use the same retained source mapping as other composite producers.
+The shared unused-power-zero policy for Feather Fall and Wizard Eye remains explicit, differing from the original
+rank-plus-five auxiliary power. Additional-character source admission for those two roles has its own save gate.
+
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits
 before subtraction. Only a negative result clears flight. A Grandmaster cast does not manufacture the separate

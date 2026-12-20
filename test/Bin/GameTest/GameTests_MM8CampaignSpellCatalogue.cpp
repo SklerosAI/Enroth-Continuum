@@ -1637,3 +1637,160 @@ GAME_TEST(MM8SpellDamageConsumers, OriginalScalarDamageRulesAndActualSpiritLashD
     testing::Test::RecordProperty("actual_SpiritLash_book_and_target_inputs", casts);
     testing::Test::RecordProperty("actual_SpiritLash_near_receiver_contacts", casts * 2);
 }
+
+
+GAME_TEST(MM8BuffProducerConsumers, LegalSpiritBodyAndCompositePayloadsUseOneInitializedGame) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t id : {0u, 7u, 11u, 28u, 49u}) {
+        pParty->pCharacters.rosterAt(id) = prototype;
+        pParty->pCharacters.rosterAt(id).uLevel = 30;
+    }
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 7, 11, 28, 49});
+    GameUI_LoadPlayerPortraitsAndVoices();
+    const auto state = [](const SpellBuff &buff) {
+        return std::tuple(buff.expireTime.ticks(), std::to_underlying(buff.skillMastery), buff.power, buff.overlayId, buff.caster, buff.isGM);
+    };
+    struct Row { int native; int firstMastery; };
+    constexpr std::array rows = {Row{46, 1}, Row{47, 1}, Row{50, 2}, Row{51, 2}, Row{71, 2}, Row{73, 2},
+        Row{75, 3}, Row{83, 2}, Row{85, 3}, Row{86, 3}, Row{95, 2}};
+    int attempts = 0, actorTargets = 0;
+    for (const auto row : rows) {
+        const SpellId spell = *mm8::engineSpell(row.native);
+        for (int rank = row.firstMastery; rank <= 4; ++rank) {
+            const auto mastery = static_cast<Mastery>(rank);
+            for (int caster : {0, 4}) {
+                for (int targetKind = 0; targetKind < (row.native == 47 ? 2 : 1); ++targetKind) {
+                    SCOPED_TRACE(fmt::format("buffProducer{} mastery{} caster{} actor{}", row.native, rank, caster, targetKind));
+                    gameTimer->setPaused(false);
+                    Class legalClass = CLASS_MM8_KNIGHT;
+                    bool eligible = false;
+                    for (int nativeClass = 0; nativeClass < 16; ++nativeClass) {
+                        auto &source = pParty->pCharacters[caster];
+                        source.classType = *mm8::engineClass(nativeClass);
+                        source.mm8ClassForm.reset();
+                        if (source.maxSkillMastery(skillForSpell(spell)) >= mastery) {
+                            legalClass = source.classType;
+                            eligible = true;
+                            break;
+                        }
+                    }
+                    ASSERT_TRUE(eligible);
+                    ASSERT_NO_FATAL_FAILURE(remaining_healing_test::ready(game, spell, mastery, caster, legalClass));
+                    const int sourceWord = caster == 0 ? 1 : 50; // Explicit retained source policy, not original occupied-slot encoding.
+                    const bool personal = row.native == 46 || row.native == 47 || row.native == 50 ||
+                        row.native == 71 || row.native == 73 || row.native == 95;
+                    const bool partyPersonal = row.native == 46 ? rank >= 2 : row.native == 50 || row.native == 95 ? rank >= 3 :
+                        row.native == 73 ? rank == 4 : false;
+                    const bool targeted = personal && !partyPersonal;
+                    std::array<decltype(prototype.pCharacterBuffs), 50> expectedPersonal;
+                    std::array<decltype(prototype.mm8CharacterBuffs), 50> expectedRacial;
+                    for (size_t id = 0; id < 50; ++id) {
+                        expectedPersonal[id] = pParty->pCharacters.rosterAt(id).pCharacterBuffs;
+                        expectedRacial[id] = pParty->pCharacters.rosterAt(id).mm8CharacterBuffs;
+                    }
+                    auto expectedParty = pParty->pPartyBuffs;
+                    const auto owned = ore_test::ownedItems(*pParty);
+                    const auto gold = pParty->GetGold();
+                    int actor = -1;
+                    if (targetKind) {
+                        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+                        actor = game.spawnMonster(pParty->pos + forward * 600, static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
+                        game.tick(2); // Ordinary scene publication makes the physical target pickable.
+                    }
+                    remaining_healing_test::Boundary boundary([] {});
+                    game.castSpell(caster, spell);
+                    game.tick();
+                    ASSERT_EQ(boundary.hits, 1);
+                    const Time committed = pParty->GetPlayingTime();
+                    if (targeted) {
+                        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                        if (targetKind) {
+                            ASSERT_NO_FATAL_FAILURE(spell_catalogue_test::pointAtPhysicalActor(game, actor));
+                            game.pressAndReleaseButton(BUTTON_LEFT);
+                        } else {
+                            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+                        }
+                    }
+                    game.tick(3);
+                    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                    const auto make = [&](Duration duration, int power, int overlay, int source) {
+                        SpellBuff result;
+                        result.expireTime = committed + duration;
+                        result.skillMastery = mastery;
+                        result.power = power;
+                        result.overlayId = overlay;
+                        result.caster = source;
+                        return result;
+                    };
+                    const auto personalBuff = [&](CharacterBuff key, Duration duration, int power, int overlay = 0) {
+                        for (int slot = 0; slot < 5; ++slot) {
+                            if (partyPersonal || row.native == 86 || slot == 4)
+                                expectedPersonal[std::array<size_t, 5>{0, 7, 11, 28, 49}[slot]][key] = make(duration, power, overlay, 0);
+                        }
+                    };
+                    const Duration usual = Duration::fromMinutes(rank <= 2 ? 110 : rank == 3 ? 210 : 660);
+                    switch (row.native) {
+                    case 46: personalBuff(CHARACTER_BUFF_BLESS, usual, 15); break; // Original427FDE..428163.
+                    case 47:
+                        if (targetKind) {
+                            const auto expected = make(Duration::fromMinutes(5), 10 * (rank == 1 ? 1 : rank == 2 ? 2 : rank == 3 ? 4 : 6), 0, -1);
+                            EXPECT_EQ(state(pActors[actor].buffs[ACTOR_BUFF_FATE]), state(expected));
+                            ++actorTargets;
+                        } else {
+                            personalBuff(CHARACTER_BUFF_FATE, Duration::fromMinutes(5), 10 * (rank == 1 ? 1 : rank == 2 ? 2 : rank == 3 ? 4 : 6));
+                        }
+                        break;
+                    case 50: personalBuff(CHARACTER_BUFF_PRESERVATION, Duration::fromMinutes(rank == 4 ? 210 : 110), 0); break;
+                    case 51: expectedParty[PARTY_BUFF_HEROISM] = make(usual, 15, sourceWord, -1); break;
+                    case 71: personalBuff(CHARACTER_BUFF_REGENERATION, Duration::fromHours(10), rank, 0); break;
+                    case 73: personalBuff(CHARACTER_BUFF_HAMMERHANDS, Duration::fromHours(10), 10, 10); break;
+                    case 75: expectedParty[PARTY_BUFF_PROTECTION_FROM_MAGIC] = make(Duration::fromHours(10), 10, sourceWord, -1); break;
+                    case 83: expectedParty[PARTY_BUFF_DAY_OF_GODS] = make(Duration::fromHours((rank + 1) * 10), (rank + 1) * 10 + 10, sourceWord, -1); break;
+                    case 85:
+                        for (PartyBuff key : {PARTY_BUFF_RESIST_BODY, PARTY_BUFF_RESIST_MIND, PARTY_BUFF_RESIST_FIRE,
+                            PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_EARTH})
+                            expectedParty[key] = make(Duration::fromHours((rank + 1) * 10), (rank + 1) * 10, sourceWord, -1);
+                        // Original42C61B..664 also has source WORD. Retain the existing unused-power-zero policy separately.
+                        for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE})
+                            expectedParty[key] = make(Duration::fromHours((rank + 1) * 10), 0, sourceWord, -1);
+                        break;
+                    case 86: {
+                        const auto duration = Duration::fromMinutes(1 + (rank == 3 ? 60 : 75) * 10);
+                        personalBuff(CHARACTER_BUFF_BLESS, duration, 15);
+                        for (PartyBuff key : {PARTY_BUFF_HEROISM, PARTY_BUFF_SHIELD, PARTY_BUFF_STONE_SKIN})
+                            expectedParty[key] = make(duration, key == PARTY_BUFF_SHIELD ? 0 : 15, sourceWord, -1);
+                        expectedParty[PARTY_BUFF_HASTE] = make(Duration::fromMinutes(60 + (rank == 3 ? 12 : 20) * 10), 15, sourceWord, -1);
+                        break;
+                    }
+                    case 95: personalBuff(CHARACTER_BUFF_PAIN_REFLECTION, Duration::fromMinutes(rank == 4 ? 210 : 110), 15); break;
+                    default: FAIL() << "Unowned native producer";
+                    }
+                    for (size_t id = 0; id < 50; ++id) {
+                        const auto &body = pParty->pCharacters.rosterAt(id);
+                        for (CharacterBuff key : body.pCharacterBuffs.indices())
+                            EXPECT_EQ(state(body.pCharacterBuffs[key]), state(expectedPersonal[id][key])) << "roster=" << id << " personal=" << std::to_underlying(key);
+                        for (CharacterBuff key : body.mm8CharacterBuffs.indices())
+                            EXPECT_EQ(state(body.mm8CharacterBuffs[key]), state(expectedRacial[id][key])) << "roster=" << id << " racial=" << std::to_underlying(key);
+                    }
+                    for (PartyBuff key : expectedParty.indices())
+                        EXPECT_EQ(state(pParty->pPartyBuffs[key]), state(expectedParty[key])) << "party=" << std::to_underlying(key);
+                    EXPECT_EQ(pParty->pCharacters[caster].mana, 1000 - pSpellDatas[spell].mana_per_skill[mastery]);
+                    EXPECT_GT(pParty->pCharacters[caster].timeToRecovery, 0_ticks);
+                    EXPECT_TRUE(pParty->pCharacters[caster].knowsSpell(spell));
+                    EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                    EXPECT_EQ(pParty->GetGold(), gold);
+                    ++attempts;
+                }
+            }
+        }
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(attempts, 72);
+    EXPECT_EQ(actorTargets, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_legal_spirit_body_composite_payload_inputs", attempts);
+    testing::Test::RecordProperty("actual_Fate_actor_target_inputs", actorTargets);
+}

@@ -4,6 +4,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -705,7 +706,13 @@ GAME_TEST(MM8Spellbook, DISABLED_CaptureNativeSpellbook) {
         CapturePage{2, 5, "mind-page"}, CapturePage{2, 6, "body-page"}, CapturePage{2, 7, "light-page"},
         CapturePage{0, 8, "dark-page"}, CapturePage{10, 9, "dark-elf-page"}, CapturePage{12, 10, "vampire-page"},
         CapturePage{14, 11, "dragon-page"}};
+    const char *selectedPage = std::getenv("MM8_SPELLBOOK_CAPTURE_PAGE");
+    ASSERT_TRUE(!selectedPage || std::ranges::any_of(pages, [selectedPage](const auto &entry) {
+        return std::string_view(selectedPage) == entry.name;
+    }));
     for (const auto &entry : pages) {
+        if (selectedPage && std::string_view(selectedPage) != entry.name)
+            continue;
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(prepareNativeBookCaster(game, entry.base));
         auto &hero = pParty->pCharacters[0];

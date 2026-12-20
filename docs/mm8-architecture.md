@@ -847,6 +847,14 @@ the other four effects still apply. The existing expiry replacement rules remain
 The owned native contract is `MM8-Rel.exe` `0x42C664..0x42C83E`, with the separate buff writer at `0x4571F2`.
 Actual-book and fresh-process controls pass for noncontiguous retained casters, Weakness and paid weaker reapplication.
 
+Boon of the Elves independently writes the caster's retained identity plus one into Feather Fall, Wizard Eye
+and Detect Life's overlay words. Feather Fall and Wizard Eye therefore use a typed overlay source for this
+producer despite their ordinary power-source role. Their positive-expiry, zero-power Expert records retain
+external caster metadata and either supported boolean flag. Additional-character saves carry the existing stable
+identity receipt in `ec8chars.bin`, with no schema change. Restore validates that receipt before publishing the
+party and refuses ambiguous power and overlay sources. This exception does not widen physical overlay handles
+beyond the existing fifty-record bank.
+
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits
 before subtraction. Only a negative result clears flight. A Grandmaster cast does not manufacture the separate

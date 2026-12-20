@@ -639,6 +639,10 @@ imported-save or installed acceptance.
 The exact hidden-GL filter `MM8Inn.DISABLED_RetainedInspectionCapture` uses
 `MM8_RETAINED_INSPECTION_CAPTURE_STEM` to write nine frames: Stats, Skills, Inventory, Awards, Biography, its final
 scroll position, Fire, Dragon Ability and its spell hint. Capture reservation must cover the whole batch.
+The exact hidden-GL `MM8Spellbook.DISABLED_CaptureNativeSpellbook` filter also accepts the optional
+`MM8_SPELLBOOK_CAPTURE_PAGE` canonical page name. A selected page initializes one game and writes only its
+associated frames. Omitting the selector retains the complete twelve-page, sixteen-frame audit. An unknown name
+refuses before game initialization. Capture reservation must cover the selected frame count.
 `MM8Spellbook.RacialSpellHelpUsesTheDisplayedSchoolInsteadOfTheLegacyMagicPage` checks ordinary active-character
 racial help, unchanged mana and the native 460-pixel spell-popup width.
 

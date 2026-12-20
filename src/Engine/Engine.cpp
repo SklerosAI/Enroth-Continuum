@@ -1475,13 +1475,16 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     if (pParty->uFlags & PARTY_FLAG_WATER_DAMAGE && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
         pParty->_6FC_water_lava_timer = engine->gameTitle() == GameTitle::MM8
             ? mm8::nextHazardDamageDeadline(pParty->GetPlayingTime(), false) : pParty->GetPlayingTime() + 128_ticks;
+        // MM8-Rel.exe 0x494480 exempts native item 528, not the MM7 item with the same artifact role.
+        const ItemId waterArtifact = engine->gameTitle() == GameTitle::MM8
+            ? static_cast<ItemId>(528) : ITEM_RELIC_HARECKS_LEATHER;
         for (Character &character : pParty->pCharacters) {
-            if (character.wearsItem(ITEM_RELIC_HARECKS_LEATHER) ||
+            if (character.wearsItem(waterArtifact) ||
                 (engine->gameTitle() == GameTitle::MM7 && character.wearsItem(ITEM_ARTIFACT_LADYS_ESCORT)) ||
                 character.wearsEnchantedItem(ITEM_ENCHANTMENT_OF_WATER_WALKING) ||
                 character.pCharacterBuffs[CHARACTER_BUFF_WATER_WALK].Active()) {
                 character.playEmotion(PORTRAIT_SMILE, 0_ticks);
-            } else if (!character.hasUnderwaterSuitEquipped()) {
+            } else if (engine->gameTitle() == GameTitle::MM8 || !character.hasUnderwaterSuitEquipped()) {
                 const DamageType damageType = engine->gameTitle() == GameTitle::MM8 &&
                     engine->config->gameplay.FixMM8WaterDamage.value() ? DAMAGE_WATER : DAMAGE_FIRE;
                 character.receiveDamage((int64_t)character.GetMaxHealth() * 0.1, damageType);

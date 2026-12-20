@@ -1574,7 +1574,7 @@ void CastSpellInfoHelpers::castSpell() {
                     pSpellSprite.uSectorID = pIndoor->GetSector(pos);
                     pSpellSprite.spell_target_pid = spell_targeted_at;
                     pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;
-                    // uFacing is used to determine the sprite translation and is the same for each
+                    // Legacy centered fans share their facing for the sprite translation.
                     pSpellSprite.uFacing = (short)target_direction.uYawAngle;
                     if (pParty->bTurnBasedModeOn) {
                         pSpellSprite.uAttributes |= SPRITE_HALT_TURN_BASED;
@@ -1586,6 +1586,8 @@ void CastSpellInfoHelpers::castSpell() {
                         // vPosition is modified by Create so reset for each loop
                         pSpellSprite.vPosition = pos;
                         pSpellSprite.timeSinceCreated = Duration::randomRealtimeMilliseconds(grng, 500);
+                        if (engine->gameTitle() == GameTitle::MM8)
+                            pSpellSprite.uFacing = static_cast<short>(spell_spray_angle_start + target_direction.uYawAngle); // Native428BEB uses each ray for its muzzle too.
                         if (pSpellSprite.Create(spell_spray_angle_start + target_direction.uYawAngle, target_direction.uPitchAngle, spell_speed, pCastSpell->casterCharacterIndex + 1) != -1 &&
                             pParty->bTurnBasedModeOn) {
                             ++pTurnEngine->pending_actions;

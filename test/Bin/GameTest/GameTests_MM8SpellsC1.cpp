@@ -1,13 +1,18 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cmath>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
+#include "Engine/AttackList.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "MM8MissileDataTestHelpers.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -1235,4 +1240,243 @@ GAME_TEST(MM8FireAirBuffConsumers, LegalMasteryPayloadsAndPhysicalExpiryConseque
     testing::Test::RecordProperty("actual_party_shield_native_negative_arrows", 2);
     testing::Test::RecordProperty("actual_cast_feather_landings", 2);
     testing::Test::RecordProperty("ordinary_waited_immolation_near_far", 2);
+}
+
+
+namespace fire_air_offensive_test {
+void point(EngineController &game, int actor) {
+    try {
+        game.pointMouseAtActor(actor);
+        return;
+    } catch (const Exception &) {
+        // Reuse the accepted catalogue's physical-pixel search, never a supplied target PID or collision.
+    }
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const Recti rect = (*viewport)->rect;
+    for (int y = rect.y + rect.h - 3; y >= rect.y; y -= 4) {
+        for (int x = rect.x + 2; x < rect.x + rect.w; x += 4) {
+            if (engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), x, y,
+                &vis_anything_filter, &vis_face_filter).pid != Pid::actor(actor))
+                continue;
+            game.moveMouse({x, y});
+            game.tick();
+            if (engine->PickMouseForTargeting().pid == Pid::actor(actor))
+                return;
+        }
+    }
+    throw Exception("Native offensive fixture has no actual pickable pixel for actor {}", actor);
+}
+void prepare(EngineController &game, SpellId spell, Mastery mastery) {
+    fire_air_buff_test::Row row{spell, skillForSpell(spell), PARTY_BUFF_TORCHLIGHT, 1};
+    ASSERT_NO_FATAL_FAILURE(fire_air_buff_test::ready(game, row, 7, mastery));
+    pSpriteObjects.clear(); // Independent scene reset only, after the preceding source/impact assertions.
+    attackList.clear();
+    engine->config->debug.NoDamage.setValue(true); // Outgoing source, collision and monster damage remain real.
+    engine->config->debug.NoActors.setValue(false);
+    game.tick(2);
+}
+int target(EngineController &game, Vec3f position, bool immune = false) {
+    Actor *actor = game.spawnMonster(position, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY);
+    if (!actor)
+        throw Exception("Missing native offensive spell geometry target");
+    actor->hp = actor->monsterInfo.hp = 10000;
+    actor->monsterInfo.resFire = immune ? 200 : 0;
+    actor->monsterInfo.resAir = immune ? 200 : 0;
+    actor->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1);
+    const int id = actor->id;
+    game.tick(2); // Settle the native floor and publish billboards before source-center or picking observations.
+    return id;
+}
+std::vector<SpriteObject> sources(SpellId spell) {
+    std::vector<SpriteObject> result;
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.uSpellID == spell && sprite.spell_caster_pid == Pid::character(0))
+            result.push_back(sprite);
+    return result;
+}
+void commit(EngineController &game, SpellId spell, int actor = -1, bool accepted = true) {
+    auto &hero = pParty->pCharacters[0];
+    hero.timeToRecovery = 0_ticks; // Explicit readiness, not a recovery progression outcome.
+    const auto skill = hero.getSkillValue(skillForSpell(spell));
+    const auto owned = ore_test::ownedItems(*pParty);
+    const auto gold = pParty->GetGold();
+    const int mana = hero.mana;
+    game.goToGame();
+    if (actor >= 0)
+        game.tick(2); // Publish the supplied native actor before ordinary picking and closest-target admission.
+    game.castSpell(0, spell); // Real book input, including the ordinary actor confirmation where required.
+    game.tick();
+    if (pGUIWindow_CastTargetedSpell) {
+        ASSERT_GE(actor, 0);
+        ASSERT_NO_FATAL_FAILURE(point(game, actor));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+    }
+    game.tick(2);
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(hero.mana, mana - (accepted ? pSpellDatas[spell].mana_per_skill[skill.mastery()] : 0));
+    EXPECT_EQ(hero.getSkillValue(skillForSpell(spell)), skill);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+    EXPECT_EQ(pParty->GetGold(), gold);
+}
+void metadata(const SpriteObject &sprite, SpellId spell, Mastery mastery) {
+    EXPECT_EQ(sprite.uSpellID, spell);
+    EXPECT_EQ(sprite.spell_caster_pid, Pid::character(0));
+    EXPECT_EQ(sprite.spell_level, 7);
+    EXPECT_EQ(sprite.spell_skill, mastery);
+    EXPECT_EQ(sprite.containing_item.itemId, ITEM_NULL);
+}
+std::array<int, 4> collateral(EngineController &game, float far = 3000) {
+    const Vec3f center = pParty->pos + Vec3f(1200, 0, 0);
+    return {target(game, center), target(game, center + Vec3f(0, 300, 0)),
+        target(game, center + Vec3f(0, far, 0)), target(game, center + Vec3f(0, -300, 0), true)};
+}
+void damage(const std::array<int, 4> &actors) {
+    EXPECT_LT(pActors[actors[0]].hp, 10000);
+    EXPECT_LT(pActors[actors[1]].hp, 10000);
+    EXPECT_EQ(pActors[actors[2]].hp, 10000);
+    EXPECT_EQ(pActors[actors[3]].hp, 10000);
+}
+} // namespace fire_air_offensive_test
+
+GAME_TEST(MM8FireAirOffensiveConsumers, NativeSpraysMinesAndVisibleAreaContactsShareOneInitializedGame) {
+    namespace fo = fire_air_offensive_test;
+    ASSERT_NO_FATAL_FAILURE(effect_test::create(game, true));
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {13858, -19595, 1}, 0);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero._stats.fill(100);
+    hero._statBonuses.fill(0);
+    const int originalRadius = engine->config->gameplay.AoeDamageDistance.value();
+    const int originalDepth = engine->config->gameplay.MassSpellDepth.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.AoeDamageDistance.setValue(originalRadius));
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.MassSpellDepth.setValue(originalDepth));
+    engine->config->gameplay.AoeDamageDistance.setValue(512); // Original native shared impact radius.
+    engine->config->gameplay.MassSpellDepth.setValue(4096); // Original visible-area depth, no capacity policy change.
+    int sprays = 0, mines = 0, contacts = 0, refusals = 0, areas = 0;
+    for (int level = 1; level <= 4; ++level) {
+        const auto mastery = static_cast<Mastery>(level);
+        SCOPED_TRACE(fmt::format("Sparks native mastery{}", level));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_AIR_SPARKS, mastery));
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_AIR_SPARKS));
+        const auto packets = fo::sources(SPELL_AIR_SPARKS);
+        ASSERT_EQ(packets.size(), 1 + 2 * level);
+        for (const auto &sprite : packets) {
+            ASSERT_NO_FATAL_FAILURE(fo::metadata(sprite, SPELL_AIR_SPARKS, mastery));
+            ASSERT_GT(sprite.vVelocity.xy().length(), 0);
+            const Vec3f facing = Vec3f::fromPolar(1, sprite.uFacing, 0);
+            const Vec2f direction = sprite.vVelocity.xy() / sprite.vVelocity.xy().length();
+            // Native428BEB writes the same spread yaw into facing and the actual launch argument.
+            EXPECT_GT(direction.x * facing.x + direction.y * facing.y, 0.9999f);
+            const Vec2f displacement = (sprite.vPosition - sprite.initialPosition).xy();
+            // Horizontal flight cancels in this normal projection, leaving the native24-unit per-ray muzzle offset.
+            EXPECT_NEAR(direction.x * displacement.y - direction.y * displacement.x, 24.0f, 1.0f);
+        }
+        const Vec2f first = packets.front().vVelocity.xy() / packets.front().vVelocity.xy().length();
+        const Vec2f last = packets.back().vVelocity.xy() / packets.back().vVelocity.xy().length();
+        const float angle = std::acos(std::clamp(first.x * last.x + first.y * last.y, -1.0f, 1.0f));
+        EXPECT_GT(angle, 0.9f);
+        EXPECT_LT(angle, 1.1f); // Native sixty-degree fan with integer division at each mastery.
+        ++sprays;
+    }
+    for (int level = 2; level <= 4; ++level) {
+        const auto mastery = static_cast<Mastery>(level);
+        SCOPED_TRACE(fmt::format("Fire Spike legal native capacity mastery{}", level));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_FIRE_FIRE_SPIKE, mastery));
+        const int capacity = 2 * level + 2; // Original base5/7/9 refuses only when the old count is already greater.
+        for (int source = 1; source <= capacity; ++source) {
+            ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_FIRE_FIRE_SPIKE));
+            const auto packets = fo::sources(SPELL_FIRE_FIRE_SPIKE);
+            ASSERT_EQ(packets.size(), source);
+            for (const auto &packet : packets)
+                ASSERT_NO_FATAL_FAILURE(fo::metadata(packet, SPELL_FIRE_FIRE_SPIKE, mastery));
+        }
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_FIRE_FIRE_SPIKE, -1, false));
+        EXPECT_EQ(fo::sources(SPELL_FIRE_FIRE_SPIKE).size(), capacity);
+        ++mines;
+    }
+    for (SpellId spell : {SPELL_AIR_SPARKS, SPELL_FIRE_FIRE_SPIKE}) {
+        for (bool immune : {false, true}) {
+            SCOPED_TRACE(fmt::format("Actual spray/mine spell{} immune{}", std::to_underlying(spell), immune));
+            const auto mastery = spell == SPELL_AIR_SPARKS ? MASTERY_NOVICE : MASTERY_EXPERT;
+            ASSERT_NO_FATAL_FAILURE(fo::prepare(game, spell, mastery));
+            const int actor = fo::target(game, pParty->pos + Vec3f(spell == SPELL_AIR_SPARKS ? 600 : 250, 0, 0), immune);
+            auto objects = tapes.sprites();
+            test.startTaping();
+            ASSERT_NO_FATAL_FAILURE(fo::commit(game, spell, actor));
+            game.tick(250); // Ordinary flight, bounce/mine collision and receiving, never an injected impact.
+            test.stopTaping();
+            EXPECT_CONTAINS(objects.flatten(), spell == SPELL_AIR_SPARKS ? SPRITE_SPELL_AIR_SPARKS_POP : SPRITE_SPELL_FIRE_FIRE_SPIKE_IMPACT);
+            if (immune)
+                EXPECT_EQ(pActors[actor].hp, 10000);
+            else
+                EXPECT_LT(pActors[actor].hp, 10000);
+            ++contacts;
+        }
+    }
+    for (Mastery mastery : {MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        SCOPED_TRACE(fmt::format("Fireball collateral mastery{}", std::to_underlying(mastery)));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_FIRE_FIREBALL, mastery));
+        const auto actors = fo::collateral(game, 850);
+        auto objects = tapes.sprites();
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_FIRE_FIREBALL, actors[0]));
+        game.tick(150);
+        test.stopTaping();
+        EXPECT_CONTAINS(objects.flatten(), SPRITE_SPELL_FIRE_FIREBALL);
+        EXPECT_CONTAINS(objects.flatten(), SPRITE_SPELL_FIRE_FIREBALL_IMPACT);
+        ASSERT_NO_FATAL_FAILURE(fo::damage(actors));
+        ++areas;
+    }
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_FIRE_INFERNO, mastery));
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_FIRE_INFERNO, -1, false));
+        EXPECT_TRUE(fo::sources(SPELL_FIRE_INFERNO).empty());
+        EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        ++refusals;
+    }
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")));
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    for (const auto [spell, mastery] : {std::pair{SPELL_FIRE_METEOR_SHOWER, MASTERY_MASTER},
+            std::pair{SPELL_FIRE_METEOR_SHOWER, MASTERY_GRANDMASTER}, std::pair{SPELL_AIR_STARBURST, MASTERY_GRANDMASTER}}) {
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, spell, mastery));
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, spell, -1, false));
+        EXPECT_TRUE(fo::sources(spell).empty());
+        EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        ++refusals;
+    }
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        SCOPED_TRACE(fmt::format("Inferno actual indoor viewport mastery{}", std::to_underlying(mastery)));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_FIRE_INFERNO, mastery));
+        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const Vec3f side(-forward.y, forward.x, 0);
+        const std::array actors = {fo::target(game, pParty->pos + forward * 150),
+            fo::target(game, pParty->pos + forward * 200 + side * 100, true),
+            fo::target(game, pParty->pos - forward * 300), fo::target(game, pParty->pos + forward * 4500)};
+        game.tick(2);
+        const auto visible = render->getActorsInViewport(4096);
+        const auto selected = [&](int actor) { return std::ranges::any_of(visible, [actor](const Actor *entry) { return entry->id == actor; }); };
+        ASSERT_TRUE(selected(actors[0]));
+        ASSERT_TRUE(selected(actors[1]));
+        ASSERT_FALSE(selected(actors[2]));
+        ASSERT_FALSE(selected(actors[3]));
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_FIRE_INFERNO));
+        EXPECT_EQ(10000 - pActors[actors[0]].hp, 26); // Independently verified native12+2rank7, now through a real area cast.
+        EXPECT_EQ(pActors[actors[1]].hp, 10000);
+        EXPECT_EQ(pActors[actors[2]].hp, 10000);
+        EXPECT_EQ(pActors[actors[3]].hp, 10000);
+        ++areas;
+    }
+    EXPECT_EQ(sprays, 4);
+    EXPECT_EQ(mines, 3);
+    EXPECT_EQ(contacts, 4);
+    EXPECT_EQ(areas, 5);
+    EXPECT_EQ(refusals, 5);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_Sparks_mastery_fans", sprays);
+    testing::Test::RecordProperty("actual_legal_FireSpike_capacity_refusals", mines);
+    testing::Test::RecordProperty("actual_Sparks_Spike_vulnerable_immune_contacts", contacts);
+    testing::Test::RecordProperty("actual_Fireball_Inferno_area_groups", areas);
+    testing::Test::RecordProperty("actual_indoor_outdoor_refusals", refusals);
 }

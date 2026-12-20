@@ -432,7 +432,7 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     writeOffscreenCapture(path, drawOffscreenGameFrame(game));
 }
 
-GAME_TEST(MM8SystemsCombat, LearningSplitsActualKillRewardsAcrossEveryPartySize) {
+GAME_TEST(MM8SystemsCombat, LearningSplitsKillRewardsAcrossEveryPartySizeAndTerminalExclusion) {
     // Kill rewards split among eligible occupied owners before each learned Learning bonus, without crediting inactive owners.
     namespace sc = systems_combat;
     ASSERT_NO_FATAL_FAILURE(sc::create(game));
@@ -441,7 +441,12 @@ GAME_TEST(MM8SystemsCombat, LearningSplitsActualKillRewardsAcrossEveryPartySize)
     constexpr std::array<int, 5> learning = {0, 14, 19, 24, 34};
     const std::array<std::array<int, 5>, 5> expected = {{{56, 0, 0, 0, 0}, {28, 31, 0, 0, 0},
         {18, 20, 21, 0, 0}, {14, 15, 16, 17, 0}, {11, 12, 13, 13, 14}}};
-    for (size_t count = 1; count <= 5; ++count) {
+    constexpr std::array<Condition, 4> exclusions = {CONDITION_UNCONSCIOUS, CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED};
+    constexpr std::array<int, 5> fourEligible = {14, 15, 16, 17, 18};
+    for (size_t row = 0; row < 25; ++row) {
+        const size_t count = row < 5 ? row + 1 : 5;
+        const int excluded = row < 5 ? -1 : (row - 5) % 5;
+        SCOPED_TRACE(fmt::format("party{} exclusion{} row{}", count, excluded, row));
         ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
         pParty->pCharacters.setActiveRosterIds(std::span(occupied).first(count));
         for (size_t slot = 0; slot < count; ++slot) {
@@ -452,7 +457,15 @@ GAME_TEST(MM8SystemsCombat, LearningSplitsActualKillRewardsAcrossEveryPartySize)
                 body.setSkillValue(SKILL_LEARNING, CombinedSkillValue(5, static_cast<Mastery>(slot)));
             ASSERT_EQ(body.learningPercent(), learning[slot]);
         }
-        auto &hero = pParty->pCharacters[0];
+        if (excluded >= 0) {
+            auto &body = pParty->pCharacters[excluded];
+            const Condition condition = exclusions[(row - 5) / 5];
+            body.conditions.set(condition, pParty->GetPlayingTime());
+            if (condition != CONDITION_PETRIFIED)
+                body.health = 0;
+        }
+        const size_t attacker = excluded == 0 ? 1 : 0;
+        auto &hero = pParty->pCharacters[attacker];
         hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(63, MASTERY_GRANDMASTER));
         hero._stats[ATTRIBUTE_MIGHT] = 200;
         ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(10), ITEM_SLOT_MAIN_HAND));
@@ -463,16 +476,20 @@ GAME_TEST(MM8SystemsCombat, LearningSplitsActualKillRewardsAcrossEveryPartySize)
         const auto before = sc::experience();
         auto after = before;
         for (size_t slot = 0; slot < count; ++slot)
-            after[occupied[slot]] += expected[count - 1][slot];
+            if (static_cast<int>(slot) != excluded)
+                after[occupied[slot]] += excluded >= 0 ? fourEligible[slot] : expected[count - 1][slot];
         auto xp = tapes.custom(sc::experience);
         auto gold = tapes.gold();
         auto state = actorTapes.aiState(actor);
         test.startTaping();
         game.tick();
-        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
-        game.pointMouseAtActor(actor);
-        game.pressAndReleaseKey(PlatformKey::KEY_A);
-        game.tick();
+        for (int attempt = 0; attempt < 12 && !pActors[actor].IsNotAlive(); ++attempt) {
+            ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, occupied[attacker]));
+            ASSERT_NO_FATAL_FAILURE(sc::select(game, occupied[attacker]));
+            game.pointMouseAtActor(actor);
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
         for (int frame = 0; frame < 100 && pActors[actor].aiState == Dying; ++frame)
             game.tick();
         ASSERT_EQ(pActors[actor].aiState, Dead);

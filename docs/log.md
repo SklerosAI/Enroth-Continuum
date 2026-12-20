@@ -628,3 +628,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-20: Resume the MM8 systems-first 200-requirement objective and verify the first native class-domain batch with focused controls and hidden capture.
 - 2026-12-20: Close MM8 CLASS-01 with the complete selected native family/form census. Growth and real kill/Learning matrices pass at their bounded scope.
+- 2026-12-20: Close MM8 CLASS-07 with complete native XP/Learning, terminal-position, training fee/time, refusal and point-band consumer evidence.

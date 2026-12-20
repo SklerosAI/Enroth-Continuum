@@ -324,3 +324,64 @@ GAME_TEST(MM8NativeClassDomains, PermanentTemporaryAndSkillTermsReachVitalsWitho
         game.goToGame();
     }
 }
+
+GAME_TEST(MM8NativeClassDomains, TrainingQuotesAndPaymentsUseNativeMerchantReputationAndMinimumFee) {
+    // Training applies native Merchant/reputation rounding and the one-third fee floor before either refusal or payment.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    engine->config->debug.NoDamage.setValue(true);
+    struct Row { Mastery mastery; std::array<int, 3> fees; };
+    const std::array rows = {Row{MASTERY_NONE, {30, 60, 90}}, Row{MASTERY_NOVICE, {21, 51, 81}},
+        Row{MASTERY_EXPERT, {20, 47, 77}}, Row{MASTERY_MASTER, {20, 43, 73}}, Row{MASTERY_GRANDMASTER, {20, 20, 20}}};
+    constexpr std::array<int, 3> reputation = {-50, 0, 50};
+    auto &hero = pParty->pCharacters[0];
+    for (const auto &row : rows) {
+        for (size_t rep = 0; rep < reputation.size(); ++rep) {
+            SCOPED_TRACE(fmt::format("mastery{} reputation{}", std::to_underlying(row.mastery), reputation[rep]));
+            neutralNativeBody(hero, 11);
+            ASSERT_EQ(hero.maxSkillMastery(SKILL_MERCHANT), MASTERY_GRANDMASTER);
+            hero.uLevel = 1;
+            hero.experience = 1000;
+            hero.uSkillPoints = 0;
+            hero.health = 1;
+            hero.mana = 0;
+            if (row.mastery != MASTERY_NONE)
+                hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue(7, row.mastery));
+            pParty->SetGold(10000);
+            ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out06.odm", static_cast<HouseId>(93)));
+            currentLocationInfo().reputation = reputation[rep];
+            ASSERT_EQ(pParty->GetPartyReputation(), reputation[rep]);
+            game.tick();
+            const auto option = std::ranges::find(pDialogueWindow->vButtons, "HouseDialogue_Option0", &GUIButton::id);
+            ASSERT_NE(option, pDialogueWindow->vButtons.end());
+            EXPECT_EQ((*option)->label, localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, row.fees[rep]));
+            pParty->SetGold(row.fees[rep] - 1);
+            auto gold = tapes.gold();
+            auto level = charTapes.custom(0, [](const Character &body) { return body.uLevel; });
+            auto points = charTapes.custom(0, [](const Character &body) { return body.uSkillPoints; });
+            auto xp = charTapes.custom(0, [](const Character &body) { return body.experience; });
+            test.startTaping();
+            game.tick();
+            game.pressGuiButton("HouseDialogue_Option0");
+            game.tick(2);
+            EXPECT_EQ(gold, tape(row.fees[rep] - 1));
+            EXPECT_EQ(level, tape(1));
+            EXPECT_EQ(points, tape(0));
+            EXPECT_EQ(xp, tape(1000));
+            test.stopTaping();
+            pParty->SetGold(row.fees[rep]);
+            test.startTaping();
+            game.tick();
+            game.pressGuiButton("HouseDialogue_Option0");
+            game.tick(2);
+            EXPECT_EQ(gold, tape(row.fees[rep] - 1, row.fees[rep], 0));
+            EXPECT_EQ(level, tape(1, 2));
+            EXPECT_EQ(points, tape(0, 5));
+            EXPECT_EQ(xp, tape(1000));
+            EXPECT_EQ(hero.health, hero.GetMaxHealth());
+            EXPECT_EQ(hero.mana, hero.GetMaxMana());
+            test.stopTaping();
+            game.goToGame();
+        }
+    }
+}

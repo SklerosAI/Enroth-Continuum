@@ -164,8 +164,10 @@ static void checkStatGate(EngineController &game, TestController &test, CommonTa
     test.startTaping();
     game.tick();
     for (int gateValue : {49, 50}) {
-        for (Attribute stat : {ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY, ATTRIBUTE_ENDURANCE})
+        for (Attribute stat : {ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY, ATTRIBUTE_ENDURANCE}) {
             hero._stats[stat] = stat == gate ? gateValue : 99 - gateValue;
+            hero._statBonuses[stat] = 100;
+        }
         ASSERT_EQ(hero.GetBaseStat(gate), gateValue);
         askTeacher(game, map, topic);
         pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);

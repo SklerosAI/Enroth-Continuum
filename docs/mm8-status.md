@@ -27,6 +27,13 @@ The starting census remains **260 of 660 checked and 400 open**. Completing the 
 A second hundred covers native data, startup, event, service, book, save, UI, media, campaign and custom-class
 requirements. Each whole literal predicate needs evidence before its checkbox changes.
 
+The active defense batch restores original Grandmaster Chain coefficient rounding after a larger physical hit
+reproduces a one-point discrepancy. The one-game armor matrix passes all 111 physical contacts across native
+armor masteries and ownership states. Seven focused unit, nineteen MM8 and five shared MM7 cases pass without
+skips. Scoped static analysis and a current headless armor capture pass. The full checkpoint before this repair
+remains historical evidence. COMBAT-02 stays open for its remaining defense consumers, with nine of the requested
+200 requirements complete and 391 formal items open.
+
 The initial class-domain batch adds selected original-catalog reconciliation for all sixteen native forms,
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.

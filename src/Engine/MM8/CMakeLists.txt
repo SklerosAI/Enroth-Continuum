@@ -73,6 +73,7 @@ target_link_libraries(engine_mm8_roster PUBLIC engine_objects engine_serializati
 target_check_style(engine_mm8_roster)
 
 add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h
+    MM8ArmorReduction.cpp MM8ArmorReduction.h
     MM8WeaponSlaying.cpp MM8WeaponSlaying.h MM8StatCondition.h MM8AgeStats.h MM8CannonRules.cpp MM8CannonRules.h MM8SpellAim.cpp MM8SpellAim.h)
 target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable library_geometry library_random)
 target_check_style(engine_mm8_combat_rules)
@@ -92,6 +93,7 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)
 
     add_library(test_engine_mm8_combat_rules OBJECT Tests/MM8CombatRules_ut.cpp Tests/MM8WeaponSlaying_ut.cpp
+        Tests/MM8ArmorReduction_ut.cpp
         Tests/MM8StatCondition_ut.cpp Tests/MM8AgeStats_ut.cpp Tests/MM8SpellPresentation_ut.cpp Tests/MM8CannonRules_ut.cpp Tests/MM8SpellAim_ut.cpp)
     target_link_libraries(test_engine_mm8_combat_rules PUBLIC testing_unit engine_mm8_combat_rules engine_spells)
     target_check_style(test_engine_mm8_combat_rules)

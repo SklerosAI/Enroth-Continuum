@@ -25,6 +25,7 @@
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8WeaponSlaying.h"
+#include "Engine/MM8/MM8ArmorReduction.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/AssetsManager.h"
@@ -1469,13 +1470,13 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
         // master and above half incoming damage
         if (armor_skill == SKILL_PLATE) {
             if (getActualSkillValue(SKILL_PLATE).mastery() >= MASTERY_MASTER)
-                return dmg / 2;
+                return engine->gameTitle() == GameTitle::MM8 ? mm8::applyArmorDamageReduction(dmg, mm8::armorReductionRules().plate) : dmg / 2;
         }
 
         // grandmaster and chain damage reduce
         if (armor_skill == SKILL_CHAIN) {
             if (getActualSkillValue(SKILL_CHAIN).mastery() == MASTERY_GRANDMASTER)
-                return dmg * 2 / 3;
+                return engine->gameTitle() == GameTitle::MM8 ? mm8::applyArmorDamageReduction(dmg, mm8::armorReductionRules().chain) : dmg * 2 / 3;
         }
     }
 

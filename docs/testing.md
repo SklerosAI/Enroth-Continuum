@@ -94,6 +94,13 @@ greater Stoneskin and standalone Shield have distinct positive and negative cont
 hit draw, target HP, recovery, mana, owner HP, all experience and all fifty physical inventories. The exact hidden
 weapon-impact filter also supports the declared defense capture mode. This is a bounded COMBAT-02 witness.
 
+The native armor matrix initializes once and observes actual enemy windups and physical contacts for Leather,
+Chain and Plate at every mastery, worn, broken and carried. Supplied native classes admit each mastery at rank ten.
+Odd, even and larger representable monster-dice hits distinguish original coefficient rounding. The observer
+conserves all fifty physical inventories, XP and unaffected vital owners while sharing one catalog context per
+whole observation. The hidden weapon-impact filter also supports an armor inventory capture after an actual hit.
+These explicit prerequisites do not prove natural acquisition or complete the remaining defense consumers.
+
 
 
 

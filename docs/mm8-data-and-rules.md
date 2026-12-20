@@ -319,6 +319,11 @@ inclusive comparison, while MM6/MM7 retain their existing comparison. Native inc
 strict comparison (`0x4260F3..0x42618D`). Monster Hour of Power gates armor through its own active flag but reads
 the Shield buff's power. Greater Stoneskin replaces that contribution, and Halved Armor changes natural armor
 before the buff contribution. Native below/equality attacks exercise these distinct armor terms.
+Native physical armor reduction uses the original binary32 operands at `0x48EA73` and `0x48EA8F`, followed by
+truncation toward zero. Master Plate uses one half. Grandmaster Chain uses the stored approximation of 0.6667,
+which differs from an exact two-thirds fraction at larger damage values. The title-owned
+[armor reduction reader](../src/Engine/MM8/MM8ArmorReduction.h) preserves those coefficients with overflow-safe
+integer arithmetic. MM7 keeps its existing formulas. MM6 returns through its separate incoming-damage consumer.
 
 
 

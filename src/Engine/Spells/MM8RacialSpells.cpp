@@ -174,8 +174,8 @@ bool blindImpact(int spriteIndex, Pid pid) {
         Actor &actor = pActors[pid.id()];
         if (actor.DoesDmgTypeDoDamage(DAMAGE_MIND)) {
             const Time expiry = expiryIn(blindSeconds(object.spell_skill, object.spell_level));
-            actor.mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Apply(expiry, object.spell_skill, 0, 0, 0);
-            actor.mm8Buffs[ACTOR_BUFF_MM8_WANDER].Apply(expiry, object.spell_skill, 0, 0, 0);
+            actor.mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Apply(expiry, object.spell_skill, 0, 0, -1);
+            actor.mm8Buffs[ACTOR_BUFF_MM8_WANDER].Apply(expiry, object.spell_skill, 0, 0, -1);
             actor.attributes |= ACTOR_AGGRESSOR;
             EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&actor, Color());
         }

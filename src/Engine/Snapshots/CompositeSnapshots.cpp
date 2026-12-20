@@ -713,8 +713,13 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
 static void serializeMM8Actors(const std::vector<Actor_MM7> &actors, const std::vector<ActorExtraBuffs_MM8> &extraBuffs, OutputStream *dst) {
     assert(actors.size() == extraBuffs.size());
     std::vector<Actor_MM8> result(actors.size());
-    for (size_t i = 0; i < actors.size(); i++)
+    for (size_t i = 0; i < actors.size(); i++) {
         snapshot(actors[i], extraBuffs[i], &result[i]);
+        // The runtime expiry sentinel has a native cleared-time representation, retaining source and flag bytes.
+        for (auto &buff : result[i].buffs)
+            if (buff.expireTime == -1 && buff.power == 0 && buff.skillMastery == 0 && buff.overlayId == 0)
+                buff.expireTime = 0;
+    }
     serialize(result, dst);
 }
 

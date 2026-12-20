@@ -441,10 +441,10 @@ void darkGraspImpact(int spriteIndex, Pid target) {
         Actor &actor = pActors[target.id()];
         const Mastery mastery = object.spell_skill;
         const Time expiry = pParty->GetPlayingTime() + Duration::fromMinutes((mastery == MASTERY_GRANDMASTER ? 10 : 5) * object.spell_level);
-        actor.buffs[ACTOR_BUFF_SLOWED].Apply(expiry, mastery, 4, 0, 0);
-        actor.buffs[ACTOR_BUFF_HALVED_ARMOR].Apply(expiry, mastery, 0, 0, 0);
-        actor.mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Apply(expiry, mastery, 0, 0, 0);
-        actor.mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Apply(expiry, mastery, 0, 0, 0);
+        actor.buffs[ACTOR_BUFF_SLOWED].Apply(expiry, mastery, 4, 0, -1);
+        actor.buffs[ACTOR_BUFF_HALVED_ARMOR].Apply(expiry, mastery, 0, 0, -1);
+        actor.mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Apply(expiry, mastery, 0, 0, -1);
+        actor.mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Apply(expiry, mastery, 0, 0, -1);
         actor.attributes |= ACTOR_AGGRESSOR;
         EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&actor, Color());
     }

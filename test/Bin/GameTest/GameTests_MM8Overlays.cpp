@@ -2,6 +2,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -21,6 +22,8 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -37,6 +40,8 @@
 #include "GUI/UI/UIPopup.h"
 
 #include "Io/Mouse.h"
+
+#include "Library/LodFormats/LodFormats.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -684,7 +689,7 @@ void expectApplied(const SpellBuff &buff, Time earliest, Time latest, Duration d
     EXPECT_EQ(buff.power, 0);
     EXPECT_EQ(buff.skillMastery, MASTERY_MASTER);
     EXPECT_EQ(buff.overlayId, 0);
-    EXPECT_EQ(buff.caster, 0);
+    EXPECT_EQ(buff.caster, -1);
     EXPECT_FALSE(buff.isGM);
 }
 void pass(EngineController &game) {
@@ -812,7 +817,7 @@ GAME_TEST(MM8ActorBuffLifecycle, ActualBlindAndDarkGraspExpireAndClearOnEarnedDe
                         const bool applied = key == ACTOR_BUFF_MM8_MELEE_ONLY ||
                             (target == blind ? key == ACTOR_BUFF_MM8_WANDER : key == ACTOR_BUFF_MM8_DAMAGE_HALVED);
                         // Runtime Expired(-1) represents native cleared time. Expiry retains the literal source and flag.
-                        const a::State expected = applied ? a::State{-1, 0, 0, 0, 0, false} : a::state(SpellBuff());
+                        const a::State expected = applied ? a::State{-1, 0, 0, 0, -1, false} : a::state(SpellBuff());
                         EXPECT_EQ(a::state(buff), expected);
                         EXPECT_FALSE(buff.Active());
                     }
@@ -836,4 +841,103 @@ GAME_TEST(MM8ActorBuffLifecycle, ActualBlindAndDarkGraspExpireAndClearOnEarnedDe
     testing::Test::RecordProperty("actual_acquired_extension_records", acquired);
     testing::Test::RecordProperty("naturally_expired_extension_records", expired);
     testing::Test::RecordProperty("earned_actor_deaths", deaths);
+}
+
+namespace actor_metadata_boundary {
+std::vector<Actor_MM8> nativeActors(const Blob &compressed) {
+    const Blob data = lod::decodeCompressedData(compressed);
+    if (data.size() < sizeof(LocationHeader_MM7))
+        throw Exception("Native outdoor delta has no complete location header");
+    LocationHeader_MM7 header{};
+    memcpy(&header, data.data(), sizeof(header));
+    // Native unsized map arrays precede the actor count. Read their declared lengths, not a runtime actor snapshot oracle.
+    const size_t offset = sizeof(header) + 2 * 88 * 11 + 4 * static_cast<size_t>(header.totalFacesCount) +
+        2 * static_cast<size_t>(header.decorationCount);
+    if (offset > data.size() || data.size() - offset < sizeof(uint32_t))
+        throw Exception("Native outdoor delta has no bounded actor count");
+    uint32_t count = 0;
+    memcpy(&count, data.str().data() + offset, sizeof(count));
+    if (count > (data.size() - offset - sizeof(count)) / sizeof(Actor_MM8))
+        throw Exception("Native outdoor actor records exceed the emitted map delta");
+    std::vector<Actor_MM8> result(count);
+    memcpy(result.data(), data.str().data() + offset + sizeof(count), count * sizeof(Actor_MM8));
+    return result;
+}
+std::vector<Actor_MM8> capturedActors() {
+    const auto deltas = captureMM8MapDeltas(pParty->GetPlayingTime());
+    const auto found = deltas.find("pbp.ddm");
+    if (found == deltas.end())
+        throw Exception("The production map-save capture omitted the actual PBP scene");
+    return nativeActors(found->second);
+}
+using NativeState = std::tuple<int64_t, int, int, int, int, int>;
+NativeState state(const SpellBuff_MM7 &buff) {
+    return {buff.expireTime, buff.power, buff.skillMastery, buff.overlayId, buff.caster, buff.isGM};
+}
+void expectRecords(const std::vector<Actor_MM8> &native, int blind, int grasp, bool expired) {
+    ASSERT_EQ(native.size(), pActors.size());
+    for (int target : {blind, grasp}) {
+        SCOPED_TRACE(fmt::format("actual actor={} expired={}", target, expired));
+        EXPECT_EQ(state(native[target].actorBuffZeroUnused), (NativeState{}));
+        for (int slot = 1; slot <= 29; ++slot) {
+            const bool acquired = target == blind ? slot == 22 || slot == 24 : slot == 7 || slot == 21 || slot == 22 || slot == 23;
+            SCOPED_TRACE(fmt::format("native actor buff slot={}", slot));
+            NativeState expected{};
+            if (acquired && !expired) {
+                const SpellBuff &live = slot >= 22 ? pActors[target].mm8Buffs[static_cast<ActorBuff>(
+                    std::to_underlying(ACTOR_BUFF_FIRST_MM8) + slot - 22)] :
+                    pActors[target].buffs[slot == 7 ? ACTOR_BUFF_SLOWED : ACTOR_BUFF_HALVED_ARMOR];
+                expected = {live.expireTime.ticks(), slot == 7 ? 4 : 0, std::to_underlying(MASTERY_MASTER), 0, 0, 0};
+            }
+            // Owned native Blind/Dark Grasp setters write literal caster0. Native expiry writes time0 and retains that byte.
+            EXPECT_EQ(state(native[target].buffs[slot - 1]), expected);
+        }
+    }
+}
+} // namespace actor_metadata_boundary
+
+GAME_TEST(MM8ActorBuffMetadata, ActualBlindDarkGraspAndExpiryEmitNativeMapRecordsFromOneGame) {
+    namespace a = actor_extension_lifecycle;
+    namespace m = actor_metadata_boundary;
+    createCaster(game);
+    clearMonsters(game);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90); // Stable declared scene, not natural travel.
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    pParty->pCharacters.rosterAt(49) = pParty->pCharacters[0];
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 49});
+    auto &lich = pParty->pCharacters[0];
+    lich.classType = CLASS_MM8_LICH;
+    lich.mm8ClassForm.reset();
+    lich.setSpellKnown(SPELL_DARK_DARK_GRASP);
+    lich.setSkillValue(SKILL_DARK, CombinedSkillValue(1, MASTERY_MASTER));
+    auto &elf = pParty->pCharacters[1];
+    elf.classType = CLASS_MM8_PATRIARCH;
+    elf.mm8ClassForm.reset();
+    elf.setSpellKnown(SPELL_DARK_ELF_BLIND);
+    elf.setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(1, MASTERY_MASTER));
+    for (auto &body : pParty->pCharacters)
+        body.mana = 50000; // Legal source/learning/rank prerequisites, actual paid book casts acquire every measured record.
+    GameUI_LoadPlayerPortraitsAndVoices();
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const Vec3f left(-facing.y, facing.x, 0);
+    const int blind = game.spawnMonster(pParty->pos + facing * 700 + left * 200, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    const int grasp = game.spawnMonster(pParty->pos + facing * 700 - left * 200, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    pActors[blind].hp = pActors[grasp].hp = 10000;
+    ASSERT_NO_FATAL_FAILURE(a::cast(game, 1, SPELL_DARK_ELF_BLIND, blind));
+    ASSERT_NO_FATAL_FAILURE(a::cast(game, 0, SPELL_DARK_DARK_GRASP, grasp));
+    ASSERT_NO_FATAL_FAILURE(m::expectRecords(m::capturedActors(), blind, grasp, false));
+    const Time deadline = std::max(pActors[blind].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].expireTime,
+        pActors[grasp].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].expireTime);
+    for (int frame = 0; frame < 6000 && pParty->GetPlayingTime() <= deadline; ++frame)
+        game.tick();
+    ASSERT_GT(pParty->GetPlayingTime(), deadline);
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(m::expectRecords(m::capturedActors(), blind, grasp, true));
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_actor_buff_acquisitions", 6);
+    testing::Test::RecordProperty("native_map_wire_observations", 12);
+    testing::Test::RecordProperty("all_native_actor_slots_checked", 120);
 }

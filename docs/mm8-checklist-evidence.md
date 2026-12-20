@@ -3293,8 +3293,9 @@ Source: [NPC state](../src/Engine/Snapshots/MM8NpcState.cpp),
 ### SERVICE-07
 
 All native commerce families have finite stock, physical-bank, generation, deadline and RNG-request owners.
-The original venue callback matrix covers both banks of every authored shop against independently decoded
-configuration and whole records. All configured guild owners cover row-major generation or zero-count refusal,
+The outdoor venue callback cohort covers both banks against independently decoded configuration and whole
+records. Complete native configuration observations compose the additional indoor rows through the same family
+generators. Indoor transactions are separate. All configured guild owners cover row-major generation or zero-count refusal,
 while real doors, purchases, strict deadline equality/expiry and optional visit refresh exercise their consumers.
 Accepted item-generation proofs supply pool, enchantment and downstream draw boundaries. Ordinary file witnesses
 retain stock holes, hidden groups and deadlines. Exact global original RNG stream identity and every venue's

@@ -26,6 +26,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/TurnEngine/TurnEngine.h"
@@ -48,6 +49,7 @@
 #include "Io/Mouse.h"
 
 #include "Library/LodFormats/LodFormats.h"
+#include "Library/Random/RandomEngine.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -1873,3 +1875,166 @@ void dayProtection50Read(EngineController &game, bool quick) {
     testing::Test::RecordProperty("dayprotection50_fresh_reader", quick ? 2 : 1);
 }
 } // namespace mm8_metadata_profile
+
+namespace joined_school_consumers {
+class UpperRolls final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return hi - 1; }
+    int peek(int hi) const override { return hi - 1; }
+    void seed(int) override {}
+};
+void expire(EngineController &game, Time deadline) {
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    for (int hour = 0; hour < 4 && pParty->GetPlayingTime() <= deadline; ++hour) {
+        game.pressGuiButton("Rest_Wait1Hour");
+        game.tick();
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks);
+    }
+    ASSERT_GT(pParty->GetPlayingTime(), deadline);
+    game.goToGame();
+}
+int target(EngineController &game, int bodyResistance, int hp = 10000) {
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *actor = game.spawnMonster(pParty->pos + facing * 300, static_cast<MonsterId>(4), SPAWN_DUMMY);
+    actor->hp = actor->monsterInfo.hp = hp;
+    actor->monsterInfo.ac = 0;
+    actor->monsterInfo.resPhysical = 0;
+    actor->monsterInfo.resBody = bodyResistance;
+    return actor->id;
+}
+void melee(EngineController &game, int resistance, bool armed, int expected) {
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    if (armed) {
+        Item mace(static_cast<ItemId>(66));
+        ASSERT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(mace.itemId));
+        ASSERT_GE(hero.maxSkillMastery(SKILL_MACE), MASTERY_NOVICE);
+        hero.setSkillValue(SKILL_MACE, CombinedSkillValue::novice(1));
+        ASSERT_TRUE(hero.inventory.equip(ITEM_SLOT_MAIN_HAND, mace));
+    }
+    ASSERT_EQ(hero.IsUnarmed(), !armed);
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0));
+    const auto beforeBuffs = captureMM8CharacterBuffs(hero);
+    const int mana = hero.mana;
+    const int actor = target(game, resistance);
+    UpperRolls rolls;
+    ScopedRollback<RandomEngine *> restore(&grng, &rolls);
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    for (int frame = 0; frame < 30 && pActors[actor].hp == 10000; ++frame)
+        game.tick();
+    EXPECT_EQ(pActors[actor].hp, 10000 - expected);
+    EXPECT_GT(hero.timeToRecovery, 0_ticks);
+    EXPECT_EQ(hero.mana, mana);
+    EXPECT_EQ(captureMM8CharacterBuffs(hero), beforeBuffs);
+}
+} // namespace joined_school_consumers
+
+GAME_TEST(MM8SchoolEffectConsumers, PaidDetectLifeRevealsActualPopupHPAndPaidHammerhandsAddsOnlyUnarmedBodyDamageFromOneGame) {
+    namespace j = joined_school_consumers;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(clearMonsters(game));
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.FullMonsterID.setValue(false);
+    engine->config->settings.ExtendedMonsterInfo.setValue(false); // Exercise the native separate current-HP row.
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90);
+    auto &hero = pParty->pCharacters[0];
+    hero.classType = CLASS_MM8_PRIEST_OF_LIGHT; // Declared legal caster and gear prerequisites, not promotion acquisition.
+    hero.mm8ClassForm.reset();
+    hero.uLevel = 50;
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    for (auto &buff : pParty->pPartyBuffs)
+        buff.Reset();
+    for (Skill skill : allSkills())
+        hero.setSkillValue(skill, CombinedSkillValue::none());
+    hero._stats.fill(13);
+    hero._stats[ATTRIBUTE_ACCURACY] = 2000;
+    hero._statBonuses.fill(0);
+    hero._melee_dmg_bonus = hero._some_attack_bonus = hero._ranged_dmg_bonus = hero._ranged_atk_bonus = 0;
+    hero.uBirthYear = pParty->uCurrentYear - 25;
+    hero.sAgeModifier = 0;
+    hero.health = hero.GetMaxHealth();
+    hero.mana = hero.GetMaxMana();
+    hero.timeToRecovery = 0_ticks;
+    hero.setSkillValue(SKILL_SPIRIT, CombinedSkillValue::novice(1));
+    hero.setSkillValue(SKILL_BODY, CombinedSkillValue(1, MASTERY_MASTER));
+    hero.setSpellKnown(SPELL_SPIRIT_DETECT_LIFE);
+    hero.setSpellKnown(SPELL_BODY_HAMMERHANDS);
+    ASSERT_GE(hero.maxSkillMastery(SKILL_BODY), MASTERY_MASTER);
+    ASSERT_EQ(hero.getActualSkillValue(SKILL_MONSTER_ID), CombinedSkillValue());
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    const auto popup = [&](bool revealed) {
+        const int actor = j::target(game, 0, 137); // Distinct declared current HP, never injected popup output.
+        EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].Active(), revealed);
+        ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+        EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].Active(), revealed);
+        game.pressButton(BUTTON_RIGHT);
+        game.tick(2);
+        const std::string expected = fmt::format("{}: 137", localization->str(LSTR_CURRENT_HIT_POINTS));
+        ASSERT_GT(text.size(), 0u);
+        EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].Active(), revealed);
+        const Pid picked = engine->PickMouseForInfo().pid;
+        EXPECT_EQ(picked, Pid::actor(actor));
+        std::string observed = fmt::format("active{} time{} expiry{} extended{} fullID{} hp{} target{} picked{} ",
+            pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].Active(), pParty->GetPlayingTime().ticks(),
+            pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].expireTime.ticks(), engine->config->settings.ExtendedMonsterInfo.value(),
+            engine->config->debug.FullMonsterID.value(), pActors[actor].hp, actor, picked.packed());
+        for (const auto &line : text.back())
+            observed += fmt::format("[{}]", line.text);
+        ASSERT_GT(titles.size(), 0u);
+        EXPECT_EQ(std::ranges::any_of(titles.back(), [&](const DrawnLine &line) { return line.text == expected; }), revealed) << observed;
+        EXPECT_TRUE(std::ranges::any_of(titles.back(), [&](const DrawnLine &line) { return line.text == pActors[actor].GetDisplayName(); }));
+        game.releaseButton(BUTTON_RIGHT);
+        game.tick();
+    };
+    ASSERT_NO_FATAL_FAILURE(popup(false));
+    ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::paid(game, 0, SPELL_SPIRIT_DETECT_LIFE, MASTERY_NOVICE));
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].Active());
+    ASSERT_NO_FATAL_FAILURE(popup(true));
+    ASSERT_NO_FATAL_FAILURE(j::expire(game, pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].expireTime));
+    ASSERT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE].Active());
+    ASSERT_NO_FATAL_FAILURE(popup(false));
+    ASSERT_NO_FATAL_FAILURE(j::melee(game, 0, false, 3)); // Native unarmed1d3 and neutral Might, fixed upper rolls.
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0));
+    const int mana = hero.mana;
+    game.castSpell(0, SPELL_BODY_HAMMERHANDS);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressGuiButton("CastSpell_Character1");
+    game.tick();
+    EXPECT_EQ(hero.mana, mana - pSpellDatas[SPELL_BODY_HAMMERHANDS].mana_per_skill[MASTERY_MASTER]);
+    const auto &hammer = hero.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS];
+    ASSERT_TRUE(hammer.Active());
+    ASSERT_EQ(hammer.power, 1);
+    ASSERT_EQ(hammer.overlayId, 1);
+    ASSERT_NO_FATAL_FAILURE(j::melee(game, 0, false, 4));
+    ASSERT_NO_FATAL_FAILURE(j::melee(game, 200, false, 3)); // Body immunity rejects only the separate added channel.
+    const Item mace(static_cast<ItemId>(66));
+    const int weapon = mace.GetDamageDice() * mace.GetDamageRoll() + mace.GetDamageMod();
+    ASSERT_NO_FATAL_FAILURE(j::melee(game, 0, true, weapon)); // A legal mundane weapon cannot borrow Hammerhands.
+    ASSERT_NO_FATAL_FAILURE(j::expire(game, hammer.expireTime));
+    ASSERT_FALSE(hammer.Active());
+    ASSERT_NO_FATAL_FAILURE(j::melee(game, 0, false, 3));
+    test.stopTaping();
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("paid_DetectLife_popup_absent_present_expired_checks", 3);
+    testing::Test::RecordProperty("paid_Hammerhands_actual_melee_contacts", 5);
+    testing::Test::RecordProperty("unique_school_consumer_predicates", 2);
+}

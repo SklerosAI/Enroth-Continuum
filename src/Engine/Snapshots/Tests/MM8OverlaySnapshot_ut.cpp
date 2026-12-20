@@ -1,6 +1,8 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <functional>
+#include <vector>
 #include <string>
 #include <utility>
 
@@ -9,6 +11,7 @@
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8OverlaySnapshot.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -157,5 +160,46 @@ UNIT_TEST(MM8OverlaySnapshot, AdditionalCasterMetadataDoesNotExpandPhysicalOverl
     party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 50;
     EXPECT_NO_THROW(validateMM8PartyBuffOverlayHandles(party));
     party.pPartyBuffs[PARTY_BUFF_FLY].overlayId = 51;
+    EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
+}
+
+UNIT_TEST(MM8OverlaySnapshot, TypedBoonSourceUsesRetainedBindingWithoutExpandingPhysicalOwnership) {
+    Party party;
+    party.pCharacters.configureForTitle(GameTitle::MM8);
+    const std::array<Character, 1> bodies{};
+    const std::array<MM8ForkCharacterBinding, 1> bindings{{{"example:boon", "example:darkelf", 1, 50}}};
+    party.pCharacters = party.pCharacters.withMM8AdditionalCharacters(bodies, bindings, std::array<uint8_t, 1>{0});
+    SpellBuff valid;
+    valid.expireTime = Time::fromHours(12);
+    valid.skillMastery = MASTERY_EXPERT;
+    valid.overlayId = 51;
+    const std::vector<std::function<void(SpellBuff *)>> invalidShapes = {
+        [](auto *b) { b->expireTime = Time(); }, [](auto *b) { b->expireTime.SetExpired(); },
+        [](auto *b) { b->power = 1; }, [](auto *b) { b->skillMastery = MASTERY_NONE; },
+        [](auto *b) { b->skillMastery = MASTERY_NOVICE; }, [](auto *b) { b->skillMastery = MASTERY_MASTER; },
+        [](auto *b) { b->skillMastery = MASTERY_GRANDMASTER; }, [](auto *b) { b->caster = 0; },
+        [](auto *b) { b->caster = 50; }, [](auto *b) { b->overlayId = 52; }
+    };
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+        auto &buff = party.pPartyBuffs[key];
+        buff = valid;
+        EXPECT_EQ(mm8ExtendedBuffMetadataRole(key), MM8BuffMetadataRole::POWER);
+        EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff), MM8BuffMetadataRole::OVERLAY);
+        EXPECT_NO_THROW(validateMM8PartyBuffOverlayHandles(party));
+        buff.isGM = true;
+        EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff), MM8BuffMetadataRole::OVERLAY);
+        EXPECT_NO_THROW(validateMM8PartyBuffOverlayHandles(party));
+        for (const auto &change : invalidShapes) {
+            buff = valid;
+            change(&buff);
+            EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
+        }
+        buff = valid;
+        buff.overlayId = 0;
+        EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff), MM8BuffMetadataRole::POWER);
+        EXPECT_EQ(mm8ExtendedBuffMetadataRole(key, buff, true), MM8BuffMetadataRole::OVERLAY);
+        buff = SpellBuff();
+    }
+    party.pPartyBuffs[PARTY_BUFF_DETECT_LIFE] = valid;
     EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
 }

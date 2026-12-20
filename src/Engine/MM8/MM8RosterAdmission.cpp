@@ -77,9 +77,10 @@ static MM8ExtendedRoster nativeAdmissionMetadata(const Party &party) {
         const auto &buff = party.pPartyBuffs[key];
         auto &row = result.partyBuffs[slot];
         row.casterInstanceId = admissionReference(party, buff.caster, false);
-        if (mm8ExtendedBuffMetadataRole(key) == MM8BuffMetadataRole::POWER)
+        const auto role = mm8ExtendedBuffMetadataRole(key, buff);
+        if (role == MM8BuffMetadataRole::POWER)
             row.powerInstanceId = admissionReference(party, buff.power, true);
-        if (mm8ExtendedBuffMetadataRole(key) == MM8BuffMetadataRole::OVERLAY)
+        if (role == MM8BuffMetadataRole::OVERLAY)
             row.overlayInstanceId = admissionReference(party, buff.overlayId, true);
     }
     return result;

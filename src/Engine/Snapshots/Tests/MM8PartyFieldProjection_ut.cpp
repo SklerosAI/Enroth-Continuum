@@ -755,3 +755,31 @@ UNIT_TEST(MM8PartyFieldProjection, ActiveAndInactiveFormsRequireCompleteOwnershi
         EXPECT_EQ(projected->party().pCharacters.rosterAt(0).health, 999);
     }
 }
+
+UNIT_TEST(MM8PartyFieldProjection, NativeCoreNeutralizesOnlyTypedBoonAdditionalOverlayProvenance) {
+    MM8PartyFieldProjection projection(nativeInventoryFixture(), portraitRules(), inventoryContext());
+    Party &party = projection.party();
+    appendSyntheticCoreExtras(&party);
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+        auto &buff = party.pPartyBuffs[key];
+        buff.expireTime = Time::fromHours(12);
+        buff.skillMastery = MASTERY_EXPERT;
+        buff.overlayId = 53;
+        buff.isGM = true;
+    }
+    const auto core = makeMM8NativePartyCoreView(party, true);
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+        EXPECT_EQ(core->pPartyBuffs[key].overlayId, 0);
+        EXPECT_EQ(party.pPartyBuffs[key].overlayId, 53);
+        EXPECT_EQ(core->pPartyBuffs[key].skillMastery, MASTERY_EXPERT);
+        EXPECT_EQ(core->pPartyBuffs[key].power, 0);
+        EXPECT_TRUE(core->pPartyBuffs[key].isGM);
+    }
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 50;
+    EXPECT_EQ(makeMM8NativePartyCoreView(party, true)->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId, 50);
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 53;
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].caster = 51;
+    const auto foreign = makeMM8NativePartyCoreView(party, true);
+    EXPECT_EQ(foreign->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].caster, -1);
+    EXPECT_EQ(foreign->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId, 53); // Neutralizing caster must not invent a producer shape.
+}

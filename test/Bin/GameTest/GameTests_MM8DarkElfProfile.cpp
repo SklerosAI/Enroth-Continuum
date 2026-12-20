@@ -11,6 +11,12 @@
 #include "Engine/Snapshots/MM8SessionSchema.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 
+namespace mm8_metadata_profile {
+bool additional50Selected();
+void additional50(EngineController &game);
+void additional50Read(EngineController &game, bool quick);
+} // namespace mm8_metadata_profile
+
 namespace {
 using dark_elf_test::activeQuest;
 using dark_elf_test::choose;
@@ -137,6 +143,10 @@ void assertPacket(std::string_view file, bool continued) {
 } // namespace
 
 GAME_TEST(MM8DarkElfProfile, DISABLED_WriteProfile) {
+    if (mm8_metadata_profile::additional50Selected()) {
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::additional50(game));
+        return;
+    }
     Environment environment(game);
     pack_test::assertOrdinaryProviders(false);
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
@@ -204,6 +214,10 @@ GAME_TEST(MM8DarkElfProfile, DISABLED_WriteProfile) {
 }
 
 GAME_TEST(MM8DarkElfProfile, DISABLED_ContinueProfile) {
+    if (mm8_metadata_profile::additional50Selected()) {
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::additional50Read(game, false));
+        return;
+    }
     Environment environment(game);
     pack_test::assertOrdinaryProviders(true);
     const auto source = Blob::copy(ufs->read("saves/save000.mm8"));
@@ -242,6 +256,10 @@ GAME_TEST(MM8DarkElfProfile, DISABLED_ContinueProfile) {
 }
 
 GAME_TEST(MM8DarkElfProfile, DISABLED_VerifyRetainedProfile) {
+    if (mm8_metadata_profile::additional50Selected()) {
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::additional50Read(game, true));
+        return;
+    }
     Environment environment(game);
     pack_test::assertOrdinaryProviders(true);
     const auto source = Blob::copy(ufs->read("saves/save000.mm8"));

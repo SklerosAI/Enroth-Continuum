@@ -12,6 +12,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/ImageLoader.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Spells/SpellBuff.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterSnapshot.h"
@@ -95,6 +96,19 @@ MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff) {
     }
 }
 
+static bool hasBoonOverlayAlternative(PartyBuff buff) {
+    return buff == PARTY_BUFF_FEATHER_FALL || buff == PARTY_BUFF_WIZARD_EYE;
+}
+
+MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff, const SpellBuff &value, bool overlayIdentityReceipt) {
+    const auto ordinary = mm8ExtendedBuffMetadataRole(buff);
+    if (hasBoonOverlayAlternative(buff) && value.expireTime.isValid() && value.power == 0 &&
+        value.skillMastery == MASTERY_EXPERT && value.caster == -1 &&
+        (value.overlayId != 0 || overlayIdentityReceipt))
+        return MM8BuffMetadataRole::OVERLAY;
+    return ordinary;
+}
+
 static size_t validateState(const MM8ExtendedRoster &state) {
     if (state.characters.size() > maximumBytes / (rowHeaderBytes + MM8CharacterRecord::byteSize) ||
         state.occupiedInstanceIds.empty() || state.occupiedInstanceIds.size() > 5)
@@ -139,7 +153,9 @@ static size_t validateState(const MM8ExtendedRoster &state) {
         const auto &receipt = state.partyBuffs[slot];
         const auto role = mm8ExtendedBuffMetadataRole(static_cast<PartyBuff>(slot));
         if ((!receipt.powerInstanceId.empty() && role != MM8BuffMetadataRole::POWER) ||
-            (!receipt.overlayInstanceId.empty() && role != MM8BuffMetadataRole::OVERLAY))
+            (!receipt.overlayInstanceId.empty() && role != MM8BuffMetadataRole::OVERLAY &&
+             !hasBoonOverlayAlternative(static_cast<PartyBuff>(slot))) ||
+            (!receipt.powerInstanceId.empty() && !receipt.overlayInstanceId.empty()))
             throw Exception("MM8 party buff receipt assigns provenance to a non-identity payload");
         for (const auto *id : {&receipt.casterInstanceId, &receipt.powerInstanceId, &receipt.overlayInstanceId}) {
             requireReference(*id, true);

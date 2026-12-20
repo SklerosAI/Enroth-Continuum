@@ -118,10 +118,12 @@ void validateMM8PartyBuffOverlayHandles(const Party &party) {
         throw Exception("Native party overlay references need an MM8 Party");
     for (PartyBuff key : party.pPartyBuffs.indices()) {
         const SpellBuff &buff = party.pPartyBuffs[key];
-        if (mm8ExtendedBuffMetadataRole(key) == MM8BuffMetadataRole::OVERLAY) {
+        if (mm8ExtendedBuffMetadataRole(key, buff) == MM8BuffMetadataRole::OVERLAY) {
             // Ordinary casts store a one-based retained character source here, not a physical overlay handle.
             if (buff.overlayId < 0 || static_cast<size_t>(buff.overlayId) > party.pCharacters.rosterSize())
                 throw Exception("MM8 party buff references an absent retained character");
+            if (buff.overlayId != 0)
+                (void)party.pCharacters.mm8BindingForRoster(buff.overlayId - 1);
         } else {
             mm8::validateOverlayHandle(buff.overlayId);
         }

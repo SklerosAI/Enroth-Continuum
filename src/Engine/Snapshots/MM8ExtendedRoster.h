@@ -20,6 +20,7 @@
 
 class Blob;
 class Character;
+struct SpellBuff;
 
 inline constexpr std::string_view MM8_EXTENDED_ROSTER_ENTRY = "ec8chars.bin";
 
@@ -35,6 +36,8 @@ struct MM8ExtendedCharacter {
 enum class MM8BuffMetadataRole { NONE, POWER, OVERLAY };
 /** Audited ordinary-cast provenance roles, independent of physical overlay handle ownership. */
 MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff);
+/** Native Boon uses OVERLAY for two ordinary POWER banks. A validated receipt can restore its neutral native placeholder. */
+MM8BuffMetadataRole mm8ExtendedBuffMetadataRole(PartyBuff buff, const SpellBuff &value, bool overlayIdentityReceipt = false);
 
 struct MM8ExtendedBuffReceipt {
     std::string casterInstanceId; // Empty is the runtime external/reset source(-1).

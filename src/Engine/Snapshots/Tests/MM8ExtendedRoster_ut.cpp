@@ -362,3 +362,23 @@ UNIT_TEST(MM8ExtendedRoster, AllTwentyBuffProvenanceRolesMatchOrdinaryNativeCast
     }
     EXPECT_THROW(mm8ExtendedBuffMetadataRole(static_cast<PartyBuff>(20)), Exception);
 }
+
+UNIT_TEST(MM8ExtendedRoster, AlternateBoonOverlayReferencesAreExclusiveAndRequireRetainedIdentity) {
+    auto state = fixture();
+    for (int slot : {5, 19}) {
+        auto &receipt = state.partyBuffs[slot];
+        receipt.powerInstanceId.clear();
+        receipt.overlayInstanceId = "test:instance-51";
+    }
+    EXPECT_NO_THROW(bytesOf(state));
+    for (int slot : {5, 19}) {
+        auto bad = state;
+        bad.partyBuffs[slot].powerInstanceId = "test:instance-50";
+        EXPECT_THROW(bytesOf(bad), Exception);
+        bad = state;
+        bad.partyBuffs[slot].overlayInstanceId = "missing:instance";
+        EXPECT_THROW(bytesOf(bad), Exception);
+    }
+    state.partyBuffs[3].overlayInstanceId = "test:instance-51";
+    EXPECT_THROW(bytesOf(state), Exception);
+}

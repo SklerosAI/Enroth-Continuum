@@ -2,6 +2,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <tuple>
@@ -9,6 +10,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FortuneTestHelpers.h"
+#include "MM8ClassPackTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -1297,3 +1299,220 @@ GAME_TEST(MM8BuffProducerMetadata, ActualFearCharmWispAndTravelersBoonEmitOwnedS
     testing::Test::RecordProperty("original_wisp_owner_slot", 4);
     testing::Test::RecordProperty("retained_wisp_owner", 49);
 }
+
+namespace boon_lifecycle {
+using Physical = std::tuple<int, int, int, int, int, int, int, int, int>;
+Physical physical(const ActiveOverlay &record) {
+    return {record.mm8OpaqueWord, record.indexToOverlayTable, record.spriteFrameTime, record.animLength, record.screenSpaceX,
+        record.screenSpaceY, record.pid.packed(), record.projSize, record.fpDamageMod};
+}
+void liveCanary(ActiveOverlay *record) {
+    record->Reset();
+    record->mm8OpaqueWord = 0xBEEF;
+    record->spriteFrameTime = 171;
+    record->animLength = 32767;
+    record->screenSpaceX = -71;
+    record->screenSpaceY = 129;
+    record->pid = Pid(OBJECT_Decoration, 17);
+    record->projSize = 6;
+    record->fpDamageMod = -123;
+    pActiveOverlayList->mm8Redraw = 0;
+}
+} // namespace boon_lifecycle
+
+GAME_TEST(MM8BuffLifecycle, ActualTravelersBoonExpiryRetainsPhysicalSourceWordOwnerWhilePaidRestReleasesItFromOneGame) {
+    namespace a = actor_extension_lifecycle;
+    createCaster(game);
+    clearMonsters(game);
+    engine->config->debug.NoDamage.setValue(true);
+    pParty->pCharacters.rosterAt(12) = pParty->pCharacters.rosterAt(0);
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 12});
+    auto &source = pParty->pCharacters[1];
+    source.classType = CLASS_MM8_PATRIARCH;
+    source.mm8ClassForm.reset();
+    source.setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(1, MASTERY_EXPERT));
+    source.setSpellKnown(SPELL_DARK_ELF_TRAVELERS_BOON);
+    source.mana = 1000; // Declared source prerequisites, actual paid spellbook input acquires each metadata cohort.
+    GameUI_LoadPlayerPortraitsAndVoices();
+    std::vector<OverlayData> definitions = pOverlayTable->overlays;
+    if (definitions.empty())
+        definitions.emplace_back(); // Definition0 only backs the declared physical canary, not a rendered visual claim.
+    ScopedRollback table(&pOverlayTable->overlays, definitions);
+    auto &canary = pActiveOverlayList->pOverlays[12]; // Native Reset follows the source WORD as a physical index too.
+    for (bool rest : {false, true}) {
+        SCOPED_TRACE(rest ? "actual paid rest reset" : "actual ordinary expiry");
+        ASSERT_NO_FATAL_FAILURE(mm8_metadata_profile::paid(game, 1, SPELL_DARK_ELF_TRAVELERS_BOON, MASTERY_EXPERT));
+        for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE}) {
+            ASSERT_TRUE(pParty->pPartyBuffs[key].Active());
+            EXPECT_EQ(pParty->pPartyBuffs[key].overlayId, 13);
+            EXPECT_EQ(pParty->pPartyBuffs[key].caster, -1);
+        }
+        boon_lifecycle::liveCanary(&canary);
+        const auto before = boon_lifecycle::physical(canary);
+        if (!rest) {
+            const Time deadline = pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].expireTime;
+            for (int frame = 0; frame < 6000 && pParty->GetPlayingTime() <= deadline; ++frame)
+                game.tick();
+            ASSERT_GT(pParty->GetPlayingTime(), deadline);
+            game.tick(2);
+            EXPECT_EQ(boon_lifecycle::physical(canary), before); // Native expiry clears the buff WORD without releasing its physical alias.
+            EXPECT_EQ(pActiveOverlayList->mm8Redraw, 0);
+            for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+                EXPECT_EQ(a::state(pParty->pPartyBuffs[key]), (a::State{-1, 0, 0, 0, -1, false}));
+        } else {
+            engine->config->debug.NoActors.setValue(true); // Isolate the paid native rest transaction from random encounters.
+            game.pressAndReleaseKey(PlatformKey::KEY_R);
+            game.tick(2);
+            ASSERT_EQ(current_screen_type, SCREEN_REST);
+            pParty->SetFood(foodRequiredToRest);
+            game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+            game.tick();
+            ASSERT_EQ(currentRestType, REST_HEAL);
+            EXPECT_EQ(boon_lifecycle::physical(canary), (boon_lifecycle::Physical{0xBEEF, 0, 0, 0, 0, 0, 0, 0, 65536}));
+            EXPECT_EQ(pActiveOverlayList->mm8Redraw, 1);
+            for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+                EXPECT_EQ(a::state(pParty->pPartyBuffs[key]), a::state(SpellBuff()));
+            for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+                game.tick();
+            ASSERT_EQ(remainingRestTime, 0_ticks);
+            game.goToGame();
+        }
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_boon_lifecycle_contexts", 2);
+    testing::Test::RecordProperty("actual_boon_metadata_records", 6);
+    testing::Test::RecordProperty("native_reset_physical_release_preserved", 1);
+}
+
+namespace mm8_metadata_profile {
+bool additional50Selected() {
+    const char *value = std::getenv("MM8_METADATA_ADDITIONAL50");
+    if (!value)
+        return false;
+    if (std::string_view(value) != "1")
+        throw Exception("The isolated additional50 metadata mode accepts only explicit1");
+    return true;
+}
+void additional50(EngineController &game) {
+    game.goToMainMenu(); // Preserve the existing DarkElf profile Environment's settled input prefix.
+    engine->config->debug.NoDamage.setValue(true); // Ordinary factory, Inn and storage isolation, not combat acceptance.
+    engine->config->debug.AllMagic.setValue(false);
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    ASSERT_NE(engine->_mm8SessionResources->view().customRecruits, nullptr);
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game)); // Actual startup recruit provider creates these supported additional owners.
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(pack_test::alphaId), 50u);
+    auto &source = pParty->pCharacters.rosterAt(50);
+    ASSERT_FALSE(source.mm8ClassForm);
+    ASSERT_EQ(source.classType, CLASS_MM8_DARK_ELF);
+    ASSERT_NO_FATAL_FAILURE(clearMonsters(game));
+    pack_test::setOrder(pack_test::nativeOrder, 0); // Occupancy prerequisite only, additional body identity stays factory-owned.
+    pParty->SetGold(10000);
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, "Alpha"));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 50u);
+    ASSERT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    source.conditions.resetAll();
+    source.setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(3, MASTERY_EXPERT));
+    source.setSpellKnown(SPELL_DARK_ELF_TRAVELERS_BOON);
+    source.mana = source.GetMaxMana();
+    source.timeToRecovery = 0_ticks;
+    ASSERT_GE(source.maxSkillMastery(SKILL_DARK_ELF_ABILITY), MASTERY_EXPERT);
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true)); // A genuine additional-owner file must succeed before the measured effect.
+    const Blob baseline = Blob::copy(ufs->read("saves/save000.mm8"));
+    {
+        const auto saved = fortune_test::saved("save000.mm8");
+        EXPECT_EQ(saved->party().pCharacters.rosterSize(), 52u);
+        EXPECT_EQ(saved->party().pCharacters.mm8RosterForInstance(pack_test::alphaId), 50u);
+    }
+    testing::Test::RecordProperty("additional50_baseline_ordinary_save", 1);
+    ASSERT_NO_FATAL_FAILURE(paid(game, 4, SPELL_DARK_ELF_TRAVELERS_BOON, MASTERY_EXPERT));
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE}) {
+        ASSERT_TRUE(pParty->pPartyBuffs[key].Active());
+        EXPECT_EQ(pParty->pPartyBuffs[key].overlayId, 51);
+        EXPECT_EQ(pParty->pPartyBuffs[key].caster, -1);
+    }
+    testing::Test::RecordProperty("additional50_actual_boon_source_word", 51);
+    saveClassProfile(game, false); // The supported source must remain ordinarily saveable after its actual paid cast.
+    if (testing::Test::HasFatalFailure()) {
+        EXPECT_EQ(ufs->read("saves/save000.mm8").str(), baseline.str());
+        EXPECT_FALSE(ufs->exists("saves/save000.mm8.bak"));
+        testing::Test::RecordProperty("pre_boon_baseline_preserved_after_refusal", 1);
+        return;
+    }
+    ASSERT_TRUE(ufs->exists("saves/save000.mm8.bak"));
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), baseline.str());
+    const auto saved = fortune_test::saved("save000.mm8");
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+        EXPECT_EQ(saved->party().pPartyBuffs[key].overlayId, 51);
+    testing::Test::RecordProperty("additional50_boon_ordinary_save", 1);
+    const Blob flag0 = Blob::copy(ufs->read("saves/save000.mm8"));
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+        pParty->pPartyBuffs[key].isGM = true; // Declared valid stored flag, preserved by the subsequent actual native Set.
+    source.mana = source.GetMaxMana(); // Explicit reserve for this second paid cast, not a rest/healing claim.
+    ASSERT_NO_FATAL_FAILURE(paid(game, 4, SPELL_DARK_ELF_TRAVELERS_BOON, MASTERY_EXPERT));
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE}) {
+        EXPECT_EQ(pParty->pPartyBuffs[key].overlayId, 51);
+        EXPECT_TRUE(pParty->pPartyBuffs[key].isGM);
+    }
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), flag0.str());
+    const auto flagged = fortune_test::saved("save000.mm8");
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+        EXPECT_TRUE(flagged->party().pPartyBuffs[key].isGM);
+    testing::Test::RecordProperty("additional50_actual_stored_flag_recast", 1);
+}
+} // namespace mm8_metadata_profile
+
+namespace mm8_metadata_profile {
+void additional50Read(EngineController &game, bool quick) {
+    game.goToMainMenu();
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    const Blob primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const Blob backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    const auto expected = fortune_test::saved(quick ? "quicksave0.mm8" : "save000.mm8");
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, quick ? "quicksave0.mm8" : "save000.mm8"));
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(pack_test::alphaId), 50u);
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE}) {
+        const auto &buff = pParty->pPartyBuffs[key];
+        EXPECT_EQ(partyState(buff), partyState(expected->party().pPartyBuffs[key]));
+        EXPECT_EQ(buff.overlayId, 51);
+        EXPECT_EQ(buff.caster, -1);
+        EXPECT_TRUE(buff.isGM);
+    }
+    if (quick) {
+        EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(50));
+    } else {
+        ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 50u);
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+        game.tick();
+        game.pressGuiButton("MM8Inn_Dismiss");
+        game.tick();
+        game.pressGuiButton("MM8Inn_Dismiss");
+        game.tick();
+        ASSERT_EQ(pParty->pCharacters.size(), 4u);
+        ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(50));
+        game.goToGame();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        for (int frame = 0; frame < 16 && !ufs->exists("saves/quicksave0.mm8"); ++frame)
+            game.tick();
+        ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
+        const auto saved = fortune_test::saved("quicksave0.mm8");
+        for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_TORCHLIGHT, PARTY_BUFF_WIZARD_EYE})
+            EXPECT_EQ(saved->party().pPartyBuffs[key].overlayId, 51);
+    }
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+    testing::Test::RecordProperty("additional50_fresh_reader", quick ? 2 : 1);
+}
+} // namespace mm8_metadata_profile

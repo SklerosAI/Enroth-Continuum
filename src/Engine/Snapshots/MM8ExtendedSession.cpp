@@ -108,7 +108,7 @@ static MM8ExtendedRoster captureAdditional(const Party &source, const mm8::Custo
         const auto &buff = source.pPartyBuffs[key];
         auto &receipt = result.partyBuffs[slot];
         receipt.casterInstanceId = referenceIdentity(source, buff.caster, false);
-        const auto role = mm8ExtendedBuffMetadataRole(key);
+        const auto role = mm8ExtendedBuffMetadataRole(key, buff);
         if (role == MM8BuffMetadataRole::POWER)
             receipt.powerInstanceId = referenceIdentity(source, buff.power, true);
         if (role == MM8BuffMetadataRole::OVERLAY)
@@ -196,7 +196,10 @@ void applyMM8AdditionalCharacters(const MM8ExtendedRoster &state, const mm8::Cus
         if (buff.caster != (caster >= 50 ? -1 : caster))
             throw Exception("MM8 additional caster receipt differs from its native core placeholder");
         buff.caster = caster;
-        const auto role = mm8ExtendedBuffMetadataRole(key);
+        const auto role = mm8ExtendedBuffMetadataRole(key, buff, !receipt.overlayInstanceId.empty());
+        if ((!receipt.powerInstanceId.empty() && role != MM8BuffMetadataRole::POWER) ||
+            (!receipt.overlayInstanceId.empty() && role != MM8BuffMetadataRole::OVERLAY))
+            throw Exception("MM8 additional buff receipt differs from its typed native metadata role");
         if (role == MM8BuffMetadataRole::POWER)
             buff.power = restoreMetadata(*staged, receipt.powerInstanceId, buff.power);
         if (role == MM8BuffMetadataRole::OVERLAY)

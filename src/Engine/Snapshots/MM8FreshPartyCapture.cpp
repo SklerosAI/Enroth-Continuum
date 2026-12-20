@@ -56,12 +56,12 @@ static void restrictToNativeCore(Party *party, bool allowEmptyNativeParty) {
     for (int slot = 0; slot < 20; ++slot) {
         const auto key = static_cast<PartyBuff>(slot);
         auto &buff = party->pPartyBuffs[key];
+        const auto role = mm8ExtendedBuffMetadataRole(key, buff);
         if (buff.caster >= MM8PartyRecord::rosterSize) {
             if (static_cast<size_t>(buff.caster) >= fullRosterSize)
                 throw Exception("MM8 native core caster has no retained custom instance");
             buff.caster = -1;
         }
-        const auto role = mm8ExtendedBuffMetadataRole(key);
         // These words encode roster+1 only for their audited metadata roles. Real damage/drain powers and
         // physical overlay handles in other roles must never be mistaken for custom character references.
         if (role == MM8BuffMetadataRole::POWER && buff.power > MM8PartyRecord::rosterSize) {

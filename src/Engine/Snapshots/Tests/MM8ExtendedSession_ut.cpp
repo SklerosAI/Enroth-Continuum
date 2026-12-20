@@ -43,6 +43,7 @@
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyBuffs.h"
 #include "Engine/Snapshots/MM8PartyServices.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
@@ -1021,4 +1022,62 @@ UNIT_TEST(MM8ExtendedSession, RemovingTheLastBeaconPreviewClearsTheLargeEnvelope
     const MM8StagedSession reloaded(Blob::fromString(packetBytes(shrunk)), resources);
     EXPECT_FALSE(reloaded.party().pCharacters.rosterAt(49).vBeacons[4]);
     EXPECT_FALSE(readMM8SessionOwnerFeatures(reloaded.originalPacket()).requiresLargeEnvelope);
+}
+
+UNIT_TEST(MM8ExtendedSession, BoonAlternateMetadataRetainsIdentityAndRejectsTypedShadowMismatchesAtomically) {
+    ExtendedSessionFixture fixture;
+    const auto resources = fixture.resources();
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE}) {
+        auto &buff = fixture.party->pPartyBuffs[key];
+        buff = SpellBuff();
+        buff.expireTime = Time::fromHours(12);
+        buff.skillMastery = MASTERY_EXPERT;
+        buff.overlayId = 52;
+        buff.isGM = true;
+    }
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    packet.upsert("future.bin", Blob::fromString("unowned-canary"));
+    const MM8PartyRecord native(packet.read("party.bin"));
+    const auto fields = readMM8PartyBuffs(native);
+    EXPECT_EQ(fields.buffs[5].overlayId, 0);
+    EXPECT_EQ(fields.buffs[19].overlayId, 0);
+    EXPECT_EQ(fields.buffs[5].flags, 1);
+    EXPECT_EQ(fields.buffs[19].flags, 1);
+    MM8ExtendedRoster extra;
+    decodeMM8ExtendedRoster(packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &extra);
+    EXPECT_EQ(extra.partyBuffs[5].overlayInstanceId, "test:alpha");
+    EXPECT_EQ(extra.partyBuffs[19].overlayInstanceId, "test:alpha");
+    EXPECT_TRUE(extra.partyBuffs[5].powerInstanceId.empty());
+    auto retained = std::make_unique<MM8StagedSession>(Blob::fromString(packetBytes(packet)), resources);
+    const auto pointer = retained.get();
+    for (PartyBuff key : {PARTY_BUFF_FEATHER_FALL, PARTY_BUFF_WIZARD_EYE})
+        EXPECT_EQ(retained->party().pPartyBuffs[key].overlayId, 52);
+    const std::vector<std::function<void(MM8PartyBuff *)>> changes = {
+        [](auto *b) { b->expireTimeTicks = 0; }, [](auto *b) { b->power = 1; },
+        [](auto *b) { b->mastery = 0; }, [](auto *b) { b->mastery = 3; },
+        [](auto *b) { b->caster = 1; }, [](auto *b) { b->flags = 2; }, [](auto *b) { b->overlayId = 1; }
+    };
+    for (int slot : {5, 19}) {
+        for (const auto &change : changes) {
+            MM8SaveEnvelope invalid;
+            deserialize(Blob::fromString(packetBytes(packet)), &invalid);
+            MM8PartyRecord body(invalid.read("party.bin"));
+            auto changed = readMM8PartyBuffs(body);
+            change(&changed.buffs[slot]);
+            replaceMM8PartyBuffs(changed, &body);
+            Blob bytes;
+            serialize(body, &bytes);
+            invalid.upsert("party.bin", std::move(bytes));
+            EXPECT_THROW(retained = std::make_unique<MM8StagedSession>(Blob::fromString(packetBytes(invalid)), resources), Exception);
+            EXPECT_EQ(retained.get(), pointer);
+            EXPECT_EQ(retained->originalPacket().read("future.bin").str(), "unowned-canary");
+        }
+    }
+    fixture.party = std::make_unique<Party>(retained->party());
+    beginMM8ImportedSessionBacking(*fixture.party, *retained);
+    const auto again = captureMM8RetainedSession(fixture.source(), resources, retained->originalPacket());
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(again)), resources);
+    EXPECT_EQ(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId, 52);
+    EXPECT_TRUE(loaded.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].isGM);
+    EXPECT_EQ(loaded.originalPacket().read("future.bin").str(), "unowned-canary");
 }

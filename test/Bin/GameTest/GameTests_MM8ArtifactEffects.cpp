@@ -323,3 +323,77 @@ GAME_TEST(MM8ArtifactEffects, ArchangelAndFeatherEnchantProtectNativeSpeechAndIn
             EXPECT_TRUE(std::ranges::find(speeches[i], SPEECH_FALLING) == speeches[i].end());
     }
 }
+
+
+GAME_TEST(MM8NativeRecoveryProbe, Native533DoesNotBorrowMm7RecoveryWhileSyntheticSpecial17KeepsItsOwnConsumer) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    ASSERT_GE(hero.maxSkillMastery(SKILL_LEATHER), MASTERY_NOVICE);
+    hero.setSkillValue(SKILL_LEATHER, CombinedSkillValue::novice(10));
+    const auto relic = static_cast<ItemId>(533);
+    ASSERT_EQ(pItemTable->items[relic].type, ITEM_TYPE_ARMOUR);
+    ASSERT_EQ(pItemTable->items[relic].skill, SKILL_LEATHER);
+    ASSERT_EQ(pItemTable->items[relic].rarity, RARITY_RELIC);
+    ItemId ordinary = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == ITEM_TYPE_ARMOUR && pItemTable->items[id].skill == SKILL_LEATHER &&
+            pItemTable->items[id].rarity == RARITY_COMMON) {
+            ordinary = id;
+            break;
+        }
+    ASSERT_NE(ordinary, ITEM_NULL);
+    int rows = 0;
+    for (int source : {0, 1, 2}) {
+        for (int state : {0, 1, 2}) { // Worn intact, worn broken, backpack.
+            if (!source && state)
+                continue;
+            SCOPED_TRACE(fmt::format("source{} state{}", source, state));
+            game.goToInventory(0);
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            if (source) {
+                Item item = effect_test::nativeItem(source == 1 ? relic : ordinary);
+                if (source == 2)
+                    item.specialEnchantment = ITEM_ENCHANTMENT_OF_RECOVERY; // Explicit zero-generation-weight consumer fixture.
+                if (state == 2) {
+                    ASSERT_TRUE(hero.inventory.tryAdd(item));
+                } else {
+                    ASSERT_NO_FATAL_FAILURE(equip(game, item)); // Actual legal native armor input.
+                    if (state == 1)
+                        hero.inventory.entry(ITEM_SLOT_ARMOUR)->SetBroken(); // Declared negative state, not break acquisition.
+                }
+            }
+            game.goToInventory(0); // Pause ordinary frame recovery around the exact consumer probe.
+            const auto owned = ore_test::ownedItems(*pParty);
+            const auto skill = hero.getSkillValue(SKILL_LEATHER);
+            const int bonus = source == 2 && state == 0 ? 50 : 0;
+            // Complete GOG48FDDD..48FE4A checks only Special17, not NUMBER533. Recover48FB86 calls it.
+            EXPECT_EQ(hero.GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_RECOVERY), bonus);
+            bool first = false;
+            bool second = false;
+            bool clamped = true;
+            game.runGameRoutine([&] {
+                hero.timeToRecovery = 100_ticks; // Declared native recovery state, not an earned attack duration.
+                first = hero.Recover(20_ticks);
+                EXPECT_EQ(hero.timeToRecovery, bonus ? 70_ticks : 80_ticks);
+                second = hero.Recover(20_ticks);
+                EXPECT_EQ(hero.timeToRecovery, bonus ? 40_ticks : 60_ticks);
+                clamped = hero.Recover(160_ticks);
+                EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+            });
+            EXPECT_TRUE(first);
+            EXPECT_TRUE(second);
+            EXPECT_FALSE(clamped);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            EXPECT_EQ(hero.getSkillValue(SKILL_LEATHER), skill);
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 7);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_recovery_source_state_rows", rows);
+}

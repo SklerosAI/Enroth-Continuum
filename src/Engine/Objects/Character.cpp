@@ -2569,8 +2569,9 @@ int Character::GetParameterBonus(int player_parameter) const {
 int Character::GetSpecialItemBonus(ItemEnchantment enchantment) const {
     for (InventoryConstEntry entry : inventory.functionalEquipment()) {
         if (enchantment == ITEM_ENCHANTMENT_OF_RECOVERY) {
+            // Native MM8 checks only Special17. Its relic533 is not MM7 Elven Chainmail.
             if (entry->specialEnchantment == ITEM_ENCHANTMENT_OF_RECOVERY ||
-                entry->itemId == ITEM_ARTIFACT_ELVEN_CHAINMAIL)
+                (engine->gameTitle() != GameTitle::MM8 && entry->itemId == ITEM_ARTIFACT_ELVEN_CHAINMAIL))
                 return recoveryEnchantShortensRecovery() ? 10 : 50; // GrayFace's IncreaseRecoveryRateStrength default.
         }
 

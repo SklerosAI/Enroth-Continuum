@@ -1,10 +1,21 @@
 #include <array>
+#include <algorithm>
+#include <functional>
+#include <string>
+#include <vector>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/TurnBasedOverlay.h"
+#include "Engine/Timer.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -17,10 +28,13 @@
 #include "Engine/Spells/SpellEnums.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIMessageQueue.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UISpell.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4);
 static constexpr ItemId MM8_ITEM_SCROLL_MIND_BLAST = static_cast<ItemId>(358);
@@ -326,4 +340,344 @@ GAME_TEST(MM8SpellSources, SummonWispBookNeedsExpertLight) {
             EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_DONT_HAVE_THE_SKILL_TO_LEARN_S, pParty->pPickedItem.GetDisplayName()));
         }
     }
+}
+
+
+namespace cast_conservation_test {
+std::string bytes(const MM8ItemRecord &record) {
+    return std::string(reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size());
+}
+
+std::vector<MM8ItemRecord> items() {
+    std::vector<MM8ItemRecord> result;
+    for (const auto &body : ore_test::ownedItems(*pParty))
+        result.insert(result.end(), body.begin(), body.end());
+    if (pParty->pPickedItem.itemId != ITEM_NULL)
+        result.push_back(ore_test::nativeItem(pParty->pPickedItem));
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.containing_item.itemId != ITEM_NULL)
+            result.push_back(ore_test::nativeItem(sprite.containing_item));
+    std::ranges::sort(result, {}, bytes);
+    return result;
+}
+
+std::vector<MM8ItemRecord> world() {
+    std::vector<MM8ItemRecord> result;
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.containing_item.itemId != ITEM_NULL)
+            result.push_back(ore_test::nativeItem(sprite.containing_item));
+    std::ranges::sort(result, {}, bytes);
+    return result;
+}
+
+struct Costs {
+    std::array<int, 50> mana;
+    std::array<Duration, 50> recovery;
+    bool operator==(const Costs &) const = default;
+};
+
+Costs costs() {
+    Costs result;
+    for (size_t roster = 0; roster < 50; ++roster) {
+        const auto &body = pParty->pCharacters.rosterAt(roster);
+        result.mana[roster] = body.mana;
+        result.recovery[roster] = body.timeToRecovery;
+    }
+    return result;
+}
+
+MM8ItemRecord source(int id) {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, id);
+    result.setRawDword(MM8ItemDword::FLAGS, 0x80000005u);
+    result.setRawByte(MM8ItemByte::OWNER, 13);
+    result.setRawByte(MM8ItemByte::PADDING, 0xD8);
+    return result;
+}
+
+void hold(const MM8ItemRecord &record) {
+    Item item;
+    applyMM8WorldItem(record, mm8::liveInventoryContext(), &item);
+    pParty->setHoldingItem(item);
+}
+
+void fillQueue() {
+    // Declared OE pending-state fixture. Native4263CA clears prior slots, so this is not native saturation credit.
+    for (int index = 0; index < 10; ++index)
+        ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_FIRE_TORCH_LIGHT, 0, SCROLL_OR_NPC_SPELL_SKILL_VALUE,
+            ON_CAST_TargetIsParty | ON_CAST_NoRecoverySpell | ON_CAST_CastViaScroll));
+    ASSERT_FALSE(pushSpellOrRangedAttack(SPELL_FIRE_TORCH_LIGHT, 0, SCROLL_OR_NPC_SPELL_SKILL_VALUE,
+        ON_CAST_TargetIsParty | ON_CAST_NoRecoverySpell | ON_CAST_CastViaScroll));
+    ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+}
+
+class Boundary : public EngineCallObserver {
+ public:
+    Boundary(UIMessageType message, std::function<void()> action) : _old(engine->callObserver), _message(message), _action(std::move(action)) {
+        engine->callObserver = this;
+    }
+    ~Boundary() override {
+        if (_armed)
+            restore();
+        engine->callObserver = _old;
+    }
+    void trigger() {
+        ++hits;
+        _armed = true;
+        gameTimer->setPaused(true);
+        _action();
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_0); // Sentinel runs immediately after the measured consumer.
+    }
+    int hits = 0;
+
+ private:
+    void restore() {
+        pParty->bTurnBasedModeOn = false;
+        pTurnEngine->turn_stage = TE_NONE;
+        turnBasedOverlay.reset();
+        gameTimer->setPaused(true);
+        _armed = false;
+    }
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call != CALL_PROCESS_UIMSG || type != typeid(UIMessageType))
+            return;
+        const auto message = *static_cast<const UIMessageType *>(data);
+        if (message == UIMSG_0 && _armed) {
+            restore(); // Declared partial phases never escape admission into turn AI, HUD or overlay.
+            return;
+        }
+        if (message == _message && hits == 0)
+            trigger();
+    }
+    EngineCallObserver *_old;
+    UIMessageType _message;
+    std::function<void()> _action;
+    bool _armed = false;
+};
+
+void reset(EngineController &game, int caster, bool full) {
+    pParty->bTurnBasedModeOn = false;
+    pTurnEngine->turn_stage = TE_NONE;
+    CastSpellInfoHelpers::cancelSpellCastInProgress();
+    CastSpellInfoHelpers::castSpell();
+    game.goToGame();
+    gameTimer->setPaused(true); // Ordinary menu/cancel closure can unpause the clock between declared rows.
+    pParty->takeHoldingItem();
+    pSpriteObjects.clear(); // Explicit isolated cast scene before each measured ownership baseline.
+    pParty->setActiveCharacterIndex(caster);
+    for (auto &body : pParty->pCharacters) {
+        body.inventory.clear();
+        body.classType = CLASS_MM8_NECROMANCER;
+        body.mm8ClassForm.reset();
+        body.conditions.resetAll();
+        body.health = 100;
+        body.mana = 127;
+        body.timeToRecovery = 0_ticks;
+        for (Skill skill : {SKILL_FIRE, SKILL_BODY, SKILL_MIND})
+            body.setSkillValue(skill, CombinedSkillValue(5, MASTERY_MASTER));
+        for (SpellId spell : {SPELL_FIRE_FIRE_BOLT, SPELL_FIRE_FIRE_AURA, SPELL_BODY_CURE_WEAKNESS})
+            body.setSpellKnown(spell);
+        if (full)
+            while (mm8::addItemById(&body.inventory, static_cast<ItemId>(200), 1)) {}
+    }
+}
+} // namespace cast_conservation_test
+
+GAME_TEST(MM8SpellSources, ActualCancellationAndRejectedQueueBoundariesConserveEveryPhysicalSourceAndCost) {
+    namespace cc = cast_conservation_test;
+    ASSERT_NO_FATAL_FAILURE(createHero(game));
+    fiveMemberParty();
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    const bool wasPaused = gameTimer->isPaused();
+    gameTimer->setPaused(true);
+    MM_AT_SCOPE_EXIT({
+        pParty->bTurnBasedModeOn = false;
+        pTurnEngine->turn_stage = TE_NONE;
+        gameTimer->setPaused(wasPaused);
+    });
+    struct Target { SpellId spell; int scroll; };
+    constexpr std::array<Target, 3> targets = {{{SPELL_FIRE_FIRE_BOLT, 301}, {SPELL_BODY_CURE_WEAKNESS, 366}, {SPELL_FIRE_FIRE_AURA, 303}}};
+    int cancelRows = 0;
+    for (const auto target : targets) {
+        for (bool scroll : {false, true}) {
+            for (int caster : {0, 4}) {
+                for (int conflict : {0, 1, 2}) {
+                    SCOPED_TRACE(fmt::format("cancel spell{} scroll{} caster{} conflict{}", std::to_underlying(target.spell), scroll, caster, conflict));
+                    ASSERT_NO_FATAL_FAILURE(cc::reset(game, caster, conflict == 2));
+                    if (target.spell == SPELL_BODY_CURE_WEAKNESS)
+                        for (auto &body : pParty->pCharacters)
+                            body.classType = CLASS_MM8_PRIEST_OF_LIGHT;
+                    const auto original = cc::source(target.scroll);
+                    if (scroll) {
+                        cc::hold(original);
+                        useHeldItemOnPortrait(game, caster);
+                        game.tick(2);
+                    } else {
+                        game.castSpell(caster, target.spell);
+                        game.tick();
+                    }
+                    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                    ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                    if (scroll)
+                        EXPECT_EQ(ore_test::nativeItem(pGUIWindow_CastTargetedSpell->spellInfo()->scroll), original);
+                    if (conflict)
+                        cc::hold(cc::source(2)); // Independent held owner arrives after the target picker owns its source.
+                    auto expected = cc::items();
+                    if (scroll)
+                        expected.push_back(original);
+                    std::ranges::sort(expected, {}, cc::bytes);
+                    auto expectedBags = ore_test::ownedItems(*pParty);
+                    auto expectedWorld = cc::world();
+                    if (scroll && conflict == 1)
+                        expectedBags[pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex())].push_back(cc::source(2));
+                    if (scroll && conflict == 2)
+                        expectedWorld.push_back(cc::source(2));
+                    std::ranges::sort(expectedWorld, {}, cc::bytes);
+                    const auto beforeCosts = cc::costs();
+                    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                    game.tick(2);
+                    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                    EXPECT_EQ(cc::items(), expected);
+                    EXPECT_EQ(ore_test::ownedItems(*pParty), expectedBags);
+                    EXPECT_EQ(cc::world(), expectedWorld);
+                    EXPECT_EQ(cc::costs(), beforeCosts);
+                    if (scroll)
+                        EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), original);
+                    CastSpellInfoHelpers::cancelSpellCastInProgress();
+                    EXPECT_EQ(cc::items(), expected); // Repeated cancellation cannot republish the queued owner.
+                    ++cancelRows;
+                }
+            }
+        }
+    }
+    int rejectRows = 0;
+    for (int caster : {0, 4}) {
+        for (int kind : {0, 1, 2, 3}) { // Learned quick key, deferred actor scroll, immediate item scroll, equipped wand.
+            for (int rejection : {0, 1, 2}) { // Wait, movement, declared full OE queue.
+                SCOPED_TRACE(fmt::format("reject caster{} kind{} boundary{}", caster, kind, rejection));
+                ASSERT_NO_FATAL_FAILURE(cc::reset(game, caster, false));
+                auto &body = pParty->pCharacters[caster];
+                body.uQuickSpell = SPELL_FIRE_FIRE_BOLT;
+                if (kind == 1 || kind == 2) {
+                    cc::hold(cc::source(kind == 1 ? 301 : 303));
+                } else {
+                    cc::hold(cc::source(2));
+                }
+                if (kind == 3) {
+                    Item wand;
+                    applyMM8WorldItem(cc::source(152), mm8::liveInventoryContext(), &wand);
+                    wand.numCharges = wand.maxCharges = 2;
+                    ASSERT_TRUE(body.inventory.equip(ITEM_SLOT_MAIN_HAND, wand));
+                }
+                const auto before = cc::items();
+                const auto beforeBags = ore_test::ownedItems(*pParty);
+                const auto beforeWorld = cc::world();
+                const auto beforeCosts = cc::costs();
+                const auto inject = [&] {
+                    if (rejection == 2) {
+                        cc::fillQueue();
+                    } else {
+                        pParty->bTurnBasedModeOn = true;
+                        pTurnEngine->turn_stage = rejection == 0 ? TE_WAIT : TE_MOVEMENT;
+                    }
+                };
+                const UIMessageType message = kind == 0 ? UIMSG_CastQuickSpell : kind == 1 ? UIMSG_SpellScrollUse :
+                    kind == 2 ? UIMSG_0 : UIMSG_Attack;
+                cc::Boundary boundary(message, inject); // Declared state changes at the real consumer, never replace user input.
+                if (kind == 2)
+                    boundary.trigger(); // Item-target admission is synchronous with the actual portrait mouse event.
+                if (kind == 1 || kind == 2) {
+                    useHeldItemOnPortrait(game, caster);
+                } else {
+                    gameTimer->setPaused(false); // Paused input deliberately ignores gameplay attack/quick keys.
+                    game.pressAndReleaseKey(kind == 0 ? PlatformKey::KEY_S : PlatformKey::KEY_A);
+                }
+                game.tick(3);
+                EXPECT_EQ(boundary.hits, 1);
+                EXPECT_EQ(cc::items(), before);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), beforeBags);
+                EXPECT_EQ(cc::world(), beforeWorld);
+                EXPECT_EQ(cc::costs(), beforeCosts);
+                EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                ++rejectRows;
+            }
+        }
+    }
+    int wandRows = 0;
+    for (int caster : {0, 4}) {
+        for (bool destroyEmpty : {false, true}) {
+            for (int charges : {1, 2}) {
+                for (bool rejected : {true, false}) {
+                    SCOPED_TRACE(fmt::format("wand caster{} destroy{} charges{} rejected{}", caster, destroyEmpty, charges, rejected));
+                    ASSERT_NO_FATAL_FAILURE(cc::reset(game, caster, false));
+                    engine->config->gameplay.DestroyDischargedWands.setValue(destroyEmpty);
+                    auto &body = pParty->pCharacters[caster];
+                    Item wand;
+                    applyMM8WorldItem(cc::source(152), mm8::liveInventoryContext(), &wand);
+                    wand.numCharges = wand.maxCharges = charges;
+                    ASSERT_TRUE(body.inventory.equip(ITEM_SLOT_MAIN_HAND, wand));
+                    cc::hold(cc::source(2));
+                    const auto original = ore_test::nativeItem(*body.inventory.entry(ITEM_SLOT_MAIN_HAND));
+                    auto expected = cc::items();
+                    auto expectedBags = ore_test::ownedItems(*pParty);
+                    const auto expectedWorld = cc::world();
+                    const auto beforeCosts = cc::costs();
+                    if (!rejected) {
+                        const bool removed = destroyEmpty && charges == 1;
+                        auto changed = original;
+                        changed.setRawDword(MM8ItemDword::CHARGES, charges - 1);
+                        const auto replace = [&](auto *records) {
+                            const auto found = std::ranges::find(*records, original);
+                            ASSERT_NE(found, records->end());
+                            if (removed)
+                                records->erase(found);
+                            else
+                                *found = changed;
+                        };
+                        ASSERT_NO_FATAL_FAILURE(replace(&expected));
+                        ASSERT_NO_FATAL_FAILURE(replace(&expectedBags[pParty->pCharacters.rosterIdAt(caster)]));
+                        std::ranges::sort(expected, {}, cc::bytes);
+                    }
+                    cc::Boundary boundary(UIMSG_Attack, [&] {
+                        if (rejected)
+                            cc::fillQueue();
+                    });
+                    gameTimer->setPaused(false);
+                    game.pressAndReleaseKey(PlatformKey::KEY_A);
+                    game.tick(2);
+                    EXPECT_EQ(boundary.hits, 1);
+                    EXPECT_EQ(cc::items(), expected);
+                    EXPECT_EQ(ore_test::ownedItems(*pParty), expectedBags);
+                    EXPECT_EQ(cc::world(), expectedWorld);
+                    EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), cc::source(2));
+                    EXPECT_EQ(cc::costs().mana, beforeCosts.mana);
+                    if (rejected) {
+                        EXPECT_EQ(cc::costs(), beforeCosts);
+                    } else {
+                        EXPECT_GT(body.timeToRecovery, 0_ticks);
+                        EXPECT_TRUE(std::ranges::any_of(pSpriteObjects, [](const auto &sprite) {
+                            return sprite.uSpellID == SPELL_FIRE_FIRE_BOLT;
+                        }));
+                    }
+                    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+                    ++wandRows;
+                }
+            }
+        }
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_cancel_owner_capacity_rows", cancelRows);
+    testing::Test::RecordProperty("actual_rejected_queue_boundary_rows", rejectRows);
+    testing::Test::RecordProperty("actual_last_charge_saturation_and_admitted_controls", wandRows);
+    EXPECT_EQ(cancelRows, 36);
+    EXPECT_EQ(rejectRows, 24);
+    EXPECT_EQ(wandRows, 16);
 }

@@ -5261,7 +5261,7 @@ void Character::_42ECB5_CharacterAttacksActor() {
             wandSpell = spellForWand(wand_item_id);
         }
         const bool admitted = pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
-        if (!admitted && engine->gameTitle() == GameTitle::MM7)
+        if (!admitted && (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8))
             return;
 
         // reduce wand charges

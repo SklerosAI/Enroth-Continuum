@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <utility>
@@ -30,6 +31,18 @@ stru262_TurnBased *pTurnEngine = new stru262_TurnBased;
 
 //----- (00404544) --------------------------------------------------------
 void stru262_TurnBased::SortTurnQueue() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        std::erase_if(pQueue, [](const TurnBased_QueueElem &element) {
+            if (element.uPackedID.type() == OBJECT_Character)
+                return !pParty->pCharacters[element.uPackedID.id()].CanAct();
+            if (element.uPackedID.type() == OBJECT_Actor && !pActors[element.uPackedID.id()].CanAct()) {
+                pActors[element.uPackedID.id()].ResetQueue();
+                return true;
+            }
+            return false;
+        });
+    }
+
     int active_actors;
     TurnBased_QueueElem *current_top;   // eax@16
     TurnBased_QueueElem *test_element;  // ecx@18

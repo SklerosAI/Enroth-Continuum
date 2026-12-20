@@ -642,3 +642,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 COMBAT-01 with native slaying repair, one-game physical/wand consumers, unused Blaster disposition and full shared damage integration.
 - 2026-12-20: Close MM8 COMBAT-02 with original hit, armor, evasion and projectile-range repairs, finite defense consumers and affected runtime integration.
 - 2026-12-20: Close MM8 COMBAT-03 with one-game action, recovery, movement and targeting-interruption matrices, retaining unchanged runtime integration evidence.
+- 2026-12-20: Close MM8 COMBAT-04 with all-position participation matrices and repair incapable queue filtering before initiative sorting.

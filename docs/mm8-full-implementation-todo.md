@@ -422,7 +422,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
   consumers.
 - [x] **COMBAT-02** Verify hit, armor, shields, blocking, resistance, luck, damage reduction and immunity behavior.
 - [x] **COMBAT-03** Verify attack, shoot, pass, recovery, movement and interruption in real time and turn-based mode.
-- [ ] **COMBAT-04** Exercise all occupied positions, changing party sizes and incapacitated/recovering members.
+- [x] **COMBAT-04** Exercise all occupied positions, changing party sizes and incapacitated/recovering members.
 - [ ] **COMBAT-05** Audit native monster variants, hostility, target preferences, factions and actor-to-actor behavior
   through a finite catalog.
   Native factions, immobility and class/current-face preferences have representative controls, including a

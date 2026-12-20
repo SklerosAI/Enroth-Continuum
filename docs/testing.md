@@ -115,6 +115,14 @@ input, turn attack/movement phase gates and movement completion, and paused lear
 both modes. Spellbook confirmation queues a cast for the next frame, so targeting observations wait for that
 normal dispatch. The hidden weapon-impact filter also supports an actions capture after an actual movement step.
 
+The participation matrices initialize once per consumer. Actual actions cover all occupied positions at sizes one
+through five in both modes, with nonadjacent retained sources and full-roster conservation. Recovering inspection,
+unconscious portrait refusal and long-recovery queue membership have separate observations. Explicit production
+round refresh covers all six action-blocking conditions and is distinguished from naturally advanced rounds.
+The fixture clears MM8's four extended skills, which the generic skill segment does not enumerate. The hidden
+weapon-impact capture also supports a five-member participation scene with an unconscious ally and fifth-slot bow.
+
+
 
 
 

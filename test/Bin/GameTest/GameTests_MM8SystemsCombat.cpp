@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
+#include <string>
 #include <string_view>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -391,6 +393,86 @@ void movementPhase(EngineController &game) {
     ASSERT_EQ(pTurnEngine->turn_stage, TE_MOVEMENT);
 }
 
+constexpr std::array<size_t, 5> participationRoster = {0, 7, 11, 28, 49};
+
+void participationScene(EngineController &game, int count, int ready, bool bow) {
+    ASSERT_NO_FATAL_FAILURE(resetScene(game));
+    pParty->days_played_without_rest = 0; // Each row isolates participation from accumulated dawn starvation.
+    pParty->pCharacters.setActiveRosterIds(std::span<const size_t>(participationRoster).first(count));
+    pParty->setActiveCharacterIndex(0);
+    pParty->pTurnBasedCharacterRecoveryTimes.fill(0_ticks);
+    for (int slot = 0; slot < count; ++slot) {
+        auto &hero = pParty->pCharacters[slot];
+        body(hero);
+        for (Skill skill : {SKILL_DARK_ELF_ABILITY, SKILL_VAMPIRE_ABILITY, SKILL_DRAGON_ABILITY, SKILL_REGENERATION})
+            hero.setSkillValue(skill, CombinedSkillValue::none());
+        hero.uBirthYear = pParty->uCurrentYear - 25;
+        hero.sAgeModifier = 0;
+        if (hero.uCurrentFace == 24 || hero.uCurrentFace == 25)
+            hero.uCurrentFace = 0; // Humanoid equipment is an explicit appearance/class fixture for this ownership matrix.
+        GameUI_ReloadPlayerPortraits(slot, hero.uCurrentFace);
+        const ItemId id = bow ? nativeType(ITEM_TYPE_BOW) : static_cast<ItemId>(1);
+        const ItemSlot hand = bow ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND;
+        ASSERT_NO_FATAL_FAILURE(equip(hero, id, hand));
+        ASSERT_TRUE(hero.inventory.entry(hand)->mm8RawRecord);
+        hero.inventory.entry(hand)->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, static_cast<uint8_t>(0x80 + slot));
+        hero.timeToRecovery = slot == ready ? 0_ticks : 5000_ticks;
+    }
+}
+
+void enterParticipantTurn(EngineController &game, int slot) {
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    for (int frame = 0; frame < 500 && !(pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() &&
+         pParty->activeCharacterIndex() == slot); ++frame)
+        game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), slot);
+    ASSERT_FALSE(pTurnEngine->pQueue.empty());
+    ASSERT_EQ(pTurnEngine->pQueue.front().uPackedID, Pid::character(slot));
+}
+
+std::vector<std::pair<int, int>> rosterVitals() {
+    std::vector<std::pair<int, int>> result;
+    for (const auto &hero : pParty->pCharacters.roster())
+        result.emplace_back(hero.health, hero.mana);
+    return result;
+}
+
+std::vector<std::string> retainedIdentities() {
+    std::vector<std::string> result;
+    for (const auto &binding : pParty->pCharacters.mm8Bindings())
+        result.push_back(binding.instanceId);
+    return result;
+}
+
+std::vector<int> occupiedQueueSlots() {
+    std::vector<int> result;
+    for (const auto &entry : pTurnEngine->pQueue)
+        if (entry.uPackedID.type() == OBJECT_Character)
+            result.push_back(entry.uPackedID.id());
+    std::ranges::sort(result);
+    return result;
+}
+
+int occupiedInitiative(int slot) {
+    for (const auto &entry : pTurnEngine->pQueue)
+        if (entry.uPackedID == Pid::character(slot))
+            return entry.actor_initiative;
+    return -1;
+}
+
+std::vector<std::pair<Pid, MM8ItemRecord>> arrowCopies() {
+    std::vector<std::pair<Pid, MM8ItemRecord>> result;
+    const auto context = mm8::liveInventoryContext();
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid.type() == OBJECT_Character)
+            result.emplace_back(sprite.spell_caster_pid, captureMM8WorldItem(sprite.containing_item, context));
+    return result;
+}
+
 }  // namespace systems_combat
 
 GAME_TEST(MM8SystemsCombat, TenWeaponStylesCommitRealtimeBrokenAndTurnBasedInputsInOneGame) {
@@ -586,6 +668,44 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
     auto &hero = pParty->pCharacters[0];
     sc::body(hero);
+    if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "participation") {
+        sc::UpperIntegerRollsRandom upper;
+        RandomEngine *previous = grng;
+        ScopeGuard restore([&] { grng = previous; });
+        grng = &upper;
+        ASSERT_NO_FATAL_FAILURE(sc::participationScene(game, 5, 4, true));
+        for (Character &member : pParty->pCharacters) {
+            member.uLevel = 20;
+            member.health = member.GetMaxHealth();
+            member.mana = member.GetMaxMana();
+        }
+        auto &blocked = pParty->pCharacters[1];
+        blocked.SetCondition(CONDITION_UNCONSCIOUS, 0);
+        blocked.health = 0;
+        blocked.timeToRecovery = 0_ticks;
+        const int actor = sc::target(game, 1200);
+        ASSERT_NO_FATAL_FAILURE(sc::enterParticipantTurn(game, 4));
+        ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
+        const auto &archer = pParty->pCharacters[4];
+        const Item descriptor(archer.inventory.entry(ITEM_SLOT_BOW)->itemId);
+        const auto copied = captureMM8WorldItem(*archer.inventory.entry(ITEM_SLOT_BOW), mm8::liveInventoryContext());
+        auto arrows = tapes.custom(sc::arrowCopies);
+        auto hp = actorTapes.hp(actor);
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 200 && hp.delta() == 0; ++frame)
+            game.tick();
+        EXPECT_EQ(hp, tape(10000, 10000 - descriptor.GetDamageDice() * descriptor.GetDamageRoll() - descriptor.GetDamageMod()));
+        const std::vector<std::pair<Pid, MM8ItemRecord>> expected = {{Pid(OBJECT_Character, 49), copied}};
+        EXPECT_CONTAINS(arrows, expected);
+        EXPECT_TRUE(blocked.conditions.has(CONDITION_UNCONSCIOUS));
+        EXPECT_EQ(sc::occupiedQueueSlots(), (std::vector<int>{0, 2, 3, 4}));
+        test.stopTaping();
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+        return;
+    }
     if (const char *kind = std::getenv("MM8_SYSTEMS_CAPTURE_KIND"); kind && std::string_view(kind) == "actions") {
         hero.uLevel = 20;
         hero.health = hero.GetMaxHealth();
@@ -2246,4 +2366,237 @@ GAME_TEST(MM8SystemsCombat, AttackAndPassPreservePausedLearnedTargetingUntilEsca
     EXPECT_EQ(interruptions, 8);
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("paused_targeting_interruptions", interruptions);
+}
+
+GAME_TEST(MM8SystemsCombat, EveryOccupiedPositionOwnsMeleeBowAndPassAcrossAllPartySizesAndBothModes) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    sc::UpperIntegerRollsRandom upper;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &upper;
+    int rows = 0;
+    for (int count = 1; count <= 5; ++count) {
+        for (int acting = 0; acting < count; ++acting) {
+            for (bool turns : {false, true}) {
+                for (int action = 0; action < 3; ++action) {
+                    SCOPED_TRACE(fmt::format("count{} acting{} turns{} action{}", count, acting, turns, action));
+                    const bool bow = action == 1;
+                    ASSERT_NO_FATAL_FAILURE(sc::participationScene(game, count, acting, bow));
+                    const int actor = sc::target(game, bow ? 1200 : 300);
+                    ASSERT_NO_FATAL_FAILURE(sc::select(game, sc::participationRoster[acting]));
+                    if (turns)
+                        ASSERT_NO_FATAL_FAILURE(sc::enterParticipantTurn(game, acting));
+                    ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
+                    auto &hero = pParty->pCharacters[acting];
+                    ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+                    const ItemSlot hand = bow ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND;
+                    const Item descriptor(hero.inventory.entry(hand)->itemId);
+                    const auto copied = captureMM8WorldItem(*hero.inventory.entry(hand), mm8::liveInventoryContext());
+                    const int damage = action == 2 ? 0 : descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+                    const auto caches = pParty->pTurnBasedCharacterRecoveryTimes;
+                    std::vector<int> scheduleBefore;
+                    std::vector<Duration> recoveryBefore;
+                    for (int slot = 0; slot < count; ++slot) {
+                        scheduleBefore.push_back(sc::occupiedInitiative(slot));
+                        recoveryBefore.push_back(pParty->pCharacters[slot].timeToRecovery);
+                    }
+                    const auto initiative = pTurnEngine->turn_initiative;
+                    const auto round = pTurnEngine->turns_count;
+                    const auto stage = pTurnEngine->turn_stage;
+                    auto hp = actorTapes.hp(actor);
+                    auto vitals = tapes.custom(sc::rosterVitals);
+                    auto owned = tapes.custom(sc::physicalItems);
+                    auto xp = tapes.custom(sc::experience);
+                    auto identities = tapes.custom(sc::retainedIdentities);
+                    auto arrows = tapes.custom(sc::arrowCopies);
+                    test.startTaping();
+                    game.tick();
+                    game.pressAndReleaseKey(action == 2 ? PlatformKey::KEY_B : PlatformKey::KEY_A);
+                    game.tick(2);
+                    if (!turns) {
+                        EXPECT_GT(hero.timeToRecovery, 0_ticks);
+                    } else {
+                        EXPECT_TRUE(pTurnEngine->turn_initiative != initiative || pTurnEngine->turns_count != round || pTurnEngine->turn_stage != stage);
+                    }
+                    for (int frame = 0; frame < 200 && damage && hp.delta() == 0; ++frame)
+                        game.tick();
+                    EXPECT_EQ(hp, damage ? tape(10000, 10000 - damage) : tape(10000));
+                    if (bow) {
+                        const std::vector<std::pair<Pid, MM8ItemRecord>> expected = {{Pid(OBJECT_Character, static_cast<int>(sc::participationRoster[acting])), copied}};
+                        EXPECT_CONTAINS(arrows, expected);
+                    } else {
+                        EXPECT_EQ(arrows, tape(arrows.front()));
+                    }
+                    for (int slot = 0; slot < count; ++slot) {
+                        if (slot != acting) {
+                            if (turns) {
+                                EXPECT_GT(scheduleBefore[slot], 100);
+                                EXPECT_GE(sc::occupiedInitiative(slot), scheduleBefore[slot] - 100);
+                                EXPECT_LE(sc::occupiedInitiative(slot), scheduleBefore[slot]);
+                            } else {
+                                EXPECT_GT(pParty->pCharacters[slot].timeToRecovery, recoveryBefore[slot] - 1000_ticks);
+                                EXPECT_LE(pParty->pCharacters[slot].timeToRecovery, recoveryBefore[slot]);
+                            }
+                        }
+                    }
+                    if (turns) {
+                        for (int slot = 0; slot < 5; ++slot)
+                            if (slot != acting)
+                                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[slot], caches[slot]);
+                    }
+                    EXPECT_EQ(vitals, tape(vitals.front()));
+                    EXPECT_EQ(owned, tape(owned.front()));
+                    EXPECT_EQ(xp, tape(xp.front()));
+                    EXPECT_EQ(identities, tape(identities.front()));
+                    EXPECT_EQ(pParty->pCharacters.size(), count);
+                    for (int slot = 0; slot < count; ++slot)
+                        EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), sc::participationRoster[slot]);
+                    test.stopTaping();
+                    ASSERT_NO_FATAL_FAILURE(sc::leaveTurns(game));
+                    ++rows;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(rows, 90);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("all_position_action_rows", rows);
+}
+
+GAME_TEST(MM8SystemsCombat, RecoveringInspectionAndUnconsciousPortraitRefusalKeepTheOnlyReadyRetainedActionOwner) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    const bool previousFix = engine->config->gameplay.FixMM8InactivePlayersActing.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8InactivePlayersActing.setValue(previousFix));
+    engine->config->gameplay.FixMM8InactivePlayersActing.setValue(true);
+    sc::UpperIntegerRollsRandom upper;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &upper;
+    int rows = 0;
+    for (int count = 2; count <= 5; ++count) {
+        for (int inspected = 0; inspected < count; ++inspected) {
+            for (bool unconscious : {false, true}) {
+                for (bool turns : {false, true}) {
+                    const int ready = (inspected + 1) % count;
+                    SCOPED_TRACE(fmt::format("count{} inspected{} ready{} unconscious{} turns{}", count, inspected, ready, unconscious, turns));
+                    ASSERT_NO_FATAL_FAILURE(sc::participationScene(game, count, ready, false));
+                    auto &blocked = pParty->pCharacters[inspected];
+                    if (unconscious) {
+                        blocked.SetCondition(CONDITION_UNCONSCIOUS, 0);
+                        blocked.timeToRecovery = 0_ticks;
+                        ASSERT_FALSE(blocked.CanAct());
+                    }
+                    const int actor = sc::target(game, 300);
+                    ASSERT_NO_FATAL_FAILURE(sc::select(game, sc::participationRoster[ready]));
+                    if (turns)
+                        ASSERT_NO_FATAL_FAILURE(sc::enterParticipantTurn(game, ready));
+                    game.pressGuiButton(fmt::format("Game_Character{}", inspected + 1));
+                    game.tick();
+                    if (!turns) {
+                        ASSERT_TRUE(pParty->hasActiveCharacter());
+                        EXPECT_EQ(pParty->activeCharacterIndex(), unconscious ? ready : inspected);
+                    }
+                    if (turns) {
+                        std::vector<int> expected;
+                        for (int slot = 0; slot < count; ++slot)
+                            if (!unconscious || slot != inspected)
+                                expected.push_back(slot);
+                        EXPECT_EQ(sc::occupiedQueueSlots(), expected);
+                    }
+                    ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
+                    const auto caches = pParty->pTurnBasedCharacterRecoveryTimes;
+                    std::vector<int> scheduleBefore;
+                    std::vector<Duration> recoveryBefore;
+                    for (int slot = 0; slot < count; ++slot) {
+                        scheduleBefore.push_back(sc::occupiedInitiative(slot));
+                        recoveryBefore.push_back(pParty->pCharacters[slot].timeToRecovery);
+                    }
+                    auto hp = actorTapes.hp(actor);
+                    auto vitals = tapes.custom(sc::rosterVitals);
+                    auto owned = tapes.custom(sc::physicalItems);
+                    auto xp = tapes.custom(sc::experience);
+                    auto identities = tapes.custom(sc::retainedIdentities);
+                    test.startTaping();
+                    game.tick();
+                    game.pressAndReleaseKey(PlatformKey::KEY_A);
+                    game.tick(2);
+                    EXPECT_EQ(hp, tape(10000, 9991));
+                    if (!turns)
+                        EXPECT_GT(pParty->pCharacters[ready].timeToRecovery, 0_ticks);
+                    if (unconscious) {
+                        EXPECT_TRUE(blocked.conditions.has(CONDITION_UNCONSCIOUS));
+                        EXPECT_EQ(blocked.timeToRecovery, 0_ticks);
+                    }
+                    for (int slot = 0; slot < count; ++slot) {
+                        if (slot == ready || (unconscious && slot == inspected))
+                            continue;
+                        if (turns) {
+                            EXPECT_GT(scheduleBefore[slot], 100);
+                            EXPECT_GE(sc::occupiedInitiative(slot), scheduleBefore[slot] - 100);
+                            EXPECT_LE(sc::occupiedInitiative(slot), scheduleBefore[slot]);
+                        } else {
+                            EXPECT_GT(pParty->pCharacters[slot].timeToRecovery, recoveryBefore[slot] - 1000_ticks);
+                            EXPECT_LE(pParty->pCharacters[slot].timeToRecovery, recoveryBefore[slot]);
+                        }
+                    }
+                    if (turns) {
+                        for (int slot = 0; slot < 5; ++slot)
+                            if (slot != ready)
+                                EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes[slot], caches[slot]);
+                    }
+                    EXPECT_EQ(vitals, tape(vitals.front()));
+                    EXPECT_EQ(owned, tape(owned.front()));
+                    EXPECT_EQ(xp, tape(xp.front()));
+                    EXPECT_EQ(identities, tape(identities.front()));
+                    test.stopTaping();
+                    ASSERT_NO_FATAL_FAILURE(sc::leaveTurns(game));
+                    ++rows;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(rows, 56);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("blocked_position_action_rows", rows);
+}
+
+GAME_TEST(MM8SystemsCombat, LongRecoveryQueuesRetainOnlyCapableMembersAcrossEveryIncapacitatedPosition) {
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    int rows = 0;
+    for (int count : {3, 5}) {
+        for (int blockedSlot = 0; blockedSlot < count; ++blockedSlot) {
+            for (Condition condition : {CONDITION_SLEEP, CONDITION_PARALYZED, CONDITION_UNCONSCIOUS,
+                 CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED}) {
+                SCOPED_TRACE(fmt::format("count{} blocked{} condition{}", count, blockedSlot, std::to_underlying(condition)));
+                const int ready = (blockedSlot + 1) % count;
+                ASSERT_NO_FATAL_FAILURE(sc::participationScene(game, count, ready, false));
+                auto &blocked = pParty->pCharacters[blockedSlot];
+                blocked.SetCondition(condition, 0);
+                ASSERT_FALSE(blocked.CanAct());
+                for (int slot = 0; slot < count; ++slot)
+                    ASSERT_EQ(pParty->pCharacters[slot].CanAct(), slot != blockedSlot);
+                const auto vitals = sc::rosterVitals();
+                const auto identities = sc::retainedIdentities();
+                pParty->setActiveCharacterIndex(ready);
+                ASSERT_NO_FATAL_FAILURE(sc::enterParticipantTurn(game, ready));
+                game.runGameRoutine([] { pTurnEngine->StartTurn(); }); // Explicit production round-refresh boundary.
+                std::vector<int> expected;
+                for (int slot = 0; slot < count; ++slot)
+                    if (slot != blockedSlot)
+                        expected.push_back(slot);
+                EXPECT_EQ(sc::occupiedQueueSlots(), expected);
+                EXPECT_FALSE(blocked.CanAct());
+                EXPECT_EQ(sc::rosterVitals(), vitals);
+                EXPECT_EQ(sc::retainedIdentities(), identities);
+                ASSERT_NO_FATAL_FAILURE(sc::leaveTurns(game));
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 48);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("long_recovery_incapacitated_queue_rows", rows);
 }

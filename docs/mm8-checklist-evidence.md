@@ -923,6 +923,39 @@ which is retained explicitly. Current focused tests, scoped static analysis and 
 pass. Complete occupied-state participation, actor variants, spell lifecycles, conditions, queued projectiles,
 saved-combat and installed play remain separate requirements.
 
+### COMBAT-04
+
+One-game participation matrices exercise melee, bow and Pass through actual input at every occupied position for
+party sizes one through five, in real time and turn mode. Nonadjacent retained IDs distinguish source identity from
+occupied position. Actual arrows retain the declared world owner and copied item backing. All fifty physical,
+vital, XP and retained identity owners remain conserved. Nonacting recovery and turn caches retain their owners.
+
+Recovering portraits remain inspectable while actual attacks choose the only ready member. Unconscious portraits
+refuse selection. Separate production round-refresh cases cover every position of three- and five-member parties
+under Sleep, Paralysis, Unconsciousness, Death, Petrification and Eradication. Incapable MM8 queue entries are removed
+before initiative ordering, so they cannot displace capable members with long recovery. Actor queue-reset behavior
+is preserved. MM6 and MM7 retain the legacy path. Existing actual Inn membership and solo/five-member turn controls
+supply the changing-party and whole-party incapacity witnesses.
+
+Source owners:
+
+- [Turn queue](../src/Engine/TurnEngine/TurnEngine.cpp), [action eligibility](../src/Engine/Objects/Character.cpp)
+- [World source](../src/Engine/MM8/MM8WorldSource.cpp), [party defeat](../src/Engine/MM8/MM8PartyDeath.cpp)
+
+Executed witnesses:
+
+- `MM8SystemsCombat.EveryOccupiedPositionOwnsMeleeBowAndPassAcrossAllPartySizesAndBothModes`,
+  `MM8SystemsCombat.RecoveringInspectionAndUnconsciousPortraitRefusalKeepTheOnlyReadyRetainedActionOwner`,
+  `MM8SystemsCombat.LongRecoveryQueuesRetainOnlyCapableMembersAcrossEveryIncapacitatedPosition`
+  ([definition](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp))
+- `MM8ReadyActions.*`, `MM8TurnBased.*`, native turn-membership transactions and nonadjacent defeat revival
+
+Limit: Occupancy, appearance/class, equipment, skills, readiness and safe placement are declared prerequisites.
+Direct production round refresh is identified separately from actual input. Generic skill reset omits MM8's four
+extended skills, so this fixture clears those explicitly and declares rested state. Full unit and affected MM8/MM7
+suites, enabled MM8 complements, scoped static analysis and the current hidden participation capture pass.
+No save layout or public ABI changes. Installed and long campaign play retain their own acceptance.
+
 ### COMBAT-12
 
 Native defeat restores occupied maxHP/SP and destination, advances week/clears carried gold, preserves

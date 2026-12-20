@@ -271,6 +271,9 @@ void stru262_TurnBased::AITurnBasedAction() {
 
         for (ActorBuff j : pActors[i].buffs.indices())
             pActors[i].buffs[j].IsBuffExpiredToTime(pParty->GetPlayingTime());
+        if (engine->gameTitle() == GameTitle::MM8)
+            for (SpellBuff &buff : curr_actor->mm8Buffs)
+                buff.IsBuffExpiredToTime(pParty->GetPlayingTime());
 
         if (pActors[i].buffs[ACTOR_BUFF_SHRINK].Expired()) {
             pActors[i].height = pMonsterList->monsters[pActors[i].monsterInfo.id].monsterHeight;

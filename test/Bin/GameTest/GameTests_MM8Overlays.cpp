@@ -13,18 +13,23 @@
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Graphics/Overlays.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8OverlaySnapshot.h"
 #include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIEnums.h"
+#include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/MM8HudLayout.h"
@@ -37,6 +42,7 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/ScopedRollback.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/Math/TrigLut.h"
 
 static void createCaster(EngineController &game) {
     // Creates the MM8 hero as a Vampire, who has spell points, and enters the first map.
@@ -622,4 +628,212 @@ GAME_TEST(MM8BuffLifecycle, NativeReplacementOrderingPreservesFlagsAndWholeOverl
         testing::Test::RecordProperty("retained_same_overlay_metadata", sameMetadata);
         testing::Test::RecordProperty("ignored_unowned_overlay_metadata", unownedMetadata);
     });
+}
+
+namespace actor_extension_lifecycle {
+using State = std::tuple<int64_t, int, int, int, int, bool>;
+State state(const SpellBuff &buff) {
+    return {buff.expireTime.ticks(), buff.power, std::to_underlying(buff.skillMastery), buff.overlayId, buff.caster, buff.isGM};
+}
+void ready(EngineController &game, int slot) {
+    game.goToGame();
+    for (int frame = 0; frame < 1200 && pParty->pCharacters[slot].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[slot].timeToRecovery, 0_ticks);
+}
+void point(EngineController &game, int target) {
+    SCOPED_TRACE(fmt::format("physical target={} state={} hp={}", target, std::to_underlying(pActors[target].aiState), pActors[target].hp));
+    try {
+        game.pointMouseAtActor(target);
+        return;
+    } catch (const Exception &) {
+        // Near targets and their earned corpses can cover the center probe. Pick actual visible pixels instead.
+    }
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const Recti rect = (*viewport)->rect;
+    for (int y = rect.y + rect.h - 3; y >= rect.y; y -= 4) {
+        for (int x = rect.x + 2; x < rect.x + rect.w; x += 4) {
+            const auto picked = engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), x, y, &vis_anything_filter, &vis_face_filter);
+            if (picked.pid != Pid::actor(target))
+                continue;
+            game.moveMouse({x, y});
+            game.tick();
+            if (engine->PickMouseForTargeting().pid == Pid::actor(target))
+                return;
+        }
+    }
+    FAIL() << "No native viewport pixel reaches the declared physical actor";
+}
+void cast(EngineController &game, int slot, SpellId spell, int target) {
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    ASSERT_NO_FATAL_FAILURE(ready(game, slot));
+    const int mana = pParty->pCharacters[slot].mana;
+    game.castSpell(slot, spell); // Actual school/page/icon/confirmation, then native actor picker and physical impact.
+    ASSERT_NO_FATAL_FAILURE(point(game, target));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    for (int frame = 0; frame < 30 && pActors[target].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Inactive(); ++frame)
+        game.tick();
+    EXPECT_EQ(pParty->pCharacters[slot].mana, mana - pSpellDatas[spell].mana_per_skill[MASTERY_MASTER]);
+    EXPECT_TRUE(pActors[target].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Active());
+}
+void expectApplied(const SpellBuff &buff, Time earliest, Time latest, Duration duration) {
+    const Time applied = buff.expireTime - duration;
+    EXPECT_GE(applied, earliest);
+    EXPECT_LE(applied, latest);
+    EXPECT_EQ(buff.power, 0);
+    EXPECT_EQ(buff.skillMastery, MASTERY_MASTER);
+    EXPECT_EQ(buff.overlayId, 0);
+    EXPECT_EQ(buff.caster, 0);
+    EXPECT_FALSE(buff.isGM);
+}
+void pass(EngineController &game) {
+    if (pTurnEngine->turn_stage == TE_MOVEMENT ||
+        (pTurnEngine->turn_stage == TE_ATTACK && pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery))
+        game.pressAndReleaseKey(PlatformKey::KEY_B);
+    game.tick();
+}
+void kill(EngineController &game, int target) {
+    // Actual attacks earn death. The source's accuracy/might and target HP are declared prerequisites, not earned progression.
+    for (int attempt = 0; attempt < 20 && pActors[target].aiState != Dying && pActors[target].aiState != Dead; ++attempt) {
+        if (pParty->bTurnBasedModeOn) {
+            for (int frame = 0; frame < 1000 && (pTurnEngine->turn_stage != TE_ATTACK || !pParty->hasActiveCharacter() ||
+                pParty->activeCharacter().timeToRecovery > 0_ticks); ++frame)
+                pass(game);
+        } else {
+            ASSERT_NO_FATAL_FAILURE(ready(game, 0));
+            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+            game.tick();
+        }
+        ASSERT_NO_FATAL_FAILURE(point(game, target));
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(2);
+    }
+    ASSERT_TRUE(pActors[target].aiState == Dying || pActors[target].aiState == Dead);
+    ASSERT_EQ(pActors[target].hp, 0);
+}
+} // namespace actor_extension_lifecycle
+
+GAME_TEST(MM8ActorBuffLifecycle, ActualBlindAndDarkGraspExpireAndClearOnEarnedDeathInRealtimeAndTurnBasedFromOneGame) {
+    namespace a = actor_extension_lifecycle;
+    createCaster(game);
+    clearMonsters(game);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.AllMagic.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90); // Declared stable scene, not natural travel.
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    const Character prototype = pParty->pCharacters[0];
+    pParty->pCharacters.rosterAt(49) = prototype;
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 49});
+    auto &lich = pParty->pCharacters[0];
+    lich.classType = CLASS_MM8_LICH;
+    lich.mm8ClassForm.reset();
+    lich.setSpellKnown(SPELL_DARK_DARK_GRASP);
+    auto &elf = pParty->pCharacters[1];
+    elf.classType = CLASS_MM8_PATRIARCH;
+    elf.mm8ClassForm.reset();
+    elf.setSpellKnown(SPELL_DARK_ELF_BLIND); // Learning/class/rank prerequisites compose the existing111-spell acquisition catalogue.
+    GameUI_LoadPlayerPortraitsAndVoices();
+    int contexts = 0, acquired = 0, expired = 0, deaths = 0;
+    for (bool death : {false, true}) {
+        for (bool turnBased : {false, true}) {
+            SCOPED_TRACE(fmt::format("death={} turnBased={}", death, turnBased));
+            game.goToGame();
+            if (pParty->bTurnBasedModeOn) {
+                game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+                game.tick();
+            }
+            ASSERT_FALSE(pParty->bTurnBasedModeOn);
+            for (auto &actor : pActors)
+                actor.aiState = Removed;
+            const int rank = death ? 10 : 1;
+            lich.setSkillValue(SKILL_DARK, CombinedSkillValue(rank, MASTERY_MASTER));
+            elf.setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(rank, MASTERY_MASTER));
+            for (auto &body : pParty->pCharacters) {
+                body.mana = 50000;
+                body._stats[ATTRIBUTE_MIGHT] = 2000;
+                body._stats[ATTRIBUTE_ACCURACY] = 2000;
+            }
+            const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            const Vec3f left(-facing.y, facing.x, 0);
+            const int distance = death ? 150 : 700;
+            const int sideways = death ? 100 : 200; // Death contexts must be in ordinary melee reach before actual attack input.
+            const int blind = game.spawnMonster(pParty->pos + facing * distance + left * sideways, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+            const int grasp = game.spawnMonster(pParty->pos + facing * distance - left * sideways, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+            for (int target : {blind, grasp}) {
+                pActors[target].hp = death ? 1 : 10000;
+                pActors[target].monsterInfo.attack1DamageDiceRolls = 20;
+                pActors[target].monsterInfo.attack1DamageDiceSides = 1;
+                pActors[target].monsterInfo.attack1DamageBonus = 3; // Deterministic production-method damage observation, not a natural attack profile.
+            }
+            const Time beforeBlind = pParty->GetPlayingTime();
+            ASSERT_NO_FATAL_FAILURE(a::cast(game, 1, SPELL_DARK_ELF_BLIND, blind));
+            const Time afterBlind = pParty->GetPlayingTime();
+            const Time beforeGrasp = pParty->GetPlayingTime();
+            ASSERT_NO_FATAL_FAILURE(a::cast(game, 0, SPELL_DARK_DARK_GRASP, grasp));
+            const Time afterGrasp = pParty->GetPlayingTime();
+            const Duration duration = Duration::fromMinutes(5 * rank);
+            a::expectApplied(pActors[blind].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY], beforeBlind, afterBlind, duration);
+            a::expectApplied(pActors[blind].mm8Buffs[ACTOR_BUFF_MM8_WANDER], beforeBlind, afterBlind, duration);
+            a::expectApplied(pActors[grasp].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY], beforeGrasp, afterGrasp, duration);
+            a::expectApplied(pActors[grasp].mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED], beforeGrasp, afterGrasp, duration);
+            EXPECT_EQ(pActors[grasp]._43B3E0_CalcDamage(ABILITY_ATTACK1), 13);
+            acquired += 4;
+            if (turnBased) {
+                game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+                game.tick();
+                ASSERT_TRUE(pParty->bTurnBasedModeOn);
+            }
+            if (death) {
+                for (int target : {blind, grasp}) {
+                    ASSERT_TRUE(pActors[target].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Active());
+                    ASSERT_NO_FATAL_FAILURE(a::kill(game, target));
+                    for (const auto &buff : pActors[target].buffs)
+                        EXPECT_EQ(a::state(buff), a::state(SpellBuff()));
+                    for (const auto &buff : pActors[target].mm8Buffs)
+                        EXPECT_EQ(a::state(buff), a::state(SpellBuff()));
+                    ++deaths;
+                }
+            } else {
+                const Time deadline = std::max(pActors[blind].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].expireTime,
+                    pActors[grasp].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].expireTime);
+                for (int frame = 0; frame < 6000 && pParty->GetPlayingTime() <= deadline; ++frame) {
+                    if (turnBased)
+                        a::pass(game);
+                    else
+                        game.tick();
+                }
+                ASSERT_GT(pParty->GetPlayingTime(), deadline);
+                game.tick(2); // Native actor ticking follows the committed ordinary clock/turn transaction.
+                for (int target : {blind, grasp}) {
+                    for (ActorBuff key : pActors[target].mm8Buffs.indices()) {
+                        const auto &buff = pActors[target].mm8Buffs[key];
+                        const bool applied = key == ACTOR_BUFF_MM8_MELEE_ONLY ||
+                            (target == blind ? key == ACTOR_BUFF_MM8_WANDER : key == ACTOR_BUFF_MM8_DAMAGE_HALVED);
+                        // Runtime Expired(-1) represents native cleared time. Expiry retains the literal source and flag.
+                        const a::State expected = applied ? a::State{-1, 0, 0, 0, 0, false} : a::state(SpellBuff());
+                        EXPECT_EQ(a::state(buff), expected);
+                        EXPECT_FALSE(buff.Active());
+                    }
+                }
+                EXPECT_EQ(pActors[grasp]._43B3E0_CalcDamage(ABILITY_ATTACK1), 23);
+                expired += 4;
+            }
+            ++contexts;
+        }
+    }
+    if (pParty->bTurnBasedModeOn) {
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+    }
+    EXPECT_EQ(contexts, 4);
+    EXPECT_EQ(acquired, 16);
+    EXPECT_EQ(expired, 8);
+    EXPECT_EQ(deaths, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actor_extension_lifecycle_contexts", contexts);
+    testing::Test::RecordProperty("actual_acquired_extension_records", acquired);
+    testing::Test::RecordProperty("naturally_expired_extension_records", expired);
+    testing::Test::RecordProperty("earned_actor_deaths", deaths);
 }

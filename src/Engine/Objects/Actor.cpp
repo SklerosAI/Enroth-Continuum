@@ -2059,6 +2059,9 @@ void Actor::Die(unsigned int uActorID) {
 
     for (SpellBuff &buff : actor->buffs)
         buff.Reset();
+    if (engine->gameTitle() == GameTitle::MM8)
+        for (SpellBuff &buff : actor->mm8Buffs)
+            buff.Reset();
 
     if (engine->gameTitle() == GameTitle::MM6)
         pParty->mm6Reputation = mm6::reputationAfterMonsterDeath(pParty->mm6Reputation, pMonsterStats->infos[actor->monsterInfo.id].hostilityType,

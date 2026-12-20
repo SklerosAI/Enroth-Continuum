@@ -21,11 +21,14 @@ and staged app copies are removed. Graphical input, heard media and long play re
 This installs previously completed work. It does not start the queued next hundred requirements or change the
 fixed checklist census below. Installed source/build records and the complete private transaction stay on the SSD.
 
-The owner resumes development toward **200 additional fixed checklist requirements**, with systems first.
-The starting census remains **260 of 660 checked and 400 open**. Completing the full objective would leave
-200 open. The saved first hundred retain their order, starting with class, skill, growth and training consumers.
-A second hundred covers native data, startup, event, service, book, save, UI, media, campaign and custom-class
-requirements. Each whole literal predicate needs evidence before its checkbox changes.
+The owner caps this execution round at **100 total additional fixed checklist requirements**, with systems first.
+The starting census remains **260 of 660 checked and 400 open**. Sixty requirements are accepted, leaving forty
+more before the stop. The final target is 360 checked and 300 open. Save all plans and evidence, reconcile temporary
+lanes, leave the handoff and stop at one hundred. Continue restricted Opus 5.5 source/docs lanes in parallel.
+
+The saved two-hundred-row queue remains the backlog. The original first hundred retain their ordering guidance,
+and the unused work stays saved for a future round. Each whole literal predicate needs evidence before its checkbox
+changes. Earlier milestones below retain the larger objective that was active when recorded.
 
 The active defense batch restores original Grandmaster Chain coefficient rounding after a larger physical hit
 reproduces a one-point discrepancy. The one-game armor matrix passes all 111 physical contacts across native

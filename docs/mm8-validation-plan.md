@@ -115,8 +115,10 @@ Do not turn these bounded backstops into a claim that all ordinary saves, shops,
 
 ## Next-session systems-first objective
 
-The active owner objective selects 200 currently open fixed requirements from the reconciled checklist.
-The December 18 first hundred retain their order. A further hundred extends native systems and campaign coverage.
+The owner now caps this round at 100 total additional fixed requirements from the baseline of 260 checked.
+Sixty are accepted and forty remain before the mandatory stop. Keep the full two-hundred-row queue as future
+backlog and retain the December 18 first-hundred ordering guidance. Continue restricted Opus 5.5 source/docs lanes.
+At one hundred, save/consolidate all work, leave the durable handoff and stop.
 The [status page](mm8-status.md#completion-accounting) owns the starting census. Preparation adds no completion
 credit. Count a whole fixed requirement only after its literal predicate passes, rather than counting scenarios,
 assertions, fixture setup or repeated accepted checks. Preserve every requirement ID and its wording.
@@ -145,7 +147,7 @@ prior missing predicates and source/test locators. Its state records the next ID
 explicit substitutions. Reconcile against the live checklist if another session changes it.
 
 The current full-checkpoint baseline is fifty-five accepted requirements in this objective. The owner requests
-25 additional fixed requirements between full rebuild/regression checkpoints, so the next target is eighty of 200.
+25 additional fixed requirements between full rebuild/regression checkpoints, so the next target is eighty of 100. Final validation and consolidation occur at one hundred.
 Continue incremental compiles and focused checks within that batch. Scenario rows do not advance that counter.
 
 Keep the existing batched learning/casting test and reuse one initialization for coherent systems matrices.

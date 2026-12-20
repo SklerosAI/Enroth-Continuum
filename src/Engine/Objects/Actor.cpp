@@ -694,13 +694,17 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                 buff.Reset();
             }
             for (int i = 0; i < pParty->pCharacters.size(); i++) {
-                int willCheck = pParty->pCharacters[i].GetParameterBonus(pParty->pCharacters[i].GetActualPersonality()) / 2;
-                int intCheck = pParty->pCharacters[i].GetParameterBonus(pParty->pCharacters[i].GetActualIntelligence()) / 2;
+                const int willBonus = pParty->pCharacters[i].GetParameterBonus(pParty->pCharacters[i].GetActualPersonality());
+                const int intBonus = pParty->pCharacters[i].GetParameterBonus(pParty->pCharacters[i].GetActualIntelligence());
+                const int mentalCheck = engine->gameTitle() == GameTitle::MM8 ? (willBonus + intBonus) >> 1 : willBonus / 2 + intBonus / 2;
                 int luckCheck = pParty->pCharacters[i].GetParameterBonus(pParty->pCharacters[i].GetActualLuck()) + 30;
-                if (grng->random(willCheck + intCheck + luckCheck) < 30) {
+                if (grng->random(mentalCheck + luckCheck) < 30) {
                     for (SpellBuff &buff : pParty->pCharacters[i].pCharacterBuffs) {
                         buff.Reset();
                     }
+                    if (engine->gameTitle() == GameTitle::MM8)
+                        for (SpellBuff &buff : pParty->pCharacters[i].mm8CharacterBuffs)
+                            buff.Reset();
                 }
             }
             pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_EXCLUSIVE, Pid(OBJECT_Actor, uActorID));
@@ -4186,6 +4190,10 @@ bool Actor::_427102_IsOkToCastSpell(SpellId spell, float distance) {
                         return true;
                     }
                 }
+                if (engine->gameTitle() == GameTitle::MM8)
+                    for (SpellBuff &buff : character.mm8CharacterBuffs)
+                        if (buff.Active())
+                            return true;
             }
             return false;
         }

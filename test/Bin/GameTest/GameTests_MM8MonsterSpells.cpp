@@ -1,4 +1,7 @@
 #include <algorithm>
+#include <array>
+#include <tuple>
+#include <vector>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -13,12 +16,18 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteEnums.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
+#include "Engine/Graphics/Overlays.h"
+#include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Library/Random/RandomEngine.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 #include "Utility/String/Format.h"
 
 static constexpr MonsterId MM8_MONSTER_PLANE_GUARDIAN = static_cast<MonsterId>(145);
@@ -169,4 +178,208 @@ GAME_TEST(MM8MonsterSpells, OriginalImplosionAndMassDistortionRowsFallBackOrLose
             test.stopTaping();
         }
     }
+}
+
+namespace dispel_lifecycle_test {
+constexpr std::array<size_t, 5> order = {0, 49, 7, 12, 28};
+using Buff = std::tuple<int64_t, int, int, int, int, bool>;
+Buff state(const SpellBuff &buff) {
+    return {buff.expireTime.ticks(), buff.power, std::to_underlying(buff.skillMastery), buff.overlayId, buff.caster, buff.isGM};
+}
+std::vector<Buff> personal(const Character &body) {
+    std::vector<Buff> result;
+    for (const auto &buff : body.pCharacterBuffs)
+        result.push_back(state(buff));
+    for (const auto &buff : body.mm8CharacterBuffs)
+        result.push_back(state(buff));
+    return result;
+}
+void clearActive() {
+    for (auto &buff : pParty->pPartyBuffs)
+        buff.Reset();
+    for (auto &body : pParty->pCharacters) {
+        for (auto &buff : body.pCharacterBuffs)
+            buff.Reset();
+        for (auto &buff : body.mm8CharacterBuffs)
+            buff.Reset();
+    }
+}
+void seedPersonal(Character &body, Time expiry) {
+    MM8CharacterBuffs fields;
+    for (size_t i = 0; i < fields.buffs.size(); ++i)
+        fields.buffs[i] = {(expiry + Duration::fromTicks(i)).ticks(), 1, 1, 0, 0, 0};
+    applyMM8CharacterBuffs(fields, &body);
+}
+int findStat(Character &body, Attribute attribute, int bonus) {
+    for (int value = 1; value <= 500; ++value) {
+        body._stats[attribute] = value;
+        const int actual = attribute == ATTRIBUTE_PERSONALITY ? body.GetActualPersonality() :
+            attribute == ATTRIBUTE_INTELLIGENCE ? body.GetActualIntelligence() : body.GetActualLuck();
+        if (body.GetParameterBonus(actual) == bonus)
+            return actual;
+    }
+    ADD_FAILURE() << "No declared stat fixture for bonus " << bonus;
+    return 0;
+}
+class SaveRandom final : public RandomEngine {
+ public:
+    explicit SaveRandom(RandomEngine *delegate, std::array<int, 5> rolls = {0, 29, 30, 31, 0}) : delegate(delegate), rolls(rolls) {}
+    float randomFloat() override { return delegate->randomFloat(); }
+    int random(int hi) override {
+        if (hi >= 30 && hi < 90) {
+            bounds.push_back(hi);
+            if (bounds.size() > rolls.size()) {
+                ADD_FAILURE() << "Unexpected extra saving draw " << hi;
+                return 0;
+            }
+            return rolls[bounds.size() - 1];
+        }
+        return delegate->random(hi);
+    }
+    int peek(int hi) const override { return delegate->peek(hi); }
+    void seed(int value) override { delegate->seed(value); }
+    RandomEngine *delegate;
+    std::array<int, 5> rolls;
+    std::vector<int> bounds;
+};
+} // namespace dispel_lifecycle_test
+
+GAME_TEST(MM8MonsterSpells, DeclaredDispelProgramCompletesNativePersonalSlotsWithOriginalSaveBoundsAndExtensionOnlyAdmission) {
+    namespace d = dispel_lifecycle_test;
+    createProtagonist(game);
+    dismissIntroductoryConversation(game);
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    engine->config->debug.NoDamage.setValue(true);
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t roster : d::order)
+        pParty->pCharacters.rosterAt(roster) = prototype;
+    pParty->pCharacters.rosterAt(13) = prototype;
+    pParty->pCharacters.setActiveRosterIds(d::order);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    d::seedPersonal(pParty->pCharacters.rosterAt(13), pParty->GetPlayingTime() + Duration::fromDays(30));
+    const auto inactive = d::personal(pParty->pCharacters.rosterAt(13));
+    int authoredDispelSources = 0;
+    for (const auto &info : pMonsterStats->infos)
+        authoredDispelSources += info.spell1Id == SPELL_LIGHT_DISPEL_MAGIC || info.spell2Id == SPELL_LIGHT_DISPEL_MAGIC;
+    ASSERT_EQ(authoredDispelSources, 0); // Native MM8 has the functional branch but no authored monster Dispel source.
+    constexpr MonsterId native = MM8_MONSTER_PLANE_GUARDIAN;
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    int previousSource = -1;
+    int completed = 0;
+    for (int row = 0; row < 4; ++row) {
+        SCOPED_TRACE(row);
+        d::clearActive();
+        if (previousSource >= 0)
+            pActors[previousSource].aiState = Removed;
+        // Each context starts a fresh native body, isolating admission from a prior attack/recovery choice.
+        Actor *source = game.spawnMonster(pParty->pos + facing * 300, native, SPAWN_STATIONARY);
+        const int id = source->id;
+        ASSERT_EQ(source->monsterInfo.spell1Id, SPELL_LIGHT_PARALYZE);
+        source->monsterInfo.spell1Id = SPELL_LIGHT_DISPEL_MAGIC; // Declared supported program on a native body, not a natural encounter.
+        source->monsterInfo.spell1UseChance = 100;
+        source->monsterInfo.spell2UseChance = 0; // Retain the original skill, attacks and cast animation.
+        constexpr AIState casting = AttackingRanged3;
+        previousSource = id;
+        const Time expiry = pParty->GetPlayingTime() + Duration::fromDays(20);
+        if (row == 0) {
+            // A visible party buff invites the actual native caster before the complete metadata fixture is armed.
+            pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(expiry, MASTERY_EXPERT, 0, 0, -1);
+        } else {
+            auto &buff = pParty->pCharacters[4].mm8CharacterBuffs[static_cast<CharacterBuff>(23 + row)];
+            buff.expireTime = expiry;
+            buff.power = 1;
+            buff.skillMastery = MASTERY_NOVICE;
+            buff.caster = 0; // Each native-only personal buff independently admits a real hostile Dispel attempt.
+        }
+        EXPECT_TRUE(pActors[id]._427102_IsOkToCastSpell(SPELL_LIGHT_DISPEL_MAGIC, 300));
+        for (int frame = 0; frame < 1200 && pActors[id].aiState != casting; ++frame)
+            game.tick();
+        if (pActors[id].aiState != casting) {
+            ADD_FAILURE() << "Native Dispel did not enter casting with lifecycle fixture " << row;
+            continue;
+        }
+        if (row != 0) {
+            const auto before = d::personal(pParty->pCharacters[4]);
+            d::SaveRandom random(grng);
+            {
+                ScopedRollback<RandomEngine *> restore(&grng, &random);
+                for (int frame = 0; frame < 500 && pActors[id].aiState == casting; ++frame)
+                    game.tick();
+            }
+            EXPECT_NE(pActors[id].aiState, casting);
+            EXPECT_EQ(random.bounds.size(), 5);
+            EXPECT_NE(d::personal(pParty->pCharacters[4]), before);
+            EXPECT_EQ(d::personal(pParty->pCharacters.rosterAt(13)), inactive);
+            ++completed;
+            continue;
+        }
+        // Seed complete native metadata only after the real windup starts, so Invisibility cannot suppress selection.
+        for (auto &buff : pParty->pPartyBuffs) {
+            buff.Apply(expiry, MASTERY_MASTER, 0, 0, 49);
+            buff.isGM = true;
+        }
+        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 1;
+        std::array<std::vector<d::Buff>, 5> before;
+        std::vector<int> expectedBounds;
+        for (size_t slot = 0; slot < d::order.size(); ++slot) {
+            auto &body = pParty->pCharacters[slot];
+            d::seedPersonal(body, expiry);
+            constexpr std::array personalityBonuses = {1, -1, 1, -1, 2};
+            constexpr std::array intelligenceBonuses = {1, -2, 0, 0, 1};
+            d::findStat(body, ATTRIBUTE_PERSONALITY, personalityBonuses[slot]);
+            d::findStat(body, ATTRIBUTE_INTELLIGENCE, intelligenceBonuses[slot]);
+            d::findStat(body, ATTRIBUTE_LUCK, 2 + 2 * slot);
+            const int personality = body.GetParameterBonus(body.GetActualPersonality());
+            const int intelligence = body.GetParameterBonus(body.GetActualIntelligence());
+            const int luck = body.GetParameterBonus(body.GetActualLuck());
+            ASSERT_EQ(personality, personalityBonuses[slot]);
+            ASSERT_EQ(intelligence, intelligenceBonuses[slot]);
+            const int sum = personality + intelligence;
+            expectedBounds.push_back((sum >= 0 ? sum / 2 : (sum - 1) / 2) + luck + 30);
+            if (slot == 0)
+                body.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].overlayId = 50;
+            if (slot == 4)
+                body.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].overlayId = 60;
+            before[slot] = d::personal(body);
+        }
+        for (size_t slot = 0; slot < pActiveOverlayList->pOverlays.size(); ++slot) {
+            auto &overlay = pActiveOverlayList->pOverlays[slot];
+            overlay.mm8OpaqueWord = 0xBEEF;
+            overlay.animLength = 123;
+            overlay.projSize = 7;
+        }
+        pActiveOverlayList->mm8OpaqueTail = 0x87654321;
+        d::SaveRandom random(grng, {0, 29, 30, expectedBounds[3] - 1, 0});
+        {
+            ScopedRollback<RandomEngine *> restore(&grng, &random);
+            for (int frame = 0; frame < 500 && pActors[id].aiState == casting; ++frame)
+                game.tick();
+        }
+        EXPECT_NE(pActors[id].aiState, casting);
+        EXPECT_EQ(random.bounds, expectedBounds);
+        for (const auto &buff : pParty->pPartyBuffs)
+            EXPECT_EQ(d::state(buff), d::state(SpellBuff()));
+        for (size_t slot = 0; slot < d::order.size(); ++slot) {
+            const auto after = d::personal(pParty->pCharacters[slot]);
+            if (slot == 2 || slot == 3) {
+                EXPECT_EQ(after, before[slot]);
+            } else {
+                EXPECT_EQ(after, std::vector<d::Buff>(27, d::state(SpellBuff())));
+            }
+        }
+        for (size_t slot = 0; slot < pActiveOverlayList->pOverlays.size(); ++slot) {
+            const auto &overlay = pActiveOverlayList->pOverlays[slot];
+            EXPECT_EQ(overlay.mm8OpaqueWord, 0xBEEF);
+            EXPECT_EQ(overlay.projSize, slot == 0 || slot == 49 ? 0 : 7);
+        }
+        EXPECT_EQ(pActiveOverlayList->mm8OpaqueTail, 0x87654321u);
+        EXPECT_EQ(d::personal(pParty->pCharacters.rosterAt(13)), inactive);
+        ++completed;
+    }
+    EXPECT_EQ(completed, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("declared_dispel_program_native_body", std::to_underlying(native));
+    testing::Test::RecordProperty("authored_monster_dispel_sources", authoredDispelSources);
+    testing::Test::RecordProperty("native_dispel_completed_lifecycle_rows", completed);
 }

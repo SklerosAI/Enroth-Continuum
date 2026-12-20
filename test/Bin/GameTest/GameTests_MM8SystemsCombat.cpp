@@ -213,9 +213,9 @@ int attacker(EngineController& game, DamageType channel) {
     actor->monsterInfo.aiType = MONSTER_AI_SUICIDE;
     actor->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
     actor->monsterInfo.attack1Type = channel;
-    actor->monsterInfo.attack1DamageDiceRolls = 0;
-    actor->monsterInfo.attack1DamageDiceSides = 0;
-    actor->monsterInfo.attack1DamageBonus = 64;
+    actor->monsterInfo.attack1DamageDiceRolls = 1;
+    actor->monsterInfo.attack1DamageDiceSides = 1;
+    actor->monsterInfo.attack1DamageBonus = 63; // Native minimum dice damage makes this fixed64 in both runtimes.
     actor->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
     actor->monsterInfo.attack2Chance = 0;
     actor->monsterInfo.spell1UseChance = actor->monsterInfo.spell2UseChance = 0;
@@ -743,8 +743,8 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
         enemy.monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
         enemy.monsterInfo.attack1MissileType = MONSTER_PROJECTILE_ARROW;
         enemy.monsterInfo.attack1Type = DAMAGE_PHYSICAL;
-        enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 0;
-        enemy.monsterInfo.attack1DamageBonus = 64;
+        enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 1;
+        enemy.monsterInfo.attack1DamageBonus = 63;
         enemy.monsterInfo.attack2Chance = 0;
         enemy.monsterInfo.spell1UseChance = enemy.monsterInfo.spell2UseChance = 0;
         sc::EvasionRollsRandom random;
@@ -1798,8 +1798,8 @@ GAME_TEST(MM8SystemsCombat, HistoricalGrandmasterUnarmedEvadesArrowsAtRankBounda
                     enemy.monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
                     enemy.monsterInfo.attack1MissileType = MONSTER_PROJECTILE_ARROW;
                     enemy.monsterInfo.attack1Type = DAMAGE_PHYSICAL;
-                    enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 0;
-                    enemy.monsterInfo.attack1DamageBonus = 64;
+                    enemy.monsterInfo.attack1DamageDiceRolls = enemy.monsterInfo.attack1DamageDiceSides = 1;
+                    enemy.monsterInfo.attack1DamageBonus = 63;
                     enemy.monsterInfo.attack2Chance = 0;
                     enemy.monsterInfo.spell1UseChance = enemy.monsterInfo.spell2UseChance = 0;
                 } else {

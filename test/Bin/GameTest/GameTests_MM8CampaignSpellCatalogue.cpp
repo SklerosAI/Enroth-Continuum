@@ -1793,4 +1793,61 @@ GAME_TEST(MM8BuffProducerConsumers, LegalSpiritBodyAndCompositePayloadsUseOneIni
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_legal_spirit_body_composite_payload_inputs", attempts);
     testing::Test::RecordProperty("actual_Fate_actor_target_inputs", actorTargets);
+
+    int auxiliary = 0;
+    for (int native : {45, 69}) {
+        const SpellId spell = *mm8::engineSpell(native);
+        for (int rank = 1; rank <= 4; ++rank) {
+            const auto mastery = static_cast<Mastery>(rank);
+            for (int caster : {0, 4}) {
+                SCOPED_TRACE(fmt::format("auxiliary native{} mastery{} caster{}", native, rank, caster));
+                gameTimer->setPaused(false);
+                Class legalClass = CLASS_MM8_KNIGHT;
+                bool eligible = false;
+                for (int candidate = 0; candidate < 16; ++candidate) {
+                    auto &source = pParty->pCharacters[caster];
+                    source.classType = *mm8::engineClass(candidate);
+                    source.mm8ClassForm.reset();
+                    if (source.maxSkillMastery(skillForSpell(spell)) >= mastery) {
+                        legalClass = source.classType;
+                        eligible = true;
+                        break;
+                    }
+                }
+                ASSERT_TRUE(eligible);
+                ASSERT_NO_FATAL_FAILURE(remaining_healing_test::ready(game, spell, mastery, caster, legalClass));
+                std::array<int, 5> baseBodyResistance;
+                for (int slot = 0; slot < 5; ++slot)
+                    baseBodyResistance[slot] = pParty->pCharacters[slot].GetActualResistance(ATTRIBUTE_RESIST_BODY);
+                const auto owned = ore_test::ownedItems(*pParty);
+                auto expected = pParty->pPartyBuffs;
+                remaining_healing_test::Boundary boundary([] {});
+                game.castSpell(caster, spell);
+                game.tick(3);
+                ASSERT_EQ(boundary.hits, 1);
+                ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+                const int sourceWord = caster == 0 ? 1 : 50;
+                SpellBuff buff;
+                buff.expireTime = pParty->GetPlayingTime() + Duration::fromMinutes(native == 69 ? 600 : rank == 1 ? 100 : rank == 2 ? 300 : 600);
+                buff.skillMastery = mastery;
+                buff.power = native == 45 ? sourceWord : 10 * rank;
+                buff.overlayId = native == 45 ? 0 : sourceWord;
+                const PartyBuff key = native == 45 ? PARTY_BUFF_DETECT_LIFE : PARTY_BUFF_RESIST_BODY;
+                expected[key] = buff; // Independent original42A3FF and427DD8 operands, not an observed-field oracle.
+                for (PartyBuff candidate : expected.indices())
+                    EXPECT_EQ(state(pParty->pPartyBuffs[candidate]), state(expected[candidate])) << std::to_underlying(candidate);
+                for (int slot = 0; slot < 5; ++slot)
+                    EXPECT_EQ(pParty->pCharacters[slot].GetActualResistance(ATTRIBUTE_RESIST_BODY), baseBodyResistance[slot] + (native == 69 ? 10 * rank : 0));
+                const int fee = mm8::executable().i16(0x4F6860 + 20 * native + 2 * (rank - 1));
+                EXPECT_EQ(pParty->pCharacters[caster].mana, 1000 - fee);
+                EXPECT_GT(pParty->pCharacters[caster].timeToRecovery, 0_ticks);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                ++auxiliary;
+            }
+        }
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(auxiliary, 16);
+    testing::Test::RecordProperty("actual_DetectLife_BodyProtection_payload_inputs", auxiliary);
+    testing::Test::RecordProperty("total_actual_buff_producer_inputs", attempts + auxiliary);
 }

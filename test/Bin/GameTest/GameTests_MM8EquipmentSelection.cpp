@@ -17,6 +17,8 @@
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -37,6 +39,7 @@
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UICharacter.h"
 
 namespace equipment_selection {
 
@@ -656,4 +659,415 @@ GAME_TEST(MM8EquipmentSelection, DISABLED_CaptureNativeMinotaurBodyRestriction) 
     ASSERT_EQ(pParty->pPickedItem.itemId, helmet);
     ASSERT_FALSE(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_HELMET));
     writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+}
+
+
+GAME_TEST(MM8EquipmentCatalog, EveryNativeEquipmentFamilyUsesActualEmptySlotInputAtItsLegalLearnedSkillEndpoints) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.uCurrentFace = 0;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    GameUI_ReloadPlayerPortraits(0, 0);
+    game.goToInventory(0);
+    const auto context = mm8::liveInventoryContext();
+    auto others = equipment_selection::allOwned();
+    others.erase(0);
+    std::map<std::pair<ItemType, Skill>, ItemId> families;
+    int templates = 0;
+    for (ItemId id : pItemTable->items.indices()) {
+        const auto &definition = pItemTable->items[id];
+        if (!mm8::equipSlot(definition.type))
+            continue;
+        if (std::ranges::find(family_equipment::artifacts, std::to_underlying(id)) != family_equipment::artifacts.end())
+            continue; // All eight exceptional IDs have their separate complete class-mask actual-input matrix.
+        families.try_emplace(std::pair(definition.type, definition.skill), id);
+        ++templates;
+    }
+    int rows = 0;
+    int accepted = 0;
+    int refused = 0;
+    for (int cls = 0; cls < 16; ++cls) {
+        hero.classType = *mm8::engineClass(cls);
+        for (const auto &[family, id] : families) {
+            const auto [type, skill] = family;
+            const auto native = mm8::nativeSkill(skill);
+            const int ceiling = native ? mm8::executable().u8(0x4FFD24 + cls * 39 + *native) : 1;
+            std::vector<Mastery> endpoints;
+            if (native) {
+                endpoints.push_back(MASTERY_NONE);
+                if (ceiling)
+                    endpoints.push_back(MASTERY_NOVICE);
+                if (ceiling > 1)
+                    endpoints.push_back(static_cast<Mastery>(ceiling));
+            } else {
+                ASSERT_TRUE(skill == SKILL_CLUB || skill == SKILL_MISC);
+                endpoints.push_back(MASTERY_NOVICE); // Native Misc/hidden Club are inherent, outside the39learnable skills.
+            }
+            for (Mastery mastery : endpoints) {
+                SCOPED_TRACE(fmt::format("class{} type{} skill{} mastery{}", cls, std::to_underlying(type),
+                    std::to_underlying(skill), std::to_underlying(mastery)));
+                pParty->takeHoldingItem();
+                hero.inventory.clear();
+                for (int index = 0; index < 39; ++index)
+                    hero.setSkillValue(*mm8::engineSkill(index), CombinedSkillValue());
+                hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+                hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+                if (native)
+                    hero.setSkillValue(skill, mastery == MASTERY_NONE ? CombinedSkillValue() : CombinedSkillValue(10, mastery));
+                hero.health = hero.GetMaxHealth();
+                hero.mana = hero.GetMaxMana();
+                Item item = effect_test::nativeItem(id);
+                auto raw = captureMM8WorldItem(item, context);
+                raw.setRawDword(MM8ItemDword::ENCHANTMENT, 1);
+                raw.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 19);
+                raw.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 5);
+                raw.setRawDword(MM8ItemDword::CHARGES, 37);
+                raw.setRawDword(MM8ItemDword::FLAGS, 0x80000001);
+                raw.setRawByte(MM8ItemByte::MAX_CHARGES, 23);
+                applyMM8WorldItem(raw, context, &item);
+                pParty->setHoldingItem(item); // Declared acquisition and class/skill prerequisites, actual equip input below.
+                equipment_selection::body(game, false);
+                const ItemSlot slot = *mm8::equipSlot(type);
+                const bool allow = mastery != MASTERY_NONE;
+                if (allow) {
+                    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                    ASSERT_TRUE(hero.inventory.entry(slot));
+                    auto expected = raw;
+                    expected.setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(slot));
+                    EXPECT_EQ(captureMM8WorldItem(*hero.inventory.entry(slot), context), expected);
+                    EXPECT_EQ(hero.inventory.size(), 1);
+                    ++accepted;
+                } else {
+                    EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), raw);
+                    EXPECT_EQ(hero.inventory.size(), 0);
+                    ++refused;
+                }
+                ++rows;
+            }
+        }
+    }
+    auto after = equipment_selection::allOwned();
+    after.erase(0);
+    EXPECT_EQ(after, others);
+    EXPECT_GT(families.size(), 13u);
+    EXPECT_GT(templates, static_cast<int>(families.size()));
+    EXPECT_GT(accepted, 0);
+    EXPECT_GT(refused, 0);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("ordinary_equipment_templates", templates);
+    testing::Test::RecordProperty("equipment_branch_families", families.size());
+    testing::Test::RecordProperty("native_class_skill_input_rows", rows);
+    testing::Test::RecordProperty("accepted_native_equipment_rows", accepted);
+    testing::Test::RecordProperty("refused_missing_skill_rows", refused);
+}
+
+
+namespace equipment_catalog {
+ItemId ordinary(ItemType type, Skill skill) {
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == type && pItemTable->items[id].skill == skill &&
+            pItemTable->items[id].rarity == RARITY_COMMON)
+            return id;
+    return ITEM_NULL;
+}
+
+Item marked(ItemId id, int tag) {
+    Item item = effect_test::nativeItem(id);
+    item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, tag);
+    item.maxCharges = 23;
+    item.numCharges = 37;
+    return item;
+}
+
+struct HandOwners {
+    int main = 0;
+    int off = 0;
+    int cursor = 3;
+};
+
+HandOwners expectedHands(ItemType heldType, Skill heldSkill, int mastery, bool right, bool fix,
+                         ItemType mainType, Skill mainSkill, int spear, bool main, bool off) {
+    HandOwners result{main ? 1 : 0, off ? 2 : 0, 3};
+    if (!mastery)
+        return result;
+    const bool twohand = main && mainType == ITEM_TYPE_TWO_HANDED;
+    const bool offChoice = heldType == ITEM_TYPE_SINGLE_HANDED && right && !twohand &&
+        ((heldSkill == SKILL_SWORD && mastery >= 3) || (heldSkill == SKILL_DAGGER && mastery >= 2));
+    if (heldSkill == SKILL_SPEAR && off && mastery < 3)
+        return result;
+    if (main && mainSkill == SKILL_SPEAR && spear < 3) {
+        if (heldSkill == SKILL_SHIELD || ((heldSkill == SKILL_SWORD || heldSkill == SKILL_DAGGER) && (!fix || offChoice)))
+            return result;
+    }
+    if (heldType == ITEM_TYPE_TWO_HANDED) {
+        if (main && off)
+            return result;
+        return {3, 0, main ? 1 : off ? 2 : 0};
+    }
+    if (heldType == ITEM_TYPE_SHIELD)
+        return {twohand ? 0 : main ? 1 : 0, 3, twohand ? 1 : off ? 2 : 0};
+    if (offChoice)
+        return {main ? 1 : 0, 3, off ? 2 : 0};
+    return {3, off ? 2 : 0, main ? 1 : 0};
+}
+} // namespace equipment_catalog
+
+GAME_TEST(MM8EquipmentCatalog, EveryNativeValidHandOccupancyAndMasteryEndpointKeepsItsExactEquipOrRefusalOwners) {
+    namespace ec = equipment_catalog;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.uCurrentFace = 0;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    hero.inventory.clear();
+    GameUI_ReloadPlayerPortraits(0, 0);
+    game.goToInventory(0);
+    const bool originalFix = engine->config->gameplay.FixMM8SpearReplacement.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8SpearReplacement.setValue(originalFix));
+    std::vector<ItemId> mains = {ITEM_NULL};
+    std::vector<ItemId> held;
+    for (const auto &[type, skill] : std::array{
+            std::pair(ITEM_TYPE_SINGLE_HANDED, SKILL_SWORD), std::pair(ITEM_TYPE_SINGLE_HANDED, SKILL_DAGGER),
+            std::pair(ITEM_TYPE_SINGLE_HANDED, SKILL_AXE), std::pair(ITEM_TYPE_SINGLE_HANDED, SKILL_MACE),
+            std::pair(ITEM_TYPE_SINGLE_HANDED, SKILL_CLUB), std::pair(ITEM_TYPE_SINGLE_HANDED, SKILL_SPEAR),
+            std::pair(ITEM_TYPE_TWO_HANDED, SKILL_STAFF), std::pair(ITEM_TYPE_TWO_HANDED, SKILL_SWORD),
+            std::pair(ITEM_TYPE_TWO_HANDED, SKILL_AXE), std::pair(ITEM_TYPE_TWO_HANDED, SKILL_SPEAR),
+            std::pair(ITEM_TYPE_WAND, SKILL_MISC)}) {
+        const auto id = ec::ordinary(type, skill);
+        if (id != ITEM_NULL) {
+            held.push_back(id);
+            mains.push_back(id);
+        }
+    }
+    const ItemId shield = ec::ordinary(ITEM_TYPE_SHIELD, SKILL_SHIELD);
+    ASSERT_NE(shield, ITEM_NULL);
+    held.push_back(shield);
+    const std::array offhands = {ITEM_NULL, shield, ec::ordinary(ITEM_TYPE_SINGLE_HANDED, SKILL_SWORD),
+        ec::ordinary(ITEM_TYPE_SINGLE_HANDED, SKILL_DAGGER)};
+    auto others = equipment_selection::allOwned();
+    others.erase(0);
+    int rows = 0;
+    int noNativeClass = 0;
+    int constrained = 0;
+    for (bool fix : {false, true}) {
+        engine->config->gameplay.FixMM8SpearReplacement.setValue(fix);
+        for (ItemId main : mains) {
+            const auto mainType = main == ITEM_NULL ? ITEM_TYPE_INVALID : pItemTable->items[main].type;
+            const auto mainSkill = main == ITEM_NULL ? SKILL_INVALID : pItemTable->items[main].skill;
+            for (ItemId off : offhands) {
+                if (mainType == ITEM_TYPE_TWO_HANDED && off != ITEM_NULL)
+                    continue;
+                for (int spear = 1; spear <= (mainSkill == SKILL_SPEAR ? 4 : 1); ++spear) {
+                    if (mainSkill == SKILL_SPEAR && off != ITEM_NULL && spear < 3)
+                        continue;
+                    for (ItemId candidate : held) {
+                        const auto type = pItemTable->items[candidate].type;
+                        const auto skill = pItemTable->items[candidate].skill;
+                        for (int mastery = 0; mastery <= 4; ++mastery) {
+                            if (!mm8::nativeSkill(skill) && mastery != 1)
+                                continue;
+                            std::map<Skill, int> required;
+                            if (main != ITEM_NULL)
+                                required[mainSkill] = mainSkill == SKILL_SPEAR ? spear : 1;
+                            if (off != ITEM_NULL) {
+                                const Skill offSkill = pItemTable->items[off].skill;
+                                required[offSkill] = std::max(required[offSkill], offSkill == SKILL_SWORD ? 3 : offSkill == SKILL_DAGGER ? 2 : 1);
+                            }
+                            if (mastery < required[skill] || (mainSkill == SKILL_SPEAR && skill == SKILL_SPEAR && mastery != spear)) {
+                                ++constrained;
+                                continue;
+                            }
+                            required[skill] = mastery;
+                            int cls = -1;
+                            for (int nativeClass = 0; nativeClass < 16; ++nativeClass) {
+                                bool legal = true;
+                                for (const auto &[neededSkill, value] : required)
+                                    if (const auto native = mm8::nativeSkill(neededSkill))
+                                        legal &= mm8::executable().u8(0x4FFD24 + nativeClass * 39 + *native) >= value;
+                                if (legal) {
+                                    cls = nativeClass;
+                                    break;
+                                }
+                            }
+                            if (cls < 0) {
+                                ++noNativeClass;
+                                continue;
+                            }
+                            for (bool right : {false, true}) {
+                                SCOPED_TRACE(fmt::format("fix{} main{} off{} held{} mastery{} spear{} right{} class{}", fix,
+                                    std::to_underlying(main), std::to_underlying(off), std::to_underlying(candidate), mastery, spear, right, cls));
+                                pParty->takeHoldingItem();
+                                hero.inventory.clear();
+                                hero.classType = *mm8::engineClass(cls);
+                                for (int index = 0; index < 39; ++index)
+                                    hero.setSkillValue(*mm8::engineSkill(index), CombinedSkillValue());
+                                hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+                                hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+                                for (const auto &[neededSkill, value] : required)
+                                    if (mm8::nativeSkill(neededSkill))
+                                        hero.setSkillValue(neededSkill, value ? CombinedSkillValue(10, static_cast<Mastery>(value)) : CombinedSkillValue());
+                                hero.health = hero.GetMaxHealth();
+                                hero.mana = hero.GetMaxMana();
+                                std::array<Item, 4> sources;
+                                if (main != ITEM_NULL) {
+                                    sources[1] = ec::marked(main, 0xB1);
+                                    ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_MAIN_HAND, sources[1]));
+                                }
+                                if (off != ITEM_NULL) {
+                                    sources[2] = ec::marked(off, 0xB2);
+                                    ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_OFF_HAND, sources[2]));
+                                }
+                                sources[3] = ec::marked(candidate, 0xB3);
+                                pParty->setHoldingItem(sources[3]);
+                                const auto before = equipment_selection::owned();
+                                const auto expected = ec::expectedHands(type, skill, mastery, right, fix,
+                                    mainType, mainSkill, spear, main != ITEM_NULL, off != ITEM_NULL);
+                                equipment_selection::body(game, right);
+                                for (const auto &[slot, owner] : std::array{
+                                        std::pair(ITEM_SLOT_MAIN_HAND, expected.main), std::pair(ITEM_SLOT_OFF_HAND, expected.off)}) {
+                                    const auto entry = hero.inventory.entry(slot);
+                                    ASSERT_EQ(static_cast<bool>(entry), owner != 0);
+                                    if (owner) {
+                                        EXPECT_EQ(equipment_selection::raw(*entry, true), equipment_selection::raw(sources[owner], true));
+                                        EXPECT_EQ(entry->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(slot));
+                                    }
+                                }
+                                ASSERT_EQ(pParty->pPickedItem.itemId == ITEM_NULL, expected.cursor == 0);
+                                if (expected.cursor)
+                                    EXPECT_EQ(equipment_selection::raw(pParty->pPickedItem, true), equipment_selection::raw(sources[expected.cursor], true));
+                                EXPECT_EQ(equipment_selection::owned(), before);
+                                ++rows;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    auto after = equipment_selection::allOwned();
+    after.erase(0);
+    EXPECT_EQ(after, others);
+    EXPECT_GT(rows, 1000);
+    EXPECT_GT(noNativeClass, 0);
+    EXPECT_GT(constrained, 0);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_legal_hand_input_rows", rows);
+    testing::Test::RecordProperty("no_native_class_prerequisite_rows", noNativeClass);
+    testing::Test::RecordProperty("same_skill_or_initial_owner_constrained_rows", constrained);
+}
+
+
+GAME_TEST(MM8EquipmentCatalog, SixNativeRingSlotsKeepTheirExactOwnersThroughAutomaticAndDetailReplacementOrCapacityRefusal) {
+    namespace ec = equipment_catalog;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.uCurrentFace = 0;
+    hero.mm8Appearance.reset();
+    hero.conditions.resetAll();
+    GameUI_ReloadPlayerPortraits(0, 0);
+    game.goToInventory(0);
+    const ItemId ring = family_equipment::ordinary(ITEM_TYPE_RING);
+    const auto context = mm8::liveInventoryContext();
+    auto others = equipment_selection::allOwned();
+    others.erase(0);
+    std::array<Item, 6> expected;
+    int rows = 0;
+    const auto checkSlots = [&] {
+        for (int index = 0; index < 6; ++index) {
+            const auto slot = ringSlot(index);
+            const auto entry = hero.inventory.entry(slot);
+            ASSERT_TRUE(entry);
+            EXPECT_EQ(equipment_selection::raw(*entry, true), equipment_selection::raw(expected[index], true));
+            EXPECT_EQ(entry->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(slot));
+        }
+    };
+    for (int index = 0; index < 6; ++index) {
+        expected[index] = ec::marked(ring, 0xC0 + index);
+        pParty->setHoldingItem(expected[index]);
+        equipment_selection::body(game, false);
+        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_TRUE(hero.inventory.entry(ringSlot(index)));
+        EXPECT_EQ(equipment_selection::raw(*hero.inventory.entry(ringSlot(index)), true), equipment_selection::raw(expected[index], true));
+        EXPECT_EQ(hero.inventory.size(), index + 1);
+        ++rows;
+    }
+    ASSERT_NO_FATAL_FAILURE(checkSlots());
+    const Item departing = expected[5];
+    expected[5] = ec::marked(ring, 0xD0);
+    pParty->setHoldingItem(expected[5]);
+    const auto fullOwners = equipment_selection::owned();
+    equipment_selection::body(game, false);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ring);
+    EXPECT_EQ(equipment_selection::raw(pParty->pPickedItem, true), equipment_selection::raw(departing, true));
+    ASSERT_NO_FATAL_FAILURE(checkSlots());
+    EXPECT_EQ(equipment_selection::owned(), fullOwners);
+    ++rows;
+    pParty->takeHoldingItem();
+    hero.inventory.clear(); // Declared capacity fixture replaces the previous row's successful equipment setup.
+    while (mm8::addItemById(&hero.inventory, ring)) {}
+    ASSERT_EQ(hero.inventory.size(), 126);
+    const auto inventory = equipment_selection::inventory();
+    const Item noCapacity = ec::marked(ring, 0xD1);
+    pParty->setHoldingItem(noCapacity);
+    equipment_selection::body(game, false);
+    EXPECT_EQ(equipment_selection::inventory(), inventory);
+    EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), captureMM8WorldItem(noCapacity, context));
+    for (ItemSlot slot : allRingSlots())
+        EXPECT_FALSE(hero.inventory.entry(slot));
+    ++rows;
+    pParty->takeHoldingItem();
+    hero.inventory.clear();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(610, 310));
+    game.tick();
+    ASSERT_TRUE(ringscreenactive());
+    const std::array<Pointi, 6> points = {Pointi(506, 218), Pointi(554, 218), Pointi(600, 218),
+        Pointi(506, 266), Pointi(554, 266), Pointi(600, 266)};
+    for (int index = 0; index < 6; ++index) {
+        expected[index] = ec::marked(ring, 0xE0 + index);
+        pParty->setHoldingItem(expected[index]);
+        game.pressAndReleaseButton(BUTTON_LEFT, points[index]);
+        game.tick();
+        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_TRUE(hero.inventory.entry(ringSlot(index)));
+        EXPECT_EQ(equipment_selection::raw(*hero.inventory.entry(ringSlot(index)), true), equipment_selection::raw(expected[index], true));
+        ++rows;
+    }
+    ASSERT_NO_FATAL_FAILURE(checkSlots());
+    for (int index = 0; index < 6; ++index) {
+        const Item previous = expected[index];
+        expected[index] = ec::marked(ring, 0xF0 + index);
+        pParty->setHoldingItem(expected[index]);
+        const auto before = equipment_selection::owned();
+        game.pressAndReleaseButton(BUTTON_LEFT, points[index]);
+        game.tick();
+        ASSERT_EQ(pParty->pPickedItem.itemId, ring);
+        EXPECT_EQ(equipment_selection::raw(pParty->pPickedItem, true), equipment_selection::raw(previous, true));
+        ASSERT_NO_FATAL_FAILURE(checkSlots());
+        EXPECT_EQ(equipment_selection::owned(), before);
+        pParty->takeHoldingItem();
+        ++rows;
+    }
+    const Item outside = ec::marked(ring, 0xA8);
+    pParty->setHoldingItem(outside);
+    const auto before = equipment_selection::inventory();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(480, 180));
+    game.tick();
+    EXPECT_EQ(equipment_selection::inventory(), before);
+    EXPECT_EQ(captureMM8WorldItem(pParty->pPickedItem, context), captureMM8WorldItem(outside, context));
+    ++rows;
+    auto after = equipment_selection::allOwned();
+    after.erase(0);
+    EXPECT_EQ(after, others);
+    EXPECT_EQ(rows, 21);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_ring_slot_input_rows", rows);
 }

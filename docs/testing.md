@@ -129,6 +129,12 @@ unavailable Unconscious/Eradication specials from their separate public onset an
 Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
 Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
 
+`MM8EquipmentCatalog` uses one initialized game per finite matrix for native type/skill branch families at legal
+class-ceiling skill endpoints, hand occupancy/mastery/Spear settings and all six ring slots. Missing native class
+prerequisites are recorded separately from playable input cases. Whole item owners are checked after acceptance
+and refusal. These matrices compose with existing native body/class artifact, fifth-member and registered fit/pose
+controls, without duplicating the complete item template catalog or claiming natural gear acquisition.
+
 `MM8ItemTransfers` batches actual whole-record portrait transfers and full-pack refusals across occupied sizes and
 positions. It checks read-only inactive inspection, failed grid swap/boundary/overlap placement and recovery after
 space is freed. Each matrix initializes once. The additional artifact acquisition case checks held-cursor ground

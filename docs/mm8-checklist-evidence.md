@@ -939,6 +939,46 @@ checks pass. Production, pre-existing tests and the representative Inn capture h
 the full catalog integration and fresh-file evidence explicitly. Complete equipment legality combinations, effects,
 original-save import, natural acquisition and installed play retain their separate requirements.
 
+### ITEM-07
+
+Every native equippable template is disposed by its type/skill branch family or one of the eight exceptional
+class-restricted artifact IDs. Actual empty-slot input covers the branch families under all sixteen native forms
+at absent, Novice and legal maximum learned-skill endpoints. Original executable class ceilings determine valid
+prerequisites. Hidden Misc/Club remain inherent skills. Whole item records, including body ownership, survive
+acceptance and refusal. Existing independent body/class and artifact matrices retain their complete native domains.
+
+A single initialized hand matrix checks native-class-valid main/off/held families, both click regions, every
+legal mastery threshold and both Spear replacement settings. Missing native class prerequisites and conflicting
+same-skill initial states are explicitly excluded from playable input credit. Two-handed displacement/refusal,
+Shield replacement, Sword/Dagger offhand thresholds, Spear requirements, ordinary weapons and Wands retain exactly
+the expected physical owners. No unrelated retained inventory changes.
+
+Actual ring input covers automatic filling of all six slots, full Ring6 replacement, no physical allocation
+capacity, every explicit detail slot empty/swap and an outside-target refusal. Existing fifth-member, native body,
+registered appearance pose/fit and full-inventory armor replacement controls compose with this finite domain.
+The shared MM7 suit ID has no native equippable template, so its special branch adds no MM8 equipment family.
+
+Source owners:
+
+- [Equipment input](../src/GUI/UI/UICharacter.cpp), [character admission](../src/Engine/Objects/Character.cpp)
+- [Native body rules](../src/Engine/MM8/MM8RosterRules.cpp),
+  [class forms](../src/Engine/MM8/MM8ClassForms.cpp), [physical slots](../src/Engine/Objects/Inventory.cpp)
+
+Executed witnesses:
+
+- `MM8EquipmentCatalog.*` ([definition](../test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp))
+- `MM8EquipmentSelection.EveryNativeBodyGateKeepsActualCursorAndRetainedOwnership`,
+  `MM8EquipmentSelection.EveryNativeClassRestrictedArtifactUsesActualEquipOrRefusalWithoutLosingItsOwner`
+- Native low-Spear replacement and actual offhand addition controls in both settings
+- `MM8AppearanceEquipment.*`, native fifth-member and body/class artifact refusal controls
+- `MM8NativeClassDomains.SelectedCatalogMatchesEveryNativeFamilyFormAndCreationField`
+
+Limit: Class, learned skills, native appearance, initial hand occupancy and gear are declared prerequisites.
+Equipment families compose with the complete item identity/classification catalog. This does not close every
+item bonus/effect, original recruit's authored starting gear, original-save import or natural progression route.
+Current focused, scoped static and representative hidden equipment capture pass. Production and all pre-existing
+tests remain unchanged, explicitly retaining the earlier full integration and actual file phases.
+
 ## 7. Combat, monsters, conditions and defeat
 
 ### COMBAT-01

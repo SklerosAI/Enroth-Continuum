@@ -370,7 +370,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   discarding them.
 - [x] **ITEM-06** Exercise cursor pickup/drop, ground and chest pickup, portrait transfer, equip/unequip and
   inactive-member transfer.
-- [ ] **ITEM-07** Verify two-handed/offhand rules, weapon families, armor, rings and species-specific equipment
+- [x] **ITEM-07** Verify two-handed/offhand rules, weapon families, armor, rings and species-specific equipment
   constraints.
 - [ ] **ITEM-08** Exercise broken/cursed/temporary/identified/unidentified items and recovery after repair or expiry.
 - [ ] **ITEM-09** Verify identification, repair, theft, sale, purchase, rewards and full-inventory/cursor conflict

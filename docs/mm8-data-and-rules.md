@@ -1421,8 +1421,13 @@ trash-heap operand repair from one recognized original input. Neither accepts ar
 Original MM8 wear admission at `0x49326F` checks appearance separately from class. Native Minotaur faces reject
 helmets and boots. Native Dragon faces reject equipment through boots and wands, retaining jewelry. The eight
 class-restricted artifacts then use their original class masks. A learned skill does not bypass either gate.
-Actual cursor/paperdoll controls preserve item ownership on refusal and acceptance. Full equipment combinations
-have their own acceptance requirement.
+Actual cursor/paperdoll controls preserve item ownership on refusal and acceptance. The complete native equipment
+branch families compose with all item template classifications and the exceptional artifact masks. Actual input
+covers original class-ceiling skill endpoints, native-valid hand occupancy, Sword/Dagger/Spear mastery thresholds,
+both Spear replacement settings and all six ring slots. Impossible class prerequisites receive explicit
+non-playable dispositions. The shared MM7 suit ID is not an equippable native MM8 template.
+ITEM-07 closes this finite legality domain. Complete bonus/effect, original authored gear and natural acquisition
+retain their separate acceptance.
 
 ## Native vitality state and derived values
 

@@ -86,6 +86,12 @@ focused cases pass without skips, with scoped static checks and a current hidden
 pre-existing test bodies remain unchanged, explicitly retaining the prior full integration and actual file phases.
 ITEM-06 closes at eighteen of the requested 200 requirements, leaving 382 formal items open.
 Continue ITEM-07 equipment legality, ITEM-08 item states and ITEM-09 services/acquisition conflicts.
+The equipment batch closes native type/skill families at original class-ceiling endpoints, legal main/offhand
+occupancy and every mastery threshold, both Spear settings and six-slot ring replacement/capacity rules.
+Eighteen focused cases pass without skips, with scoped static checks and a current hidden equipment frame.
+Production and pre-existing test bodies remain unchanged from the retained full integration and actual file phases.
+ITEM-07 closes at nineteen of the requested 200 requirements, leaving 381 formal items open.
+Continue ITEM-08 item states, ITEM-09 services/acquisition conflicts and ITEM-10 actual item use.
 
 
 
@@ -494,13 +500,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 196 | 445 |
+| Main delivery | 78 | 162 | 197 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 278 | 660 |
+| Total | 154 | 244 | 279 | 660 |
 
-The current census is **278 of 660**, or 42.1%, with **382 open**. Excluding foundations and separately deferred
-work gives **263 of 634 active delivery/GrayFace requirements**, or 41.5%. These are fixed requirement counts,
+The current census is **279 of 660**, or 42.3%, with **381 open**. Excluding foundations and separately deferred
+work gives **264 of 634 active delivery/GrayFace requirements**, or 41.6%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

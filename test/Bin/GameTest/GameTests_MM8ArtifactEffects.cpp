@@ -10,12 +10,15 @@
 #include "MM8ItemEffectTestHelpers.h"
 #include "MM8PassiveEffectsTestHelpers.h"
 #include "MM8MissileDataTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
 #include "Engine/AttackList.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -1952,4 +1955,211 @@ GAME_TEST(MM8NativeSwiftConsumers, FourSelectedWeaponsAndOriginalPlateKeepActual
     testing::Test::RecordProperty("actual_nativeSwift_arrow_contacts", arrows);
     testing::Test::RecordProperty("native_selected_weapon_definitions", 4);
     testing::Test::RecordProperty("native_plate_unselected_role_controls", 4);
+}
+
+namespace {
+void zeroWeightWeapon(EngineController &game, int special, int state) {
+    const auto id = static_cast<ItemId>(1);
+    ASSERT_NO_FATAL_FAILURE(legalArtifactCombatFixture(game, id));
+    Item item = effect_test::nativeItem(id);
+    item.specialEnchantment = static_cast<ItemEnchantment>(special); // Explicit retained-record consumer, zero native generation weight.
+    if (state == 1)
+        item.SetBroken();
+    if (state == 2) {
+        ASSERT_TRUE(pParty->pCharacters[0].inventory.tryAdd(item));
+        ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, effect_test::nativeItem(static_cast<ItemId>(2))));
+    } else {
+        ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, item));
+    }
+}
+
+void zeroWeightContact(EngineController &game, int actor) {
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    ExpiryUpperIntegerRolls upper;
+    RandomEngine *previous = grng;
+    MM_AT_SCOPE_EXIT(grng = previous);
+    grng = &upper; // Accepted endpoint control, actual native rolls and dispatch remain active.
+    ASSERT_NO_FATAL_FAILURE(aimAtExpiryTarget(game, actor));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(2);
+}
+} // namespace
+
+GAME_TEST(MM8ZeroWeightConsumers, RetainedForcePowerAndUnusedMonkTitanSourcesHaveExplicitFunctionalAndRefusalConsumersFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    const auto &original = mm8::executable();
+    for (int cls = 0; cls < 16; ++cls)
+        for (int skill : {32, 33, 36})
+            ASSERT_EQ(original.u8(0x4FFD24 + cls * 39 + skill), 0); // Original Dodge/Unarmed/Stealing cannot be legally learned.
+    int forceRows = 0;
+    for (const auto [state, immune] : std::array{std::pair{0, false}, std::pair{0, true}, std::pair{1, false}, std::pair{2, false}}) {
+        SCOPED_TRACE(fmt::format("Synthetic Force24 state{} EarthImmune{}", state, immune));
+        ASSERT_NO_FATAL_FAILURE(zeroWeightWeapon(game, 24, state));
+        auto &hero = pParty->pCharacters[0];
+        const int id = artifactContactTarget(game, false, 10000, false);
+        pActors[id].monsterInfo.resEarth = immune ? 200 : 0; // Accepted native65000 immunity sentinel versus a declared susceptible target.
+        const auto recovery = pActors[id].monsterInfo.recoveryTime;
+        const auto owned = ore_test::ownedItems(*pParty);
+        const auto skill = hero.getSkillValue(SKILL_SWORD);
+        EXPECT_EQ(hero.GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE), state == 0 ? 5 : 0);
+        ASSERT_NO_FATAL_FAILURE(zeroWeightContact(game, id));
+        EXPECT_LT(pActors[id].hp, 10000);
+        const Duration extra = state == 0 && !immune ? 20_ticks * debug_combat_recovery_mul * flt_debugrecmod3 : 0_ticks;
+        EXPECT_EQ(pActors[id].monsterInfo.recoveryTime, recovery + extra); // Actual native Earth-gated stun adds20, not a helper-only bonus.
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        EXPECT_EQ(hero.getSkillValue(SKILL_SWORD), skill);
+        pActors[id].aiState = Removed;
+        ++forceRows;
+    }
+    int powerRows = 0;
+    const auto casterBody = std::ranges::find(compound_consumer_test::rows, 69, &compound_consumer_test::Row::special);
+    ASSERT_NE(casterBody, compound_consumer_test::rows.end());
+    for (int state : {0, 1, 2}) {
+        SCOPED_TRACE(fmt::format("Synthetic Power25 state{}", state));
+        ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+        ASSERT_NO_FATAL_FAILURE(compound_consumer_test::reset(game, *casterBody, 0)); // Reuse a legal original caster/body fixture.
+        auto &hero = pParty->pCharacters[0];
+        hero.uLevel = 40; // Explicit resource-cap reserve, not earned training.
+        const int cls = *mm8::nativeClass(hero.classType);
+        const int level = hero.uLevel;
+        const int hp = hero.GetMaxHealth();
+        const int sp = hero.GetMaxMana();
+        ASSERT_GT(sp, 0); // Power25 must reach a positive native SP capacity, not only a noncaster zero branch.
+        const auto xp = hero.experience;
+        const int points = hero.uSkillPoints;
+        ASSERT_EQ(hero.sLevelModifier, 0);
+        Item item = effect_test::nativeItem(static_cast<ItemId>(137));
+        item.specialEnchantment = ITEM_ENCHANTMENT_OF_POWER;
+        if (state == 1)
+            item.SetBroken();
+        if (state == 2)
+            ASSERT_TRUE(hero.inventory.tryAdd(item));
+        else
+            ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, item));
+        hero.health = 1;
+        hero.mana = std::min(1, sp); // Declared depletion, capacity publication cannot grant free resources.
+        const auto owned = ore_test::ownedItems(*pParty);
+        game.goToInventory(0);
+        game.pressGuiButton("CharacterWindow_Stats");
+        game.tick();
+        const int delta = state == 0 ? 5 : 0; // Original4900E3..4900F7 Special25 level branch.
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_LEVEL), delta);
+        EXPECT_EQ(hero.GetActualLevel(), level + delta);
+        EXPECT_EQ(hero.GetMaxHealth(), hp + delta * original.u8(0x4FFA0C + cls));
+        EXPECT_EQ(hero.GetMaxMana(), sp + delta * original.u8(0x4FFA1C + cls));
+        EXPECT_EQ(hero.uLevel, level);
+        EXPECT_EQ(hero.experience, xp);
+        EXPECT_EQ(hero.uSkillPoints, points);
+        EXPECT_EQ(hero.health, 1);
+        EXPECT_EQ(hero.mana, std::min(1, sp));
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        ++powerRows;
+    }
+    int monkRows = 0;
+    for (int state : {0, 1, 2}) {
+        SCOPED_TRACE(fmt::format("Synthetic Monks60 legal unlearned refusal state{}", state));
+        ASSERT_NO_FATAL_FAILURE(zeroWeightWeapon(game, 60, state));
+        auto &hero = pParty->pCharacters[0];
+        const auto owned = ore_test::ownedItems(*pParty);
+        ASSERT_EQ(hero.maxSkillMastery(SKILL_DODGE), MASTERY_NONE);
+        ASSERT_EQ(hero.maxSkillMastery(SKILL_UNARMED), MASTERY_NONE);
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_DODGE), 0);
+        EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_SKILL_UNARMED), 0);
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_DODGE), CombinedSkillValue::none());
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_UNARMED), CombinedSkillValue::none());
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        ++monkRows;
+    }
+    int titanRows = 0;
+    for (int state : {0, 1, 2}) {
+        SCOPED_TRACE(fmt::format("Synthetic unused Titan65 state{}", state));
+        ASSERT_NO_FATAL_FAILURE(zeroWeightWeapon(game, 65, state));
+        auto &hero = pParty->pCharacters[0];
+        const auto selected = hero.inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
+        const auto &definition = pItemTable->items[selected ? selected->itemId : static_cast<ItemId>(1)];
+        const int damage = selected ? definition.damageDice * definition.damageRoll + definition.damageMod : 3;
+        const int id = artifactContactTarget(game, false, 10000, false);
+        const auto owned = ore_test::ownedItems(*pParty);
+        ASSERT_NO_FATAL_FAILURE(zeroWeightContact(game, id));
+        EXPECT_EQ(10000 - pActors[id].hp, damage); // Native has four Slaying branches and no positive Titan65 route to fabricate.
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        pActors[id].aiState = Removed;
+        ++titanRows;
+    }
+    EXPECT_EQ(forceRows, 4);
+    EXPECT_EQ(powerRows, 3);
+    EXPECT_EQ(monkRows, 3);
+    EXPECT_EQ(titanRows, 3);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_synthetic_Force_stun_recovery_contacts", forceRows);
+    testing::Test::RecordProperty("actual_synthetic_Power_level_capacity_states", powerRows);
+    testing::Test::RecordProperty("legal_unlearned_Monks_refusal_states", monkRows);
+    testing::Test::RecordProperty("actual_unused_Titan_source_contacts", titanRows);
+}
+
+GAME_TEST(MM8ZeroWeightConsumers, RetainedThieveryAndThievesSourcesReachRealNativeTrapsWhileStealingRemainsUnlearnedFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_DARK_ELF));
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_GE(hero.maxSkillMastery(SKILL_TRAP_DISARM), MASTERY_NOVICE);
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_STEALING), MASTERY_NONE);
+    hero.inventory.clear();
+    travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv"));
+    ASSERT_EQ(pMapTable->pInfos[engine->_currentLoadedMapId].disarmDifficulty, 1);
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // Declared isolated native chest fixture, not natural enemy traversal.
+    int rows = 0;
+    for (int special : {35, 61}) {
+        for (int rank : {0, 1}) {
+            for (int state : {0, 1, 2}) {
+                SCOPED_TRACE(fmt::format("Synthetic Disarm source{} stored{} state{}", special, rank, state));
+                game.goToGame();
+                ASSERT_NO_FATAL_FAILURE(waitForTrapEffect(game));
+                pParty->takeHoldingItem();
+                hero.inventory.clear();
+                hero.conditions.resetAll();
+                for (int native = 0; native < 39; ++native)
+                    hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::none());
+                hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+                hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+                hero.setSkillValue(SKILL_TRAP_DISARM, rank ? CombinedSkillValue::novice() : CombinedSkillValue::none());
+                hero.health = 1000; // Explicit trap survival reserve, not healing or training credit.
+                Item item = effect_test::nativeItem(static_cast<ItemId>(137));
+                ASSERT_EQ(item.type(), ITEM_TYPE_RING);
+                item.specialEnchantment = static_cast<ItemEnchantment>(special); // Valid retained-record consumer, no native generation claim.
+                if (state == 1)
+                    item.SetBroken();
+                if (state == 2)
+                    ASSERT_TRUE(hero.inventory.tryAdd(item));
+                else
+                    ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, item));
+                standAtEventFace(game, 85);
+                vChests[kTempleChest].flags |= CHEST_TRAPPED; // Restore only the original trap prerequisite for each source comparison.
+                ASSERT_TRUE(vChests[kTempleChest].Trapped());
+                ASSERT_EQ(trapSprites(), 0);
+                const bool disarms = rank && state == 0;
+                EXPECT_EQ(hero.GetDisarmTrap(), rank ? state == 0 ? special == 35 ? 2 : 4 : 1 : 0);
+                EXPECT_EQ(hero.getActualSkillValue(SKILL_STEALING), CombinedSkillValue::none());
+                const auto owned = ore_test::ownedItems(*pParty);
+                const int gold = pParty->GetGold();
+                const auto skill = hero.getSkillValue(SKILL_TRAP_DISARM);
+                pressSpace(game); // Actual original chest-face input, never direct Chest::open or trap dispatch.
+                game.tick(2);
+                EXPECT_FALSE(vChests[kTempleChest].Trapped());
+                EXPECT_EQ(chestWindow(), disarms ? kTempleChest : -1);
+                if (disarms)
+                    EXPECT_EQ(trapSprites(), 0);
+                else
+                    EXPECT_GT(trapSprites(), 0);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                EXPECT_EQ(pParty->GetGold(), gold);
+                EXPECT_EQ(hero.getSkillValue(SKILL_TRAP_DISARM), skill);
+                EXPECT_EQ(hero.getSkillValue(SKILL_STEALING), CombinedSkillValue::none());
+                EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 12);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_synthetic_Thievery_Thieves_trap_source_states", rows);
 }

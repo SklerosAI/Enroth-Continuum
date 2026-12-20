@@ -644,3 +644,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 COMBAT-03 with one-game action, recovery, movement and targeting-interruption matrices, retaining unchanged runtime integration evidence.
 - 2026-12-20: Close MM8 COMBAT-04 with all-position participation matrices and repair incapable queue filtering before initiative sorting.
 - 2026-12-20: Close MM8 COMBAT-09 and COMBAT-10 with finite condition, cure, protection and lifecycle consumers, retaining unchanged full integration evidence.
+- 2026-12-20: Restore MM8 native second-Gem selector47 through generation and active saved actor admission, with affected integration and fresh-file continuation.

@@ -63,6 +63,12 @@ cases retain their boundary distinction from actual defeat journeys. Twenty-thre
 skips, along with scoped static checks and a hidden condition frame. Runtime and pre-existing test bodies remain
 unchanged from the passing participation integration. COMBAT-09 and COMBAT-10 close at fourteen of the requested
 200 requirements, leaving 386 formal items open. Continue ITEM-01 native item identity, templates and generation.
+The open item-catalog batch repairs native selector47, the original second Gem family, at the MM8 factory and
+active actor admission boundary. Tier/mode controls, both native delta formats and three fresh file phases pass.
+The full affected checkpoint passes 2,112 unit, 901 MM8, 844 MM7 and seventeen enabled MM8 checks, with forty-five
+explicit optional/reference skips. Scoped static checks and a current hidden inventory frame pass. Other titles
+retain their old dispatch. No save layout or ABI field changes. ITEM-01 stays open for the complete catalog.
+
 
 
 

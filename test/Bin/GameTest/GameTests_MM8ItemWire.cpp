@@ -149,6 +149,8 @@ static void syntheticOwners(const MM8InventoryContext &context) {
     // Synthetic wire ownership only. No partial Party or native session is published by these tests.
     pActors.resize(1);
     pActors[0].monsterInfo.id = static_cast<MonsterId>(1);
+    pActors[0].monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_1;
+    pActors[0].monsterInfo.treasureType = static_cast<RandomItemType>(47);
     for (int index = 0; index < 4; ++index)
         pActors[0].items[index] = runtimeLeaf(std::array<int32_t, 4>{187, 220, 0, -3}[index], context);
     pActors[0].mm8Buffs[ACTOR_BUFF_FIRST_MM8].expireTime = Time::fromTicks(77);
@@ -240,6 +242,7 @@ GAME_TEST(MM8ItemWire, BothNativeDeltaFormatsKeepActorSpriteAndAllChestOwners) {
     serialize(second, &indoorAgain);
     EXPECT_TRUE(indoorAgain.str() == indoorBytes.str());
     EXPECT_EQ(pActors[0].mm8Buffs[ACTOR_BUFF_FIRST_MM8].expireTime.ticks(), 77);
+    EXPECT_EQ(pActors[0].monsterInfo.treasureType, static_cast<RandomItemType>(47));
     EXPECT_EQ(pSpriteObjects[1].uObjectDescID, 433);
     EXPECT_TRUE(vChests[0].inventory.entry(139));
 

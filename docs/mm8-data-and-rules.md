@@ -387,8 +387,8 @@ placement and target-resistance fixtures. They do not establish full Water-schoo
 `0x455E20` reads 803 records, and its equip-stat chain gives "ore" the gem stat (`0x4561E1`). `rnditems.txt` pads its
 802 rows with four tab-filled lines before the enchantment chances, which the parser at `0x456699` skips. `ItemTable`
 stores rows up to `ITEM_LAST_TABLE_ROW` (802) for every title, and MM8 item ids are MM8's own numbers, as MM6's are.
-`ITEM_LAST_VALID` stays 799, so the engine still refuses items 800 to 802 wherever it checks ids. MM7's wetsuit patch
-and the general MM7 artifact bonus table are not applied to MM8.
+`ITEM_LAST_VALID` stays 799 for shared legacy ranges. MM8's explicit live definitions and typed item, graph and world
+codecs admit native IDs through802. MM7's wetsuit patch and general artifact bonus table are not applied to MM8.
 
 MM8's native Bow-skill equipment bonuses have a separate lookup: functional equipped artifact IDs 512, 517 and
 531 add 4, 8 and 5 ranks respectively, and an unlearned Bow skill gains none. The original `MM8-Rel.exe` artifact
@@ -832,6 +832,13 @@ treasure-level weight. The original positive-total choice selects the first cumu
 raw bounded value. GrayFace S17 adds one to that value after the draw. The MM8 factory selects this correction
 through `gameplay.fix_item_generation`, which defaults on. Setting it off selects the explicit vanilla comparison
 route. MM6 keeps its existing control and MM7 behavior is unchanged.
+
+The original GOG dispatch table at `0x455991` sends both native selectors46 and47 to its Gem branch at `0x45541A`.
+MM8 accepts selector47 at its factory and active actor-reference boundary. The shared MM6/MM7 selector dispatch
+is unchanged. Both native delta formats retain the value. Ordinary save, fresh-process continuation and retained
+verification consume the restored actor selector through the real factory. Unsupported selector48 still refuses
+active actor admission before publication. No save layout or public ABI field changes.
+
 
 S17 affects only typed positive-total selection. A nonempty zero-total pool selects its first match without a
 choice draw in either setting. An empty pool falls back to native item 1. The separate ANY-item selector and

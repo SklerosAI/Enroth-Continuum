@@ -11,6 +11,9 @@
 
 namespace mm8 {
 
+// GOG455991 jump-table entries46/47 share the Gem selector at45541A.
+inline constexpr int kSecondGemItemFamily = 47;
+
 enum class TypedItemGenerationMode {
     VANILLA,
     FIXED

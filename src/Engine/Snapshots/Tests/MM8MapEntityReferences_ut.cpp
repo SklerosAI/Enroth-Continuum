@@ -115,7 +115,7 @@ UNIT_TEST(MM8MapEntityReferences, LateActorResourceEnumAndJoinedSkillRefusalsDoN
         [](auto &actor) { actor.monsterInfo.specialAttackType = 24; },
         [](auto &actor) { actor.monsterInfo.specialAbilityType = 4; },
         [](auto &actor) { actor.monsterInfo.treasureLevel = 7; },
-        [](auto &actor) { actor.monsterInfo.treasureLevel = 1; actor.monsterInfo.treasureType = 47; },
+        [](auto &actor) { actor.monsterInfo.treasureLevel = 1; actor.monsterInfo.treasureType = 48; },
         [](auto &actor) { actor.monsterInfo.specialAbilityType = 2; actor.monsterInfo.field_3C_some_special_attack = 1; },
         [](auto &actor) { actor.monsterInfo.spell1UseChance = 1; actor.monsterInfo.spell1Id = 1; },
         [](auto &actor) { actor.monsterInfo.spell1UseChance = 1; actor.monsterInfo.spell1Id = 3; },
@@ -366,4 +366,17 @@ UNIT_TEST(MM8MapEntityReferences, ActiveCannonRequiresItsOwnedEventPacketAndFirs
     cannon.spell_skill = INT32_MAX;
     cannon.spell_caster_pid = -1;
     EXPECT_NO_THROW(check(cannon)); // Removed dormant payloads are still retained, not consumed as live packets.
+}
+
+UNIT_TEST(MM8MapEntityReferences, NativeSecondGemSelectorRemainsAnActiveActorConsumerThroughEveryTier) {
+    const MM8MapEntityContext context(GameTitle::MM8, referenceBindings());
+    for (int tier = 1; tier <= 6; ++tier) {
+        auto actor = referenceActor();
+        actor.monsterInfo.treasureLevel = tier;
+        actor.monsterInfo.treasureType = 47;
+        const std::array actors = {actor};
+        EXPECT_NO_THROW(validateMM8MapEntityReferences(actors, {}, context, referenceShape()));
+        EXPECT_EQ(actors[0].monsterInfo.treasureType, 47);
+        EXPECT_EQ(actors[0].monsterInfo.treasureLevel, tier);
+    }
 }

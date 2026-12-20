@@ -432,7 +432,8 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
 
     if (uTreasureType != RANDOM_ITEM_ANY) {  // generate known treasure type
         const bool mm8Typed = engine && engine->gameTitle() == GameTitle::MM8;
-        auto [requestedType, requestedSkill] = itemTypeOrSkillForRandomItemType(uTreasureType);
+        auto [requestedType, requestedSkill] = mm8Typed && std::to_underlying(uTreasureType) == mm8::kSecondGemItemFamily
+            ? std::pair(ITEM_TYPE_GEM, SKILL_INVALID) : itemTypeOrSkillForRandomItemType(uTreasureType);
         const bool clubIsMisc = requestedSkill == SKILL_MISC && engine && engine->gameTitle() == GameTitle::MM8; // MM8-Rel.exe parses a club's skill as misc.
         for (ItemId itemId : allSpawnableItems()) {
             const bool skillMatches = requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill || (clubIsMisc && items[itemId].skill == SKILL_CLUB);

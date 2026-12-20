@@ -10,6 +10,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -1724,4 +1725,55 @@ GAME_TEST(MM8ItemLifecycle, ChestGoldEndpointsUseNativeBoundsAndPreserveEveryOth
             }
         }
     });
+}
+
+GAME_TEST(MM8ItemLifecycle, NativeSecondGemFamilyMatchesTheOriginalGemSelectorAcrossEveryTreasureTier) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    const bool old = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(old));
+    int pairs = 0;
+    game.runGameRoutine([&] {
+        for (bool fixed : {false, true}) {
+            engine->config->gameplay.FixItemGeneration.setValue(fixed);
+            for (bool forced : {false, true}) {
+                for (int tier = 1; tier <= 6; ++tier) {
+                    const auto level = static_cast<ItemTreasureLevel>(tier);
+                    int total = 0;
+                    for (int id = 1; id < 500; ++id) {
+                        const auto &definition = pItemTable->items[static_cast<ItemId>(id)];
+                        if (definition.type == ITEM_TYPE_GEM)
+                            total += definition.uChanceByTreasureLvl[level];
+                    }
+                    for (int value : {0, std::max(0, total - 1)}) {
+                        SCOPED_TRACE(fmt::format("fixed{} forced{} tier{} raw{}", fixed, forced, tier, value));
+                        MM8ItemRecord expected;
+                        for (int family : {46, 47}) {
+                            // Original GOG jump-table entries4559F9/4559FD both select the same Gem-type branch45541A.
+                            std::vector<std::pair<int, int>> script;
+                            if (total)
+                                script.emplace_back(total, value);
+                            typed_generation_test::Random random(script);
+                            ScopedRollback<RandomEngine *> guard(&grng, &random);
+                            Item item;
+                            if (forced)
+                                pItemTable->generateMM8ItemWithForcedEnchantment(level, static_cast<RandomItemType>(family), &item);
+                            else
+                                pItemTable->generateItem(level, static_cast<RandomItemType>(family), &item);
+                            EXPECT_TRUE(random.consumed());
+                            EXPECT_EQ(item.type(), ITEM_TYPE_GEM);
+                            const auto raw = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+                            if (family == 46)
+                                expected = raw;
+                            else
+                                EXPECT_EQ(raw, expected);
+                        }
+                        ++pairs;
+                    }
+                }
+            }
+        }
+    });
+    EXPECT_EQ(pairs, 48);
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    ::testing::Test::RecordProperty("native_second_gem_pairs", pairs);
 }

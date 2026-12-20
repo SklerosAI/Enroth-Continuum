@@ -129,6 +129,13 @@ unavailable Unconscious/Eradication specials from their separate public onset an
 Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
 Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
 
+`MM8ItemLifecycle.NativeSecondGemFamilyMatchesTheOriginalGemSelectorAcrossEveryTreasureTier` compares native
+selectors46/47 at every tier in both selection and forced modes. Active actor admission and both native delta
+formats retain47. The exact existing `MM8ItemContinuationProfile` write/continue/verify filters also retain an
+active selector47 actor and consume its restored selector through the factory. These isolated profiles supplement
+the existing hardening, recharge and permanent-potion continuation. No broader profile or capture admission is added.
+
+
 
 
 

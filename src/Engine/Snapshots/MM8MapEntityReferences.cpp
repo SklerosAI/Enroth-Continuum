@@ -1,5 +1,4 @@
 #include "MM8MapEntityReferences.h"
-#include "Engine/MM8/MM8CannonRules.h"
 
 #include <algorithm>
 #include <limits>
@@ -7,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/MM8/MM8CannonRules.h"
+#include "Engine/MM8/MM8TypedItemGeneration.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/ActorEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
@@ -207,7 +208,7 @@ static void requireActorEnums(const MonsterInfo_MM7 &info) {
     // These are the domains accepted by the current generator, not a claim about every native treasure code.
     requireEntityReference(info.treasureLevel <= std::to_underlying(ITEM_TREASURE_LEVEL_LAST_RANDOM), "monster treasure level");
     if (info.treasureLevel)
-        requireEntityReference(info.treasureType <= std::to_underlying(RANDOM_ITEM_LAST_SPAWNABLE), "monster treasure selector");
+        requireEntityReference(info.treasureType <= mm8::kSecondGemItemFamily, "monster treasure selector");
 }
 
 static bool hasMonsterSpellConsumer(int spell) {

@@ -1332,7 +1332,8 @@ void UpdateObjects() {
                         continue;
                     }
                     const Vec3f offset = pParty->pos - pSpriteObjects[i].vPosition;
-                    if (mm8 ? Vec3i(offset).octagonalLength() <= 5120 : offset.length() <= 5120) {
+                    if (mm8 ? Vec3i(static_cast<int>(offset.x), static_cast<int>(offset.y),
+                                    static_cast<int>(offset.z)).octagonalLength() <= 5120 : offset.length() <= 5120) {
                         continue;
                     }
                     SpriteObject::Remove(i);

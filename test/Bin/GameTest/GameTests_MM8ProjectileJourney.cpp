@@ -13,6 +13,7 @@
 
 #include "Engine/AttackList.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -109,6 +110,10 @@ struct Frame {
     int serial = 0; // Keeps every rendered frame, including identical paused spellbook frames.
     MapId map = MAP_INVALID;
     ScreenType screen = SCREEN_GAME;
+    bool timerPaused = false;
+    Pid keyboardPick;
+    int keyboardDepth = 0;
+    int keyboardEvent = 0;
     Vec3f party;
     Time clock;
     Duration dt;
@@ -119,11 +124,23 @@ struct Frame {
     bool operator==(const Frame &) const = default;
 };
 
-static Frame sampleFrame(int serial) {
+static Frame sampleFrame(int serial, bool observeDoor = false) {
     Frame frame;
     frame.serial = serial;
     frame.map = engine->_currentLoadedMapId;
     frame.screen = current_screen_type;
+    frame.timerPaused = gameTimer->isPaused();
+    if (observeDoor && frame.screen == SCREEN_GAME) {
+        const auto pick = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(),
+            &vis_decoration_noevent_filter, &vis_door_filter);
+        frame.keyboardPick = pick.pid;
+        frame.keyboardDepth = pick.depth;
+        if (pick.pid.type() == OBJECT_Face) {
+            const auto &faces = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR ? pOutdoor->faces : pIndoor->faces;
+            if (pick.pid.id() < faces.size())
+                frame.keyboardEvent = faces[pick.pid.id()].eventId;
+        }
+    }
     frame.party = pParty->pos;
     frame.clock = pParty->GetPlayingTime();
     frame.dt = gameTimer->dt();
@@ -373,7 +390,7 @@ static int nativeDistance(Vec3f delta) {
     return axis[0] + (11 * axis[1] >> 5) + (axis[2] >> 2); // Original 0x472CDE..0x472D1D.
 }
 
-static void completeTransition(EngineController &game, MapId destination) {
+static void completeTransition(EngineController &game, MapId destination, const TestTape<Frame> &timeline) {
     if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
         game.pressGuiButton("Transition_Yes");
         game.tick();
@@ -387,7 +404,11 @@ static void completeTransition(EngineController &game, MapId destination) {
             return;
         game.tick();
     }
-    FAIL() << "Actual native door did not complete";
+    const Frame &last = timeline.back();
+    FAIL() << "Outbound native door did not complete, map " << std::to_underlying(last.map)
+        << " screen " << std::to_underlying(last.screen) << " active " << last.owners.active
+        << " paused " << last.timerPaused << " pick " << last.keyboardPick.packed()
+        << " depth " << last.keyboardDepth << " event " << last.keyboardEvent;
 }
 
 } // namespace projectile_journey_test
@@ -418,7 +439,8 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     ASSERT_EQ(mm8::engineSpell(20), SPELL_AIR_IMPLOSION);
     ASSERT_EQ(mm8::engineSpell(15), SPELL_AIR_SPARKS);
     ASSERT_EQ(mm8::engineSpell(2), SPELL_FIRE_FIRE_BOLT);
-    auto timeline = tapes.custom([serial = 0]() mutable { return projectile_journey_test::sampleFrame(++serial); });
+    bool observeDoor = false;
+    auto timeline = tapes.custom([serial = 0, &observeDoor]() mutable { return projectile_journey_test::sampleFrame(++serial, observeDoor); });
     test.startTaping();
     game.tick();
     int paidSources = 0;
@@ -606,18 +628,28 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     const size_t departing = doorBolt.indices.front();
     const Packet &launch = doorBolt.sourceObservation.sprites[departing];
     ASSERT_NE(timeline.back().sprites[departing].descriptor, 0);
-    game.pressGuiButton("Game_Character2");
-    game.tick();
+    // Recovery may already select this body. Clicking its portrait again would open the character screen.
+    if (timeline.back().owners.active != 1) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+    }
     ASSERT_EQ(timeline.back().owners.active, 1);
+    ASSERT_EQ(timeline.back().owners.recovery[49], 0_ticks);
+    ASSERT_EQ(timeline.back().screen, SCREEN_GAME);
     pParty->_viewYaw = doorYaw;
     pParty->_viewPitch = 0;
+    observeDoor = true;
     game.tick();
     const size_t beforeDoor = timeline.size() - 1;
     ASSERT_NE(timeline[beforeDoor].sprites[departing].descriptor, 0);
+    ASSERT_EQ(timeline[beforeDoor].screen, SCREEN_GAME);
+    ASSERT_FALSE(timeline[beforeDoor].timerPaused);
+    ASSERT_EQ(timeline[beforeDoor].keyboardPick.type(), OBJECT_Face);
+    ASSERT_EQ(timeline[beforeDoor].keyboardEvent, 501);
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
-    ASSERT_NO_FATAL_FAILURE(projectile_journey_test::completeTransition(game, temple));
+    ASSERT_NO_FATAL_FAILURE(projectile_journey_test::completeTransition(game, temple, timeline));
     const size_t arrived = timeline.size() - 1;
     ASSERT_EQ(timeline[arrived].map, temple);
     EXPECT_TRUE(timeline[arrived].queues.attacks.empty());
@@ -643,7 +675,10 @@ GAME_TEST(MM8ProjectileJourney, ActualDefaultLifetimesTurnHaltAndAirborneDoorRet
     EXPECT_GE(packet.uTimeSinceCreated, timeline[beforeDoor].sprites[departing].age.ticks());
     EXPECT_NE(packet.velocity, Vec3s());
     isolateNativeActors();
-    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island));
+    {
+        SCOPED_TRACE("Return native door after parked airborne source");
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island));
+    }
     const size_t returned = timeline.size() - 1;
     ASSERT_EQ(timeline[returned].map, island);
     ASSERT_LT(departing, timeline[returned].sprites.size());

@@ -1,4 +1,7 @@
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <vector>
 #include <functional>
 #include <string>
 #include <tuple>
@@ -8,6 +11,15 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Vis.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -21,6 +33,7 @@
 #include "GUI/GUIWindow.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr MonsterId MM8_MONSTER_REGNAN_BRIGADIER = static_cast<MonsterId>(12);
 static constexpr MonsterId MM8_MONSTER_VAMPIRE_MINION = static_cast<MonsterId>(52);
@@ -339,4 +352,215 @@ GAME_TEST(MM8SpellsB, DragonRangedAttack) {
     EXPECT_EQ(recoveringTape.frontBack(), tape(false, true));
     EXPECT_CONTAINS(portraitTape, PORTRAIT_CAST_SPELL);
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(18080));
+}
+
+
+namespace wing_buffet_test {
+
+// MM8-Rel.exe 0x451690 uses16 unsigned two-bit steps followed by the explicit remainder adjustment at0x4516C1.
+// This independent integer oracle deliberately does not call the runtime floating-point normalization helper.
+static Vec3i nativeVelocity(Vec3i offset) {
+    const uint32_t squared = offset.x * offset.x + offset.y * offset.y + offset.z * offset.z;
+    uint32_t bits = squared;
+    uint32_t remainder = 0;
+    uint32_t root = 0;
+    if (squared <= 1) {
+        root = squared;
+    } else {
+        for (int pair = 0; pair < 16; ++pair) {
+            remainder = (remainder << 2) | (bits >> 30);
+            bits <<= 2;
+            root <<= 1;
+            const uint32_t trial = 2 * root + 1;
+            if (remainder >= trial) {
+                ++root;
+                remainder -= trial;
+            }
+        }
+        if (squared - root * root >= root - 1)
+            ++root;
+    }
+    const int inverse = 65536 / static_cast<int>(root | 1);
+    const auto axis = [inverse](int value) { return static_cast<int>((static_cast<int64_t>(value) * inverse * 100) >> 16) * 50; };
+    return {axis(offset.x), axis(offset.y), axis(offset.z)};
+}
+
+class AssignedVelocityObserver : public EngineCallObserver {
+ public:
+    AssignedVelocityObserver(std::function<void()> admission, std::function<void()> capture) :
+        _previous(engine->callObserver), _admission(std::move(admission)), _capture(std::move(capture)) {
+        engine->callObserver = this;
+    }
+    ~AssignedVelocityObserver() override { engine->callObserver = _previous; }
+    int requests = 0;
+    int admissions = 0;
+
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) && *static_cast<const UIMessageType *>(data) == UIMSG_CastQuickSpell) {
+            ++admissions;
+            _admission(); // Passive capture before the real quickspell dispatch, without pausing or changing a receiver.
+        }
+        if (call == CALL_PLAY_SOUND && type == typeid(SoundId) && *static_cast<const SoundId *>(data) == static_cast<SoundId>(21030)) {
+            ++requests;
+            _capture(); // Passive sample after successful spell dispatch and recovery, before later physical damping.
+        }
+        if (_previous)
+            _previous->dispatch(call, type, data);
+    }
+    EngineCallObserver *_previous;
+    std::function<void()> _admission;
+    std::function<void()> _capture;
+};
+
+static bool billboard(Pid pid, int depth = 2048) {
+    for (unsigned i = 0; i < render->uNumBillboardsToDraw; ++i) {
+        const int parent = render->pSortedBillboardRenderListD3D[i]->sParentBillboardID;
+        if (parent >= 0 && pBillboardRenderList[parent].object_pid == pid && pBillboardRenderList[parent].view_space_z <= depth)
+            return pid.type() != OBJECT_Actor || engine->vis->DoesRayIntersectBillboard(depth, i);
+    }
+    return false;
+}
+
+static int worldItem(Vec3f position) {
+    Item item;
+    mm8::setItemIdIntoNull(&item, static_cast<ItemId>(2), 0x80000005u);
+    SpriteObject sprite;
+    sprite.spriteId = pItemTable->items[item.itemId].spriteId;
+    sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
+    sprite.vPosition = position;
+    sprite.containing_item = item;
+    return sprite.Create(0, 0, 0, 0); // Declared world receiver, not natural item-generation credit.
+}
+
+} // namespace wing_buffet_test
+
+GAME_TEST(MM8RacialConsumers, ActualWingBuffetUsesNativeIntegerPushForActorsAndWorldSpritesFromOneGame) {
+    using wing_buffet_test::AssignedVelocityObserver;
+    using wing_buffet_test::billboard;
+    using wing_buffet_test::nativeVelocity;
+    using wing_buffet_test::worldItem;
+    ASSERT_EQ(nativeVelocity({700, 50, 50}), (Vec3i{4900, 350, 350}));
+    ASSERT_EQ(nativeVelocity({800, 100, 50}), (Vec3i{4900, 600, 300})); // The root adjustment is masked by inverse division here.
+    ASSERT_NO_FATAL_FAILURE(createDragon(game, MASTERY_GRANDMASTER, 1, SPELL_DRAGON_WING_BUFFET));
+    auto &caster = pParty->pCharacters[0];
+    caster.mm8SpellbookPage = 11;
+    caster.timeToRecovery = 0_ticks;
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.pressGuiButton("SpellBook_Spell3");
+    game.tick();
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    game.pressGuiButton("SpellBook_Exit");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(caster.uQuickSpell, SPELL_DRAGON_WING_BUFFET);
+
+    const bool noActors = engine->config->debug.NoActors.value();
+    const bool paused = gameTimer->isPaused();
+    ScopeGuard restore([&] {
+        engine->config->debug.NoActors.setValue(noActors);
+        gameTimer->setPaused(paused);
+    });
+    engine->config->debug.NoActors.setValue(true);
+    gameTimer->setPaused(true);
+    pParty->pos = pParty->pos.toInt().toFloat();
+    pParty->_viewYaw = pParty->_viewPitch = 0;
+    const Vec3f origin = pParty->pos;
+    int paidCasts = 0;
+    for (int scene = 0; scene < 2; ++scene) {
+        SCOPED_TRACE(scene);
+        // Independent declared geometry isolates dispatch from ordinary AI/gravity. No Wing result is seeded.
+        pActors.clear();
+        pSpriteObjects.clear();
+        caster.mana = 100;
+        caster.timeToRecovery = 0_ticks;
+        pParty->setActiveCharacterIndex(0); // Reacquire the ready caster after the previous paid source advanced focus.
+        const Vec3i offset = scene ? Vec3i{800, 100, 50} : Vec3i{700, 50, 50};
+        const int actor = game.spawnMonster(origin + offset.toFloat(), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+        std::vector<int> refused;
+        int corpse = -1;
+        if (scene) {
+            refused.push_back(game.spawnMonster(origin + Vec3f(900, -350, 50), static_cast<MonsterId>(142), SPAWN_DUMMY)->id);
+            const int attacking = game.spawnMonster(origin + Vec3f(900, 350, 50), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+            pActors[attacking].aiState = AttackingMelee;
+            pActors[attacking].currentActionLength = Duration::fromHours(1);
+            refused.push_back(attacking);
+            corpse = game.spawnMonster(origin + Vec3f(1200, -100, 50), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+            pActors[corpse].aiState = Dead;
+            pActors[corpse].hp = 0;
+            pActors[corpse].UpdateAnimation();
+        }
+        std::array<int, 3> sprites = {worldItem(origin + Vec3f(700, -200, 200)),
+                                     worldItem(origin + Vec3f(-700, -200, 200)),
+                                     worldItem(origin + Vec3f(2600, -200, 200))};
+        for (int index : sprites)
+            ASSERT_GE(index, 0);
+        game.tick(2); // Populate ordinary renderer billboards without injecting a visibility result.
+        ASSERT_EQ(pParty->pos, origin);
+        ASSERT_EQ(pActors[actor].pos.toInt() - origin.toInt(), offset);
+        ASSERT_TRUE(billboard(Pid::actor(actor)));
+        ASSERT_TRUE(billboard(Pid::sprite(sprites[0])));
+        ASSERT_FALSE(billboard(Pid::sprite(sprites[1])));
+        ASSERT_FALSE(billboard(Pid::sprite(sprites[2])));
+        for (int index : refused)
+            ASSERT_TRUE(billboard(Pid::actor(index)));
+        if (corpse >= 0)
+            ASSERT_TRUE(billboard(Pid::actor(corpse)));
+        ASSERT_TRUE(Check_LineOfSight(pActors[actor].pos + Vec3f(0, 0, 50), Vec3f()));
+        Vec3i spriteOffset;
+        std::array<Vec3f, 3> beforeSpriteVelocities;
+        const auto record = captureMM8WorldItem(pSpriteObjects[sprites[0]].containing_item, mm8::liveInventoryContext());
+        std::array<int, 50> health;
+        std::array<int, 50> mana;
+        for (size_t id = 0; id < 50; ++id) {
+            health[id] = pParty->pCharacters.rosterAt(id).health;
+            mana[id] = pParty->pCharacters.rosterAt(id).mana;
+        }
+        bool captured = false;
+        AssignedVelocityObserver observer([&] {
+            EXPECT_EQ(pParty->pos, origin);
+            EXPECT_EQ(pActors[actor].pos.toInt() - origin.toInt(), offset);
+            EXPECT_TRUE(billboard(Pid::actor(actor)));
+            const Vec3i position = pSpriteObjects[sprites[0]].vPosition.toInt();
+            const Vec3i party = pParty->pos.toInt();
+            spriteOffset = Vec3i(position.x - party.x, position.y - party.y, position.z); // Original absolute sprite Z.
+            for (size_t i = 0; i < sprites.size(); ++i)
+                beforeSpriteVelocities[i] = pSpriteObjects[sprites[i]].vVelocity;
+        }, [&] {
+            captured = true;
+            EXPECT_EQ(pParty->pos, origin);
+            EXPECT_EQ(pActors[actor].pos.toInt() - origin.toInt(), offset);
+            EXPECT_EQ(pActors[actor].velocity, nativeVelocity(offset).toFloat());
+            EXPECT_EQ(pSpriteObjects[sprites[0]].vVelocity, nativeVelocity(spriteOffset).toFloat());
+            EXPECT_EQ(pSpriteObjects[sprites[1]].vVelocity, beforeSpriteVelocities[1]);
+            EXPECT_EQ(pSpriteObjects[sprites[2]].vVelocity, beforeSpriteVelocities[2]);
+            for (int index : refused)
+                EXPECT_EQ(pActors[index].velocity, Vec3f());
+            if (corpse >= 0)
+                EXPECT_GT(pActors[corpse].velocity.length(), 0);
+            EXPECT_EQ(captureMM8WorldItem(pSpriteObjects[sprites[0]].containing_item, mm8::liveInventoryContext()), record);
+            for (size_t id = 0; id < 50; ++id) {
+                EXPECT_EQ(pParty->pCharacters.rosterAt(id).health, health[id]) << id;
+                EXPECT_EQ(pParty->pCharacters.rosterAt(id).mana, mana[id] - (id == 0 ? 30 : 0)) << id;
+            }
+            EXPECT_GT(caster.timeToRecovery, 0_ticks);
+        });
+        ASSERT_TRUE(pParty->hasActiveCharacter());
+        ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+        gameTimer->setPaused(false); // Keyboard GenerateActions deliberately ignores gameplay actions while paused.
+        game.pressAndReleaseKey(PlatformKey::KEY_S);
+        game.tick(2);
+        gameTimer->setPaused(true);
+        ASSERT_EQ(observer.admissions, 1);
+        ASSERT_TRUE(captured);
+        ASSERT_EQ(observer.requests, 1);
+        EXPECT_EQ(caster.mana, 70);
+        ++paidCasts;
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_paid_WingBuffet_casts", paidCasts);
+    testing::Test::RecordProperty("assigned_velocity_sample", "passive_actual_spell_sound_before_physics");
 }

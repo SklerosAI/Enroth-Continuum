@@ -290,7 +290,11 @@ static std::vector<int> spriteObjectsInView(int depth) {
 static Vec3i scaledTo100(Vec3i offset) {
     const int64_t lengthSqr = static_cast<int64_t>(offset.x) * offset.x + static_cast<int64_t>(offset.y) * offset.y +
                               static_cast<int64_t>(offset.z) * offset.z;
-    const int inverse = 65536 / (static_cast<int>(std::sqrt(static_cast<double>(lengthSqr))) | 1);
+    int root = static_cast<int>(std::sqrt(static_cast<double>(lengthSqr)));
+    // MM8-Rel.exe 0x4516C1 adjusts the integer root before the normalization helper makes its divisor odd.
+    if (lengthSqr > 1 && lengthSqr - static_cast<int64_t>(root) * root >= root - 1)
+        ++root;
+    const int inverse = 65536 / (root | 1);
     auto scale = [inverse](int value) { return static_cast<int>((static_cast<int64_t>(value) * inverse * 100) >> 16); };
     return Vec3i(scale(offset.x), scale(offset.y), scale(offset.z));
 }

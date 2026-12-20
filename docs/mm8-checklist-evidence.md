@@ -3201,6 +3201,31 @@ Source: [dialogue journey](../test/Bin/GameTest/GameTests_MM8OpusDialogue.cpp),
 [autosave and RAM parking](../src/Engine/SaveLoad.cpp),
 [atomic uncertainty](../src/Engine/Tests/AtomicSaveFile_ut.cpp).
 
+### INN-01 and INN-11
+
+All fifty original retained body owners are reconciled across native field capture, inactive inventories,
+progression, conditions, presentation, beacons and independent receipt banks. Detached native-shaped byte controls
+preserve owned and opaque fields without publishing earlier records on a late refusal. Actual New Game reads the
+original retained roster, and ordinary Inn cycles and fresh files keep those same body identities. Synthetic byte
+fixtures are not presented as externally produced original-game saves.
+
+The lifecycle contract composes actual travel, rest, earned defeat and fresh reload across four native-form cohorts
+with genuinely unsorted and reordered party journeys. Separate noncontiguous recovering-member file controls
+assert positive recovery before actual Rest, and native byte projection retains inactive recovery. The native-form
+journey's selective state recorder supplies vitals, conditions, buffs and items. Its omitted recovery field is
+covered by those independent controls. This verifies the composed ownership boundaries without multiplying every
+form, order and transaction into another file replay.
+
+Original-save import compatibility, broader inactive inspection and timed recruit-refill confirmation remain
+separate. Existing passing executions retain their historical source and settings. Current unchanged owner paths
+supply applicability, with no new gameplay round for this reconciliation.
+
+Source: [native field projection](../src/Engine/Snapshots/MM8PartyFieldProjection.cpp),
+[all-fifty owner controls](../src/Engine/Snapshots/Tests/MM8PartyFieldProjection_ut.cpp),
+[native lifecycle files](../test/Bin/GameTest/GameTests_MM8NativeClassJourneys.cpp),
+[recovering owner continuation](../test/Bin/GameTest/GameTests_MM8EventOwnerProfile.cpp),
+[actual Inn cycles](../test/Bin/GameTest/GameTests_MM8SystemsRoster.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

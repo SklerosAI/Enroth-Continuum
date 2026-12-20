@@ -671,3 +671,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   turn-travel save refusal, reaching 55 additional fixed requirements.
 - 2026-12-20: Set the active MM8 full rebuild/regression cadence to 25 additional fixed requirements at the owner's direction.
 - 2026-12-20: Accept MM8 dialogue and three-mode RAM parking by current focused/source composition, reaching 57 additional fixed requirements.
+- 2026-12-20: Reconcile retained-native-record and party lifecycle evidence, reaching59additional fixed MM8 requirements without new gameplay or builds.

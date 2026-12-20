@@ -332,7 +332,7 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 
 ## 5. Native roster, recruitment and the Inn
 
-- [ ] **INN-01** Preserve every original native retained record, including inactive inventory, conditions, progression
+- [x] **INN-01** Preserve every original native retained record, including inactive inventory, conditions, progression
   and receipts.
 - [ ] **INN-02** Verify every authored recruit offer, quest prerequisite, registration path and one-time availability
   rule.
@@ -350,7 +350,7 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 - [x] **INN-08** Verify fees, eligibility and ownership change once, with no charge or lost character on refusal.
 - [x] **INN-09** Keep selection, recovery, turn queues and delayed casts valid when membership or order changes.
 - [x] **INN-10** Keep actor/projectile/buff/beacon source identities valid after dismissal, rehire and reorder.
-- [ ] **INN-11** Test travel, rest, death and fresh reload with different occupied orders and recovering/inactive
+- [x] **INN-11** Test travel, rest, death and fresh reload with different occupied orders and recovering/inactive
   members.
 - [x] **INN-12** Verify NPC dialogue recruits and Inn recruits use the same retained ownership and transaction rules.
 - [ ] **INN-13** Verify repeated house entry, map refill and quest repetition cannot clone or reset a recruit.

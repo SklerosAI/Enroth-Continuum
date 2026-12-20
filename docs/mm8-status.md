@@ -215,6 +215,18 @@ The objective reaches fifty-seven of 200 accepted requirements and 343 formal it
 still supports fifty-five, and the next scheduled full checkpoint remains eighty. Native monster special/target-count
 and projectile source work continue with focused checks and incremental compiles.
 
+The retained-native-record and composed lifecycle reconciliation closes INN-01 and INN-11. Existing all-fifty
+native byte owners, ordinary Inn transactions, native-form travel/rest/defeat files and separate recovering-member
+continuation supply their complete predicates. Source and execution hashes are independently verified. No new
+initialization or build is needed for this read-only acceptance.
+
+The objective reaches fifty-nine of 200 accepted requirements and 341 formal items open. A completed five-source,
+two-door journey independently reproduces artificial Sparks birth ages. The narrow MM8 zero-age correction passes
+unchanged focused source, fan, contact, wand and legacy controls with scoped static analysis. Whole projectile and
+monster review continues. Timed recruit refill and inactive inspection retain their remaining boundaries. The last
+full checkpoint still supports fifty-five, and the next full checkpoint remains eighty.
+
+
 
 
 
@@ -633,13 +645,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 235 | 445 |
+| Main delivery | 78 | 162 | 237 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 317 | 660 |
+| Total | 154 | 244 | 319 | 660 |
 
-The current census is **317 of 660**, or 48.0%, with **343 open**. Excluding foundations and separately deferred
-work gives **302 of 634 active delivery/GrayFace requirements**, or 47.6%. These are fixed requirement counts,
+The current census is **319 of 660**, or 48.3%, with **341 open**. Excluding foundations and separately deferred
+work gives **304 of 634 active delivery/GrayFace requirements**, or 47.9%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

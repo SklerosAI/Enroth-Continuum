@@ -356,6 +356,13 @@ party member or on the target monster. Implosion, Mass Distortion, Paralyze and 
 the turn. The spell picker (`0x425DB4`) takes the target distance: Spirit Lash only within 384 units, heals only when
 hurt. A skill without mastery bits counts as novice (`0x456F57`). The name parser (`0x453404`) matches monster spells
 by their first word, so "Day of the Gods" reads as Day of Protection, which is what `out07.odm`'s clerics carry.
+
+Native death clears the actor buff bank before creating its explosion packet (`0x40315D..0x403169`). The packet
+retains the dead actor source and special ability. Party splash instead queues the primary ability, while hostile
+actor receivers use the packet's special dice. Those two damage routes must remain distinct. The original special
+parser examines the whole quoted source cell, so the selected death sources retain physical damage despite their
+trailing elemental labels. See [earned native program consumers](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp).
+
 `gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
 Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
 

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <initializer_list>
 #include <iterator>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Core/Time/Time.h"
@@ -22,6 +24,13 @@
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8CharacterBeacons.h"
+#include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Engine/Snapshots/MM8CharacterResistances.h"
+#include "Engine/Snapshots/MM8CharacterSnapshot.h"
+#include "Engine/Snapshots/MM8CharacterUsage.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -37,6 +46,7 @@
 #include "Media/MediaPlayer.h"
 
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 static constexpr int deliveryNpc = 1; // bounty_test::recruitDeliveryCleric's delivery giver.
 static constexpr int clericNpc = 32; // bounty_test::recruitDeliveryCleric's recruit.
@@ -315,6 +325,121 @@ static void checkShopVisitSpeech(EngineController &game, TestController &test, C
     }
 }
 
+static std::vector<std::string> refillRetainedOwners(const MM8PartyRecord &backing) {
+    const auto &resources = engine->_mm8SessionResources->view();
+    std::vector<std::string> result;
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+        const auto &body = pParty->pCharacters.rosterAt(roster);
+        const auto &binding = pParty->pCharacters.mm8BindingForRoster(roster);
+        auto record = backing.character(roster);
+        captureMM8CharacterProgression(body, record, &record);
+        captureMM8CharacterFlags(body, record, &record);
+        captureMM8CharacterAttributes(body, record, &record);
+        captureMM8CharacterConditions(body, record, &record);
+        captureMM8CharacterAppearance(body, record, resources.portraits, &record);
+        captureMM8CharacterRecovery(body, record, &record);
+        captureMM8CharacterResistances(body, record, &record);
+        replaceMM8CharacterBuffs(captureMM8CharacterBuffs(body), &record);
+        replaceMM8CharacterUsage(captureMM8CharacterUsage(body), &record);
+        MM8BeaconPreviews previews;
+        previews.policy = MM8BeaconPreviewPolicy::REQUIRE_LIVE;
+        previews.characterIdentity = binding.instanceId;
+        for (int slot = 0; slot < 5; ++slot)
+            if (body.vBeacons[slot])
+                previews.images[slot] = body.vBeacons[slot]->image;
+        captureMM8CharacterBeacons(body, record, resources.beacons, previews, &record);
+        captureMM8Inventory(body.inventory, record, resources.inventory, &record);
+        // Live portrait/talk animation is deliberately excluded from this retained-body comparison.
+        std::string value = fmt::format("{}:{}:{}:{}:{}:", binding.instanceId, binding.definitionId,
+            binding.definitionVersion, binding.rosterIndex, pParty->pCharacters.mm8FirstHirePaid(roster));
+        value.append(reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size());
+        result.push_back(std::move(value));
+    }
+    return result;
+}
+
+static void checkRecruitTimedRefill(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), 2u);
+    ASSERT_TRUE(pNPCStats->pNPCData[clericNpc].Hired());
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    ASSERT_GT(pOutdoor->ddm.lastRespawnDay, 0);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] { engine->config->debug.NoDamage.setValue(noDamage); });
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection during original-door placement and refill.
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    for (const auto &member : pParty->pCharacters)
+        ASSERT_EQ(member.timeToRecovery, 0_ticks);
+    auto &cleric = pParty->pCharacters.rosterAt(2);
+    ASSERT_GT(cleric.inventory.size(), 0);
+    // Declared nonneutral retained-state canaries, applied only after the original Cleric hire has completed.
+    cleric.health = 17;
+    cleric.mana = 11;
+    cleric.experience += 1234;
+    cleric.uSkillPoints += 3;
+    cleric.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    auto marked = *cleric.inventory.entries().begin();
+    ASSERT_TRUE(marked->mm8RawRecord);
+    marked->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xD3);
+    auto original = [&] {
+        if (const auto packet = retainMM8SessionPacket(*pParty))
+            return MM8PartyRecord(packet->read("party.bin"));
+        return retainMM8NewSessionBacking(*pParty);
+    }();
+    auto owners = tapes.custom([original] { return refillRetainedOwners(original); });
+    auto order = tapes.custom([] {
+        std::vector<size_t> result;
+        for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+            result.push_back(pParty->pCharacters.rosterIdAt(slot));
+        return result;
+    });
+    auto receipts = tapes.custom([] {
+        std::vector<uint32_t> result = {pNPCStats->pNPCData[clericNpc].Hired(), pNPCStats->pNPCData[clericNpc].dialogue_3_evt_id};
+        for (int roster = 0; roster < 50; ++roster)
+            result.push_back(pParty->_questBits[static_cast<QuestBit>(400 + roster)]);
+        return result;
+    });
+    auto held = tapes.custom([] { return itemBytes(pParty->pPickedItem); });
+    auto maps = tapes.map();
+    auto generation = tapes.custom([island] { return engine->_currentLoadedMapId == island ? pOutdoor->ddm.respawnCount : -1; });
+    auto gold = tapes.gold();
+    auto clock = tapes.time();
+    const int before = pOutdoor->ddm.respawnCount;
+    const int last = pOutdoor->ddm.lastRespawnDay;
+    test.startTaping();
+    game.tick();
+    const auto expectedOwners = owners.front();
+    const auto expectedReceipts = receipts.front();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, temple));
+    {
+        // Declared zero-day refill interval on return, matching the existing storage-profile fixture.
+        ScopedRollback interval(&pMapTable->pInfos[island].respawnIntervalDays, 0u);
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island));
+    }
+    EXPECT_EQ(pOutdoor->ddm.respawnCount, before + 1);
+    EXPECT_GE(pOutdoor->ddm.lastRespawnDay, last);
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", clericHouse));
+    EXPECT_FALSE(std::ranges::any_of(houseNpcs, [](const HouseNpcDesc &desc) { return desc.npc == &pNPCStats->pNPCData[clericNpc]; }));
+    ASSERT_NO_FATAL_FAILURE(leaveHouse(game, HOUSE_EXIT_INPUT_ESCAPE));
+    test.stopTaping();
+    EXPECT_EQ(owners, tape(expectedOwners));
+    EXPECT_EQ(order, tape(std::vector<size_t>{0, 2}));
+    EXPECT_EQ(receipts, tape(expectedReceipts));
+    EXPECT_EQ(held, tape(held.front()));
+    EXPECT_EQ(gold, tape(gold.front()));
+    EXPECT_EQ(maps, tape(island, temple, island));
+    EXPECT_EQ(generation, tape(before, -1, before + 1));
+    EXPECT_TRUE(std::is_sorted(clock.begin(), clock.end()));
+    EXPECT_LT(clock.back() - clock.front(), Duration::fromMinutes(1));
+    testing::Test::RecordProperty("timed_native_recruit_refills", 1);
+    testing::Test::RecordProperty("canonical_retained_refill_owners", 50);
+}
+
 GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReoffersARecruit) {
     // House returns retain greeting progression, room playback and recruit ownership.
     // The opening clock, doorstep placement and enabled room video are declared prerequisites.
@@ -442,6 +567,7 @@ GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReof
                            HOUSE_INVALID, clericHouse, HOUSE_INVALID));
     ASSERT_NO_FATAL_FAILURE(checkExitFlip(game, test, tapes));
     ASSERT_NO_FATAL_FAILURE(checkShopVisitSpeech(game, test, tapes, sounds));
+    ASSERT_NO_FATAL_FAILURE(checkRecruitTimedRefill(game, test, tapes));
     testing::Test::RecordProperty("shop_farewell_visits", 8);
     testing::Test::RecordProperty("exit_flip_contexts", 2);
     testing::Test::RecordProperty("nonempty_recruit_refresh", 1);

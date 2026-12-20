@@ -12,6 +12,7 @@
 #include "MM8ItemEffectTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "Engine/AttackList.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "MM8MissileDataTestHelpers.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
@@ -1525,4 +1526,132 @@ GAME_TEST(MM8FireAirOffensiveConsumers, NativeSpraysMinesAndVisibleAreaContactsS
     }
     EXPECT_EQ(auras, 4);
     testing::Test::RecordProperty("actual_FireAura_native_inventory_producer_rows", auras);
+    class FallingCreationObserver final : public RandomEngine {
+     public:
+        explicit FallingCreationObserver(SpellId spell) : _previous(grng), _spell(spell) { grng = this; }
+        ~FallingCreationObserver() override { grng = _previous; }
+        float randomFloat() override {
+            const float value = _previous->randomFloat();
+            observe();
+            return value;
+        }
+        int random(int hi) override {
+            const int value = _previous->random(hi);
+            observe();
+            return value;
+        }
+        int peek(int hi) const override { return _previous->peek(hi); }
+        void seed(int value) override { _previous->seed(value); }
+        std::vector<SpriteObject> packets;
+
+     private:
+        void observe() {
+            // Native scatter draws follow actual Create. Preserve every draw and copy even a retired source before slot reuse.
+            std::vector<SpriteObject> current;
+            for (const auto &sprite : pSpriteObjects)
+                if (sprite.uSpellID == _spell && sprite.spell_caster_pid == Pid::character(0))
+                    current.push_back(sprite);
+            if (current.size() > packets.size())
+                packets = current;
+        }
+        RandomEngine *_previous;
+        SpellId _spell;
+    };
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, pMapTable->GetMapInfo("out01.odm")));
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {13858, -19595, 1}, 0);
+    int falling = 0;
+    for (const auto [spell, mastery, count] : {std::tuple{SPELL_FIRE_METEOR_SHOWER, MASTERY_MASTER, 16},
+            std::tuple{SPELL_FIRE_METEOR_SHOWER, MASTERY_GRANDMASTER, 20}, std::tuple{SPELL_AIR_STARBURST, MASTERY_GRANDMASTER, 20}}) {
+        SCOPED_TRACE(fmt::format("Falling native spell{} mastery{}", std::to_underlying(spell), std::to_underlying(mastery)));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, spell, mastery));
+        const auto actors = fo::collateral(game);
+        const Vec3f center = pActors[actors[0]].pos;
+        const SpriteId base = spell == SPELL_FIRE_METEOR_SHOWER ? SPRITE_SPELL_FIRE_METEOR_SHOWER : SPRITE_SPELL_AIR_STARBURST;
+        auto objects = tapes.sprites();
+        test.startTaping();
+        std::vector<SpriteObject> packets;
+        {
+            FallingCreationObserver observer(spell);
+            ASSERT_NO_FATAL_FAILURE(fo::commit(game, spell, actors[0]));
+            packets = observer.packets; // Actual producer snapshots before ordinary physics retires or reuses its slots.
+        }
+        ASSERT_EQ(packets.size(), count);
+        for (const auto &sprite : packets) {
+            ASSERT_NO_FATAL_FAILURE(fo::metadata(sprite, spell, mastery));
+            EXPECT_EQ(sprite.spell_target_pid, Pid::actor(actors[0]));
+            EXPECT_NEAR(sprite.initialPosition.x, center.x, 0.1f);
+            EXPECT_NEAR(sprite.initialPosition.y, center.y, 0.1f);
+            EXPECT_GE(sprite.initialPosition.z, center.z + 2500);
+            EXPECT_LT(sprite.initialPosition.z, center.z + 3500);
+            EXPECT_EQ(sprite.spriteId, base);
+            EXPECT_LT(sprite.vVelocity.z, 0);
+        }
+        game.tick(500); // Ordinary falling movement and terrain impact, never an injected collision or attack.
+        test.stopTaping();
+        EXPECT_CONTAINS(objects.flatten(), static_cast<SpriteId>(std::to_underlying(base) + 1));
+        EXPECT_LT(pActors[actors[0]].hp, 10000);
+        EXPECT_EQ(pActors[actors[2]].hp, 10000);
+        EXPECT_EQ(pActors[actors[3]].hp, 10000);
+        // Native46C21D preserves actor contacts until ground impact. No sampled frame must land inside a narrow height band.
+        // Native shared AoE also needs 3D range and line of sight from the actual impact, not just300 horizontal separation.
+        testing::Test::RecordProperty(fmt::format("unqualified_side_receiver_hp_delta_{}_{}", std::to_underlying(spell),
+            std::to_underlying(mastery)), 10000 - pActors[actors[1]].hp);
+        ++falling;
+    }
+    EXPECT_EQ(falling, 3);
+    testing::Test::RecordProperty("actual_falling_native_source_ground_impact_groups", falling);
+    ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_AIR_JUMP, MASTERY_EXPERT));
+    bool jumpWater = false;
+    int jumpFace = -1;
+    const float jumpGround = ODM_GetFloorLevel(pParty->pos, &jumpWater, &jumpFace);
+    ASSERT_FALSE(jumpWater);
+    pParty->pos.z = jumpGround + 1; // Explicit grounded start, ordinary casting must produce the following airborne state.
+    pParty->uFallStartZ = jumpGround + 1;
+    pParty->velocity = {0, 0, 0};
+    pParty->bFlying = false;
+    pParty->uFlags &= ~(PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
+    game.tick(3);
+    ASSERT_FALSE(pParty->isAirborne());
+    const float beforeJump = pParty->pos.z;
+    auto groundedRecovery = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_AIR_JUMP));
+    test.stopTaping();
+    EXPECT_GT(pParty->pos.z, beforeJump + 1);
+    ASSERT_TRUE(pParty->isAirborne());
+    ASSERT_GT(pParty->velocity.z, 0);
+    const float airborneVelocity = pParty->velocity.z;
+    auto refusedRecovery = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_AIR_JUMP, -1, false));
+    test.stopTaping();
+    EXPECT_LT(pParty->velocity.z, airborneVelocity); // Original airborne refusal supplies no new upward impulse or mana debit.
+    EXPECT_EQ(refusedRecovery.max(), groundedRecovery.max()); // Both actual inputs publish native full recovery.
+    EXPECT_GT(refusedRecovery.max(), 0_ticks);
+    game.tick(250); // Ordinary gravity and landing before the next funded movement buff and wait.
+    ASSERT_FALSE(pParty->isAirborne());
+    testing::Test::RecordProperty("actual_Jump_grounded_then_airborne_refusal_inputs", 2);
+    int flights = 0;
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        SCOPED_TRACE(fmt::format("Fly native payload and ordinary expiry mastery{}", std::to_underlying(mastery)));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_AIR_FLY, mastery));
+        ASSERT_GT(hero.GetMaxMana(), 0); // Original Fly requires a body capable of holding spell points as well as funded mana.
+        const Time start = pParty->GetPlayingTime();
+        ASSERT_NO_FATAL_FAILURE(fo::commit(game, SPELL_AIR_FLY));
+        const auto &buff = pParty->pPartyBuffs[PARTY_BUFF_FLY];
+        ASSERT_TRUE(buff.Active());
+        EXPECT_GE(buff.expireTime, start + Duration::fromHours(7));
+        EXPECT_LE(buff.expireTime, pParty->GetPlayingTime() + Duration::fromHours(7));
+        EXPECT_EQ(buff.skillMastery, mastery);
+        EXPECT_EQ(buff.power, mastery == MASTERY_GRANDMASTER ? 0 : 1);
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_EQ(buff.caster, 0);
+        EXPECT_FALSE(buff.isGM);
+        ASSERT_NO_FATAL_FAILURE(fire_air_buff_test::wait(game, buff.expireTime));
+        EXPECT_FALSE(buff.Active());
+        EXPECT_FALSE(pParty->FlyActive());
+        ++flights;
+    }
+    EXPECT_EQ(flights, 2);
+    testing::Test::RecordProperty("actual_Fly_legal_payload_and_ordinary_expiry_rows", flights);
 }

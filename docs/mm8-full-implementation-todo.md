@@ -390,7 +390,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   [generation](mm8-data-and-rules.md#typed-item-generation).
 - [ ] **ITEM-14** Verify corpse generation, chest generation, event rewards and fixed rewards have distinct
   provenance.
-- [ ] **ITEM-15** Verify native generated-artifact flags separately from mod-owned collected uniqueness.
+- [x] **ITEM-15** Verify native generated-artifact flags separately from mod-owned collected uniqueness.
 - [ ] **ITEM-16** Exercise repeat looting, corpse removal, map return/refill and fresh reload without duplication or
   loss.
 - [ ] **ITEM-17** Verify item conservation across refused transactions and interrupted saves.

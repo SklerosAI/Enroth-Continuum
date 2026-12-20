@@ -2800,6 +2800,28 @@ Source: [recipe and application catalogue](../test/Bin/GameTest/GameTests_MM8Ite
 Limit: Recipes, ranks and physical sources are declared fixtures. Complete numeric enchantment/artifact effects
 and temporary-effect consumer timing remain ITEM-12. Natural acquisition and campaign hand-ins remain separate.
 
+### ITEM-15
+
+Native generated reservations and mod-owned collected history are separate. Actual generation exhausts the native
+pool without touching the sibling title's flags. Complete-pool controls select the correct exclusion ledger without
+mutating either owner. Generated/discarded items and previews do not become physical acquisitions.
+
+Actual first ownership records collection once. Loss does not reopen an acquired item, and initialized history
+continues observing acquisitions while the mod is disabled. Initial adoption scans retained backpacks/equipment,
+held cursor and storage, without inferring collection from generated reservations. Actual ground, chest and both
+shop-bank inputs distinguish poor/full refusal, held-cursor fallback and successful acquisition before a later
+adoption scan can hide a missing publication. Corpse, ore and event publication share the recorded Party boundaries.
+
+Source: [separate ledgers](../src/Engine/MM8/MM8ArtifactCollection.cpp),
+[acquisition boundaries](../src/Engine/Party.cpp), [retained adoption](../src/Engine/MM8/MM8Storage.cpp),
+[complete-pool controls](../src/Engine/MM8/Tests/MM8ArtifactCollection_ut.cpp),
+[mode and loss input](../test/Bin/GameTest/GameTests_MM8ArtifactCollection.cpp),
+[physical acquisition](../test/Bin/GameTest/GameTests_MM8ArtifactAcquisitions.cpp).
+
+Limit: Pools, gear, funds, placement and loss are declared fixtures. This source reconciliation reuses unchanged
+consumers from the passing integrated checkpoint. Natural campaign acquisition and complete mod combinations stay
+separate. No new gameplay execution is claimed.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

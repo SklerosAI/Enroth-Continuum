@@ -121,6 +121,10 @@ with both affected recovery controls passing. ITEM-09, ITEM-10 and ITEM-11 close
 200 requirements, leaving 377 formal items open. Continue ITEM-12 effects, ITEM-13 producer/RNG domains and
 ITEM-14 provenance. The world producer's additional fresh-file witness remains in its ITEM-13 lane.
 Installed apps and owner profiles remain unchanged.
+A read-only source reconciliation also closes ITEM-15. The native reservation, complete mod exclusion pool,
+physical acquisition, loss and mode-switch witnesses already passed in the integrated checkpoint, and their
+relevant source is unchanged. No new test run is claimed. The goal reaches twenty-four of 200 requirements,
+leaving 376 formal items open. ITEM-12 through ITEM-14 remain the active parallel systems slice.
 
 
 
@@ -529,13 +533,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 201 | 445 |
+| Main delivery | 78 | 162 | 202 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 283 | 660 |
+| Total | 154 | 244 | 284 | 660 |
 
-The current census is **283 of 660**, or 42.9%, with **377 open**. Excluding foundations and separately deferred
-work gives **268 of 634 active delivery/GrayFace requirements**, or 42.3%. These are fixed requirement counts,
+The current census is **284 of 660**, or 43.0%, with **376 open**. Excluding foundations and separately deferred
+work gives **269 of 634 active delivery/GrayFace requirements**, or 42.4%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

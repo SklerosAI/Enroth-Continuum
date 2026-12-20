@@ -538,6 +538,50 @@ journeys, cross-state caches and installed play retain their separate requiremen
 required shared controls and scoped style/static checks pass. The hidden Minotaur frame and private source-bound
 receipts remain on the SSD.
 
+### CLASS-14
+
+All native forms keep current HP/SP and live maxima consistent across actual border travel, ordinary tavern
+rest and actual combat defeat. Each form carries an equipped Endurance enchantment, temporary level/stat/armor
+terms, Fear and long-lived personal buffs. Whole tapes pin the rest/travel reset and refill. Defeat clears
+conditions and buffs while preserving temporary growth before refilling. Inactive retained bodies remain unchanged.
+Existing terminal-rest, complete personal-buff clear and zero/short-food travel controls retain their separate
+branches. Native defeat uses its own cleared-condition maximum queries without the rest bonus reset.
+
+Four fresh-process phases save the initial partial resources, reload and travel/rest, reload and fight through
+defeat, then reload and remove/re-equip every form's enchanted ring. All retained derived/lifecycle signatures
+match the staged file after ordinary Load input. Current resources are not refilled by load or gear removal.
+Derived maxima change immediately with equipment. Previous primaries become exact backups and the verifier
+leaves retained saves untouched. One writer initialization serves the entire file matrix.
+
+Native maximum HP/SP are live queries over class, stats, skills and items. They are not authoritative stored
+cache values. Native capture refuses nonneutral sibling-only legacy vital/attack bonus fields. The independent
+original defeat block clears its condition and personal-buff regions before querying maxima, while leaving
+native temporary attribute, level and armor words intact.
+
+Source owners:
+
+- [Vital/stat getters](../src/Engine/Objects/Character.cpp), [rest reset](../src/Engine/Party.cpp),
+  [native defeat](../src/Engine/MM8/MM8PartyDeath.cpp)
+- [Native character projection](../src/Engine/Snapshots/MM8CharacterSnapshot.cpp),
+  [supported native state](../src/Engine/Snapshots/MM8FreshPartyCapture.cpp)
+
+Executed witnesses:
+
+- `MM8NativeClassJourneys.OneInitializedNativeRosterKeepsVitalsAndOwnersAcrossTravelRestAndActualDefeat`
+  and the four exact `MM8NativeClassJourneyProfile` phases
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassJourneys.cpp)).
+- All-form rest growth and equipment terms in CLASS-06
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp)).
+- Existing terminal/all-buff rest, shortage travel and nonadjacent actual defeat controls
+  ([rest](../test/Bin/GameTest/GameTests_MM8Rest.cpp),
+  [travel](../test/Bin/GameTest/GameTests_MM8BorderTravel.cpp),
+  [defeat](../test/Bin/GameTest/GameTests_MM8PartyDeath.cpp)).
+
+Limit: Explicit class/stat/skill/item/membership and placement fixtures isolate transition ownership. Natural
+acquisition, complete creation/promotion journeys, original-game imports and installed play remain separate.
+Focused native/default cases, shared admission controls, scoped static checks, fresh files and the hidden revived
+vitals frame pass. Complete source/binary/data/XML identities and original references remain on the SSD.
+
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03

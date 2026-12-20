@@ -637,3 +637,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Frozen MM8 damage repair71c84de9c passes the full unit, three-title regular and enabled-MM8 checkpoint. Four accepted class requirements retain current executed proof.
 - 2026-12-20: Close MM8 CLASS-11 after all-form innate damage effects, primary attacks, condition saves, regeneration absence and native ability eligibility pass source-bound checks.
 - 2026-12-20: Close MM8 CLASS-12 with independent native family consumers, actual retained-body and class-artifact input, item ownership conservation and all-form consumable reactions.
+- 2026-12-20: Close MM8 CLASS-14 with all-form current/maximum vitals across actual travel, rest and combat defeat, then fresh-process save/load and immediate equipped-item derived values.

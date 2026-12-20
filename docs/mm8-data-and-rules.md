@@ -1271,7 +1271,10 @@ the destination Z. The first occupied character becomes selected, independently 
 Native defeat increments the death counter, clears days without rest, advances time directly by seven days and
 sets carried gold to zero. It does not spend food or bank gold. Only occupied characters receive native award 43,
 clear their conditions and 27 personal buffs, and refill HP/SP using the normal maximum queries after those clears.
-Inactive bodies, membership order, inventory, experience, recruitment receipts and recovery remain separate owners.
+The occupied native loop at `0x462B5E–0x462B93` clears conditions and personal buffs, then calls the normal HP/SP
+maximum queries. It leaves native temporary attribute, level and armor words intact. Rest instead clears those
+temporary bonuses before refill. Inactive bodies, membership order, inventory, experience, recruitment receipts
+and recovery remain separate owners.
 The defeat block does not write the last-regeneration timestamp. Normal subsequent updates still operate on it.
 
 The native `losegame` movie runs before map parking and penalties. The zero-flag save call parks the old map before
@@ -1367,6 +1370,15 @@ helmets and boots. Native Dragon faces reject equipment through boots and wands,
 class-restricted artifacts then use their original class masks. A learned skill does not bypass either gate.
 Actual cursor/paperdoll controls preserve item ownership on refusal and acceptance. Full equipment combinations
 have their own acceptance requirement.
+
+## Native vitality state and derived values
+
+Current native HP/SP are signed32 stored resources. Their maxima are queried from the reconstructed native class,
+stats, skills and items. Saving does not make a separate maximum authoritative, and ordinary load does not refill
+partial resources. Physical gear removal changes the maximum immediately while current resources retain their
+stored values. The native-state guard refuses nonneutral sibling-only legacy vital/attack cache fields rather
+than dropping them during a native capture. See [character projection](../src/Engine/Snapshots/MM8CharacterSnapshot.cpp)
+and [supported party state](../src/Engine/Snapshots/MM8FreshPartyCapture.cpp).
 
 ## Source
 

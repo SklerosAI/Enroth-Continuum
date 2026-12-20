@@ -32,8 +32,8 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
 Scoped style, static analysis and hidden skills, combat and training frames pass.
-CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11 and CLASS-12 close,
-completing six of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
+CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12 and CLASS-14 close,
+completing seven of the requested 200 requirements. A source review reopens CLASS-07, reproduces a high-bit kill-XP
 reset and repairs it against the original native signed64 addition and four-billion cap. The frozen repair at
 `8d2ef3472` passes 2,105 units, 858 MM8, 843 MM7, 674 MM6 and 17 enabled MM8 complements. Three external-reference
 unit skips, 42 optional MM7 skips and eleven optional MM6 skips retain their exact enabling triggers.
@@ -65,7 +65,13 @@ pass without replaying the unchanged production checkpoint. CLASS-11 closes, rea
 requirements. The independent family census then adds original body and artifact admission, genuine retained
 body input, all-form restricted-artifact transactions, family Ogre Ear reactions and family-target query controls.
 Physical item/cursor and other-owner conservation pass alongside current focused/static and shared admission
-controls. CLASS-12 closes, reaching six of 200. Cross-state vitals and caches are next.
+controls. CLASS-12 closes, reaching six of 200. The native-vital journey then covers all sixteen forms through
+four actual border trips, four tavern rests and four actual combat defeats in one initialized game. Whole active
+vital tapes distinguish the native rest reset from preserved temporary growth after death, while inactive owners
+remain unchanged. Four fresh-file processes preserve partial resources, conditions, buffs, exact backups and
+immediate equipment-derived maxima without load healing. Thirteen MM8 focused cases, three shared MM7 controls,
+both scoped static translation units and the hidden revived-vitals frame pass. CLASS-14 closes, reaching seven of
+200. Class metadata, eligibility, spellbooks, tooltips, UI and saved progression are next.
 
 The installed app and owner profiles remain unchanged.
 
@@ -407,13 +413,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 184 | 445 |
+| Main delivery | 78 | 162 | 185 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 266 | 660 |
+| Total | 154 | 244 | 267 | 660 |
 
-The current census is **266 of 660**, or 40.3%, with **394 open**. Excluding foundations and separately deferred
-work gives **251 of 634 active delivery/GrayFace requirements**, or 39.6%. These are fixed requirement counts,
+The current census is **267 of 660**, or 40.5%, with **393 open**. Excluding foundations and separately deferred
+work gives **252 of 634 active delivery/GrayFace requirements**, or 39.7%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

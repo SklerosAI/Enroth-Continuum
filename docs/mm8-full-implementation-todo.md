@@ -317,7 +317,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 - [x] **CLASS-12** Verify Dragon, Troll, Minotaur, Dark Elf, Vampire, Necromancer/Lich and human-specific consumers
   independently.
 - [ ] **CLASS-13** Verify equipment/body restrictions and all valid gear combinations against native rules.
-- [ ] **CLASS-14** Verify current and maximum HP/SP, conditions, buffs and derived caches after rest, travel, death
+- [x] **CLASS-14** Verify current and maximum HP/SP, conditions, buffs and derived caches after rest, travel, death
   and load.
 - [ ] **CLASS-15** Exercise creation-to-training-to-promotion-to-fresh-reload for each native family.
 - [ ] **CLASS-16** Keep class metadata, eligibility queries, spellbooks, tooltips, UI and saved progression

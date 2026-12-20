@@ -1443,3 +1443,187 @@ GAME_TEST(MM8TemporaryWeaponOrdering, FirstAndSecondExpiredSlayingAndSwiftAction
     testing::Test::RecordProperty("actual_weapon_potion_applications", applications);
     testing::Test::RecordProperty("first_second_post_expiry_contacts", contacts);
 }
+
+namespace compound_consumer_test {
+using Vector = std::array<int, 16>;
+struct Row {
+    int special;
+    Vector vector;
+    Skill first = SKILL_INVALID;
+    Skill second = SKILL_INVALID;
+    int rankBonus = 0;
+};
+// Independent native 0x490739..0x490867 constants, with upstream learned-skill gates.
+constexpr std::array rows = {
+    Row{46, {25}}, Row{47, {0, 0, 0, 0, 0, 0, 0, 0, 10}},
+    Row{48, {0, 0, 0, 15, 0, 0, 0, 0, 0, 5}}, Row{50, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30}},
+    Row{54, {0, 0, 0, 15}}, Row{55, {0, 0, 0, 0, 0, 0, 15}}, Row{56, {5, 0, 0, 5}}, Row{57, {0, 5, 5}},
+    Row{62, {}, SKILL_ITEM_ID, SKILL_MONSTER_ID, 3}, Row{69, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20}},
+    Row{70, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10}, SKILL_ALCHEMY, SKILL_INVALID, 2}
+};
+
+Vector bonuses(const Character &hero) {
+    Vector result;
+    for (int index = 0; index < 16; ++index)
+        result[index] = hero.GetItemsBonus(static_cast<Attribute>(index));
+    return result;
+}
+
+ItemId carrier(const Character &hero, ItemEnchantment special) {
+    constexpr std::array types = {ITEM_TYPE_RING, ITEM_TYPE_AMULET, ITEM_TYPE_CLOAK, ITEM_TYPE_BELT,
+        ITEM_TYPE_HELMET, ITEM_TYPE_BOOTS, ITEM_TYPE_ARMOUR, ITEM_TYPE_SHIELD, ITEM_TYPE_SINGLE_HANDED,
+        ITEM_TYPE_TWO_HANDED, ITEM_TYPE_BOW, ITEM_TYPE_GAUNTLETS};
+    for (ItemType type : types) {
+        if (!pItemTable->specialEnchantments[special].chanceByItemType[type])
+            continue;
+        for (int number = 1; number <= 151; ++number) {
+            const auto id = static_cast<ItemId>(number);
+            const auto &definition = pItemTable->items[id];
+            const bool needsSkill = isWeapon(type) || type == ITEM_TYPE_ARMOUR || type == ITEM_TYPE_SHIELD;
+            if (definition.type == type && definition.rarity == RARITY_COMMON && hero.CanEquip_RaceAndAlignmentCheck(id) &&
+                (!needsSkill || hero.maxSkillMastery(definition.skill) >= MASTERY_NOVICE))
+                return id;
+        }
+    }
+    return ITEM_NULL;
+}
+
+void reset(EngineController &game, const Row &row, int rank) {
+    game.goToGame();
+    pParty->takeHoldingItem();
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear(); // Declared source prerequisite, not item acquisition.
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    bool legal = false;
+    for (int offset = 0; offset < 16 && !legal; ++offset) {
+        const int cls = (offset + *mm8::nativeClass(CLASS_MM8_DARK_ELF)) % 16;
+        hero.classType = *mm8::engineClass(cls);
+        if ((row.first != SKILL_INVALID && hero.maxSkillMastery(row.first) == MASTERY_NONE) ||
+            (row.second != SKILL_INVALID && hero.maxSkillMastery(row.second) == MASTERY_NONE))
+            continue;
+        for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+            const int body = mm8::portraitRules().nativeClasses[face];
+            if (body != cls && body != (cls & ~1))
+                continue;
+            hero.uCurrentFace = face;
+            if (carrier(hero, static_cast<ItemEnchantment>(row.special)) != ITEM_NULL) {
+                legal = true;
+                break;
+            }
+        }
+    }
+    ASSERT_TRUE(legal); // Native class/body and learned skills are prerequisites, never promotion credit.
+    GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace);
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero._stats.fill(13);
+    hero._statBonuses.fill(0);
+    hero.sACModifier = 20; // Keep the actual AC zero clamp outside the native vector comparison.
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    hero.sAgeModifier = 0;
+    for (int native = 0; native < 39; ++native)
+        hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::none());
+    hero.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+    hero.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+    for (Skill skill : {row.first, row.second}) {
+        if (skill == SKILL_INVALID)
+            continue;
+        ASSERT_GE(hero.maxSkillMastery(skill), MASTERY_NOVICE);
+        hero.setSkillValue(skill, rank ? CombinedSkillValue::novice(rank) : CombinedSkillValue::none());
+    }
+    hero.health = hero.mana = 1; // Explicit depletion checks that a capacity bonus never grants free resources.
+}
+} // namespace compound_consumer_test
+
+GAME_TEST(MM8CompoundConsumers, RemainingElevenNativeVectorsReachStatsCapsAndLearnedSkillsWithFunctionalOwnersFromOneGame) {
+    namespace cc = compound_consumer_test;
+    ASSERT_NO_FATAL_FAILURE(create(game, CLASS_MM8_DARK_ELF));
+    int groups = 0;
+    int states = 0;
+    for (const auto &row : cc::rows) {
+        for (int rank : {0, 1, 5}) {
+            if (row.first == SKILL_INVALID && rank)
+                continue;
+            SCOPED_TRACE(fmt::format("special{} stored{}", row.special, rank));
+            ASSERT_NO_FATAL_FAILURE(cc::reset(game, row, rank));
+            auto &hero = pParty->pCharacters[0];
+            const auto special = static_cast<ItemEnchantment>(row.special);
+            const ItemId id = cc::carrier(hero, special);
+            ASSERT_NE(id, ITEM_NULL);
+            const int emptyAC = hero.GetActualAC();
+            const int emptyHP = hero.GetMaxHealth();
+            const int emptySP = hero.GetMaxMana();
+            std::array<int, 6> emptyResist;
+            for (int index = 0; index < 6; ++index)
+                emptyResist[index] = hero.GetActualResistance(static_cast<Attribute>(10 + index));
+            ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, effect_test::nativeItem(id)));
+            const auto plain = cc::bonuses(hero);
+            const int plainAC = hero.GetActualAC();
+            ASSERT_EQ(hero.GetMaxHealth(), emptyHP);
+            ASSERT_EQ(hero.GetMaxMana(), emptySP);
+            ++states;
+            for (int state : {0, 1, 2}) { // Functional worn, broken worn and backpack source states.
+                SCOPED_TRACE(state);
+                ASSERT_NO_FATAL_FAILURE(cc::reset(game, row, rank));
+                Item item = effect_test::nativeItem(id);
+                item.specialEnchantment = special; // Native weighted carrier, synthetic acquisition and enchantment assignment.
+                if (state == 1)
+                    item.SetBroken();
+                if (state == 2) {
+                    ASSERT_TRUE(hero.inventory.tryAdd(item));
+                } else {
+                    ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, item));
+                }
+                const bool functional = state == 0;
+                cc::Vector expected{};
+                if (functional) {
+                    for (int index = 0; index < 16; ++index)
+                        expected[index] = plain[index] + row.vector[index];
+                }
+                const auto owned = ore_test::ownedItems(*pParty);
+                std::array<CombinedSkillValue, 39> skills;
+                for (int native = 0; native < 39; ++native)
+                    skills[native] = hero.getSkillValue(*mm8::engineSkill(native));
+                game.goToInventory(0);
+                game.pressGuiButton("CharacterWindow_Stats");
+                game.tick(); // Actual character-record publication consumes the equipped bonuses.
+                EXPECT_EQ(cc::bonuses(hero), expected);
+                for (int index = 0; index < 7; ++index)
+                    EXPECT_EQ(hero.GetActualStat(static_cast<Attribute>(index)), 13 + (functional ? row.vector[index] : 0));
+                EXPECT_EQ(hero.GetActualAC(), functional ? plainAC + row.vector[9] : emptyAC);
+                for (int index = 0; index < 6; ++index)
+                    EXPECT_EQ(hero.GetActualResistance(static_cast<Attribute>(10 + index)),
+                        emptyResist[index] + (functional ? row.vector[10 + index] : 0));
+                if (functional && row.vector[3])
+                    EXPECT_GT(hero.GetMaxHealth(), emptyHP);
+                else
+                    EXPECT_EQ(hero.GetMaxHealth(), emptyHP);
+                if (functional && row.vector[1])
+                    EXPECT_GT(hero.GetMaxMana(), emptySP);
+                else
+                    EXPECT_EQ(hero.GetMaxMana(), emptySP + (functional ? row.vector[8] : 0));
+                for (Skill skill : {row.first, row.second}) {
+                    if (skill == SKILL_INVALID)
+                        continue;
+                    EXPECT_EQ(hero.getActualSkillValue(skill), rank ? CombinedSkillValue::novice(rank + (functional ? row.rankBonus : 0)) :
+                        CombinedSkillValue::none());
+                }
+                EXPECT_EQ(hero.health, 1);
+                EXPECT_EQ(hero.mana, 1);
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                for (int native = 0; native < 39; ++native)
+                    EXPECT_EQ(hero.getSkillValue(*mm8::engineSkill(native)), skills[native]);
+                ++states;
+            }
+            ++groups;
+        }
+    }
+    EXPECT_EQ(groups, 15);
+    EXPECT_EQ(states, 60);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_compound_definitions", cc::rows.size());
+    testing::Test::RecordProperty("actual_stat_publication_source_states", states);
+}

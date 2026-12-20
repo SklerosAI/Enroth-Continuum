@@ -378,7 +378,7 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [x] **ITEM-10** Verify weapons, wands, scrolls, books, potions, reagents, bottles, food and quest-item use through
   actual UI.
 - [x] **ITEM-11** Close potion mixing, hardening, recharging, enchantment and special consumable behavior.
-- [ ] **ITEM-12** Verify every weapon enchantment, artifact/relic bonus and temporary equipment effect at its actual
+- [x] **ITEM-12** Verify every weapon enchantment, artifact/relic bonus and temporary equipment effect at its actual
   consumer.
 - [x] **ITEM-13** Verify native random pools, exclusions, gold, quantity, treasure level and RNG draw behavior.
   Typed selection has default-on GrayFace and explicit vanilla endpoint controls, including zero/empty pools.
@@ -487,11 +487,11 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
   items.
 - [ ] **MAGIC-19** Verify school buffs, personal buffs, actor buffs, overlays and potion-produced metadata across
   their full lifecycle.
-- [ ] **MAGIC-20** Verify stronger/weaker/shorter/longer/equal reapplication, expiry, dispel, rest, day reset and map
+- [x] **MAGIC-20** Verify stronger/weaker/shorter/longer/equal reapplication, expiry, dispel, rest, day reset and map
   transitions.
 - [x] **MAGIC-21** Verify summons and pet limits, ownership, hostility and persistence after membership changes.
-- [ ] **MAGIC-22** Verify healing, cures, resurrection, instant-death effects, control spells and protected targets.
-- [ ] **MAGIC-23** Verify travel magic, beacons, environmental restrictions and native failure/refund behavior.
+- [x] **MAGIC-22** Verify healing, cures, resurrection, instant-death effects, control spells and protected targets.
+- [x] **MAGIC-23** Verify travel magic, beacons, environmental restrictions and native failure/refund behavior.
   Native Town Portal permissions/arrival and Lloyd Arena/Set/Recall inputs pass with six hidden views. Held Lloyd
   scroll mastery and complete restriction/refund coverage remain open.
 - [x] **MAGIC-24** Native event cannonballs have owned launch, area impact, damage, sound and session semantics.

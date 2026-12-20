@@ -848,7 +848,7 @@ The owned native contract is `MM8-Rel.exe` `0x42C664..0x42C83E`, with the separa
 Actual-book and fresh-process controls pass for noncontiguous retained casters, Weakness and paid weaker reapplication.
 
 Boon of the Elves independently writes the caster's retained identity plus one into Feather Fall, Wizard Eye
-and Detect Life's overlay words. Feather Fall and Wizard Eye therefore use a typed overlay source for this
+and Torchlight's overlay words. Feather Fall and Wizard Eye therefore use a typed overlay source for this
 producer despite their ordinary power-source role. Their positive-expiry, zero-power Expert records retain
 external caster metadata and either supported boolean flag. Additional-character saves carry the existing stable
 identity receipt in `ec8chars.bin`, with no schema change. Restore validates that receipt before publishing the

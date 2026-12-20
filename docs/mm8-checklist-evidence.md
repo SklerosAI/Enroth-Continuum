@@ -3015,6 +3015,56 @@ Limit: Class, ranks and scene prerequisites are supplied. Retained-roster identi
 are explicit port policies. Reanimate binds no new personal summoner. This predicate does not claim pet following
 across travel or original fixed actor-array capacity parity.
 
+### ITEM-12
+
+The finite original enchantment and Artifact/Relic dispatch is reconciled with actual equipment, damage, drain,
+recovery, periodic and compound consumers. Native temporary-effect ordering retains its distinct melee and bow
+boundaries. Original source aliases, elemental damage routing and selected recovery behavior are corrected.
+Standard skill-source mapping and representative downstream transactions compose the shared maximum consumer.
+Unsupported native skill acquisitions stay unavailable. This does not claim every equipment Cartesian product.
+
+Source: [artifact and actual weapon consumers](../test/Bin/GameTest/GameTests_MM8ArtifactEffects.cpp),
+[item effects](../test/Bin/GameTest/GameTests_MM8ItemEffects.cpp),
+[character consumers](../src/Engine/Objects/Character.cpp).
+
+### MAGIC-20
+
+Independent replacement relation classes compose actual spell and potion acquisition with real-time and turn-based
+expiry, earned actor death, supported monster Dispel, paid rest, dawn reset and map return. Six current fresh
+processes retain native and additional-character source receipts, metadata, dormant overlay backing and original
+save endpoints. Boon uses typed alternate source roles without expanding physical handles or changing the schema.
+Native Reset releases its physical alias while expiry does not. The supported Dispel program has no authored
+native caster, so its declared AI setup is separate from natural encounter credit. Remaining actor self-buff
+producer acquisition belongs to MAGIC-19.
+
+Source: [lifecycle and metadata](../test/Bin/GameTest/GameTests_MM8Overlays.cpp),
+[additional-character save owner](../src/Engine/Snapshots/MM8ExtendedSession.cpp).
+
+### MAGIC-22
+
+Actual healing matrices cover full caps, terminal banks, distribution, clipped damage recovery, daily limits and
+age boundaries. The existing cure matrix covers every legal mastery and strict condition-age boundary, including
+Raise Dead and Resurrection. Targeted, area, racial and projectile control matrices distinguish native kind,
+immunity, protected states, corpse admission and strict radius endpoints. Original Death-special protection
+contacts and the complete usable-spell catalogue retain their separate scope. Unavailable foreign-title instant
+kill spells are not added. Declared class, source, HP and scene prerequisites are separate from natural acquisition.
+The intentionally uncapped shared viewport remains an explicit policy rather than claimed original cap parity.
+
+Source: [healing and targeted controls](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp),
+[protected control consumers](../test/Bin/GameTest/GameTests_MM8SpellsC2.cpp),
+[cures and death policy](../test/Bin/GameTest/GameTests_MM8SystemsConditions.cpp).
+
+### MAGIC-23
+
+Actual travel input covers every native destination, indoor arrivals, permissions, environmental refusals,
+resource and recovery ordering, held-source overrides and beacon Set/Recall. The Grandmaster Town Portal success
+path retains the original random draw. Existing source-matched file journeys preserve beacon and movement state.
+These current witnesses supersede the older held-scroll and restriction annotations in the fixed checklist.
+Targeted placement is not credited as natural route traversal.
+
+Source: [travel input and file witnesses](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp),
+[native travel owner](../src/Engine/MM8/MM8TravelRules.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

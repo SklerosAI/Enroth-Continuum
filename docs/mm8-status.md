@@ -162,6 +162,16 @@ and rehire. MAGIC-21 closes, bringing this run to thirty-six of 200 requirements
 Actor metadata and remaining lifecycle, healing, travel and item-effect contracts continue. No full suite repeats
 for these individual points. The prior full checkpoint remains historical evidence for later runtime changes.
 
+The next combined buff and additional-character save checkpoint passes 2,119 unit, 986 MM8 and
+844 MM7 tests, seventeen enabled MM8 complements and the enabled Harmondale control. Forty-five declared
+conditional skips retain their enabling triggers. Four new typed-source unit cases and six fresh file phases pass.
+The first full attempt exposed one old potion expectation for the repaired stored-Zombie healing cap. Updating
+that assertion leaves production unchanged, and the complete guarded checkpoint then passes. Scoped static checks
+and one selected hidden Spirit spellbook frame pass. ITEM-12, MAGIC-20, MAGIC-22 and MAGIC-23 close, bringing this
+run to forty of 200 requirements and 360 formal items open. School-specific effects and native actor self-buff
+acquisition continue in isolated lanes. The installed apps and owner profiles remain unchanged.
+
+
 
 
 
@@ -570,13 +580,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 214 | 445 |
+| Main delivery | 78 | 162 | 218 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 296 | 660 |
+| Total | 154 | 244 | 300 | 660 |
 
-The current census is **296 of 660**, or 44.8%, with **364 open**. Excluding foundations and separately deferred
-work gives **281 of 634 active delivery/GrayFace requirements**, or 44.3%. These are fixed requirement counts,
+The current census is **300 of 660**, or 45.5%, with **360 open**. Excluding foundations and separately deferred
+work gives **285 of 634 active delivery/GrayFace requirements**, or 45.0%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

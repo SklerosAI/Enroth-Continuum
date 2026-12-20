@@ -14,10 +14,13 @@
 #include "MM8FortuneTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8ItemEffectTestHelpers.h"
+#include "MM8PartyDeathTestHelpers.h"
 
 #include "Engine/AttackList.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -2525,4 +2528,241 @@ GAME_TEST(MM8SchoolEffectConsumers, PaidLightAndDarkRemainderUsesVisibleBanksNat
     testing::Test::RecordProperty("actual_primary_Shrink_positive_bonus_contacts", 1);
     testing::Test::RecordProperty("actual_projectile_primary_Shrink_and_baseline_contacts", 2);
     testing::Test::RecordProperty("actual_authored_actor_reflection_acquisitions_and_strikes", 1);
+}
+
+
+namespace composed_combat {
+constexpr size_t sourceRoster = 49;
+constexpr ItemId weaponId = static_cast<ItemId>(1);
+constexpr Vec3f site(3766, 7649, 545);
+
+void ready(EngineController &game, size_t roster) {
+    game.goToGame();
+    const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+    ASSERT_TRUE(slot);
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, *slot));
+}
+
+void paid(EngineController &game, SpellId spell) {
+    ASSERT_NO_FATAL_FAILURE(ready(game, sourceRoster));
+    const int slot = *pParty->pCharacters.activeIndexForRoster(sourceRoster);
+    auto &caster = pParty->pCharacters[slot];
+    const Mastery mastery = caster.getSkillValue(skillForSpell(spell)).mastery();
+    const int mana = caster.mana;
+    game.castSpell(slot, spell);
+    game.tick(2);
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(caster.mana, mana - pSpellDatas[spell].mana_per_skill[mastery]);
+    EXPECT_GT(caster.timeToRecovery, 0_ticks);
+}
+
+int target(EngineController &game, float side = 0) {
+    Actor *actor = game.spawnMonster(pParty->pos + Vec3f(200, side, 0), static_cast<MonsterId>(4), SPAWN_DUMMY);
+    if (!actor)
+        throw Exception("Missing composed combat native actor");
+    actor->hp = actor->monsterInfo.hp = 1; // Explicit actual-overkill prerequisite, never a seeded death.
+    actor->monsterInfo.resPhysical = 200;
+    actor->monsterInfo.resFire = 0; // A physical-immune receiver makes the acquired Flame necessary for the player kill.
+    actor->monsterInfo.ac = 0;
+    actor->monsterInfo.exp = 56;
+    actor->monsterInfo.goldDiceRolls = 0;
+    actor->monsterInfo.treasureDropChance = 0;
+    actor->carriedItemId = ITEM_NULL;
+    return actor->id;
+}
+
+void swing(EngineController &game, int actor) {
+    ASSERT_NO_FATAL_FAILURE(ready(game, 0));
+    pParty->setActiveCharacterIndex(*pParty->pCharacters.activeIndexForRoster(0));
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actor));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(2);
+    ASSERT_GT(pParty->pCharacters.rosterAt(0).timeToRecovery, 0_ticks);
+}
+} // namespace composed_combat
+
+GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceSurviveVictoryThenNativeDefeatFromOneGame) {
+    namespace cc = composed_combat;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(clearMonsters(game));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
+    const std::array<size_t, 3> order = {0, cc::sourceRoster, 7};
+    pack_test::setOrder(order, 0); // Legal original retained bodies and funding are declared, not earned recruitment.
+    for (auto &body : pParty->pCharacters) {
+        body.classType = CLASS_MM8_KNIGHT;
+        body.mm8ClassForm.reset();
+        body.inventory.clear();
+        body.conditions.resetAll();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        for (Skill skill : allSkills())
+            body.setSkillValue(skill, CombinedSkillValue::none());
+        body._stats.fill(30);
+        body._stats[ATTRIBUTE_ACCURACY] = 2000;
+        body._statBonuses.fill(0);
+        body.health = 1000;
+        body.mana = 1000;
+        body.timeToRecovery = 0_ticks;
+        body.uLevel = 40;
+    }
+    auto &source = pParty->pCharacters.rosterAt(cc::sourceRoster);
+    source.classType = CLASS_MM8_PRIEST_OF_LIGHT;
+    for (Skill skill : {SKILL_LIGHT, SKILL_SPIRIT}) {
+        ASSERT_GE(source.maxSkillMastery(skill), MASTERY_MASTER);
+        source.setSkillValue(skill, CombinedSkillValue(10, MASTERY_MASTER));
+    }
+    for (SpellId spell : {SPELL_LIGHT_SUMMON_WISP, SPELL_SPIRIT_HEROISM, SPELL_SPIRIT_BLESS})
+        source.setSpellKnown(spell); // Existing learned-source matrix owns acquisition and class progression.
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    game.goToGame();
+    const auto binding = pParty->pCharacters.mm8BindingForRoster(cc::sourceRoster);
+    const Pid sourcePid(OBJECT_Character, cc::sourceRoster);
+    ASSERT_NO_FATAL_FAILURE(cc::paid(game, SPELL_LIGHT_SUMMON_WISP));
+    int pet = -1;
+    for (const auto &actor : pActors)
+        if (actor.summonerId == sourcePid && actor.buffs[ACTOR_BUFF_SUMMONED].Active()) {
+            ASSERT_EQ(pet, -1);
+            pet = actor.id;
+        }
+    ASSERT_GE(pet, 0);
+    ASSERT_EQ(pActors[pet].monsterInfo.id, static_cast<MonsterId>(98));
+    ASSERT_EQ(pActors[pet].buffs[ACTOR_BUFF_SUMMONED].power, cc::sourceRoster);
+    const auto petBuff = actor_extension_lifecycle::state(pActors[pet].buffs[ACTOR_BUFF_SUMMONED]);
+    const Time petExpiry = pActors[pet].buffs[ACTOR_BUFF_SUMMONED].expireTime;
+    ASSERT_NO_FATAL_FAILURE(cc::paid(game, SPELL_SPIRIT_HEROISM));
+    ASSERT_NO_FATAL_FAILURE(cc::paid(game, SPELL_SPIRIT_BLESS));
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Active());
+    for (const auto &body : pParty->pCharacters)
+        ASSERT_TRUE(body.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    game.goToInventory(0);
+    hero.setSkillValue(pItemTable->items[cc::weaponId].skill, CombinedSkillValue::novice());
+    const auto weapon = hero.inventory.tryAdd(effect_test::nativeItem(cc::weaponId)); // Explicit physical acquisition fixture.
+    ASSERT_TRUE(weapon);
+    effect_test::holdPotion(ITEM_POTION_FLAMING);
+    const Time potionAt = pParty->GetPlayingTime();
+    ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, effect_test::point(weapon)));
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(weapon->specialEnchantment, ITEM_ENCHANTMENT_OF_FLAME);
+    ASSERT_EQ(weapon->enchantmentExpirationTime, potionAt + Duration::fromHours(1));
+    ASSERT_TRUE(weapon->flags & ITEM_TEMP_BONUS);
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, effect_test::point(weapon));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, cc::weaponId);
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(hero.inventory.functionalEntry(ITEM_SLOT_MAIN_HAND));
+    ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+    const auto enchanted = ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    const auto owners = ore_test::ownedItems(*pParty);
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(cc::sourceRoster));
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), 7u);
+    EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(cc::sourceRoster).instanceId, binding.instanceId);
+    EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, sourcePid), &source);
+    EXPECT_EQ(pActors[pet].summonerId, sourcePid);
+    EXPECT_EQ(actor_extension_lifecycle::state(pActors[pet].buffs[ACTOR_BUFF_SUMMONED]), petBuff);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+    const int dormantMana = source.mana;
+    const auto dormantBless = actor_extension_lifecycle::state(source.pCharacterBuffs[CHARACTER_BUFF_BLESS]);
+    game.goToGame();
+    game.teleportTo(engine->_currentLoadedMapId, cc::site, 0);
+    // Declared position and physical immunity keep the acquired pet alive and within the post-defeat full-AI region.
+    // No summon owner, expiry, program or death result is replaced by this survival prerequisite.
+    pActors[pet].pos = pActors[pet].initialPosition = cc::site - Vec3f(1000, 0, 0);
+    pActors[pet].hp = pActors[pet].monsterInfo.hp = 32767;
+    pActors[pet].monsterInfo.resPhysical = 200;
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(false);
+    const auto xp = std::array{hero.experience, pParty->pCharacters.rosterAt(7).experience, source.experience};
+    const int victim = cc::target(game);
+    joined_school_consumers::UpperRolls rolls;
+    ScopedRollback<RandomEngine *> random(&grng, &rolls);
+    ASSERT_NO_FATAL_FAILURE(cc::swing(game, victim));
+    ASSERT_LE(pActors[victim].hp, 0);
+    for (int frame = 0; frame < 100 && pActors[victim].aiState != Dead; ++frame)
+        game.tick();
+    ASSERT_EQ(pActors[victim].aiState, Dead);
+    EXPECT_EQ(hero.experience, xp[0] + 28);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(7).experience, xp[1] + 28);
+    EXPECT_EQ(source.experience, xp[2]);
+    ASSERT_EQ(pActors[pet].summonerId, sourcePid);
+    ASSERT_TRUE(pActors[pet].buffs[ACTOR_BUFF_SUMMONED].Active());
+    ASSERT_GT(petExpiry, pParty->GetPlayingTime());
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Active());
+    ASSERT_TRUE(hero.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
+    ASSERT_GT(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->enchantmentExpirationTime, pParty->GetPlayingTime());
+    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND)), enchanted);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+    game.tick(40); // A completed dead actor must not award the same victory a second time.
+    EXPECT_EQ(hero.experience, xp[0] + 28);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(7).experience, xp[1] + 28);
+    EXPECT_EQ(source.mana, dormantMana);
+    EXPECT_EQ(actor_extension_lifecycle::state(source.pCharacterBuffs[CHARACTER_BUFF_BLESS]), dormantBless);
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(93)]);
+    const int deaths = pParty->uNumDeaths;
+    const Time beforeDefeat = pParty->GetPlayingTime();
+    pParty->SetGold(123); // Declared independent penalty canary, not earned reward credit.
+    ASSERT_NO_FATAL_FAILURE(combatDefeat(game)); // Ordinary strong native actor melee, no health/condition/result seeding.
+    EXPECT_EQ(pParty->uNumDeaths, deaths + 1);
+    EXPECT_GE(pParty->GetPlayingTime(), beforeDefeat + Duration::fromDays(7));
+    EXPECT_LT(pParty->GetPlayingTime(), beforeDefeat + Duration::fromDays(8));
+    EXPECT_EQ(pParty->GetGold(), 0);
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    EXPECT_EQ(pParty->pCharacters.size(), 2u);
+    for (const auto &body : pParty->pCharacters) {
+        EXPECT_EQ(body.health, body.GetMaxHealth());
+        EXPECT_EQ(body.mana, body.GetMaxMana());
+        EXPECT_EQ(body.GetMajorConditionIdx(), CONDITION_GOOD);
+        EXPECT_TRUE(body._achievedAwardsBits[static_cast<AwardId>(43)]);
+        for (const auto &buff : body.pCharacterBuffs)
+            EXPECT_EQ(actor_extension_lifecycle::state(buff), actor_extension_lifecycle::state(SpellBuff{}));
+        for (const auto &buff : body.mm8CharacterBuffs)
+            EXPECT_EQ(actor_extension_lifecycle::state(buff), actor_extension_lifecycle::state(SpellBuff{}));
+    }
+    for (const auto &buff : pParty->pPartyBuffs)
+        EXPECT_EQ(actor_extension_lifecycle::state(buff), actor_extension_lifecycle::state(SpellBuff{}));
+    EXPECT_EQ(source.mana, dormantMana);
+    EXPECT_EQ(source.experience, xp[2]);
+    EXPECT_EQ(actor_extension_lifecycle::state(source.pCharacterBuffs[CHARACTER_BUFF_BLESS]), dormantBless);
+    EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(cc::sourceRoster).instanceId, binding.instanceId);
+    EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(cc::sourceRoster));
+    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND)), enchanted);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owners); // Defeat resets buff banks, never the separately owned inventory.
+    EXPECT_LT(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->enchantmentExpirationTime, pParty->GetPlayingTime());
+    for (int frame = 0; frame < 120 && pActors[pet].aiState != Removed; ++frame)
+        game.tick();
+    EXPECT_EQ(pActors[pet].aiState, Removed); // Native full-AI expiry consumes the skipped week, separate from sprite cleanup.
+    EXPECT_EQ(pActors[pet].summonerId, sourcePid);
+    EXPECT_TRUE(attackList.empty());
+    EXPECT_EQ(pParty->_viewYaw, 1248);
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0); // Explicit view prerequisite after native revival yaw.
+    const int afterExpiry = cc::target(game, 150); // Separate physical pixel from the first earned corpse.
+    ASSERT_NO_FATAL_FAILURE(cc::swing(game, afterExpiry));
+    EXPECT_EQ(pActors[afterExpiry].hp, 1); // Physical immunity isolates the expired Flame's zero additional damage.
+    EXPECT_EQ(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->specialEnchantment, ITEM_ENCHANTMENT_NULL);
+    EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->flags & ITEM_TEMP_BONUS);
+    EXPECT_EQ(source.mana, dormantMana);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_paid_wisp_party_and_personal_sources", 3);
+    testing::Test::RecordProperty("actual_targeted_temporary_potions_and_equips", 1);
+    testing::Test::RecordProperty("actual_native_Inn_source_dismissals", 1);
+    testing::Test::RecordProperty("actual_temporary_weapon_earned_victories", 1);
+    testing::Test::RecordProperty("actual_composed_combat_defeats", 1);
+    testing::Test::RecordProperty("ordinary_post_week_pet_and_weapon_expiry_consumers", 2);
 }

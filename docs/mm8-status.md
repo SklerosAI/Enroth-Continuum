@@ -185,6 +185,15 @@ full checkpoint and nine file phases, so neither repeats for this test-only exte
 close by finite source and shared-consumer composition, reaching forty-three of 200 requirements and 357 formal
 items open. Water item-target utilities, Earth remote decoration admission and joined Spirit/Body effects continue.
 
+The next school batch adds native Recharge and Enchant inventory thresholds, exact Telekinesis reward owners,
+and actual paid Detect Life popup and Hammerhands melee consumers. Two current focused cases pass without skips
+from one incremental build. Scoped lane static evidence applies to identical integrated test files. The fifty-five
+Water, Earth, Spirit, Mind and Body spell dispositions compose actual learning/source, lifecycle and typed ordinary
+file owners. MAGIC-04 through MAGIC-08 close, reaching forty-eight of 200 requirements and 352 formal items open.
+Production is unchanged from the preceding full checkpoint. No full, unit or profile round repeats for test-only
+extensions or read-only Mind reconciliation. Light/Dark unique consumers and native actor behavior continue.
+
+
 
 
 
@@ -596,13 +605,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 221 | 445 |
+| Main delivery | 78 | 162 | 226 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 303 | 660 |
+| Total | 154 | 244 | 308 | 660 |
 
-The current census is **303 of 660**, or 45.9%, with **357 open**. Excluding foundations and separately deferred
-work gives **288 of 634 active delivery/GrayFace requirements**, or 45.4%. These are fixed requirement counts,
+The current census is **308 of 660**, or 46.7%, with **352 open**. Excluding foundations and separately deferred
+work gives **293 of 634 active delivery/GrayFace requirements**, or 46.2%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

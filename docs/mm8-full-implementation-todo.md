@@ -466,11 +466,11 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
   contract.
 - [x] **MAGIC-02** Verify Fire school learning, casting, sources, lifecycle and persistence.
 - [x] **MAGIC-03** Verify Air school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-04** Verify Water school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-05** Verify Earth school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-06** Verify Spirit school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-07** Verify Mind school learning, casting, sources, lifecycle and persistence.
-- [ ] **MAGIC-08** Verify Body school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-04** Verify Water school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-05** Verify Earth school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-06** Verify Spirit school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-07** Verify Mind school learning, casting, sources, lifecycle and persistence.
+- [x] **MAGIC-08** Verify Body school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-09** Verify Light school learning, casting, sources, lifecycle and persistence.
 - [ ] **MAGIC-10** Verify Dark school learning, casting, sources, lifecycle and persistence.
 - [x] **MAGIC-11** Verify Dark Elf abilities and their distinct native school/skill mapping.

@@ -3109,6 +3109,33 @@ resource inputs are not per-mastery effect casts. The final extension is test-on
 composes the unchanged production checkpoint and existing file owners. Original imports and complete presentation
 acceptance remain separate.
 
+### MAGIC-04 through MAGIC-08
+
+Water, Earth, Spirit, Mind and Body have finite dispositions for all fifty-five spells. Actual learning,
+physical scrolls, native wands and legal mastery resource inputs retain their separate evidence scopes. Unique
+consumers include collision and fragmentation, remote pickups and original events, inventory spell arithmetic,
+strict cures, healing distribution, real actor-control relationships and ordinary effect expiry.
+
+The Water/Earth matrix retains one initialization across 113 input attempts. Its utility appendix observes native
+Recharge rounding and saturation, Enchant strength, pools, chance, value and existing-field guards, and exact
+Telekinesis event recipients across all retained stat banks. The original local event uses a declared carrier.
+The joined Spirit/Body case uses one initialization for paid Detect Life popup HP and Hammerhands melee, including
+absence, immunity, armed and ordinary-expiry controls. Mind composes the existing actual source/control consumers.
+
+Native field codecs and source-role owners compose the actual saved item, travel, movement, world-control and
+buff transactions. A transient effect has no invented persistent projectile requirement. These contracts do not
+require replaying every spell through every file boundary. The current test-only appendices pass focused checks
+and reuse exact lane static evidence, while preceding full and file results keep their original source labels.
+
+Source: [Water/Earth consumers](../test/Bin/GameTest/GameTests_MM8Spells.cpp),
+[joined paid effects](../test/Bin/GameTest/GameTests_MM8Overlays.cpp),
+[Mind control AI](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp),
+[learning and source catalogue](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp).
+
+Limit: Supplied classes, ranks, resources and scenes are declared prerequisites. Natural encounters and complete
+campaign acquisition remain separate. The shared MM7 monster Heal witness is not a natural MM8 caster claim.
+Light and Dark retain their remaining unique consumer obligations.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

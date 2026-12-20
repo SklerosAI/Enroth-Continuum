@@ -3628,7 +3628,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         Actor::ApplyFineForKillingPeasant(uActorID_Monster);
         Actor::AggroSurroundingPeasants(uActorID_Monster, 1);
         if (pMonster->monsterInfo.exp)
-            pParty->GivePartyExp(
+            pParty->GivePartyExp(engine->gameTitle() == GameTitle::MM8 ? pMonster->monsterInfo.exp :
                 pMonsterStats->infos[pMonster->monsterInfo.id].exp);
         SpeechId speech = SPEECH_ATTACK_HIT;
         if (vrng->random(100) < 20) {

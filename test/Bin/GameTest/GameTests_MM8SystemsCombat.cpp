@@ -2,6 +2,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
@@ -13,6 +14,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8OreTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "MM8SystemsActionLedger.h"
 #include "OffscreenCaptureForTest.h"
@@ -2761,4 +2763,247 @@ GAME_TEST(MM8SystemsCombat, WakeDefeatAndFocusDecisionsCoverEveryOccupiedSizeAnd
     EXPECT_EQ(rows, 275);
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("direct_wake_defeat_focus_rows", rows);
+}
+
+
+namespace live_kill_xp_test {
+void pointAtBody(EngineController &game, int actor) {
+    try {
+        game.pointMouseAtActor(actor);
+        return;
+    } catch (const Exception &) {
+        // Corpse art can be below the center probe, so retain the existing real viewport ray fallback.
+    }
+    const auto button = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(button, pPrimaryWindow->vButtons.end());
+    const Recti rect = (*button)->rect;
+    for (int y = rect.y + rect.h - 3; y >= rect.y; y -= 4)
+        for (int x = rect.x + 2; x < rect.x + rect.w; x += 4) {
+            const auto hit = engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), x, y, &vis_anything_filter, &vis_face_filter);
+            if (hit.pid != Pid::actor(actor))
+                continue;
+            game.moveMouse({x, y});
+            game.tick();
+            if (engine->PickMouseForTargeting().pid == Pid::actor(actor))
+                return;
+        }
+    FAIL() << "No original viewport ray reaches XP cohort actor " << actor;
+}
+void earnDeath(EngineController &game, int actor, int share) {
+    namespace sc = systems_combat;
+    auto expected = sc::experience();
+    expected[0] += share;
+    expected[49] += share;
+    const auto items = ore_test::ownedItems(*pParty);
+    const auto gold = pParty->GetGold();
+    std::vector<decltype(pParty->pCharacters[0]._achievedAwardsBits)> awards;
+    for (const auto &body : pParty->pCharacters.roster())
+        awards.push_back(body._achievedAwardsBits);
+    for (int attempt = 0; attempt < 12 && !pActors[actor].IsNotAlive(); ++attempt) {
+        ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        game.goToGame();
+        game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(300, 0, 0), 0);
+        ASSERT_NO_FATAL_FAILURE(pointAtBody(game, actor));
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actor));
+        ASSERT_LT((pActors[actor].pos - pParty->pos).length() - pActors[actor].radius, 407.2f);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    for (int frame = 0; frame < 100 && pActors[actor].aiState == Dying; ++frame)
+        game.tick();
+    ASSERT_EQ(pActors[actor].aiState, Dead);
+    EXPECT_EQ(pActors[actor].hp, 0);
+    EXPECT_EQ(sc::experience(), expected);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    for (size_t id = 0; id < awards.size(); ++id)
+        EXPECT_EQ(pParty->pCharacters.rosterAt(id)._achievedAwardsBits, awards[id]);
+    const auto settled = sc::experience();
+    game.tick(5);
+    EXPECT_EQ(sc::experience(), settled); // Stable Dead updates are not another earned death.
+}
+} // namespace live_kill_xp_test
+
+GAME_TEST(MM8SystemsCombat, LiveActorExperienceAndReanimatedSecondDeathKeepNativeAmountsAndZeroProducerGateFromOneGame) {
+    namespace sc = systems_combat;
+    namespace xp = live_kill_xp_test;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    const std::array<size_t, 2> occupied = {0, 49};
+    pParty->pCharacters.setActiveRosterIds(occupied); // Explicit retained combat owners, no natural recruitment claim.
+    for (size_t slot = 0; slot < occupied.size(); ++slot) {
+        sc::body(pParty->pCharacters[slot]);
+        GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    }
+    auto &hero = pParty->pCharacters[0];
+    hero.classType = CLASS_MM8_LICH;
+    hero.setSkillValue(SKILL_DARK, CombinedSkillValue(10, MASTERY_EXPERT));
+    hero.setSpellKnown(SPELL_DARK_REANIMATE);
+    ASSERT_GE(hero.maxSkillMastery(SKILL_DARK), MASTERY_EXPERT);
+    ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(79), ITEM_SLOT_MAIN_HAND));
+    hero.setSkillValue(SKILL_STAFF, CombinedSkillValue(10, MASTERY_NOVICE));
+    hero._stats[ATTRIBUTE_MIGHT] = 200;
+    hero.mana = 1000;
+    ASSERT_EQ(pMonsterStats->infos[static_cast<MonsterId>(4)].exp, 56u);
+    int deaths = 0;
+    for (bool zero : {false, true}) {
+        SCOPED_TRACE(fmt::format("live actor XP zero{}", zero));
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        Actor *target = game.spawnMonster(sc::ahead(300), static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+        const int actor = target->id;
+        target->hp = target->monsterInfo.hp = 1; // Declared encounter prerequisite, HP still reaches death only through real attack input.
+        target->monsterInfo.ac = 0;
+        target->monsterInfo.exp = zero ? 0 : 113; // Native live record amount, deliberately distinguishable from the original table56.
+        ASSERT_TRUE(target->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 0, 0, -1));
+        ASSERT_NO_FATAL_FAILURE(xp::earnDeath(game, actor, zero ? 0 : 56)); // Original438106/4388FC/438D82 pass live EXP, then425632 integer-splits113/2.
+        ++deaths;
+        if (zero)
+            continue;
+        ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        const auto before = sc::experience();
+        const auto items = ore_test::ownedItems(*pParty);
+        const int mana = hero.mana;
+        game.castSpell(0, SPELL_DARK_REANIMATE);
+        game.tick();
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_NO_FATAL_FAILURE(xp::pointAtBody(game, actor));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(3);
+        ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_GT(pActors[actor].hp, 0);
+        EXPECT_EQ(hero.mana, mana - 10); // Native89 Expert fee from original4F6860, independent literal.
+        EXPECT_GT(hero.timeToRecovery, 0_ticks);
+        EXPECT_EQ(sc::experience(), before);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+        EXPECT_EQ(pActors[actor].monsterInfo.exp, 113u); // Original42CA98 clears treasure fields but retains live EXP124.
+        EXPECT_EQ(pActors[actor].monsterInfo.treasureDropChance, 0);
+        EXPECT_EQ(pActors[actor].monsterInfo.goldDiceRolls, 0);
+        for (int frame = 0; frame < 100 && pActors[actor].aiState == Resurrected; ++frame)
+            game.tick();
+        ASSERT_FALSE(pActors[actor].IsNotAlive());
+        testing::Test::RecordProperty("reanimated_target_distance_before_second_death", (pActors[actor].pos - pParty->pos).length());
+        ASSERT_NO_FATAL_FAILURE(xp::earnDeath(game, actor, 56)); // This second earned death is a new native settlement, not a stale Dead repeat.
+        ++deaths;
+    }
+    static_assert(offsetof(Actor_MM8, monsterInfo) + offsetof(MonsterInfo_MM8, exp) == 124);
+    int reflectionContacts = 0;
+    for (bool projectile : {false, true}) {
+        SCOPED_TRACE(fmt::format("PainReflection incoming projectile{}", projectile));
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        for (auto &body : pParty->pCharacters) {
+            body.conditions.resetAll();
+            body.health = 10000;
+        }
+        ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+        hero.mana = 1000;
+        hero.setSkillValue(SKILL_DARK, CombinedSkillValue(10, MASTERY_MASTER));
+        hero.setSpellKnown(SPELL_DARK_PAIN_REFLECTION);
+        game.castSpell(0, SPELL_DARK_PAIN_REFLECTION); // Actual Master party producer, either incoming recipient owns the acquired effect.
+        game.tick(2);
+        ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        EXPECT_EQ(hero.mana, 1000 - mm8::executable().i16(0x4F6860 + 20 * 95 + 4)); // Independent original95Master fee.
+        EXPECT_GT(hero.timeToRecovery, 0_ticks);
+        for (const auto &body : pParty->pCharacters)
+            ASSERT_TRUE(body.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION].Active());
+        ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+        engine->config->debug.NoDamage.setValue(false);
+        Actor *source = game.spawnMonster(sc::ahead(projectile ? 800 : 200), static_cast<MonsterId>(4), SPAWN_STATIONARY | SPAWN_NO_RESISTANCES);
+        const int actor = source->id;
+        source->hp = source->monsterInfo.hp = 1;
+        source->monsterInfo.exp = 113;
+        source->monsterInfo.level = 100;
+        source->monsterInfo.aiType = MONSTER_AI_SUICIDE;
+        source->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+        source->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+        source->monsterInfo.attack1DamageDiceRolls = source->monsterInfo.attack1DamageDiceSides = 0;
+        source->monsterInfo.attack1DamageBonus = 64;
+        source->monsterInfo.attack1MissileType = projectile ? MONSTER_PROJECTILE_ARROW : MONSTER_PROJECTILE_NONE;
+        source->monsterInfo.attack2Chance = 0;
+        source->monsterInfo.spell1UseChance = source->monsterInfo.spell2UseChance = 0;
+        auto expected = sc::experience();
+        expected[0] += 56;
+        expected[49] += 56;
+        const auto items = ore_test::ownedItems(*pParty);
+        const auto gold = pParty->GetGold();
+        auto windup = actorTapes.aiState(actor);
+        auto hp = charTapes.hps();
+        auto flights = tapes.custom([actor] {
+            return std::ranges::any_of(pSpriteObjects, [actor](const SpriteObject &sprite) {
+                return sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(actor);
+            });
+        });
+        sc::UpperIntegerRollsRandom upper;
+        RandomEngine *old = grng;
+        MM_AT_SCOPE_EXIT(grng = old);
+        grng = &upper;
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 1500 && pActors[actor].aiState != Dead; ++frame)
+            game.tick();
+        ASSERT_EQ(pActors[actor].aiState, Dead);
+        EXPECT_CONTAINS(windup, projectile ? AttackingRanged1 : AttackingMelee);
+        ASSERT_EQ(hp.front().size(), 2u);
+        EXPECT_LT(hp.back()[0] + hp.back()[1], hp.front()[0] + hp.front()[1]);
+        if (projectile)
+            EXPECT_CONTAINS(flights, true);
+        else
+            EXPECT_EQ(flights, tape(false));
+        EXPECT_EQ(sc::experience(), expected);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        const auto settled = sc::experience();
+        game.tick(5);
+        EXPECT_EQ(sc::experience(), settled);
+        test.stopTaping();
+        ++reflectionContacts;
+        ++deaths;
+    }
+    ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+    engine->config->debug.NoDamage.setValue(false);
+    for (auto &body : pParty->pCharacters) {
+        body.conditions.resetAll();
+        body.health = 10000;
+    }
+    ASSERT_NO_FATAL_FAILURE(sc::waitReady(game, 0));
+    hero.mana = 1000;
+    hero.setSkillValue(SKILL_DARK, CombinedSkillValue(10, MASTERY_MASTER));
+    hero.setSpellKnown(SPELL_DARK_ARMAGEDDON);
+    hero.uNumArmageddonCasts = 0;
+    ASSERT_EQ(pParty->armageddon_timer, 0_ticks);
+    Actor *victim = game.spawnMonster(sc::ahead(600), static_cast<MonsterId>(4), SPAWN_DUMMY | SPAWN_NO_RESISTANCES);
+    const int actor = victim->id;
+    victim->hp = victim->monsterInfo.hp = 1;
+    victim->monsterInfo.exp = 113;
+    auto expected = sc::experience();
+    // Original401BE5 uses live EXP only as a gate, then401BEB..401BF5 reloads static table EXP56.
+    expected[0] += 28;
+    expected[49] += 28;
+    const auto items = ore_test::ownedItems(*pParty);
+    game.castSpell(0, SPELL_DARK_ARMAGEDDON); // Real source establishes its original countdown and damage owner.
+    game.tick();
+    ASSERT_GT(pParty->armageddon_timer, 0_ticks);
+    for (int frame = 0; frame < 400 && pParty->armageddon_timer > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->armageddon_timer, 0_ticks);
+    for (int frame = 0; frame < 100 && pActors[actor].aiState == Dying; ++frame)
+        game.tick();
+    ASSERT_EQ(pActors[actor].aiState, Dead);
+    EXPECT_EQ(sc::experience(), expected);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), items);
+    EXPECT_EQ(hero.uNumArmageddonCasts, 1);
+    EXPECT_EQ(hero.mana, 945); // Original98 Master fee55.
+    const auto settled = sc::experience();
+    game.tick(5);
+    EXPECT_EQ(sc::experience(), settled);
+    ++deaths;
+    EXPECT_EQ(deaths, 6);
+    EXPECT_EQ(reflectionContacts, 2);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_earned_deaths", deaths);
+    testing::Test::RecordProperty("actual_Reanimate_between_deaths", 1);
+    testing::Test::RecordProperty("different_live_EXP_amount_kills", 5);
+    testing::Test::RecordProperty("actual_reflected_melee_and_projectile_deaths", reflectionContacts);
+    testing::Test::RecordProperty("actual_Armageddon_countdown_deaths", 1);
+    testing::Test::RecordProperty("zero_live_EXP_kills", 1);
 }

@@ -2,10 +2,15 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FortuneTestHelpers.h"
+#include "MM8ItemEffectTestHelpers.h"
+#include "MM8MissileDataTestHelpers.h"
+#include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/MM8/MM8Skills.h"
 
 #include "Application/GameConfig.h"
 
@@ -908,4 +913,326 @@ GAME_TEST(MM8SharedSpells1, AcidBurstRealBookImpactUsesWaterResistanceOnlyWithGr
             test.stopTaping();
         }
     }
+}
+
+
+namespace fire_air_buff_test {
+struct Row {
+    SpellId spell;
+    Skill skill;
+    PartyBuff key;
+    int minimum;
+};
+constexpr std::array rows = {
+    Row{SPELL_FIRE_TORCH_LIGHT, SKILL_FIRE, PARTY_BUFF_TORCHLIGHT, 1},
+    Row{SPELL_FIRE_HASTE, SKILL_FIRE, PARTY_BUFF_HASTE, 2},
+    Row{SPELL_FIRE_IMMOLATION, SKILL_FIRE, PARTY_BUFF_IMMOLATION, 3},
+    Row{SPELL_AIR_WIZARD_EYE, SKILL_AIR, PARTY_BUFF_WIZARD_EYE, 1},
+    Row{SPELL_AIR_FEATHER_FALL, SKILL_AIR, PARTY_BUFF_FEATHER_FALL, 1},
+    Row{SPELL_AIR_SHIELD, SKILL_AIR, PARTY_BUFF_SHIELD, 2},
+    Row{SPELL_AIR_INVISIBILITY, SKILL_AIR, PARTY_BUFF_INVISIBILITY, 3},
+    Row{SPELL_FIRE_PROTECTION_FROM_FIRE, SKILL_FIRE, PARTY_BUFF_RESIST_FIRE, 4},
+    Row{SPELL_AIR_PROTECTION_FROM_AIR, SKILL_AIR, PARTY_BUFF_RESIST_AIR, 4},
+    Row{SPELL_WATER_PROTECTION_FROM_WATER, SKILL_WATER, PARTY_BUFF_RESIST_WATER, 4},
+    Row{SPELL_EARTH_PROTECTION_FROM_EARTH, SKILL_EARTH, PARTY_BUFF_RESIST_EARTH, 4},
+    Row{SPELL_MIND_PROTECTION_FROM_MIND, SKILL_MIND, PARTY_BUFF_RESIST_MIND, 4}
+};
+using Fields = std::tuple<Time, int, Mastery, int, int, bool>;
+Fields fields(PartyBuff key) {
+    const auto &buff = pParty->pPartyBuffs[key];
+    return {buff.expireTime, buff.power, buff.skillMastery, buff.overlayId, buff.caster, buff.isGM};
+}
+Duration duration(PartyBuff key, int rank, Mastery mastery) {
+    // Independent original branch formulas are retained in the private native reference before this matrix.
+    switch (key) {
+    case PARTY_BUFF_HASTE:
+        return Duration::fromMinutes(60 + rank * (mastery == MASTERY_EXPERT ? 1 : mastery == MASTERY_MASTER ? 3 : 4));
+    case PARTY_BUFF_IMMOLATION:
+        return Duration::fromMinutes(rank * (mastery == MASTERY_GRANDMASTER ? 10 : 1));
+    case PARTY_BUFF_FEATHER_FALL:
+        return mastery >= MASTERY_MASTER ? Duration::fromHours(rank) :
+            Duration::fromMinutes(rank * (mastery == MASTERY_NOVICE ? 5 : 10));
+    case PARTY_BUFF_SHIELD:
+        return mastery == MASTERY_GRANDMASTER ? Duration::fromHours(rank + 1) :
+            Duration::fromMinutes(60 + rank * (mastery == MASTERY_EXPERT ? 5 : 15));
+    case PARTY_BUFF_INVISIBILITY:
+        return mastery == MASTERY_GRANDMASTER ? Duration::fromHours(rank) : Duration::fromMinutes(10 * rank);
+    default:
+        return Duration::fromHours(rank);
+    }
+}
+void ready(EngineController &game, const Row &row, int rank, Mastery mastery, bool clear = true) {
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    for (auto &sprite : pSpriteObjects)
+        sprite.uObjectDescID = 0;
+    if (clear)
+        pParty->pPartyBuffs.fill(SpellBuff{});
+    auto &hero = pParty->pCharacters[0];
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    for (int native = 0; native < mm8::kClassCount; ++native) {
+        if (mm8::masteryTrainingRules().caps[native][*mm8::nativeSkill(row.skill)] >= std::to_underlying(mastery)) {
+            hero.classType = *mm8::engineClass(native);
+            hero.mm8ClassForm.reset();
+            break;
+        }
+    }
+    ASSERT_GE(hero.maxSkillMastery(row.skill), mastery);
+    hero.setSkillValue(row.skill, CombinedSkillValue(rank, mastery));
+    hero.setSpellKnown(row.spell); // Explicit legal learned source, the existing111 catalogue owns actual learning.
+    hero.timeToRecovery = 0_ticks;
+    hero.health = hero.GetMaxHealth();
+    hero.mana = 10000; // Independent funded source, never a restoration or progression outcome.
+    pParty->setActiveCharacterIndex(0);
+    game.tick();
+}
+void cast(EngineController &game, SpellId spell) {
+    const auto owned = ore_test::ownedItems(*pParty);
+    const auto gold = pParty->GetGold();
+    const auto skill = pParty->pCharacters[0].getSkillValue(skillForSpell(spell));
+    const int mana = pParty->pCharacters[0].mana;
+    const int fee = pSpellDatas[spell].mana_per_skill[skill.mastery()];
+    game.castSpell(0, spell); // Real spellbook button, school, selection and confirmation.
+    game.tick(2);
+    EXPECT_EQ(pParty->pCharacters[0].mana, mana - fee);
+    EXPECT_EQ(pParty->pCharacters[0].getSkillValue(skillForSpell(spell)), skill);
+    EXPECT_TRUE(pParty->pCharacters[0].knowsSpell(spell));
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+}
+void wait(EngineController &game, Time deadline) {
+    ASSERT_GT(pParty->pCharacters[0].health, 0);
+    const bool noActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors));
+    engine->config->debug.NoActors.setValue(true); // Declared encounter suppression during the ordinary wait.
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    for (int hour = 0; hour < 10 && pParty->GetPlayingTime() <= deadline; ++hour) {
+        game.pressGuiButton("Rest_Wait1Hour");
+        game.tick();
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks) << "hp=" << pParty->pCharacters[0].health << " dt=" << gameTimer->dt().ticks()
+            << " rest=" << std::to_underlying(currentRestType) << " screen=" << std::to_underlying(current_screen_type);
+    }
+    ASSERT_GT(pParty->GetPlayingTime(), deadline);
+    game.goToGame();
+    game.tick(2);
+}
+void landing(EngineController &game, bool protectedFall) {
+    game.goToGame();
+    auto &hero = pParty->pCharacters[0];
+    hero.timeToRecovery = 0_ticks;
+    hero.health = hero.GetMaxHealth();
+    bool water = false;
+    int face = -1;
+    const float ground = ODM_GetFloorLevel(pParty->pos, &water, &face);
+    ASSERT_FALSE(water);
+    const int health = hero.health;
+    const auto owned = ore_test::ownedItems(*pParty);
+    // Only fall-start geometry is supplied. Runtime gravity, collision and damage publish the actual landing.
+    pParty->pos.z = ground + 1800;
+    pParty->uFallStartZ = ground + 1800;
+    pParty->velocity = {0, 0, -600};
+    pParty->bFlying = false;
+    pParty->uFlags &= ~(PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
+    for (int frame = 0; frame < 400 && (frame < 3 || pParty->pos.z > ground + 1); ++frame)
+        game.tick();
+    ASSERT_LE(pParty->pos.z, ground + 1);
+    if (protectedFall)
+        EXPECT_EQ(hero.health, health);
+    else
+        EXPECT_LT(hero.health, health);
+    const int landed = hero.health;
+    game.tick(3);
+    EXPECT_EQ(hero.health, landed);
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+}
+} // namespace fire_air_buff_test
+
+GAME_TEST(MM8FireAirBuffConsumers, LegalMasteryPayloadsAndPhysicalExpiryConsequencesShareOneInitializedGame) {
+    namespace fa = fire_air_buff_test;
+    ASSERT_NO_FATAL_FAILURE(effect_test::create(game, true));
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), {13858, -19595, 1}, 0);
+    engine->config->debug.NoActors.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero._stats.fill(100);
+    hero._statBonuses.fill(0);
+    hero.inventory.clear();
+    int payloads = 0;
+    int refused = 0;
+    int replaced = 0;
+    for (const auto &row : fa::rows) {
+        for (int level = row.minimum; level <= 4; ++level) {
+            const auto mastery = static_cast<Mastery>(level);
+            SCOPED_TRACE(fmt::format("native spell{} mastery{}", std::to_underlying(row.spell), level));
+            ASSERT_NO_FATAL_FAILURE(fa::ready(game, row, 7, mastery));
+            const Time start = pParty->GetPlayingTime();
+            ASSERT_NO_FATAL_FAILURE(fa::cast(game, row.spell));
+            const auto &buff = pParty->pPartyBuffs[row.key];
+            ASSERT_TRUE(buff.Active());
+            int power = row.key == PARTY_BUFF_TORCHLIGHT ? std::min(level + 1, 4) :
+                row.key == PARTY_BUFF_WIZARD_EYE || row.key == PARTY_BUFF_FEATHER_FALL ? 1 :
+                row.key == PARTY_BUFF_IMMOLATION ? 7 : row.key == PARTY_BUFF_INVISIBILITY ? 7 * level :
+                row.minimum == 4 ? 28 : 0;
+            EXPECT_EQ(buff.power, power);
+            EXPECT_EQ(buff.skillMastery, mastery);
+            EXPECT_GE(buff.expireTime, start + fa::duration(row.key, 7, mastery));
+            EXPECT_LE(buff.expireTime, pParty->GetPlayingTime() + fa::duration(row.key, 7, mastery));
+            const bool powerMetadata = row.key == PARTY_BUFF_WIZARD_EYE || row.key == PARTY_BUFF_FEATHER_FALL;
+            EXPECT_EQ(buff.overlayId, row.key == PARTY_BUFF_IMMOLATION || powerMetadata ? 0 : 1);
+            EXPECT_EQ(buff.caster, row.key == PARTY_BUFF_IMMOLATION ? 0 : -1);
+            EXPECT_FALSE(buff.isGM);
+            if (row.key == PARTY_BUFF_WIZARD_EYE) {
+                EXPECT_TRUE(pParty->wizardEyeActive());
+                EXPECT_EQ(pParty->wizardEyeSkillLevel(), mastery);
+            }
+            if (row.minimum == 4) {
+                const Attribute resistance = row.skill == SKILL_FIRE ? ATTRIBUTE_RESIST_FIRE : row.skill == SKILL_AIR ? ATTRIBUTE_RESIST_AIR :
+                    row.skill == SKILL_WATER ? ATTRIBUTE_RESIST_WATER : row.skill == SKILL_EARTH ? ATTRIBUTE_RESIST_EARTH : ATTRIBUTE_RESIST_MIND;
+                EXPECT_EQ(hero.GetActualResistance(resistance), hero.GetBaseResistance(resistance) + 28);
+            }
+            ++payloads;
+        }
+        if (row.minimum != 4) {
+            const auto before = fa::fields(row.key);
+            ASSERT_NO_FATAL_FAILURE(fa::ready(game, row, 1, static_cast<Mastery>(row.minimum), false));
+            ASSERT_NO_FATAL_FAILURE(fa::cast(game, row.spell));
+            if (row.key == PARTY_BUFF_INVISIBILITY) {
+                // Ordinary casting first breaks Invisibility, so its own paid recast publishes a shorter new effect.
+                EXPECT_NE(fa::fields(row.key), before);
+                EXPECT_EQ(pParty->pPartyBuffs[row.key].power, 3);
+                EXPECT_EQ(pParty->pPartyBuffs[row.key].skillMastery, MASTERY_MASTER);
+                ++replaced;
+            } else {
+                EXPECT_EQ(fa::fields(row.key), before); // Original Apply preserves every field on a shorter expiry refusal.
+                ++refused;
+            }
+        }
+    }
+    EXPECT_EQ(payloads, 27);
+    EXPECT_EQ(refused, 6);
+    EXPECT_EQ(replaced, 1);
+
+    {
+        SCOPED_TRACE("Haste actual attack and expiry");
+        const auto &haste = fa::rows[1];
+        ASSERT_NO_FATAL_FAILURE(fa::ready(game, haste, 1, MASTERY_EXPERT));
+        const Duration ordinary = hero.GetAttackRecoveryTime(false);
+        ASSERT_NO_FATAL_FAILURE(fa::cast(game, haste.spell));
+        EXPECT_EQ(hero.GetAttackRecoveryTime(false), ordinary - 25_ticks);
+        hero.timeToRecovery = 0_ticks; // Independent ready action after the paid cast, not a recovery progression claim.
+        auto recovery = charTapes.custom(0, [](const Character &body) { return body.timeToRecovery; });
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(2);
+        test.stopTaping();
+        const Duration charged = (ordinary - 25_ticks) * debug_combat_recovery_mul * flt_debugrecmod3;
+        EXPECT_LE(recovery.max(), charged);
+        EXPECT_GE(recovery.max(), charged - gameTimer->dt() * 4);
+        ASSERT_NO_FATAL_FAILURE(fa::wait(game, pParty->pPartyBuffs[PARTY_BUFF_HASTE].expireTime));
+        EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active());
+        for (const auto &body : pParty->pCharacters)
+            EXPECT_TRUE(body.conditions.has(CONDITION_WEAK));
+    }
+
+    {
+        SCOPED_TRACE("Feather actual landings");
+        const auto &feather = fa::rows[4];
+        ASSERT_NO_FATAL_FAILURE(fa::ready(game, feather, 1, MASTERY_NOVICE));
+        ASSERT_NO_FATAL_FAILURE(fa::cast(game, feather.spell));
+        engine->config->debug.NoDamage.setValue(false);
+        ASSERT_NO_FATAL_FAILURE(fa::landing(game, true));
+        ASSERT_NO_FATAL_FAILURE(fa::wait(game, pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].expireTime));
+        EXPECT_FALSE(pParty->FeatherFallActive());
+        ASSERT_NO_FATAL_FAILURE(fa::landing(game, false));
+        engine->config->debug.NoDamage.setValue(true);
+    }
+
+    {
+        SCOPED_TRACE("Invisibility attack break and expiry");
+        const auto &invisible = fa::rows[6];
+        ASSERT_NO_FATAL_FAILURE(fa::ready(game, invisible, 1, MASTERY_MASTER));
+        ASSERT_NO_FATAL_FAILURE(fa::cast(game, invisible.spell));
+        ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active());
+        hero.timeToRecovery = 0_ticks;
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(2);
+        EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active());
+        ASSERT_NO_FATAL_FAILURE(fa::ready(game, invisible, 1, MASTERY_MASTER));
+        ASSERT_NO_FATAL_FAILURE(fa::cast(game, invisible.spell));
+        ASSERT_NO_FATAL_FAILURE(fa::wait(game, pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].expireTime));
+        EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active());
+    }
+
+    {
+        SCOPED_TRACE("Native party Shield negative arrows");
+        const auto &shield = fa::rows[5];
+        ASSERT_NO_FATAL_FAILURE(fa::ready(game, shield, 1, MASTERY_EXPERT));
+        ASSERT_NO_FATAL_FAILURE(fa::cast(game, shield.spell));
+        ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active());
+        hero.uLevel = 200; // Declared survival reserve for an actual255 arrow, no earned training credit.
+        hero.health = hero.GetMaxHealth();
+        ASSERT_GT(hero.health, 255);
+        ASSERT_NO_FATAL_FAILURE(missile_data_test::arrow(game, 255)); // Native only checks personal Shield, not this party spell.
+        ASSERT_NO_FATAL_FAILURE(fa::wait(game, pParty->pPartyBuffs[PARTY_BUFF_SHIELD].expireTime));
+        EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_SHIELD].Active());
+        hero.health = hero.GetMaxHealth();
+        ASSERT_NO_FATAL_FAILURE(missile_data_test::arrow(game, 255));
+    }
+
+    {
+        SCOPED_TRACE("Ordinary waited Immolation near and far");
+        const auto &immolation = fa::rows[2];
+        ASSERT_NO_FATAL_FAILURE(fa::ready(game, immolation, 10, MASTERY_MASTER));
+        ASSERT_NO_FATAL_FAILURE(fa::cast(game, immolation.spell));
+        std::array<int, 2> actors;
+        for (int index = 0; index < 2; ++index) {
+            const auto actor = game.spawnMonster(pParty->pos + Vec3f(index ? 500 : 100, 0, 0), MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY | SPAWN_FRIENDLY);
+            actors[index] = actor->id;
+            actor->hp = actor->monsterInfo.hp = 10000;
+            actor->monsterInfo.resFire = 0;
+        }
+        // Friendly native placement admits an ordinary wait without inventing an encounter-free campaign outcome.
+        game.tick();
+        ASSERT_FALSE(pParty->GetRedOrYellowAlert());
+        const auto owned = ore_test::ownedItems(*pParty);
+        const auto gold = pParty->GetGold();
+        const Time before = pParty->GetPlayingTime();
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        game.pressGuiButton("Rest_Wait5Minutes");
+        game.tick();
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks);
+        game.goToGame();
+        game.tick(2);
+        EXPECT_GE(pParty->GetPlayingTime(), before + Duration::fromMinutes(5));
+        EXPECT_LT(pActors[actors[0]].hp, 10000);
+        EXPECT_EQ(pActors[actors[1]].hp, 10000);
+        EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].caster, 0);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        for (int id : actors)
+            pActors[id].aiState = Removed;
+        ASSERT_NO_FATAL_FAILURE(fa::wait(game, pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].expireTime));
+        EXPECT_FALSE(pParty->ImmolationActive());
+    }
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_legal_buff_payload_rows", payloads);
+    testing::Test::RecordProperty("actual_shorter_paid_refusals", refused);
+    testing::Test::RecordProperty("actual_invisibility_break_then_paid_recast", replaced);
+    testing::Test::RecordProperty("actual_shared_grandmaster_resistance_endpoints", 5);
+    testing::Test::RecordProperty("actual_party_shield_native_negative_arrows", 2);
+    testing::Test::RecordProperty("actual_cast_feather_landings", 2);
+    testing::Test::RecordProperty("ordinary_waited_immolation_near_far", 2);
 }

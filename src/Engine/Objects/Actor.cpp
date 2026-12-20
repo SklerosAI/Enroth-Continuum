@@ -1409,8 +1409,13 @@ int Actor::_43B3E0_CalcDamage(ActorAbility dmgSource) {
     int damage = 0;
     for (int i = 0; i < damageDiceRolls; i++)
         damage += grng->random(damageDiceSides) + 1;
-    if (dmgSource == ABILITY_ATTACK1 && engine->gameTitle() == GameTitle::MM8 && this->mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Active())
-        damage /= 2; // MM8-Rel.exe 0x439BE6 halves the dice, not the bonuses.
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (dmgSource == ABILITY_ATTACK1 && this->mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Active())
+            damage /= 2; // MM8-Rel.exe 0x439BE6 halves the dice, not the bonuses.
+        if (this->buffs[ACTOR_BUFF_SHRINK].Active() && this->buffs[ACTOR_BUFF_SHRINK].power > 0)
+            damage /= this->buffs[ACTOR_BUFF_SHRINK].power;
+        damage = std::max(damage, 1); // Native439C2F/439D07 apply this minimum before the bonuses on every dice branch.
+    }
 
     return damage + damageBonus + spellPower;
 }

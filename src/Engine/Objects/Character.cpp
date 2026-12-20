@@ -4894,7 +4894,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 }
             }
 
-            if (actorPtr->buffs[ACTOR_BUFF_SHRINK].Active()) {
+            // Native438AAE..438C45 has no further Shrink division after the actor's calculator.
+            if (engine->gameTitle() != GameTitle::MM8 && actorPtr->buffs[ACTOR_BUFF_SHRINK].Active()) {
                 int spellPower = actorPtr->buffs[ACTOR_BUFF_SHRINK].power;
                 if (spellPower > 0) dmgToReceive /= spellPower;
             }

@@ -3334,6 +3334,8 @@ void CastSpellInfoHelpers::castSpell() {
                     do {
                         // vPosition is modified by Create so reset for each loop
                         pSpellSprite.vPosition = pos;
+                        if (engine->gameTitle() == GameTitle::MM8)
+                            pSpellSprite.uFacing = spell_spray_angle_start + target_direction.uYawAngle;
                         if (pSpellSprite.Create(spell_spray_angle_start + target_direction.uYawAngle, target_direction.uPitchAngle, spell_speed, pCastSpell->casterCharacterIndex + 1) != -1 &&
                             pParty->bTurnBasedModeOn) {
                             ++pTurnEngine->pending_actions;

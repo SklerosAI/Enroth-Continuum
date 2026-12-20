@@ -4,26 +4,33 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
 
+#include "Engine/AttackList.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
@@ -34,6 +41,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8OverlaySnapshot.h"
 #include "Engine/Snapshots/MM8PartyBuffs.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -2037,4 +2045,484 @@ GAME_TEST(MM8SchoolEffectConsumers, PaidDetectLifeRevealsActualPopupHPAndPaidHam
     testing::Test::RecordProperty("paid_DetectLife_popup_absent_present_expired_checks", 3);
     testing::Test::RecordProperty("paid_Hammerhands_actual_melee_contacts", 5);
     testing::Test::RecordProperty("unique_school_consumer_predicates", 2);
+}
+
+namespace light_dark_consumers {
+using State = actor_extension_lifecycle::State;
+class Boundary final : public EngineCallObserver {
+ public:
+    explicit Boundary(std::function<void()> callback) : _old(engine->callObserver), _callback(std::move(callback)) { engine->callObserver = this; }
+    ~Boundary() override { engine->callObserver = _old; }
+    int hits = 0;
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) &&
+            *static_cast<const UIMessageType *>(data) == UIMSG_CastSpellFromBook) {
+            ++hits;
+            _callback();
+        }
+        if (_old)
+            _old->dispatch(call, type, data);
+    }
+    EngineCallObserver *_old;
+    std::function<void()> _callback;
+};
+void clear(EngineController &game) {
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    pSpriteObjects.clear();
+    attackList.clear();
+}
+void prepare(EngineController &game, SpellId spell, Mastery mastery) {
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0));
+    auto &hero = pParty->pCharacters[0];
+    hero.classType = skillForSpell(spell) == SKILL_LIGHT ? CLASS_MM8_PRIEST_OF_LIGHT : CLASS_MM8_LICH;
+    hero.mm8ClassForm.reset();
+    ASSERT_GE(hero.maxSkillMastery(skillForSpell(spell)), mastery);
+    hero.setSkillValue(skillForSpell(spell), CombinedSkillValue(7, mastery));
+    hero.setSpellKnown(spell); // Declared legal source prerequisite, existing catalogue owns learning.
+    hero.mana = 1000; // Explicit funded reserve, not restoration or progression evidence.
+}
+int target(EngineController &game, float distance, float side = 0) {
+    const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *actor = game.spawnMonster(pParty->pos + facing * distance + Vec3f(-facing.y, facing.x, 0) * side,
+        static_cast<MonsterId>(4), SPAWN_DUMMY);
+    if (!actor)
+        throw Exception("Missing declared Light/Dark native target");
+    actor->hp = actor->monsterInfo.hp = 10000;
+    actor->monsterInfo.resLight = actor->monsterInfo.resDark = actor->monsterInfo.resPhysical = 0;
+    return actor->id;
+}
+std::vector<State> bank(const Actor &actor) {
+    std::vector<State> result;
+    for (const auto &buff : actor.buffs)
+        result.push_back(actor_extension_lifecycle::state(buff));
+    for (const auto &buff : actor.mm8Buffs)
+        result.push_back(actor_extension_lifecycle::state(buff));
+    return result;
+}
+void seedBank(Actor &actor) {
+    // Independent active bank canaries are installed only at the actual cast boundary after the scene is visible.
+    for (auto &buff : actor.buffs)
+        buff.Apply(pParty->GetPlayingTime() + Duration::fromHours(2), MASTERY_MASTER, 17, 0, -1);
+    for (auto &buff : actor.mm8Buffs)
+        buff.Apply(pParty->GetPlayingTime() + Duration::fromHours(2), MASTERY_MASTER, 23, 0, -1);
+}
+void assertVisible(const std::vector<int> &expected) {
+    std::vector<int> actual;
+    for (const Actor *actor : render->getActorsInViewport(engine->config->gameplay.MassSpellDepth.value()))
+        actual.push_back(actor->id);
+    std::ranges::sort(actual);
+    auto sorted = expected;
+    std::ranges::sort(sorted);
+    ASSERT_EQ(actual, sorted); // Actual native billboard/ray census, not assumed spawn eligibility.
+}
+void area(EngineController &game, bool dispel) {
+    ASSERT_NO_FATAL_FAILURE(clear(game));
+    const SpellId spell = dispel ? SPELL_LIGHT_DISPEL_MAGIC : SPELL_LIGHT_PRISMATIC_LIGHT;
+    const Mastery mastery = dispel ? MASTERY_NOVICE : MASTERY_EXPERT;
+    ASSERT_NO_FATAL_FAILURE(prepare(game, spell, mastery));
+    const int visible = target(game, 150, -55);
+    const int immune = target(game, 150, 55);
+    const int behind = target(game, -600);
+    const int far = target(game, 6000);
+    pActors[immune].monsterInfo.resLight = 200;
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(assertVisible({visible, immune}));
+    std::vector<State> behindBefore, farBefore;
+    Boundary boundary([&] {
+        if (dispel) {
+            for (int id : {visible, immune, behind, far})
+                seedBank(pActors[id]);
+            behindBefore = bank(pActors[behind]);
+            farBefore = bank(pActors[far]);
+        }
+    });
+    const int mana = pParty->pCharacters[0].mana;
+    game.castSpell(0, spell);
+    game.tick(2);
+    ASSERT_EQ(boundary.hits, 1);
+    EXPECT_EQ(pParty->pCharacters[0].mana, mana - pSpellDatas[spell].mana_per_skill[mastery]);
+    EXPECT_GT(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    if (dispel) {
+        const auto empty = actor_extension_lifecycle::state(SpellBuff{});
+        for (int id : {visible, immune})
+            for (const auto &state : bank(pActors[id]))
+                EXPECT_EQ(state, empty); // Original42C100 resets all represented native primary and extension slots.
+        EXPECT_EQ(bank(pActors[behind]), behindBefore);
+        EXPECT_EQ(bank(pActors[far]), farBefore);
+        EXPECT_EQ(pActors[visible].hp, 10000);
+    } else {
+        EXPECT_EQ(pActors[visible].hp, 10000 - 32); // Native Prismatic25+rank7 through actual Light receiving.
+    }
+    EXPECT_EQ(pActors[immune].hp, 10000);
+    EXPECT_EQ(pActors[behind].hp, 10000);
+    EXPECT_EQ(pActors[far].hp, 10000);
+}
+void fan(EngineController &game, Mastery mastery, int count, int *contacts, int *floorStops) {
+    SCOPED_TRACE(fmt::format("native player fan mastery{} count{}", std::to_underlying(mastery), count));
+    ASSERT_NO_FATAL_FAILURE(clear(game));
+    ASSERT_NO_FATAL_FAILURE(prepare(game, SPELL_DARK_SHARPMETAL, mastery));
+    const int actor = target(game, 2000);
+    game.tick(2);
+    const Vec3f center = pParty->pos;
+    const int mana = pParty->pCharacters[0].mana;
+    game.castSpell(0, SPELL_DARK_SHARPMETAL);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(2);
+    std::vector<SpriteObject> packets;
+    for (const auto &sprite : pSpriteObjects)
+        if (sprite.uObjectDescID && sprite.uSpellID == SPELL_DARK_SHARPMETAL && sprite.spell_caster_pid == Pid::character(0))
+            packets.push_back(sprite);
+    ASSERT_EQ(packets.size(), count);
+    std::string geometry = fmt::format("actor{} pos({},{},{}) radius{} height{}", actor, pActors[actor].pos.x,
+        pActors[actor].pos.y, pActors[actor].pos.z, pActors[actor].radius, pActors[actor].height);
+    for (const auto &sprite : packets) {
+        EXPECT_EQ(sprite.spell_level, 7);
+        EXPECT_EQ(sprite.spell_skill, mastery);
+        EXPECT_EQ(sprite.spell_target_pid, Pid::actor(actor));
+        EXPECT_EQ(sprite.containing_item.itemId, ITEM_NULL);
+        EXPECT_NEAR(sprite.initialPosition.x, center.x, 0.1f);
+        EXPECT_NEAR(sprite.initialPosition.y, center.y, 0.1f);
+        EXPECT_NEAR(sprite.initialPosition.z, center.z + pParty->height / 2, 0.1f);
+        ASSERT_GT(sprite.vVelocity.xy().length(), 0);
+        const Vec2f direction = sprite.vVelocity.xy() / sprite.vVelocity.xy().length();
+        const Vec3f facing = Vec3f::fromPolar(1, sprite.uFacing, 0);
+        EXPECT_GT(direction.x * facing.x + direction.y * facing.y, 0.9999f); // Original42CD9B stores this blade's launch yaw.
+        const Vec2f displacement = (sprite.vPosition - sprite.initialPosition).xy();
+        EXPECT_NEAR(direction.x * displacement.y - direction.y * displacement.x, 24.0f, 1.0f); // Native first-portrait per-ray muzzle.
+        const Vec2f relative = (pActors[actor].pos - sprite.vPosition).xy();
+        const float along = direction.x * relative.x + direction.y * relative.y;
+        const float across = direction.x * relative.y - direction.y * relative.x;
+        const float zAtTarget = sprite.vPosition.z + sprite.vVelocity.z * along / sprite.vVelocity.xy().length();
+        geometry += fmt::format(" [facing{} pos({},{},{}) vel({},{},{}) across{} targetZ{} boltRadius{} age{} lifetime{}]",
+            sprite.uFacing, sprite.vPosition.x, sprite.vPosition.y, sprite.vPosition.z,
+            sprite.vVelocity.x, sprite.vVelocity.y, sprite.vVelocity.z, across, zAtTarget,
+            pObjectTable->pObjects[sprite.uObjectDescID].uRadius, sprite.timeSinceCreated.ticks(), pObjectTable->pObjects[sprite.uObjectDescID].uLifetime.ticks());
+    }
+    const Vec2f first = packets.front().vVelocity.xy() / packets.front().vVelocity.xy().length();
+    const Vec2f last = packets.back().vVelocity.xy() / packets.back().vVelocity.xy().length();
+    const float dot = first.x * last.x + first.y * last.y;
+    EXPECT_GT(dot, 0.45f);
+    EXPECT_LT(dot, 0.6f); // Native sixty-degree spread with integer step truncation.
+    EXPECT_EQ(pParty->pCharacters[0].mana, mana - pSpellDatas[SPELL_DARK_SHARPMETAL].mana_per_skill[mastery]);
+    const auto middle = std::ranges::find_if(pSpriteObjects, [&](const SpriteObject &sprite) {
+        return sprite.uObjectDescID && sprite.uSpellID == SPELL_DARK_SHARPMETAL && sprite.uFacing == packets[count / 2].uFacing;
+    });
+    ASSERT_NE(middle, pSpriteObjects.end());
+    const size_t middleIndex = std::distance(pSpriteObjects.begin(), middle);
+    float closest = 1e9f;
+    bool terminal = false;
+    bool nativeFloorStop = false;
+    for (int frame = 0; frame < 200 && pActors[actor].hp == 10000; ++frame) {
+        const auto &before = pSpriteObjects[middleIndex];
+        const Vec3f priorPosition = before.vPosition;
+        float sampledFloor = 0;
+        bool reachesFloor = false;
+        if (before.uObjectDescID && before.spriteId == SPRITE_SPELL_DARK_SHARPMETAL) {
+            bool water = false;
+            int face = -1;
+            const float floor = ODM_GetFloorLevel(before.vPosition, &water, &face);
+            sampledFloor = floor;
+            reachesFloor = !water && before.vPosition.z <= floor;
+            if (before.vPosition.z <= floor + 1)
+                geometry += fmt::format(" [floor-before frame{} pos({},{},{}) floor{} water{} face{}]", frame,
+                    before.vPosition.x, before.vPosition.y, before.vPosition.z, floor, water, face);
+        }
+        game.tick();
+        const auto &sprite = pSpriteObjects[middleIndex];
+        if (reachesFloor && sprite.spriteId == static_cast<SpriteId>(std::to_underlying(SPRITE_SPELL_DARK_SHARPMETAL) + 1)) {
+            EXPECT_NEAR(sprite.vPosition.x, priorPosition.x, 0.001f);
+            EXPECT_NEAR(sprite.vPosition.y, priorPosition.y, 0.001f);
+            EXPECT_NEAR(sprite.vPosition.z, sampledFloor + 1, 0.001f);
+            nativeFloorStop = true; // Original472426..489 stops at the sampled floor before forward motion.
+        }
+        const float distance = (sprite.vPosition - pActors[actor].pos).xy().length();
+        if (distance < closest) {
+            closest = distance;
+            geometry += fmt::format(" [near frame{} distance{} pos({},{},{}) descriptor{} sprite{} targetHP{}]", frame, distance,
+                sprite.vPosition.x, sprite.vPosition.y, sprite.vPosition.z, sprite.uObjectDescID, std::to_underlying(sprite.spriteId), pActors[actor].hp);
+        }
+        if (!terminal && (!sprite.uObjectDescID || sprite.spriteId != SPRITE_SPELL_DARK_SHARPMETAL)) {
+            terminal = true;
+            geometry += fmt::format(" [terminal frame{} descriptor{} sprite{} age{} pos({},{},{}) targetHP{} targetState{} darkRes{} stone{}]", frame,
+                sprite.uObjectDescID, std::to_underlying(sprite.spriteId), sprite.timeSinceCreated.ticks(),
+                sprite.vPosition.x, sprite.vPosition.y, sprite.vPosition.z, pActors[actor].hp, std::to_underlying(pActors[actor].aiState),
+                pActors[actor].monsterInfo.resDark, pActors[actor].buffs[ACTOR_BUFF_STONED].Active());
+        }
+    }
+    testing::Test::RecordProperty(fmt::format("actual_fan_geometry_mastery{}", std::to_underlying(mastery)), geometry);
+    if (pActors[actor].hp < 10000) {
+        ++*contacts; // Actual physical collision and damage, no injected damage call.
+    } else {
+        EXPECT_TRUE(nativeFloorStop); // This exact native terrain stop is a distinct observed outcome, not a universal hit promise.
+        if (nativeFloorStop)
+            ++*floorStops;
+    }
+}
+void admission(EngineController &game, SpellId spell, Mastery mastery, bool allowed, int used = 0, bool pending = false, int hour = -1) {
+    ASSERT_NO_FATAL_FAILURE(clear(game));
+    pParty->armageddon_timer = 0_ticks; // Declared independent guard prerequisites between measured inputs.
+    pParty->armageddonForceCount = 0;
+    ASSERT_NO_FATAL_FAILURE(prepare(game, spell, mastery));
+    auto &hero = pParty->pCharacters[0];
+    hero.uNumArmageddonCasts = used;
+    if (hour >= 0) {
+        const int day = pParty->GetPlayingTime().toDays() + 1;
+        pParty->playing_time = Time::fromDays(day) + Duration::fromHours(hour); // Declared clock, not natural wait credit.
+        game.tick(2);
+        ASSERT_EQ(pParty->uCurrentHour, hour);
+    }
+    if (pending)
+        pParty->armageddon_timer = 256_ticks;
+    const int actor = spell == SPELL_LIGHT_SUNRAY ? target(game, uCurrentlyLoadedLevelType == LEVEL_INDOOR ? 150 : 2000) : -1;
+    game.tick(2);
+    const int mana = hero.mana;
+    const auto owned = ore_test::ownedItems(*pParty);
+    game.castSpell(0, spell);
+    game.tick();
+    if (pGUIWindow_CastTargetedSpell) {
+        ASSERT_GE(actor, 0);
+        ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+    }
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    if (hour >= 0)
+        ASSERT_EQ(pParty->uCurrentHour, hour); // The actual source guard stayed in the declared partition.
+    EXPECT_EQ(hero.mana, mana - (allowed ? pSpellDatas[spell].mana_per_skill[mastery] : 0));
+    EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+    if (spell == SPELL_DARK_ARMAGEDDON) {
+        EXPECT_EQ(hero.uNumArmageddonCasts, used + allowed);
+        EXPECT_EQ(pParty->armageddon_timer > 0_ticks, allowed || pending);
+    } else {
+        const bool emitted = std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.uSpellID == SPELL_LIGHT_SUNRAY && sprite.spell_caster_pid == Pid::character(0);
+        });
+        EXPECT_EQ(emitted, allowed);
+    }
+    pParty->armageddon_timer = 0_ticks; // Teardown only, accepted existing impact test owns ordinary completion.
+    pParty->armageddonForceCount = 0;
+}
+void incoming(EngineController &game, bool reflected, bool immune) {
+    ASSERT_NO_FATAL_FAILURE(clear(game));
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0));
+    engine->config->debug.NoActors.setValue(false);
+    engine->config->debug.NoDamage.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.health = 1000; // Declared wound reserve for the measured actual contact.
+    hero.timeToRecovery = 0_ticks;
+    const int mana = hero.mana;
+    Actor *source = game.spawnMonster(pParty->pos + Vec3f(200, 0, 0), static_cast<MonsterId>(4), SPAWN_STATIONARY);
+    const int actor = source->id;
+    source->hp = source->monsterInfo.hp = 10000;
+    source->monsterInfo.level = 100;
+    source->monsterInfo.aiType = MONSTER_AI_SUICIDE;
+    source->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+    source->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+    source->monsterInfo.attack1DamageDiceRolls = source->monsterInfo.attack1DamageDiceSides = 1;
+    source->monsterInfo.attack1DamageBonus = 63; // Native minimum-dice rule and port both produce the same declared64 contact.
+    source->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+    source->monsterInfo.attack2Chance = source->monsterInfo.spell1UseChance = source->monsterInfo.spell2UseChance = 0;
+    source->monsterInfo.resPhysical = immune ? 200 : 0;
+    joined_school_consumers::UpperRolls rolls;
+    ScopedRollback<RandomEngine *> random(&grng, &rolls);
+    bool windup = false;
+    for (int frame = 0; frame < 1500 && hero.health == 1000; ++frame) {
+        game.tick();
+        windup |= pActors[actor].aiState == AttackingMelee;
+    }
+    ASSERT_TRUE(windup);
+    EXPECT_EQ(hero.health, 936);
+    EXPECT_EQ(pActors[actor].hp, reflected && !immune ? 9936 : 10000);
+    EXPECT_EQ(hero.mana, mana);
+    pActors[actor].aiState = Removed;
+    engine->config->debug.NoActors.setValue(true);
+}
+void primary(EngineController &game, SpellId effect, int rolls, int sides, int bonus, int expected, bool projectile = false) {
+    SCOPED_TRACE(fmt::format("actual primary effect{} dice{}d{} bonus{} projectile{}", std::to_underlying(effect), rolls, sides, bonus, projectile));
+    ASSERT_NO_FATAL_FAILURE(clear(game));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(prepare(game, effect == SPELL_NONE ? SPELL_DARK_DARK_GRASP : effect, MASTERY_MASTER));
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_FALSE(hero.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION].Active());
+    Actor *source = game.spawnMonster(pParty->pos + Vec3f(projectile ? 1200 : 300, 0, 0), static_cast<MonsterId>(4), SPAWN_STATIONARY);
+    const int actor = source->id;
+    source->hp = source->monsterInfo.hp = 10000;
+    source->monsterInfo.level = 1; // Level1 plus zeroDarkres makes the declared upper effect roll29 pass native30 threshold.
+    source->monsterInfo.aiType = MONSTER_AI_SUICIDE;
+    source->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+    source->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+    source->monsterInfo.attack1DamageDiceRolls = rolls;
+    source->monsterInfo.attack1DamageDiceSides = sides;
+    source->monsterInfo.attack1DamageBonus = bonus;
+    source->monsterInfo.attack1MissileType = projectile ? MONSTER_PROJECTILE_ARROW : MONSTER_PROJECTILE_NONE;
+    source->monsterInfo.attack2Chance = source->monsterInfo.spell1UseChance = source->monsterInfo.spell2UseChance = 0;
+    source->monsterInfo.resDark = 0;
+    joined_school_consumers::UpperRolls upper;
+    ScopedRollback<RandomEngine *> random(&grng, &upper);
+    if (effect != SPELL_NONE) {
+        const int mana = hero.mana;
+        game.castSpell(0, effect);
+        game.tick();
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        const auto applied = [&] {
+            return effect == SPELL_DARK_DARK_GRASP ? pActors[actor].mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Active() :
+                pActors[actor].buffs[ACTOR_BUFF_SHRINK].Active();
+        };
+        for (int frame = 0; frame < 120 && !applied(); ++frame)
+            game.tick();
+        ASSERT_TRUE(applied());
+        if (effect == SPELL_DARK_SHRINKING_RAY)
+            ASSERT_EQ(pActors[actor].buffs[ACTOR_BUFF_SHRINK].power, 4);
+        EXPECT_EQ(hero.mana, mana - pSpellDatas[effect].mana_per_skill[MASTERY_MASTER]);
+        ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0)); // Cast recovery cannot masquerade as the next physical hit.
+    }
+    hero.health = 1000;
+    ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+    const int mana = hero.mana;
+    engine->config->debug.NoDamage.setValue(false);
+    engine->config->debug.NoActors.setValue(false);
+    bool windup = false;
+    bool packet = !projectile;
+    for (int frame = 0; frame < 1500 && !hero.timeToRecovery; ++frame) {
+        game.tick();
+        windup |= pActors[actor].aiState == (projectile ? AttackingRanged1 : AttackingMelee);
+        if (projectile) {
+            for (const auto &sprite : pSpriteObjects) {
+                if (sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(actor) && sprite.spellCasterAbility == ABILITY_ATTACK1)
+                    packet = true;
+            }
+        }
+    }
+    ASSERT_TRUE(windup);
+    ASSERT_TRUE(packet);
+    ASSERT_GT(hero.timeToRecovery, 0_ticks); // Native hit recovery is issued even when incorrect zero damage loses no HP.
+    EXPECT_EQ(hero.health, 1000 - expected);
+    EXPECT_EQ(hero.mana, mana);
+    pActors[actor].aiState = Removed;
+    engine->config->debug.NoActors.setValue(true);
+}
+} // namespace light_dark_consumers
+
+GAME_TEST(MM8SchoolEffectConsumers, PaidLightAndDarkRemainderUsesVisibleBanksNativeFansAndActualReflectionFromOneGame) {
+    namespace ld = light_dark_consumers;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(clearMonsters(game));
+    engine->config->debug.AllMagic.setValue(false);
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    const int originalDepth = engine->config->gameplay.MassSpellDepth.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.MassSpellDepth.setValue(originalDepth));
+    engine->config->gameplay.MassSpellDepth.setValue(4096); // Original selector depth, existing uncapped capacity policy retained.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")));
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    ASSERT_NO_FATAL_FAILURE(ld::area(game, true));
+    ASSERT_NO_FATAL_FAILURE(ld::area(game, false));
+    ASSERT_NO_FATAL_FAILURE(ld::admission(game, SPELL_LIGHT_SUNRAY, MASTERY_MASTER, false));
+    ASSERT_NO_FATAL_FAILURE(ld::admission(game, SPELL_DARK_ARMAGEDDON, MASTERY_MASTER, false));
+    ASSERT_NO_FATAL_FAILURE(ld::clear(game));
+    game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 0);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    hero._stats.fill(13);
+    hero._stats[ATTRIBUTE_ACCURACY] = 2000;
+    hero._stats[ATTRIBUTE_LUCK] = 1;
+    hero._statBonuses.fill(0);
+    hero._melee_dmg_bonus = hero._some_attack_bonus = hero._ranged_dmg_bonus = hero._ranged_atk_bonus = 0;
+    hero.uLevel = 50;
+    hero.uBirthYear = pParty->uCurrentYear - 25;
+    hero.sAgeModifier = 0;
+    for (Skill skill : allSkills())
+        hero.setSkillValue(skill, CombinedSkillValue::none());
+    for (int hour : {4, 5, 20, 21})
+        ASSERT_NO_FATAL_FAILURE(ld::admission(game, SPELL_LIGHT_SUNRAY, MASTERY_MASTER, hour >= 5 && hour < 21, 0, false, hour));
+    ASSERT_NO_FATAL_FAILURE(ld::admission(game, SPELL_DARK_ARMAGEDDON, MASTERY_MASTER, false, 0, true));
+    for (const auto [mastery, used] : {std::pair{MASTERY_MASTER, 2}, std::pair{MASTERY_MASTER, 3},
+            std::pair{MASTERY_GRANDMASTER, 3}, std::pair{MASTERY_GRANDMASTER, 4}})
+        ASSERT_NO_FATAL_FAILURE(ld::admission(game, SPELL_DARK_ARMAGEDDON, mastery, used < (mastery == MASTERY_GRANDMASTER ? 4 : 3), used));
+    int fanContacts = 0, fanFloorStops = 0;
+    for (const auto [mastery, count] : {std::pair{MASTERY_EXPERT, 5}, std::pair{MASTERY_MASTER, 7}, std::pair{MASTERY_GRANDMASTER, 9}})
+        ASSERT_NO_FATAL_FAILURE(ld::fan(game, mastery, count, &fanContacts, &fanFloorStops));
+    EXPECT_EQ(fanContacts, 2);
+    EXPECT_EQ(fanFloorStops, 1);
+    ASSERT_NO_FATAL_FAILURE(ld::clear(game));
+    ASSERT_NO_FATAL_FAILURE(ld::prepare(game, SPELL_DARK_PAIN_REFLECTION, MASTERY_EXPERT));
+    hero.setSkillValue(SKILL_DARK, CombinedSkillValue(1, MASTERY_EXPERT)); // Short native65-minute expiry, still a legal paid source.
+    ASSERT_NO_FATAL_FAILURE(ld::incoming(game, false, false));
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0));
+    const int mana = hero.mana;
+    game.castSpell(0, SPELL_DARK_PAIN_REFLECTION);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressGuiButton("CastSpell_Character1");
+    game.tick();
+    EXPECT_EQ(hero.mana, mana - pSpellDatas[SPELL_DARK_PAIN_REFLECTION].mana_per_skill[MASTERY_EXPERT]);
+    const auto &reflection = hero.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION];
+    ASSERT_TRUE(reflection.Active());
+    ASSERT_NO_FATAL_FAILURE(ld::incoming(game, true, false));
+    ASSERT_NO_FATAL_FAILURE(ld::incoming(game, true, true));
+    ASSERT_NO_FATAL_FAILURE(joined_school_consumers::expire(game, reflection.expireTime));
+    ASSERT_FALSE(reflection.Active());
+    ASSERT_NO_FATAL_FAILURE(ld::incoming(game, false, false));
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_NONE, 3, 5, 7, 22));
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_DARK_DARK_GRASP, 3, 5, 7, 14));
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_NONE, 1, 1, 0, 1));
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_DARK_DARK_GRASP, 1, 1, 0, 1));
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_DARK_SHRINKING_RAY, 3, 5, 7, 2)); // Original melee applies Shrink a second time after the native calculator.
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_NONE, 3, 5, 7, 22, true));
+    ASSERT_NO_FATAL_FAILURE(ld::primary(game, SPELL_DARK_SHRINKING_RAY, 3, 5, 7, 10, true)); // Original projectile caller has no second Shrink division.
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(ld::clear(game));
+    Actor *source = game.spawnMonster(pParty->pos + Vec3f(300, 0, 0), static_cast<MonsterId>(57), SPAWN_STATIONARY);
+    const int actor = source->id;
+    ASSERT_EQ(source->monsterInfo.spell2Id, SPELL_DARK_PAIN_REFLECTION);
+    ASSERT_EQ(source->monsterInfo.spell2SkillMastery, CombinedSkillValue(10, MASTERY_MASTER));
+    ASSERT_EQ(source->monsterInfo.spell2UseChance, 10);
+    bool windup = false;
+    for (int frame = 0; frame < 6000 && pActors[actor].buffs[ACTOR_BUFF_PAIN_REFLECTION].Inactive(); ++frame) {
+        game.tick();
+        windup |= pActors[actor].aiState == AttackingRanged4;
+    }
+    ASSERT_TRUE(windup);
+    ASSERT_TRUE(pActors[actor].buffs[ACTOR_BUFF_PAIN_REFLECTION].Active());
+    engine->config->debug.NoActors.setValue(true);
+    pSpriteObjects.clear(); // Isolate the next contact after the genuine native self-buff acquisition.
+    attackList.clear();
+    engine->config->debug.NoDamage.setValue(false);
+    pActors[actor].monsterInfo.resPhysical = 0;
+    hero.health = 1000;
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, 0));
+    const int hp = pActors[actor].hp;
+    joined_school_consumers::UpperRolls rolls;
+    ScopedRollback<RandomEngine *> random(&grng, &rolls);
+    ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(2);
+    EXPECT_EQ(pActors[actor].hp, hp - 3); // Native unarmed1d3 at neutral Might and fixed upper roll.
+    EXPECT_EQ(hero.health, 997); // Original acquired actor reflection returns the resolved physical contact.
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("paid_visible_area_bank_and_damage_casts", 2);
+    testing::Test::RecordProperty("native_Sunray_location_hour_admission_inputs", 5);
+    testing::Test::RecordProperty("native_Armageddon_location_pending_daily_admission_inputs", 6);
+    testing::Test::RecordProperty("paid_player_Shrapmetal_legal_fans", 3);
+    testing::Test::RecordProperty("actual_player_Shrapmetal_blades", 21);
+    testing::Test::RecordProperty("actual_player_Shrapmetal_damage_contacts", fanContacts);
+    testing::Test::RecordProperty("actual_player_Shrapmetal_native_floor_stops", fanFloorStops);
+    testing::Test::RecordProperty("actual_incoming_reflection_contacts", 4);
+    testing::Test::RecordProperty("actual_primary_Grasp_baseline_odd_and_minimum_contacts", 4);
+    testing::Test::RecordProperty("actual_primary_Shrink_positive_bonus_contacts", 1);
+    testing::Test::RecordProperty("actual_projectile_primary_Shrink_and_baseline_contacts", 2);
+    testing::Test::RecordProperty("actual_authored_actor_reflection_acquisitions_and_strikes", 1);
 }

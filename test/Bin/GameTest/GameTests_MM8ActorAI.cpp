@@ -1854,7 +1854,7 @@ GAME_TEST(MM8NativeActorPrograms, OriginalSparksAndRangedSpecialAdmissionUseThre
 namespace declared_actor_programs {
 class SourceRandom final : public RandomEngine {
  public:
-    int hitBound = -1, hitValue = 0, hitDraws = 0, angleDraws = 0;
+    int hitBound = -1, hitValue = 0, hitDraws = 0, angleDraws = 0, hundredValue = 0;
     float randomFloat() override { return 0.5f; }
     int random(int hi) override {
         if (hi == 2048)
@@ -1863,9 +1863,9 @@ class SourceRandom final : public RandomEngine {
             ++hitDraws;
             return std::clamp(hitValue, 0, hi - 1);
         }
-        return 0;
+        return hi == 100 ? hundredValue : 0;
     }
-    int peek(int hi) const override { return hi == hitBound ? std::clamp(hitValue, 0, hi - 1) : 0; }
+    int peek(int hi) const override { return hi == hitBound ? std::clamp(hitValue, 0, hi - 1) : hi == 100 ? hundredValue : 0; }
     void seed(int) override {}
 };
 void program(int actor, SpellId spell, Mastery mastery) {
@@ -2523,6 +2523,132 @@ GAME_TEST(MM8NativeActorPrograms, DeclaredSupportedBuffHealMeteorSummonAndCarrie
     EXPECT_EQ(specialSources, 6);
     testing::Test::RecordProperty("actual_zero_authored_special_primary_onsets", specialSources);
     testing::Test::RecordProperty("actual_supported_program_and_zero_authored_source_contexts", 24 + specialSources);
+    const std::array<size_t, 5> digitReceivers = {0, 7, 11, 28, 49};
+    pack_test::setOrder(digitReceivers, 0); // Five explicit eligible retained receivers, not recruitment or natural encounter credit.
+    for (size_t slot = 0; slot < digitReceivers.size(); ++slot) {
+        auto &body = pParty->pCharacters[slot];
+        body.classType = CLASS_MM8_KNIGHT;
+        body.mm8ClassForm.reset();
+        body.uCurrentFace = neutralFace;
+        body.conditions.resetAll();
+        body.inventory.clear();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        body._stats.fill(13);
+        body._stats[ATTRIBUTE_LUCK] = 1;
+        body._statBonuses.fill(0);
+        body.sACModifier = 0;
+        body.sResFireBase = body.sResFireBonus = body.sResAirBase = body.sResAirBonus = 0;
+        body.sResWaterBase = body.sResWaterBonus = body.sResEarthBase = body.sResEarthBonus = 0;
+        body.sResMindBase = body.sResMindBonus = body.sResSpiritBase = body.sResSpiritBonus = 0;
+        body.sResBodyBase = body.sResBodyBonus = body.sResLightBase = body.sResLightBonus = 0;
+        body.sResDarkBase = body.sResDarkBonus = body.sResPhysicalBase = body.sResPhysicalBonus = 0;
+        body.sResMagicBase = body.sResMagicBonus = 0;
+        body.health = 1000000;
+        body.mana = 17;
+        body.sAgeModifier = 0;
+        body.timeToRecovery = 0_ticks;
+        GameUI_ReloadPlayerPortraits(slot, body.uCurrentFace);
+        ASSERT_TRUE(body.CanAct());
+        ASSERT_EQ(body.GetActualAC(), 0);
+    }
+    int digitContacts = 0;
+    for (int native : {112, 153}) {
+        for (bool originalDigit : {true, false}) {
+            SCOPED_TRACE(fmt::format("Original target digit body{} original{}", native, originalDigit));
+            ASSERT_NO_FATAL_FAILURE(n::reset(game));
+            auto &hero = pParty->pCharacters[0];
+            hero.mana = 17;
+            hero._stats[ATTRIBUTE_LUCK] = 1;
+            hero.sAgeModifier = 0;
+            const auto original = pMonsterStats->infos[static_cast<MonsterId>(native)];
+            const bool ranged = native == 112;
+            const int digit = ranged ? 2 : 3;
+            const int damage = ranged ? 12 : 10; // Original112is12d8,153is10d8, both zero bonus and scripted minimum faces.
+            ASSERT_EQ(original.numCharactersAttackedPerSpecialAbility, digit);
+            ASSERT_EQ(original.attackPreferences, MonsterAttackPreferences{});
+            ASSERT_EQ(original.attack1DamageDiceRolls, damage);
+            ASSERT_EQ(original.attack1DamageDiceSides, 8);
+            ASSERT_EQ(original.attack1DamageBonus, 0);
+            ASSERT_EQ(original.specialAbilityType, MONSTER_SPECIAL_ABILITY_NONE);
+            const int actor = game.spawnMonster(ahead(ranged ? 1000 : 200), original.id, SPAWN_STATIONARY)->id;
+            auto &source = pActors[actor].monsterInfo;
+            source.spell1UseChance = source.spell2UseChance = source.attack2Chance = 0; // Isolate the original primary payload and its parsed digit.
+            if (!originalDigit)
+                source.numCharactersAttackedPerSpecialAbility = 0; // Declared counterfactual metadata, not an original table row.
+            random.hundredValue = 99; // Original153Insane multiplier1atlevel90is deliberately not triggered, its payload remains intact.
+            random.hitBound = 2 * source.level + 10;
+            random.hitValue = random.hitBound - 1;
+            random.hitDraws = 0;
+            n::ready(actor);
+            const auto projectile = spriteForMonsterProjectile(source.attack1MissileType);
+            ASSERT_EQ(source.attack1MissileType != MONSTER_PROJECTILE_NONE, ranged);
+            ASSERT_LT(source.specialAttackLevel * source.level, 100);
+            const size_t priorSpecials = specials.flatten().size();
+            auto windup = stateTape(actor);
+            auto receivers = tapes.custom([recipient] {
+                std::vector<Recipient> result;
+                for (const auto &body : pParty->pCharacters)
+                    result.push_back(recipient(body));
+                return result;
+            });
+            auto gear = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+            auto gold = tapes.custom([] { return pParty->GetGold(); });
+            auto experience = charTapes.experiences();
+            using Source = std::tuple<MonsterId, int, int, DamageType, int, int, int, MonsterSpecialAttack, int>;
+            const auto map = engine->_currentLoadedMapId;
+            auto payload = tapes.custom([actor, map] {
+                if (engine->_currentLoadedMapId != map || actor >= pActors.size())
+                    return Source{};
+                const auto &body = pActors[actor].monsterInfo;
+                return Source(body.id, body.numCharactersAttackedPerSpecialAbility, body.level, body.attack1Type,
+                    body.attack1DamageDiceRolls, body.attack1DamageDiceSides, body.attack1DamageBonus, body.specialAttackType, body.specialAttackLevel);
+            });
+            using DigitPacket = std::tuple<d::Packet, SpellId, ActorAbility>;
+            auto packets = tapes.custom([actor, projectile] {
+                std::vector<DigitPacket> result;
+                for (const auto &sprite : pSpriteObjects) {
+                    if (!sprite.uObjectDescID || sprite.spell_caster_pid != Pid::actor(actor) || sprite.spriteId != projectile)
+                        continue;
+                    result.emplace_back(d::Packet{sprite.initialPosition, sprite.vVelocity, sprite.uFacing}, sprite.uSpellID, sprite.spellCasterAbility);
+                }
+                return result;
+            });
+            test.startTaping();
+            game.tick();
+            if (ranged) {
+                for (int frame = 0; frame < 1500 && packets.back().empty(); ++frame)
+                    game.tick();
+                ASSERT_EQ(packets.back().size(), 1u); // Native multishot is a separate ability, not this numeric preference cell.
+                EXPECT_EQ(std::get<1>(packets.back()[0]), SPELL_NONE);
+                EXPECT_EQ(std::get<2>(packets.back()[0]), ABILITY_ATTACK1);
+                ASSERT_NO_FATAL_FAILURE(n::hold(actor));
+            }
+            for (int frame = 0; frame < 1500 && std::get<0>(receivers.back()[0]) == 1000000; ++frame)
+                game.tick();
+            EXPECT_CONTAINS(windup, ranged ? AttackingRanged1 : AttackingMelee);
+            std::vector<Recipient> expected = receivers.front();
+            ASSERT_EQ(expected.size(), 5u);
+            for (const auto &body : expected) {
+                EXPECT_EQ(std::get<0>(body), 1000000);
+                EXPECT_EQ(std::get<1>(body), 17);
+            }
+            std::get<0>(expected[0]) -= damage;
+            EXPECT_EQ(receivers, tape(receivers.front(), expected)); // One actual recipient with the original digit or its declared zero contrast.
+            EXPECT_EQ(payload, tape(Source(original.id, originalDigit ? digit : 0, original.level, original.attack1Type,
+                damage, 8, 0, original.specialAttackType, original.specialAttackLevel)));
+            EXPECT_EQ(gear, tape(gear.front()));
+            EXPECT_EQ(gold, tape(gold.front()));
+            EXPECT_EQ(experience, tape(experience.front()));
+            EXPECT_EQ(specials.flatten().size(), priorSpecials);
+            test.stopTaping();
+            pActors[actor].aiState = Removed;
+            ++digitContacts;
+        }
+    }
+    EXPECT_EQ(digitContacts, 4);
+    testing::Test::RecordProperty("actual_original_target_digit_primary_contrasts", digitContacts);
+    testing::Test::RecordProperty("all_supported_onset_and_target_digit_contexts", 30 + digitContacts);
     EXPECT_EQ(buffRows, 10);
     EXPECT_EQ(buffConsumers, 4);
     EXPECT_EQ(healingRows, 3);

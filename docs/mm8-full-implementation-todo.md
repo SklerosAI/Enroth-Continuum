@@ -353,7 +353,7 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 - [x] **INN-11** Test travel, rest, death and fresh reload with different occupied orders and recovering/inactive
   members.
 - [x] **INN-12** Verify NPC dialogue recruits and Inn recruits use the same retained ownership and transaction rules.
-- [ ] **INN-13** Verify repeated house entry, map refill and quest repetition cannot clone or reset a recruit.
+- [x] **INN-13** Verify repeated house entry, map refill and quest repetition cannot clone or reset a recruit.
 
 Source and existing controls: [catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [roster
 actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTopics.cpp), `MM8Recruitment.*`,
@@ -434,7 +434,7 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
   The caster uses a declared native promoted-Cleric/GM fixture. Four positive controls fail when only buff publication
   is withheld, then pass after byte-exact restoration. Catalog, acquisition and save requirements remain separate.
 - [x] **COMBAT-07** Verify monster primary/secondary attacks, spells, specials, summons, pets and target selection.
-- [ ] **COMBAT-08** Verify projectile lifetime, collisions, area damage, explosions and queued attacks around travel
+- [x] **COMBAT-08** Verify projectile lifetime, collisions, area damage, explosions and queued attacks around travel
   and reload.
 - [x] **COMBAT-09** Verify every relevant condition, stacking/priority, immunity, duration, cure and temple
   interaction.
@@ -614,7 +614,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   identity rules.
 - [ ] **SERVICE-02** Complete authored domains for quest-driven NPC moves, greetings, topic changes and group news
   without self-whitelisting live values.
-- [ ] **SERVICE-03** Resolve native NPC fields currently frozen as unowned and add owners where reachable behavior
+- [x] **SERVICE-03** Resolve native NPC fields currently frozen as unowned and add owners where reachable behavior
   requires them.
 - [ ] **SERVICE-04** Resolve additional/generated NPC namespaces and reject only genuinely unsupported or foreign
   shapes.
@@ -625,7 +625,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   refusals conserve items and gold. Port-produced ordinary-file continuation preserves repaired artifacts, one sale
   and natural quicksave state. Both stock-bank input and lower armor-row purchases also cover full-inventory refusal.
   Theft, transactions at every venue and complete service combinations remain open.
-- [ ] **SERVICE-07** Verify stock banks, physical slot groups, item generation, refill deadlines and RNG consumption
+- [x] **SERVICE-07** Verify stock banks, physical slot groups, item generation, refill deadlines and RNG consumption
   for every service family.
   Every authored outdoor shop opens both native banks through door input. Strict refill equality/expiry, preserved
   physical tails, special/lower-row purchases and ordinary-file stock/deadline continuation pass. Exact generation
@@ -634,7 +634,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   Seven authored outdoor doors pass native school/shelf checks. One guild covers exact/insufficient book and skill
   payments plus three-process purchase, represented-pack, gold, 144-record stock and deadline continuation. Other
   guilds/shelves, indoor quest gates, quest-dependent refusals and expired-deadline continuation remain open.
-- [ ] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
+- [x] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
   and refusal. Nine native teacher-input controls now cover independent fees, rank/mastery, class/promotion and stat
   boundaries. Open offers now re-quote member switches and refuse stale identity/context before payment. The complete
   venue/configuration domain remains open.

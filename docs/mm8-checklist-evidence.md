@@ -3252,6 +3252,72 @@ Source: [monster programs](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp),
 [monster impact controls](../test/Bin/GameTest/GameTests_MM8MonsterSpells.cpp),
 [pet lifecycle](../test/Bin/GameTest/GameTests_MM8SpellsC2.cpp).
 
+### COMBAT-08
+
+Native default lifetimes, attached and stationary retirement, collision, direct and area receiving, explosions and
+queued-action refusal compose with actual airborne door parking/return and live-flight fresh-file continuation.
+The frozen timer/diagonal comparison reproduces two native discrepancies, then passes unchanged after the MM8-only
+HALT eligibility and integer-axis distance repair. Both source roles retain ordinary physics and single pending
+release. Nine selected MM7 controls and seven actual cannon consumers pass, together with scoped static checks.
+Historical collision and file witnesses retain their source labels. Declared source and scene prerequisites,
+selected cleanup policies and imported-only lifetime shapes remain explicit. No attack queue serialization is claimed.
+
+Source: [projectile journey](../test/Bin/GameTest/GameTests_MM8ProjectileJourney.cpp),
+[retirement](../src/Engine/Objects/SpriteObject.cpp), [cannons](../test/Bin/GameTest/GameTests_MM8Cannons.cpp).
+
+### INN-13
+
+An earned native recruit retains all fifty canonical bodies, item records, bindings and registration receipts
+through repeated original room entry, real temple departure/return and a production timed refill. A declared
+zero-day interval isolates the refill deadline and is restored. Nonneutral progression, wounds, condition and
+opaque item state remain unchanged. Existing actual reward/repeat, duplicate-registration and canonical join
+controls cover quest repetition without reloading a template. Natural elapsed weeks and every authored offer
+remain separate predicates.
+
+Source: [recruit and refill journey](../test/Bin/GameTest/GameTests_MM8OpusDialogue.cpp),
+[canonical roster actions](../src/Engine/MM8/MM8RosterActions.cpp).
+
+### SERVICE-03
+
+The three formerly unowned NPC payload words now have independent signed storage and exact capture/restore
+owners. Complete signed-boundary byte observations and three fresh-process phases preserve all 551 records and
+the separate group-news bank without name-pointer aliasing or live-value whitelisting. Native load/save bank
+copies and current consumers distinguish payload conservation from active dialogue semantics. No MM8 fame or
+personal-news feature is invented from compile-disabled or MM6-only code. The actual group-news interaction and
+additional namespace contracts remain separate.
+
+Source: [NPC state](../src/Engine/Snapshots/MM8NpcState.cpp),
+[payload controls](../src/Engine/Snapshots/Tests/MM8NpcState_ut.cpp),
+[file owners](../test/Bin/GameTest/GameTests_MM8NpcOwnershipProfile.cpp).
+
+### SERVICE-07
+
+All native commerce families have finite stock, physical-bank, generation, deadline and RNG-request owners.
+The original venue callback matrix covers both banks of every authored shop against independently decoded
+configuration and whole records. All configured guild owners cover row-major generation or zero-count refusal,
+while real doors, purchases, strict deadline equality/expiry and optional visit refresh exercise their consumers.
+Accepted item-generation proofs supply pool, enchantment and downstream draw boundaries. Ordinary file witnesses
+retain stock holes, hidden groups and deadlines. Exact global original RNG stream identity and every venue's
+transaction journey remain separate. Earlier partial annotations predate this complete generation review.
+
+Source: [shop generation](../test/Bin/GameTest/GameTests_MM8Shops.cpp),
+[guild ownership](../test/Bin/GameTest/GameTests_MM8Services.cpp),
+[service rules](../src/Engine/MM8/MM8ServiceRules.cpp).
+
+### SERVICE-09
+
+Every authored supported teacher topic reaches its original door and ordinary offer/confirmation consumers in
+one initialized matrix. Paid and refused routes cover every mastery, native fees, learned ranks, previous mastery,
+class and promotion ceilings, attribute gates and repeat refusal. Member selection and reconfirmation preserve
+retained identity and refuse stale conversation, topic, resource or session owners. Registered forms and explicitly
+enabled class complements retain their exact controls. A suppressed capture is recorded as not run and supplies
+no functional credit. Natural prerequisite acquisition and per-venue file/configuration products are separate.
+The earlier nine-control partial annotation is superseded by this complete teacher review.
+
+Source: [all teacher routes](../test/Bin/GameTest/GameTests_MM8MasteryTeachers.cpp),
+[training rules](../src/Engine/MM8/MM8MasteryTraining.cpp),
+[registered rules](../test/Bin/GameTest/GameTests_MM8RegisteredClassRules.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -780,7 +780,7 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
         hero.mana = hero.GetMaxMana();
         engine->config->debug.NoDamage.setValue(false);
         const int actor = sc::attacker(game, DAMAGE_PHYSICAL);
-        pActors[actor].monsterInfo.attack1DamageBonus = 65;
+        pActors[actor].monsterInfo.attack1DamageBonus = 64;
         sc::UpperIntegerRollsRandom upper;
         RandomEngine *previous = grng;
         ScopeGuard restore([&] { grng = previous; });
@@ -1956,9 +1956,9 @@ GAME_TEST(MM8SystemsCombat, NativePlateAndChainNeverReduceNonphysicalContacts) {
                 hero.setSkillValue(skill, CombinedSkillValue(10, MASTERY_GRANDMASTER));
                 const int actor = sc::attacker(game, channel);
                 auto &enemy = pActors[actor];
-                enemy.monsterInfo.attack1DamageDiceRolls = damage == 30000 ? 120 : 0;
-                enemy.monsterInfo.attack1DamageDiceSides = damage == 30000 ? 250 : 0;
-                enemy.monsterInfo.attack1DamageBonus = damage == 30000 ? 0 : damage;
+                enemy.monsterInfo.attack1DamageDiceRolls = damage == 30000 ? 120 : 1;
+                enemy.monsterInfo.attack1DamageDiceSides = damage == 30000 ? 250 : 1;
+                enemy.monsterInfo.attack1DamageBonus = damage == 30000 ? 0 : damage - 1;
                 sc::UpperIntegerRollsRandom upper;
                 RandomEngine *previous = grng;
                 ScopeGuard restore([&] { grng = previous; });

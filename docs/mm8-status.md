@@ -92,6 +92,11 @@ Eighteen focused cases pass without skips, with scoped static checks and a curre
 Production and pre-existing test bodies remain unchanged from the retained full integration and actual file phases.
 ITEM-07 closes at nineteen of the requested 200 requirements, leaving 381 formal items open.
 Continue ITEM-08 item states, ITEM-09 services/acquisition conflicts and ITEM-10 actual item use.
+The open item-state batch adds ordinary-family identified/broken consumers and actual identification, repair and
+re-equipping through three native-eligible specialists. A separate zero-difficulty matrix checks unlearned
+inspection. Twelve focused cases and scoped static checks pass. Whole records and stored resources remain
+conserved, and repair does not recharge an empty Wand. ITEM-08 remains open for harmful/Relic state disposition,
+so the requested goal stays at nineteen complete. Production and earlier full/file evidence remain unchanged.
 
 
 

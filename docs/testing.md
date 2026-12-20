@@ -129,6 +129,12 @@ unavailable Unconscious/Eradication specials from their separate public onset an
 Wake/defeat/focus cases call the real production boundary without ticking synthetic death or screen state.
 Existing actual defeat journeys supply end-to-end respawn and continuation evidence.
 
+`MM8ItemStates` checks ordinary equipment identification, breakage and functional recovery through actual
+inspection, repair and re-equipping. One initialization uses native-eligible wearer, identifier and repairer
+roles, with actual cursor/portrait transfers between them. Repair does not refill stored resources or Wand charges.
+A separate one-game matrix checks zero-difficulty item types without learned inspection/repair skills. Unknown
+flag bits remain conservation canaries. These cases do not close the remaining harmful/Relic state requirement.
+
 `MM8EquipmentCatalog` uses one initialized game per finite matrix for native type/skill branch families at legal
 class-ceiling skill endpoints, hand occupancy/mastery/Spear settings and all six ring slots. Missing native class
 prerequisites are recorded separately from playable input cases. Whole item owners are checked after acceptance

@@ -650,3 +650,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Closed MM8 item role and mutation ownership acceptance with complete positive/opaque carrier matrices, native whole-record mutation endpoints and unchanged actual-input/file witnesses.
 - 2026-12-20: Closed MM8 item transfer input acceptance across occupied portraits, inactive inspection, ground cursor conflicts and refused grid placement recovery, preserving whole native owners.
 - 2026-12-20: Closed MM8 native equipment legality across type/skill families, class-legal hand/mastery combinations and six-ring ownership/capacity inputs, with explicit unreachable-prerequisite dispositions.
+- 2026-12-20: Added one-game MM8 item-state specialist and untrained inspection matrices, preserving whole records through actual repair and functional re-equipping while leaving harmful/Relic acceptance open.

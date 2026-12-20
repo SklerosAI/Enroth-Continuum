@@ -1071,3 +1071,241 @@ GAME_TEST(MM8EquipmentCatalog, SixNativeRingSlotsKeepTheirExactOwnersThroughAuto
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_ring_slot_input_rows", rows);
 }
+
+
+GAME_TEST(MM8ItemStates, EveryOrdinaryEquipmentFamilyKeepsItsWholeRecordThroughIdentificationRepairAndFunctionalRecovery) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    pack_test::setOrder(std::array<size_t, 3>{0, 7, 11}, 0); // Explicit specialist occupancy, not natural recruitment.
+    const auto eligibleClass = [](Skill skill) {
+        const auto native = mm8::nativeSkill(skill);
+        for (int cls = 0; cls < 16; ++cls)
+            if (!native || mm8::executable().u8(0x4FFD24 + cls * 39 + *native))
+                return cls;
+        return -1;
+    };
+    const int identifierClass = eligibleClass(SKILL_ITEM_ID);
+    const int repairerClass = eligibleClass(SKILL_REPAIR);
+    ASSERT_GE(identifierClass, 0);
+    ASSERT_GE(repairerClass, 0);
+    for (size_t slot = 0; slot < 3; ++slot) {
+        auto &body = pParty->pCharacters[slot];
+        body.uCurrentFace = 0;
+        body.mm8ClassForm.reset();
+        body.mm8Appearance.reset();
+        body.inventory.clear();
+        body.conditions.resetAll();
+        body.pCharacterBuffs.fill(SpellBuff{});
+        body.mm8CharacterBuffs.fill(SpellBuff{});
+        body._stats.fill(13);
+        body._statBonuses.fill(0);
+        body.uLevel = 10;
+        body.sLevelModifier = 0;
+        body.uBirthYear = pParty->uCurrentYear - 20;
+        body.sAgeModifier = 0;
+        for (int native = 0; native < 39; ++native)
+            body.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue());
+        body.setSkillValue(SKILL_CLUB, CombinedSkillValue::novice());
+        body.setSkillValue(SKILL_MISC, CombinedSkillValue::novice());
+        if (slot) {
+            body.classType = *mm8::engineClass(slot == 1 ? identifierClass : repairerClass);
+            body.setSkillValue(slot == 1 ? SKILL_ITEM_ID : SKILL_REPAIR, CombinedSkillValue(60, MASTERY_NOVICE));
+        }
+        body.health = body.GetMaxHealth();
+        body.mana = body.GetMaxMana();
+        GameUI_ReloadPlayerPortraits(slot, 0);
+    }
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    game.goToInventory(0);
+    auto &hero = pParty->pCharacters[0];
+    const auto context = mm8::liveInventoryContext();
+    auto others = equipment_selection::allOwned();
+    others.erase(0);
+    std::map<std::pair<ItemType, Skill>, ItemId> families;
+    for (ItemId id : pItemTable->items.indices()) {
+        const auto &data = pItemTable->items[id];
+        if (!mm8::equipSlot(data.type) || data.rarity != RARITY_COMMON)
+            continue;
+        auto [found, inserted] = families.try_emplace(std::pair(data.type, data.skill), id);
+        if (!inserted && data.identifyAndRepairDifficulty > pItemTable->items[found->second].identifyAndRepairDifficulty)
+            found->second = id;
+    }
+    const auto transfer = [&](int target, ItemId id) {
+        const auto entry = pParty->activeCharacter().inventory.entry(Pointi(0, 0));
+        ASSERT_TRUE(entry);
+        ASSERT_EQ(entry->itemId, id);
+        game.pressAndReleaseButton(BUTTON_LEFT, effect_test::point(entry));
+        game.tick();
+        ASSERT_EQ(pParty->pPickedItem.itemId, id);
+        game.pressGuiButton(fmt::format("Game_Character{}", target + 1));
+        game.tick();
+        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        game.pressGuiButton(fmt::format("Game_Character{}", target + 1));
+        game.tick();
+        ASSERT_EQ(pParty->activeCharacterIndex(), target);
+    };
+    const auto inspect = [&] {
+        const auto entry = pParty->activeCharacter().inventory.entry(Pointi(0, 0));
+        ASSERT_TRUE(entry);
+        const Pointi point = effect_test::point(entry);
+        game.pressButton(BUTTON_RIGHT, point);
+        game.tick(2);
+        game.releaseButton(BUTTON_RIGHT, point);
+        game.tick();
+    };
+    int rows = 0;
+    int emptyWands = 0;
+    int zeroDifficulty = 0;
+    for (const auto &[family, id] : families) {
+        const auto [type, skill] = family;
+        const int cls = eligibleClass(skill);
+        ASSERT_GE(cls, 0);
+        const int difficulty = pItemTable->items[id].identifyAndRepairDifficulty;
+        ASSERT_LE(difficulty, 60);
+        for (bool identified : {false, true}) {
+            for (bool broken : {false, true}) {
+                for (int charges : type == ITEM_TYPE_WAND ? std::vector<int>{0, 1} : std::vector<int>{37}) {
+                    SCOPED_TRACE(fmt::format("type{} skill{} identified{} broken{} charges{} class{}", std::to_underlying(type),
+                        std::to_underlying(skill), identified, broken, charges, cls));
+                    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+                    pParty->takeHoldingItem();
+                    hero.inventory.clear();
+                    hero.classType = *mm8::engineClass(cls);
+                    for (int native = 0; native < 39; ++native)
+                        hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue());
+                    if (mm8::nativeSkill(skill))
+                        hero.setSkillValue(skill, CombinedSkillValue(10, MASTERY_NOVICE));
+                    const int baseline = hero.GetMaxHealth();
+                    hero.health = baseline;
+                    hero.mana = hero.GetMaxMana();
+                    const int health = hero.health;
+                    const int mana = hero.mana;
+                    Item item = effect_test::nativeItem(id);
+                    auto raw = captureMM8WorldItem(item, context);
+                    raw.setRawDword(MM8ItemDword::ENCHANTMENT, std::to_underlying(ATTRIBUTE_ENDURANCE) + 1);
+                    raw.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 25);
+                    raw.setRawDword(MM8ItemDword::CHARGES, charges);
+                    raw.setRawDword(MM8ItemDword::FLAGS, 0x80000004u | (identified ? 1 : 0) | (broken ? 2 : 0));
+                    raw.setRawByte(MM8ItemByte::MAX_CHARGES, 23);
+                    raw.setExpirationBits(0x8000000000000000ULL);
+                    applyMM8WorldItem(raw, context, &item);
+                    const ItemSlot slot = *mm8::equipSlot(type);
+                    // Declared worn source proves identification alone does not suppress the supplied functional bonus.
+                    ASSERT_TRUE(hero.inventory.tryEquip(slot, item));
+                    const bool functional = !broken && (type != ITEM_TYPE_WAND || charges > 0);
+                    EXPECT_EQ(hero.inventory.entry(slot)->isFunctional(), functional);
+                    if (functional)
+                        EXPECT_GT(hero.GetMaxHealth(), baseline);
+                    else
+                        EXPECT_EQ(hero.GetMaxHealth(), baseline);
+                    Item carried = hero.inventory.take(hero.inventory.entry(slot));
+                    ASSERT_TRUE(hero.inventory.tryAdd(Pointi(0, 0), carried));
+                    auto expected = captureMM8WorldItem(*hero.inventory.entry(Pointi(0, 0)), context);
+                    ASSERT_NO_FATAL_FAILURE(transfer(1, id));
+                    EXPECT_EQ(captureMM8WorldItem(*pParty->pCharacters[1].inventory.entry(Pointi(0, 0)), context), expected);
+                    ASSERT_NO_FATAL_FAILURE(inspect());
+                    expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) | 1);
+                    if (!difficulty)
+                        expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) & ~2u);
+                    ASSERT_EQ(captureMM8WorldItem(*pParty->pCharacters[1].inventory.entry(Pointi(0, 0)), context), expected);
+                    ASSERT_NO_FATAL_FAILURE(transfer(2, id));
+                    EXPECT_EQ(captureMM8WorldItem(*pParty->pCharacters[2].inventory.entry(Pointi(0, 0)), context), expected);
+                    ASSERT_NO_FATAL_FAILURE(inspect());
+                    expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) & ~2u);
+                    ASSERT_EQ(captureMM8WorldItem(*pParty->pCharacters[2].inventory.entry(Pointi(0, 0)), context), expected);
+                    ASSERT_NO_FATAL_FAILURE(transfer(0, id));
+                    ASSERT_NO_FATAL_FAILURE(equipment_selection::pick(game, id));
+                    ASSERT_NO_FATAL_FAILURE(equipment_selection::body(game, false));
+                    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                    ASSERT_TRUE(hero.inventory.entry(slot));
+                    expected.setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(slot));
+                    EXPECT_EQ(captureMM8WorldItem(*hero.inventory.entry(slot), context), expected);
+                    const bool recovered = type != ITEM_TYPE_WAND || charges > 0;
+                    EXPECT_EQ(hero.inventory.entry(slot)->isFunctional(), recovered);
+                    if (recovered)
+                        EXPECT_GT(hero.GetMaxHealth(), baseline);
+                    else
+                        EXPECT_EQ(hero.GetMaxHealth(), baseline); // Repair clears Broken without inventing wand charges.
+                    EXPECT_EQ(hero.health, health);
+                    EXPECT_EQ(hero.mana, mana);
+                    EXPECT_EQ(pParty->pCharacters[1].inventory.size(), 0);
+                    EXPECT_EQ(pParty->pCharacters[2].inventory.size(), 0);
+                    emptyWands += type == ITEM_TYPE_WAND && !charges;
+                    zeroDifficulty += !difficulty;
+                    ++rows;
+                }
+            }
+        }
+    }
+    auto after = equipment_selection::allOwned();
+    after.erase(0);
+    EXPECT_EQ(after, others);
+    EXPECT_GT(rows, 80);
+    EXPECT_EQ(emptyWands, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_item_state_families", families.size());
+    testing::Test::RecordProperty("actual_identify_repair_reequip_rows", rows);
+    testing::Test::RecordProperty("actual_specialist_portrait_transfers", rows * 3);
+    testing::Test::RecordProperty("repaired_empty_wand_rows", emptyWands);
+    testing::Test::RecordProperty("zero_difficulty_family_rows", zeroDifficulty);
+}
+
+
+GAME_TEST(MM8ItemStates, ZeroDifficultyNativeFamiliesIdentifyAndRepairThroughActualInspectionWithoutLearnedSkills) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    for (int native = 0; native < 39; ++native)
+        hero.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue());
+    ASSERT_FALSE(hero.getSkillValue(SKILL_ITEM_ID));
+    ASSERT_FALSE(hero.getSkillValue(SKILL_REPAIR));
+    game.goToInventory(0);
+    const auto context = mm8::liveInventoryContext();
+    std::map<ItemType, ItemId> families;
+    for (ItemId id : pItemTable->items.indices()) {
+        const auto &data = pItemTable->items[id];
+        if (data.rarity == RARITY_COMMON && !data.identifyAndRepairDifficulty && !data.iconName.empty())
+            families.try_emplace(data.type, id);
+    }
+    auto others = equipment_selection::allOwned();
+    others.erase(0);
+    int rows = 0;
+    for (const auto &[type, id] : families) {
+        for (bool identified : {false, true}) {
+            for (bool broken : {false, true}) {
+                SCOPED_TRACE(fmt::format("type{} identified{} broken{}", std::to_underlying(type), identified, broken));
+                hero.inventory.clear();
+                Item item = effect_test::nativeItem(id);
+                auto raw = captureMM8WorldItem(item, context);
+                raw.setRawDword(MM8ItemDword::FLAGS, 0x80000004u | (identified ? 1 : 0) | (broken ? 2 : 0));
+                raw.setRawDword(MM8ItemDword::CHARGES, 37);
+                raw.setRawByte(MM8ItemByte::MAX_CHARGES, 23);
+                raw.setExpirationBits(0x8000000000000000ULL);
+                applyMM8WorldItem(raw, context, &item);
+                ASSERT_TRUE(hero.inventory.tryAdd(Pointi(0, 0), item));
+                const int gold = pParty->GetGold();
+                ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, Pointi(22, 48)));
+                auto expected = raw;
+                expected.setRawDword(MM8ItemDword::FLAGS, 0x80000005);
+                ASSERT_TRUE(hero.inventory.entry(Pointi(0, 0)));
+                EXPECT_EQ(captureMM8WorldItem(*hero.inventory.entry(Pointi(0, 0)), context), expected);
+                EXPECT_EQ(hero.inventory.size(), 1);
+                EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                EXPECT_EQ(pParty->GetGold(), gold);
+                EXPECT_FALSE(hero.getSkillValue(SKILL_ITEM_ID));
+                EXPECT_FALSE(hero.getSkillValue(SKILL_REPAIR));
+                ++rows;
+            }
+        }
+    }
+    auto after = equipment_selection::allOwned();
+    after.erase(0);
+    EXPECT_EQ(after, others);
+    EXPECT_GT(families.size(), 0u);
+    EXPECT_EQ(rows, 4 * static_cast<int>(families.size()));
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("zero_difficulty_item_types", families.size());
+    testing::Test::RecordProperty("actual_untrained_identify_repair_rows", rows);
+}

@@ -1429,6 +1429,19 @@ non-playable dispositions. The shared MM7 suit ID is not an equippable native MM
 ITEM-07 closes this finite legality domain. Complete bonus/effect, original authored gear and natural acquisition
 retain their separate acceptance.
 
+## Item metadata and functional recovery
+
+Ordinary equipment keeps its type-dependent fields and opaque backing through actual identification, repair and
+re-equipping. Native class ceilings can require different wearer, identifier and repairer roles. Unidentified
+working gear keeps its functional bonus. Broken gear and empty Wands have distinct functional exclusions, and
+repair clears breakage without creating charges or refilling stored HP/SP. Zero-difficulty item types have
+unlearned inspection controls.
+
+The public [MMExtension Item schema](https://grayface.github.io/mm/ext/ref/#structs.Item) lists item metadata
+separately from Player condition fields such as Cursed, checked December 20, 2026. It does not name a separate
+cursed-item field. Unknown item bits remain opaque, without claiming that every unknown bit is unused. Harmful
+item sources and adverse Relic effects retain their own unfinished disposition under ITEM-08.
+
 ## Native vitality state and derived values
 
 Current native HP/SP are signed32 stored resources. Their maxima are queried from the reconstructed native class,

@@ -2536,6 +2536,73 @@ constexpr size_t sourceRoster = 49;
 constexpr ItemId weaponId = static_cast<ItemId>(1);
 constexpr Vec3f site(3766, 7649, 545);
 
+using Bank = std::vector<actor_extension_lifecycle::State>;
+using Identity = std::tuple<std::string, std::string, uint32_t, size_t>;
+struct Owner {
+    Identity identity;
+    int hp = 0;
+    int mp = 0;
+    uint64_t xp = 0;
+    std::array<int64_t, 18> conditions{};
+    Bank buffs;
+    bool operator==(const Owner &) const = default;
+};
+std::vector<Owner> owners() {
+    std::vector<Owner> result;
+    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+        const auto &body = pParty->pCharacters.rosterAt(roster);
+        const auto &binding = pParty->pCharacters.mm8BindingForRoster(roster);
+        Owner state;
+        state.identity = {binding.instanceId, binding.definitionId, binding.definitionVersion, binding.rosterIndex};
+        state.hp = body.health;
+        state.mp = body.mana;
+        state.xp = body.experience;
+        for (int condition = 0; condition < 18; ++condition)
+            state.conditions[condition] = body.conditions.get(static_cast<Condition>(condition)).ticks();
+        for (const auto &buff : body.pCharacterBuffs)
+            state.buffs.push_back(actor_extension_lifecycle::state(buff));
+        for (const auto &buff : body.mm8CharacterBuffs)
+            state.buffs.push_back(actor_extension_lifecycle::state(buff));
+        result.push_back(std::move(state));
+    }
+    return result;
+}
+std::vector<Owner> inactive(std::vector<Owner> values) {
+    values[0] = {};
+    values[7] = {};
+    return values;
+}
+std::vector<Identity> identities(const std::vector<Owner> &values) {
+    std::vector<Identity> result;
+    for (const auto &body : values)
+        result.push_back(body.identity);
+    return result;
+}
+std::vector<Bank> personal(const std::vector<Owner> &values) {
+    std::vector<Bank> result;
+    for (const auto &body : values)
+        result.push_back(body.buffs);
+    return result;
+}
+std::vector<uint64_t> experience(const std::vector<Owner> &values) {
+    std::vector<uint64_t> result;
+    for (const auto &body : values)
+        result.push_back(body.xp);
+    return result;
+}
+Bank party() {
+    Bank result;
+    for (const auto &buff : pParty->pPartyBuffs)
+        result.push_back(actor_extension_lifecycle::state(buff));
+    return result;
+}
+std::vector<size_t> order() {
+    std::vector<size_t> result;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        result.push_back(pParty->pCharacters.rosterIdAt(slot));
+    return result;
+}
+
 void ready(EngineController &game, size_t roster) {
     game.goToGame();
     const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
@@ -2543,17 +2610,12 @@ void ready(EngineController &game, size_t roster) {
     ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::ready(game, *slot));
 }
 
-void paid(EngineController &game, SpellId spell) {
+void cast(EngineController &game, SpellId spell) {
     ASSERT_NO_FATAL_FAILURE(ready(game, sourceRoster));
     const int slot = *pParty->pCharacters.activeIndexForRoster(sourceRoster);
-    auto &caster = pParty->pCharacters[slot];
-    const Mastery mastery = caster.getSkillValue(skillForSpell(spell)).mastery();
-    const int mana = caster.mana;
     game.castSpell(slot, spell);
     game.tick(2);
     ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
-    EXPECT_EQ(caster.mana, mana - pSpellDatas[spell].mana_per_skill[mastery]);
-    EXPECT_GT(caster.timeToRecovery, 0_ticks);
 }
 
 int target(EngineController &game, float side = 0) {
@@ -2573,7 +2635,11 @@ int target(EngineController &game, float side = 0) {
 
 void swing(EngineController &game, int actor) {
     ASSERT_NO_FATAL_FAILURE(ready(game, 0));
-    pParty->setActiveCharacterIndex(*pParty->pCharacters.activeIndexForRoster(0));
+    if (pParty->activeCharacterIndex() != *pParty->pCharacters.activeIndexForRoster(0)) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
+    ASSERT_EQ(pParty->activeCharacterIndex(), *pParty->pCharacters.activeIndexForRoster(0));
     ASSERT_NO_FATAL_FAILURE(actor_extension_lifecycle::point(game, actor));
     ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actor));
     game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -2621,7 +2687,20 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     game.goToGame();
     const auto binding = pParty->pCharacters.mm8BindingForRoster(cc::sourceRoster);
     const Pid sourcePid(OBJECT_Character, cc::sourceRoster);
-    ASSERT_NO_FATAL_FAILURE(cc::paid(game, SPELL_LIGHT_SUMMON_WISP));
+    auto sourceMana = tapes.custom([&] { return source.mana; });
+    auto sourceRecovery = tapes.custom([&] { return source.timeToRecovery > 0_ticks; });
+    auto heroism = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Active(); });
+    auto bless = charTapes.custom([](const Character &body) { return body.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active(); });
+    auto acquired = tapes.custom([sourcePid] {
+        std::vector<std::pair<MonsterId, Pid>> result;
+        for (const auto &actor : pActors)
+            if (actor.summonerId == sourcePid && actor.buffs[ACTOR_BUFF_SUMMONED].Active())
+                result.emplace_back(actor.monsterInfo.id, actor.summonerId);
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(cc::cast(game, SPELL_LIGHT_SUMMON_WISP));
     int pet = -1;
     for (const auto &actor : pActors)
         if (actor.summonerId == sourcePid && actor.buffs[ACTOR_BUFF_SUMMONED].Active()) {
@@ -2633,8 +2712,15 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     ASSERT_EQ(pActors[pet].buffs[ACTOR_BUFF_SUMMONED].power, cc::sourceRoster);
     const auto petBuff = actor_extension_lifecycle::state(pActors[pet].buffs[ACTOR_BUFF_SUMMONED]);
     const Time petExpiry = pActors[pet].buffs[ACTOR_BUFF_SUMMONED].expireTime;
-    ASSERT_NO_FATAL_FAILURE(cc::paid(game, SPELL_SPIRIT_HEROISM));
-    ASSERT_NO_FATAL_FAILURE(cc::paid(game, SPELL_SPIRIT_BLESS));
+    ASSERT_NO_FATAL_FAILURE(cc::cast(game, SPELL_SPIRIT_HEROISM));
+    ASSERT_NO_FATAL_FAILURE(cc::cast(game, SPELL_SPIRIT_BLESS));
+    EXPECT_EQ(sourceMana, tape(1000, 975, 965, 963)); // Native Master source costs25,10,2.
+    EXPECT_EQ(sourceRecovery, tape(false, true, false, true, false, true));
+    EXPECT_EQ(heroism, tape(false, true));
+    EXPECT_EQ(bless, tape({false, false, false}, {true, true, true}));
+    const std::vector<std::pair<MonsterId, Pid>> onePet = {{static_cast<MonsterId>(98), sourcePid}};
+    EXPECT_EQ(acquired, tape(std::vector<std::pair<MonsterId, Pid>>{}, onePet));
+    test.stopTaping();
     ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Active());
     for (const auto &body : pParty->pCharacters)
         ASSERT_TRUE(body.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
@@ -2660,8 +2746,26 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     ASSERT_TRUE(hero.inventory.functionalEntry(ITEM_SLOT_MAIN_HAND));
     ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
-    const auto enchanted = ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
-    const auto owners = ore_test::ownedItems(*pParty);
+    pParty->SetGold(123); // Independent penalty canary before the measured journey.
+    auto retained = tapes.custom(&cc::owners);
+    auto membership = tapes.custom(&cc::order);
+    auto itemOwners = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+    auto partyBanks = tapes.custom(&cc::party);
+    auto petState = actorTapes.aiState(pet);
+    auto petOwner = actorTapes.custom(pet, [](const Actor &actor) { return actor.summonerId; });
+    auto petBank = actorTapes.custom(pet, [](const Actor &actor) {
+        return actor_extension_lifecycle::state(actor.buffs[ACTOR_BUFF_SUMMONED]);
+    });
+    auto hp0 = tapes.custom([&] { return hero.health; });
+    auto hp7 = tapes.custom([] { return pParty->pCharacters.rosterAt(7).health; });
+    auto mp0 = tapes.custom([&] { return hero.mana; });
+    auto mp7 = tapes.custom([] { return pParty->pCharacters.rosterAt(7).mana; });
+    auto gold = tapes.goldWord();
+    auto deathCount = tapes.deaths();
+    auto clock = tapes.custom([] { return pParty->GetPlayingTime().ticks(); });
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(retained.front().size(), 50u);
     ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185)));
     game.pressGuiButton("Game_Character2");
     game.tick();
@@ -2677,20 +2781,24 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, sourcePid), &source);
     EXPECT_EQ(pActors[pet].summonerId, sourcePid);
     EXPECT_EQ(actor_extension_lifecycle::state(pActors[pet].buffs[ACTOR_BUFF_SUMMONED]), petBuff);
-    EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+    EXPECT_EQ(itemOwners, tape(itemOwners.front()));
     const int dormantMana = source.mana;
     const auto dormantBless = actor_extension_lifecycle::state(source.pCharacterBuffs[CHARACTER_BUFF_BLESS]);
     game.goToGame();
     game.teleportTo(engine->_currentLoadedMapId, cc::site, 0);
-    // Declared position and physical immunity keep the acquired pet alive and within the post-defeat full-AI region.
-    // No summon owner, expiry, program or death result is replaced by this survival prerequisite.
     pActors[pet].pos = pActors[pet].initialPosition = cc::site - Vec3f(1000, 0, 0);
     pActors[pet].hp = pActors[pet].monsterInfo.hp = 32767;
     pActors[pet].monsterInfo.resPhysical = 200;
     engine->config->debug.NoActors.setValue(false);
     engine->config->debug.NoDamage.setValue(false);
-    const auto xp = std::array{hero.experience, pParty->pCharacters.rosterAt(7).experience, source.experience};
+    const auto xp = cc::experience(retained.front());
+    auto earned = xp;
+    earned[0] += 28;
+    earned[7] += 28;
     const int victim = cc::target(game);
+    auto victimHp = actorTapes.hp(victim);
+    auto victimState = actorTapes.aiState(victim);
+    game.tick();
     joined_school_consumers::UpperRolls rolls;
     ScopedRollback<RandomEngine *> random(&grng, &rolls);
     ASSERT_NO_FATAL_FAILURE(cc::swing(game, victim));
@@ -2698,26 +2806,22 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     for (int frame = 0; frame < 100 && pActors[victim].aiState != Dead; ++frame)
         game.tick();
     ASSERT_EQ(pActors[victim].aiState, Dead);
-    EXPECT_EQ(hero.experience, xp[0] + 28);
-    EXPECT_EQ(pParty->pCharacters.rosterAt(7).experience, xp[1] + 28);
-    EXPECT_EQ(source.experience, xp[2]);
+    EXPECT_EQ(retained.map(cc::experience).unique(), tape(xp, earned));
     ASSERT_EQ(pActors[pet].summonerId, sourcePid);
     ASSERT_TRUE(pActors[pet].buffs[ACTOR_BUFF_SUMMONED].Active());
     ASSERT_GT(petExpiry, pParty->GetPlayingTime());
     ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Active());
     ASSERT_TRUE(hero.pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
     ASSERT_GT(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->enchantmentExpirationTime, pParty->GetPlayingTime());
-    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND)), enchanted);
-    EXPECT_EQ(ore_test::ownedItems(*pParty), owners);
+    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND)), itemOwners.front()[0].front());
+    EXPECT_EQ(itemOwners, tape(itemOwners.front()));
     game.tick(40); // A completed dead actor must not award the same victory a second time.
-    EXPECT_EQ(hero.experience, xp[0] + 28);
-    EXPECT_EQ(pParty->pCharacters.rosterAt(7).experience, xp[1] + 28);
+    EXPECT_EQ(retained.map(cc::experience).unique(), tape(xp, earned));
     EXPECT_EQ(source.mana, dormantMana);
     EXPECT_EQ(actor_extension_lifecycle::state(source.pCharacterBuffs[CHARACTER_BUFF_BLESS]), dormantBless);
     ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(93)]);
     const int deaths = pParty->uNumDeaths;
     const Time beforeDefeat = pParty->GetPlayingTime();
-    pParty->SetGold(123); // Declared independent penalty canary, not earned reward credit.
     ASSERT_NO_FATAL_FAILURE(combatDefeat(game)); // Ordinary strong native actor melee, no health/condition/result seeding.
     EXPECT_EQ(pParty->uNumDeaths, deaths + 1);
     EXPECT_GE(pParty->GetPlayingTime(), beforeDefeat + Duration::fromDays(7));
@@ -2738,12 +2842,12 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     for (const auto &buff : pParty->pPartyBuffs)
         EXPECT_EQ(actor_extension_lifecycle::state(buff), actor_extension_lifecycle::state(SpellBuff{}));
     EXPECT_EQ(source.mana, dormantMana);
-    EXPECT_EQ(source.experience, xp[2]);
+    EXPECT_EQ(source.experience, xp[cc::sourceRoster]);
     EXPECT_EQ(actor_extension_lifecycle::state(source.pCharacterBuffs[CHARACTER_BUFF_BLESS]), dormantBless);
     EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(cc::sourceRoster).instanceId, binding.instanceId);
     EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(cc::sourceRoster));
-    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND)), enchanted);
-    EXPECT_EQ(ore_test::ownedItems(*pParty), owners); // Defeat resets buff banks, never the separately owned inventory.
+    EXPECT_EQ(ore_test::nativeItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND)), itemOwners.front()[0].front());
+    EXPECT_EQ(itemOwners, tape(itemOwners.front())); // Defeat resets buff banks, never the separately owned inventory.
     EXPECT_LT(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->enchantmentExpirationTime, pParty->GetPlayingTime());
     for (int frame = 0; frame < 120 && pActors[pet].aiState != Removed; ++frame)
         game.tick();
@@ -2753,11 +2857,64 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     EXPECT_EQ(pParty->_viewYaw, 1248);
     game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0); // Explicit view prerequisite after native revival yaw.
     const int afterExpiry = cc::target(game, 150); // Separate physical pixel from the first earned corpse.
+    auto expiredContact = actorTapes.hp(afterExpiry);
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(cc::swing(game, afterExpiry));
     EXPECT_EQ(pActors[afterExpiry].hp, 1); // Physical immunity isolates the expired Flame's zero additional damage.
     EXPECT_EQ(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->specialEnchantment, ITEM_ENCHANTMENT_NULL);
     EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->flags & ITEM_TEMP_BONUS);
     EXPECT_EQ(source.mana, dormantMana);
+    test.stopTaping();
+    EXPECT_EQ(victimHp.front(), 1);
+    EXPECT_LT(victimHp.delta(), 0);
+    EXPECT_TRUE(victimState.contains(Dying));
+    EXPECT_EQ(victimState.back(), Dead);
+    EXPECT_EQ(expiredContact, tape(1));
+    EXPECT_EQ(membership, tape(std::vector<size_t>{0, cc::sourceRoster, 7}, std::vector<size_t>{0, 7}));
+    EXPECT_EQ(retained.map(cc::identities).unique(), tape(cc::identities(retained.front())));
+    EXPECT_EQ(retained.map(cc::inactive).unique(), tape(cc::inactive(retained.front())));
+    EXPECT_EQ(retained.map(cc::experience).unique(), tape(xp, earned));
+    auto cleared = cc::personal(retained.front());
+    for (size_t roster : {0u, 7u})
+        std::ranges::fill(cleared[roster], actor_extension_lifecycle::state(SpellBuff{}));
+    EXPECT_EQ(retained.map(cc::personal).unique(), tape(cc::personal(retained.front()), cleared));
+    EXPECT_TRUE(retained.contains([](const auto &frame) {
+        for (size_t roster : {0u, 7u}) {
+            const bool conditioned = std::ranges::any_of(frame[roster].conditions, [](int64_t onset) { return onset != 0; });
+            if (conditioned)
+                return true;
+        }
+        return false;
+    }));
+    EXPECT_EQ(retained.back()[0].conditions, retained.front()[0].conditions);
+    EXPECT_EQ(retained.back()[7].conditions, retained.front()[7].conditions);
+    EXPECT_EQ(partyBanks, tape(partyBanks.front(), cc::Bank(partyBanks.front().size(), actor_extension_lifecycle::state(SpellBuff{}))));
+    EXPECT_EQ(petOwner, tape(sourcePid));
+    EXPECT_EQ(petBank, tape(petBuff, actor_extension_lifecycle::State(-1, 0, std::to_underlying(MASTERY_NONE), 0, -1, false)));
+    EXPECT_EQ(petState.back(), Removed);
+    EXPECT_FALSE(petState.contains(Dead));
+    EXPECT_FALSE(petState.contains(Dying));
+    EXPECT_EQ(gold, tape(uint32_t(123), uint32_t(0)));
+    EXPECT_EQ(deathCount, tape(deathCount.front(), deathCount.front() + 1));
+    EXPECT_EQ(hp0.front(), 1000);
+    EXPECT_EQ(hp7.front(), 1000);
+    EXPECT_LT(hp0.min(), 0);
+    EXPECT_LT(hp7.min(), 0);
+    EXPECT_EQ(hp0.back(), hero.GetMaxHealth());
+    EXPECT_EQ(hp7.back(), pParty->pCharacters.rosterAt(7).GetMaxHealth());
+    EXPECT_EQ(mp0, tape(1000, hero.GetMaxMana()));
+    EXPECT_EQ(mp7, tape(1000, pParty->pCharacters.rosterAt(7).GetMaxMana()));
+    EXPECT_GE(clock.delta(), Duration::fromDays(7).ticks());
+    EXPECT_LT(clock.delta(), Duration::fromDays(8).ticks());
+    EXPECT_GE(clock.adjacentDeltas().min(), 0);
+    EXPECT_GE(clock.adjacentDeltas().max(), Duration::fromDays(7).ticks());
+    auto cleanedItems = itemOwners.front();
+    auto &cleanedWeapon = cleanedItems[0].front();
+    cleanedWeapon.setRawDword(MM8ItemDword::ENCHANTMENT, 0);
+    cleanedWeapon.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 0);
+    cleanedWeapon.setRawDword(MM8ItemDword::FLAGS, cleanedWeapon.rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_TEMP_BONUS));
+    EXPECT_EQ(itemOwners, tape(itemOwners.front(), cleanedItems));
+    testing::Test::RecordProperty("passively_observed_retained_owners", 50);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_paid_wisp_party_and_personal_sources", 3);
     testing::Test::RecordProperty("actual_targeted_temporary_potions_and_equips", 1);

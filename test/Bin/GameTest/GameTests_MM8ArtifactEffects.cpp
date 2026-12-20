@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cmath>
+#include <numbers>
 #include <utility>
 #include <vector>
 
@@ -9,6 +11,7 @@
 #include "MM8PassiveEffectsTestHelpers.h"
 #include "Engine/AttackList.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8Portraits.h"
@@ -18,6 +21,8 @@
 #include "Engine/Random/Random.h"
 #include "Engine/Timer.h"
 #include "GUI/MM8HudLayout.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
 namespace {
@@ -1252,4 +1257,189 @@ GAME_TEST(MM8NativeArtifactContacts, EveryNativeDamageIdentityUsesActualLegalCon
     testing::Test::RecordProperty("actual_artifact_source_state_policy_rows", states);
     testing::Test::RecordProperty("artifact_missile_source_state_policy_rows", missileRows);
     testing::Test::RecordProperty("actual_pre_hit_leech_boundary_rows", boundaries);
+}
+
+namespace {
+class ExpiryUpperIntegerRolls final : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return hi - 1; }
+    int peek(int hi) const override { return hi - 1; }
+    void seed(int) override {}
+};
+
+void aimAtExpiryTarget(EngineController &game, int actor) {
+    // Reuse the accepted native large-body opaque-pixel input control, not a direct hit or selected-PID injection.
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const auto rect = (*viewport)->rect;
+    const auto pick = [](Pointi point) {
+        return engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), point.x, point.y,
+            &vis_anything_filter, &vis_face_filter).pid;
+    };
+    game.tick();
+    for (int y = rect.y + 4; y < rect.y + rect.h - 4; y += 4) {
+        for (int x = rect.x + 4; x < rect.x + rect.w - 4; x += 4) {
+            const Pointi point{x, y};
+            if (pick(point) != Pid::actor(actor) || pick(point + Pointi(4, 0)) != Pid::actor(actor) ||
+                pick(point + Pointi(0, 4)) != Pid::actor(actor))
+                continue;
+            game.moveMouse(point);
+            game.tick();
+            if (pick(point) == Pid::actor(actor))
+                return;
+        }
+    }
+    FAIL() << "No stable visible native actor pixel for actual post-expiry attack";
+}
+} // namespace
+
+GAME_TEST(MM8TemporaryWeaponOrdering, FirstAndSecondExpiredSlayingAndSwiftActionsPreserveNativeOwnerVersusProjectileTimingFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    hero.sAgeModifier = 0;
+    hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
+    ItemId bow = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == ITEM_TYPE_BOW && pItemTable->items[id].rarity == RARITY_COMMON) {
+            bow = id;
+            break;
+        }
+    ASSERT_NE(bow, ITEM_NULL);
+    int applications = 0;
+    int contacts = 0;
+    for (bool ranged : {false, true}) {
+        for (bool slaying : {false, true}) {
+            SCOPED_TRACE(fmt::format("ranged{} slaying{}", ranged, slaying));
+            ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+            for (Actor &actor : pActors)
+                actor.aiState = Removed;
+            pSpriteObjects.clear();
+            attackList.clear();
+            game.goToInventory(0);
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            const ItemId weapon = ranged ? bow : static_cast<ItemId>(1);
+            const ItemId potion = slaying ? ITEM_POTION_SLAYING : ITEM_POTION_SWIFT;
+            const ItemEnchantment enchantment = slaying ? ITEM_ENCHANTMENT_DRAGON_SLAYING : ITEM_ENCHANTMENT_SWIFT;
+            const ItemSlot slot = ranged ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND;
+            const auto entry = hero.inventory.add(effect_test::nativeItem(weapon)); // Declared legal acquisition fixture.
+            ASSERT_TRUE(entry);
+            hero.setSkillValue(entry->skill(), CombinedSkillValue::novice());
+            ASSERT_GE(hero.maxSkillMastery(entry->skill()), MASTERY_NOVICE);
+            const Time applied = pParty->GetPlayingTime();
+            effect_test::holdPotion(potion);
+            ASSERT_NO_FATAL_FAILURE(effect_test::rightClick(game, effect_test::point(entry))); // Actual item-target potion input.
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_EQ(entry->specialEnchantment, enchantment);
+            ASSERT_TRUE(entry->flags & ITEM_TEMP_BONUS);
+            ASSERT_EQ(entry->enchantmentExpirationTime, applied + Duration::fromHours(1));
+            ++applications;
+            ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+            game.goToInventory(0);
+            const auto inBag = hero.inventory.find(weapon);
+            ASSERT_TRUE(inBag);
+            game.pressAndReleaseButton(BUTTON_LEFT, effect_test::point(inBag));
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, weapon);
+            game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_TRUE(hero.inventory.functionalEntry(slot));
+            const Time expiry = hero.inventory.entry(slot)->enchantmentExpirationTime;
+            ASSERT_NO_FATAL_FAILURE(effect_test::waitPast(game, expiry)); // Ordinary wait-menu time, no expiry-field or clock injection.
+            ASSERT_GT(pParty->GetPlayingTime(), expiry);
+            ASSERT_TRUE(hero.inventory.entry(slot)->flags & ITEM_TEMP_BONUS); // No tooltip or forced cleanup before contact.
+            ASSERT_EQ(hero.inventory.entry(slot)->specialEnchantment, enchantment);
+            const auto expiredOwner = ore_test::nativeItem(*hero.inventory.entry(slot));
+            auto cleared = expiredOwner;
+            cleared.setRawDword(MM8ItemDword::ENCHANTMENT, 0);
+            cleared.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 0);
+            cleared.setRawDword(MM8ItemDword::FLAGS, cleared.rawDword(MM8ItemDword::FLAGS) & ~std::to_underlying(ITEM_TEMP_BONUS));
+            auto expectedOwners = ore_test::ownedItems(*pParty);
+            const int health = hero.health;
+            const int mana = hero.mana;
+            const auto skill = hero.getSkillValue(pItemTable->items[weapon].skill);
+            const auto &definition = pItemTable->items[weapon];
+            const int baseDamage = definition.damageDice * definition.damageRoll + definition.damageMod;
+            EXPECT_EQ(ranged ? hero.GetRangedDamageMax() : hero.GetMeleeDamageMaximal(), baseDamage);
+            const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+            const int distance = ranged ? 1200 : 400;
+            Actor *actor = game.spawnMonster(pParty->pos + forward * distance, static_cast<MonsterId>(70),
+                SPAWN_DUMMY | SPAWN_NO_RESISTANCES); // Accepted native Dragon-slaying positive kind, not a substituted classifier.
+            ASSERT_NE(actor, nullptr);
+            const int targetId = actor->id;
+            actor->hp = actor->monsterInfo.hp = 10000;
+            actor->monsterInfo.ac = 0;
+            ASSERT_TRUE(actor->buffs[ACTOR_BUFF_PARALYZED].Apply(
+                pParty->playing_time + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+            const float vertical = actor->pos.z + actor->height / 2.0f - pParty->pos.z - pParty->eyeLevel;
+            const int pitch = std::lround(std::atan2(vertical, distance) * 180.0f / std::numbers::pi);
+            game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 90, pitch);
+            for (int action : {0, 1}) {
+                SCOPED_TRACE(action);
+                ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+                pSpriteObjects.clear(); // Only completed prior missiles are discarded after their observations.
+                const Duration baseRecovery = ranged ? 100_ticks : 90_ticks;
+                const Duration beforeQuery = !slaying && (ranged || action == 0) ? baseRecovery - 20_ticks : baseRecovery;
+                EXPECT_EQ(hero.GetAttackRecoveryTime(ranged), beforeQuery); // Pure original getter does not clear expiry.
+                const bool doubles = slaying && (ranged || action == 0);
+                const Duration committed = ranged && !slaying ? baseRecovery - 20_ticks : baseRecovery;
+                const Duration charged = committed * flt_debugrecmod3 *
+                    (ranged ? debug_combat_recovery_mul : debug_non_combat_recovery_mul);
+                const int before = pActors[targetId].hp;
+                auto damage = actorTapes.hp(targetId);
+                auto recovery = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+                auto copies = tapes.custom([weapon] {
+                    std::vector<MM8ItemRecord> result;
+                    for (const auto &sprite : pSpriteObjects)
+                        if (sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid == Pid::character(0) &&
+                            sprite.containing_item.itemId == weapon)
+                            result.push_back(ore_test::nativeItem(sprite.containing_item));
+                    return result;
+                });
+                ExpiryUpperIntegerRolls upper; // Accepted upper-integer control retains native rolls, hit tests and dispatch.
+                RandomEngine *previous = grng;
+                MM_AT_SCOPE_EXIT(grng = previous);
+                grng = &upper;
+                test.startTaping();
+                ASSERT_NO_FATAL_FAILURE(aimAtExpiryTarget(game, targetId));
+                game.pressAndReleaseKey(PlatformKey::KEY_A);
+                game.tick(2);
+                for (int frame = 0; frame < 160 && pActors[targetId].hp == before; ++frame)
+                    game.tick();
+                test.stopTaping();
+                EXPECT_EQ(before - pActors[targetId].hp, baseDamage * (doubles ? 2 : 1));
+                EXPECT_EQ(-damage.delta(), baseDamage * (doubles ? 2 : 1));
+                EXPECT_LE(recovery.max(), charged);
+                EXPECT_GE(recovery.max(), charged - gameTimer->dt() * 2);
+                const auto afterOwner = ore_test::nativeItem(*hero.inventory.entry(slot));
+                if (ranged) {
+                    EXPECT_EQ(afterOwner, expiredOwner); // Original source remains expired-but-published across both shots.
+                    EXPECT_CONTAINS(copies, std::vector{expiredOwner});
+                    EXPECT_CONTAINS(copies, std::vector{cleared}); // Additional damage cleans only the native copied owner.
+                } else {
+                    EXPECT_EQ(afterOwner, cleared);
+                    for (auto &record : expectedOwners[0])
+                        if (record.rawDword(MM8ItemDword::NUMBER) == static_cast<uint32_t>(weapon))
+                            record = cleared;
+                }
+                EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwners);
+                EXPECT_EQ(hero.health, health);
+                EXPECT_EQ(hero.mana, mana);
+                EXPECT_EQ(hero.getSkillValue(definition.skill), skill);
+                ++contacts;
+            }
+            pActors[targetId].aiState = Removed;
+        }
+    }
+    EXPECT_EQ(applications, 4);
+    EXPECT_EQ(contacts, 8);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_weapon_potion_applications", applications);
+    testing::Test::RecordProperty("first_second_post_expiry_contacts", contacts);
 }

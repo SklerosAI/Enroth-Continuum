@@ -1445,8 +1445,10 @@ unlearned inspection controls.
 The public [MMExtension Item schema](https://grayface.github.io/mm/ext/ref/#structs.Item) lists item metadata
 separately from Player condition fields such as Cursed, checked December 20, 2026. It does not name a separate
 cursed-item field. Unknown item bits remain opaque, without claiming that every unknown bit is unused. Harmful
-item sources and the remaining Special-item/repair/expiry composition stay open under ITEM-08. Generic native
-Relic attributes have actual equipment and fresh-file controls as described above.
+Amulet sources use native character conditions. Actual Remove Curse clears the character condition without
+rewriting fixed Relic penalties or opaque item bits. Actual repair restores adverse Relic attributes on re-equipping,
+and physical removal restores unbuffed stats. Special definitions, ordinary specialist recovery and temporary
+weapon expiry compose under ITEM-08. Natural acquisition and full numeric effect catalogues stay separate.
 
 ## Native vitality state and derived values
 

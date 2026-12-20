@@ -653,3 +653,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Added one-game MM8 item-state specialist and untrained inspection matrices, preserving whole records through actual repair and functional re-equipping while leaving harmful/Relic acceptance open.
 
 - 2026-12-20: MM8 native artifact/Relic attributes gain title-owned flat, independent and half-skill pools with actual equipment and fresh-file controls. Full affected integration passes. Remaining item-state recovery and complete effect catalogues stay open.
+
+- 2026-12-20: MM8 ITEM-08 closes ordinary/Special item-state and repair/expiry recovery with actual Relic repair, character curse removal, opaque ownership and functional consumers. The active goal reaches twenty of 200.

@@ -2705,6 +2705,37 @@ Executed witnesses:
 
 Policy: fix_mm8_harden_artifacts defaults true. Cutoff600 versus original500, independent wasted-potion control.
 
+### ITEM-08
+
+Ordinary equipment state matrices cover type/skill families, identified/unidentified and intact/broken states,
+actual specialist identification, repair and re-equipping. Zero-difficulty native types identify/repair without
+learned skills. Whole records and stored resources survive. Empty Wands remain empty after repair.
+
+All native generic Artifact/Relic attribute leaves have actual legal equipment-state controls. The five later
+Special weapon definitions retain their initialized fields and opaque owners through actual equip/removal inputs.
+Native and corrected shop-service paths cover every Special definition. Actual paid Relic repair restores its
+adverse attributes on ordinary re-equipping without cleansing the item or refilling resources.
+
+Character Cursed is separate from fixed Relic penalties. Actual potion and spell curse removal leaves the Relic
+payload, unknown bits and adverse attributes intact. Actual physical removal restores the unbuffed stats. Harmful
+Amulet use retains its native character-condition path. No new cursed-item bit or claim that all unknown bits are
+unused is introduced. Actual weapon potion/book effects, paid uses, permanent versus temporary sources, ordinary
+waiting and post-expiry hit/leech consumers establish functional recovery without tooltip-triggered cleanup.
+
+Source owners:
+
+- [Native attributes](../src/Engine/MM8/MM8ArtifactEffects.cpp), [functional equipment](../src/Engine/Objects/Character.cpp)
+- [Ordinary/special states](../test/Bin/GameTest/GameTests_MM8EquipmentSelection.cpp),
+  [Special input](../test/Bin/GameTest/GameTests_MM8SystemsEquipment.cpp)
+- [Paid Relic repair](../test/Bin/GameTest/GameTests_MM8Shops.cpp),
+  [curse and removal](../test/Bin/GameTest/GameTests_MM8SystemsConditions.cpp)
+- [Temporary effects](../test/Bin/GameTest/GameTests_MM8ItemEffects.cpp),
+  [hardening/recharge](../test/Bin/GameTest/GameTests_MM8ItemContinuation.cpp),
+  [file continuation](../test/Bin/GameTest/GameTests_MM8ItemContinuationProfile.cpp)
+
+Limit: Gear, class/skill state, afflictions and placement are declared prerequisites. Natural acquisition,
+complete numeric enchantment/effect catalogues and service/acquisition conflicts retain their separate requirements.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

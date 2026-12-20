@@ -8,6 +8,7 @@
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "GUI/UI/UISpell.h"
+#include "Io/Mouse.h"
 
 namespace {
 namespace se = mm8_systems_equipment;
@@ -187,4 +188,81 @@ GAME_TEST(MM8SystemsEquipment, NineMagicSchoolEnchantsReachPaidNativeCastsWithou
         systemsAction(row.id, "Physical magic-school enchantment contributes effective ranks to an actual paid spell effect");
     }
     systemsActionsComplete({162, 163, 164, 165, 166, 167, 168, 169, 170});
+}
+
+
+GAME_TEST(MM8SpecialItemStates, AllFiveInitializedNativeSpecialWeaponsKeepTheirFunctionalAndOpaqueOwnersAcrossStates) {
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    auto &hero = pParty->pCharacters[se::targetSlot];
+    hero.classType = CLASS_MM8_KNIGHT;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.uCurrentFace = 0;
+    GameUI_ReloadPlayerPortraits(se::targetSlot, 0);
+    const auto context = mm8::liveInventoryContext();
+    int rows = 0;
+    for (const auto [number, enchantment] : std::array{std::pair{538, 63}, std::pair{539, 40},
+        std::pair{540, 40}, std::pair{541, 6}, std::pair{542, 3}}) {
+        const auto id = static_cast<ItemId>(number);
+        const auto &definition = pItemTable->items[id];
+        ASSERT_EQ(definition.rarity, RARITY_SPECIAL);
+        ASSERT_GE(hero.maxSkillMastery(definition.skill), MASTERY_NOVICE);
+        hero.setSkillValue(definition.skill, CombinedSkillValue::novice());
+        for (bool identified : {false, true}) {
+            for (bool broken : {false, true}) {
+                SCOPED_TRACE(fmt::format("native{} identified{} broken{}", number, identified, broken));
+                game.goToInventory(se::targetSlot);
+                pParty->takeHoldingItem();
+                hero.inventory.clear();
+                hero.health = hero.GetMaxHealth();
+                hero.mana = hero.GetMaxMana();
+                Item item = effect_test::nativeItem(id);
+                mm8::initializeSpecialItem(&item);
+                EXPECT_FALSE(item.standardEnchantment);
+                EXPECT_EQ(std::to_underlying(item.specialEnchantment), enchantment);
+                item.flags = ItemFlags(0x80000004u | (identified ? 1 : 0) | (broken ? 2 : 0));
+                ASSERT_TRUE(hero.inventory.tryAdd(item));
+                auto expected = captureMM8WorldItem(item, context);
+                const auto otherOwners = se::bodies();
+                ASSERT_NO_FATAL_FAILURE(se::equip(game, id));
+                const ItemSlot slot = number == 542 ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND;
+                const auto equipped = hero.inventory.entry(slot);
+                ASSERT_TRUE(equipped);
+                expected.setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(slot));
+                EXPECT_EQ(captureMM8WorldItem(*equipped, context), expected);
+                EXPECT_EQ(static_cast<bool>(hero.inventory.functionalEntry(slot)), !broken);
+                const bool spear = definition.skill == SKILL_SPEAR;
+                const int dice = item.GetDamageDice() + (spear ? 1 : 0);
+                const Attribute low = number == 542 ? ATTRIBUTE_RANGED_DMG_MIN : ATTRIBUTE_MELEE_DMG_MIN;
+                const Attribute high = number == 542 ? ATTRIBUTE_RANGED_DMG_MAX : ATTRIBUTE_MELEE_DMG_MAX;
+                EXPECT_EQ(hero.GetItemsBonus(low), broken ? (number == 542 ? 0 : 1) : dice + item.GetDamageMod());
+                EXPECT_EQ(hero.GetItemsBonus(high), broken ? (number == 542 ? 0 : 3) : dice * item.GetDamageRoll() + item.GetDamageMod());
+                game.tick();
+                auto hit = se::equipmentPixel(equipped.index());
+                if (!hit && pCharacterScreen_DetalizBtn && pCharacterScreen_DetalizBtn->rect.w > 0) {
+                    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_DetalizBtn->rect.center());
+                    game.tick();
+                    hit = se::equipmentPixel(equipped.index());
+                }
+                ASSERT_TRUE(hit);
+                game.pressAndReleaseButton(BUTTON_LEFT, *hit);
+                game.tick();
+                ASSERT_EQ(pParty->pPickedItem.itemId, id);
+                // Honor the real paperdoll grab anchor when placing long native weapons in the empty bag.
+                const Pointi drop = characterInventoryGridOrigin(GameTitle::MM8) - mouse->pickedItemOffset + Pointi(2, 2);
+                game.pressAndReleaseButton(BUTTON_LEFT, drop);
+                game.tick();
+                ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                ASSERT_EQ(hero.inventory.find(id).zone(), INVENTORY_ZONE_GRID);
+                EXPECT_EQ(captureMM8WorldItem(*hero.inventory.find(id), context), expected);
+                EXPECT_EQ(hero.GetItemsBonus(low), number == 542 ? 0 : 1);
+                EXPECT_EQ(hero.GetItemsBonus(high), number == 542 ? 0 : 3);
+                ASSERT_NO_FATAL_FAILURE(se::otherOwners(otherOwners));
+                ++rows;
+            }
+        }
+    }
+    EXPECT_EQ(rows, 20);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_special_identified_broken_equipment_rows", rows);
 }

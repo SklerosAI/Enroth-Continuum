@@ -104,6 +104,11 @@ checks. Forty-five declared optional/reference skips retain their exact triggers
 MM6 retains its unchanged legacy reachability and historical passing evidence. ITEM-08 remains open for the
 remaining Special-item and recovery composition. ITEM-12 still owns the complete weapon/enchantment effect
 catalogue. The goal remains nineteen complete, with installed apps and owner profiles unchanged.
+The final item-state composition adds actual states/removal for all five Special weapon definitions, paid Relic
+repair and potion/spell curse removal that preserves fixed penalties and opaque bits. Twenty-three focused cases
+pass without skips, alongside scoped static checks. Production remains unchanged from the passing artifact
+integration. ITEM-08 closes at twenty of the requested 200 requirements, leaving 380 formal items open.
+Continue ITEM-09 services/acquisition conflicts, ITEM-10 actual use and ITEM-11 consumable behavior.
 
 
 

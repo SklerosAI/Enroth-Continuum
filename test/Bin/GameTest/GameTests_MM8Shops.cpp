@@ -231,7 +231,7 @@ static void checkArtifactServices(EngineController &game, const std::function<vo
         engine->config->debug.NoVideo.setValue(false);
     for (bool corrected : {false, true}) {
         engine->config->gameplay.FixMM8ArtifactShopServices.setValue(corrected);
-        for (int number : {529, 538, 539, 542}) {
+        for (int number : {523, 529, 538, 539, 540, 541, 542}) {
             SCOPED_TRACE(fmt::format("item={}, corrected={}", number, corrected));
             enterShop(game, static_cast<HouseId>(1));
             currentLocationInfo().reputation = 0;
@@ -1067,4 +1067,86 @@ GAME_TEST(MM8ItemTint, DISABLED_RepairTintCapture) {
         EXPECT_TRUE(entry->IsBroken());
         EXPECT_FALSE(entry->IsIdentified());
     }
+}
+
+
+GAME_TEST(MM8RelicRepair, ActualNativeShopRepairRestoresAdverseAttributesAndPreservesTheWholeItemAndResources) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto &hero = pParty->pCharacters[0];
+    hero.classType = CLASS_MM8_KNIGHT;
+    hero.uCurrentFace = 0;
+    hero.mm8ClassForm.reset();
+    hero.mm8Appearance.reset();
+    hero.inventory.clear();
+    hero.conditions.resetAll();
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero._stats.fill(100);
+    hero._statBonuses.fill(0);
+    hero.sResWaterBase = 100;
+    hero.sResWaterBonus = 0;
+    hero.uBirthYear = pParty->uCurrentYear - 20;
+    hero.sAgeModifier = 0;
+    hero.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice());
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+    GameUI_ReloadPlayerPortraits(0, 0);
+    const auto id = static_cast<ItemId>(523);
+    const auto house = static_cast<HouseId>(1);
+    const auto context = mm8::liveInventoryContext();
+    int rows = 0;
+    for (bool corrected : {false, true}) {
+        engine->config->gameplay.FixMM8ArtifactShopServices.setValue(corrected);
+        for (bool identified : {false, true}) {
+            SCOPED_TRACE(fmt::format("corrected{} identified{}", corrected, identified));
+            game.goToGame();
+            hero.inventory.clear();
+            Item item;
+            mm8::setItemIdIntoNull(&item, id, 0x80000006u | (identified ? 1 : 0));
+            item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xAB);
+            item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+            const auto entry = hero.inventory.tryAdd(Pointi(0, 0), item);
+            ASSERT_TRUE(entry);
+            auto expected = captureMM8WorldItem(*entry, context);
+            ASSERT_NO_FATAL_FAILURE(inventoryService(game, house, 2));
+            currentLocationInfo().reputation = 0;
+            const auto stock = liveShopStockReceipt();
+            pParty->SetGold(100000);
+            hero.health = hero.GetMaxHealth() - 13;
+            hero.mana = 0;
+            const int health = hero.health;
+            const Time clock = pParty->GetPlayingTime();
+            const int cost = std::max(1, static_cast<int>(entry->GetValue() / 4.5));
+            ASSERT_NO_FATAL_FAILURE(clickItem(game, itemPixel(entry)));
+            expected.setRawDword(MM8ItemDword::FLAGS, (expected.rawDword(MM8ItemDword::FLAGS) | 1u) & ~2u);
+            EXPECT_EQ(captureMM8WorldItem(*entry, context), expected);
+            EXPECT_EQ(pParty->GetGold(), 100000 - cost);
+            EXPECT_EQ(pParty->GetPlayingTime(), clock);
+            EXPECT_EQ(liveShopStockReceipt(), stock);
+            EXPECT_EQ(hero.health, health);
+            EXPECT_EQ(hero.mana, 0);
+            game.goToGame();
+            game.goToInventory(0);
+            const Pointi point = characterInventoryGridOrigin(GameTitle::MM8) + entry.geometry().topLeft() * 32 + Pointi(16, 16);
+            game.pressAndReleaseButton(BUTTON_LEFT, point);
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, id);
+            game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_TRUE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+            expected.setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(ITEM_SLOT_MAIN_HAND));
+            EXPECT_EQ(captureMM8WorldItem(*hero.inventory.entry(ITEM_SLOT_MAIN_HAND), context), expected);
+            EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_PERSONALITY), -15);
+            EXPECT_EQ(hero.GetItemsBonus(ATTRIBUTE_RESIST_WATER), -50);
+            EXPECT_EQ(hero.GetActualPersonality(), 85);
+            EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_WATER), 50);
+            EXPECT_EQ(hero.health, health);
+            EXPECT_EQ(hero.mana, 0);
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_relic_paid_repair_then_actual_equip_rows", rows);
 }

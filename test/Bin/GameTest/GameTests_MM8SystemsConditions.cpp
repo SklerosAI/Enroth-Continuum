@@ -457,3 +457,73 @@ GAME_TEST(MM8SystemsConditions, EveryConditionProtectionSourceHonorsFunctionalOw
     ::testing::Test::RecordProperty("condition_gear_rows", gearRows);
     ::testing::Test::RecordProperty("condition_spell_charge_rows", spellRows);
 }
+
+
+GAME_TEST(MM8RelicCurse, ActualPotionAndSpellCureTheCharacterWithoutCleansingFixedRelicPenaltiesOrOpaqueItemBits) {
+    ASSERT_NO_FATAL_FAILURE(se::initialize(game));
+    auto &recipient = pParty->pCharacters[se::targetSlot];
+    recipient.classType = CLASS_MM8_KNIGHT;
+    recipient.uCurrentFace = 0;
+    recipient.mm8ClassForm.reset();
+    recipient.mm8Appearance.reset();
+    recipient._stats.fill(100);
+    recipient._statBonuses.fill(0);
+    recipient.sResWaterBase = 100;
+    recipient.sResWaterBonus = 0;
+    recipient.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice());
+    GameUI_ReloadPlayerPortraits(se::targetSlot, 0);
+    auto &caster = pParty->pCharacters[0];
+    const auto spell = *mm8::engineSpell(49);
+    ASSERT_GE(caster.maxSkillMastery(SKILL_SPIRIT), MASTERY_GRANDMASTER);
+    caster.setSkillValue(SKILL_SPIRIT, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    caster.setSpellKnown(spell);
+    const auto id = static_cast<ItemId>(523);
+    int rows = 0;
+    for (bool identified : {false, true}) {
+        for (bool useSpell : {false, true}) {
+            SCOPED_TRACE(fmt::format("identified{} spell{}", identified, useSpell));
+            ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+            game.goToInventory(se::targetSlot);
+            recipient.inventory.clear();
+            recipient.conditions.resetAll();
+            recipient.health = recipient.GetMaxHealth();
+            caster.mana = caster.GetMaxMana();
+            Item item = effect_test::nativeItem(id);
+            item.flags = ItemFlags(0x80000004u | (identified ? 1 : 0));
+            ASSERT_TRUE(recipient.inventory.tryAdd(item));
+            ASSERT_NO_FATAL_FAILURE(se::equip(game, id));
+            EXPECT_EQ(recipient.GetActualPersonality(), 85);
+            EXPECT_EQ(recipient.GetActualResistance(ATTRIBUTE_RESIST_WATER), 50);
+            const auto source = captureMM8WorldItem(*recipient.inventory.find(id), mm8::liveInventoryContext());
+            recipient.conditions.set(CONDITION_CURSED, pParty->GetPlayingTime()); // Explicit affliction, not enemy-acquisition credit.
+            ASSERT_TRUE(recipient.conditions.has(CONDITION_CURSED));
+            if (useSpell) {
+                game.goToGame();
+                const int mana = caster.mana;
+                game.castSpell(0, spell);
+                game.tick();
+                ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+                game.tick();
+                EXPECT_EQ(caster.mana, mana - pSpellDatas[spell].mana_per_skill[MASTERY_GRANDMASTER]);
+                ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            } else {
+                game.goToInventory(se::targetSlot);
+                ASSERT_NO_FATAL_FAILURE(drink(game, ITEM_POTION_REMOVE_CURSE));
+                EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            }
+            EXPECT_FALSE(recipient.conditions.has(CONDITION_CURSED));
+            EXPECT_EQ(captureMM8WorldItem(*recipient.inventory.find(id), mm8::liveInventoryContext()), source);
+            EXPECT_EQ(recipient.GetActualPersonality(), 85);
+            EXPECT_EQ(recipient.GetActualResistance(ATTRIBUTE_RESIST_WATER), 50);
+            ASSERT_NO_FATAL_FAILURE(se::removeToBag(game, id));
+            EXPECT_EQ(captureMM8WorldItem(*recipient.inventory.find(id), mm8::liveInventoryContext()), source);
+            EXPECT_EQ(recipient.GetActualPersonality(), 100);
+            EXPECT_EQ(recipient.GetActualResistance(ATTRIBUTE_RESIST_WATER), 100);
+            ++rows;
+        }
+    }
+    EXPECT_EQ(rows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_relic_character_curse_cure_and_actual_removal_rows", rows);
+}

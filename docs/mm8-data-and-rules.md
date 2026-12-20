@@ -1257,6 +1257,14 @@ argument is occupied position plus one, while the projectile source PID retains 
 MM6/MM7 retain their four-position switch. MM8's native aiming method uses a different offset table and is not
 changed by this creation repair. The fifth-position wand continuation exposed the previous four-position abort.
 
+MM8's turn-based projectile distance retirement at `0x472C92..0x472D2C` applies only to a packet carrying
+`SPRITE_HALT_TURN_BASED`. After ordinary physics, it compares absolute integer coordinate deltas using the native
+sorted-axis approximation `a + (11*b >> 5) + (c >> 2)` and retires strictly beyond 5120. Remote crew-timer
+cannonballs carry no halt flag and retain their ordinary lifetime. MM6/MM7 retain the existing temporary-descriptor
+and Euclidean distance rule. The actual timer and paid diagonal-flight comparison observes both boundaries
+without writing source age, pending counts or retired state. See
+[projectile journey](../test/Bin/GameTest/GameTests_MM8ProjectileJourney.cpp).
+
 MM8's default-on `gameplay.fix_mm8_inactive_players_acting` permits a recovering character who can act to be
 selected and inspected. Ordinary Attack dispatch selects an available party member when the inspected member
 is recovering. It still refuses when everyone is recovering. Incapacitated portrait selection retains its existing

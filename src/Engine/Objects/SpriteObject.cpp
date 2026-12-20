@@ -1325,13 +1325,16 @@ void UpdateObjects() {
                     } else {
                         SpriteObject::updateObjectODM(i);
                     }
-                    if (!pParty->bTurnBasedModeOn || !(object->uFlags & OBJECT_DESC_TEMPORARY)) {
+                    const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+                    if (!pParty->bTurnBasedModeOn ||
+                        (mm8 ? !(pSpriteObjects[i].uAttributes & SPRITE_HALT_TURN_BASED) :
+                               !(object->uFlags & OBJECT_DESC_TEMPORARY))) {
                         continue;
                     }
-                    if ((pParty->pos - pSpriteObjects[i].vPosition).length() <= 5120) {
+                    const Vec3f offset = pParty->pos - pSpriteObjects[i].vPosition;
+                    if (mm8 ? Vec3i(offset).octagonalLength() <= 5120 : offset.length() <= 5120) {
                         continue;
                     }
-                    // Temporary object in turn based mode that gets too far from party
                     SpriteObject::Remove(i);
                     continue;
                 }

@@ -1157,6 +1157,12 @@ and wakes an unconscious member only after health becomes positive. The supporte
 add MM7's half-health healing cap. Healing Touch and Power Cure share this consumer. Shared Life retains its
 separate eligible-group distribution, excluding Dead, Petrified and Eradicated members.
 
+Divine Intervention restores active members while retaining the supported stored Zombie bank. It refuses a caster
+with three daily uses before payment, increases that caster's age modifier by ten up to 120 and leaves inactive
+bodies untouched. Soul Drinker distributes its visible-target count pool among members who can act. An immune
+or overkilled visible target still contributes to that pool. Lifedrain clips healing by pre-hit target health and
+actual damage, each divided by three, with a minimum of one for positive damage and a full maximum-health cap.
+
 Native target confirmation sets 300 ticks of recovery at `0x4314FC..0x431503`. The setter at `0x48FBFD` clamps
 negative input and only increases current recovery. Final spell recovery at `0x42DE28..0x42DE88` uses that same
 setter after its own nonnegative clamp and mode scaling. A confirmed target can therefore retain the staged

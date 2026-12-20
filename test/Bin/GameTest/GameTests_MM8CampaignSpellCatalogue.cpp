@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <functional>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -9,14 +10,18 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
+#include "Engine/Timer.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/NPC.h"
@@ -41,6 +46,7 @@
 #include "MM8ProfileTestHelpers.h"
 #include "Testing/Game/GameTest.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 namespace spell_catalogue_test {
 // Aim through the native ray picker. A corpse retains its standing height while its art is near the floor,
@@ -1101,4 +1107,212 @@ GAME_TEST(MM8HealingConsumers, HealingTouchPowerCureAndSharedLifeUseNativeCapsTe
     testing::Test::RecordProperty("actual_native_healing_touch_boundary_inputs", individual);
     testing::Test::RecordProperty("actual_native_power_cure_party_inputs", party);
     testing::Test::RecordProperty("actual_native_shared_life_distribution_inputs", shared);
+}
+
+
+namespace remaining_healing_test {
+class Boundary : public EngineCallObserver {
+ public:
+    explicit Boundary(std::function<void()> prepare) : _old(engine->callObserver), _prepare(std::move(prepare)) { engine->callObserver = this; }
+    ~Boundary() override { engine->callObserver = _old; }
+    int hits = 0;
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call == CALL_PROCESS_UIMSG && type == typeid(UIMessageType) &&
+            *static_cast<const UIMessageType *>(data) == UIMSG_CastSpellFromBook) {
+            ++hits;
+            gameTimer->setPaused(true); // Declare the state at actual cast dispatch, after the ordinary UI prefix.
+            _prepare();
+        }
+    }
+    EngineCallObserver *_old;
+    std::function<void()> _prepare;
+};
+class UpperRolls : public RandomEngine {
+ public:
+    float randomFloat() override { return 0.5f; }
+    int random(int bound) override { return bound - 1; }
+    int peek(int bound) const override { return bound - 1; }
+    void seed(int) override {}
+};
+void ready(EngineController &game, SpellId spell, Mastery mastery, int caster, Class type) {
+    gameTimer->setPaused(false);
+    for (auto &body : pParty->pCharacters) {
+        body.sAgeModifier = 0;
+        body.classType = type;
+        body.mm8ClassForm.reset();
+    }
+    ASSERT_NO_FATAL_FAILURE(healing_consumer_test::ready(game, spell, mastery, caster));
+}
+} // namespace remaining_healing_test
+
+GAME_TEST(MM8HealingConsumers, NativeDivineLimitsSoulDistributionAndLifedrainClippingShareOneInitializedGame) {
+    namespace rh = remaining_healing_test;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t id : {0u, 7u, 11u, 28u, 49u}) {
+        auto &body = pParty->pCharacters.rosterAt(id);
+        body = prototype;
+        body.uLevel = 30;
+        body._stats[ATTRIBUTE_ENDURANCE] = 200;
+        body._stats[ATTRIBUTE_INTELLIGENCE] = body._stats[ATTRIBUTE_PERSONALITY] = 100;
+        body.uBirthYear = pParty->uCurrentYear - 25;
+    }
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 7, 11, 28, 49});
+    GameUI_LoadPlayerPortraitsAndVoices();
+    auto &inactive = pParty->pCharacters.rosterAt(35);
+    inactive = prototype;
+    inactive.health = 37;
+    inactive.mana = 41;
+    inactive.conditions.set(CONDITION_FEAR, pParty->GetPlayingTime());
+    const auto inactiveConditions = inactive.conditions;
+    int divine = 0, souls = 0, drains = 0;
+    const SpellId intervention = *mm8::engineSpell(88);
+    for (int caster : {0, 4}) {
+        for (int age : {-1, 109, 110, 111, 120}) {
+            for (int used : {0, 1, 2, 3, 4}) {
+                SCOPED_TRACE(fmt::format("Divine caster{} age{} used{}", caster, age, used));
+                ASSERT_NO_FATAL_FAILURE(rh::ready(game, intervention, MASTERY_GRANDMASTER, caster, CLASS_MM8_PRIEST_OF_LIGHT));
+                auto &source = pParty->pCharacters[caster];
+                source.sAgeModifier = age;
+                source.uNumDivineInterventionCastsThisDay = used;
+                const auto owned = ore_test::ownedItems(*pParty);
+                const Time stamp = pParty->GetPlayingTime();
+                rh::Boundary boundary([&] {
+                    for (int slot = 0; slot < 5; ++slot) {
+                        auto &body = pParty->pCharacters[slot];
+                        body.health = slot == caster ? 1 : -1;
+                        body.mana = slot == caster ? 1000 : 1;
+                        if (slot != caster) {
+                            for (int bank = 0; bank < 18; ++bank)
+                                body.conditions.set(static_cast<Condition>(bank), stamp); // Every native stored condition, including supported Zombie17.
+                        }
+                    }
+                });
+                game.castSpell(caster, intervention);
+                game.tick(3);
+                ASSERT_EQ(boundary.hits, 1);
+                const bool allowed = used < 3; // Original42C84D compares the original byte to3 before mana payment.
+                EXPECT_EQ(source.uNumDivineInterventionCastsThisDay, used + allowed);
+                EXPECT_EQ(source.sAgeModifier, allowed ? std::min(120, age + 10) : age);
+                for (int slot = 0; slot < 5; ++slot) {
+                    const auto &body = pParty->pCharacters[slot];
+                    EXPECT_EQ(body.health, allowed ? body.GetMaxHealth() : slot == caster ? 1 : -1);
+                    EXPECT_EQ(body.mana, allowed ? body.GetMaxMana() : slot == caster ? 1000 : 1);
+                    for (int bank = 0; bank < 18; ++bank) {
+                        const bool retained = slot != caster && (!allowed || bank == 17);
+                        EXPECT_EQ(body.conditions.get(static_cast<Condition>(bank)), retained ? stamp : Time());
+                    }
+                }
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                EXPECT_EQ(inactive.health, 37);
+                EXPECT_EQ(inactive.mana, 41);
+                for (Condition condition : allConditions())
+                    EXPECT_EQ(inactive.conditions.get(condition), inactiveConditions.get(condition));
+                ++divine;
+            }
+        }
+    }
+    const SpellId soul = *mm8::engineSpell(99);
+    const std::array blocked = {CONDITION_GOOD, CONDITION_SLEEP, CONDITION_PARALYZED, CONDITION_UNCONSCIOUS,
+        CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED, CONDITION_ZOMBIE};
+    for (int caster : {0, 4}) {
+        for (int targets : {0, 1, 3}) {
+            for (Condition condition : blocked) {
+                SCOPED_TRACE(fmt::format("Soul caster{} targets{} condition{}", caster, targets, std::to_underlying(condition)));
+                ASSERT_NO_FATAL_FAILURE(rh::ready(game, soul, MASTERY_GRANDMASTER, caster, CLASS_MM8_LICH));
+                const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+                const Vec3f left(-forward.y, forward.x, 0);
+                std::vector<int> actors;
+                for (int i = 0; i < targets; ++i) {
+                    const int id = game.spawnMonster(pParty->pos + forward * 700 + left * ((i - targets / 2) * 220),
+                        static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+                    pActors[id].hp = i == 1 ? 1 : 10000; // Overkill and ordinary targets still contribute one native count each.
+                    pActors[id].monsterInfo.resDark = i == 2 ? 200 : 0; // An immune visible target is counted before damage.
+                    actors.push_back(id);
+                }
+                game.tick(2); // Publish the actual native billboard/view census before the spellbook pauses it.
+                ASSERT_EQ(render->getActorsInViewport(engine->config->gameplay.MassSpellDepth.value()).size(), targets);
+                const bool blocks = condition != CONDITION_GOOD && condition != CONDITION_ZOMBIE;
+                const int eligible = blocks ? 1 : 5;
+                const int amount = targets * (7 * 10 + 25) / eligible; // Original42D22B..42D234 count-based pool, not actual damage sum.
+                const auto owned = ore_test::ownedItems(*pParty);
+                rh::Boundary boundary([&] {
+                    for (int slot = 0; slot < 5; ++slot) {
+                        auto &body = pParty->pCharacters[slot];
+                        body.health = slot == caster ? 1 : body.GetMaxHealth() - 1;
+                        if (slot != caster && condition != CONDITION_GOOD)
+                            body.conditions.set(condition, pParty->GetPlayingTime());
+                    }
+                });
+                game.castSpell(caster, soul);
+                game.tick(3);
+                ASSERT_EQ(boundary.hits, 1);
+                for (int slot = 0; slot < 5; ++slot) {
+                    const auto &body = pParty->pCharacters[slot];
+                    const int before = slot == caster ? 1 : body.GetMaxHealth() - 1;
+                    EXPECT_EQ(body.health, blocks && slot != caster ? before : std::min(body.GetMaxHealth(), before + amount));
+                    EXPECT_EQ(body.conditions.has(condition), slot != caster && condition != CONDITION_GOOD);
+                }
+                EXPECT_EQ(pParty->pCharacters[caster].mana, 1000 - pSpellDatas[soul].mana_per_skill[MASTERY_GRANDMASTER]);
+                if (targets)
+                    EXPECT_LT(pActors[actors[0]].hp, 10000);
+                if (targets == 3) {
+                    EXPECT_EQ(pActors[actors[1]].hp, 0);
+                    EXPECT_EQ(pActors[actors[2]].hp, 10000);
+                }
+                EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                ++souls;
+            }
+        }
+    }
+    const SpellId drain = *mm8::engineSpell(111);
+    for (int caster : {0, 4}) {
+        for (int rank = 1; rank <= 4; ++rank) {
+            const auto mastery = static_cast<Mastery>(rank);
+            for (int targetHP : {1, 2, 3, 4, 1000}) {
+                for (int state = 0; state < 4; ++state) {
+                    SCOPED_TRACE(fmt::format("Lifedrain caster{} mastery{} targetHP{} state{}", caster, rank, targetHP, state));
+                    ASSERT_NO_FATAL_FAILURE(rh::ready(game, drain, mastery, caster, CLASS_MM8_NOSFERATU));
+                    auto &source = pParty->pCharacters[caster];
+                    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+                    const int target = game.spawnMonster(pParty->pos + forward * 600, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+                    pActors[target].hp = targetHP;
+                    pActors[target].monsterInfo.resDark = 0;
+                    const auto owned = ore_test::ownedItems(*pParty);
+                    game.castSpell(caster, drain);
+                    game.tick(); // Ordinary confirmation queues the targeting window for the next frame.
+                    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+                    const std::array starts = {1, source.GetMaxHealth() - 1, source.GetMaxHealth(), source.GetMaxHealth() + 3};
+                    source.health = starts[state]; // Heal boundary fixture after the UI prefix, no natural wound or maximum-growth claim.
+                    ASSERT_NO_FATAL_FAILURE(spell_catalogue_test::pointAtPhysicalActor(game, target));
+                    rh::UpperRolls upper; // Declared integer upper endpoints preserve actual projectile and resistance dispatch.
+                    RandomEngine *previous = grng;
+                    MM_AT_SCOPE_EXIT(grng = previous);
+                    grng = &upper;
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    for (int frame = 0; frame < 120 && pActors[target].hp == targetHP; ++frame)
+                        game.tick();
+                    const int sides = rank <= 2 ? 3 : rank == 3 ? 5 : 7;
+                    const int damage = 11 * sides; // Original43974F:10 native dice plus3/5/7 base at the upper endpoint.
+                    EXPECT_EQ(pActors[target].hp, std::max(0, targetHP - damage));
+                    const int healed = std::max(1, std::min(targetHP / 3, damage / 3)); // Original437FC0 positive-hit minimum and pre-hit HP clip.
+                    EXPECT_EQ(source.health, std::min(source.GetMaxHealth(), starts[state] + healed));
+                    EXPECT_EQ(source.mana, 1000 - pSpellDatas[drain].mana_per_skill[mastery]);
+                    EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+                    ++drains;
+                }
+            }
+        }
+    }
+    gameTimer->setPaused(false);
+    EXPECT_EQ(divine, 50);
+    EXPECT_EQ(souls, 48);
+    EXPECT_EQ(drains, 160);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_Divine_daily_age_terminal_bank_inputs", divine);
+    testing::Test::RecordProperty("actual_SoulDrinker_count_distribution_inputs", souls);
+    testing::Test::RecordProperty("actual_Lifedrain_pre_hit_and_caster_cap_inputs", drains);
 }

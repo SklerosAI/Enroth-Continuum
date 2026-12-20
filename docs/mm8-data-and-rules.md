@@ -309,6 +309,12 @@ Running each MM8 table through the loader `Engine::SecondaryInitialization` call
 table it loads now reads MM8's data. `mapstats.txt` numbers 76 rows, but only the first 61 name a map, one per map in
 `games.lod`. The other rows are unused slots the loader skips. Two `spcitems.txt` enchantments change their target
 monster kind, so the slaying logic keyed on them is title data.
+The native weapon slaying reader in [MM8WeaponSlaying.h](../src/Engine/MM8/MM8WeaponSlaying.h) reads original
+creature ranges, enchantment comparisons and artifact exceptions. Melee resolves the physical main-hand owner,
+while offhand and bow retain their separate native exceptions. The first matching enchantment/artifact branch
+owns the result, including a nonmatching target. MM7 creature ranges and artifact identities remain in the MM7
+consumer. Actual positive and negative hits cover all four native branches in each of the three weapon roles.
+
 
 `monsters.txt` writes grandmaster as "GM", has blank rows after its 198 monsters, and names eight spells MM7's monster
 table doesn't. Three efreeti rows have "0" in the fly column. MM8-Rel.exe at `0x454256` compares that cell with "n"

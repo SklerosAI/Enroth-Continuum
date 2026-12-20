@@ -24,6 +24,7 @@
 #include "Engine/MM8/MM8SkillItemBonuses.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8Resistance.h"
+#include "Engine/MM8/MM8WeaponSlaying.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/AssetsManager.h"
@@ -1211,6 +1212,11 @@ int Character::CalculateMeleeDmgToEnemyWithWeapon(Item *weapon,
     if (engine->gameTitle() == GameTitle::MM6) {
         if (uTargetActorID > MONSTER_INVALID && mm6::weaponSlays(itemId, weapon->specialEnchantment, std::to_underlying(uTargetActorID)))
             totalDmg *= 2;
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        if (mm8::weaponSlays(mm8::weaponSlayingRules(), std::to_underlying(itemId),
+                std::to_underlying(weapon->specialEnchantment), std::to_underlying(uTargetActorID),
+                weapon == inventory.functionalEntry(ITEM_SLOT_MAIN_HAND).get()))
+            totalDmg *= 2;
     } else if (uTargetActorID > MONSTER_INVALID) {  // if an actor has been provided
         ItemEnchantment enchType =
             weapon->specialEnchantment;  // check against enchantments
@@ -1308,6 +1314,10 @@ int Character::CalculateRangedDamageTo(MonsterId uMonsterInfoID) {
 
     if (engine->gameTitle() == GameTitle::MM6) {
         if (uMonsterInfoID != MONSTER_INVALID && mm6::weaponSlays(bow->itemId, itemenchant, std::to_underlying(uMonsterInfoID)))
+            damage *= 2;
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        if (mm8::weaponSlays(mm8::weaponSlayingRules(), std::to_underlying(bow->itemId),
+                std::to_underlying(itemenchant), std::to_underlying(uMonsterInfoID), false))
             damage *= 2;
     } else if (uMonsterInfoID != MONSTER_INVALID) {  // check against bow enchantments
         if (itemenchant == ITEM_ENCHANTMENT_UNDEAD_SLAYING &&

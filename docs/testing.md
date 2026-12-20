@@ -78,6 +78,12 @@ refusal branch leaves the incoming manual/quick save endpoints unchanged before 
 `MM8SystemsActionLedger.h` publishes unique source-bound properties only after passing actions. Acceptance counts
 properties from whole passing cases, validates the input XML identities and excludes replays or setup credit.
 Hidden capture filters remain exact, isolated and separate from the regular gameplay matrix.
+`MM8SystemsCombat.NativeSlayingEnchantmentsUseOriginalMonsterKindsOnActualHits` exercises actual attacks for each
+native slaying branch and its MM7-numbered negative control through main-hand, offhand and bow roles. The matrix
+initializes once, supplies legal body/item and encounter fixtures, and conserves mana, owner HP, experience and
+all fifty physical inventories. `MM8WeaponSlaying.*` separately checks original operand decoding, malformed input,
+artifact role and branch precedence. These bounded controls do not establish all combat or gear combinations.
+
 
 
 `MM8EarlyQuestProfile` provides four exact disposable-profile filters: `DISABLED_AcceptLetter`,

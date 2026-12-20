@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <numbers>
 #include <string_view>
 #include <span>
 #include <vector>
@@ -15,9 +17,11 @@
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
@@ -26,6 +30,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
+#include "GUI/GUIButton.h"
 #include "GUI/UI/UIGame.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Math/TrigLut.h"
@@ -272,6 +277,31 @@ void incoming(EngineController& game, TestController& test, CommonTapeRecorder& 
     systemsAction(id, "real native melee hit consumes the specified incoming damage channel and occupied victim policy");
     pActors[actor].aiState = Removed;
 }
+void aimAtNativeBody(EngineController &game, int actor) {
+    // Native large-body centers can be transparent. Aim at a visible opaque region through the ordinary picker.
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+    const auto rect = (*viewport)->rect;
+    const auto pick = [](Pointi point) {
+        return engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), point.x, point.y,
+            &vis_anything_filter, &vis_face_filter).pid;
+    };
+    game.tick();
+    for (int y = rect.y + 4; y < rect.y + rect.h - 4; y += 4) {
+        for (int x = rect.x + 4; x < rect.x + rect.w - 4; x += 4) {
+            const Pointi point{x, y};
+            if (pick(point) != Pid::actor(actor) || pick(point + Pointi(4, 0)) != Pid::actor(actor) ||
+                pick(point + Pointi(0, 4)) != Pid::actor(actor))
+                continue;
+            game.moveMouse(point);
+            game.tick();
+            if (pick(point) == Pid::actor(actor))
+                return;
+        }
+    }
+    FAIL() << "No stable visible native actor pixel for actual attack input";
+}
+
 }  // namespace systems_combat
 
 GAME_TEST(MM8SystemsCombat, TenWeaponStylesCommitRealtimeBrokenAndTurnBasedInputsInOneGame) {
@@ -462,20 +492,33 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     ASSERT_TRUE(isOffscreenCapturePath(path));
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     ASSERT_FALSE(application->window()->isVisible());
-    ASSERT_NO_FATAL_FAILURE(systems_combat::create(game));
-    ASSERT_NO_FATAL_FAILURE(systems_combat::resetScene(game));
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
     auto &hero = pParty->pCharacters[0];
-    systems_combat::body(hero);
-    ASSERT_NO_FATAL_FAILURE(systems_combat::equip(hero, static_cast<ItemId>(6), ITEM_SLOT_MAIN_HAND));
-    const int actor = systems_combat::target(game, 250);
-    ASSERT_NO_FATAL_FAILURE(systems_combat::select(game, 0));
+    sc::body(hero);
+    ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+    hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->specialEnchantment = ITEM_ENCHANTMENT_DRAGON_SLAYING;
+    Actor *target = game.spawnMonster(sc::ahead(400), static_cast<MonsterId>(70), SPAWN_DUMMY);
+    const int actor = target->id;
+    target->hp = target->monsterInfo.hp = 10000;
+    target->monsterInfo.ac = 0;
+    ASSERT_TRUE(target->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+    const float vertical = target->pos.z + target->height / 2.0f - pParty->pos.z - pParty->eyeLevel;
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 90,
+        std::lround(std::atan2(vertical, 400.0f) * 180.0f / std::numbers::pi));
+    ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+    sc::UpperIntegerRollsRandom upper;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &upper;
     auto health = actorTapes.hp(actor);
     test.startTaping();
     game.tick();
-    game.pointMouseAtActor(actor);
+    ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     game.tick();
-    EXPECT_LT(health.back(), 10000);
+    EXPECT_EQ(health, tape(10000, 9982));
     EXPECT_GT(hero.timeToRecovery, 0_ticks);
     writeOffscreenCapture(path, drawOffscreenGameFrame(game));
 }
@@ -787,4 +830,87 @@ GAME_TEST(MM8SystemsCombat, EveryNativeFormUsesOrdinarySpecialConditionSavesEven
     EXPECT_EQ(contacts, 64);
     ::testing::Test::RecordProperty("native_forms", 16);
     ::testing::Test::RecordProperty("actual_condition_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeSlayingEnchantmentsUseOriginalMonsterKindsOnActualHits) {
+    // MM8 slaying weapons classified targets by MM7 creature numbers.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    struct Row { int enchantment; int target; bool slays; };
+    constexpr std::array rows = {Row{40, 70, true}, Row{40, 25, false}, Row{64, 49, true}, Row{64, 70, false},
+        Row{39, 28, true}, Row{39, 22, false}, Row{63, 73, true}, Row{63, 49, false}};
+    int contacts = 0;
+    for (int role = 0; role < 3; ++role) {
+        for (const auto &row : rows) {
+            SCOPED_TRACE(fmt::format("role{} native_enchantment{} target{} slays{}", role, row.enchantment, row.target, row.slays));
+            ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+            auto &hero = pParty->pCharacters[0];
+            sc::body(hero);
+            const ItemId weapon = role == 0 ? static_cast<ItemId>(1) : role == 1 ? static_cast<ItemId>(21) : sc::nativeType(ITEM_TYPE_BOW);
+            const ItemSlot slot = role == 0 ? ITEM_SLOT_MAIN_HAND : role == 1 ? ITEM_SLOT_OFF_HAND : ITEM_SLOT_BOW;
+            int otherHand = 0;
+            if (role == 1) {
+                ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(1), ITEM_SLOT_MAIN_HAND));
+                const auto main = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+                otherHand = main->GetDamageDice() * main->GetDamageRoll() + main->GetDamageMod();
+            }
+            ASSERT_NO_FATAL_FAILURE(sc::equip(hero, weapon, slot));
+            if (role == 1) {
+                ASSERT_GE(hero.maxSkillMastery(SKILL_DAGGER), MASTERY_EXPERT);
+                hero.setSkillValue(SKILL_DAGGER, CombinedSkillValue(4, MASTERY_EXPERT));
+            }
+            hero.inventory.entry(slot)->specialEnchantment = static_cast<ItemEnchantment>(row.enchantment);
+            const Item descriptor(weapon);
+            const int base = descriptor.GetDamageDice() * descriptor.GetDamageRoll() + descriptor.GetDamageMod();
+            const float distance = role == 2 ? 1200 : 400;
+            Actor *target = game.spawnMonster(sc::ahead(distance), static_cast<MonsterId>(row.target), SPAWN_DUMMY);
+            const int actor = target->id;
+            const float vertical = target->pos.z + target->height / 2.0f - pParty->pos.z - pParty->eyeLevel;
+            const int pitch = std::lround(std::atan2(vertical, distance) * 180.0f / std::numbers::pi);
+            ASSERT_EQ(target->monsterInfo.id, static_cast<MonsterId>(row.target));
+            ASSERT_EQ(target->monsterId, static_cast<MonsterId>(row.target));
+            target->hp = target->monsterInfo.hp = 10000;
+            target->monsterInfo.ac = 0;
+            ASSERT_TRUE(target->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1));
+            game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 90, pitch);
+            ASSERT_FALSE(pMonsterStats->infos[static_cast<MonsterId>(row.target)].internalName.empty());
+            auto damage = actorTapes.hp(actor);
+            auto mana = charTapes.mp(0);
+            auto ownerHp = charTapes.hp(0);
+            auto recovery = charTapes.isRecovering(0);
+            auto xp = tapes.custom(sc::experience);
+            auto owned = tapes.custom([] {
+                std::vector<std::vector<MM8ItemRecord>> result;
+                for (size_t roster = 0; roster < 50; ++roster) {
+                    auto &items = result.emplace_back();
+                    for (auto entry : pParty->pCharacters.rosterAt(roster).inventory.entries())
+                        items.push_back(captureMM8WorldItem(*entry, mm8::liveInventoryContext()));
+                }
+                return result;
+            });
+            sc::UpperIntegerRollsRandom upper;
+            RandomEngine *previous = grng;
+            ScopeGuard restore([&] { grng = previous; });
+            grng = &upper;
+            test.startTaping();
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(sc::aimAtNativeBody(game, actor));
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+            for (int frame = 0; frame < 160 && damage.back() == damage.front(); ++frame)
+                game.tick();
+            ASSERT_LT(damage.delta(), 0);
+            EXPECT_EQ(damage, tape(10000, 10000 - base * (row.slays ? 2 : 1) - otherHand));
+            EXPECT_CONTAINS(recovery, true);
+            EXPECT_EQ(mana, tape(17));
+            EXPECT_EQ(ownerHp, tape(10000));
+            EXPECT_EQ(xp, tape(xp.front()));
+            EXPECT_EQ(owned, tape(owned.front()));
+            test.stopTaping();
+            ++contacts;
+        }
+    }
+    EXPECT_EQ(contacts, 24);
+    ::testing::Test::RecordProperty("actual_native_slaying_contacts", contacts);
 }

@@ -76,7 +76,12 @@ stored spellbook ownership for all sixteen forms. Three fresh processes retain c
 then buy one rank through actual input for each selected owner and verify the saved result. Historical learned
 state remains separate from class acquisition ceilings. Four MM8 focused cases, three shared MM7 controls,
 both scoped static translation units and the hidden class-help frame pass. CLASS-16 closes, reaching eight of
-200. Native attack and damage-category consumer reconciliation is next.
+200. Native attack and damage-category consumer reconciliation continues. The next actual-hit probe reproduces
+MM7 creature classifications in MM8 slaying damage. The title-owned original-operand repair passes all four native
+branches through actual main-hand, offhand and bow hits in one initialized game. Synthetic decoding/refusal,
+MM7 baseline and weapon controls, MM6 weapon controls, scoped static checks and the hidden impact frame pass.
+This repair does not close the broader COMBAT-01 requirement. The next coherent batch covers remaining dagger,
+historical Unarmed and wand consumers, followed by the shared integration checkpoint.
 
 The installed app and owner profiles remain unchanged.
 

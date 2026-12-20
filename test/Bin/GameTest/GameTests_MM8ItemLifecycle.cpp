@@ -2464,3 +2464,249 @@ GAME_TEST(MM8ItemLifecycle, AuthoredLevelSevenScrollCorpseInputPreservesGoldType
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_authored_level_seven_corpse_modes", rows);
 }
+
+
+GAME_TEST(MM8ItemLifecycle, NativeDownstreamChanceAndEnchantmentFiltersUseEveryCategoryTierAndBoundedEndpoint) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    const bool old = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(old));
+    engine->config->gameplay.FixItemGeneration.setValue(true);
+    game.runGameRoutine([&] {
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        int contexts = 0, rows = 0, standardRows = 0, specialRows = 0, plainRows = 0;
+        // Native GOG grade dispatch, independently of the factory's Boolean filter expression. Row72 never enters random generation.
+        constexpr bool allowed[6][4] = {{false, false, false, false}, {false, false, false, false},
+            {true, true, false, false}, {true, true, true, false}, {false, true, true, true}, {false, false, false, true}};
+        for (int type = 0; type <= 11; ++type) {
+            const auto itemType = static_cast<ItemType>(type);
+            for (int tier = 1; tier <= 6; ++tier) {
+                const auto level = static_cast<ItemTreasureLevel>(tier);
+                ItemId first = ITEM_NULL, selected = ITEM_NULL;
+                int total = 0;
+                for (ItemId id : allSpawnableItems()) {
+                    if (pItemTable->items[id].type != itemType)
+                        continue;
+                    if (first == ITEM_NULL)
+                        first = id;
+                    const int weight = pItemTable->items[id].uChanceByTreasureLvl[level];
+                    if (selected == ITEM_NULL && weight > 0)
+                        selected = id;
+                    total += weight;
+                }
+                ASSERT_NE(first, ITEM_NULL);
+                if (selected == ITEM_NULL)
+                    selected = first;
+                std::vector<std::pair<int, int>> selection;
+                if (total)
+                    selection.emplace_back(total, 0);
+                const int standardChance = type < 3 ? 0 : pItemTable->standardEnchantmentChanceForEquipment[level];
+                const int specialChance = type < 3 ? pItemTable->specialEnchantmentChanceForWeapons[level] :
+                    pItemTable->specialEnchantmentChanceForEquipment[level];
+                for (bool forced : {false, true}) {
+                    ++contexts;
+                    std::set<int> chanceSamples;
+                    const int drawBound = type < 3 ? 100 : forced ? standardChance + specialChance : 100;
+                    const bool hasChanceDraw = type < 3 ? specialChance != 0 : standardChance != 0;
+                    if (hasChanceDraw) {
+                        chanceSamples = {0, drawBound - 1};
+                        for (int edge : {type < 3 ? specialChance : standardChance, standardChance + specialChance})
+                            for (int value : {edge - 1, edge})
+                                if (value >= 0 && value < drawBound)
+                                    chanceSamples.insert(value);
+                    } else {
+                        chanceSamples = {0};
+                    }
+                    std::set<int> expanded;
+                    for (int chance : chanceSamples) {
+                        std::vector<std::pair<int, int>> prefix = selection;
+                        if (hasChanceDraw) {
+                            if (type < 3) {
+                                prefix.emplace_back(100, chance);
+                            } else if (forced) {
+                                prefix.emplace_back(100, 99);
+                                prefix.emplace_back(drawBound, chance);
+                            } else {
+                                prefix.emplace_back(100, chance);
+                            }
+                        }
+                        const int route = !hasChanceDraw ? 0 : type < 3 ? (forced || chance < specialChance ? 2 : 0) :
+                            chance < standardChance ? 1 : chance < standardChance + specialChance ? 2 : 0;
+                        const bool full = expanded.insert(route).second;
+                        std::vector<std::pair<int, int>> pool;
+                        int poolTotal = 0;
+                        std::set<int> choices = {0};
+                        if (route == 1) {
+                            for (Attribute attr : allEnchantableAttributes()) {
+                                poolTotal += pItemTable->standardEnchantments[attr].chanceByItemType[itemType];
+                                pool.emplace_back(std::to_underlying(attr) + 1, poolTotal);
+                            }
+                        } else if (route == 2) {
+                            for (int id = 1; id <= 71; ++id) {
+                                const auto &enchantment = pItemTable->specialEnchantments[static_cast<ItemEnchantment>(id)];
+                                const int grade = enchantment.enchantmentLevel;
+                                ASSERT_GE(grade, 0);
+                                ASSERT_LE(grade, 3);
+                                const int weight = enchantment.chanceByItemType[itemType];
+                                if (!allowed[tier - 1][grade] || !weight)
+                                    continue;
+                                poolTotal += weight;
+                                pool.emplace_back(id, poolTotal);
+                            }
+                        }
+                        if (route) {
+                            ASSERT_GT(poolTotal, 0);
+                            if (full) {
+                                for (const auto &[id, cumulative] : pool)
+                                    for (int value : {cumulative - 1, cumulative})
+                                        if (value >= 0 && value < poolTotal)
+                                            choices.insert(value);
+                                choices.insert(poolTotal - 1);
+                            }
+                        }
+                        for (int raw : choices) {
+                            int enchantment = 0;
+                            if (route) {
+                                const int target = raw + (route == 2 ? 1 : 0);
+                                for (const auto &[id, cumulative] : pool) {
+                                    enchantment = id;
+                                    if (cumulative >= target)
+                                        break;
+                                }
+                            }
+                            const auto range = pItemTable->standardEnchantmentRangeByTreasureLevel[level];
+                            const std::set<int> strengths = route == 1 && full ? std::set<int>{range.front(), range.back()} :
+                                std::set<int>{route == 1 ? range.front() : 0};
+                            for (int strength : strengths) {
+                                SCOPED_TRACE(fmt::format("type={} tier={} forced={} chance={} route={} raw={} strength={}",
+                                    type, tier, forced, chance, route, raw, strength));
+                                auto script = prefix;
+                                if (route)
+                                    script.emplace_back(poolTotal, raw);
+                                if (route == 1)
+                                    script.emplace_back(range.back() - range.front() + 1, strength - range.front());
+                                forced_generation_test::ScriptRandom random(script);
+                                Item item;
+                                {
+                                    ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                                    if (forced)
+                                        pItemTable->generateMM8ItemWithForcedEnchantment(level, static_cast<RandomItemType>(type + 1), &item);
+                                    else
+                                        pItemTable->generateItem(level, static_cast<RandomItemType>(type + 1), &item);
+                                }
+                                int expectedStrength = strength;
+                                if (route == 1 && (enchantment == std::to_underlying(ATTRIBUTE_SKILL_ARMSMASTER) + 1 ||
+                                    enchantment == std::to_underlying(ATTRIBUTE_SKILL_DODGE) + 1 ||
+                                    enchantment == std::to_underlying(ATTRIBUTE_SKILL_UNARMED) + 1))
+                                    expectedStrength /= 2;
+                                if (route == 1)
+                                    expectedStrength = std::max(expectedStrength, 1);
+                                const auto expected = forced_generation_test::expectedItem(std::to_underlying(selected),
+                                    route == 1 ? enchantment : 0, route == 1 ? expectedStrength : 0, route == 2 ? enchantment : 0,
+                                    pItemTable->items[selected].identifyAndRepairDifficulty ? 0 : 1);
+                                EXPECT_TRUE(random.consumed());
+                                EXPECT_EQ(random.bounds, random.expectedBounds());
+                                EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()), expected);
+                                EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                                ++rows;
+                                standardRows += route == 1;
+                                specialRows += route == 2;
+                                plainRows += route == 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        EXPECT_EQ(contexts, 144);
+        ASSERT_GT(standardRows, 0);
+        ASSERT_GT(specialRows, 0);
+        ASSERT_GT(plainRows, 0);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_category_tier_force_contexts", contexts);
+        testing::Test::RecordProperty("native_downstream_endpoint_rows", rows);
+        testing::Test::RecordProperty("native_standard_endpoint_rows", standardRows);
+        testing::Test::RecordProperty("native_special_endpoint_rows", specialRows);
+        testing::Test::RecordProperty("native_plain_endpoint_rows", plainRows);
+    });
+}
+
+
+GAME_TEST(MM8ItemLifecycle, NativePotionAndWandQuantityEndpointsKeepTheirLiteralDrawBoundsAtEveryTier) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    const bool old = engine->config->gameplay.FixItemGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(old));
+    game.runGameRoutine([&] {
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        int rows = 0;
+        for (int role = 0; role < 3; ++role) {
+            const bool wand = role == 0;
+            const bool bottle = role == 2;
+            engine->config->gameplay.FixItemGeneration.setValue(!bottle);
+            for (int tier = 1; tier <= 6; ++tier) {
+                const auto level = static_cast<ItemTreasureLevel>(tier);
+                ItemId first = ITEM_NULL, selected = ITEM_NULL;
+                int total = 0, choice = 0;
+                for (ItemId id : allSpawnableItems()) {
+                    const auto &definition = pItemTable->items[id];
+                    if (definition.type != (wand ? ITEM_TYPE_WAND : ITEM_TYPE_POTION))
+                        continue;
+                    if (first == ITEM_NULL)
+                        first = id;
+                    const int weight = definition.uChanceByTreasureLvl[level];
+                    if (selected == ITEM_NULL && weight > 0 && (wand || id != ITEM_POTION_BOTTLE)) {
+                        selected = id;
+                        choice = total;
+                    }
+                    total += weight;
+                }
+                if (bottle) {
+                    ASSERT_EQ(first, ITEM_POTION_BOTTLE);
+                    selected = first; // Original raw0 keeps the first candidate even at a zero cumulative prefix.
+                    choice = 0;
+                } else if (selected == ITEM_NULL) {
+                    ASSERT_TRUE(wand);
+                    ASSERT_EQ(total, 0);
+                    selected = first;
+                }
+                ASSERT_NE(selected, ITEM_NULL);
+                for (bool maximum : {false, true}) {
+                    if (bottle && maximum)
+                        continue;
+                    SCOPED_TRACE(fmt::format("role={} tier={} maximum={}", role, tier, maximum));
+                    std::vector<std::pair<int, int>> script;
+                    if (total)
+                        script.emplace_back(total, choice);
+                    if (wand) {
+                        script.emplace_back(6, maximum ? 5 : 0);
+                    } else if (!bottle) {
+                        script.emplace_back(4, maximum ? 3 : 0);
+                        script.emplace_back(4, maximum ? 3 : 0);
+                    }
+                    Item item;
+                    item.mm8RawRecord = sourceRecord(0);
+                    forced_generation_test::ScriptRandom random(script);
+                    {
+                        ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                        pItemTable->generateItem(level, wand ? RANDOM_ITEM_WAND : RANDOM_ITEM_POTION, &item);
+                    }
+                    auto expected = forced_generation_test::expectedItem(std::to_underlying(selected),
+                        !wand && !bottle ? (maximum ? 8 : 2) * tier : 0, 0, 0,
+                        pItemTable->items[selected].identifyAndRepairDifficulty ? 0 : 1);
+                    if (wand) {
+                        const int charges = pItemTable->items[selected].damageMod + (maximum ? 6 : 1);
+                        expected.setRawDword(MM8ItemDword::CHARGES, charges);
+                        expected.setRawByte(MM8ItemByte::MAX_CHARGES, static_cast<uint8_t>(charges));
+                    }
+                    EXPECT_TRUE(random.consumed());
+                    EXPECT_EQ(random.bounds, random.expectedBounds());
+                    EXPECT_EQ(captureMM8WorldItem(item, mm8::liveInventoryContext()), expected);
+                    EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                    ++rows;
+                }
+            }
+        }
+        EXPECT_EQ(rows, 30);
+        testing::Test::RecordProperty("initialized_games", 1);
+        testing::Test::RecordProperty("native_potion_wand_quantity_rows", rows);
+    });
+}

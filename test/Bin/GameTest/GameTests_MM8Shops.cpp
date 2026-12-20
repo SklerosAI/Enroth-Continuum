@@ -20,6 +20,10 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8ShopRules.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/Random/Random.h"
+#include "Utility/ScopedRollback.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
@@ -1317,4 +1321,227 @@ GAME_TEST(MM8NativeClubShop, OriginalMiscClubsUseActualMagicShopServicesIndepend
     EXPECT_EQ(rows, 48);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_magic_shop_club_alias_service_rows", rows);
+}
+
+namespace shop_generation_trace {
+class ModelRandom : public RandomEngine {
+ public:
+    explicit ModelRandom(bool last) : last(last) {}
+    int random(int hi) override {
+        EXPECT_GT(hi, 0);
+        const int value = hi == 100 ? 99 : last ? hi - 1 : 0;
+        script.emplace_back(hi, value);
+        return value;
+    }
+    int peek(int hi) const override { return hi == 100 ? 99 : last ? hi - 1 : 0; }
+    float randomFloat() override { ADD_FAILURE() << "Stock factory unexpectedly used floating RNG"; return 0; }
+    void seed(int) override { ADD_FAILURE() << "Stock factory unexpectedly reseeded RNG"; }
+    bool last;
+    std::vector<std::pair<int, int>> script;
+};
+class ScriptRandom : public RandomEngine {
+ public:
+    explicit ScriptRandom(std::vector<std::pair<int, int>> script) : script(std::move(script)) {}
+    int random(int hi) override {
+        bounds.push_back(hi);
+        const size_t i = index++;
+        if (i >= script.size()) {
+            ADD_FAILURE() << "Unexpected extra stock draw";
+            return 0;
+        }
+        EXPECT_EQ(hi, script[i].first);
+        EXPECT_GE(script[i].second, 0);
+        EXPECT_LT(script[i].second, hi);
+        return script[i].second;
+    }
+    int peek(int hi) const override { return index < script.size() ? script[index].second : 0; }
+    float randomFloat() override { ADD_FAILURE() << "Stock callback unexpectedly used floating RNG"; return 0; }
+    void seed(int) override { ADD_FAILURE() << "Stock callback unexpectedly reseeded RNG"; }
+    size_t index = 0;
+    std::vector<std::pair<int, int>> script;
+    std::vector<int> bounds;
+};
+static std::pair<int, int> nativeSelection(int house, HouseType type, bool special, int slot, int choice) {
+    const auto &exe = mm8::executable();
+    if (type == HOUSE_TYPE_WEAPON_SHOP) {
+        const uint32_t row = (special ? 0x5029CE : 0x50279A) + 10 * house;
+        return {exe.i16(row), exe.i16(row + 2 + 2 * choice)};
+    }
+    if (type == HOUSE_TYPE_ARMOR_SHOP) {
+        const uint32_t row = (special ? 0x502A64 : 0x502830) + 10 * (2 * house - 30 + (slot >= 4));
+        return {exe.i16(row), exe.i16(row + 2 + 2 * choice)};
+    }
+    if (type == HOUSE_TYPE_MAGIC_SHOP)
+        return {exe.i16((special ? 0x502B42 : 0x50290E) + 2 * house), 22};
+    return {exe.i16((special ? 0x502B44 : 0x5028FA) + 2 * house), special ? 44 : 45};
+}
+static int checkAllNativeStockMetadata() {
+    const auto &rules = mm8::serviceRules();
+    int rows = 0;
+    for (bool special : {false, true}) {
+        const auto &stock = special ? rules.specialStock : rules.standardStock;
+        for (int house = 1; house <= 14; ++house) {
+            for (int choice = 0; choice < 4; ++choice) {
+                const auto [level, kind] = nativeSelection(house, HOUSE_TYPE_WEAPON_SHOP, special, 0, choice);
+                EXPECT_EQ(stock.weaponShops[house].level, level);
+                EXPECT_EQ(stock.weaponShops[house].kinds[choice], kind);
+            }
+            ++rows;
+        }
+        for (int house = 15; house <= 28; ++house) {
+            for (int row = 0; row < 2; ++row) {
+                for (int choice = 0; choice < 4; ++choice) {
+                    const auto [level, kind] = nativeSelection(house, HOUSE_TYPE_ARMOR_SHOP, special, row * 4, choice);
+                    EXPECT_EQ(stock.armorShops[house][row].level, level);
+                    EXPECT_EQ(stock.armorShops[house][row].kinds[choice], kind);
+                }
+                ++rows;
+            }
+        }
+        for (int house = 29; house <= 41; ++house) {
+            EXPECT_EQ(stock.magicShopLevels[house], nativeSelection(house, HOUSE_TYPE_MAGIC_SHOP, special, 0, 0).first);
+            ++rows;
+        }
+        for (int house = 42; house <= 53; ++house) {
+            EXPECT_EQ(stock.alchemistLevels[house], nativeSelection(house, HOUSE_TYPE_ALCHEMY_SHOP, special, 6, 0).first);
+            ++rows;
+        }
+    }
+    return rows;
+}
+static MM8ItemRecord seed(int bank, int slot) {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::FLAGS, 0x80000000);
+    result.setRawDword(MM8ItemDword::ENCHANTMENT, 0x11223344);
+    result.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 0x55667788);
+    result.setRawDword(MM8ItemDword::CHARGES, 0x12345678);
+    result.setRawByte(MM8ItemByte::OWNER, 13);
+    result.setRawByte(MM8ItemByte::MAX_CHARGES, 13 + slot);
+    result.setRawByte(MM8ItemByte::PADDING, 0x80 + bank * 16 + slot);
+    return result;
+}
+} // namespace shop_generation_trace
+
+GAME_TEST(MM8Shops, NativeVenueCallbacksUseOriginalConfigurationDrawsCountsAndWholeStockOwners) {
+    MM8VendorRefreshFlags refresh(false);
+    createClassProfileHero(game);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
+    engine->config->debug.NoDamage.setValue(true);
+    const int metadataRows = shop_generation_trace::checkAllNativeStockMetadata();
+    int venues = 0, banks = 0, records = 0, delegates = 0, kindDraws = 0, recipes = 0, clubReplacements = 0;
+    for (const ShopVenue &venue : shopVenues) {
+        SCOPED_TRACE(fmt::format("house={} type={}", venue.house, std::to_underlying(venue.type)));
+        refresh.setEnabled(false);
+        const HouseId house = static_cast<HouseId>(venue.house);
+        const QuestBit bit = static_cast<QuestBit>(venue.guardBit);
+        const bool previousBit = venue.guardBit && pParty->_questBits[bit];
+        MM_AT_SCOPE_EXIT(if (venue.guardBit) pParty->_questBits.set(bit, previousBit));
+        if (venue.guardBit)
+            pParty->_questBits.reset(bit);
+        pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) + Duration::fromHours(9);
+        ASSERT_NO_FATAL_FAILURE(enterAuthoredShopVenue(game, venue));
+        auto *shop = dynamic_cast<GUIWindow_Shop *>(window_SpeakInHouse.get());
+        ASSERT_NE(shop, nullptr);
+        game.runGameRoutine([&] {
+            const int count = mm8::executable().u8(0x5029D0 + std::to_underlying(venue.type));
+            ASSERT_EQ(count, originalShopSlots(venue.type));
+            for (int bank = 0; bank < 2; ++bank) {
+                auto &stock = bank ? pParty->specialItemsInShops[house] : pParty->standartItemsInShops[house];
+                for (int slot = 0; slot < 12; ++slot)
+                    applyMM8WorldItem(shop_generation_trace::seed(bank, slot), MM8InventoryContext({}), &stock[slot]);
+            }
+            pParty->InTheShopFlags[house] = true;
+            const auto ledger = pParty->mm8GeneratedArtifacts;
+            const auto before = liveShopStockReceipt();
+            auto expected = before;
+            std::vector<std::pair<int, int>> script;
+            for (int bank = 0; bank < 2; ++bank) {
+                for (int slot = 0; slot < count; ++slot) {
+                    const bool special = bank != 0;
+                    MM8ItemRecord record;
+                    if (venue.type == HOUSE_TYPE_ALCHEMY_SHOP && slot < 6) {
+                        // Native Reset retains only MAX/padding before the fixed NUMBER write. Top rows skip Identify.
+                        record.setRawByte(MM8ItemByte::MAX_CHARGES, 13 + slot);
+                        record.setRawByte(MM8ItemByte::PADDING, 0x80 + bank * 16 + slot);
+                        if (special) {
+                            const int value = slot % 2 ? 31 : 0;
+                            script.emplace_back(32, value);
+                            record.setRawDword(MM8ItemDword::NUMBER, 700 + value);
+                            ++recipes;
+                        } else {
+                            record.setRawDword(MM8ItemDword::NUMBER, 220);
+                        }
+                    } else {
+                        const int choice = (slot + bank * 2) % 4;
+                        const auto [level, kind] = shop_generation_trace::nativeSelection(venue.house, venue.type, special, slot, choice);
+                        ASSERT_GE(level, 1);
+                        ASSERT_LE(level, 6);
+                        if (venue.type == HOUSE_TYPE_WEAPON_SHOP || venue.type == HOUSE_TYPE_ARMOR_SHOP) {
+                            script.emplace_back(4, choice);
+                            ++kindDraws;
+                        }
+                        Item item;
+                        shop_generation_trace::ModelRandom model(special);
+                        {
+                            ScopedRollback<RandomEngine *> restoreRandom(&grng, &model);
+                            pItemTable->generateItem(static_cast<ItemTreasureLevel>(level), static_cast<RandomItemType>(kind), &item);
+                        }
+                        script.insert(script.end(), model.script.begin(), model.script.end());
+                        if (!special && venue.type == HOUSE_TYPE_MAGIC_SHOP &&
+                            (std::to_underlying(item.itemId) == 76 || std::to_underlying(item.itemId) == 77)) {
+                            item.Reset();
+                            mm8::setItemIdIntoNull(&item, ITEM_POTION_BOTTLE);
+                            ++clubReplacements;
+                        }
+                        item.SetIdentified();
+                        record = captureMM8WorldItem(item, mm8::liveInventoryContext());
+                        ++delegates;
+                    }
+                    (bank ? expected[venue.house - 1].special : expected[venue.house - 1].standard)[slot] = shopStockItemBytes(record);
+                    ++records;
+                }
+                ++banks;
+            }
+            expected[venue.house - 1].deadline = (pParty->GetPlayingTime() +
+                Duration::fromDays(houseTable[house].generation_interval_days)).ticks();
+            refresh.setEnabled(true);
+            shop_generation_trace::ScriptRandom random(script);
+            {
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                shop->onHouseEntered(); // Actual public callback invokes the original generators, isolated from cosmetic shelf placement draws.
+            }
+            EXPECT_EQ(random.index, random.script.size());
+            EXPECT_EQ(liveShopStockReceipt(), expected);
+            EXPECT_FALSE(pParty->InTheShopFlags[house]);
+            EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+            shop_generation_trace::ScriptRandom noDraw({});
+            {
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &noDraw);
+                shop->onHouseEntered(); // The existing capability is once per real vendor window, not repeated stock publication.
+            }
+            EXPECT_TRUE(noDraw.bounds.empty());
+            EXPECT_EQ(liveShopStockReceipt(), expected);
+        });
+        refresh.setEnabled(false);
+        game.goToGame();
+        ++venues;
+    }
+    EXPECT_EQ(metadataRows, 134);
+    EXPECT_GT(clubReplacements, 0);
+    EXPECT_EQ(venues, 24);
+    EXPECT_EQ(banks, 48);
+    EXPECT_EQ(records, 456);
+    EXPECT_EQ(delegates, 396);
+    EXPECT_EQ(kindDraws, 168);
+    EXPECT_EQ(recipes, 30);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_shop_configuration_rows", metadataRows);
+    testing::Test::RecordProperty("native_standard_magic_club_replacements", clubReplacements);
+    testing::Test::RecordProperty("native_shop_venues", venues);
+    testing::Test::RecordProperty("native_shop_bank_traces", banks);
+    testing::Test::RecordProperty("native_shop_stock_records", records);
+    testing::Test::RecordProperty("native_shop_factory_delegations", delegates);
+    testing::Test::RecordProperty("native_shop_kind_draws", kindDraws);
+    testing::Test::RecordProperty("native_shop_recipe_draws", recipes);
 }

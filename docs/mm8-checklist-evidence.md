@@ -2736,6 +2736,70 @@ Source owners:
 Limit: Gear, class/skill state, afflictions and placement are declared prerequisites. Natural acquisition,
 complete numeric enchantment/effect catalogues and service/acquisition conflicts retain their separate requirements.
 
+### ITEM-09
+
+Actual specialist inspection and paid shop services cover ordinary families, native Special cutoffs and adverse
+Relic state recovery. Both Club definitions retain the original magic-shop category independently of the combat
+alias. Actual sale, identification and repair have positive and refusal controls. Three fresh processes save the
+Club sources before service, perform paid identification/repair after loading, then verify their retained results.
+
+Shop input covers all four families, both banks, poor/full and held-cursor refusals, successful one-time purchase
+and sale, category/stolen/zero-value/recipe boundaries and refresh deadlines. Guild stock keeps its physical groups.
+Actual AI theft distinguishes bag, equipped, empty, nonregular, held and inactive owners. Full stolen slots and
+original/corrected feedback retain their draws. Earned corpse recovery keeps full-pack/cursor fallback distinct.
+Native class ceilings do not admit player Stealing, and the original monster catalogue has no natural Steal row.
+The AI program is therefore an explicit supported fixture, without claiming imported/custom providers absent.
+
+Actual ore reward topics, ground/chest/corpse input, portrait/Inn transfers and exhausted-source controls compose
+with full-capacity publication kernels. Kernel Set/Add/Give observations remain separate from native event UI.
+
+Source: [shops](../test/Bin/GameTest/GameTests_MM8Shops.cpp),
+[theft](../test/Bin/GameTest/GameTests_MM8StolenRecovery.cpp),
+[chests](../test/Bin/GameTest/GameTests_MM8ChestTransactions.cpp),
+[ground and artifact acquisition](../test/Bin/GameTest/GameTests_MM8ArtifactAcquisitions.cpp),
+[reward topics](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp).
+
+Limit: Declared gear, skills, funds, placement and theft programs isolate transactions. Natural campaign acquisition
+and every quest route retain their separate requirements.
+
+### ITEM-10
+
+Actual inputs cover weapon styles, every native Wand source, all physical spell-scroll sources and message-scroll
+reading/refusal. The learned/cast catalogue retains one initialization, distinct from the one-game physical-scroll
+catalogue. Scrolls retain their native Master override, actual target cancellation/refund, source consumption,
+zero-mana casting and unchanged learned state.
+
+The potion domain separates the empty bottle, buffs, cures, permanent effects, instant resources/aging and
+item-target sources. Every reagent reaches all five occupied recipients. Visual nonusable and quest definitions
+retain their whole cursor owner on portrait refusal. The native misc actions include food, Horseshoe choices,
+calendar Amulet outcomes and form-dependent Ogre Ear reactions. Nonvisual and unused definitions are explicitly
+excluded from playable credit. Quest hand-ins retain their campaign/service input owners.
+
+Source: [item input](../test/Bin/GameTest/GameTests_MM8ItemUse.cpp),
+[learned and scroll catalogues](../test/Bin/GameTest/GameTests_MM8CampaignSpellCatalogue.cpp),
+[Wands and weapon inputs](../test/Bin/GameTest/GameTests_MM8SystemsCombat.cpp),
+[potion application](../test/Bin/GameTest/GameTests_MM8ItemEffects.cpp).
+
+Limit: Class, resource, gear and placement prerequisites are fixtures. This accepts the supported UI-use families,
+without natural acquisition, every quest route or heard-media acceptance.
+
+### ITEM-11
+
+The independently decoded ordered recipe and note tables reach actual mixing at every mastery. Catalyst inputs
+cover both orientations, asymmetric power, free/full bags, exact successful records and returned-bottle disposition.
+All weapon-potion sources reach actual accepted and refused item targets under both source-consumption policies.
+Elemental contacts, Slaying and Swift compose with hardening's production break-all, potion/book recharge followed
+by real Wand input, permanent-potion receipts and native repeat behavior. Special consumables compose with the
+accepted ITEM-10 source-family disposition.
+
+Source: [recipe and application catalogue](../test/Bin/GameTest/GameTests_MM8ItemEffects.cpp),
+[hardening, recharge and permanent receipts](../test/Bin/GameTest/GameTests_MM8ItemContinuation.cpp),
+[ordinary-file continuation](../test/Bin/GameTest/GameTests_MM8ItemContinuationProfile.cpp),
+[misc and reagent input](../test/Bin/GameTest/GameTests_MM8ItemUse.cpp).
+
+Limit: Recipes, ranks and physical sources are declared fixtures. Complete numeric enchantment/artifact effects
+and temporary-effect consumer timing remain ITEM-12. Natural acquisition and campaign hand-ins remain separate.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -134,8 +134,10 @@ assertions, fixture setup or repeated accepted checks. Preserve every requiremen
 | 9 | Complete class creation, promotion, equipment and retained journeys | 5 |
 | 10 | Native data, startup, events, services, books, saves, UI, media, campaign and custom consumers | 100 |
 
-The initial CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14, CLASS-16, COMBAT-01, COMBAT-02, COMBAT-03, COMBAT-04, COMBAT-09, COMBAT-10, ITEM-01, ITEM-02, ITEM-03, ITEM-06 and ITEM-07 requirements close.
-Continue ITEM-08 item states, ITEM-09 services/acquisition conflicts and ITEM-10 actual item use.
+The initial CLASS-01, CLASS-06, CLASS-07, CLASS-08, CLASS-11, CLASS-12, CLASS-14, CLASS-16, COMBAT-01,
+COMBAT-02, COMBAT-03, COMBAT-04, COMBAT-09, COMBAT-10, ITEM-01, ITEM-02, ITEM-03, ITEM-06, ITEM-07, ITEM-08,
+ITEM-09, ITEM-10 and ITEM-11 requirements close.
+Continue ITEM-12 effects, ITEM-13 producer/RNG domains and ITEM-14 provenance.
 Reuse accepted native growth, teacher, regeneration and spell witnesses. Add only missing consumers or branches.
 The local SSD queue preserves all 200 literal requirements,
 prior missing predicates and source/test locators. Its state records the next ID, completed IDs, blockers and

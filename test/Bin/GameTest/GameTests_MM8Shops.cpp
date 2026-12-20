@@ -782,6 +782,17 @@ GAME_TEST(MM8Shops, DISABLED_ArtifactServiceCapture) {
     }
 }
 
+static int retainedClubServiceCost() {
+    const float multiplier = houseTable[static_cast<HouseId>(29)].fPriceMultiplier;
+    int cost = 0;
+    for (int number : {76, 77}) {
+        Item item(static_cast<ItemId>(number));
+        cost += std::max(1, static_cast<int>(multiplier * 50));
+        cost += std::max(1, static_cast<int>(item.GetValue() / (6.0f - multiplier)));
+    }
+    return cost;
+}
+
 static void expectRetainedShopItems(bool sold) {
     ASSERT_EQ(pParty->pCharacters.size(), 1);
     const auto &hero = pParty->pCharacters[0];
@@ -795,7 +806,16 @@ static void expectRetainedShopItems(bool sold) {
     ASSERT_TRUE(static_cast<bool>(zeroValue));
     EXPECT_TRUE(zeroValue->IsIdentified());
     EXPECT_FALSE(zeroValue->IsBroken());
-    EXPECT_EQ(pParty->GetGold(), sold ? 10761 : 7333);
+    for (int number : {76, 77}) {
+        const auto club = hero.inventory.find(static_cast<ItemId>(number));
+        ASSERT_TRUE(club);
+        EXPECT_EQ(club->IsIdentified(), sold);
+        EXPECT_EQ(club->IsBroken(), !sold);
+        const auto record = captureMM8WorldItem(*club, mm8::liveInventoryContext());
+        EXPECT_EQ(record.rawDword(MM8ItemDword::FLAGS), sold ? 0x80000005u : 0x80000006u);
+        EXPECT_EQ(record.rawByte(MM8ItemByte::PADDING), 0xD6);
+    }
+    EXPECT_EQ(pParty->GetGold(), sold ? 10761 - retainedClubServiceCost() : 7333);
 }
 
 GAME_TEST(MM8ShopProfile, DISABLED_WriteProfile) {
@@ -818,6 +838,12 @@ GAME_TEST(MM8ShopProfile, DISABLED_WriteProfile) {
         EXPECT_TRUE(entry->IsIdentified());
         EXPECT_FALSE(entry->IsBroken());
     }
+    for (int number : {76, 77}) {
+        Item club;
+        mm8::setItemIdIntoNull(&club, static_cast<ItemId>(number), 0x80000006u);
+        club.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xD6);
+        ASSERT_TRUE(hero.inventory.tryAdd(club)); // Physical source fixture saved before any Club service.
+    }
     expectRetainedShopItems(false);
     expectProfileStockBoundaries();
     game.goToGame();
@@ -839,6 +865,19 @@ GAME_TEST(MM8ShopProfile, DISABLED_ContinueProfile) {
     expectProfileStockBoundaries();
     expectRetainedShopItems(false);
     auto &hero = pParty->pCharacters[0];
+    // Both restored Club definitions must reach paid native services even with the combat alias enabled.
+    engine->config->gameplay.TreatClubAsMace.setValue(true);
+    for (int action : {1, 2}) {
+        inventoryService(game, static_cast<HouseId>(29), action);
+        currentLocationInfo().reputation = 0;
+        for (int number : {76, 77}) {
+            const auto club = hero.inventory.find(static_cast<ItemId>(number));
+            ASSERT_TRUE(club);
+            clickItem(game, itemPixel(club));
+            EXPECT_TRUE(club->IsIdentified());
+            EXPECT_EQ(club->IsBroken(), action == 1);
+        }
+    }
     inventoryService(game, static_cast<HouseId>(1), 0);
     const auto entry = hero.inventory.find(static_cast<ItemId>(538));
     ASSERT_TRUE(static_cast<bool>(entry));

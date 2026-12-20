@@ -373,11 +373,11 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [x] **ITEM-07** Verify two-handed/offhand rules, weapon families, armor, rings and species-specific equipment
   constraints.
 - [x] **ITEM-08** Exercise broken/cursed/temporary/identified/unidentified items and recovery after repair or expiry.
-- [ ] **ITEM-09** Verify identification, repair, theft, sale, purchase, rewards and full-inventory/cursor conflict
+- [x] **ITEM-09** Verify identification, repair, theft, sale, purchase, rewards and full-inventory/cursor conflict
   behavior.
-- [ ] **ITEM-10** Verify weapons, wands, scrolls, books, potions, reagents, bottles, food and quest-item use through
+- [x] **ITEM-10** Verify weapons, wands, scrolls, books, potions, reagents, bottles, food and quest-item use through
   actual UI.
-- [ ] **ITEM-11** Close potion mixing, hardening, recharging, enchantment and special consumable behavior.
+- [x] **ITEM-11** Close potion mixing, hardening, recharging, enchantment and special consumable behavior.
 - [ ] **ITEM-12** Verify every weapon enchantment, artifact/relic bonus and temporary equipment effect at its actual
   consumer.
 - [ ] **ITEM-13** Verify native random pools, exclusions, gold, quantity, treasure level and RNG draw behavior.

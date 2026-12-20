@@ -889,6 +889,12 @@ See [typed selector](../src/Engine/MM8/MM8TypedItemGeneration.h),
 [profile continuation](../test/Bin/GameTest/GameTests_MM8ChestProfile.cpp) and
 [legacy factory controls](../test/Bin/GameTest/GameTests_1500.cpp).
 
+World treasure uses the original chest treasure-range table (`0x44EA87..0x44EABF`), including native level seven
+on the two lowest map levels. Generated artifacts keep their item payload through sprite publication
+(`0x44EC0B..0x44EC8F`). Exhausted artifact pools return without a fallback. Gold still uses the authored spawn tier,
+and the ordinary family selection spans twenty-seven entries. These native producer rules do not assert a
+bit-for-bit CRT stream or complete ITEM-13 acceptance.
+
 ## Artifact combat and falling effects
 
 MM8's on-hit artifact dispatch is distinct from MM7's named-item constants. The original GOG dispatcher at
@@ -1000,6 +1006,8 @@ recognizes twelve trained item-skill keywords and assigns other tokens, includin
 (`0x45620F..0x45639E`). Both the original quote (`0x491D3D`) and action (`0x4BDCA8`) accept that category.
 The port's hidden Club tag retains this compatibility in both combat-alias settings. Trained Mace items remain
 incompatible. The sale, identification and repair paths consume the same original item identity.
+The existing three-phase shop profile retains both Club sources before services, applies paid identification and repair
+after a fresh load, then checks their opaque item flags and completed states after another fresh load.
 
 The original alchemy recipe quote and action gates disagree. A native recipe can receive a sale quote while the
 transaction handler refuses it. This quirk remains separate from the artifact correction. The original alchemist
@@ -1465,6 +1473,11 @@ Amulet sources use native character conditions. Actual Remove Curse clears the c
 rewriting fixed Relic penalties or opaque item bits. Actual repair restores adverse Relic attributes on re-equipping,
 and physical removal restores unbuffed stats. Special definitions, ordinary specialist recovery and temporary
 weapon expiry compose under ITEM-08. Natural acquisition and full numeric effect catalogues stay separate.
+
+The original elapsed-recovery lookup (`0x48FDDD..0x48FE4A`), called by Recover at `0x48FB86`, scans functional
+equipment for Special17 only. Native relic533 shares the MM7 Elven Chainmail number but supplies no implicit
+recovery effect. The MM7 numeric shortcut therefore does not apply to MM8. Special17 has zero native generation
+weight, so an injected Special17 item is a consumer fixture rather than evidence of natural acquisition.
 
 ## Native vitality state and derived values
 

@@ -112,8 +112,15 @@ Continue ITEM-09 services/acquisition conflicts, ITEM-10 actual use and ITEM-11 
 The open service-conflict batch adds held-source conservation for every native shop family/bank, complete occupied
 party capacity and event-publication kernel rows, and original ore-topic reward/full-bag input. Nine focused
 checks, scoped static checks and one hidden shop frame pass. Kernel observations remain distinct from actual UI.
-ITEM-09 stays open for its remaining domain audit and parallel theft lane. The source runtime and installed apps
-remain unchanged.
+The subsequent parallel integration completes service-conflict, supported item-use and consumable domains. It
+repairs original Club shop classification, an MM7 numeric recovery alias on MM8 relic533 and world artifact payload
+loss. The frozen shared checkpoint passes 2,114 units, 938 MM8, 844 MM7 and seventeen enabled MM8 checks. All
+forty-five declared optional/reference skips retain their enabling triggers. The Club shop gate passes three fresh
+processes, and scoped static checks pass. MM6 retains its unchanged early world delegate and legacy service paths,
+with both affected recovery controls passing. ITEM-09, ITEM-10 and ITEM-11 close at twenty-three of the requested
+200 requirements, leaving 377 formal items open. Continue ITEM-12 effects, ITEM-13 producer/RNG domains and
+ITEM-14 provenance. The world producer's additional fresh-file witness remains in its ITEM-13 lane.
+Installed apps and owner profiles remain unchanged.
 
 
 
@@ -522,13 +529,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 198 | 445 |
+| Main delivery | 78 | 162 | 201 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 280 | 660 |
+| Total | 154 | 244 | 283 | 660 |
 
-The current census is **280 of 660**, or 42.4%, with **380 open**. Excluding foundations and separately deferred
-work gives **265 of 634 active delivery/GrayFace requirements**, or 41.8%. These are fixed requirement counts,
+The current census is **283 of 660**, or 42.9%, with **377 open**. Excluding foundations and separately deferred
+work gives **268 of 634 active delivery/GrayFace requirements**, or 42.3%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

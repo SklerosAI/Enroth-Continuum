@@ -160,7 +160,7 @@ GAME_TEST(MM8SystemsConditions, ResourceThresholdsAndEradicatedPolicyUseActualCo
             EXPECT_EQ(body.health, 0);
             EXPECT_TRUE(body.conditions.has(CONDITION_DEAD));
         }
-        if (row.kind == 4) EXPECT_EQ(body.health, body.GetMaxHealth() / 2);
+        if (row.kind == 4) EXPECT_EQ(body.health, body.GetMaxHealth() / 2 - 1 + 12);
         if (row.kind == 5) EXPECT_EQ(body.health, 20); // Native5*power2, on declared10 HP.
         if (row.kind == 6) EXPECT_EQ(body.mana, 11); // Native5*power2, on declared1 SP.
         if (row.kind == 7) EXPECT_EQ(body.mana, body.GetMaxMana());

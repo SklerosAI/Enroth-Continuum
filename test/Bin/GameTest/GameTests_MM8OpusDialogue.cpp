@@ -402,6 +402,9 @@ GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReof
         return window_SpeakInHouse && window_SpeakInHouse->houseId() == clericHouse ? uCurrentHouse_Animation : -1;
     });
     NPCData &cleric = pNPCStats->pNPCData[clericNpc];
+    auto refreshAtHire = tapes.custom([&cleric, npc = remaining.npc] {
+        return std::pair(cleric.Hired(), greetedState(pNPCStats->pNPCData[npc]));
+    });
     auto partySize = tapes.custom([] { return static_cast<int>(pParty->pCharacters.size()); });
     auto roster = tapes.custom([] {
         std::vector<int> ids;
@@ -424,6 +427,8 @@ GAME_TEST(MM8HouseDialogue, EveryVisitGreetsAnimatesAndClosesAndReentryNeverReof
     }
     test.stopTaping();
     EXPECT_EQ(remainingGreeting, tape(std::string("none"), std::string("first"), std::string("second")));
+    EXPECT_EQ(refreshAtHire, tape(std::pair(false, std::string("none")), std::pair(false, std::string("first")),
+                                 std::pair(true, std::string("second"))));
     EXPECT_EQ(residualOffer, tape(false, true, false, true, false, true, false));
     const int clericAnimation = houseTable[clericHouse].uAnimationID;
     EXPECT_EQ(refreshRoom, tape(-1, clericAnimation, -1, clericAnimation, -1, clericAnimation, -1));

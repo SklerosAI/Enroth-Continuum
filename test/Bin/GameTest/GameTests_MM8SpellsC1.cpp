@@ -1479,4 +1479,50 @@ GAME_TEST(MM8FireAirOffensiveConsumers, NativeSpraysMinesAndVisibleAreaContactsS
     testing::Test::RecordProperty("actual_Sparks_Spike_vulnerable_immune_contacts", contacts);
     testing::Test::RecordProperty("actual_Fireball_Inferno_area_groups", areas);
     testing::Test::RecordProperty("actual_indoor_outdoor_refusals", refusals);
+    int auras = 0;
+    for (const auto [mastery, enchantment] : {std::pair{MASTERY_NOVICE, ITEM_ENCHANTMENT_OF_FIRE},
+            std::pair{MASTERY_EXPERT, ITEM_ENCHANTMENT_OF_FLAME}, std::pair{MASTERY_MASTER, ITEM_ENCHANTMENT_OF_INFERNOS},
+            std::pair{MASTERY_GRANDMASTER, ITEM_ENCHANTMENT_OF_INFERNOS}}) {
+        SCOPED_TRACE(fmt::format("Fire Aura native inventory producer mastery{}", std::to_underlying(mastery)));
+        ASSERT_NO_FATAL_FAILURE(fo::prepare(game, SPELL_FIRE_FIRE_AURA, mastery));
+        hero.inventory.clear();
+        const auto weapon = hero.inventory.add({0, 0}, effect_test::nativeItem(static_cast<ItemId>(3)));
+        ASSERT_TRUE(weapon); // Explicit common native weapon acquisition, never a natural loot claim.
+        const auto before = ore_test::nativeItem(*weapon);
+        auto expectedOwners = ore_test::ownedItems(*pParty);
+        const auto skill = hero.getSkillValue(SKILL_FIRE);
+        const int mana = hero.mana;
+        const auto gold = pParty->GetGold();
+        game.castSpell(0, SPELL_FIRE_FIRE_AURA);
+        game.tick();
+        ASSERT_NE(dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
+        const Time start = pParty->GetPlayingTime();
+        game.pressAndReleaseButton(BUTTON_LEFT, effect_test::point(weapon));
+        game.tick(2);
+        auto expected = before;
+        expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, std::to_underlying(enchantment));
+        expected.setRawDword(MM8ItemDword::FLAGS, expected.rawDword(MM8ItemDword::FLAGS) |
+            std::to_underlying(ITEM_AURA_EFFECT_RED) | (mastery < MASTERY_GRANDMASTER ? std::to_underlying(ITEM_TEMP_BONUS) : 0));
+        if (mastery < MASTERY_GRANDMASTER)
+            expected.setExpirationBits(static_cast<uint64_t>((start + Duration::fromHours(7)).ticks()));
+        int changed = 0;
+        for (auto &owner : expectedOwners)
+            for (auto &item : owner)
+                if (item == before) {
+                    item = expected;
+                    ++changed;
+                }
+        ASSERT_EQ(changed, 1);
+        EXPECT_EQ(ore_test::nativeItem(*weapon), expected); // Every untouched native field includes retained owner and padding.
+        EXPECT_EQ(ore_test::ownedItems(*pParty), expectedOwners);
+        EXPECT_EQ(hero.mana, mana - pSpellDatas[SPELL_FIRE_FIRE_AURA].mana_per_skill[mastery]);
+        EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), skill);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        EXPECT_GT(hero.timeToRecovery, 0_ticks);
+        ASSERT_NO_FATAL_FAILURE(effect_test::settle(game)); // End the real visual owner before the next independent row.
+        ++auras;
+    }
+    EXPECT_EQ(auras, 4);
+    testing::Test::RecordProperty("actual_FireAura_native_inventory_producer_rows", auras);
 }

@@ -6,6 +6,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ItemEffectTestHelpers.h"
+#include "MM8PassiveEffectsTestHelpers.h"
 #include "Engine/AttackList.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8ArtifactEffects.h"
@@ -861,4 +862,116 @@ GAME_TEST(MM8GenericWeaponConsumers, VampiricDarknessAndSwiftHaveSeparateActualM
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("source_role_state_rows", rows);
     testing::Test::RecordProperty("actual_vampiric_darkness_leech_contacts", leechContacts);
+}
+
+GAME_TEST(MM8PeriodicEquipmentConsumers, AllEightOrdinarySourcesReachRealWaitTicksWithStateCapsAndStackingControlsFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_DARK_ELF));
+    ASSERT_NO_FATAL_FAILURE(passive_test::emptySite(game)); // Original map records load before explicit AI quiescence.
+    const bool oldStacking = engine->config->gameplay.RegenStacking.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.RegenStacking.setValue(oldStacking));
+    engine->config->gameplay.RegenStacking.setValue(false); // Original source booleans, not summed copies.
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.uLevel = 40; // Declared resource capacity, not earned training or progression.
+    hero.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+    hero.pCharacterBuffs.fill(SpellBuff{});
+    hero.mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    ASSERT_GT(hero.GetMaxHealth(), 30);
+    ASSERT_GT(hero.GetMaxMana(), 3);
+    struct Row { int enchantment; int hp; int sp; };
+    // Original493CFC..493D61 separates these eight numeric sources and both resource selectors.
+    constexpr std::array rows = {
+        Row{37, 1, 0}, Row{38, 0, 1}, Row{44, 1, 0}, Row{47, 0, 1},
+        Row{50, 1, 0}, Row{54, 1, 0}, Row{55, 0, 1}, Row{66, 1, 1}
+    };
+    int waits = 0;
+    for (const auto &row : rows) {
+        const auto enchantment = static_cast<ItemEnchantment>(row.enchantment);
+        ItemId carrier = ITEM_NULL;
+        for (ItemId id : pItemTable->items.indices()) {
+            const auto &definition = pItemTable->items[id];
+            const bool legalCarrier = row.enchantment == 47 ? definition.type == ITEM_TYPE_BELT :
+                definition.type == ITEM_TYPE_ARMOUR && definition.skill == SKILL_LEATHER;
+            if (std::to_underlying(id) <= 151 && definition.rarity == RARITY_COMMON && legalCarrier &&
+                pItemTable->specialEnchantments[enchantment].chanceByItemType[definition.type] > 0) {
+                carrier = id;
+                break;
+            }
+        }
+        ASSERT_NE(carrier, ITEM_NULL); // Eligible native carrier, although this test supplies its acquisition.
+        for (int state : {0, 1, 2, 3}) { // Worn, broken, backpack, worn at both resource caps.
+            SCOPED_TRACE(fmt::format("special{} state{}", row.enchantment, state));
+            game.goToInventory(0);
+            pParty->takeHoldingItem();
+            hero.inventory.clear();
+            hero.conditions.resetAll();
+            Item source = effect_test::nativeItem(carrier);
+            source.specialEnchantment = enchantment;
+            if (state == 2) {
+                ASSERT_TRUE(hero.inventory.tryAdd(source));
+            } else {
+                ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, source)); // Ordinary bag and paperdoll input.
+                if (state == 1)
+                    hero.inventory.find(carrier)->SetBroken(); // Declared inactive source state.
+            }
+            hero.health = state == 3 ? hero.GetMaxHealth() : 20;
+            hero.mana = state == 3 ? hero.GetMaxMana() : 0;
+            const std::array initial = {hero.health, hero.mana};
+            const bool adds = state == 0;
+            const std::array expected = {initial[0] + (adds ? row.hp : 0), initial[1] + (adds ? row.sp : 0)};
+            const auto owned = ore_test::ownedItems(*pParty);
+            const auto leather = hero.getSkillValue(SKILL_LEATHER);
+            const Time scheduled = pParty->last_regenerated;
+            auto resources = tapes.custom([] {
+                const auto &body = pParty->pCharacters[0];
+                return std::array{body.health, body.mana};
+            });
+            test.startTaping();
+            ASSERT_NO_FATAL_FAILURE(passive_test::waitFiveMinutes(game)); // Native rest-menu wait and timed-effect scheduler.
+            test.stopTaping();
+            EXPECT_EQ(resources.front(), initial);
+            EXPECT_EQ(resources.back(), expected);
+            EXPECT_EQ(hero.health, expected[0]);
+            EXPECT_EQ(hero.mana, expected[1]);
+            EXPECT_GT(pParty->last_regenerated, scheduled);
+            EXPECT_FALSE(hero.getSkillValue(SKILL_REGENERATION));
+            EXPECT_FALSE(hero.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Active());
+            EXPECT_EQ(hero.getSkillValue(SKILL_LEATHER), leather);
+            EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+            ++waits;
+        }
+    }
+    std::vector<ItemId> rings;
+    for (ItemId id : pItemTable->items.indices())
+        if (std::to_underlying(id) <= 151 && pItemTable->items[id].type == ITEM_TYPE_RING &&
+            pItemTable->items[id].rarity == RARITY_COMMON)
+            rings.push_back(id);
+    ASSERT_GE(rings.size(), 2u);
+    ASSERT_GT(pItemTable->specialEnchantments[ITEM_ENCHANTMENT_OF_PLENTY].chanceByItemType[ITEM_TYPE_RING], 0);
+    for (bool stacking : {false, true}) {
+        SCOPED_TRACE(stacking);
+        game.goToInventory(0);
+        pParty->takeHoldingItem();
+        hero.inventory.clear();
+        for (int index : {0, 1}) {
+            Item ring = effect_test::nativeItem(rings[index]);
+            ring.specialEnchantment = ITEM_ENCHANTMENT_OF_PLENTY;
+            ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, ring));
+        }
+        engine->config->gameplay.RegenStacking.setValue(stacking);
+        hero.health = 20;
+        hero.mana = 0;
+        const auto owned = ore_test::ownedItems(*pParty);
+        ASSERT_NO_FATAL_FAILURE(passive_test::waitFiveMinutes(game));
+        EXPECT_EQ(hero.health, stacking ? 22 : 21);
+        EXPECT_EQ(hero.mana, stacking ? 2 : 1);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        EXPECT_FALSE(hero.getSkillValue(SKILL_REGENERATION));
+        ++waits;
+    }
+    EXPECT_EQ(waits, 34);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("ordinary_periodic_enchantment_definitions", rows.size());
+    testing::Test::RecordProperty("actual_five_minute_waits", waits);
 }

@@ -2163,3 +2163,75 @@ GAME_TEST(MM8ZeroWeightConsumers, RetainedThieveryAndThievesSourcesReachRealNati
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_synthetic_Thievery_Thieves_trap_source_states", rows);
 }
+
+GAME_TEST(MM8NativeSlowRecoveryProbe, Selected525AddsNativeTwentyTicksWhileBrokenBackpackAndOtherAttackRolesCannotBorrowPenalty) {
+    ASSERT_NO_FATAL_FAILURE(create(game));
+    constexpr auto id = static_cast<ItemId>(525);
+    ASSERT_EQ(pItemTable->items[id].type, ITEM_TYPE_TWO_HANDED);
+    ASSERT_EQ(pItemTable->items[id].skill, SKILL_SWORD);
+    int rows = 0;
+    for (int state : {0, 1, 2, 3}) {
+        SCOPED_TRACE(fmt::format("Native selected525 recovery state{}", state));
+        ASSERT_NO_FATAL_FAILURE(legalArtifactCombatFixture(game, id, 13, true));
+        auto &hero = pParty->pCharacters[0];
+        Item source = effect_test::nativeItem(id); // Synthetic legal source acquisition, no native generation claim.
+        if (state == 1)
+            source.SetBroken();
+        if (state == 2) {
+            ASSERT_TRUE(hero.inventory.tryAdd(source));
+            ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, effect_test::nativeItem(static_cast<ItemId>(1))));
+        } else {
+            ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, source));
+        }
+        const bool usesBow = state == 3;
+        if (usesBow) {
+            const auto bow = swiftOrdinaryWeapon(hero, true);
+            ASSERT_NE(bow, ITEM_NULL);
+            ASSERT_NO_FATAL_FAILURE(passive_test::equip(game, effect_test::nativeItem(bow)));
+        }
+        const auto selected = hero.inventory.functionalEntry(usesBow ? ITEM_SLOT_BOW : ITEM_SLOT_MAIN_HAND);
+        const int base = usesBow || !selected ? 100 : 90; // Independent original Staff100, Sword90 and Bow100.
+        ASSERT_FALSE(hero.inventory.functionalEntry(ITEM_SLOT_ARMOUR));
+        ASSERT_FALSE(hero.inventory.functionalEntry(ITEM_SLOT_OFF_HAND));
+        ASSERT_FALSE(hero.getActualSkillValue(SKILL_ARMSMASTER));
+        if (selected)
+            ASSERT_EQ(hero.getActualSkillValue(selected->skill()).mastery(), MASTERY_NOVICE);
+        const int expectedTicks = base - hero.GetParameterBonus(hero.GetActualSpeed()) + (state == 0 ? 20 : 0);
+        const Duration expected = Duration::fromTicks(expectedTicks);
+        EXPECT_EQ(hero.GetAttackRecoveryTime(usesBow), expected); // Native48F58C..48F596 adds20 only for the selected525 pointer.
+        const Duration charged = expected * flt_debugrecmod3 *
+            (usesBow ? debug_combat_recovery_mul : debug_non_combat_recovery_mul);
+        const auto owned = ore_test::ownedItems(*pParty);
+        const auto sourceRecord = ore_test::nativeItem(*hero.inventory.find(id));
+        const auto skill = hero.getSkillValue(SKILL_SWORD);
+        const int health = hero.health;
+        const int mana = hero.mana;
+        const int targetId = artifactContactTarget(game, usesBow, 10000, false);
+        auto timer = charTapes.custom(0, [](const Character &body) { return body.timeToRecovery; });
+        ExpiryUpperIntegerRolls upper; // Accepted endpoint control, actual hit/dice and attack dispatch remain active.
+        RandomEngine *previous = grng;
+        MM_AT_SCOPE_EXIT(grng = previous);
+        grng = &upper;
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(aimAtExpiryTarget(game, targetId));
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(2);
+        for (int frame = 0; frame < 160 && pActors[targetId].hp == 10000; ++frame)
+            game.tick();
+        test.stopTaping();
+        EXPECT_LT(pActors[targetId].hp, 10000);
+        EXPECT_LE(timer.max(), charged);
+        EXPECT_GE(timer.max(), charged - gameTimer->dt() * 2);
+        EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
+        EXPECT_EQ(ore_test::nativeItem(*hero.inventory.find(id)), sourceRecord);
+        EXPECT_EQ(hero.getSkillValue(SKILL_SWORD), skill);
+        EXPECT_EQ(hero.health, health);
+        EXPECT_EQ(hero.mana, mana);
+        pActors[targetId].aiState = Removed;
+        ASSERT_NO_FATAL_FAILURE(effect_test::settle(game));
+        ++rows;
+    }
+    EXPECT_EQ(rows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("actual_native525_selected_inactive_otherrole_recovery_contacts", rows);
+}

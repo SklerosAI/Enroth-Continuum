@@ -2149,7 +2149,10 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
             weapon_enchantment_recovery_reduction = 20_ticks; // GF sets the same bucket; Swift never stacks with Herald.
     }
 
-    Duration recovery = weapon_recovery + armour_recovery + shield_recovery -
+    // MM8-Rel.exe 0x48F58C adds a separate selected525 penalty, in addition to its generic Speed bonus.
+    const Duration native_weapon_recovery_penalty = engine->gameTitle() == GameTitle::MM8 && weapon &&
+        weapon->itemId == static_cast<ItemId>(525) ? 20_ticks : 0_ticks;
+    Duration recovery = weapon_recovery + armour_recovery + shield_recovery + native_weapon_recovery_penalty -
                    armsmaster_recovery_reduction -
                    weapon_enchantment_recovery_reduction -
                    hasteRecoveryReduction - sword_axe_bow_recovery_reduction -

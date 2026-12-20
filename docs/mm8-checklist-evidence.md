@@ -2998,6 +2998,23 @@ Limit: Injected phase/queue boundaries are not natural turn progression. Origina
 slots, so saturation is a port-state boundary rather than a naturally available original-game refusal bug.
 Precommit source conservation does not invent refunds for costs already committed before closing a travel book.
 
+### MAGIC-21
+
+The original source census separates Wisp pets from encounter spawns and existing-actor control. A single
+initialized matrix exercises native caps and forms, every actor state, retained ownership, scroll override and
+membership counting through actual cast input. Existing actual AI and Inn witnesses supply hostility and service
+behavior. A current writer creates Wisp and Reanimate effects, dismisses their caster through the original Inn
+and saves. A fresh reader restores ownership, faction and lifetime, rehires the retained caster and verifies the
+restored cap. The existing controlled-actor file journey separately retains earned combat and map-return state.
+
+Source: [pet cap and paired file tests](../test/Bin/GameTest/GameTests_MM8SpellsC2.cpp),
+[actual Wisp AI](../test/Bin/GameTest/GameTests_MM8ActorAI.cpp),
+[controlled actor continuation](../test/Bin/GameTest/GameTests_MM8WorldControlProfile.cpp).
+
+Limit: Class, ranks and scene prerequisites are supplied. Retained-roster identity and configurable actor capacity
+are explicit port policies. Reanimate binds no new personal summoner. This predicate does not claim pet following
+across travel or original fixed actor-array capacity parity.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

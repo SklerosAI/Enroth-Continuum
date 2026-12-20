@@ -489,7 +489,7 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
   their full lifecycle.
 - [ ] **MAGIC-20** Verify stronger/weaker/shorter/longer/equal reapplication, expiry, dispel, rest, day reset and map
   transitions.
-- [ ] **MAGIC-21** Verify summons and pet limits, ownership, hostility and persistence after membership changes.
+- [x] **MAGIC-21** Verify summons and pet limits, ownership, hostility and persistence after membership changes.
 - [ ] **MAGIC-22** Verify healing, cures, resurrection, instant-death effects, control spells and protected targets.
 - [ ] **MAGIC-23** Verify travel magic, beacons, environmental restrictions and native failure/refund behavior.
   Native Town Portal permissions/arrival and Lloyd Arena/Set/Recall inputs pass with six hidden views. Held Lloyd

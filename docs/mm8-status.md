@@ -155,6 +155,14 @@ MAGIC-16 and MAGIC-18 close by these source-linked resource, cancellation and ow
 reaches thirty-five of 200 requirements, leaving 365 formal items open. ITEM-12, actor buff lifecycle and summon
 contracts continue in parallel. Installed apps and owner profiles remain unchanged.
 
+The following four-step integration passes thirteen focused controls without skips. Actual extension buffs now
+expire in turn-based mode and clear on earned actor death. Summon caps and retained ownership pass fifty-eight
+inputs from one initialization. Paired fresh-process Wisp/Reanimate continuation passes after actual Inn dismissal
+and rehire. MAGIC-21 closes, bringing this run to thirty-six of 200 requirements and 364 formal items open.
+Actor metadata and remaining lifecycle, healing, travel and item-effect contracts continue. No full suite repeats
+for these individual points. The prior full checkpoint remains historical evidence for later runtime changes.
+
+
 
 
 
@@ -562,13 +570,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 213 | 445 |
+| Main delivery | 78 | 162 | 214 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 295 | 660 |
+| Total | 154 | 244 | 296 | 660 |
 
-The current census is **295 of 660**, or 44.7%, with **365 open**. Excluding foundations and separately deferred
-work gives **280 of 634 active delivery/GrayFace requirements**, or 44.2%. These are fixed requirement counts,
+The current census is **296 of 660**, or 44.8%, with **364 open**. Excluding foundations and separately deferred
+work gives **281 of 634 active delivery/GrayFace requirements**, or 44.3%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

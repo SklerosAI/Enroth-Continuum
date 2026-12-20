@@ -662,3 +662,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Close MM8 finite item generation and native bookshelf delivery after integrated endpoint, stock and original-source matrices.
 - 2026-12-20: Add MM8 finite native spell-mastery resource and staged-recovery input coverage with one initialized game.
 - 2026-12-20: Close MM8 native mastery resources and cancellation/queue conservation after shared runtime repairs and current file continuation.
+- 2026-12-20: Close MM8 summon caps, retained ownership and paired pet file continuation after focused actor and item integration.

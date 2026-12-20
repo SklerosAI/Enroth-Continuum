@@ -284,7 +284,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 
 ## 4. Character creation, classes and progression
 
-- [ ] **CLASS-01** Verify all eight vanilla families and both native class forms against the selected native catalogs.
+- [x] **CLASS-01** Verify all eight vanilla families and both native class forms against the selected native catalogs.
 - [ ] **CLASS-02** Exercise ordinary creation for every legal starting family, appearance, sex/voice and body choice.
 - [x] **CLASS-03** Verify the native starting-point pool, stat bounds, exchange rules, refunds and completion
   eligibility. Independent native units and actual input cover all 49 legal stat cells, full-cost cap refusals,

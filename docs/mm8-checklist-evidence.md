@@ -305,6 +305,32 @@ Source and executed witnesses:
 
 - [OpenEnrothOptions.cpp](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp)
 
+## 4. Character creation, classes and progression
+
+### CLASS-01
+
+The selected catalog reconciles all eight native families and both forms against original executable class tables
+and selected display metadata. The finite matrix covers creation stats and skill codes, vital growth fields,
+all class/skill ceilings and effective caps, training factors, class-restricted artifacts, racial resistance
+additions and sentinel masks, primary attack and spell-access policies, and exact promotion edges.
+Actual character eligibility, resistance and display getters consume the selected forms.
+
+Limit: Native catalog/form reconciliation only. Complete growth, regeneration, teacher input prerequisites and
+promotion journeys remain separately open requirements. Declared class/rank fixtures do not earn promotions.
+
+Source owners:
+
+- [Class tables](../src/Engine/MM8/MM8ClassRules.cpp), [selected forms](../src/Engine/MM8/MM8ClassForms.cpp)
+- [Character class consumers](../src/Engine/MM8/MM8CharacterClass.cpp)
+
+Executed witness:
+
+- `MM8NativeClassDomains.SelectedCatalogMatchesEveryNativeFamilyFormAndCreationField`
+  ([definition](../test/Bin/GameTest/GameTests_MM8NativeClassDomains.cpp)).
+
+Policy: Current native/default data, one initialized game, guarded focused regression, scoped style and static
+analysis. Source, binary, data, XML and receipt identities remain on the SSD. Installed acceptance is separate.
+
 ## 5. Native roster, recruitment and the Inn
 
 ### INN-03

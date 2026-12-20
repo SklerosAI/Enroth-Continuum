@@ -11,6 +11,7 @@
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "GUI/UI/UICharacter.h"
 
@@ -19,6 +20,10 @@ static void neutralNativeBody(Character &hero, int nativeClass) {
     hero.mm8ClassForm.reset();
     hero.inventory.clear();
     hero.conditions.resetAll();
+    for (const auto &binding : mm8::resistanceStorageBindings()) {
+        hero.*binding.base = 0;
+        hero.*binding.bonus = 0;
+    }
     hero.pCharacterBuffs.fill(SpellBuff{});
     hero.mm8CharacterBuffs.fill(SpellBuff{});
     pParty->pPartyBuffs.fill(SpellBuff{});
@@ -73,8 +78,34 @@ GAME_TEST(MM8NativeClassDomains, SelectedCatalogMatchesEveryNativeFamilyFormAndC
             EXPECT_EQ(rules.startingSkills[skill], exe.u8(0x4FFBEC + cls / 2 * 39 + skill));
             const int cap = exe.u8(0x4FFD24 + cls * 39 + skill);
             EXPECT_EQ(rules.masteryCaps[skill], cap);
+            EXPECT_EQ(rules.effectiveRankCaps[skill], 60);
+            hero.setSkillValue(translated, CombinedSkillValue(63, MASTERY_NOVICE));
+            EXPECT_EQ(hero.getActualSkillValue(translated), CombinedSkillValue(60, MASTERY_NOVICE));
             EXPECT_EQ(std::to_underlying(hero.maxSkillMastery(translated)), cap);
         }
+        const std::array<unsigned, 7> additions = {0x0C00, 0x0C00, 0x0C00, 0x0CC0, 0x033F, 0x0300, 0x03C0};
+        const std::array<unsigned, 7> sentinels = {0, 0, 0, 0, 0, 0x3002, 0x0002};
+        const std::array<Attribute, 7> attributes = {ATTRIBUTE_RESIST_FIRE, ATTRIBUTE_RESIST_AIR, ATTRIBUTE_RESIST_WATER,
+            ATTRIBUTE_RESIST_EARTH, ATTRIBUTE_RESIST_SPIRIT, ATTRIBUTE_RESIST_MIND, ATTRIBUTE_RESIST_BODY};
+        unsigned immune = 0;
+        for (int resistance = 0; resistance < 7; ++resistance) {
+            const int bonus = additions[resistance] & (1u << cls) ? 5 : 0;
+            const bool sentinel = sentinels[resistance] & (1u << cls);
+            EXPECT_EQ(rules.resistanceAdditions[resistance], bonus);
+            EXPECT_EQ(hero.GetBaseResistance(attributes[resistance]), sentinel ? 65000 : bonus);
+            EXPECT_EQ(hero.GetActualResistance(attributes[resistance]), sentinel ? 65000 : bonus);
+            if (sentinel)
+                immune |= 1u << resistance;
+        }
+        EXPECT_EQ(rules.resistance65000Mask, immune);
+        EXPECT_EQ(rules.highResistance, cls == 1 ? mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_NEGATE_AT_65000 :
+            mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_ORDINARY_ROLLS);
+        EXPECT_EQ(rules.primaryAttack, cls >= 14 ? mm8::ClassPrimaryAttackPolicy::CLASS_PRIMARY_ATTACK_NATIVE_DRAGON_RANGED :
+            mm8::ClassPrimaryAttackPolicy::CLASS_PRIMARY_ATTACK_EQUIPPED_WEAPON);
+        EXPECT_EQ(rules.spellAccess, mm8::ClassSpellAccessPolicy::CLASS_SPELL_ACCESS_NATIVE_LEARNED_STATE);
+        const std::array<unsigned, 8> artifacts = {0x0300, 0x3000, 0x0C00, 0x0030, 0x000C, 0x0002, 0x0003, 0x0C00};
+        for (size_t artifact = 0; artifact < artifacts.size(); ++artifact)
+            EXPECT_EQ(rules.allowedRestrictedArtifacts[artifact], !!(artifacts[artifact] & (1u << cls)));
         EXPECT_EQ(form.promotions.size(), cls % 2 ? 0 : 1);
         if (cls % 2 == 0) {
             ASSERT_EQ(form.promotions.size(), 1);
@@ -239,6 +270,56 @@ GAME_TEST(MM8NativeClassDomains, EveryNativeFormPaysForRepeatedLevelsAndRefusesP
         EXPECT_EQ(points, tape(0, 5, 10));
         EXPECT_EQ(xp, tape(3000));
         EXPECT_EQ(gold, tape(firstFee - 1, firstFee, 0, 2 * firstFee, 0, 10000));
+        test.stopTaping();
+        game.goToGame();
+    }
+}
+
+GAME_TEST(MM8NativeClassDomains, PermanentTemporaryAndSkillTermsReachVitalsWithoutChangingCurrentResources) {
+    // Permanent and temporary stats both affect vital maxima, but only permanent stats reach base-stat teacher prerequisites.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    const std::array<int, 16> statHealth = {46, 59, 56, 69, 100, 139, 110, 149, 82, 108, 64, 77, 69, 82, 180, 180};
+    const std::array<int, 16> statMana = {64, 90, 54, 80, 0, 0, 0, 0, 18, 31, 36, 62, 36, 62, 115, 180};
+    const std::array<int, 16> skillHealth = {52, 68, 62, 78, 115, 163, 125, 173, 94, 126, 73, 89, 78, 94, 210, 210};
+    const std::array<int, 16> skillMana = {67, 95, 57, 85, 0, 0, 0, 0, 19, 33, 38, 66, 38, 66, 120, 190};
+    auto &hero = pParty->pCharacters[0];
+    for (int cls = 0; cls < 16; ++cls) {
+        SCOPED_TRACE(cls);
+        for (bool permanent : {false, true}) {
+            neutralNativeBody(hero, cls);
+            hero.uLevel = 10;
+            hero.health = 1;
+            hero.mana = 0;
+            for (Attribute stat : {ATTRIBUTE_ENDURANCE, ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY}) {
+                if (permanent)
+                    hero._stats[stat] = 20;
+                else
+                    hero._statBonuses[stat] = 7;
+                EXPECT_EQ(hero.GetBaseStat(stat), permanent ? 20 : 13);
+                EXPECT_EQ(hero.GetActualStat(stat), 20);
+            }
+            game.goToInventory(0);
+            game.pressGuiButton("CharacterWindow_Stats");
+            auto result = tapes.custom([&] { return std::tuple{hero.GetMaxHealth(), hero.GetMaxMana(), hero.health, hero.mana}; });
+            test.startTaping();
+            game.tick();
+            EXPECT_EQ(result, tape(std::tuple{statHealth[cls], statMana[cls], 1, 0}));
+            test.stopTaping();
+            game.goToGame();
+        }
+        neutralNativeBody(hero, cls);
+        hero.uLevel = 10;
+        hero.health = 1;
+        hero.mana = 0;
+        hero.setSkillValue(SKILL_BODYBUILDING, CombinedSkillValue(3, MASTERY_EXPERT));
+        hero.setSkillValue(SKILL_MEDITATION, CombinedSkillValue(2, MASTERY_EXPERT));
+        game.goToInventory(0);
+        game.pressGuiButton("CharacterWindow_Stats");
+        auto result = tapes.custom([&] { return std::tuple{hero.GetMaxHealth(), hero.GetMaxMana(), hero.health, hero.mana}; });
+        test.startTaping();
+        game.tick();
+        EXPECT_EQ(result, tape(std::tuple{skillHealth[cls], skillMana[cls], 1, 0}));
         test.stopTaping();
         game.goToGame();
     }

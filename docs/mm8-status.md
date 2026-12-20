@@ -31,8 +31,10 @@ The initial class-domain batch adds selected original-catalog reconciliation for
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
 Focused class, teacher, age and regeneration checks and the required shared test-registration controls pass.
-Scoped style, static analysis and a current hidden skills frame pass. These are partial witnesses for the open
-class requirements, not new whole-requirement credit. The installed app and owner profiles remain unchanged.
+Scoped style, static analysis and a current hidden skills frame pass. The completed selected-catalog census closes CLASS-01, the first of the requested 200 requirements.
+Growth and teacher/progression requirements retain their missing acceptance predicates. The second batch also
+checks permanent/temporary vital contributions and actual kill XP/Learning across all five party sizes.
+The installed app and owner profiles remain unchanged.
 
 Current work uses one representative offscreen capture for each work area, replacing timed captures.
 Source checkpoints, the full ordered queue, per-ID evidence and continuation state stay on the SSD.
@@ -365,19 +367,20 @@ state is required. A new crash, lost save, blocked quest or unusable surface tak
 
 The December 17 read-only reconciliation accepts ninety additional narrow contracts from existing evidence.
 The later native-owner and save-boundary checkpoint adds sixteen literal requirements at `1029176dc`.
-Neither step changes fixed requirement wording or denominators. The [evidence record](mm8-checklist-evidence.md)
+The December 20 native class-catalog census adds CLASS-01. These steps preserve fixed requirement wording
+and denominators. The [evidence record](mm8-checklist-evidence.md)
 owns accepted scope and modes, and detailed source/receipt identities stay private on the SSD.
 
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 178 | 445 |
+| Main delivery | 78 | 162 | 179 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 260 | 660 |
+| Total | 154 | 244 | 261 | 660 |
 
-The current census is **260 of 660**, or 39.4%, with **400 open**. Excluding foundations and separately deferred
-work gives **245 of 634 active delivery/GrayFace requirements**, or 38.6%. These are fixed requirement counts,
+The current census is **261 of 660**, or 39.5%, with **399 open**. Excluding foundations and separately deferred
+work gives **246 of 634 active delivery/GrayFace requirements**, or 38.8%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

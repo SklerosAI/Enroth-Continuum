@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <string_view>
+#include <span>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -429,4 +430,57 @@ GAME_TEST(MM8SystemsCombat, DISABLED_CaptureWeaponImpact) {
     EXPECT_LT(health.back(), 10000);
     EXPECT_GT(hero.timeToRecovery, 0_ticks);
     writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+}
+
+GAME_TEST(MM8SystemsCombat, LearningSplitsActualKillRewardsAcrossEveryPartySize) {
+    // Kill rewards split among eligible occupied owners before each learned Learning bonus, without crediting inactive owners.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    ::testing::Test::RecordProperty("initialized_games", 1);
+    constexpr std::array<size_t, 5> occupied = {0, 7, 49, 12, 28};
+    constexpr std::array<int, 5> learning = {0, 14, 19, 24, 34};
+    const std::array<std::array<int, 5>, 5> expected = {{{56, 0, 0, 0, 0}, {28, 31, 0, 0, 0},
+        {18, 20, 21, 0, 0}, {14, 15, 16, 17, 0}, {11, 12, 13, 13, 14}}};
+    for (size_t count = 1; count <= 5; ++count) {
+        ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+        pParty->pCharacters.setActiveRosterIds(std::span(occupied).first(count));
+        for (size_t slot = 0; slot < count; ++slot) {
+            auto &body = pParty->pCharacters[slot];
+            sc::body(body);
+            GameUI_ReloadPlayerPortraits(slot, body.uCurrentFace);
+            if (slot)
+                body.setSkillValue(SKILL_LEARNING, CombinedSkillValue(5, static_cast<Mastery>(slot)));
+            ASSERT_EQ(body.learningPercent(), learning[slot]);
+        }
+        auto &hero = pParty->pCharacters[0];
+        hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(63, MASTERY_GRANDMASTER));
+        hero._stats[ATTRIBUTE_MIGHT] = 200;
+        ASSERT_NO_FATAL_FAILURE(sc::equip(hero, static_cast<ItemId>(10), ITEM_SLOT_MAIN_HAND));
+        Actor *spawned = game.spawnMonster(sc::ahead(300), static_cast<MonsterId>(4), SPAWN_DUMMY);
+        spawned->hp = spawned->monsterInfo.hp = 1;
+        ASSERT_EQ(pMonsterStats->infos[static_cast<MonsterId>(4)].exp, 56);
+        const int actor = spawned->id;
+        const auto before = sc::experience();
+        auto after = before;
+        for (size_t slot = 0; slot < count; ++slot)
+            after[occupied[slot]] += expected[count - 1][slot];
+        auto xp = tapes.custom(sc::experience);
+        auto gold = tapes.gold();
+        auto state = actorTapes.aiState(actor);
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+        game.pointMouseAtActor(actor);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 100 && pActors[actor].aiState == Dying; ++frame)
+            game.tick();
+        ASSERT_EQ(pActors[actor].aiState, Dead);
+        EXPECT_CONTAINS(state, Dying);
+        EXPECT_EQ(xp, tape(before, after));
+        EXPECT_EQ(gold, tape(gold.front()));
+        game.tick(5);
+        EXPECT_EQ(xp, tape(before, after));
+        test.stopTaping();
+    }
 }

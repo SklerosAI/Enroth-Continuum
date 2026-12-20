@@ -146,6 +146,17 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Failed destination-load recovery.** Current normal MM8 travel publishes destination events and map identity
+  before its loader returns, with no MM8 exception recovery around `PrepareWorld(0)`. This is an unexercised failure
+  boundary, not a reproduced natural travel crash. WORLD-15 remains open until a reachable loader failure preserves
+  departure state and cannot process a partial destination. Codex owns the follow-up. See
+  [world preparation](../src/Engine/Engine.cpp) and [transition dispatch](../src/Application/Game.cpp).
+
+- **Native morale precision.** Original MM8 real-time percentage comparisons use single-precision constants, while
+  turn-based comparisons use double precision. The native x87 precision-control state at exact nominal integer
+  equality is unresolved. Robust actual movement controls in both modes keep this reference limit distinct from
+  target preference and faction behavior. See [actor AI](../src/Engine/Objects/Actor.cpp).
+
 - **Remaining save/campaign scope.** The native-owner and save-boundary checkpoint at `1029176dc` closes sixteen
   fixed requirements with focused, fresh-process and headless CLI proof. Final guarded cross-title regression,
   enabled MM8 complements and scoped static checks pass. The inventory-extra, NPC payload, finite Inn/vendor and

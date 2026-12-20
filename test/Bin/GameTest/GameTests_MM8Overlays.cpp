@@ -2752,6 +2752,11 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     auto itemOwners = tapes.custom([] { return ore_test::ownedItems(*pParty); });
     auto partyBanks = tapes.custom(&cc::party);
     auto petState = actorTapes.aiState(pet);
+    auto petProjectiles = tapes.custom([pet] {
+        return std::ranges::count_if(pSpriteObjects, [pet](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(pet);
+        });
+    });
     auto petOwner = actorTapes.custom(pet, [](const Actor &actor) { return actor.summonerId; });
     auto petBank = actorTapes.custom(pet, [](const Actor &actor) {
         return actor_extension_lifecycle::state(actor.buffs[ACTOR_BUFF_SUMMONED]);
@@ -2806,6 +2811,18 @@ GAME_TEST(MM8ComposedCombat, AcquiredWispBuffsTemporaryWeaponAndDismissedSourceS
     for (int frame = 0; frame < 100 && pActors[victim].aiState != Dead; ++frame)
         game.tick();
     ASSERT_EQ(pActors[victim].aiState, Dead);
+    const int competingStates = petState.count([](AIState state) {
+        return state == AttackingMelee || state == AttackingRanged1 || state == AttackingRanged2 ||
+            state == AttackingRanged3 || state == AttackingRanged4;
+    });
+    EXPECT_EQ(competingStates, 0);
+    EXPECT_EQ(petProjectiles, tape(std::ptrdiff_t(0)));
+    std::string priorPetStates;
+    for (AIState state : petState)
+        priorPetStates += fmt::format("{} ", std::to_underlying(state));
+    testing::Test::RecordProperty("pre_victory_pet_ai_states", priorPetStates);
+    testing::Test::RecordProperty("pre_victory_pet_attack_or_cast_states", competingStates);
+    testing::Test::RecordProperty("pre_victory_pet_projectile_max", petProjectiles.max());
     EXPECT_EQ(retained.map(cc::experience).unique(), tape(xp, earned));
     ASSERT_EQ(pActors[pet].summonerId, sourcePid);
     ASSERT_TRUE(pActors[pet].buffs[ACTOR_BUFF_SUMMONED].Active());

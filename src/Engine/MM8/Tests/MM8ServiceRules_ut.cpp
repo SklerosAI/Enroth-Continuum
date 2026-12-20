@@ -289,3 +289,47 @@ UNIT_TEST(MM8ShopRules, CorrectedNoValueRefusalFollowsCategoryButPrecedesStolenF
     EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, true), MERCHANT_PHRASE_INVALID_ACTION);
     EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, false), MERCAHNT_PHRASE_STOLEN_ITEM);
 }
+
+
+UNIT_TEST(MM8ShopRules, OriginalCategoryMasksKeepStoredClubMiscAndMaceDistinctAtEveryNumberBoundary) {
+    // Independently decoded native quote491D1B..491D70 and action4BDC77..4BDCD3 category truth table.
+    // Abstract classifier cells include impossible item combinations and do not claim playable fixtures.
+    constexpr std::array<unsigned, 21> trainedSkillMasks = {1, 1, 1, 2, 2, 2, 2, 2, 2, 2,
+        0, 0, 0, 8, 8, 0, 4, 8, 0, 0, 0}; // Weapon1, armor2, magic4, alchemy8.
+    struct Number { int value; unsigned native; unsigned corrected; };
+    constexpr std::array<Number, 17> numbers = {{{0, 0, 0}, {1, 15, 15}, {76, 15, 15}, {77, 15, 15},
+        {537, 15, 15}, {538, 0, 15}, {599, 0, 15}, {600, 0, 0}, {699, 0, 0}, {700, 8, 8}, {731, 8, 8},
+        {732, 0, 0}, {739, 0, 0}, {740, 0, 0}, {771, 0, 0}, {772, 0, 0}, {802, 0, 0}}};
+    for (const auto &number : numbers) {
+        for (int type = 0; type <= 20; ++type) {
+            for (Skill skill : {SKILL_MISC, SKILL_CLUB, SKILL_MACE}) {
+                const unsigned categoryMask = trainedSkillMasks[type] | (skill == SKILL_MACE ? 0 : 4);
+                for (bool corrected : {false, true}) {
+                    const unsigned numberMask = corrected ? number.corrected : number.native;
+                    for (bool stolen : {false, true}) {
+                        for (bool selling : {false, true}) {
+                            for (int shop = 0; shop < 4; ++shop) {
+                                SCOPED_TRACE(fmt::format("number{} type{} skill{} corrected{} stolen{} selling{} shop{}",
+                                    number.value, type, std::to_underlying(skill), corrected, stolen, selling, shop));
+                                const unsigned bit = 1u << shop;
+                                std::optional<MerchantPhrase> expected;
+                                if (!(numberMask & bit))
+                                    expected = MERCHANT_PHRASE_INVALID_ACTION;
+                                else if (!(categoryMask & bit))
+                                    expected = MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                                else if (stolen)
+                                    expected = MERCAHNT_PHRASE_STOLEN_ITEM;
+                                const mm8::ShopItemView item{number.value, static_cast<ItemType>(type), skill, 100, stolen};
+                                const auto house = static_cast<HouseType>(shop + 1);
+                                EXPECT_EQ(mm8::shopItemRefusal(item, house, corrected, selling), expected);
+                                // Original alchemy message-scroll action interval never intersects an allowed quote interval.
+                                const bool accepted = !expected && !(shop == 3 && type == 17);
+                                EXPECT_EQ(mm8::shopAcceptsItem(item, house, corrected), accepted);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

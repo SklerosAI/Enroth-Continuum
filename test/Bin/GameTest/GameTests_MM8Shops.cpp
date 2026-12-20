@@ -1193,3 +1193,89 @@ GAME_TEST(MM8RelicRepair, ActualNativeShopRepairRestoresAdverseAttributesAndPres
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_relic_paid_repair_then_actual_equip_rows", rows);
 }
+
+
+GAME_TEST(MM8NativeClubShop, OriginalMiscClubsUseActualMagicShopServicesIndependentlyOfCombatSkillAlias) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoDamage.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+    ItemId ring = ITEM_NULL;
+    ItemId mace = ITEM_NULL;
+    for (int number = 1; number < 500; ++number) {
+        const auto id = static_cast<ItemId>(number);
+        const auto &def = pItemTable->items[id];
+        if (def.rarity != RARITY_COMMON)
+            continue;
+        if (ring == ITEM_NULL && def.type == ITEM_TYPE_RING)
+            ring = id;
+        if (mace == ITEM_NULL && def.type == ITEM_TYPE_SINGLE_HANDED && def.skill == SKILL_MACE)
+            mace = id;
+    }
+    ASSERT_NE(ring, ITEM_NULL);
+    ASSERT_NE(mace, ITEM_NULL);
+    const auto context = mm8::liveInventoryContext();
+    const auto house = static_cast<HouseId>(29);
+    int rows = 0;
+    for (bool treatAsMace : {false, true}) {
+        engine->config->gameplay.TreatClubAsMace.setValue(treatAsMace);
+        for (bool fixArtifacts : {false, true}) {
+            engine->config->gameplay.FixMM8ArtifactShopServices.setValue(fixArtifacts);
+            for (ItemId id : {static_cast<ItemId>(76), static_cast<ItemId>(77), ring, mace}) {
+                const bool allowed = id != mace;
+                for (int action = 0; action < 3; ++action) {
+                    SCOPED_TRACE(fmt::format("native{} action{} treatAsMace{} fixArtifacts{}", std::to_underlying(id),
+                        action, treatAsMace, fixArtifacts));
+                    pParty->takeHoldingItem();
+                    hero.inventory.clear();
+                    Item item;
+                    mm8::setItemIdIntoNull(&item, id, 0x80000004u | (action == 0 ? 1u : action == 2 ? 2u : 0u));
+                    item.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xD6);
+                    item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 13);
+                    auto entry = hero.inventory.tryAdd(Pointi(0, 0), item);
+                    ASSERT_TRUE(entry);
+                    auto expected = captureMM8WorldItem(*entry, context);
+                    ASSERT_NO_FATAL_FAILURE(inventoryService(game, house, action));
+                    currentLocationInfo().reputation = 0;
+                    const auto stock = liveShopStockReceipt();
+                    const auto clock = pParty->GetPlayingTime();
+                    const int gold = 100000;
+                    pParty->SetGold(gold);
+                    const float multiplier = houseTable[house].fPriceMultiplier;
+                    const int value = entry->GetValue();
+                    const int price = action == 0 ? std::max(1, static_cast<int>(value / (multiplier + 2.0))) :
+                        action == 1 ? std::max(1, static_cast<int>(multiplier * 50)) :
+                        std::max(1, static_cast<int>(value / (6.0f - multiplier)));
+                    const ShopScreen screen = action == 0 ? SHOP_SCREEN_SELL : action == 1 ? SHOP_SCREEN_IDENTIFY : SHOP_SCREEN_REPAIR;
+                    // Original skill parser falls through Club to Misc40, accepted by both native magic-shop gates.
+                    EXPECT_EQ(hero.SelectPhrasesTransaction(entry.get(), HOUSE_TYPE_MAGIC_SHOP, house, screen),
+                        allowed ? MERCHANT_PHRASE_PRICE : MERCHANT_PHRASE_INCOMPATIBLE_ITEM);
+                    EXPECT_EQ(entry->canSellRepairIdentifyAt(house), allowed);
+                    ASSERT_NO_FATAL_FAILURE(clickItem(game, itemPixel(entry)));
+                    if (action == 0) {
+                        EXPECT_EQ(static_cast<bool>(hero.inventory.find(id)), !allowed);
+                        EXPECT_EQ(pParty->GetGold(), gold + (allowed ? price : 0));
+                    } else {
+                        ASSERT_TRUE(hero.inventory.find(id));
+                        if (allowed) {
+                            auto flags = expected.rawDword(MM8ItemDword::FLAGS) | 1u;
+                            if (action == 2)
+                                flags &= ~2u;
+                            expected.setRawDword(MM8ItemDword::FLAGS, flags);
+                        }
+                        EXPECT_EQ(captureMM8WorldItem(*hero.inventory.find(id), context), expected);
+                        EXPECT_EQ(pParty->GetGold(), gold - (allowed ? price : 0));
+                    }
+                    EXPECT_EQ(liveShopStockReceipt(), stock);
+                    EXPECT_EQ(pParty->GetPlayingTime(), clock);
+                    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                    ++rows;
+                }
+            }
+        }
+    }
+    EXPECT_EQ(rows, 48);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("native_magic_shop_club_alias_service_rows", rows);
+}

@@ -11,7 +11,7 @@ namespace mm8 {
 struct ShopItemView {
     int number = 0;
     ItemType type = ITEM_TYPE_INVALID;
-    Skill skill = SKILL_MISC;
+    Skill skill = SKILL_MISC; // Definition skill before the Club combat preference.
     int baseValue = 0;
     bool stolen = false;
 };
@@ -30,7 +30,7 @@ inline std::optional<MerchantPhrase> shopItemRefusal(const ShopItemView &item, H
         compatible = isArmor(item.type);
         break;
     case HOUSE_TYPE_MAGIC_SHOP:
-        compatible = item.skill == SKILL_MISC || item.type == ITEM_TYPE_BOOK;
+        compatible = item.skill == SKILL_MISC || item.skill == SKILL_CLUB || item.type == ITEM_TYPE_BOOK;
         break;
     case HOUSE_TYPE_ALCHEMY_SHOP:
         compatible = item.type == ITEM_TYPE_REAGENT || item.type == ITEM_TYPE_POTION || item.type == ITEM_TYPE_MESSAGE_SCROLL;

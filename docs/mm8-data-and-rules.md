@@ -995,6 +995,12 @@ These source/transaction fixtures do not establish natural campaign acquisition.
 [publication kernels](../test/Bin/GameTest/GameTests_MM8ItemProducers.cpp) and
 [native topic input](../test/Bin/GameTest/GameTests_MM8FortunesTurn.cpp).
 
+Magic-shop compatibility uses the stored item-definition skill before the combat Club preference. Native parsing
+recognizes twelve trained item-skill keywords and assigns other tokens, including Club, to Misc40
+(`0x45620F..0x45639E`). Both the original quote (`0x491D3D`) and action (`0x4BDCA8`) accept that category.
+The port's hidden Club tag retains this compatibility in both combat-alias settings. Trained Mace items remain
+incompatible. The sale, identification and repair paths consume the same original item identity.
+
 The original alchemy recipe quote and action gates disagree. A native recipe can receive a sale quote while the
 transaction handler refuses it. This quirk remains separate from the artifact correction. The original alchemist
 stock-level table overlap described above is also preserved.

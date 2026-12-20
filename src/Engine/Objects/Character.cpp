@@ -5576,7 +5576,7 @@ MerchantPhrase Character::SelectPhrasesTransaction(Item *pItem, HouseType buildi
     itemValue = pItem->GetValue();
 
     if (engine->gameTitle() == GameTitle::MM8) {
-        const mm8::ShopItemView item{std::to_underlying(idemId), equipType, pItem->skill(),
+        const mm8::ShopItemView item{std::to_underlying(idemId), equipType, pItemTable->items[idemId].skill,
             pItemTable->items[idemId].baseValue, pItem->IsStolen()};
         const auto refusal = mm8::shopItemRefusal(item, building_type, engine->config->gameplay.FixMM8ArtifactShopServices.value(),
             ShopMenuType == SHOP_SCREEN_SELL);

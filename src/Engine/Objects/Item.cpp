@@ -801,7 +801,7 @@ bool Item::canSellRepairIdentifyAt(HouseId houseId) {
     if (engine->gameTitle() == GameTitle::MM8) {
         if (itemId <= ITEM_NULL)
             return false;
-        const mm8::ShopItemView item{std::to_underlying(itemId), type(), skill(), pItemTable->items[itemId].baseValue, IsStolen()};
+        const mm8::ShopItemView item{std::to_underlying(itemId), type(), pItemTable->items[itemId].skill, pItemTable->items[itemId].baseValue, IsStolen()};
         return mm8::shopAcceptsItem(item, houseTable[houseId].uType, engine->config->gameplay.FixMM8ArtifactShopServices.value());
     }
     if (this->IsStolen())

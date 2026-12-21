@@ -139,7 +139,7 @@ GAME_TEST(MM8GrayFaceConsumers, NativeVampireMindImmunityNegatesActualEventDamag
                     const bool vampire = clazz == CLASS_MM8_VAMPIRE || clazz == CLASS_MM8_NOSFERATU;
                     const bool lich = clazz == CLASS_MM8_LICH;
                     const bool immune = (lich && (high || type != DAMAGE_FIRE)) || (fixed && vampire && type == DAMAGE_MIND);
-                    const bool resisted = high || (vampire && type == DAMAGE_MIND) || lich;
+                    const bool resisted = high || (vampire && type == DAMAGE_MIND) || (lich && type != DAMAGE_FIRE);
                     const int expected = immune ? 0 : resisted ? 4 : 64;
                     mm8_owner_test::LocalProgram source(game, mm8_owner_test::record(host.event, 0, EVENT_ReceiveDamage,
                         {0, static_cast<int>(type), 64, 0, 0, 0}) + mm8_owner_test::exit(host.event, 1));

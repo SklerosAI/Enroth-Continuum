@@ -306,7 +306,11 @@ GAME_TEST(MM8DungeonTravel, OgreFortAndUpliftedLibraryEntrancesFaceTheGrayFaceDi
     // Entering the Ogre Raiding Fort and the Uplifted Library left the party facing the wrong way.
     AnyConfigEntry *facing = engine->config->gameplay.entry("fix_mm8_entrance_facing");
     const std::string initial = facing ? facing->string() : "";
-    MM_AT_SCOPE_EXIT(if (facing) facing->setString(initial); MM7_LoadLods());
+    MM_AT_SCOPE_EXIT({
+        if (facing)
+            facing->setString(initial);
+        MM7_LoadLods();
+    });
     struct Entrance {
         const char *source;
         int event;

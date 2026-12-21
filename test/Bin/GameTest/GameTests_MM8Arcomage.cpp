@@ -20,6 +20,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -27,6 +28,7 @@
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM8ChestLayout.h"
 #include "GUI/UI/UIHouses.h"
 
@@ -508,6 +510,85 @@ GAME_TEST(MM8WarlordRing, ThreeDistinctRingsUpgradeMeditationAndDeduplicateBonus
     EXPECT_EQ(character.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::novice(3));
     EXPECT_EQ(character.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::novice(3));
     EXPECT_EQ(character.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+}
+
+GAME_TEST(MM8WarlordRing, EachRingAddsItsOwnBonusOnlyWhileWornAndWhole) {
+    // Championship rings in the backpack do nothing. Worn, each ring adds five ranks to its own learned category and
+    // grants its special skill, the full set grants all three special skills at Grandmaster, and a broken ring stops
+    // counting.
+    constexpr std::array<Skill, 6> watched = {SKILL_AIR, SKILL_MERCHANT, SKILL_SWORD, SKILL_MEDITATION, SKILL_ALCHEMY, SKILL_ARMSMASTER};
+    using Skills = std::array<CombinedSkillValue, 6>;
+    const CombinedSkillValue none = CombinedSkillValue::none();
+    const CombinedSkillValue three = CombinedSkillValue::novice(3);
+    const CombinedSkillValue eight = CombinedSkillValue::novice(8);
+    const CombinedSkillValue master10(10, MASTERY_MASTER);
+    const CombinedSkillValue master15(15, MASTERY_MASTER);
+    const CombinedSkillValue grandmaster15(15, MASTERY_GRANDMASTER);
+    const Skills plain = {three, three, three, none, none, none};
+    constexpr ItemId magister = static_cast<ItemId>(797);
+    constexpr ItemId architect = static_cast<ItemId>(798);
+    constexpr ItemId warlord = ITEM_MM8_WARLORDS_RING;
+    struct Case {
+        std::vector<ItemId> rings;
+        std::vector<Skills> worn; // After each ring goes on, then after the first ring breaks.
+    };
+    const std::array<Case, 4> cases = {
+        Case{{magister}, {Skills{eight, three, three, master10, none, none}, plain}},
+        Case{{architect}, {Skills{three, eight, three, none, grandmaster15, none}, plain}},
+        Case{{warlord}, {Skills{three, three, eight, none, none, grandmaster15}, plain}},
+        Case{{magister, architect, warlord}, {Skills{eight, three, three, master10, none, none},
+                                              Skills{eight, eight, three, master15, grandmaster15, none},
+                                              Skills{eight, eight, eight, grandmaster15, grandmaster15, grandmaster15},
+                                              Skills{three, eight, eight, none, grandmaster15, grandmaster15}}},
+    };
+    for (const Case &current : cases) {
+        SCOPED_TRACE(current.rings.size());
+        SCOPED_TRACE(std::to_underlying(current.rings.front()));
+        test.prepareForNextTest();
+        createArcomageHero(game);
+        Character &hero = pParty->pCharacters[0];
+        hero.inventory.clear();
+        for (Skill skill : watched)
+            hero.setSkillValue(skill, CombinedSkillValue::none());
+        for (Skill skill : {SKILL_AIR, SKILL_MERCHANT, SKILL_SWORD})
+            hero.setSkillValue(skill, CombinedSkillValue::novice(3)); // One learned skill per ring category.
+        for (ItemId id : current.rings) {
+            Item ring;
+            mm8::setItemIdIntoNull(&ring, id, std::to_underlying(ITEM_IDENTIFIED));
+            ASSERT_TRUE(hero.inventory.tryAdd(ring));
+        }
+        game.goToInventory(0);
+        auto skillTape = charTapes.custom(0, [watched](const Character &character) {
+            Skills result;
+            for (size_t i = 0; i < watched.size(); ++i)
+                result[i] = character.getActualSkillValue(watched[i]);
+            return result;
+        });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        std::vector<ItemId> expectedHeld = {ITEM_NULL};
+        for (ItemId id : current.rings) {
+            const InventoryEntry stored = hero.inventory.find(id);
+            ASSERT_TRUE(stored);
+            ASSERT_EQ(stored.zone(), INVENTORY_ZONE_GRID);
+            game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + stored.geometry().topLeft() * 32 + Pointi(16, 16));
+            game.tick();
+            game.pressAndReleaseButton(BUTTON_LEFT, {540, 180}); // The paperdoll body.
+            game.tick();
+            expectedHeld.insert(expectedHeld.end(), {id, ITEM_NULL});
+        }
+        InventoryEntry first = hero.inventory.find(current.rings.front());
+        ASSERT_TRUE(first);
+        ASSERT_NE(first.zone(), INVENTORY_ZONE_GRID);
+        first->flags |= ITEM_BROKEN; // Stands in for a monster breaking the ring.
+        game.tick();
+        test.stopTaping();
+        std::vector<Skills> expectedSkills = {plain};
+        expectedSkills.insert(expectedSkills.end(), current.worn.begin(), current.worn.end());
+        EXPECT_EQ(std::vector(skillTape.begin(), skillTape.end()), expectedSkills);
+        EXPECT_EQ(std::vector(heldTape.begin(), heldTape.end()), expectedHeld);
+    }
 }
 
 static void captureArcomageProgress(EngineController &game, const char *suffix) {

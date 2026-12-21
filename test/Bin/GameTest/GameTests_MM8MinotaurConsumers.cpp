@@ -1,5 +1,12 @@
+#include <algorithm>
+#include <array>
+#include <string>
+
 #include "Testing/Game/GameTest.h"
 #include "MM8MinotaurConsumerTestHelpers.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
 
 using MinotaurPath = mm8::EnhancedMinotaurPath;
 using minotaur_consumer_test::paths;
@@ -85,5 +92,56 @@ GAME_TEST(MM8MinotaurConsumers, GrandmastersRequireMatchingLordAndRequoteTheReta
             EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[0]), identity);
             game.goToGame();
         }
+    }
+}
+
+GAME_TEST(MM8MinotaurConsumers, SkillHelpMarksEverySchoolGrandmasterAsALordStepUntilPromotion) {
+    // Character screen skill help shows Self magic and the chosen school learnable to Master by a Minotaur, with
+    // Grandmaster marked as a promotion step, and every rank learnable by its Lord.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    for (MinotaurPath path : paths) {
+        SCOPED_TRACE(std::to_underlying(path));
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(create(game, path));
+        const std::array<Skill, 4> schools = {SKILL_SPIRIT, SKILL_MIND, SKILL_BODY, pathSkill(path)};
+        for (Skill skill : schools)
+            pParty->pCharacters[0].setSkillValue(skill, CombinedSkillValue::novice());
+        auto texts = tapes.drawnTexts();
+        auto identityTape = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters[0]); });
+        const auto shown = [&](Color color, Mastery mastery) {
+            const std::string line = fmt::format("{::}{}", color.tag(), localization->masteryName(mastery));
+            return std::ranges::any_of(texts.back(), [&](const DrawnText &text) { return text.text.find(line) != std::string::npos; });
+        };
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        for (bool promoted : {false, true}) {
+            SCOPED_TRACE(promoted);
+            if (promoted)
+                ASSERT_NO_FATAL_FAILURE(promoteFixture(game, path));
+            game.goToInventory(0);
+            game.pressGuiButton("CharacterWindow_Skills");
+            game.tick();
+            for (Skill skill : schools) {
+                SCOPED_TRACE(std::to_underlying(skill));
+                const auto button = std::ranges::find(pGUIWindow_CurrentMenu->vButtons,
+                    fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill)), &GUIButton::id);
+                ASSERT_NE(button, pGUIWindow_CurrentMenu->vButtons.end());
+                const auto point = (*button)->rect.center();
+                game.pressButton(BUTTON_RIGHT, point);
+                game.tick();
+                for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER})
+                    EXPECT_TRUE(shown(ui_character_skillinfo_can_learn, mastery));
+                EXPECT_EQ(shown(ui_character_skillinfo_can_learn, MASTERY_GRANDMASTER), promoted);
+                EXPECT_EQ(shown(ui_character_skillinfo_can_learn_gm, MASTERY_GRANDMASTER), !promoted);
+                game.releaseButton(BUTTON_RIGHT, point);
+                game.tick();
+            }
+            game.goToGame();
+        }
+        test.stopTaping();
+        EXPECT_EQ(identityTape, tape(mm8::enhancedMinotaurClass(path, false), mm8::enhancedMinotaurClass(path, true)));
     }
 }

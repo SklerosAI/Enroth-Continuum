@@ -11,6 +11,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8MinotaurConsumerTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -784,7 +785,7 @@ GAME_TEST(MM8MasteryTeachers, EveryAuthoredTeacherEnforcesPrerequisitesAndSettle
             const int gold = scenario == 3 ? fee - 1 : fee;
             pParty->SetGold(gold, true);
             if (route.map == "d24.blv")
-                pParty->_questBits.set(static_cast<QuestBit>(23)); // Declared drained-lair access prerequisite.
+                pParty->_questBits.set(static_cast<QuestBit>(23)); // The drained lair is open.
             autoSave(); // Preserve production parking before each explicit map placement.
             ASSERT_NO_FATAL_FAILURE(askTeacher(game, route.map, route.event));
             const bool success = scenario == 4;
@@ -891,5 +892,132 @@ GAME_TEST(MM8MasteryTeachers, DrainedLairQuestFlagGatesEveryNativeTeacherDoorWit
         EXPECT_EQ(entered, tape(false));
         EXPECT_EQ(owners.size(), 1);
         EXPECT_EQ(gold.size(), 1);
+    }
+}
+
+GAME_TEST(MM8MasteryTeachers, EnhancedMinotaurTrainsEverySchoolRankAndNeedsTheLordOnlyForGrandmaster) {
+    // An enhanced Minotaur trains Self magic and its chosen school to Master and is sent to its Lord for Grandmaster.
+    // The Lord learns and trains all four ranks again. The other of Light and Dark refuses every step on both forms.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    const auto topicFor = [](Skill skill, Mastery mastery) {
+        for (int event = 300; event <= 416; ++event) {
+            const auto topic = mm8::decodeMasteryTrainingTopic(mm8::masteryTrainingRules(), event);
+            if (topic && topic->skill == skill && topic->mastery == mastery)
+                return event;
+        }
+        throw Exception("No native teacher topic for skill {}", std::to_underlying(skill));
+    };
+    for (mm8::EnhancedMinotaurPath path : minotaur_consumer_test::paths) {
+        SCOPED_TRACE(std::to_underlying(path));
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(minotaur_consumer_test::create(game, path));
+        const Skill chosen = minotaur_consumer_test::pathSkill(path);
+        const std::array<Skill, 5> schools = {SKILL_SPIRIT, SKILL_MIND, SKILL_BODY, chosen, chosen == SKILL_LIGHT ? SKILL_DARK : SKILL_LIGHT};
+        constexpr size_t opposite = 4;
+        const auto lord = mm8::enhancedMinotaurClass(path, true);
+        const std::string lordName = engine->_mm8SessionResources->view().classForms->resolve(lord.nativeShadow, lord.form).rules.name;
+        std::array<CombinedSkillValue, 5> learned;
+        learned.fill(CombinedSkillValue::novice(4));
+        learned[opposite] = CombinedSkillValue::none();
+        for (size_t school = 0; school < schools.size(); ++school)
+            pParty->pCharacters[0].setSkillValue(schools[school], learned[school]);
+        int gold = 200000;
+        pParty->SetGold(gold, true);
+        auto identityTape = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters[0]); });
+        auto goldTape = tapes.gold();
+        auto labelTape = tapes.custom(learnLabel);
+        auto skillTape = tapes.custom([schools] {
+            std::array<CombinedSkillValue, 5> result;
+            for (size_t school = 0; school < schools.size(); ++school)
+                result[school] = pParty->pCharacters[0].getSkillValue(schools[school]);
+            return result;
+        });
+        std::vector<int> expectedGold = {gold};
+        std::vector<std::string> expectedLabels = {std::string()};
+        std::vector<std::array<CombinedSkillValue, 5>> expectedSkills = {learned};
+        const auto append = [](auto &values, const auto &value) {
+            if (values.back() != value)
+                values.push_back(value);
+        };
+        const auto setRank = [&](size_t school, CombinedSkillValue value) {
+            pParty->pCharacters[0].setSkillValue(schools[school], value);
+            learned[school] = value;
+            append(expectedSkills, learned);
+        };
+        const auto ask = [&](size_t school, Mastery mastery, const std::string &label) {
+            const int event = topicFor(schools[school], mastery);
+            const std::string map = pMapTable->pInfos[teacherHouseLocation(teacherFor(event).house)].fileName;
+            if (map == "d24.blv")
+                pParty->_questBits.set(static_cast<QuestBit>(23)); // The drained lair is open.
+            autoSave();
+            askTeacher(game, map, event);
+            pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+            game.goToGame();
+            append(expectedLabels, label);
+            append(expectedLabels, std::string());
+        };
+        const auto teach = [&](size_t school, Mastery mastery) {
+            const int fee = nativeTeacherFees(*mm8::nativeSkill(schools[school]))[std::to_underlying(mastery) - 2];
+            ask(school, mastery, offer(mastery, schools[school], fee));
+            learned[school] = CombinedSkillValue(learned[school].level(), mastery);
+            append(expectedSkills, learned);
+            gold -= fee;
+            append(expectedGold, gold);
+        };
+        const auto refuse = [&](size_t school, Mastery mastery) {
+            ask(school, mastery, localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY, localization->className(pParty->pCharacters[0])));
+        };
+        const auto openGuildSkills = [&](size_t school) {
+            enterGuild(game, minotaur_consumer_test::guildMap(schools[school]), minotaur_consumer_test::guildHouse(schools[school]));
+            pressGuildOption(game, DIALOGUE_LEARN_SKILLS);
+        };
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        for (size_t school = 0; school < opposite; ++school) {
+            teach(school, MASTERY_EXPERT);
+            setRank(school, CombinedSkillValue(7, MASTERY_EXPERT));
+            teach(school, MASTERY_MASTER);
+            setRank(school, CombinedSkillValue(10, MASTERY_MASTER));
+            ask(school, MASTERY_GRANDMASTER, localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_TO_LEARN, lordName));
+        }
+        for (Mastery mastery : {MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+            refuse(opposite, mastery);
+        ASSERT_NO_FATAL_FAILURE(minotaur_consumer_test::promoteFixture(game, path));
+        learned.fill(CombinedSkillValue::none());
+        for (size_t school = 0; school < schools.size(); ++school)
+            pParty->pCharacters[0].setSkillValue(schools[school], learned[school]); // The Lord starts every school unlearned.
+        append(expectedSkills, learned);
+        for (size_t school = 0; school < opposite; ++school) {
+            openGuildSkills(school);
+            const DialogueId option = minotaur_consumer_test::learnOption(schools[school]);
+            ASSERT_TRUE(minotaur_consumer_test::hasOption(option));
+            const int fee = PriceCalculator::skillLearningCostForPlayer(&pParty->pCharacters[0],
+                houseTable[minotaur_consumer_test::guildHouse(schools[school])]);
+            pressGuildOption(game, option);
+            game.goToGame();
+            learned[school] = CombinedSkillValue::novice();
+            append(expectedSkills, learned);
+            gold -= fee;
+            append(expectedGold, gold);
+            setRank(school, CombinedSkillValue::novice(4));
+            teach(school, MASTERY_EXPERT);
+            setRank(school, CombinedSkillValue(7, MASTERY_EXPERT));
+            teach(school, MASTERY_MASTER);
+            setRank(school, CombinedSkillValue(10, MASTERY_MASTER));
+            teach(school, MASTERY_GRANDMASTER);
+        }
+        openGuildSkills(opposite);
+        EXPECT_FALSE(minotaur_consumer_test::hasOption(minotaur_consumer_test::learnOption(schools[opposite])));
+        game.goToGame();
+        for (Mastery mastery : {MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER})
+            refuse(opposite, mastery);
+        test.stopTaping();
+        EXPECT_EQ(identityTape, tape(mm8::enhancedMinotaurClass(path, false), lord));
+        EXPECT_EQ(std::vector(goldTape.begin(), goldTape.end()), expectedGold);
+        EXPECT_EQ(std::vector(labelTape.begin(), labelTape.end()), expectedLabels);
+        EXPECT_EQ(std::vector(skillTape.begin(), skillTape.end()), expectedSkills);
     }
 }

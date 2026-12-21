@@ -160,7 +160,8 @@ ResourceManager::~ResourceManager() = default;
 void ResourceManager::open(float saturation, float lightness, GameTitle gameTitle, bool mm6DataFixes,
                            bool mm8JuggernautRadius, bool mm8TrashPerception,
                            bool mm8HeartDepartureRewards, bool mm8GuardReload, bool mm8DragonTopic,
-                           bool mm8CauriRescue, bool mm8DysonRecruitment, bool mm8EntranceFacing) {
+                           bool mm8CauriRescue, bool mm8DysonRecruitment, bool mm8EntranceFacing,
+                           bool mm8SecretPerception) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -174,6 +175,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm8CauriRescue = mm8CauriRescue;
     _mm8DysonRecruitment = mm8DysonRecruitment;
     _mm8EntranceFacing = mm8EntranceFacing;
+    _mm8SecretPerception = mm8SecretPerception;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
     _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
     if (gameTitle == GameTitle::MM8)
@@ -260,7 +262,7 @@ Blob ResourceManager::eventsData(std::string_view filename) {
     if (auto patched = mm8::patchedQuestDataFile(_gameTitle, filename, original.str(),
                                                 _mm8HeartDepartureRewards, _mm8GuardReload, _mm8DragonTopic,
                                                 _mm8CauriRescue, _mm8DysonRecruitment, _mm8TrashPerception,
-                                                _mm8EntranceFacing))
+                                                _mm8EntranceFacing, _mm8SecretPerception))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     if (auto patched = mm8::patchedDataFile(_gameTitle, filename, original.str(), _mm8JuggernautRadius, _mm8TrashPerception))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());

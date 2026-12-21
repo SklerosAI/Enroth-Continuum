@@ -586,6 +586,10 @@ class GameConfig : public Config {
         Bool FixMM8EntranceFacing = {this, "fix_mm8_entrance_facing", true,
             "MM8 only. Recognized original Ogre Raiding Fort and Uplifted Library entrances face the party the way the "
             "GrayFace patch does. Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8SecretPerception = {this, "fix_mm8_secret_perception", true,
+            "MM8 only. Recognized original outdoor secret stashes check Perception rather than Repair, and the stash "
+            "that marked another one as found marks itself, as the GrayFace patch does. Modified scripts remain as "
+            "supplied. Read at resource initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

@@ -165,6 +165,44 @@ UNIT_TEST(MM8QuestDataFixes, EntranceFacingTurnsOnlyTheRecognizedArrivalYaw) {
     }
 }
 
+UNIT_TEST(MM8QuestDataFixes, SecretStashesCheckPerceptionAndMarkOnlyThemselves) {
+    // Outdoor secret stashes checked Repair instead of Perception, and one of them marked another stash as found.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    for (const auto &[file, first, last, hash, withFacing] : {
+            std::tuple{"out01.evt", 494, 495,
+                       "d5db4f2acb2e77127bfc0b9d55c5b45b06e625109b9cae33c213ad6f455365df",
+                       "efaeea495bb53e9ec322401586e43362a71e4044f83c9b67fed80b4a18230aab"},
+            std::tuple{"out02.evt", 495, 497,
+                       "24ca9cc75358a62155712b86e0553c5e2aa9f39369732ddf6c0aa191fe28e669", ""},
+            std::tuple{"out03.evt", 495, 496,
+                       "2d9b975da3e8f71841fd032441ac33daafaff994e1e23f1c0c8ce6ac34a781b1",
+                       "e0f7dd53226459d32268c2d751716c78115bfac2a9f1b0374335ab271974d3ca"},
+            std::tuple{"out04.evt", 494, 495,
+                       "4fb9cba9f41d41e75c95e902d2e914de932a790c3eef23dcb73d7dc2dca48fad", ""},
+            std::tuple{"out06.evt", 494, 496,
+                       "07c9e3b82b7979a4a547d5837f2aebd6d241b91d74b8ff2fbc4d51b7eecc1b91", ""}}) {
+        SCOPED_TRACE(file);
+        const std::string original(data->textData(file).str());
+        const auto fixed = mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false,
+                                                    false, false, true);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        EXPECT_EQ(original.size(), fixed->size());
+        EXPECT_EQ(outside(original, {first, first + 1, last}), outside(*fixed, {first, first + 1, last}));
+        const auto both = mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false,
+                                                   false, true, true);
+        EXPECT_EQ(both ? sha256(*both) : "", *withFacing ? withFacing : hash);
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, *fixed, false, false, false, false, false, false, false, true));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, original, false, false, false, false, false, false, false, true));
+        std::string modified(original);
+        modified.back() ^= 1;
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified, false, false, false, false, false, false, false, true));
+    }
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)
@@ -172,19 +210,21 @@ UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOpti
     // A selected provider can retain valid native framing while changing unrelated content. No enabled feature
     // combination is authority to replace that provider with a recognized-original derivative.
     for (std::string_view file : {"global.evt", "out07.evt", "d07.evt", "d16.evt", "d17.evt", "d19.evt",
-                                  "d22.evt", "d27.evt", "d29.evt", "out01.evt", "out03.evt"}) {
+                                  "d22.evt", "d27.evt", "d29.evt", "out01.evt", "out02.evt", "out03.evt", "out04.evt",
+                                  "out06.evt"}) {
         SCOPED_TRACE(file);
         const std::string original(data->textData(file).str());
         ASSERT_FALSE(original.empty());
         std::string modified = original;
         modified.back() ^= 1;
         const std::string incoming = modified;
-        for (unsigned options = 0; options < 128; ++options) {
+        for (unsigned options = 0; options < 256; ++options) {
             SCOPED_TRACE(options);
             EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified,
-                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32, options & 64));
+                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32, options & 64, options & 128));
             EXPECT_EQ(modified, incoming);
         }
-        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false, false));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false, false,
+                                               false));
     }
 }

@@ -1,5 +1,6 @@
 #include "MM8QuestDataFixes.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -31,7 +32,7 @@ struct Script {
     int leave = -1;
     int calmJump = -1;
 };
-constexpr std::array<Script, 11> scripts = {{
+constexpr std::array<Script, 14> scripts = {{
     {"global.evt", "ce9f2511a3ad2a1b442259df8e8e2d3e0e685987d02ef0e1dc6864159b353dac"},
     {"out07.evt", "18aa1a08e4a24bd4ef87e653674d52baeafc2c16ffd1a62f36b0b5f1ad727328"},
     {"d07.evt", "6543a9b20a091a1ae13f4326399ada7ef9361d99317c794dd45c9c6a51cffb83", 1, 4, -1, 17, 6, 3},
@@ -43,7 +44,10 @@ constexpr std::array<Script, 11> scripts = {{
     {"d27.evt", "52bd79fe05df0484d10273eb673f7dfe953a765ca5788bcb08ca1120ae614681"},
     {"d29.evt", "f4c8f58a3e4d29384e699051b5f4313030f75d1fa2e7ce9aa4e3c928bc801f6f"},
     {"out01.evt", "7a36a7dcdbe4d58d3e7b39fbc3ac95ec80e4c68a84001ffbe22935433540608b"},
+    {"out02.evt", "766b682edb8f76093a242b2f14cd096f8e3e6a61d7f8cc61496e358a742f2008"},
     {"out03.evt", "f02c91721c106a2036e7e61f33a3604b3d43b1dc702c0793ba08dc0911927f6f"},
+    {"out04.evt", "5d395f1d5494b3dc4cde1c8db670ac3f93dab15c04a3eb76e188396ea340aa50"},
+    {"out06.evt", "ff7a6c2bd2683e67917720b8b018822f7bca4d8910131b7fa053a674f6b126fb"},
 }};
 struct Entrance {
     std::string_view name;
@@ -53,6 +57,17 @@ struct Entrance {
 constexpr std::array<Entrance, 2> entrances = {{
     {"out01.evt", 503, 0}, // Uplifted Library.
     {"out03.evt", 502, 1024}, // Ogre Raiding Fort.
+}};
+struct SecretStash {
+    std::string_view name;
+    int event;
+};
+constexpr std::array<SecretStash, 11> secretStashes = {{
+    {"out01.evt", 494}, {"out01.evt", 495},
+    {"out02.evt", 495}, {"out02.evt", 497},
+    {"out03.evt", 495}, {"out03.evt", 496},
+    {"out04.evt", 494}, {"out04.evt", 495},
+    {"out06.evt", 494}, {"out06.evt", 495}, {"out06.evt", 496},
 }};
 int byte(std::string_view bytes, size_t offset) { return static_cast<unsigned char>(bytes[offset]); }
 std::optional<std::vector<Record>> parse(std::string_view bytes) {
@@ -125,7 +140,7 @@ std::string heartReward(bool air) {
 std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::string_view filename, std::string_view original,
                                                    bool heartDepartureRewards, bool guardReload, bool dragonTopic,
                                                    bool cauriRescue, bool dysonRecruitment, bool trashPerception,
-                                                   bool entranceFacing) {
+                                                   bool entranceFacing, bool secretPerception) {
     if (title != GameTitle::MM8 || original.size() > 65536)
         return std::nullopt;
     const Script *script = nullptr;
@@ -143,7 +158,9 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)
             entrance = &candidate;
-    if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance) || sha256(original) != script->hash)
+    const int stashes = static_cast<int>(std::ranges::count(secretStashes, script->name, &SecretStash::name));
+    const bool secret = secretPerception && stashes > 0;
+    if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret) || sha256(original) != script->hash)
         return std::nullopt;
     // Both optional global transforms start from the same proven original, never from a partially patched provider.
     const auto trash = cauri && script->name == "global.evt" && trashPerception
@@ -155,6 +172,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         return std::nullopt;
     std::string result;
     int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0, facingEdits = 0;
+    int secretEdits = 0;
     for (const Record &record : *records) {
         if (entrance && record.event == entrance->event && record.opcode == 6) {
             if (record.bytes.size() != 40)
@@ -164,6 +182,25 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
             move += record.bytes.substr(21);
             result += move;
             facingEdits++;
+            continue;
+        }
+        const auto stash = [&](const SecretStash &candidate) {
+            return candidate.name == script->name && candidate.event == record.event;
+        };
+        if (secret && record.step == 1 && std::ranges::any_of(secretStashes, stash)) {
+            if (record.opcode != 14 || record.bytes.size() != 12 || (byte(record.bytes, 5) | (byte(record.bytes, 6) << 8)) != 94)
+                return std::nullopt;
+            std::string check = record.bytes;
+            check[5] = 97; // MM8 skill selector 97 is Perception, 94 is Repair.
+            result += check;
+            secretEdits++;
+            continue;
+        }
+        if (secret && script->name == "out03.evt" && record.event == 496 && record.step == 17) {
+            if (record.bytes != variable(496, 17, 16, 16, 276))
+                return std::nullopt;
+            result += variable(496, 17, 16, 16, 275); // The bit step 0 checks. 276 belongs to the event 495 stash.
+            secretEdits++;
             continue;
         }
         if (cauri && script->name == "global.evt") {
@@ -320,6 +357,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     }
     if (cauriEdits != (cauri ? (script->name == "global.evt" ? 4 : 2) : 0) || dysonEdits != (dyson ? 3 : 0) ||
         facingEdits != static_cast<int>(entrance != nullptr) ||
+        secretEdits != (secret ? stashes + (script->name == "out03.evt") : 0) ||
         heartEdits != static_cast<int>(heart) || topicEdits != static_cast<int>(dragon) ||
         reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0))
         return std::nullopt;

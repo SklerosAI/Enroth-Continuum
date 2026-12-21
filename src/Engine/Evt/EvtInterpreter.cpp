@@ -2591,8 +2591,12 @@ std::optional<EvtFlow> EvtInterpreter::captureBookshelfReward(const EvtInstructi
     }
     if (!common || !distinctItems)
         return std::nullopt;
+    auto emptyEndpoint = [&](int step) { // MM8 d20's book shelves print a line for the empty draw before the common tail.
+        const EvtInstruction *text = instructionAt(step);
+        return text && text->opcode == EVENT_StatusText ? endpoint(step + 1) : endpoint(step);
+    };
     for (int i = 0; i < random.random_goto_len; ++i)
-        if (choices[i] == ITEM_NULL && endpoint(random.random_goto[i]) != *common)
+        if (choices[i] == ITEM_NULL && emptyEndpoint(random.random_goto[i]) != *common)
             return std::nullopt;
 
     // Keep every authored edge, including duplicates and empty results. The common tail owns shelf exhaustion.

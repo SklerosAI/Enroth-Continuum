@@ -947,7 +947,7 @@ void MM7_LoadLods() {
                               engine->config->gameplay.FixMM8TrashPerception.value(), engine->config->gameplay.FixMM8HeartDepartureRewards.value(),
                               engine->config->gameplay.FixMM8GuardHostilityReload.value(), engine->config->gameplay.FixMM8DragonHuntingTopic.value(),
                               engine->config->gameplay.FixMM8CauriRescue.value(), engine->config->gameplay.FixMM8DysonRecruitment.value(),
-                              engine->config->gameplay.FixMM8EntranceFacing.value());
+                              engine->config->gameplay.FixMM8EntranceFacing.value(), engine->config->gameplay.FixMM8SecretPerception.value());
 
     // TODO(captainurist):
     // on error in `open` we had this:

@@ -433,7 +433,8 @@ bool enterHouse(HouseId uHouseID) {
     }
 
     uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
-    if (houseAnimation(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) {  // going to jail
+    if (engine->gameTitle() != GameTitle::MM8 &&
+        houseAnimation(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) {  // going to jail
         uHouseID = HOUSE_JAIL;
         uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
         restAndHeal(Duration::fromYears(1));

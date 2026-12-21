@@ -1257,6 +1257,12 @@ argument is occupied position plus one, while the projectile source PID retains 
 MM6/MM7 retain their four-position switch. MM8's native aiming method uses a different offset table and is not
 changed by this creation repair. The fifth-position wand continuation exposed the previous four-position abort.
 
+Original MM8 house entry at `0x443F4B..0x4443F4` prepares the requested house without MM7's fine-controlled
+throne-room prison diversion. A retained positive fine does not advance a year, clear the fine, increment prison
+terms or grant prison awards when entering a council house. The actual two-input comparison keeps that declared
+retained payload separate from naturally earned fines. MM7 retains its existing diversion and MM6 uses its own
+entry route. See [house comparison](../test/Bin/GameTest/GameTests_MM8HouseFine.cpp).
+
 MM8's turn-based projectile distance retirement at `0x472C92..0x472D2C` applies only to a packet carrying
 `SPRITE_HALT_TURN_BASED`. After ordinary physics, it compares absolute integer coordinate deltas using the native
 sorted-axis approximation `a + (11*b >> 5) + (c >> 2)` and retires strictly beyond 5120. Remote crew-timer

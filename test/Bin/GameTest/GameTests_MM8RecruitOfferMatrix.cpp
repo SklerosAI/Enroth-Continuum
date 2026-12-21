@@ -250,10 +250,20 @@ static void activateOriginalFace(EngineController &game, const std::function<boo
         source, std::to_underlying(engine->_currentLoadedMapId), candidates, outside, lastFace, lastFloor);
 }
 
+static Vec3f initialPosition(std::string_view map) {
+    // Original MoveToMap arrivals, independently checked against the selected sector/floor geometry.
+    if (map == "d24.blv") return {1, -100, -85};
+    if (map == "d20.blv") return {-900, -127, 1};
+    if (map == "d47.blv") return {1328, -1576, 4};
+    if (map == "d48.blv") return {2116, 9631, 1};
+    if (map == "d49.blv") return {9690, 1334, 1176};
+    return {0, 0, 1000};
+}
+
 static void enterHouse(EngineController &game, std::string_view map, int houseId, int npcId, bool absent = false) {
     ready(game);
     const auto mapId = pMapTable->GetMapInfo(map);
-    game.teleportTo(mapId, Vec3f(0, 0, 1000), 0);
+    game.teleportTo(mapId, initialPosition(map), 0);
     game.goToGame();
     const auto house = static_cast<HouseId>(houseId);
     ASSERT_EQ(pNPCStats->pNPCData[npcId].house, house);
@@ -277,7 +287,7 @@ static void enterHouse(EngineController &game, std::string_view map, int houseId
 
 static void enterPrisoner(EngineController &game) {
     ready(game);
-    game.teleportTo(pMapTable->GetMapInfo("d20.blv"), Vec3f(0, 0, 1000), 0);
+    game.teleportTo(pMapTable->GetMapInfo("d20.blv"), initialPosition("d20.blv"), 0);
     game.goToGame();
     activateOriginalFace(game, [](const EvtInstruction &instruction) {
         return instruction.opcode == EVENT_SpeakNPC && instruction.data.npc_descr.npc_id == 295;

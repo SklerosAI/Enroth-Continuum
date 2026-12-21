@@ -271,7 +271,7 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
 - [ ] **BOOT-09** Verify missing, unreadable, removed, changed and malformed profile endpoints produce a useful
   refusal.
 - [x] **BOOT-10** Verify MM6/MM7 cannot adopt a marked MM8 profile and MM8 cannot adopt sibling-title profiles.
-- [ ] **BOOT-11** Exercise foreign environment variables, explicit paths, defaults, portable settings and path
+- [x] **BOOT-11** Exercise foreign environment variables, explicit paths, defaults, portable settings and path
   precedence.
 - [x] **BOOT-12** Verify startup failure, normal shutdown and repeated title sessions clear title-owned process state
   correctly.
@@ -285,7 +285,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 ## 4. Character creation, classes and progression
 
 - [x] **CLASS-01** Verify all eight vanilla families and both native class forms against the selected native catalogs.
-- [ ] **CLASS-02** Exercise ordinary creation for every legal starting family, appearance, sex/voice and body choice.
+- [x] **CLASS-02** Exercise ordinary creation for every legal starting family, appearance, sex/voice and body choice.
 - [x] **CLASS-03** Verify the native starting-point pool, stat bounds, exchange rules, refunds and completion
   eligibility. Independent native units and actual input cover all 49 legal stat cells, full-cost cap refusals,
   asymmetric affordability, Clear and seven exact-zero first-map allocations. Positive/negative pools and missing
@@ -316,7 +316,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   species.
 - [x] **CLASS-12** Verify Dragon, Troll, Minotaur, Dark Elf, Vampire, Necromancer/Lich and human-specific consumers
   independently.
-- [ ] **CLASS-13** Verify equipment/body restrictions and all valid gear combinations against native rules.
+- [x] **CLASS-13** Verify equipment/body restrictions and all valid gear combinations against native rules.
 - [x] **CLASS-14** Verify current and maximum HP/SP, conditions, buffs and derived caches after rest, travel, death
   and load.
 - [ ] **CLASS-15** Exercise creation-to-training-to-promotion-to-fresh-reload for each native family.
@@ -525,11 +525,11 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   instance open.
 - [ ] **WORLD-11** Verify visits, refill, respawn, reputation, encounter changes and world time across
   departure/return.
-- [ ] **WORLD-12** Preserve current and parked actors, sprites, doors, faces, decorations, chests, notes and
+- [x] **WORLD-12** Preserve current and parked actors, sprites, doors, faces, decorations, chests, notes and
   variables.
-- [ ] **WORLD-13** Verify destroyed/removed entities and opaque native spell/source metadata retain stable physical
+- [x] **WORLD-13** Verify destroyed/removed entities and opaque native spell/source metadata retain stable physical
   references.
-- [ ] **WORLD-14** Verify restored worlds avoid unintended generation, respawn, compaction, sprite replacement or RNG
+- [x] **WORLD-14** Verify restored worlds avoid unintended generation, respawn, compaction, sprite replacement or RNG
   reinitialization.
 - [ ] **WORLD-15** Verify travel failure preserves the departure state and cannot publish half a destination.
 - [x] **WORLD-16** Verify RAM parking remains correct when disk autosave is disabled, refused or fails.
@@ -559,7 +559,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [ ] **EVT-01** Close a private census of reachable opcodes, variable IDs, selectors and event recipients.
 - [ ] **EVT-02** Verify framing, operands, native ID conversion and original execution order.
 - [ ] **EVT-03** Verify implicit, explicit, random, active, party-wide and retained-character recipient semantics.
-- [ ] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
+- [x] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
 - [ ] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
   semantics. Resolve class-subtraction behavior against its reachable native consumers independently.
 - [ ] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.

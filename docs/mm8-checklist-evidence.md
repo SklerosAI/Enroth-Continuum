@@ -3580,6 +3580,61 @@ regional and map-file components cover progression changes. Party bank and shop 
 when a map refills. The earned recruit repeat actually observes that refill boundary, without inventing every
 venue-by-refill-by-file replay or relabelling a stock-refresh fixture as a map refill.
 
+### WORLD-12
+
+Complete typed map owners and exact wire controls compose with an actual temple-door round trip. The new
+journey observes current, parked and returned actors, sprites, doors, faces, decorations, chests and variables.
+Existing fresh-file note and timer controls supply their native owners. Loading frames remain taped but are excluded
+from completed-scene endpoints. Original callback mutations retain their independent source dispositions.
+
+### WORLD-13
+
+An actual pickup leaves a physical sprite gap below a surviving item. Removed actors on both maps and the
+remaining item keep their physical indices through original door travel, parking and return. Complete native actor
+spell-byte and dormant payload controls, additional-source admission, opaque sprite records and the existing airborne
+projectile journey supply the remaining metadata roles. Native signed-word actor positions are the durable owner,
+while the passive tape also retains live fractional positions.
+
+### WORLD-14
+
+The actual same-day original-door return retains respawn counters and days, actor identities and occupied
+sprite indices. Existing pre-event restore controls verify the saved gameplay RNG and preserve a deliberate later
+checkpoint draw. The complete original reload census supplies the callback absence and mutation dispositions.
+Native actor initialization, legitimate AI draws, signed-word projection and authored callbacks remain explicit,
+without treating every live float or travel RNG endpoint as a saved owner.
+
+### EVT-04
+
+All four reachable bank ends exercise comparison, Set, Add and Subtract through twenty-seven literal actual
+input rows plus an Exit control. Independent native handlers expose and repair MM8 low-byte-before-saturation Add.
+The frozen red matrix passes unchanged. Nonzero map and decor state retain exact parked and fresh-file owners.
+Only twenty-five of the 125 decor storage bytes are directly EVT-addressable. The inherited transient cache has a
+verified MM7-only consumer, with no MM8 selector or serializer. Recipient multiplicity remains a separate policy.
+
+### CLASS-13
+
+The finite native equipment branch matrix covers type and skill families, legal hand occupancy and mastery,
+body restrictions, class-gated artifacts, rings and displacement. Eighteen exact current passing cases remain source
+identical to the full checkpoint. Independent native wear gates and the thirteen-type dispatcher identify the same
+five branch families. Class-impossible and same-skill-constrained setup rows remain explicit exclusions, without
+inflating input credit or requiring every item in an arbitrary equipment Cartesian product.
+
+### CLASS-02
+
+One ordinary creation panel cycles all twenty-four native starting faces, their seven legal families and
+supplied body and free-arm bindings. Two complete same-sex voice cycles retain stats and skills, then one chosen
+non-default voice survives actual first-map publication. Independent native tables and arrow handlers agree.
+The seven existing per-family completions compose with this one-initialization choice matrix. Nonstarting Dragon
+faces remain outside player creation, without multiplying every face by every voice.
+
+### BOOT-11
+
+Real title-locked MM8 CLI controls exercise explicit paths, defaults, portable flag and marker, profile mode,
+foreign titles, trace refusals and useful help. Independent startup controls cover foreign environment variables,
+registry and platform-path precedence. A completed original red exposes portable paths being applied after RAM mode
+was fixed. Deriving mode from the final user path makes all twenty-four selected checks pass unchanged. Explicit data
+and separate-profile requirements remain, with MM6 and MM7 branches preserved.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

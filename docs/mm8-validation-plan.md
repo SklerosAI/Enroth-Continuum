@@ -394,3 +394,8 @@ The coherent native-owner batch passes twenty-five MM8 cases and six MM7 control
 actor-coordinate counterexamples now pass unchanged. The joined custom profile passes three exact new disposable
 processes. Eight further requirements reconcile through these actual cases, 135 existing definition-boundary greens
 and exact source-labelled historical profile components. Owner profiles and installed apps remain untouched.
+
+Current world, native arithmetic and encounter probes pass with twenty-five MM8 cases and six MM7 controls.
+The one-initialization creation-choice test and twenty-four real CLI/startup checks pass with three baseline MM7
+controls. Scoped native proofs, exact source-bound bank persistence and eighteen equipment cases reconcile seven
+whole requirements. Portable mode has a completed unchanged-test red-to-green record. Final full remains at100.

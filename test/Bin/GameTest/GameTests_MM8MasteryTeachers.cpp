@@ -475,6 +475,35 @@ GAME_TEST(MM8MasteryTeachers, SharedHouseRefusesAClassCeilingBeforeAnUnlearnedSk
                               std::string(), offer(MASTERY_EXPERT, SKILL_TRAP_DISARM, 500), std::string()));
 }
 
+GAME_TEST(MM8MasteryTeachers, LegacyArchitectTrainingTraitGrantsNoAlchemyPermission) {
+    // A legacy Architect training trait leaves the Alchemy Grandmaster refusing a Knight, and the trait stays as saved.
+    for (bool trait : {false, true}) {
+        SCOPED_TRACE(trait);
+        test.prepareForNextTest();
+        createHero(game, CLASS_MM8_KNIGHT);
+        auto &hero = pParty->pCharacters[0];
+        hero.architectAlchemyTraining = trait; // Legacy MM7 save state that MM8 profiles preserve.
+        hero.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue());
+        pParty->SetGold(10000, true);
+        auto goldTape = tapes.gold();
+        auto alchemyTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_ALCHEMY); });
+        auto traitTape = charTapes.custom(0, [](const Character &character) { return character.architectAlchemyTraining; });
+        auto labelTape = tapes.custom(learnLabel);
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        askTeacher(game, "out01.odm", 413);
+        pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        game.goToGame();
+        test.stopTaping();
+        EXPECT_EQ(goldTape, tape(10000));
+        EXPECT_EQ(alchemyTape, tape(CombinedSkillValue()));
+        EXPECT_EQ(traitTape, tape(trait));
+        EXPECT_EQ(labelTape, tape(std::string(),
+                                  localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY, localization->className(CLASS_MM8_KNIGHT)),
+                                  std::string()));
+    }
+}
+
 GAME_TEST(MM8MasteryTeachers, MerchantMasterNeedsFiftyPersonality) {
     // The Merchant Master teaches only from 50 base Personality, whatever the Intellect and Endurance.
     checkStatGate(game, test, tapes, charTapes, CLASS_MM8_DARK_ELF, "out03.odm", 376, SKILL_MERCHANT, ATTRIBUTE_PERSONALITY, 5000);

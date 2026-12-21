@@ -1,13 +1,77 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdlib>
+#include <iterator>
+#include <numbers>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8QuestRepairsTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
+#include "Application/GameConfig.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Objects/Decoration.h"
+#include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 namespace qr = quest_repairs_test;
+
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
+
+static void clickDecorationEvent(EngineController &game, int eventId) {
+    const auto found = std::ranges::find(pLevelDecorations, eventId, &LevelDecoration::uEventID);
+    ASSERT_NE(found, pLevelDecorations.end());
+    const int decoration = std::distance(pLevelDecorations.begin(), found);
+    for (const auto &[offset, yaw] : std::array{
+             std::pair{Vec3f(300, 0, 0), 180}, std::pair{Vec3f(-300, 0, 0), 0},
+             std::pair{Vec3f(0, 300, 0), 270}, std::pair{Vec3f(0, -300, 0), 90}}) {
+        game.teleportTo(engine->_currentLoadedMapId, found->vPosition + offset, yaw);
+        try {
+            game.pointMouseAtDecoration(decoration);
+        } catch (const Exception &) {
+            continue;
+        }
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        return;
+    }
+    FAIL() << "Cannot point at the decoration with event " << eventId;
+}
+
+static void clickOutdoorFaceEvent(EngineController &game, int eventId) {
+    for (int index = 0; index < std::ssize(pOutdoor->faces); ++index) {
+        const BLVFace &face = pOutdoor->faces[index];
+        if (face.eventId != eventId || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
+        for (int distance : {200, 120, 320}) {
+            game.teleportTo(engine->_currentLoadedMapId, Vec3f(center.x + normal.x * distance, center.y + normal.y * distance, center.z), yaw);
+            try {
+                game.pointMouseAtFace(index);
+            } catch (const Exception &) {
+                continue;
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            return;
+        }
+    }
+    FAIL() << "Cannot point at a face with event " << eventId;
+}
+
+static void beginSecretPerception(EngineController &game, AnyConfigEntry *secret, bool fixed) {
+    if (secret)
+        secret->setString(fixed ? "true" : "false");
+    MM7_LoadLods(); // Map scripts are patched as each map loads.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+}
 
 GAME_TEST(MM8HeartDeparture, ActualNativeHeartPickupAndPortalExitGrantTheSameOnceOnlyRewardWithoutConsumingTheHeart) {
     MM_AT_SCOPE_EXIT(qr::policies(true, true, true));
@@ -98,6 +162,67 @@ GAME_TEST(MM8DragonHuntingTopic, NativeCampDepartureBindsOnlyTheEligibleRelocate
     test.prepareForNextTest();
     ASSERT_NO_FATAL_FAILURE(qr::begin(game));
     ASSERT_NO_FATAL_FAILURE(qr::topicDeparture(game, true, false)); // Native unmet prerequisite keeps the NPC/topic unchanged.
+}
+
+GAME_TEST(MM8SecretPerception, IslandStashChecksPerceptionRatherThanRepair) {
+    // Outdoor secret stashes checked Repair instead of Perception.
+    AnyConfigEntry *secret = engine->config->gameplay.entry("fix_mm8_secret_perception");
+    const std::string initial = secret ? secret->string() : "";
+    MM_AT_SCOPE_EXIT({
+        if (secret)
+            secret->setString(initial);
+        MM7_LoadLods();
+    });
+    for (bool fixed : {true, false}) {
+        for (const auto &[skill, other] : {std::pair{SKILL_PERCEPTION, SKILL_REPAIR}, std::pair{SKILL_REPAIR, SKILL_PERCEPTION}}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(skill == SKILL_PERCEPTION);
+            test.prepareForNextTest();
+            ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, secret, fixed));
+            ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+            auto &hero = pParty->pCharacters.rosterAt(0);
+            hero.setSkillValue(skill, CombinedSkillValue(3, MASTERY_NOVICE)); // The stash asks for rank 3.
+            hero.setSkillValue(other, CombinedSkillValue::none());
+            auto items = tapes.mapItemCount();
+            auto found = tapes.questBit(static_cast<QuestBit>(270));
+            test.startTaping();
+            game.tick(); // Record the initial state.
+            ASSERT_NO_FATAL_FAILURE(clickDecorationEvent(game, 494));
+            test.stopTaping();
+            const bool expected = fixed ? skill == SKILL_PERCEPTION : skill == SKILL_REPAIR;
+            EXPECT_EQ(items.size(), expected ? 2 : 1);
+            EXPECT_EQ(found, expected ? tape(false, true) : tape(false));
+        }
+    }
+}
+
+GAME_TEST(MM8SecretPerception, StashMarksItselfFoundRatherThanItsNeighbour) {
+    // A secret stash marked a different stash as found, so it could be looted again and the other one never.
+    AnyConfigEntry *secret = engine->config->gameplay.entry("fix_mm8_secret_perception");
+    const std::string initial = secret ? secret->string() : "";
+    MM_AT_SCOPE_EXIT({
+        if (secret)
+            secret->setString(initial);
+        MM7_LoadLods();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, secret, fixed));
+        game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(), 0);
+        pParty->pCharacters.rosterAt(0).setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(7, MASTERY_NOVICE)); // The stash asks for rank 7.
+        auto items = tapes.mapItemCount();
+        auto own = tapes.questBit(static_cast<QuestBit>(275));
+        auto neighbour = tapes.questBit(static_cast<QuestBit>(276));
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        ASSERT_NO_FATAL_FAILURE(clickOutdoorFaceEvent(game, 496));
+        ASSERT_NO_FATAL_FAILURE(clickOutdoorFaceEvent(game, 496));
+        test.stopTaping();
+        EXPECT_EQ(items.size(), fixed ? 2 : 3);
+        EXPECT_EQ(own, fixed ? tape(false, true) : tape(false));
+        EXPECT_EQ(neighbour, fixed ? tape(false) : tape(false, true));
+    }
 }
 
 GAME_TEST(MM8QuestRepairs, DISABLED_NativeQuestCapture) {

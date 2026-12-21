@@ -170,3 +170,33 @@ GAME_TEST(MM8EnhancedMinotaur, ActualNativeMinotaurQuestPromotesMixedLightAndDar
     EXPECT_EQ(pParty->GetPlayingTime(), time);
     EXPECT_EQ(pNPCStats->pNPCData[minotaur_test::npcId].dialogue_1_evt_id, minotaur_test::followupEvent);
 }
+
+GAME_TEST(MM8EnhancedMinotaur, BothMinotaurFacesStayWithEitherChosenPath) {
+    // Either Minotaur face can be picked for the Light or the Dark path, and the created hero keeps both choices.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    for (const auto path : {mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK}) {
+        for (int face : {20, 21}) { // The native Minotaur faces.
+            SCOPED_TRACE(path == mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT);
+            SCOPED_TRACE(face);
+            test.prepareForNextTest();
+            ASSERT_NO_FATAL_FAILURE(enhanced_minotaur_test::begin(game, path));
+            auto identityTape = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters[0]); });
+            auto faceTape = tapes.custom([] { return pParty->pCharacters[0].uCurrentFace; });
+            test.startTaping();
+            game.tick(); // Record the initial state.
+            for (int i = 0; i < 64 && pParty->pCharacters[0].uCurrentFace != face; ++i) {
+                game.pressGuiButton("PartyCreation_FaceNext");
+                game.tick();
+            }
+            ASSERT_EQ(pParty->pCharacters[0].uCurrentFace, face);
+            ASSERT_NO_FATAL_FAILURE(enhanced_minotaur_test::finish(game));
+            test.stopTaping();
+            EXPECT_EQ(identityTape, tape(mm8::enhancedMinotaurClass(path, false)));
+            EXPECT_EQ(faceTape.back(), face);
+            EXPECT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_MINOTAUR);
+        }
+    }
+}

@@ -22,6 +22,7 @@
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 
 #include "Utility/ScopeGuard.h"
 

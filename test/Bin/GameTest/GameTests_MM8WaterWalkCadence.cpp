@@ -70,6 +70,7 @@ GAME_TEST(MM8WaterWalkCadence, ActualBookAndWaterPhysicsDebitEveryTwentyMinutesO
             hero.timeToRecovery = 0_ticks;
             hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, state == 2 ? MASTERY_GRANDMASTER : MASTERY_MASTER));
             game.castSpell(0, SPELL_WATER_WATER_WALK); // Ordinary native spellbook select and confirm.
+            game.tick(); // Confirm queues the cast. Let the ordinary consumer apply it on the next frame.
             ASSERT_TRUE(pParty->WaterWalkActive());
             ASSERT_EQ(pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM, state == 2);
             game.teleportTo(engine->_currentLoadedMapId, state == 1 ? land : water + Vec3f(0, 0, 1), 0);

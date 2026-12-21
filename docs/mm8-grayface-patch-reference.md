@@ -145,7 +145,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | bounded accepted | Actual MM8 duration popup pairs pass with native-off comparisons. |
 | S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
 | S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, actual book/water six-clock-journey controls |
-| S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
+| S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | bounded accepted | An out01 animated decoration shows each frame for its whole half-open window, `Sprites.cpp` |
 | S22 | Inactive characters couldn't use chests | engine | corrected | Chest portrait recovery refusal removed under default-on port option; frozen actual selection and ownership checks. |
 | S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | mm8 | Whole-second calendar first alarms and converted rearm, exact unit vectors and one ordinary game loop |
@@ -267,7 +267,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |
 | O29 | Death in the arena crashed | crash | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o29) |
 | O30 | Autosave was written after the transport fare was paid | engine | open | MM8 retains native paid departure. See O30 policy above. |
-| O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | unchecked | |
+| O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | mm8 | A Rest wait shortens recovery by the time waited with the run toggle on or off, `Party.cpp` `Rest` |
 | O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
 | O33 | A "negative/0" crash in the stats screen | crash | corrected | Shared zero divisor uses native minus one; actual negative stat draws Yellow; frozen red/green and shared-title checks. |
 | O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |

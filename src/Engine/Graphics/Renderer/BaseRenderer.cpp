@@ -24,6 +24,7 @@
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/EngineGlobals.h"
 
@@ -96,6 +97,8 @@ void BaseRenderer::DrawSpriteObjects() {
             ((object->spriteId < SPRITE_SPELL_FIRE_TORCH_LIGHT || object->spriteId >= SPRITE_10000) && // Not a spell sprite.
              (object->spriteId < SPRITE_PROJECTILE_AIR_BOLT || object->spriteId >= SPRITE_OBJECT_EXPLODE) && // Not a projectile.
              (object->spriteId < SPRITE_TRAP_FIRE || object->spriteId > SPRITE_TRAP_BODY))) { // Not a trap.
+            if (engine->gameTitle() == GameTitle::MM8 && pObjectTable->pObjects[object->uObjectDescID].uSpriteID == 0)
+                continue; // MM8's Fear and Dark Grasp objects fly with the null frame, which has no image.
             SpriteFrame *frame = object->spriteFrame();
             if (frame->spriteName == "null" || frame->textureName == "null") {
                 MM_TRACE("Trying to draw sprite with null frame");

@@ -620,8 +620,6 @@ bool SpriteObject::IsUnpickable() {
 
 bool SpriteObject::HasSprite() {
     ObjectData *objectData = &pObjectTable->pObjects[uObjectDescID];
-    if (engine->gameTitle() == GameTitle::MM8 && objectData->uSpriteID == 0)
-        return false; // MM8's Fire Bolt, Fear and Dark Grasp objects fly with the null frame, which has no image.
     return !objectData->NoSprite();
 }
 

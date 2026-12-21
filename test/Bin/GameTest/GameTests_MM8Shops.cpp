@@ -29,6 +29,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/ItemGrid.h"
+#include "Library/Config/AnyConfigEntry.h"
 #include "Utility/ScopeGuard.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -1074,6 +1075,46 @@ GAME_TEST(MM8Shops, IncapacitatedFifthOwnerItemPopupRetainsNativeOffAndConscious
     }
 }
 
+GAME_TEST(MM8Shops, DisplayInventoryPicksUpAnUnconsciousMembersItem) {
+    // A shop's Display Inventory screen ignored clicks on the items of an unconscious member.
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_dead_display_inventory");
+    const std::string initial = option ? option->string() : "";
+    MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
+    constexpr ItemId dagger = static_cast<ItemId>(529);
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        if (option)
+            option->setString(fixed ? "true" : "false");
+        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+        pack_test::setOrder(std::array<size_t, 2>{0, 1}, 0);
+        auto &body = pParty->pCharacters[1];
+        const auto entry = mm8::addItemById(&body.inventory, dagger, std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_TRUE(entry);
+        const Pointi point = itemPixel(entry);
+        ASSERT_NO_FATAL_FAILURE(enterShop(game, static_cast<HouseId>(1)));
+        game.pressGuiButton("HouseDialogue_Option2");
+        game.tick();
+        ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_DISPLAY_EQUIPMENT);
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+        ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+        body.health = 0;
+        body.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto sounds = tapes.sounds();
+        test.startTaping();
+        clickItem(game, point);
+        test.stopTaping();
+        ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+        EXPECT_EQ(held, fixed ? tape(ITEM_NULL, dagger) : tape(ITEM_NULL));
+        if (fixed)
+            EXPECT_MISSES(sounds.flatten(), SOUND_error);
+        else
+            EXPECT_CONTAINS(sounds.flatten(), SOUND_error);
+        EXPECT_TRUE(body.conditions.has(CONDITION_UNCONSCIOUS));
+    }
+}
 
 GAME_TEST(MM8ItemTint, DISABLED_RepairTintCapture) {
     ASSERT_FALSE(window->isVisible());

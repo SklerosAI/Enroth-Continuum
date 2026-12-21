@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -25,7 +27,9 @@
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/ItemGrid.h"
+#include "Library/Config/AnyConfigEntry.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 namespace gf_combat {
 
@@ -475,5 +479,56 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummonedByAMonsterSidesWithItsSummoner) {
             EXPECT_CONTAINS(foeHitBy, minionPid);
         else
             EXPECT_EQ(summonerHp, tape(summonerHp.front()));
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, MonsterShotFromBeyondTheActiveRadiusTurnsHostile) {
+    // A hostile monster shot from beyond the active radius kept a green friendly dot on the minimap.
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_far_monsters_appear_green");
+    const std::string initial = option ? option->string() : "";
+    MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
+    ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_NE(hero.maxSkillMastery(SKILL_BOW), MASTERY_NONE);
+    hero.inventory.clear();
+    hero.setSkillValue(SKILL_BOW, CombinedSkillValue(1, MASTERY_NOVICE));
+    ItemId bow = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        if (pItemTable->items[id].type == ITEM_TYPE_BOW && pItemTable->items[id].rarity == RARITY_COMMON) {
+            bow = id;
+            break;
+        }
+    }
+    ASSERT_NE(bow, ITEM_NULL);
+    ASSERT_TRUE(mm8::addItemById(&hero.inventory, bow, std::to_underlying(ITEM_IDENTIFIED)));
+    gf_combat::equipFromBag(game, bow);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("out04.odm"), Vec3f(5888, 9984, 192), 180); // Level sand to the west, nothing in the way.
+    engine->config->debug.NoActors.setValue(false);
+    const auto arrowInFlight = [] {
+        return std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW;
+        });
+    };
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        if (option)
+            option->setString(fixed ? "true" : "false");
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        // A native Ironsand Desert troll, past the active radius and the ranged targeting depth, so the arrow flies unaimed.
+        const int troll = game.spawnMonster(Vec3f(-1280, 9984, 192), static_cast<MonsterId>(58), SPAWN_DUMMY)->id;
+        ASSERT_NO_FATAL_FAILURE(gf_combat::waitForRecovery(game));
+        auto nearby = actorTapes.custom(troll, [](const Actor &actor) { return actor.ActorNearby(); });
+        auto hostile = actorTapes.custom(troll, [](const Actor &actor) { return static_cast<bool>(actor.attributes & ACTOR_HOSTILE); });
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        ASSERT_TRUE(arrowInFlight());
+        for (int frame = 0; frame < 100 && arrowInFlight(); ++frame)
+            game.tick(); // The arrow flies across the sand.
+        test.stopTaping();
+        EXPECT_EQ(nearby, tape(false, true));
+        EXPECT_EQ(hostile, fixed ? tape(false, true) : tape(false));
     }
 }

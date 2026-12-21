@@ -14,11 +14,14 @@
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/mm7_data.h"
 #include "GUI/GUIButton.h"
+#include "GUI/UI/ItemGrid.h"
 #include "Utility/ScopeGuard.h"
 
 static constexpr std::array<Pointi, 4> outsideBorders = {{{0, 22529}, {0, -22529}, {22529, 0}, {-22529, 0}}};
@@ -284,6 +287,58 @@ GAME_TEST(MM8BorderTravel, NoFoodAndShortFoodKeepNativeHealingWeaknessAndConsump
             EXPECT_EQ(member.conditions.has(CONDITION_WEAK), rations < route.travelDays);
         }
     }
+}
+
+GAME_TEST(MM8BorderTravel, DroppedItemStaysOnItsOwnMapAcrossABorder) {
+    // An item dropped on one map stays there when the party walks across a border and back, and never shows up on the other map.
+    createBorderParty(game);
+    constexpr int source = 2; // Ravenshore.
+    constexpr int direction = 2; // East.
+    const auto &route = mm8::travelRules().borders[source - 1][direction];
+    ASSERT_GT(route.map, 0);
+    ASSERT_LE(route.map, mm8::kBorderMapCount);
+    const auto &back = mm8::travelRules().borders[route.map - 1][direction ^ 1];
+    ASSERT_EQ(back.map, source);
+    const MapId home = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", source));
+    const MapId away = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map));
+    constexpr ItemId item = static_cast<ItemId>(529); // A dagger the hero carries in the backpack.
+    const auto carried = mm8::addItemById(&pParty->pCharacters[0].inventory, item, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(carried);
+    const Pointi cell = mapFromInventoryGrid(carried.geometry().topLeft(), characterInventoryGridOrigin(GameTitle::MM8)) + Pointi(16, 16);
+    auto ground = tapes.custom([item] {
+        const auto count = std::ranges::count_if(pSpriteObjects, [item](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.containing_item.itemId == item && (sprite.uAttributes & SPRITE_DROPPED_BY_PLAYER);
+        });
+        return fmt::format("{} {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, count);
+    });
+    openBorder(game, home, direction); // Stands the party on the home map, next to the border.
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 445}); // Native cancel art.
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.teleportTo(home, pParty->pos, 180); // Faces back into the map, so the thrown item lands on it.
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, cell);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, {320, 40}); // A click on the sky throws the held item to the ground.
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    openBorder(game, home, direction);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+    finishBorder(game, away, route.arrival);
+    openBorder(game, away, direction ^ 1);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishBorder(game, home, back.arrival);
+    test.stopTaping();
+    const std::string homeName = pMapTable->pInfos[home].fileName;
+    const std::string awayName = pMapTable->pInfos[away].fileName;
+    EXPECT_CONTAINS(ground, awayName + " 0");
+    EXPECT_MISSES(ground, awayName + " 1");
+    EXPECT_EQ(ground.back(), homeName + " 1");
 }
 
 GAME_TEST(MM8BorderTravel, DISABLED_WriteBorderDepartureProfile) {

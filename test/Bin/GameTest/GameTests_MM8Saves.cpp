@@ -1131,6 +1131,44 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
     ASSERT_TRUE(completed);
 }
 
+GAME_TEST(MM8Saves, RestoredOutdoorMapKeepsTheSavedSky) {
+    // Loading an outdoor game keeps the sky the map had when the game was saved.
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    auto sky = tapes.custom([] { return pOutdoor->sky_texture ? pOutdoor->sky_texture->name() : std::string(); });
+    test.startTaping();
+    game.tick(); // Record the sky before the save.
+    bool completed = false;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        withMM8RestoreResources([&](const MM8SessionResources &resources) {
+            pOutdoor->weather.skyTextureName = "sky02"; // A saved sky that differs from the plansky3 a fresh visit picks.
+            const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+            const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+            const auto dates = snapshotMM8DateSchedule();
+            const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Sky control", dates};
+            Blob bytes;
+            serialize(captureMM8FreshSession(source, resources), &bytes);
+            pOutdoor->weather.skyTextureName = "plansky3";
+            mm8::beginSessionRestore(bytes, resources);
+            GameUI_LoadPlayerPortraitsAndVoices();
+            DoPrepareWorld(true, 1);
+            mm8::completeSessionRestore();
+            completed = true;
+        });
+    });
+    ASSERT_TRUE(completed);
+    game.tick(); // Record the sky after the load.
+    test.stopTaping();
+    EXPECT_EQ(sky, tape("plansky3", "sky02"));
+}
+
 GAME_TEST(MM8Saves, DISABLED_FreshProcessMainMenuRestore) {
     MM_AT_SCOPE_EXIT(mm8::testing::setLoadGameOverride({}); mm8::testing::setRestorePreEventCheckpoint({});
                      mm8::testing::setRestoreCompletionCheckpoint({}));

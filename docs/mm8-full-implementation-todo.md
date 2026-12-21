@@ -1381,7 +1381,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M26** Close [M26](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M27** Close [M27](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M28** Close [M28](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M29** Close [M29](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M29** Close [M29](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M30** Close [M30](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M31** Close [M31](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M32** Close [M32](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.

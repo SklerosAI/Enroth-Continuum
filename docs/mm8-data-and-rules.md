@@ -1045,7 +1045,9 @@ Fixtures declare legal equipment/skill/promotion prerequisites, survivable HP an
 Original Sleep special-attack rows are absent. Sleep/Fear equipment rules have table-level controls, while
 original Fear sources have separate actual onset witnesses. The remaining original special sources use actual
 melee onsets with declared legal victim prerequisites and exact retained ownership. Disease severities retain
-the selected inherited M29 correction rather than the original Disease1/severe and Disease2/no-effect bugs.
+the unconditional inherited M29 correction: Disease1/2/3 reach their matching severity, and Poison2/3 are not
+swapped. This corrects original Disease1/severe, Disease2/3/no-effect and swapped Poison2/3 behavior. The separate
+Protection from Magic poison option controls blocking rather than emulating those severity bugs.
 These witnesses do not establish natural acquisition or every artifact and condition combination.
 
 ## Merchant pricing

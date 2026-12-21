@@ -3793,6 +3793,14 @@ Actual native-eleven Incinerate input distinguishes Fire from adjacent Air maste
 explicitly modified full numeric providers. Both admission and projectile contacts pass. Native fees are not
 claimed to vary; the earlier limited native-fee skip draft is preserved separately and earns no proof credit.
 
+### GF-M29
+
+Monster Disease1/2/3 and Poison2/3 use their matching severity conditions in the current unconditional
+GrayFace correction. Exact historical original-source melee contacts cover every corrected mapping and
+the unchanged Poison1 control. The relevant parser, consumer and test sources still match that passing
+evidence; condition protection and native-record controls supplement the contacts. This is retained
+executed evidence, with no new-build or fresh-file onset claim and no original faulty-mode switch.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

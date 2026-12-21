@@ -464,3 +464,8 @@ retain their separate verification gates. Full validation remains due at twenty-
 Chest portrait selection and original Psychic Shock resource correction reach whole-requirement acceptance with frozen
 actual-input evidence. The round reaches 20 of two hundred. Focused shared-title and provider checks pass; broader
 event, provider and file-transaction requirements retain their separate gates.
+
+Existing original-source monster contacts and exact current parser/condition identity close the
+monster severity correction. The round reaches twenty-one of two hundred whole requirements.
+Historical execution labels remain intact; the pending systems input cohort still awaits the
+unchanged internal resource guard before compilation and meaningful E7/timer counterexamples.

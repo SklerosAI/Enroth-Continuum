@@ -3877,6 +3877,38 @@ Lloyd's Beacon images are saved for every roster member. Three separate game pro
 with a high roster member, reload, rehire and recall, then reload again, and the beacon image, position and expiry
 survive each step.
 
+### GF-O6
+
+Only an active member reads a spell scroll, as GrayFace does, behind the default-on
+fix_mm8_inactive_scroll_readers option. A recovering member's actual right click with a scroll is refused, and in
+turn-based mode a member waiting for another member's turn is refused too. With the option off both read, as in
+vanilla. The frozen turn-based test went red on the unfixed source.
+
+### GF-M39
+
+A monster summoned by a monster takes its summoner's side. With a hostile summoner the minion is hostile and never
+strikes its summoner, and with a party-side summoner the minion is friendly and strikes the summoner's foe.
+
+### GF-M12
+
+No patch needed. Nothing in this engine writes gamma.pcx, and the gamma preview stays in memory.
+
+### GF-M40
+
+No patch needed. Mouse input comes through the SDL platform layer, and there is no asynchronous DirectInput mouse.
+
+### GF-E13
+
+No patch needed. There is no software renderer, only OpenGL and the test null renderer.
+
+### GF-E2
+
+No patch needed. Any mouse click or key press skips a video, with no first-launch state.
+
+### GF-M34
+
+No patch needed. There is no Direct3D renderer, only OpenGL and the test null renderer.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

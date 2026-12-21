@@ -480,3 +480,6 @@ hundred whole requirements.
 
 Souldrinker's reach, the stray "Nothing here", chest hints and Lloyd's Beacon images close, with MM8's Fire Bolt
 and Dragon breath visible again on the way. The round reaches thirty-three of two hundred whole requirements.
+
+Scroll readers, summoned allies and five rows that need no patch in this engine close. The round reaches forty
+of two hundred whole requirements.

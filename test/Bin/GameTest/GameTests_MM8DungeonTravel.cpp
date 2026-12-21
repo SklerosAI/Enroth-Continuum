@@ -380,6 +380,11 @@ GAME_TEST(MM8DungeonTravel, DISABLED_CaptureOgreFortArrival) {
         finishDungeonTransition(game, target);
         writeOffscreenCapture(fmt::format("{}-{}.png", base, fixed ? "fixed" : "native").c_str(), drawOffscreenGameFrame(game));
     }
+    for (int yaw : {0, 512, 1024, 1536}) {
+        pParty->_viewYaw = yaw; // Review views around the arrival point.
+        game.tick();
+        writeOffscreenCapture(fmt::format("{}-yaw{}.png", base, yaw).c_str(), drawOffscreenGameFrame(game));
+    }
 }
 
 GAME_TEST(MM8DungeonTravel, DISABLED_EntranceAndReturnCapture) {

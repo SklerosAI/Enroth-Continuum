@@ -139,6 +139,32 @@ UNIT_TEST(MM8QuestDataFixes, OwnedCauriAndDysonMatchSelectedOfficialRecordsAndCo
     }
 }
 
+UNIT_TEST(MM8QuestDataFixes, EntranceFacingTurnsOnlyTheRecognizedArrivalYaw) {
+    // Entering the Ogre Raiding Fort and the Uplifted Library left the party facing the wrong way.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    for (const auto &[file, event, hash] : {
+            std::tuple{"out01.evt", 503, "966ebce1472967249fc8ff63f800f36078da7ff912125a975b909cb5ea4510f8"},
+            std::tuple{"out03.evt", 502, "a4675995b11f3fc3a1ce2e301ec3f937ce42c4df8628bc9cd751300aca239d93"}}) {
+        SCOPED_TRACE(file);
+        const std::string original(data->textData(file).str());
+        const auto fixed = mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false,
+                                                    false, true);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        EXPECT_EQ(original.size(), fixed->size());
+        EXPECT_EQ(outside(original, {event}), outside(*fixed, {event}));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, true, true, true, true, true, true, false));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, *fixed, false, false, false, false, false, false, true));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, original, false, false, false, false, false, false, true));
+        std::string modified(original);
+        modified.back() ^= 1;
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified, false, false, false, false, false, false, true));
+    }
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)
@@ -146,19 +172,19 @@ UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOpti
     // A selected provider can retain valid native framing while changing unrelated content. No enabled feature
     // combination is authority to replace that provider with a recognized-original derivative.
     for (std::string_view file : {"global.evt", "out07.evt", "d07.evt", "d16.evt", "d17.evt", "d19.evt",
-                                  "d22.evt", "d27.evt", "d29.evt"}) {
+                                  "d22.evt", "d27.evt", "d29.evt", "out01.evt", "out03.evt"}) {
         SCOPED_TRACE(file);
         const std::string original(data->textData(file).str());
         ASSERT_FALSE(original.empty());
         std::string modified = original;
         modified.back() ^= 1;
         const std::string incoming = modified;
-        for (unsigned options = 0; options < 64; ++options) {
+        for (unsigned options = 0; options < 128; ++options) {
             SCOPED_TRACE(options);
             EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified,
-                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32));
+                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32, options & 64));
             EXPECT_EQ(modified, incoming);
         }
-        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false, false));
     }
 }

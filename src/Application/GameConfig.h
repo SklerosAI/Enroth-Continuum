@@ -571,6 +571,9 @@ class GameConfig : public Config {
         Bool FixMM8DragonHuntingTopic = {this, "fix_mm8_dragon_hunting_topic", true,
             "MM8 only. Recognized original Dragon Hunter Camp departure binds the native Dragon Hunting topic. "
             "Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8EntranceFacing = {this, "fix_mm8_entrance_facing", true,
+            "MM8 only. Recognized original Ogre Raiding Fort and Uplifted Library entrances face the party the way the "
+            "GrayFace patch does. Modified scripts remain as supplied. Read at resource initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

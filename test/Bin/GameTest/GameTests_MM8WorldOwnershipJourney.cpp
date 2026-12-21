@@ -97,6 +97,7 @@ struct WorldFrame {
     MapId map = MAP_INVALID;
     bool ready = false;
     std::vector<ActorOwner> actors;
+    std::vector<Vec3f> liveActorPositions; // Diagnostic floats. Native durable actor coordinates are signed words.
     std::vector<std::optional<SpriteItem>> items; // Per physical sprite index. nullopt for empty/non-item slots.
     std::vector<bool> occupied;                   // Descriptor present. Precondition evidence only.
     std::vector<uint16_t> decorations;
@@ -130,10 +131,13 @@ static WorldFrame sampleWorld() {
         owner.frozen = actor.aiState == Dead || actor.aiState == Removed;
         if (owner.frozen) {
             owner.state = actor.aiState;
-            owner.pos = actor.pos;
+            Vec3s storedPosition;
+            snapshot(actor.pos, &storedPosition); // The actual native actor wire truncates sub-unit movement.
+            owner.pos = storedPosition.toFloat();
             owner.hp = actor.hp;
         }
         frame.actors.push_back(owner);
+        frame.liveActorPositions.push_back(actor.pos);
     }
     for (const SpriteObject &sprite : pSpriteObjects) {
         frame.occupied.push_back(sprite.uObjectDescID != 0);

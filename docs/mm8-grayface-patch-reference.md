@@ -227,7 +227,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | A ring dropped on the doll's leftmost pixels is worn, a click left of the doll keeps it |
 | E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
 | E17 | Party not centered on the minimap | interface | unchecked | |
-| E18 | Sky bitmap reset on every load, sky names limited to 12 bytes (`FixSkyBitmap`) | engine | mm8 | |
+| E18 | Sky bitmap reset on every load, sky names limited to 12 bytes (`FixSkyBitmap`) | engine | mm8 | A restored outdoor session keeps its saved sky02 over the plansky3 a fresh visit picks. The save keeps the native 12-byte sky name |
 | E19 | The Flute made the Heal sound | interface | mm8 | `fix_mm8_flute_sound` default-on. Unit and actual item-use input verify both settings at `1eaa3229b` |
 | E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | bounded accepted | The quick spell key in the open book keeps the quick spell |
 | E21 | Monster Paralyze did nothing and wasted the turn | engine | shared | `fix_unimplemented_monster_spells`, off loses the turn without Dispel. `Actor.cpp:275`, `MM8MonsterSpells` |
@@ -412,6 +412,15 @@ operands retain data controls without a claim that every authored route is playe
 [data controls](../src/Engine/MM8/Tests/MM8DataFixes_ut.cpp),
 [heap input](../test/Bin/GameTest/GameTests_MM8MissileData.cpp) and
 [file continuation](../test/Bin/GameTest/GameTests_MM8MissileDataProfile.cpp).
+
+D14 has bounded source acceptance behind default-on `gameplay.fix_mm8_secret_perception`. It changes only the
+skill selector of the 11 audited stash checks in the exact recognized original out01, out02, out03, out04 and out06
+scripts, and the quest bit that out03's event 496 stash sets. Modified scripts remain as supplied. An out01 stash
+yields to Perception and refuses Repair by default, and the reverse when disabled. The out03 stash marks itself
+found and refuses a second loot, where the native script marked its neighbour. Only those two stashes are played.
+See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
+[stash input](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
 
 Script fixes D2, D11 and D12 clear their state in `OnMapLeave`, so they rely on map leave running on every exit,
 M24 and H8. H8's bounded callback acceptance does not close D11's full five-map runtime requirements or the separate

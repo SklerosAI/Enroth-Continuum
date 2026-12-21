@@ -486,3 +486,6 @@ of two hundred whole requirements.
 
 Ogre Raiding Fort and Uplifted Library entrances face the right way. The round reaches forty-two of two hundred
 whole requirements.
+
+Rest waits recover at the right speed and sprite animation frames keep their lengths. The round reaches
+forty-four of two hundred whole requirements.

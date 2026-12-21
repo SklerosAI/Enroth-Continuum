@@ -3921,6 +3921,18 @@ Entering the Uplifted Library faces the party as GrayFace's patched script does.
 confirming Enter arrives in d40 at yaw 0 behind the default-on fix_mm8_entrance_facing option, and at the original
 552 with it off. The frozen test went red on the unfixed source.
 
+### GF-O31
+
+Waiting in the Rest dialog shortens recovery by exactly the time waited. An actual Wait 5 Minutes click takes a
+10-minute recovery to 5 minutes with the run toggle on, the default, and off. The frozen test went red on the
+unfixed source, where the run toggle halved the waiting recovery.
+
+### GF-S21
+
+Sprite animations show each frame for its whole length. An animated out01 decoration, sampled across its cycle,
+always shows the frame whose half-open window holds its animation time, so the first frame is not longer and the
+last not shorter than the frame table says.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

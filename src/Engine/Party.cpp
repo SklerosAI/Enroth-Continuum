@@ -293,6 +293,7 @@ void Party::zero(bool resetMouseCursor) {
     TorchLightLastIntensity = 0.0f;
 
     _roundingDt = 0_ticks;
+    _ranSinceRecovery = false;
 
     // Characters
     pCharacters.configureForTitle(engine ? engine->gameTitle() : pCharacters.gameTitle());
@@ -1133,8 +1134,6 @@ void Rest(Duration restTime) {
         Actor::InitializeActors();
     }
 
-    if (engine->gameTitle() == GameTitle::MM8)
-        pParty->uFlags2 &= ~PARTY_FLAGS_2_RUNNING; // MM8 marks the party as running only while it moves.
     _494035_timed_effects__water_walking_damage__etc(restTime);
 }
 

@@ -5228,8 +5228,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
                 if (main_hand->numCharges <= 0) {
                     if (engine->config->gameplay.DestroyDischargedWands.value()) {
                         character->inventory.take(main_hand);
-                    } else if (engine->gameTitle() == GameTitle::MM6) {
-                        main_hand->SetBroken(); // The GrayFace patch breaks an empty MM6 wand on the next attack.
+                    } else if (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) {
+                        main_hand->SetBroken(); // The GrayFace patch breaks an empty MM6 or MM8 wand on the next attack.
                     }
                 } else {
                     wand_item_id = main_hand->itemId;

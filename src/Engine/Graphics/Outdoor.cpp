@@ -1337,6 +1337,7 @@ void ODM_ProcessPartyActions() {
                     }
 
                     partyIsRunning = true;
+                    pParty->_ranSinceRecovery = true;
                 }
             } break;
 

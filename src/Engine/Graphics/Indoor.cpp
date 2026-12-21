@@ -1661,6 +1661,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
                 pParty->velocity.x += TrigLUT.cos(pParty->_viewYaw) * 2 * pParty->walkSpeed * fWalkSpeedMultiplier;
                 pParty->velocity.y += TrigLUT.sin(pParty->_viewYaw) * 2 * pParty->walkSpeed * fWalkSpeedMultiplier;
                 party_running_flag = true;
+                pParty->_ranSinceRecovery = true;
                 break;
 
             case PARTY_RunBackward:

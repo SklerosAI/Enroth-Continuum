@@ -269,7 +269,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O30 | Autosave was written after the transport fare was paid | engine | open | MM8 retains native paid departure. See O30 policy above. |
 | O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | unchecked | |
 | O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
-| O33 | A "negative/0" crash in the stats screen | crash | unchecked | |
+| O33 | A "negative/0" crash in the stats screen | crash | corrected | Shared zero divisor uses native minus one; actual negative stat draws Yellow; frozen red/green and shared-title checks. |
 | O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |
 | O35 | Town Portal autosaved after setting recovery | engine | bounded accepted | Independent portal snapshot policy and dialog cross-product/fresh files pass. |
 | O36 | A Prismatic Light beam that didn't disappear | interface | unchecked | |

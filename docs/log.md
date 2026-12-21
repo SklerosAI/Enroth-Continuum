@@ -703,3 +703,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   evidence closes GF-M9, GF-M10, GF-M11, GF-M26. The next full checkpoint remains 25.
 - 2026-12-21: MM8 next-200 round reaches 16 accepted whole requirements; focused and retained source-bound
   evidence closes GF-S5, GF-S8. The next full checkpoint remains 25.
+- 2026-12-21: MM8 next-200 round reaches 17 accepted whole requirements; focused and retained source-bound
+  evidence closes GF-O33. The next full checkpoint remains 25.

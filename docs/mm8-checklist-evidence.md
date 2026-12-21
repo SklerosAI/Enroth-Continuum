@@ -3761,6 +3761,15 @@ and typed owner admission establish record zero independently of visual cell coo
 and committed mutations pass in exact historical source-bound cases. This is the existing inventory-owner
 replacement disposition, with no injected-message helper misrepresented as ordinary book input.
 
+### GF-O33
+
+The shared stat-color helper uses minus one for a zero base, matching the pinned trilogy GrayFace hooks,
+and widens its percentage numerator. Actual Relic equipment and Disease reach a negative actual stat over zero
+base through the Stats button. The frozen red returns a frame but draws Red instead of independent Yellow;
+the unchanged full test then passes, followed by a layout-only identical-token current check. Twenty equip/removal
+rows across ten adverse Relics conserve items and all other owners. Twelve current shared-title checks and
+four translation-unit static checks pass. No unsanitized arm64 crash or whole-event closure is claimed.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

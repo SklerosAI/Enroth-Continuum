@@ -455,3 +455,8 @@ Paralyzed-target area damage and first-record item-spell targeting close two fur
 through exact unchanged core/input evidence and explicit provider applicability. The round reaches sixteen of
 two hundred. New UI/recipient counterexamples remain uncompiled while the internal reserve guard waits.
 No current-build or whole pending-event claim is made.
+
+The actual negative-over-zero stat-screen repair closes GF-O33 with exact pinned behavior and frozen
+red-to-green input evidence. The round reaches seventeen of two hundred. Its explicit priority substitution
+preserves the fullscreen-flash requirement in the remaining backlog. Event/chest and further spell candidates
+retain their separate verification gates. Full validation remains due at twenty-five accepted requirements.

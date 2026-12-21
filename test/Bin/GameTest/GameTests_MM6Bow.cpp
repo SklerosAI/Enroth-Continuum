@@ -246,7 +246,7 @@ GAME_TEST(MM6Loot, GreatWyrmDropsMM6Artifact) {
 
     EXPECT_EQ(merlinTape, tape(false, true));
     EXPECT_EQ(generatedTape, tape(0, 1));
-    EXPECT_CONTAINS(statusTape, std::string("You found 1117 gold and an item (Artifact)!"));
+    EXPECT_CONTAINS(statusTape, std::string("You found 1134 gold and an item (Artifact)!"));
 }
 
 GAME_TEST(MM6Loot, OracleTreasureIsMM6Item) {

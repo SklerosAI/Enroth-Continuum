@@ -380,15 +380,22 @@ GAME_TEST(MM8QuestionRecipients, ShowFaceAndReceiveDamageUseTheirOwnFixedAndActi
                 member.portraitTimePassed = 0_ticks;
                 member.portraitTimeLength = Duration::fromHours(1);
             }
-            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
-            game.tick();
+            game.goToGame();
+            if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1) {
+                game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+                game.tick();
+            } // Selecting the already-active portrait opens inspection instead of dispatching a later world click.
+            ASSERT_EQ(current_screen_type, SCREEN_GAME);
             ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+            engine->_persistentVariables.mapVars[74] = 0;
             std::string bytes = owner::record(501, 0, EVENT_ForPartyMember, {4}); // Deliberately different fifth slot.
             bytes += face ? owner::record(501, 1, EVENT_ShowFace, {operand, static_cast<int>(PORTRAIT_SMILE)}) :
                 owner::record(501, 1, EVENT_ReceiveDamage, {operand, static_cast<int>(DAMAGE_ENERGY), 64, 0, 0, 0});
-            bytes += owner::exit(501, 2);
+            bytes += owner::variable(501, 2, EVENT_Set, branchMarkerVariable, rows + 1);
+            bytes += owner::exit(501, 3);
             owner::LocalProgram program(game, bytes);
             ASSERT_NO_FATAL_FAILURE(clickEventFace(game, 501));
+            ASSERT_EQ(engine->_persistentVariables.mapVars[74], rows + 1); // Require actual dispatch for every row.
             const int recipient = operand == 0 ? 0 : 1;
             for (int slot = 0; slot < 5; ++slot) {
                 SCOPED_TRACE(slot);

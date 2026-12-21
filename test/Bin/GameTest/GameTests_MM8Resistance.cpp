@@ -102,6 +102,9 @@ GAME_TEST(MM8Resistance, PublicEvtOperationsPreserveFullNativeWordsAcrossCapture
 }
 
 GAME_TEST(MM8Resistance, NativeGettersSeparateSpiritFromBodyAndOnlyLichHasAbsoluteDamageImmunity) {
+    const bool nativeMindFix = engine->config->gameplay.FixMM8VampireMindImmunity.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8VampireMindImmunity.setValue(nativeMindFix));
+    engine->config->gameplay.FixMM8VampireMindImmunity.setValue(false); // Explicit native-off resistance and immunity oracle.
     const bool fixed = engine->config->gameplay.FixMM8TemporaryResistance.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TemporaryResistance.setValue(fixed));
     engine->config->gameplay.FixMM8TemporaryResistance.setValue(false); // This existing control pins the native ignored bonus bank.

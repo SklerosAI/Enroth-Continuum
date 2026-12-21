@@ -550,6 +550,9 @@ GAME_TEST(MM8CarnageConsumers, OrdinaryAndFixed542ArrowsReachNativeFireBurstsWit
 }
 
 GAME_TEST(MM8AcidConsumerProbe, NativeAcidUsesWaterAtActualHitsWhileVenomRetainsBodyAndInactiveSourcesRefuse) {
+    const bool previous = engine->config->gameplay.FixMM8AcidEnchantment.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8AcidEnchantment.setValue(previous));
+    engine->config->gameplay.FixMM8AcidEnchantment.setValue(false); // Native-off comparator keeps the original Water oracle.
     ASSERT_NO_FATAL_FAILURE(create(game));
     auto &hero = pParty->pCharacters[0];
     hero.pCharacterBuffs.fill(SpellBuff{});
@@ -630,6 +633,9 @@ GAME_TEST(MM8AcidConsumerProbe, NativeAcidUsesWaterAtActualHitsWhileVenomRetains
 }
 
 GAME_TEST(MM8GenericWeaponConsumers, AllThirteenNativeElementDefinitionsReachActualHitsAndInactiveSourceControlsFromOneGame) {
+    const bool nativeAcidFix = engine->config->gameplay.FixMM8AcidEnchantment.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8AcidEnchantment.setValue(nativeAcidFix));
+    engine->config->gameplay.FixMM8AcidEnchantment.setValue(false); // This complete native numeric matrix is the off-mode oracle.
     ASSERT_NO_FATAL_FAILURE(create(game));
     auto &hero = pParty->pCharacters[0];
     auto *random = application->component<EngineRandomComponent>();

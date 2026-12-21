@@ -150,8 +150,8 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
             return 8;
             break;
         case ITEM_ENCHANTMENT_OF_ACID:
-            // MM8-Rel.exe 0x43859B uses native kind2/Water for Acid15.
-            *damage_type = engine->gameTitle() == GameTitle::MM8 ? DAMAGE_WATER : DAMAGE_BODY;
+            // Native43859B uses Water for Acid15. GrayFace FixOfAcid selects Body without changing the amount.
+            *damage_type = engine->gameTitle() == GameTitle::MM8 && !engine->config->gameplay.FixMM8AcidEnchantment.value() ? DAMAGE_WATER : DAMAGE_BODY;
             return 12;
             break;
         case ITEM_ENCHANTMENT_VAMPIRIC:

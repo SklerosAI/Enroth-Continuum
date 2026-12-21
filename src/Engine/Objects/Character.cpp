@@ -1449,6 +1449,13 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
         mm8::characterClassForm(*this).rules.highResistance == mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_NEGATE_AT_65000)
         return 0;
 
+    // E4 fixes the native Vampire family's racial Mind sentinel. It does not turn an imported large elemental
+    // resistance or a registered form's separate high-resistance policy into a new damage immunity.
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8VampireMindImmunity.value() &&
+        dmg_type == DAMAGE_MIND && resist_value >= 65000 && !mm8ClassForm &&
+        (classType == CLASS_MM8_VAMPIRE || classType == CLASS_MM8_NOSFERATU))
+        return 0;
+
     const int resistanceAndLuck = GetParameterBonus(GetActualLuck()) + resist_value;
     const bool nativeMM8 = engine->gameTitle() == GameTitle::MM8;
     const int res_rand_divider = nativeMM8 ? std::max(1, resistanceAndLuck + 30) : resistanceAndLuck + 30;

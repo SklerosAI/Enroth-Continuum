@@ -1002,6 +1002,9 @@ GAME_TEST(MM8SystemsCombat, NativeHighLuckDoesNotCreateResistanceForUnresistedAc
 }
 
 GAME_TEST(MM8SystemsCombat, EveryNativeFormConsumesItsRacialResistanceAndImmunityOnActualHits) {
+    const bool previous = engine->config->gameplay.FixMM8VampireMindImmunity.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8VampireMindImmunity.setValue(previous));
+    engine->config->gameplay.FixMM8VampireMindImmunity.setValue(false); // Native-off comparator retains the Lich-only negation policy.
     // Racial resistances use ordinary saves, while only Lich negates damage at65000.
     namespace sc = systems_combat;
     ASSERT_NO_FATAL_FAILURE(sc::create(game));

@@ -65,6 +65,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SpellsC1.cpp
         GameTests_MM8GrayFaceSpells.cpp
         GameTests_MM8Events.cpp
+        GameTests_MM8EncounterJourney.cpp
+        GameTests_MM8VariableBoundaries.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp
         GameTests_MM8EnvironmentEventsProfile.cpp
@@ -102,6 +104,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CustomRecruits.cpp
         GameTests_MM8RegisteredClassRules.cpp
         GameTests_MM8NativePromotions.cpp
+        GameTests_MM8PromotionConservation.cpp
         GameTests_MM8ClericPromotions.cpp
         GameTests_MM8TrollPromotions.cpp
         GameTests_MM8TrollProfile.cpp

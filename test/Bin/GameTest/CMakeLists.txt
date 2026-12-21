@@ -67,6 +67,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Events.cpp
         GameTests_MM8EncounterJourney.cpp
         GameTests_MM8VariableBoundaries.cpp
+    GameTests_MM8SpecialOpcodeConsumers.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp
         GameTests_MM8EnvironmentEventsProfile.cpp

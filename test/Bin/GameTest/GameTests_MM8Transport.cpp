@@ -3,11 +3,13 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
@@ -19,6 +21,7 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "GUI/UI/Houses/Transport.h"
+#include "Utility/ScopeGuard.h"
 
 struct RouteOwner {
     HouseId house;
@@ -122,7 +125,7 @@ static void firstBoat(EngineController &game, const std::function<void(const cha
         capture("offer");
     game.pressGuiButton(fmt::format("HouseDialogue_Option{}", owner.choice));
     game.tick();
-    EXPECT_EQ(pParty->GetGold(), 200 - fare);
+    EXPECT_EQ(pParty->GetGold(), 200);
     EXPECT_EQ(engine->_currentLoadedMapId, origin);
     EXPECT_EQ(pParty->GetPlayingTime(), departure);
     if (capture)
@@ -192,7 +195,7 @@ GAME_TEST(MM8Transport, EveryScheduledAuthoredRouteChargesOnceRefusesInsufficien
         pParty->SetGold(fare);
         game.pressGuiButton(button);
         game.tick();
-        EXPECT_EQ(pParty->GetGold(), 0);
+        EXPECT_EQ(pParty->GetGold(), static_cast<MapId>(route.map) == origin ? 0 : fare); // A cross-map fare waits for the departure autosave.
         const auto planned = before + Duration::fromDays(std::max(1, route.travelDays));
         finishTravel(game, static_cast<MapId>(route.map), planned);
         EXPECT_EQ(pParty->GetGold(), 0);
@@ -208,6 +211,38 @@ GAME_TEST(MM8Transport, EveryScheduledAuthoredRouteChargesOnceRefusesInsufficien
     EXPECT_EQ(completed, 22);
 }
 
+GAME_TEST(MM8Transport, FareLeavesWithTheDepartureAfterItsAutosave) {
+    // The departure autosave was written after the fare was paid, so loading it lost the fare without the trip.
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_travel_autosave");
+    ASSERT_NE(option, nullptr);
+    const std::string initial = option->string();
+    MM_AT_SCOPE_EXIT(option->setString(initial));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        option->setString(fixed ? "true" : "false");
+        createTravelParty(game);
+        const auto owners = authoredRoutes();
+        const auto found = std::ranges::find_if(owners, [](const auto &entry) { return entry.second.map == "out01.odm"; });
+        ASSERT_NE(found, owners.end());
+        const auto &route = mm8::travelRules().routes[found->first];
+        enterRoute(game, found->second, route);
+        pParty->SetGold(200);
+        const int fare = routeFare(found->second);
+        const Time arrival = pParty->GetPlayingTime() + Duration::fromDays(std::max(1, route.travelDays));
+        auto purse = tapes.custom([arrival] { return std::pair<int, bool>(pParty->GetGold(), pParty->GetPlayingTime() >= arrival); });
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        game.pressGuiButton(fmt::format("HouseDialogue_Option{}", found->second.choice));
+        finishTravel(game, static_cast<MapId>(route.map), arrival);
+        test.stopTaping();
+        if (fixed)
+            EXPECT_EQ(purse, tape(std::pair(200, false), std::pair(200 - fare, true))); // Paid in the departure frame, with the days of travel.
+        else
+            EXPECT_EQ(purse, tape(std::pair(200, false), std::pair(200 - fare, false), std::pair(200 - fare, true)));
+    }
+}
+
 GAME_TEST(MM8Transport, DISABLED_WritePaidDepartureProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     firstBoat(game);
@@ -216,7 +251,7 @@ GAME_TEST(MM8Transport, DISABLED_WritePaidDepartureProfile) {
     ASSERT_TRUE(saved);
     EXPECT_FALSE(saved->fromBackup);
     EXPECT_EQ(saved->session->header().mapName(), "out01.odm");
-    EXPECT_EQ(saved->session->party().GetGold(), 125);
+    EXPECT_EQ(saved->session->party().GetGold(), 200);
     EXPECT_EQ(saved->session->party().pCharacters.size(), 2);
     EXPECT_EQ(saved->session->party().pCharacters[0].health, 1);
     EXPECT_TRUE(saved->session->party().pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
@@ -228,13 +263,13 @@ GAME_TEST(MM8Transport, DISABLED_ReadPaidDepartureProfile) {
     engine->config->debug.NoDamage.setValue(true);
     loadClassProfile(game, "autosave.mm8");
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
-    EXPECT_EQ(pParty->GetGold(), 125);
+    EXPECT_EQ(pParty->GetGold(), 200);
     EXPECT_EQ(pParty->pCharacters.size(), 2);
     EXPECT_EQ(pParty->pCharacters[0].health, 1);
     EXPECT_TRUE(pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
     game.tick(30); // Reload is settled departure input, without a pending paid ride or automatic refund.
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
-    EXPECT_EQ(pParty->GetGold(), 125);
+    EXPECT_EQ(pParty->GetGold(), 200);
 }
 
 GAME_TEST(MM8Transport, DISABLED_PaidDepartureCapture) {

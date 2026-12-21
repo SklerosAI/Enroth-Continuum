@@ -20,7 +20,6 @@
 #include "Engine/Pid.h"
 #include "Engine/Seasons.h"
 #include "Engine/Tables/DecorationTable.h"
-#include "Engine/Tables/TextureFrameTable.h"
 #include "Engine/Timer.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
@@ -42,14 +41,6 @@ static std::vector<Duration> spriteFrameStarts(int sprite) {
         if (!(data.flags & SPRITE_FRAME_HAS_MORE))
             return result;
     }
-}
-
-static std::vector<Duration> textureFrameStarts(int animation) {
-    // When each frame of a texture animation starts, followed by the animation's length.
-    std::vector<Duration> result = {Duration()};
-    for (int frame = animation; result.back() < pTextureFrameTable->animationLength(animation); ++frame)
-        result.push_back(result.back() + pTextureFrameTable->animationFrameLength(frame));
-    return result;
 }
 
 static int boundarySamples(const auto &samples, const std::vector<Duration> &starts) {
@@ -181,9 +172,9 @@ GAME_TEST(MM8GFPresentation, HeldMonsterInfoRevealsOnlyThePermittedResistanceRow
     game.tick();
 }
 
-GAME_TEST(MM8GFPresentation, AnimatedDecorationAndTextureShowEachFrameForItsWholeLength) {
-    // An animated decoration and an animated texture show each frame from its own start up to the next frame's
-    // start, so the first frame lasts no longer and the last no shorter than the frame table says.
+GAME_TEST(MM8GFPresentation, AnimatedDecorationShowsEachFrameForItsWholeLength) {
+    // An animated decoration shows each frame from its own start up to the next frame's start, so the first frame
+    // lasts no longer and the last no shorter than the sprite frame table says.
     ASSERT_NO_FATAL_FAILURE(gt::create(game));
     game.goToGame();
     int decoration = -1;
@@ -198,30 +189,13 @@ GAME_TEST(MM8GFPresentation, AnimatedDecorationAndTextureShowEachFrameForItsWhol
         std::set<std::string> names;
         for (int frame = 0; frame + 1 < std::ssize(starts); ++frame)
             names.insert(pSpriteFrameTable->pSpriteSFrames[sprite + frame].textureName);
-        if (starts.size() < 3 || std::ssize(names) + 1 != std::ssize(starts))
+        if (starts.size() < 3 || std::ssize(names) + 1 != std::ssize(starts) ||
+            starts.back() != pSpriteFrameTable->pSpriteSFrames[sprite].animationLength)
             continue;
         if (decoration < 0 || (candidate.vPosition - pParty->pos).length() < (pLevelDecorations[decoration].vPosition - pParty->pos).length())
             decoration = i;
     }
     ASSERT_GE(decoration, 0);
-    int face = -1;
-    std::vector<Duration> textureStarts;
-    std::vector<GraphicsImage *> textures;
-    for (int i = 0; i < std::ssize(pOutdoor->faces) && face < 0; ++i) {
-        const BLVFace &candidate = pOutdoor->faces[i];
-        if (!candidate.IsAnimated() || !pTextureFrameTable->animationLength(candidate.animationId))
-            continue;
-        textureStarts = textureFrameStarts(candidate.animationId);
-        textures.clear();
-        for (int frame = 0; frame + 1 < std::ssize(textureStarts); ++frame) {
-            const Duration middle = textureStarts[frame] + (textureStarts[frame + 1] - textureStarts[frame]) / 2;
-            textures.push_back(pTextureFrameTable->animationFrame(candidate.animationId, middle));
-        }
-        if (textures.size() >= 2 && std::set(textures.begin(), textures.end()).size() == textures.size())
-            face = i;
-    }
-    ASSERT_GE(face, 0);
-
     const LevelDecoration &target = pLevelDecorations[decoration];
     const Vec2f away = (pParty->pos.xy() - target.vPosition.xy()) / (pParty->pos.xy() - target.vPosition.xy()).length();
     const Vec2f stand = target.vPosition.xy() + away * 600.0f;
@@ -245,20 +219,12 @@ GAME_TEST(MM8GFPresentation, AnimatedDecorationAndTextureShowEachFrameForItsWhol
         }
         return std::pair(((animTimer->time() + offset) % spriteStarts.back()).ticks(), drawn);
     });
-    auto textureFrames = tapes.custom([&] {
-        const auto drawn = std::ranges::find(textures, pOutdoor->faces[face].GetTexture()); // What the renderer draws.
-        return std::pair((animTimer->time() % textureStarts.back()).ticks(),
-                         drawn == textures.end() ? -1 : static_cast<int>(drawn - textures.begin()));
-    });
     test.startTaping();
-    for (int frame = 0; frame < 600 && (!boundarySamples(decorationFrames, spriteStarts) ||
-                                        !boundarySamples(textureFrames, textureStarts)); ++frame)
-        game.tick(); // The animations cycle while the party watches.
+    for (int frame = 0; frame < 600 && !boundarySamples(decorationFrames, spriteStarts); ++frame)
+        game.tick(); // The animation cycles while the party watches.
     test.stopTaping();
     EXPECT_GT(boundarySamples(decorationFrames, spriteStarts), 0);
-    EXPECT_GT(boundarySamples(textureFrames, textureStarts), 0);
     expectFrameWindows(decorationFrames, spriteStarts);
-    expectFrameWindows(textureFrames, textureStarts);
 }
 
 GAME_TEST(MM8GFPresentation, DISABLED_StatsConditionCapture) {

@@ -3909,6 +3909,18 @@ No patch needed. Any mouse click or key press skips a video, with no first-launc
 
 No patch needed. There is no Direct3D renderer, only OpenGL and the test null renderer.
 
+### GF-D9
+
+Entering the Ogre Raiding Fort faces the party as GrayFace's patched script does. Using the out03 entrance and
+confirming Enter arrives in d12 at yaw 1024 behind the default-on fix_mm8_entrance_facing option, and at the original
+520 with it off. The frozen test went red on the unfixed source.
+
+### GF-D10
+
+Entering the Uplifted Library faces the party as GrayFace's patched script does. Using the out01 entrance and
+confirming Enter arrives in d40 at yaw 0 behind the default-on fix_mm8_entrance_facing option, and at the original
+552 with it off. The frozen test went red on the unfixed source.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

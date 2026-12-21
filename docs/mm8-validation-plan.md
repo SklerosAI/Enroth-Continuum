@@ -483,3 +483,6 @@ and Dragon breath visible again on the way. The round reaches thirty-three of tw
 
 Scroll readers, summoned allies and five rows that need no patch in this engine close. The round reaches forty
 of two hundred whole requirements.
+
+Ogre Raiding Fort and Uplifted Library entrances face the right way. The round reaches forty-two of two hundred
+whole requirements.

@@ -491,12 +491,13 @@ int dragonRangedAttackDamage(int spellLevel) {
 }
 
 bool isDragonRangedAttackProjectile(int spriteIndex) {
-    return pSpriteObjects[spriteIndex].uSpellID == SPELL_DRAGON_RANGED_ATTACK;
+    const SpriteObject &object = pSpriteObjects[spriteIndex];
+    return object.uSpellID == SPELL_DRAGON_RANGED_ATTACK && object.spriteId == spriteForSpell(SPELL_DRAGON_RANGED_ATTACK);
 }
 
 void dragonRangedAttackImpact(int spriteIndex, Pid target) {
-    SpriteObject &object = pSpriteObjects[spriteIndex];
     applySpellSpriteDamage(spriteIndex, target);
+    SpriteObject &object = pSpriteObjects[spriteIndex]; // A kill can drop an item, which may reallocate pSpriteObjects.
     object.spriteId = impactSprite(object.spriteId);
     object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);
     if (object.uObjectDescID == 0)

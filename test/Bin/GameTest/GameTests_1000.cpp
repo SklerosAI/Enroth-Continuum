@@ -447,16 +447,34 @@ GAME_TEST(Issues, Issue1251b) {
 
 GAME_TEST(Issues, Issue1253) {
     // Right clicking on a hireling asserts if there is no active character
-    auto messageBoxesTape = tapes.messageBoxes();
-    auto messageBoxesBody = tapes.allGUIWindowsText();
-    test.playTraceFromTestData("issue_1253.mm7", "issue_1253.json");
-    // message box text was displayed.
-    auto flatMessageBoxes = messageBoxesTape.flatten();
-    auto flatMessageBoxesBody = messageBoxesBody.flatten();
-    EXPECT_GT(flatMessageBoxes.size(), 0);
-    EXPECT_GT(flatMessageBoxesBody.filter([](const auto& s) { return s.starts_with("Perception skill is increased by"); }).size(), 0);
-    EXPECT_FALSE(pParty->hasActiveCharacter());
-    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    auto activeCharacterTape = tapes.activeCharacterIndex();
+    auto screenTape = tapes.screen();
+    auto textTape = tapes.allGUIWindowsText();
+    game.startNewGame();
+    NPCData psychic;
+    psychic.name = "Mira";
+    psychic.portraitId = 2;
+    psychic.profession = NPC_PROFESSION_PSYCHIC;
+    psychic.flags |= NPC_HIRED;
+    pParty->pHirelings[0] = psychic;
+    pParty->pHireling1Name = psychic.name;
+    pParty->CountHirelings();
+    test.startTaping();
+    game.hoverGuiButton("Game_Hireling1");
+    for (int i = 0; i < 4; i++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A); // Every character swings and starts recovering.
+        game.tick();
+    }
+    ASSERT_FALSE(pParty->hasActiveCharacter());
+
+    game.pressButton(BUTTON_RIGHT); // The popup shows while the button is held, and holding it pauses the game.
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+
+    EXPECT_EQ(activeCharacterTape, tape(1, 2, 3, -1));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME));
+    EXPECT_CONTAINS(textTape.flatten(), "Perception skill is increased by five points and Luck statistics are increased by ten "
+                                        "points for each character.  Mira takes 4 percent of all gold you find.");
 }
 
 GAME_TEST(Issues, Issue1255) {

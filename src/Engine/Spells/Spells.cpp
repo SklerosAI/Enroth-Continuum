@@ -8,6 +8,7 @@
 #include <string>
 
 #include "Utility/Exception.h"
+#include "Utility/Sha256.h"
 
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
@@ -545,6 +546,9 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
 }
 
 void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8AcidBurst) {
+    // Original-only corrections must not reinterpret a selected custom provider that retains one native token.
+    const bool recognizedMM8Source = gameTitle == GameTitle::MM8 &&
+        sha256(spells.str()) == "cd83f9cf00324d52cfc8a2511eda1ffad48baad404e0001d39dce33749dbeedb";
     static const std::map<std::string, DamageType, ascii::NoCaseLess> spellSchoolMaps = { // TODO(captainurist): #enum, use enum serialization
         {"fire", DAMAGE_FIRE},
         {"air", DAMAGE_AIR},
@@ -592,9 +596,9 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8
         pInfos[uSpellID].name = unquote(tokens[2]);
         pInfos[uSpellID].mm6DamageTag.reset();
         pInfos[uSpellID].damageType = valueOr(spellSchoolMaps, tokens[3], DAMAGE_PHYSICAL);
-        // GrayFace M14 matches only native Acid Burst's literal, case-insensitive "none" tag.
+        // GrayFace M14 changes only the recognized original provider's Acid Burst "none" tag.
         // An explicit parser option leaves pure callers native by default and never changes MM7.
-        if (gameTitle == GameTitle::MM8 && fixMM8AcidBurst && uSpellID == SPELL_WATER_ACID_BURST && ascii::noCaseEquals(tokens[3], "none"))
+        if (recognizedMM8Source && fixMM8AcidBurst && uSpellID == SPELL_WATER_ACID_BURST && ascii::noCaseEquals(tokens[3], "none"))
             pInfos[uSpellID].damageType = DAMAGE_WATER;
         pInfos[uSpellID].pShortName = unquote(tokens[4]);
         pInfos[uSpellID].pDescription = unquote(tokens[5]);
@@ -607,6 +611,9 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle, bool fixMM8
         pSpellDatas[uSpellID].flags |= tokens[10].contains('c') || tokens[10].contains('C') ? SPELL_SHIFT_CLICK_CASTABLE : SpellFlags();
         pSpellDatas[uSpellID].flags |= tokens[10].contains('x') || tokens[10].contains('X') ? SPELL_SHIFT_CLICK_CASTABLE : SpellFlags();
     }
+
+    if (gameTitle == GameTitle::MM8 && !recognizedMM8Source)
+        return; // Preserve custom targeting flags and wording. Native row translation above is still required.
 
     // Patch SPELL_SHIFT_CLICK_CASTABLE flags that are bogus in vanilla spells.txt. See issues #1494, #1495, #1496.
     // TODO(captainurist): move these flag patches into the patched data tables instead of hardcoding them here.

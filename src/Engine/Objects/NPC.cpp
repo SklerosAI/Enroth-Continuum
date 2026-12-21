@@ -16,6 +16,7 @@
 #include "Engine/Party.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Snapshots/MM8NpcState.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIMessageQueue.h"
@@ -47,11 +48,23 @@ mm6::NpcAddress mm6::resolveNpcAddress(int npcId, const NPCStats &stats, std::si
     throw std::out_of_range("MM6 NPC id exceeds the NPC arrays");
 }
 
+// Native443AE2 separates the authored table, the invalid gap and the5000-based pointer arm.
+// The latter has no generated-record owner in an MM8 session. Never borrow the sibling's scratch bank.
+static size_t mm8NpcTableIndex(int npcId) {
+    if (!pNPCStats || pNPCStats->pNPCData.size() != MM8NpcBacking::npcCount ||
+        pNPCStats->uNumNewNPCs != MM8NpcBacking::npcCount)
+        throw std::out_of_range("MM8 NPC lookup requires its native551-row table");
+    if (npcId >= 5000)
+        throw std::out_of_range("MM8 generated NPC link has no owned generated-record source");
+    if (npcId < 0 || static_cast<size_t>(npcId) >= MM8NpcBacking::npcCount)
+        throw std::out_of_range("MM8 NPC link is outside the authored and generated namespaces");
+    return static_cast<size_t>(npcId);
+}
+
 NPCData *getNPCData(int npcId) {
     if (engine && engine->gameTitle() == GameTitle::MM8) {
-        if (npcId < 0 || static_cast<size_t>(npcId) >= pNPCStats->pNPCData.size())
-            throw std::out_of_range("MM8 NPC id exceeds its native table");
-        return &pNPCStats->pNPCData.at(npcId);
+        const size_t index = mm8NpcTableIndex(npcId);
+        return &pNPCStats->pNPCData.at(index);
     }
     if (engine && engine->gameTitle() == GameTitle::MM6) {
         if (npcId < 0) {
@@ -102,6 +115,10 @@ bool CheckHiredNPCSpeciality(NpcProfession prof) {
 }
 
 NpcType getNPCType(int npcId) {
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
+        (void) mm8NpcTableIndex(npcId);
+        return NPC_TYPE_QUEST; // MM8 roster registration does not create a paid follower profession.
+    }
     if (engine && engine->gameTitle() == GameTitle::MM6) {
         if (npcId >= 0)
             return mm6::resolveNpcAddress(npcId, *pNPCStats, 0).kind == mm6::NpcAddressKind::Table

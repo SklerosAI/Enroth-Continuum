@@ -1620,6 +1620,24 @@ stored values. The native-state guard refuses nonneutral sibling-only legacy vit
 than dropping them during a native capture. See [character projection](../src/Engine/Snapshots/MM8CharacterSnapshot.cpp)
 and [supported party state](../src/Engine/Snapshots/MM8FreshPartyCapture.cpp).
 
+
+## Optional correction source identity
+
+MM8 event and monster corrections recognize complete original providers before producing an in-memory derivative.
+The selected custom provider remains authoritative when its full identity is unknown. The spell parser applies
+Acid Burst's optional correction and inherited targeting/description corrections only to the recognized original
+MM8 spell table. Parsing native spell numbers into engine identities remains necessary for every admitted table.
+The pure parser keeps Acid Burst's original damage type unless its caller enables that correction.
+MM6 and MM7 retain their own existing parser and correction paths.
+
+The trilogy Arcomage ring reservation has a separate unresolved custom-definition collision policy. Its current
+unconditional item overlay must not be represented as a fingerprinted optional correction.
+
+MM8 NPC record and type queries share the owned native-table admission boundary. A missing, foreign-sized or
+count-mismatched table refuses before lookup. Malformed links and unowned generated links have distinct refusals;
+the sibling scratch NPC bank is not borrowed as an MM8 source. A safe type query requires an admitted record,
+rather than treating a broad numeric range as proof that such a record exists.
+
 ## Source
 
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),

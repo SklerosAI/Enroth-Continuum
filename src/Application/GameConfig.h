@@ -336,6 +336,10 @@ class GameConfig : public Config {
             "MM8 only. Fixed event targets for unoccupied party slots have no character to compare or change. "
             "Without this fix, an empty fixed slot targets native roster record 0, even when that character is inactive."};
 
+        Bool FixStandingRunRecovery = {this, "fix_standing_run_recovery", true,
+            "MM6 and MM7 only. Recovery is halved only while the party runs, as MM8 does. "
+            "In vanilla it was halved whenever the run toggle was on, even for a party standing still."};
+
         Bool FixWastedBlackPotion = {this, "fix_wasted_black_potion", true,
             "MM6 and MM8 only. A repeated Essence or pure-stat potion stays in the hand with an error sound, as the GrayFace patch does. "
             "In vanilla it was used up and did nothing."};

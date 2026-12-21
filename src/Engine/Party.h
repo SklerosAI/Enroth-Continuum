@@ -412,7 +412,7 @@ struct Party {
     float TorchLightLastIntensity = 0.0f;
 
     Duration _roundingDt;  // keeps track of rounding remainder for recovery
-    bool _ranSinceRecovery = false; // MM8 halves recovery only after the party actually ran.
+    bool _ranSinceRecovery = false; // Set by running movement, read and cleared by the recovery pass.
 
     Duration _delayedReactionTimer;
     SpeechId _delayedReactionSpeech = SPEECH_NONE;

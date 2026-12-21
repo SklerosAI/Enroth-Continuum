@@ -1513,7 +1513,8 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     Duration recoveryTimeDt = dt;
     recoveryTimeDt += pParty->_roundingDt;
     pParty->_roundingDt = 0_ticks;
-    const bool running = engine->gameTitle() == GameTitle::MM8 ? pParty->_ranSinceRecovery : pParty->uFlags2 & PARTY_FLAGS_2_RUNNING;
+    const bool runMark = engine->gameTitle() == GameTitle::MM8 || engine->config->gameplay.FixStandingRunRecovery.value();
+    const bool running = runMark ? pParty->_ranSinceRecovery : pParty->uFlags2 & PARTY_FLAGS_2_RUNNING;
     pParty->_ranSinceRecovery = false;
     if (running && recoveryTimeDt > 0_ticks) {  // half recovery speed if party is running
         pParty->_roundingDt = recoveryTimeDt % 2_ticks;

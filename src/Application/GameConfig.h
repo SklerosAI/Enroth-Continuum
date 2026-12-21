@@ -474,8 +474,9 @@ class GameConfig : public Config {
             "timers keep their native behavior. The option is selected when a map's timer bank is registered."};
 
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,
-            "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
-            "autosave was written after, so loading it lost the fare and the days without the trip."};
+            "MM6 and MM8 only. Write the coach, stable and boat autosave before the fare is paid, as the GrayFace patch "
+            "does. In vanilla, the autosave was written after, so loading it lost the fare without the trip. In MM6 the "
+            "trip's days also passed before the autosave."};
 
         Bool FixMM8FarMonstersAppearGreen = {this, "fix_mm8_far_monsters_appear_green", true,
             "MM8 only. Mark a hostile monster hit from beyond the active radius as hostile, so its minimap dot turns red, "

@@ -220,10 +220,14 @@ void GUIWindow_Transport::transportDialogue() {
     const TransportInfo route = transportRoute(routeId);
 
     if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-        if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId != route.uMapInfoID)
+        const bool crossMap = engine->_currentLoadedMapId != route.uMapInfoID;
+        if (engine->gameTitle() != GameTitle::MM8 && crossMap)
             autoSave();
 
-        pParty->TakeGold(pPrice);
+        if (engine->gameTitle() == GameTitle::MM8 && crossMap && engine->config->gameplay.FixTravelAutosave.value())
+            _unpaidFare = pPrice;
+        else
+            pParty->TakeGold(pPrice);
         playHouseSound(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
 
         SpeechId pSpeech;
@@ -251,7 +255,9 @@ bool GUIWindow_Transport::depart() {
     const TransportInfo route = transportRoute(_routeId);
     _departureTime.reset();
     if (engine->gameTitle() == GameTitle::MM8 && engine->_currentLoadedMapId != route.uMapInfoID) {
-        autoSave(); // Native MM8 saves the paid departure before advancing time or healing.
+        autoSave(); // MM8 saves the departure before advancing time or healing.
+        if (_unpaidFare)
+            pParty->TakeGold(*std::exchange(_unpaidFare, std::nullopt));
         if (engine->config->gameplay.FixMM8TransportLeaveEvent.value()) {
             const Party *sourceParty = pParty;
             const MapId sourceMap = engine->_currentLoadedMapId;

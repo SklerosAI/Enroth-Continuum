@@ -38,6 +38,7 @@ class GUIWindow_Transport : public GUIWindow_House {
 
     std::optional<int64_t> _departureTime; // Platform tick count at which the paid party leaves.
     int _routeId = 0; // Index into the transport schedule of the route the party paid for.
+    std::optional<int> _unpaidFare; // A chosen cross-map fare that leaves after the departure autosave.
 };
 
 bool isTravelAvailable(HouseId houseId);

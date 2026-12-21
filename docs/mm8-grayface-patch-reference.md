@@ -52,9 +52,10 @@ bypass that hook. ANY-item and standard-enchantment choices remain raw in both s
 remains one-based. The original generation limit excludes the last loaded special definition under both settings.
 The hook does not change that limit. These contracts are separate from full item-generation acceptance.
 
-O30 remains open. [Transport.cpp](../src/GUI/UI/Houses/Transport.cpp) takes the MM8 fare before its departure
-autosave, preserving the native paid-departure contract. `gameplay.fix_travel_autosave` remains MM6-only in
-[GameConfig.h](../src/Application/GameConfig.h). The former shared-fix label did not describe MM8 behavior.
+O30 follows the GrayFace order by owner decision. With default-on `gameplay.fix_travel_autosave`,
+[Transport.cpp](../src/GUI/UI/Houses/Transport.cpp) holds a cross-map MM8 fare until the departure autosave is
+written, then takes it with the trip's days. Disabled, the fare leaves at the click as in vanilla, so the autosave
+holds the paid party. Same-map trips write no autosave and pay at the click.
 
 ## Executable addresses
 
@@ -266,7 +267,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | n/a | |
 | O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |
 | O29 | Death in the arena crashed | crash | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o29) |
-| O30 | Autosave was written after the transport fare was paid | engine | open | MM8 retains native paid departure. See O30 policy above. |
+| O30 | Autosave was written after the transport fare was paid | engine | mm8 | `fix_travel_autosave`, the out01 boat autosave keeps the 200 gold held before the fare, the fare leaves with the departure, native-off control |
 | O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | mm8 | A Rest wait shortens recovery by the time waited with the run toggle on or off, `Engine.cpp` |
 | O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
 | O33 | A "negative/0" crash in the stats screen | crash | corrected | Shared zero divisor uses native minus one; actual negative stat draws Yellow; frozen red/green and shared-title checks. |

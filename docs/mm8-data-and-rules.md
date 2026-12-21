@@ -150,9 +150,10 @@ the house's price multiplier before Merchant discount and the one-third floor.
 
 MM8's departure at `0x4B761B` pays before its platform-time delay. The cross-map autosave call at `0x4B77DF` follows
 payment and precedes the elapsed-time/rest call at `0x4B7850`. Reloading that autosave therefore retains the paid
-fare and the departure's wounds and buffs, without a queued ride. Transport consumes no food. This title uses the
-paid-departure boundary in [Transport.cpp](../src/GUI/UI/Houses/Transport.cpp). MM7 retains its existing pre-fare
-boundary. [Transport controls](../test/Bin/GameTest/GameTests_MM8Transport.cpp) exercise the 22 scheduled route
+fare and the departure's wounds and buffs, without a queued ride. Transport consumes no food. By default
+[Transport.cpp](../src/GUI/UI/Houses/Transport.cpp) follows GrayFace instead and takes a cross-map fare after the
+autosave, so the autosave keeps the fare. Disabling `gameplay.fix_travel_autosave` restores the native order. MM7
+retains its existing pre-fare boundary. [Transport controls](../test/Bin/GameTest/GameTests_MM8Transport.cpp) exercise the 22 scheduled route
 records, refuse insufficient gold, retain the two unscheduled referenced entries as unavailable and check native
 arrival position, yaw, pitch and fall-start height. Calendar, route permissions, door/arrival placement and attack
 protection are explicit fixtures. Permission flags precede map entry so native reload scripts reveal gated ships.

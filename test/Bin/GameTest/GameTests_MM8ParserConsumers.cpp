@@ -12,6 +12,7 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Tables/MapTable.h"
 #include "Utility/ScopeGuard.h"
 #include "Utility/Math/TrigLut.h"

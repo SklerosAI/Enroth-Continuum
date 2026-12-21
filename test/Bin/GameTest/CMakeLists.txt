@@ -68,6 +68,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8EncounterJourney.cpp
         GameTests_MM8VariableBoundaries.cpp
     GameTests_MM8SpecialOpcodeConsumers.cpp
+    GameTests_MM8GrayFaceConsumers.cpp
+    GameTests_MM8WaterWalkCadence.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp
         GameTests_MM8EnvironmentEventsProfile.cpp

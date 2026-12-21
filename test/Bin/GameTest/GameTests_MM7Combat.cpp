@@ -26,6 +26,7 @@
 #include "Engine/Tables/NPCTable.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "Library/Config/AnyConfigEntry.h"
 #include "Library/Geometry/Rect.h"
 #include "Utility/ScopeGuard.h"
 
@@ -473,4 +474,49 @@ GAME_TEST(MM7Combat, GrandmasterUnarmedRetainsMeleeEvasionAtRankBoundary) {
             EXPECT_EQ(hero.health, mastery == MASTERY_GRANDMASTER && percentile < 10 ? 10000 : 9936);
         }
     }
+}
+
+GAME_TEST(MM7Combat, StandingPartyRecoversAtFullSpeedWithRunOn) {
+    // A party standing still with always run on recovered at half speed.
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_standing_run_recovery");
+    game.startNewGame();
+    engine->config->settings.AlwaysRun.setValue(true);
+    Character &hero = pParty->pCharacters[0];
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        if (option)
+            option->setString(fixed ? "true" : "false");
+        hero.timeToRecovery = Duration::fromMinutes(10); // Longer than the wait.
+        auto time = tapes.time();
+        auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        pParty->_roundingDt = 0_ticks; // Halving carries an odd tick into the next frame.
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(timer.front() - timer.back(), fixed ? time.delta() : time.delta() / 2);
+    }
+}
+
+GAME_TEST(MM7Combat, RunningPartyRecoversAtHalfSpeed) {
+    // A party running with always run on recovers at half speed.
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_standing_run_recovery");
+    game.startNewGame();
+    if (option)
+        option->setString("true");
+    engine->config->settings.AlwaysRun.setValue(true);
+    pParty->pCharacters[0].timeToRecovery = Duration::fromMinutes(10); // Longer than the run.
+    auto time = tapes.time();
+    auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    auto position = tapes.custom([] { return pParty->pos; });
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(); // The party starts running.
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    pParty->_roundingDt = 0_ticks; // Halving carries an odd tick into the next frame.
+    game.tick();
+    test.stopTaping();
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_NE(position.front(), position.back());
+    EXPECT_EQ(timer.front() - timer.back(), time.delta() / 2);
 }

@@ -77,6 +77,7 @@ set(GAME_TEST_MAIN_SOURCES
     GameTests_MM8SpellChestInputGaps.cpp
     GameTests_MM8TurnHireBeaconInput.cpp
     GameTests_MM8HourPowerPedestalInput.cpp
+    GameTests_MM8TurnHireCommonInput.cpp
     GameTests_MM8WaterWalkCadence.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp

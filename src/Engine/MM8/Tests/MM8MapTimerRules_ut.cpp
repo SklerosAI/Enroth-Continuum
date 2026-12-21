@@ -202,3 +202,35 @@ UNIT_TEST(MM8MapTimerRules, OrdinaryYearMonthWeekDoNotUseTheDailySignedLowWordBo
         }
     }
 }
+
+// Native ordinary-week setup first converts ticks to whole seconds, then rebuilds the calendar and converts
+// back. These literal vectors agree under all legal x87 precision/rounding modes; no mode is selected here.
+// At clock2: trunc(2*15/64)=0 seconds; rebuilding one week gives604800 seconds; the byte-derived return scale
+// produces an integral alarm2580480 after truncation. Adding period directly to raw clock2 is two ticks late.
+UNIT_TEST(MM8MapTimerRules, OrdinaryWeeklySetupRetainsTheNativeWholeSecondCalendarBoundary) {
+    mm8::MapTimerSpec weekly;
+    weekly.eachWeek = 1;
+    EXPECT_FALSE(weekly.onLongTimer); // Ordinary OnTimer is the struct's default command kind.
+    const auto tail = patternedTail();
+    constexpr std::array<int64_t, 3> clocks = {2, 5, 64};
+    constexpr std::array<int64_t, 3> nativeAlarms = {2580480, 2580484, 2580544};
+    for (size_t index = 0; index < clocks.size(); ++index)
+        EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(weekly, tail, 1, clocks[index]), nativeAlarms[index]);
+    EXPECT_EQ(tail, patternedTail());
+}
+
+UNIT_TEST(MM8MapTimerRules, WeeklyPrecisionControlKeepsDailyLongAndInvalidClockPoliciesSeparate) {
+    mm8::MapTimerSpec daily; // Default ordinary daily setup uses the GF integer helper, not the original calendar.
+    const auto tail = mm8::withMapTimerWord(patternedTail(), mm8::MapTimerKind::Week, 1);
+    const auto original = tail;
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(daily, tail, 1, 2), 368640);
+    mm8::MapTimerSpec weekly;
+    weekly.eachWeek = 1;
+    weekly.onLongTimer = true;
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(weekly, tail, 1, 2), 2580481); // Retained marker1 + exact GF period.
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(weekly, tail, 0, 2), 0); // Native first-visit immediate long timer.
+    weekly.onLongTimer = false;
+    EXPECT_THROW(mm8::fixedMapTimerFirstAlarm(weekly, tail, 1, -1), std::invalid_argument);
+    EXPECT_THROW(mm8::fixedMapTimerFirstAlarm(weekly, tail, -1, 2), std::invalid_argument);
+    EXPECT_EQ(tail, original);
+}

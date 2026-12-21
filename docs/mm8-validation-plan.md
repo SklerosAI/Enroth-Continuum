@@ -113,7 +113,25 @@ Previously accepted atomic publication/recovery, retained-owner, provider-admiss
 contracts also act as checkpoint backstops until their dependency changes. Their broader systems remain partial.
 Do not turn these bounded backstops into a claim that all ordinary saves, shops, providers or rewards are final-only.
 
-## Next-session systems-first objective
+## Active next two hundred from baseline 360
+
+The owner resumed after the completed hundred-item source round and requests two hundred further whole fixed
+requirements. The baseline is 360/660checked and300open; the target is560checked and100open. The private SSD queue
+preserves all literal predicates and distinguishes implementation gaps, finite evidence composition and player-only
+acceptance. No setup, repeated scenario or planning row earns a requirement closure.
+
+Start with remaining event consumers/continuations, profile endpoint refusals, failed destination-load recovery and
+NPC source identity. Then follow source-linked systems dependencies through world interactions, services, journals,
+retained-state and required mod combinations before broad quest actions. The source baseline retains the prior
+4,015-case final checkpoint; documentation-only resume preparation does not require another full gameplay run.
+
+Full rebuild/regression checkpoints follow25new accepted requirements. Batch three or four coherent steps before
+focused checks, with exact save/campaign boundaries where affected. Reuse established input matrices and intermediate
+steps, use targeted native-site placement, and keep spell learning/casting in one initialized catalogue.
+Show one current offscreen capture per work area instead of a timed schedule; retain the newest hundred frames.
+All development work, caches, temporary profiles, plans and evidence stay onSSD. Installed delivery remains separate.
+
+### Historical previous-round execution plan
 
 The owner now caps this round at 100 total additional fixed requirements from the baseline of 260 checked.
 Sixty are accepted and forty remain before the mandatory stop. Keep the full two-hundred-row queue as future

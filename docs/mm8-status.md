@@ -4,6 +4,13 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 
 ## Current state
 
+The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
+300 open**. The new target is **560 checked and 100 open**. This round begins with no new closures. Prioritize
+remaining systems, keep development headless and on SSD, and show one current capture representing each work area.
+Full checkpoints follow twenty-five accepted requirements, with focused coherent batches and file-boundary gates
+between them. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier stopped-round
+records below remain historical evidence and do not constrain the newly authorized scope.
+
 The December 19 UTC personal playtest delivery installs the current MM8 Release helper from frozen source
 `8468b48ab`. Atlas and MM7 use `efff2d24e`, while MM6 retains its installed `cfb68cfb6` temple movement repair.
 Signed code-image checks bind the installed MM8 helper to its tested build. The source-bound full unit, MM8,

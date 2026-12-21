@@ -689,3 +689,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   promotion and fresh-file journeys passing. The fixed census is360/660 checked and300 open; final validation follows.
 - 2026-12-21: MM8's owner-capped hundred-item source round passes its final 4,015-case checkpoint and preserves
   declared skips. Temporary lanes are consolidated with verified SSD archives; development stops at 100.
+- 2026-12-21: Owner resumes MM8 for200further fixed requirements from360checked, with systems first,
+  representative headless captures per work area, SSD checkpoints and twenty-five-item full validation cadence.

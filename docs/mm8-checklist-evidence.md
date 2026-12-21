@@ -3488,6 +3488,38 @@ Native book dispatch has four sections. The calendar key opens history, while da
 The rest/wait witness checks civil-time endpoints without asserting drawn date-label equality. Prior native biography
 absence evidence is reused with its stated limits. Separate installed play and fresh-file requirements remain distinct.
 
+### CLASS-09
+
+All eight native initial promotions, authored followups, one-to-five member recipients, refusal and repeat
+paths compose with actual NPC and door input. The current full checkpoint passes all seventy-seven selected cases,
+including the three added followup repeats. The complete giver relocation census limits multi-site initial sources
+to Knight and Dragon, each with three concrete sites over two house IDs. Knight's separate substitute followup is
+also observed. Quest, item, class and placement prerequisites remain declared fixtures. Natural acquisition,
+complete retained-body conservation and fresh-file progression keep their separate predicates.
+
+### EVT-11
+
+The complete twenty-four-byte timer tail and 324-byte date bank retain disabled, dormant, reserved and padding
+owners. Existing exact three-phase timer and native-session file controls compose with current timer, schedule,
+travel and callback tests. The process-local periodic bank rebuilds from retained owners and selected source.
+Historical enabled profile receipts retain their source labels and exact fixture limits. This closes byte ownership
+and continuation without claiming arbitrary floating-calendar precision or a nonexistent original date producer.
+
+### EVT-12
+
+The native opcode-62 reader independently confirms the shifted ID and enable-byte policy. The parser preserves
+those operands. One declared-source actual decoration control enables the retained live owner, and the finite manager
+cases cover registration, chronology, bounds and atomic refusals. The complete original source census contains no
+opcodes 61 or 62. These are bounded supported-input controls, without invented native campaign date callbacks.
+
+### EVT-14
+
+Restore publishes saved gameplay RNG before on-load events and never restores it again afterward. A passive
+pre-event checkpoint deliberately advances the endpoint and verifies that completion retains it. Actual original
+NPC-news callbacks change restored state and persist through separate enabled fresh-file controls. All 287 original
+reload roots have no reached command-level gameplay RNG producer. Entry stand-in and presentation draws retain
+their separate dispositions. The supplied checkpoint draw is not credited as an authored random callback.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

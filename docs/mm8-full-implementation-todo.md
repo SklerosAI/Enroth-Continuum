@@ -308,7 +308,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   training.
 - [x] **CLASS-08** Verify every class/skill mastery ceiling and all trainer attribute, quest, cost and membership
   prerequisites.
-- [ ] **CLASS-09** Exercise every native promotion through its actual prerequisite and reward path, including authored
+- [x] **CLASS-09** Exercise every native promotion through its actual prerequisite and reward path, including authored
   followups, NPC relocations, 1–5-member parties, refusals and repeats.
 - [ ] **CLASS-10** Verify promotion changes the correct retained character without resetting inventory, spells, awards
   or identity.
@@ -572,13 +572,13 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   execution.
 - [ ] **EVT-10** Verify on-load, on-leave, reload, periodic and date-trigger registration, evaluation and dispatch
   order.
-- [ ] **EVT-11** Preserve complete timer/schedule owners across travel and fresh load, including disabled and dormant
+- [x] **EVT-11** Preserve complete timer/schedule owners across travel and fresh load, including disabled and dormant
   records.
-- [ ] **EVT-12** Complete live date-runtime integration if required by supported inputs and settle the native
+- [x] **EVT-12** Complete live date-runtime integration if required by supported inputs and settle the native
   opcode-62 operand policy explicitly.
 - [x] **EVT-13** Retain the verified absence disposition for unused original date opcodes without claiming the pure
   manager enables arbitrary custom scripts.
-- [ ] **EVT-14** Verify callback RNG ordering and do not reset away gameplay changes made by restored on-load events.
+- [x] **EVT-14** Verify callback RNG ordering and do not reset away gameplay changes made by restored on-load events.
 - [ ] **EVT-15** Verify native light groups, map notes, encounter/summon state and every used special opcode.
 - [ ] **EVT-16** Give every unreachable or unsupported operation an evidence-backed disposition instead of a silent
   skip.

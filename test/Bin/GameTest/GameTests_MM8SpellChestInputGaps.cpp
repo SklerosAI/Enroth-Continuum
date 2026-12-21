@@ -472,7 +472,7 @@ GAME_TEST(MM8QuickSpellMasteryInput, NativeElevenBoundaryConfiguredQuickKeyUsesF
         gameTimer->setPaused(false);
         game.tick(); // Parent's baseline-frame/message-offset pattern avoids old observer and evidence overlap.
         const size_t messageOffset = messages.flatten().size();
-        ASSERT_FALSE(sourceCounts.empty());
+        ASSERT_GT(sourceCounts.size(), 0u);
         const size_t sourceOffset = sourceCounts.size() - 1; // Include this row's zero-source baseline.
         game.pressAndReleaseKey(quickKey);
         game.tick(2);

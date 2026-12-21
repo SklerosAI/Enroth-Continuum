@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -667,6 +669,10 @@ GAME_TEST(MM8BeaconImagesProfile, DISABLED_ContinueProfile) {
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
     game.pressGuiButton("LloydsBook_RecallTab");
     game.tick();
+    if (const char *path = std::getenv("MM8_BEACON_IMAGES_CAPTURE_PATH")) {
+        ASSERT_TRUE(isOffscreenCapturePath(path));
+        writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+    }
     game.pressGuiButton("LloydsBook_Slot1");
     game.tick(2);
     EXPECT_EQ(engine->_currentLoadedMapId, destination.mapId);

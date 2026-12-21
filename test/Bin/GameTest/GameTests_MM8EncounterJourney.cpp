@@ -282,6 +282,7 @@ GAME_TEST(MM8EncounterJourney, OriginalTempleClickAndJointSiegeTimerPublishNativ
         test.startTaping();
         game.tick();
         ASSERT_EQ(born, tape(std::vector<e::Birth>{}));
+        engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE; // Observe original birth before unrelated first-frame AI.
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick();
         test.stopTaping();

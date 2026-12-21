@@ -691,27 +691,27 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   declared skips. Temporary lanes are consolidated with verified SSD archives; development stops at 100.
 - 2026-12-21: Owner resumes MM8 for200further fixed requirements from360checked, with systems first,
   representative headless captures per work area, SSD checkpoints and twenty-five-item full validation cadence.
-- 2026-12-21: MM8 next-200 round reaches 4 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 4 accepted whole requirements. Focused and retained source-bound
   evidence closes EVT-15, GF-O10, GF-O11, GF-H7. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 5 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 5 accepted whole requirements. Focused and retained source-bound
   evidence closes SERVICE-04. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 9 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 9 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-M22, GF-E4, GF-S20, GF-O39. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 10 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 10 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-O25. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 14 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 14 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-M9, GF-M10, GF-M11, GF-M26. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 16 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 16 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-S5, GF-S8. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 17 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 17 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-O33. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 20 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 20 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-S22, GF-K2, GF-S11. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 21 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 21 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-M29. The next full checkpoint remains 25.
 - 2026-12-21: Owner-authorized runtime assets, recordings and generated-art exports move to verified SSD storage.
   Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.
-- 2026-12-21: MM8 next-200 round reaches 25 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 25 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-E7, GF-K1, GF-H1, GF-M28. The next full checkpoint remains 25.
-- 2026-12-21: MM8 next-200 round reaches 29 accepted whole requirements; focused and retained source-bound
+- 2026-12-21: MM8 next-200 round reaches 29 accepted whole requirements. Focused and retained source-bound
   evidence closes GF-S24, GF-E1, GF-E11, GF-M43. The next full checkpoint remains 50.

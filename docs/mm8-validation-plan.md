@@ -389,3 +389,8 @@ The frozen eighty-item checkpoint passes all eight selected checks. Finite whole
 reconciliation verifies 119 distinct current passing cases, seventeen timer sources, promotion source fences and
 twelve source-labelled historical fresh-file phase occurrences. Declared prerequisites, original date-source
 absence and checkpoint RNG mutations remain explicit. Next full at one hundred, then consolidate and stop.
+
+The coherent native-owner batch passes twenty-five MM8 cases and six MM7 controls. Frozen native byte-add and
+actor-coordinate counterexamples now pass unchanged. The joined custom profile passes three exact new disposable
+processes. Eight further requirements reconcile through these actual cases, 135 existing definition-boundary greens
+and exact source-labelled historical profile components. Owner profiles and installed apps remain untouched.

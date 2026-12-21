@@ -681,3 +681,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   provider/floor fixtures pass. The full checkpoint is now due before further acceptance.
 - 2026-12-21: The MM8 full eighty-item checkpoint passes. Whole promotion, timer ownership, shifted date operands and
   callback RNG/state composition bring the round to eighty-four of the owner-capped hundred.
+- 2026-12-21: MM8 reaches ninety-two of the owner-capped hundred. Joined custom state, paid receipts, eight-family
+  promotion conservation and finite data/world/service progression compose with passing native-owner probes.

@@ -228,7 +228,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
   evidence-backed unused dispositions.
 - [x] **DATA-02** Recognize supported original executable variants and reject launcher stubs, foreign titles and
   unsupported relinks clearly.
-- [ ] **DATA-03** Keep native-to-engine class, skill, spell, item, monster, house, map, NPC and frame identities
+- [x] **DATA-03** Keep native-to-engine class, skill, spell, item, monster, house, map, NPC and frame identities
   explicit at boundaries.
 - [ ] **DATA-04** Verify every consumed text/binary table field, count, signedness, flag, index and trailing-data
   policy.
@@ -240,7 +240,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
   correct MM8 provider.
 - [ ] **DATA-08** Distinguish source format compatibility, decoded field meaning and actual runtime behavior in each
   catalog disposition.
-- [ ] **DATA-09** Validate cross-references against independently selected definitions, never values observed in the
+- [x] **DATA-09** Validate cross-references against independently selected definitions, never values observed in the
   incoming save or live state.
 - [x] **DATA-10** Keep copied resource generations coherent across archive bytes, map metadata, inventory footprints,
   NPC domains and entity definitions.
@@ -310,7 +310,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   prerequisites.
 - [x] **CLASS-09** Exercise every native promotion through its actual prerequisite and reward path, including authored
   followups, NPC relocations, 1–5-member parties, refusals and repeats.
-- [ ] **CLASS-10** Verify promotion changes the correct retained character without resetting inventory, spells, awards
+- [x] **CLASS-10** Verify promotion changes the correct retained character without resetting inventory, spells, awards
   or identity.
 - [x] **CLASS-11** Verify racial resistances, immunities, basic attacks, regeneration and ability eligibility for each
   species.
@@ -533,7 +533,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   reinitialization.
 - [ ] **WORLD-15** Verify travel failure preserves the departure state and cannot publish half a destination.
 - [x] **WORLD-16** Verify RAM parking remains correct when disk autosave is disabled, refused or fails.
-- [ ] **WORLD-17** Verify fresh-process load on both indoor/outdoor maps and after substantial multi-map progression.
+- [x] **WORLD-17** Verify fresh-process load on both indoor/outdoor maps and after substantial multi-map progression.
 - [ ] **WORLD-18** Exercise actual dungeon entrance and exit interactions, confirmation/cancel paths, locked or
   quest-gated entrances, and return to the correct outdoor location and facing.
   Visible unconditional vertical dialogs now pass original face input, pixel cancel/confirm, scripted destination
@@ -684,7 +684,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   native cap refusal. Two-member shared weeks, per-visit reset, level-ten points and preserved sub-minute clock pass
   focused source checks. Class combinations, wider pricing/service policy and fresh-process training continuation
   remain open.
-- [ ] **SERVICE-17** Exercise service changes after quest progression, map refill and fresh-process reload.
+- [x] **SERVICE-17** Exercise service changes after quest progression, map refill and fresh-process reload.
 
 Source and existing controls: [houses](../src/GUI/UI/UIHouses.cpp), [NPC topics](../src/GUI/UI/NPCTopics.cpp), [house
 services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots/MM8PartyServices.h), `MM8Houses.*`,
@@ -930,11 +930,11 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [x] **CUSTOM-08** Extend the existing title-owned retained roster beyond fifty native records without stealing any
   vanilla slot.
 - [x] **CUSTOM-09** Preserve the active five-member limit and one common roster/inventory implementation.
-- [ ] **CUSTOM-10** Complete extended character bodies, inventory, progression, conditions, spells, buffs, resources
+- [x] **CUSTOM-10** Complete extended character bodies, inventory, progression, conditions, spells, buffs, resources
   and preview ownership in saves.
-- [ ] **CUSTOM-11** Retain inactive custom characters and their complete state during capture, travel and load.
+- [x] **CUSTOM-11** Retain inactive custom characters and their complete state during capture, travel and load.
 - [x] **CUSTOM-12** Expose generic Inn offer, inspect, hire, dismiss and rehire paths for custom definitions.
-- [ ] **CUSTOM-13** Preserve cost-paid and one-time receipts across repeated offers, map refill and fresh load.
+- [x] **CUSTOM-13** Preserve cost-paid and one-time receipts across repeated offers, map refill and fresh load.
 - [ ] **CUSTOM-14** Keep delayed casts, actor/projectile sources, buffs, selection, portrait caches and beacons
   identity-safe through reorder.
 - [x] **CUSTOM-15** Keep manifest insertion/reordering from renumbering existing instances or changing saved

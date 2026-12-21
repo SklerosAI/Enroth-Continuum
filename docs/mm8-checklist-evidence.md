@@ -3520,6 +3520,66 @@ NPC-news callbacks change restored state and persist through separate enabled fr
 reload roots have no reached command-level gameplay RNG producer. Entry stand-in and presentation draws retain
 their separate dispositions. The supplied checkpoint draw is not credited as an authored random callback.
 
+### CUSTOM-10
+
+The extended owner retains identity, all physical items, progression, conditions, learned spells, complete
+personal buffs and usage fields, resources, beacon metadata and exact preview pixels. The joined three-process
+writer, reload and retained verifier passes with two additional owners and changed provider defaults. Native backing,
+opaque item padding and all fifty original owners compose with the existing complete byte-domain validators.
+
+### CUSTOM-11
+
+An inactive additional character retains nonneutral conditions, spells, all personal buff fields, items,
+progression, usage and beacon pixels through actual temple travel, production map refill, save and fresh load.
+Canonical fifty-two-owner tapes conserve every unrelated body and binding. Field prerequisites are declared saved
+metadata, without claiming native learning or spell acquisition for the supplied state.
+
+### CUSTOM-13
+
+Actual positive-fee hires and dismissals settle both additional receipts. After a prerequisite is removed and
+the original temple route performs a timed map refill, an actual repeat offer rejoins the paid owner without a second
+fee or state replacement. Fresh-process rewrite and retained verification preserve both receipts, exact provider
+identity and all saved endpoints. Original unpaid autosave checks remain in the joined writer.
+
+### CLASS-10
+
+One initialized game runs all eight original initial promotion paths through ordinary source input. Canonical
+comparisons cover all fifty retained bodies, binding identities, learned spells, prior awards and every unconsumed
+physical inventory record. Legal padded amulets and bag items discriminate equipment loss on every native body.
+Only expected recipient class, XP and awards, consumed quest records and the native Lich transformation change.
+Existing followup and registered-provider controls supply their separately verified source roles.
+
+### DATA-03
+
+Native class, skill, spell, item, monster, house, map, NPC and frame identities have explicit boundary owners.
+The finite composition distinguishes physical native rows from supported semantic domains and independently checks
+all spell-item mappings. Original tables, executable consumers, complete native record loops and actual wand,
+scroll and learning sources agree. One hundred thirty-five exact passing cases remain applicable by source hashes.
+Declared unsupported identities refuse without enlarging a domain from incoming state.
+
+### DATA-09
+
+Copied selected definitions own item footprints, NPC topics and houses, entity/object/frame/spell references,
+map and portrait bindings, overlay/service domains and required custom providers. Six validator families test both
+admission and atomic refusal. Live edits and incoming maximum values cannot enlarge those resource domains.
+The independent definition census and exact existing passing controls compose without repeating every record type
+through every file or treating saved IDs as their own authority.
+
+### WORLD-17
+
+Exact source-bound three-process map-timer controls load both current indoor and outdoor saves and reciprocal
+parked maps. Unchanged dungeon and regional continuation chains add earned rewards, training and service progression
+across multiple maps. These existing ordinary-file milestones retain their source labels and declared warp and
+prerequisite limits. They verify substantial finite progression without claiming an entire campaign playthrough.
+
+### SERVICE-17
+
+Existing actual quest-gate, earned-recruit, native map-refill, promoted mastery and fresh-process service
+controls compose across their distinct owners. Fifty-eight current full-checkpoint cases and exact retained guild,
+regional and map-file components cover progression changes. Party bank and shop stocks retain their own deadlines
+when a map refills. The earned recruit repeat actually observes that refill boundary, without inventing every
+venue-by-refill-by-file replay or relabelling a stock-refresh fixture as a map refill.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

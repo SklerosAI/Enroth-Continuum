@@ -46,7 +46,7 @@ GAME_TEST(MM8Hazards, LavaBurnsOnlyAPartyStandingInIt) {
         test.stopTaping();
         ASSERT_NE(pParty->_6FC_water_lava_timer, burnDue);
         const auto airborne = frames.map([](const auto &frame) { return std::get<0>(frame); }).unique();
-        EXPECT_EQ(airborne, jump ? tape(false, true, false) : tape(false));
+        EXPECT_EQ(airborne, jump ? tape(true, false) : tape(false)); // The jump key press runs the take-off frame.
         const int health = std::get<2>(frames.front());
         EXPECT_EQ(frames.contains(std::tuple(true, true, health)), jump); // The burn came due while the party was in the air.
         EXPECT_FALSE(frames.contains([&](const auto &frame) { return std::get<0>(frame) && std::get<2>(frame) != health; }));

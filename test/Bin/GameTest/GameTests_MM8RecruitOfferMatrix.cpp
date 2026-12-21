@@ -188,7 +188,7 @@ static void ready(EngineController &game) {
 }
 
 static void activateOriginalFace(EngineController &game, const std::function<bool(const EvtInstruction &)> &matches,
-                                 const std::function<bool()> &reached, std::string_view source) {
+                                 const std::function<bool()> &reached, std::string_view source, int requiredEvent = 0) {
     const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
     const auto &faces = indoor ? pIndoor->faces : pOutdoor->faces;
     int candidates = 0;
@@ -197,6 +197,8 @@ static void activateOriginalFace(EngineController &game, const std::function<boo
     float lastFloor = 0;
     for (size_t id = 0; id < faces.size(); ++id) {
         const BLVFace face = faces[id];
+        if (requiredEvent && face.eventId != requiredEvent)
+            continue;
         if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f ||
             !engine->_localEventMap.isInteractive(face.eventId) ||
             !std::ranges::any_of(engine->_localEventMap.function(face.eventId), matches))
@@ -267,11 +269,16 @@ static void enterHouse(EngineController &game, std::string_view map, int houseId
     game.goToGame();
     const auto house = static_cast<HouseId>(houseId);
     ASSERT_EQ(pNPCStats->pNPCData[npcId].house, house);
+    const int sourceEvent = map == "d19.blv" ? (npcId == 11 ? 203 : npcId == 9 ? 201 : 0) : 0;
+    if (sourceEvent == 203)
+        engine->_persistentVariables.mapVars[29] = 0; // Declared canary for native variable154, map-bank base125.
     activateOriginalFace(game, [house](const EvtInstruction &instruction) {
         return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
     }, [house] {
         return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
-    }, fmt::format("{} house{} NPC{}", map, houseId, npcId));
+    }, fmt::format("{} house{} NPC{}", map, houseId, npcId), sourceEvent);
+    if (sourceEvent == 203 && !pParty->_questBits[static_cast<QuestBit>(26)])
+        ASSERT_EQ(engine->_persistentVariables.mapVars[29], 5); // Require the original door prelude before offer assertions.
     const auto resident = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[npcId], &HouseNpcDesc::npc);
     if (absent) {
         ASSERT_EQ(resident, houseNpcs.end());
@@ -453,6 +460,26 @@ static void itemRegistrationChain(EngineController &game, OfferTapes &observed, 
     expectConstant(observed.gold, itemSource[4]);
     ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(623));
     EXPECT_EQ(observed.held.size() - itemSource[5], 2u);
+    const auto stow = observed.mark();
+    const Item heldGift = pParty->pPickedItem;
+    Character storedHero = pParty->pCharacters.rosterAt(0);
+    const auto giftSpace = storedHero.inventory.findSpace(heldGift);
+    ASSERT_TRUE(giftSpace);
+    storedHero.inventory.add(*giftSpace, heldGift);
+    const auto storedOwners = retainedOwners(backing, &storedHero);
+    std::string emptyGift(MM8ItemRecord::byteSize, '\0');
+    emptyGift[25] = observed.held.back()[25]; // Native reset retains maximum charges and padding only.
+    emptyGift[27] = observed.held.back()[27];
+    game.goToGame(); // Observe ordinary gift stow before the independent offer gate.
+    game.tick();
+    expectChange(observed.bodies, stow[0], storedOwners);
+    expectConstant(observed.order, stow[1]);
+    expectConstant(observed.quest, stow[2]);
+    expectConstant(observed.npc, stow[3]);
+    expectConstant(observed.gold, stow[4]);
+    expectChange(observed.held, stow[5], emptyGift);
+    ASSERT_NO_FATAL_FAILURE(enterHouse(game, "out02.odm", 285, 63));
+    game.tick();
     const auto beforeGate = observed.mark();
     chooseEvent(game, 63, 743);
     expectConserved(observed, beforeGate);

@@ -38,6 +38,8 @@
 #include "GUI/GUIProgressBar.h"
 #include "GUI/UI/UITransition.h"
 
+#include "Library/Lod/LodReader.h"
+
 #include "Utility/Exception.h"
 
 // WORLD-12/13/14 owner journey. One initialized game crosses the original Dagger Wound temple door (event 501)

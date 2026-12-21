@@ -399,7 +399,10 @@ void prepareRoute(EngineController &game, const FamilyRoute &route, std::vector<
         return;
     case Route::VAMPIRE:
         game.runGameRoutine([] {
-            vampire_test::giveItem(0);
+            // Declared held-source prerequisite: retain every creation grant rather than requiring both quest
+            // items to fit the hero's already occupied bag. The existing native Vampire profile uses this source.
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            mm8::setItemIdIntoNull(&pParty->pPickedItem, vampire_test::questItem);
             vampire_test::giveItem(0, vampire_test::secondQuestItem);
         });
         ASSERT_NO_FATAL_FAILURE(vampire_test::openInitial(game));

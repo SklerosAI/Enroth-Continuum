@@ -5,11 +5,15 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 ## Current state
 
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
-300 open**. The new target is **560 checked and 100 open**. The round has 57 of 200 requirements accepted. 143 remain. Prioritize
+300 open**. The new target is **560 checked and 100 open**. The round has 59 of 200 requirements accepted. 141 remain. Prioritize
 remaining systems, keep development headless and on SSD, and show one current capture representing each work area.
 Full checkpoints follow twenty-five accepted requirements, with focused coherent batches and file-boundary gates
 between them. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier stopped-round
 records below remain historical evidence and do not constrain the newly authorized scope.
+
+Enhanced Minotaur training agrees across trainers, guilds, books, casting and the skill screen. The round
+reaches fifty-nine of two hundred whole requirements.
+
 
 Secret stashes check Perception, d20's shelves join Fortune, and the unified launch, legacy trait, Minotaur
 face and sky restore rows close. The round reaches fifty-seven of two hundred whole requirements.
@@ -778,13 +782,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 286 | 445 |
+| Main delivery | 78 | 162 | 288 | 445 |
 | GrayFace entries | 61 | 67 | 116 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 417 | 660 |
+| Total | 154 | 244 | 419 | 660 |
 
-The current census is **417 of 660**, or 63.2%, with **243 open**. Excluding foundations and separately deferred
-work gives **402 of 634 active delivery/GrayFace requirements**, or 63.4%. These are fixed requirement counts,
+The current census is **419 of 660**, or 63.5%, with **241 open**. Excluding foundations and separately deferred
+work gives **404 of 634 active delivery/GrayFace requirements**, or 63.7%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

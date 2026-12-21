@@ -1069,8 +1069,8 @@ inputs](../src/Engine/MM8/MM8SessionResources.h).
 - [x] **MINO-09** Use verified Cleric/promoted-Cleric SP inputs, Personality and Meditation, retaining GM Meditation
   at Lord.
 - [x] **MINO-10** Preserve HP growth while adding magic access.
-- [ ] **MINO-11** Make trainers, guilds, books, casting and screens use the same eligibility/progression definition.
-- [ ] **MINO-12** Test every school before/after promotion, each legal rank and pre-promotion GM refusal.
+- [x] **MINO-11** Make trainers, guilds, books, casting and screens use the same eligibility/progression definition.
+- [x] **MINO-12** Test every school before/after promotion, each legal rank and pre-promotion GM refusal.
 - [ ] **MINO-13** Test existing saves, fresh/native/custom recruits, inactivity, travel and fresh reload.
 - [x] **MINO-14** Restore vanilla eligibility when disabled and refuse incompatible enhanced saves without lowering
   mastery or erasing spells.

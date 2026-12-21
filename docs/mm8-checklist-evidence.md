@@ -4004,6 +4004,18 @@ choices.
 Loading an outdoor game keeps the sky the map had when it was saved. A session saved under sky02 restores
 sky02 rather than the plansky3 a fresh visit picks. The save keeps the native 12-byte sky name field.
 
+### MINO-11
+
+Trainers, guilds, books, casting and the skill help screen agree on what an enhanced Minotaur may learn.
+Self magic and the chosen school show and train to Master, Grandmaster is a promotion step, and the Lord
+learns every rank. The opposite school refuses everywhere.
+
+### MINO-12
+
+Every school an enhanced Minotaur can touch is tested before and after promotion. Self magic and the chosen
+school train each legal rank through real teachers, Grandmaster refuses with the Lord's name until promotion,
+and the other of Light and Dark refuses every step on both forms.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

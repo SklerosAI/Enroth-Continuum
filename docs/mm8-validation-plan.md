@@ -498,3 +498,6 @@ Fortune respects Storage and All Artifacts. The round reaches fifty of two hundr
 
 Secret stashes check Perception, d20's shelves join Fortune, and the unified launch, legacy trait, Minotaur
 face and sky restore rows close. The round reaches fifty-seven of two hundred whole requirements.
+
+Enhanced Minotaur training agrees across trainers, guilds, books, casting and the skill screen. The round
+reaches fifty-nine of two hundred whole requirements.

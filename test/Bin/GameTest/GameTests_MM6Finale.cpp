@@ -1,6 +1,8 @@
+#include <cstdio>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -75,6 +77,9 @@ static void blast(EngineController &game, int actorId, Vec3f position, int viewY
     for (int shot = 0; shot < 100 && pActors[actorId].aiState != Dying && pActors[actorId].aiState != Dead; shot++) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
+        fprintf(stderr, "DIAG shot=%d actor=%d hp=%d ai=%d dist=%.0f rec0=%d active=%d status=%s\n", shot, actorId, pActors[actorId].hp, static_cast<int>(pActors[actorId].aiState),
+                (pActors[actorId].pos - pParty->pos).length(), static_cast<int>(pParty->pCharacters[0].timeToRecovery.ticks()),
+                pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, engine->_statusBar->get().c_str());
     }
     ASSERT_TRUE(pActors[actorId].aiState == Dying || pActors[actorId].aiState == Dead);
 }

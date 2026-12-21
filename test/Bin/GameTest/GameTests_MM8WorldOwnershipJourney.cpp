@@ -95,6 +95,7 @@ struct SpriteItem {
 
 struct WorldFrame {
     MapId map = MAP_INVALID;
+    bool ready = false;
     std::vector<ActorOwner> actors;
     std::vector<std::optional<SpriteItem>> items; // Per physical sprite index. nullopt for empty/non-item slots.
     std::vector<bool> occupied;                   // Descriptor present. Precondition evidence only.
@@ -114,6 +115,12 @@ static WorldFrame sampleWorld() {
     WorldFrame frame;
     frame.map = engine->_currentLoadedMapId;
     const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    const std::string &mapName = pMapTable->pInfos[frame.map].fileName;
+    // Loading can clear old geometry before publishing the new map ID. Keep those tape frames, but never select
+    // them as a departed or returned world. Only a matching, complete gameplay scene is an ownership endpoint.
+    frame.ready = uGameState == GAME_STATE_PLAYING && current_screen_type == SCREEN_GAME &&
+        !pGameLoadingUI_ProgressBar->IsActive() &&
+        (indoor ? pIndoor->filename == mapName && !pIndoor->faces.empty() : mapName.ends_with(".odm") && !pOutdoor->faces.empty());
     for (const Actor &actor : pActors) {
         ActorOwner owner;
         owner.kind = actor.monsterInfo.id;
@@ -161,14 +168,14 @@ static std::vector<std::string> chestWires() {
 
 static size_t lastFrameOn(const TestTape<WorldFrame> &world, MapId map, size_t before) {
     for (size_t i = before; i-- > 0;)
-        if (world[i].map == map)
+        if (world[i].map == map && world[i].ready)
             return i;
     throw Exception("No taped frame on map {} before frame {}", std::to_underlying(map), before);
 }
 
 static size_t firstFrameOn(const TestTape<WorldFrame> &world, MapId map, size_t from) {
     for (size_t i = from; i < world.size(); ++i)
-        if (world[i].map == map)
+        if (world[i].map == map && world[i].ready)
             return i;
     throw Exception("No taped frame on map {} from frame {}", std::to_underlying(map), from);
 }
@@ -329,6 +336,8 @@ static void expectRetained(const WorldFrame &departed, const WorldFrame &returne
     // Native OnMapReload programs (Processor.cpp onMapLoadTriggers) may legitimately edit doors, faces, decorations,
     // variables and summon entities on every entry. Whole-owner equality would assert an unverified native data
     // fact, so return checks use source-provable invariants only. The full vectors stay on the passive tape.
+    ASSERT_TRUE(departed.ready);
+    ASSERT_TRUE(returned.ready);
     ASSERT_EQ(returned.map, departed.map);
     // WORLD-14: neither initial nor timed respawn ran (Indoor/Outdoor::Load only change these on respawn).
     EXPECT_EQ(returned.respawnCount, departed.respawnCount);

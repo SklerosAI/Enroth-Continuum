@@ -192,7 +192,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | bounded accepted | Actual severity contacts pass; current source matches retained proof. |
 | M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |
 | M31 | Cosmetic icon fixes | data | port | see D20 |
-| M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | unchecked | |
+| M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | n/a | No patch needed. There is no Direct3D, animated fluid faces use the frame table like any face |
 | M33 | Rare crash on a facet without a vertex | crash | unchecked | |
 | M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | No patch needed. There is no Direct3D renderer, only OpenGL and the test null renderer |
 | M35 | Broken unidentified items used the wrong repair-shop tint | interface | bounded accepted | Actual repair UI distinguishes corrected red from native green without item mutation. |
@@ -217,7 +217,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | `fix_mm8_turn_based_hiring`, actual turn-mode Inn, event and street hires, native-off controls |
-| E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
+| E8 | Buildings weren't drawn at the sides of the view | interface | n/a | No patch needed. Culling planes come from the same field of view and viewport as the projection |
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
 | E11 | Enter pressed in the main menu reached the new game | interface | bounded accepted | Actual main-menu Return stays in the menu and the new game starts outside turn-based mode |

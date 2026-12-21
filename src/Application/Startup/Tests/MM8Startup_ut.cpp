@@ -45,8 +45,7 @@ class StartupEnvironment : public Environment {
 
 // Registry keys as declared by PathResolver.cpp; the synthetic environment answers them on every host.
 constexpr char mm8GogRegistryKey[] = "HKEY_LOCAL_MACHINE/SOFTWARE/GOG.com/Games/1207658918/Path";
-constexpr char mm8LegacyWowRegistryKey[] =
-    "HKEY_LOCAL_MACHINE/SOFTWARE/WOW6432Node/New World Computing/Might and Magic Day of the Destroyer/1.0/AppPath";
+constexpr char mm8LegacyWowRegistryKey[] = "HKEY_LOCAL_MACHINE/SOFTWARE/WOW6432Node/New World Computing/Might and Magic Day of the Destroyer/1.0/AppPath";
 constexpr char mm7GogRegistryKey[] = "HKEY_LOCAL_MACHINE/SOFTWARE/GOG.com/Games/1207658916/Path";
 constexpr char mm6GogRegistryKey[] = "HKEY_LOCAL_MACHINE/SOFTWARE/GOG.com/Games/1207661253/PATH";
 

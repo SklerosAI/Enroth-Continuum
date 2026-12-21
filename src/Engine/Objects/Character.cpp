@@ -4248,7 +4248,11 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             pAudioPlayer->playUISound(SOUND_error);
             return;
         }
-        if (playerAffected->timeToRecovery) {
+        const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+        const bool refusesInactive = !mm8 || engine->config->gameplay.FixMM8InactiveScrollReaders.value();
+        const bool waitsForTurn = mm8 && pParty->bTurnBasedModeOn &&
+                                  (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != targetCharacter);
+        if (refusesInactive && (playerAffected->timeToRecovery || waitsForTurn)) {
             engine->_statusBar->setEvent(LSTR_PLAYER_IS_NOT_ACTIVE);
             pAudioPlayer->playUISound(SOUND_error);
             return;

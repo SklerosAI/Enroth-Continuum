@@ -477,6 +477,10 @@ class GameConfig : public Config {
             "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
             "Disable to retain the original recovering-portrait refusal and attack dispatch."};
 
+        Bool FixMM8InactiveScrollReaders = {this, "fix_mm8_inactive_scroll_readers", true,
+            "MM8 only. A member who is recovering, or waits for another member's turn in turn-based mode, can't read a spell "
+            "scroll, as the GrayFace patch does. Disable to let them read one, as in vanilla."};
+
         Bool FixMM8WeaponSkillRecovery = {this, "fix_mm8_weapon_skill_recovery", true,
             "MM8 only. Include equipped skill bonuses in Expert-or-better Sword, Axe and Bow recovery, as the GrayFace patch does. "
             "Disable to use the native stored weapon rank for this recovery term only; damage still uses effective skill."};

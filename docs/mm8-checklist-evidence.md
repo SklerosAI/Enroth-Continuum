@@ -3718,6 +3718,34 @@ missing members refuse without returning a legacy SND fallback. Current owned-re
 This is a library replacement for raw sound loading, with no invented original-mode switch. These declared
 loader payloads do not establish heard audio, waveform decoding or a complete playback catalog.
 
+### GF-M9
+
+The unconditional MM8 parser recognizes both GM and G as Grandmaster without changing the numeric rank.
+Paired spell-column units and the original owned table compose with a one-game actual Haste matrix for both AI
+slots, two Grandmaster spellings and a Master contrast. Native tier/rank durations and conservation pass. This is
+a parser replacement disposition, with no claim of legacy GrayFace INI off-mode emulation.
+
+### GF-M10
+
+Exact spell-name parsing keeps Ice Bolt and Ice Blast distinct in both source columns. Independent paired
+parser units compose with one-game actual AI windup, moving projectile identity, source slot/rank and impact
+controls. The parsed Grandmaster tier is independently observed through Haste because the native NPC projectile
+metadata stores NONE. Declared spell programs and placement do not claim natural authored encounters.
+
+### GF-M11
+
+The parser distinguishes Energy and Earth attack tokens in both source columns. Actual primary and secondary
+enemy contacts consume those exact parsed fields: high Earth resistance reduces Earth from sixty-four to four
+while Energy stays sixty-four. Typed enum and Physical controls disambiguate the result. This unconditional reader
+replacement does not claim an original-bug emulation switch or natural encounter acquisition.
+
+### GF-M26
+
+The parser keeps Body attacks distinct from Physical in both columns. Paired parser-unit controls compose
+with one-game actual primary and secondary enemy contacts, where high Body resistance changes sixty-four damage
+to four while Physical stays sixty-four. The test calls no attack or damage handler directly. This unconditional
+replacement preserves explicit rank, choice, resistance and spatial prerequisites rather than claiming a campaign.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

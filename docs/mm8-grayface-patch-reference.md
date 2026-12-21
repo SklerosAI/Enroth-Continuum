@@ -169,9 +169,9 @@ Ours says where our engine stands today and what MM8 needs:
 | M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | unchecked | |
 | M7 | The Display Inventory screen did nothing with unconscious characters | interface | unchecked | |
 | M8 | Assassins' and Barbarians' enchantments added no damage | engine | bounded accepted | Actual MM8 hits, independent Disarm/AC and native-off controls pass. |
-| M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | shared | `Monsters.cpp:96` |
-| M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | shared | exact names, `Monsters.cpp:55` |
-| M11 | `monsters.txt` Energy damage read as Earth | data | shared | `Monsters.cpp:119` |
+| M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | replacement | paired-column G/GM parser and actual Haste tier/rank controls |
+| M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | replacement | exact paired names and actual source-slot flight/impact controls |
+| M11 | `monsters.txt` Energy damage read as Earth | data | replacement | paired-column parser and actual Energy/Earth resistance contacts |
 | M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
 | M13 | Souldrinker hit monsters beyond the party's range | engine | shared | `mass_spell_depth`, `GameConfig.h:208` |
 | M14 | Acid Burst did Physical damage | engine | bounded accepted | Default-on MM8 literal `none` uses Water, native-off uses Physical. Actual book impact and parser controls pass. |
@@ -186,7 +186,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M23 | Armageddon was unresistable, the patch makes it Dark | engine | bounded accepted | MM8 default Dark versus native Magic, occupied party and actor controls pass. |
 | M24 | `OnMapLeave` didn't run for stable and boat trips | script | bounded accepted | Actual boat/stable callback order, ownership and fresh files pass. |
 | M25 | Summoning crashed at the monster limit | crash | unchecked | |
-| M26 | `monsters.txt` Body attack type read as Physical | data | shared | `Monsters.cpp:116` |
+| M26 | `monsters.txt` Body attack type read as Physical | data | replacement | paired-column parser and actual Body/Physical resistance contacts |
 | M27 | Decorations with an ID counted as interactive | interface | bounded accepted | Actual MM8 keyboard targeting retains wells and barrels, skips ID-only fixtures. |
 | M28 | Grandmaster Axe didn't halve armor class | engine | shared | GrayFace's rate, `Actor.cpp:3157` |
 | M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | shared | `Character.cpp:1694` to `:1730` |
@@ -491,6 +491,14 @@ native quest eligibility, confirmation, decline, full-party refusal and once-onl
 five-map guard and independent elapsed-month domain remains open. See
 [native Cauri and Dyson input](../test/Bin/GameTest/GameTests_MM8FinalQuests.cpp) and
 [fresh-file continuation](../test/Bin/GameTest/GameTests_MM8FinalQuestProfile.cpp).
+
+## Monster parser replacement dispositions
+
+M9, M10, M11 and M26 use the unconditional engine table reader. Paired source-column controls compose
+with actual Haste tier/rank, distinct Ice projectile and Energy/Earth/Body/Physical enemy-contact matrices.
+These dispositions do not emulate the legacy GrayFace INI off modes. Synthetic parsed programs, placement,
+selection and resistance prerequisites remain explicit. They do not claim every natural monster encounter.
+
 
 ## Native-family Mind immunity disposition
 

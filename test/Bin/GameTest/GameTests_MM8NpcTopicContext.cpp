@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <initializer_list>
 #include <limits>
 #include <stdexcept>
@@ -9,6 +10,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -19,6 +21,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/NPC.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -518,7 +521,7 @@ GAME_TEST(MM8NpcTopicContext, ForgedCopiedTamperedAndReplayedPromptLeasesCannotA
         ASSERT_NE(pGUIWindow_BranchlessDialogue, nullptr);
         const auto continuation = pGUIWindow_BranchlessDialogue->continuation();
         ASSERT_TRUE(continuation);
-        EXPECT_THROW(GUIWindow_BranchlessDialogue(EVENT_PressAnyKey, *continuation), Exception); // Already claimed by the real prompt.
+        EXPECT_THROW(GUIWindow_BranchlessDialogue(EVENT_PressAnyKey, continuation), Exception); // Already claimed by the real prompt.
         auto owner = pGUIWindow_BranchlessDialogue->takeNpcContinuationOwner();
         ASSERT_NE(owner, nullptr);
         auto changedStep = *continuation;
@@ -528,7 +531,7 @@ GAME_TEST(MM8NpcTopicContext, ForgedCopiedTamperedAndReplayedPromptLeasesCannotA
         releaseBranchlessDialogue();
         EXPECT_FALSE(owner->resume());
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0);
-        EXPECT_THROW(GUIWindow_BranchlessDialogue(EVENT_PressAnyKey, *continuation), Exception);
+        EXPECT_THROW(GUIWindow_BranchlessDialogue(EVENT_PressAnyKey, continuation), Exception);
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0);
     });
     withNpcContextFixture(game, [](int) { return promptContextProgram(); }, [&](NPCData &, const EvtContext &, Actor *) {
@@ -645,4 +648,23 @@ GAME_TEST(MM8NpcTopicContext, ValidEntryExitResumesOnlyWhenStayingPutAndDiscards
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0); // Step1 belongs to the old map and must never resume here.
         EXPECT_THROW(GUIWindow_IndoorEntryExit(HOUSE_INVALID, 8, MapDestination(), "0", continuation), Exception);
     });
+}
+
+GAME_TEST(MM8NpcNamespace, DISABLED_CaptureNativeStreetAdmission) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createTopicContextHero(game);
+    Actor *actor = nativeTopicActor();
+    ASSERT_NE(actor, nullptr);
+    const int id = actor->npcId;
+    ASSERT_EQ(getNPCData(id), &pNPCStats->pNPCData[id]);
+    ASSERT_EQ(getNPCType(id), NPC_TYPE_QUEST);
+    ASSERT_NO_FATAL_FAILURE(talkToContextActor(game, actor));
+    ASSERT_EQ(speakingNpcId, id);
+    game.tick(2);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+    testing::Test::RecordProperty("initialized_games", 1);
 }

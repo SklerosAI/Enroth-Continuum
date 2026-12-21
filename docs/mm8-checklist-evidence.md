@@ -3480,6 +3480,14 @@ no reusable failed-starter embedding API is promised.
 Source: [startup/teardown](../src/Application/Startup/GameStarter.cpp),
 [profile owner](../src/Engine/MM8/MM8SessionProfile.cpp), [session reset](../src/Engine/Party.cpp).
 
+### BOOK-01
+
+Ordinary input covers quest pages, awards and their scroll bounds, history, all six autonote categories and
+retained Inn biography inspection. Seventeen exact passing cases remain applicable by source and artifact hashes.
+Native book dispatch has four sections. The calendar key opens history, while date information remains in HUD/rest.
+The rest/wait witness checks civil-time endpoints without asserting drawn date-label equality. Prior native biography
+absence evidence is reused with its stated limits. Separate installed play and fresh-file requirements remain distinct.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

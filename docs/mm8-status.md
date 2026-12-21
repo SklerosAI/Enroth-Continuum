@@ -22,13 +22,18 @@ This installs previously completed work. It does not start the queued next hundr
 fixed checklist census below. Installed source/build records and the complete private transaction stay on the SSD.
 
 The owner caps this execution round at **100 total additional fixed checklist requirements**, with systems first.
-The starting census remains **260 of 660 checked and 400 open**. Seventy-nine requirements are accepted, leaving twenty-one
+The starting census remains **260 of 660 checked and 400 open**. Eighty requirements are accepted, leaving twenty
 more before the stop. The final target is 360 checked and 300 open. Save all plans and evidence, reconcile temporary
 lanes, leave the handoff and stop at one hundred. Continue restricted Opus 5.5 source/docs lanes in parallel.
 
 The saved two-hundred-row queue remains the backlog. The original first hundred retain their ordering guidance,
 and the unused work stays saved for a future round. Each whole literal predicate needs evidence before its checkbox
 changes. Earlier milestones below retain the larger objective that was active when recorded.
+
+BOOK-01 closes by exact actual-input, source and native-surface composition. The round reaches eighty of one hundred.
+The original-provider recruit cohort and default repair matrix pass after bounded fixture corrections. The full
+checkpoint is due now. Accept no further requirement before it passes.
+
 
 The native house/fine repair and final reachable indoor service controls close SERVICE-01, SERVICE-08 and
 SERVICE-10. Exact helper title/data probes, current launcher controls and source-labelled normal process evidence
@@ -679,13 +684,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 257 | 445 |
+| Main delivery | 78 | 162 | 258 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 339 | 660 |
+| Total | 154 | 244 | 340 | 660 |
 
-The current census is **339 of 660**, or 51.4%, with **321 open**. Excluding foundations and separately deferred
-work gives **324 of 634 active delivery/GrayFace requirements**, or 51.1%. These are fixed requirement counts,
+The current census is **340 of 660**, or 51.5%, with **320 open**. Excluding foundations and separately deferred
+work gives **325 of 634 active delivery/GrayFace requirements**, or 51.3%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

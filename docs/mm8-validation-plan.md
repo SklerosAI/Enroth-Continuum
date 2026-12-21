@@ -379,3 +379,8 @@ authored indoor/recruit consumers retain their own red/fixture limits.
 The capped round now accepts79of100, with21left. Complete the next whole predicate and resolve pending
 regular fixtures, then run the full checkpoint at80. Final validation, consolidation and stop remain100.
 Service and boot evidence preserves individual/aggregate and source labels, including the failed intro observer.
+
+The eighty-item checkpoint closes BOOK-01 through seventeen exact applicable passing cases and native four-book
+dispatch evidence. Current original-offer and two-mode Dyson cases pass with three shared MM7 baseline controls.
+No new book initialization, gameplay result or installed acceptance is invented by this read-only reconciliation.
+Run the full unit, MM8, shared MM7 and enabled-complement checkpoint before further acceptance.

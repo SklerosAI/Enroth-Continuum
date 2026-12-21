@@ -692,7 +692,7 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
 
 ## 12. Books, automap, journal and side activities
 
-- [ ] **BOOK-01** Complete quest journal, awards, history, biography, calendar and autonote views through ordinary
+- [x] **BOOK-01** Complete quest journal, awards, history, biography, calendar and autonote views through ordinary
   input.
 - [x] **BOOK-02** Verify all native autonote categories and the title-owned range through the highest supported note.
 - [x] **BOOK-03** Verify pagination, scrolling, selected categories and empty/completed/removed entries.

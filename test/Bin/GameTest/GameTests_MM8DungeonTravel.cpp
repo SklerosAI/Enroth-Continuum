@@ -352,6 +352,36 @@ GAME_TEST(MM8DungeonTravel, OgreFortAndUpliftedLibraryEntrancesFaceTheGrayFaceDi
     }
 }
 
+GAME_TEST(MM8DungeonTravel, DISABLED_CaptureOgreFortArrival) {
+    // Frames for review: the first view inside the Ogre Raiding Fort with the entrance facing fix on and off.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    AnyConfigEntry *facing = engine->config->gameplay.entry("fix_mm8_entrance_facing");
+    ASSERT_NE(facing, nullptr);
+    const std::string initial = facing->string();
+    MM_AT_SCOPE_EXIT({
+        facing->setString(initial);
+        MM7_LoadLods();
+    });
+    for (bool fixed : {true, false}) {
+        game.goToMainMenu();
+        facing->setString(fixed ? "true" : "false");
+        MM7_LoadLods();
+        createDungeonParty(game);
+        const auto arrivals = nativeDungeonArrivals();
+        const MapId target = pMapTable->GetMapInfo("d12.blv");
+        loadDungeonSource(game, pMapTable->GetMapInfo("out03.odm"), arrivals);
+        useDungeonFace(game, 502);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, target);
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, fixed ? "fixed" : "native").c_str(), drawOffscreenGameFrame(game));
+    }
+}
+
 GAME_TEST(MM8DungeonTravel, DISABLED_EntranceAndReturnCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());

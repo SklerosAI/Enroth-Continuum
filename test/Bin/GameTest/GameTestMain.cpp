@@ -726,6 +726,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8TurnHireCommonInput.DISABLED_CaptureTurnModeStreetJoin" ||
                filter == "MM8MonsterImpacts.DISABLED_CaptureDragonBreathKill" ||
                filter == "MM8MonsterImpacts.DISABLED_CaptureFireBoltControl" ||
+               filter == "MM8DungeonTravel.DISABLED_CaptureOgreFortArrival" ||
                filter == "MM8JourneyProfile.DISABLED_CaptureRecruitedInventory" ||
                filter == "MM8JourneyProfile.DISABLED_CaptureOpeningChest" ||
                filter == "MM8RegionalJourneyProfile.DISABLED_CaptureRegionalServices" ||

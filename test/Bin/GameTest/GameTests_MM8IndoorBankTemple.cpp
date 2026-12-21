@@ -67,7 +67,9 @@ void enter(EngineController &game, int event, HouseId expected) {
             const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
                 180 / std::numbers::pi), -40, 40);
             for (int pitch : {aim, 0, -20, 20}) {
+                pParty->velocity = Vec3f();
                 game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
                 game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
                 game.tick();
                 if (surface() == expected)

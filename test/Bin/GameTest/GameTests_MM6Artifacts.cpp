@@ -259,10 +259,10 @@ GAME_TEST(MM6ArtifactBonus, SwiftArtifactsShortenRecovery) {
         int recovery;
     };
     const Case cases[] = {
-        {61, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 206}, // Staff.
-        {404, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 163}, // Merlin.
-        {42, ITEM_SLOT_BOW, SKILL_BOW, 1000, 206}, // Longbow.
-        {405, ITEM_SLOT_BOW, SKILL_BOW, 1000, 163}, // Percival.
+        {61, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 200}, // Staff.
+        {404, ITEM_SLOT_MAIN_HAND, SKILL_STAFF, 150, 157}, // Merlin.
+        {42, ITEM_SLOT_BOW, SKILL_BOW, 1000, 200}, // Longbow.
+        {405, ITEM_SLOT_BOW, SKILL_BOW, 1000, 157}, // Percival.
     };
     for (const Case &c : cases) {
         SCOPED_TRACE(fmt::format("weapon={}", c.weapon));

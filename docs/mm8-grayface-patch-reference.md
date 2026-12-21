@@ -125,7 +125,7 @@ Ours says where our engine stands today and what MM8 needs:
 
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
-| S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | unchecked | MM6 path fixed by design, MM6 W11 |
+| S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | bounded accepted | A dagger dropped on out02 stays there across the east border and back, never on the neighbour map |
 | S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
 | S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | bounded accepted | See R9 acceptance note below. |
@@ -166,8 +166,8 @@ Ours says where our engine stands today and what MM8 needs:
 | M3 | Direct3D 7 couldn't run big resolutions | crash | n/a | |
 | M4 | Windows 10 compatibility | crash | n/a | |
 | M5 | A script switching a static texture to an animated one crashed the next load | crash | unchecked | |
-| M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | unchecked | |
-| M7 | The Display Inventory screen did nothing with unconscious characters | interface | unchecked | |
+| M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | mm8 | `fix_mm8_far_monsters_appear_green`, an out04 troll shot from 7168 away turns hostile, native-off control |
+| M7 | The Display Inventory screen did nothing with unconscious characters | interface | mm8 | `fix_mm8_dead_display_inventory`, an unconscious member's dagger picks up in a shop, error sound when off |
 | M8 | Assassins' and Barbarians' enchantments added no damage | engine | bounded accepted | Actual MM8 hits, independent Disarm/AC and native-off controls pass. |
 | M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | replacement | paired-column G/GM parser and actual Haste tier/rank controls |
 | M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | replacement | exact paired names and actual source-slot flight/impact controls |

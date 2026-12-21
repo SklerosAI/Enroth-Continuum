@@ -130,7 +130,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | bounded accepted | See R9 acceptance note below. |
 | S5 | Area damage skipped paralyzed monsters | engine | replacement | actual Fireball/Inferno contacts on paralyzed targets, with immune/outside controls |
-| S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
+| S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | bounded accepted | A chest item name leaves the status bar on the first frame the mouse moves off |
 | S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 personal and party stronger-shorter controls pass. |
 | S8 | Item spells misbehaved on the first inventory item | engine | replacement | first physical record, all four item spells through actual book/scroll pixel targeting |
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-s9) |
@@ -161,7 +161,7 @@ Ours says where our engine stands today and what MM8 needs:
 
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
-| M1 | "Nothing here" shown after a simple message dialog such as a guard's | interface | unchecked | |
+| M1 | "Nothing here" shown after a simple message dialog such as a guard's | interface | bounded accepted | Closing a street actor's group news never shows "Nothing here" |
 | M2 | Indoors, enemy monsters' bodies stopped each other's shots (`FixMonstersBlockingShots`, patch default off) | engine | unchecked | |
 | M3 | Direct3D 7 couldn't run big resolutions | crash | n/a | |
 | M4 | Windows 10 compatibility | crash | n/a | |
@@ -173,7 +173,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | replacement | exact paired names and actual source-slot flight/impact controls |
 | M11 | `monsters.txt` Energy damage read as Earth | data | replacement | paired-column parser and actual Energy/Earth resistance contacts |
 | M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
-| M13 | Souldrinker hit monsters beyond the party's range | engine | shared | `mass_spell_depth`, `GameConfig.h:208` |
+| M13 | Souldrinker hit monsters beyond the party's range | engine | mm8 | `fix_mm8_souldrinker_range`, ranged attack depth as GrayFace's 5120, actual book casts, native-off control |
 | M14 | Acid Burst did Physical damage | engine | bounded accepted | Default-on MM8 literal `none` uses Water, native-off uses Physical. Actual book impact and parser controls pass. |
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | bounded accepted | Actual MM8 replacement, offhand and native-off controls pass. |
 | M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
@@ -212,7 +212,7 @@ Ours says where our engine stands today and what MM8 needs:
 | --- | --- | --- | --- | --- |
 | E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | mm8 | `fix_mm8_clubs_generation`, actual Ogre corpse clicks at every tier, native-off controls |
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
-| E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | staged, unexecuted | Three-process image/save/recall journey registered, unexecuted. |
+| E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | bounded accepted | Three-process beacon image, save, rehire, recall and reload journey passes |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |

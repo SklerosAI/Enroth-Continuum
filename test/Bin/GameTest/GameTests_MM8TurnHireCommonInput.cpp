@@ -167,6 +167,7 @@ int streetSurface() {
         if (other.id != actor->id)
             other.aiState = Removed; // Declared combat isolation; keep the real recruit actor surface.
     actor->aiState = Standing;
+    actor->monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY; // Turn-mode monster phases would walk it out of view.
     return actor->id;
 }
 } // namespace native_hire_input

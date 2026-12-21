@@ -190,7 +190,7 @@ GAME_TEST(MM8HourPowerPedestalInput, HourOfPowerHasteRecoveryCrossSourceRefusalE
         EXPECT_EQ(pParty->pCharacters[slot].GetAttackRecoveryTime(false), ordinary[slot] - 25_ticks) << slot;
     Duration hastedDebit = 0_ticks;
     ASSERT_NO_FATAL_FAILURE(actualMeleeDebit(&hastedDebit));
-    const Duration debitTolerance = gameTimer->dt() * 4;
+    const Duration debitTolerance = gameTimer->dt() * 2; // One frame of sampling skew on each of the two debits.
     ASSERT_GT(hasteDebitReduction, debitTolerance * 2); // An unchanged debit cannot fit this comparison window.
     EXPECT_GE(hastedDebit, baselineDebit - hasteDebitReduction - debitTolerance);
     EXPECT_LE(hastedDebit, baselineDebit - hasteDebitReduction + debitTolerance);
@@ -275,7 +275,7 @@ GAME_TEST(MM8HourPowerPedestalInput, AuthoredHeroismPedestalClickWritesHeroismAn
     const hp::AuthoredHeroism pedestal = authored.front();
     ASSERT_EQ(pedestal.eventId, 537);
     ASSERT_EQ(pedestal.decorationRow, 211);
-    ASSERT_EQ(pedestal.mastery, MASTERY_MASTER);
+    ASSERT_EQ(pedestal.mastery, MASTERY_GRANDMASTER); // Raw byte 3: the script Mastery field stores mastery - 1.
     ASSERT_EQ(pedestal.level, 5);
     const MapId map = pMapTable->GetMapInfo("out07.odm");
     ASSERT_NE(map, MAP_INVALID);

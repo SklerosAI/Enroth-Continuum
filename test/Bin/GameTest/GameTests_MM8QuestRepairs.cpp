@@ -244,8 +244,8 @@ GAME_TEST(MM8QuestRepairs, DISABLED_NativeQuestCapture) {
 }
 
 GAME_TEST(MM8SecretPerception, ProbeOut03Event496) {
-    AnyConfigEntry *secret = engine->config->gameplay.entry("fix_mm8_secret_perception");
-    ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, secret, false));
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
     game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(), 0);
     for (size_t i = 0; i < pLevelDecorations.size(); i++)
         if (pLevelDecorations[i].uEventID >= 490 && pLevelDecorations[i].uEventID <= 500)

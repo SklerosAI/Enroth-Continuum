@@ -174,9 +174,11 @@ void readyBody(EngineController &game, const Row &row) {
     pParty->setActiveCharacterIndex(se::targetSlot); // Ready owner fixture; the attack itself is the actual A key.
 }
 
-int spawn(EngineController &game, int side) {
+void spawn(EngineController &game, int side, int *result) {
     const Vec3f position = site + Vec3f(side, 300, 0);
-    const int id = game.spawnMonster(position, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    Actor *created = game.spawnMonster(position, static_cast<MonsterId>(4), SPAWN_DUMMY);
+    ASSERT_NE(created, nullptr);
+    const int id = created->id;
     Actor &actor = pActors[id];
     actor.hp = actor.monsterInfo.hp = 10000;
     actor.monsterInfo.ac = 40;
@@ -194,7 +196,7 @@ int spawn(EngineController &game, int side) {
     ASSERT_TRUE(actor.CanAct()); // The original GF effect-hook entry retains this predicate.
     ASSERT_TRUE(actor.CanBeDamaged());
     ASSERT_FALSE(actor.buffs[ACTOR_BUFF_HALVED_ARMOR].Active());
-    return id;
+    *result = id;
 }
 
 void waitUntilExpired(EngineController &game, Time end) {
@@ -251,14 +253,19 @@ GAME_TEST(MM8GMAxeInput, ActualNativeAxeChancePhysicalSavePayloadNextHitAndExpir
     auto half = tapes.custom([&] { return pActors[target].buffs[ACTOR_BUFF_HALVED_ARMOR].Active(); });
     auto recovery = charTapes.isRecovering(se::targetSlot);
     auto status = tapes.statusBar();
+    AccessibleVector<int> actionHp;
+    AccessibleVector<bool> actionHalf;
+    AccessibleVector<bool> actionRecovery;
+    AccessibleVector<std::string> actionStatus;
     int contacts = 0;
     int consumers = 0;
     for (size_t index = 0; index < rows.size(); ++index) {
         const auto &row = rows[index];
         SCOPED_TRACE(index);
         ASSERT_NO_FATAL_FAILURE(a::readyBody(game, row));
-        target = a::spawn(game, 0);
-        const int other = a::spawn(game, 900);
+        ASSERT_NO_FATAL_FAILURE(a::spawn(game, 0, &target));
+        int other = -1;
+        ASSERT_NO_FATAL_FAILURE(a::spawn(game, 900, &other));
         const auto otherBuffs = a::bank(pActors[other]);
         const auto owners = se::bodies();
         Character &hero = pParty->pCharacters[se::targetSlot];
@@ -290,12 +297,25 @@ GAME_TEST(MM8GMAxeInput, ActualNativeAxeChancePhysicalSavePayloadNextHitAndExpir
             random.calls.clear();
             engine->_statusBar->clearEvent(); // UI observer baseline; no prior row's effect text can satisfy this row.
             test.startTaping();
-            game.tick(); // Seed delta tapes with one ordinary no-action frame.
+            game.tick(); // Seed a current baseline, including when it equals the previous action's last value.
+            ASSERT_GT(hp.size(), 0u);
+            ASSERT_GT(half.size(), 0u);
+            ASSERT_GT(recovery.size(), 0u);
+            ASSERT_GT(status.size(), 0u);
+            const size_t hpStart = hp.size() - 1;
+            const size_t halfStart = half.size() - 1;
+            const size_t recoveryStart = recovery.size() - 1;
+            const size_t statusStart = status.size() - 1;
+            random.calls.clear(); // Only this actual A dispatch may satisfy its RNG witnesses.
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick(2);
             test.stopTaping();
+            actionHp.assign(hp.begin() + hpStart, hp.end());
+            actionHalf.assign(half.begin() + halfStart, half.end());
+            actionRecovery.assign(recovery.begin() + recoveryStart, recovery.end());
+            actionStatus.assign(status.begin() + statusStart, status.end());
             EXPECT_EQ(random.count(random.hitBound), 1);
-            EXPECT_CONTAINS(recovery, true);
+            EXPECT_CONTAINS(actionRecovery, true);
             std::string draws;
             for (const auto &[bound, value] : random.calls)
                 draws += fmt::format("{}{}:{}", draws.empty() ? "" : ",", bound, value);
@@ -310,17 +330,17 @@ GAME_TEST(MM8GMAxeInput, ActualNativeAxeChancePhysicalSavePayloadNextHitAndExpir
         const bool acquired = chance && !row.miss && row.effect < 30;
         EXPECT_EQ(random.count(60), candidate ? 1 : 0);
         EXPECT_EQ(random.count(32), chance && !row.miss ? 1 : 0);
-        EXPECT_EQ(half, acquired ? tape(false, true) : tape(false));
+        EXPECT_EQ(actionHalf, acquired ? tape(false, true) : tape(false));
         const std::string effectMessage = localization->format(LSTR_S_HALVES_ARMOR_OF_S, hero.name, pActors[target].GetDisplayName());
         if (acquired)
-            EXPECT_CONTAINS(status, effectMessage);
+            EXPECT_CONTAINS(actionStatus, effectMessage);
         else
-            EXPECT_MISSES(status, effectMessage);
+            EXPECT_MISSES(actionStatus, effectMessage);
         EXPECT_EQ(pActors[target].monsterInfo.ac, 40); // Debuff changes the consumer, never stored natural AC.
         if (row.miss)
-            EXPECT_EQ(hp, tape(10000));
+            EXPECT_EQ(actionHp, tape(10000));
         else
-            EXPECT_LT(hp.delta(), 0);
+            EXPECT_LT(actionHp.delta(), 0);
         if (acquired) {
             const auto &buff = pActors[target].buffs[ACTOR_BUFF_HALVED_ARMOR];
             EXPECT_EQ(buff.skillMastery, MASTERY_GRANDMASTER);
@@ -336,14 +356,14 @@ GAME_TEST(MM8GMAxeInput, ActualNativeAxeChancePhysicalSavePayloadNextHitAndExpir
             hero.setSkillValue(SKILL_AXE, CombinedSkillValue(10, MASTERY_MASTER)); // Prevent a second GM write/refresh.
             ASSERT_NO_FATAL_FAILURE(attackInput(20, 40)); // Independent halvedAC20 threshold35:40 must hit.
             EXPECT_EQ(random.count(60), 0);
-            EXPECT_LT(hp.delta(), 0);
+            EXPECT_LT(actionHp.delta(), 0);
             EXPECT_EQ(pActors[target].buffs[ACTOR_BUFF_HALVED_ARMOR].expireTime, expiry);
             ++consumers;
             ASSERT_NO_FATAL_FAILURE(a::waitUntilExpired(game, expiry));
             EXPECT_FALSE(pActors[target].buffs[ACTOR_BUFF_HALVED_ARMOR].Active());
             ASSERT_NO_FATAL_FAILURE(attackInput(40, 40)); // NaturalAC40 threshold55: identical40 must now miss.
             EXPECT_EQ(random.count(60), 0);
-            EXPECT_EQ(hp, tape(hp.front()));
+            EXPECT_EQ(actionHp, tape(actionHp.front()));
             ++consumers;
         }
         EXPECT_EQ(a::inventory(hero), owned);

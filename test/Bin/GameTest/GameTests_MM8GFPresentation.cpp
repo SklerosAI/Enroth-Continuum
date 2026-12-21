@@ -1,14 +1,76 @@
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
+#include <iterator>
+#include <numbers>
+#include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8GFPresentationTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
+#include "Application/GameConfig.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/Pid.h"
+#include "Engine/Seasons.h"
+#include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/TextureFrameTable.h"
+#include "Engine/Timer.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
 
 namespace gt = gf_mm8_test;
+
+static int decorationSprite(const LevelDecoration &decoration) {
+    // The first sprite frame of the decoration's animation, as the outdoor decoration pass picks it.
+    const int sprite = pDecorationTable->decoration(decoration.uDecorationDescID)->uSpriteID;
+    return engine->config->graphics.SeasonsChange.value() ? spriteIdForSeason(sprite, pParty->uCurrentMonth) : sprite;
+}
+
+static std::vector<Duration> spriteFrameStarts(int sprite) {
+    // When each frame of a sprite animation starts, followed by the animation's length.
+    std::vector<Duration> result = {Duration()};
+    for (int frame = sprite;; ++frame) {
+        const SpriteFrame &data = pSpriteFrameTable->pSpriteSFrames[frame];
+        result.push_back(result.back() + data.frameLength);
+        if (!(data.flags & SPRITE_FRAME_HAS_MORE))
+            return result;
+    }
+}
+
+static std::vector<Duration> textureFrameStarts(int animation) {
+    // When each frame of a texture animation starts, followed by the animation's length.
+    std::vector<Duration> result = {Duration()};
+    for (int frame = animation; result.back() < pTextureFrameTable->animationLength(animation); ++frame)
+        result.push_back(result.back() + pTextureFrameTable->animationFrameLength(frame));
+    return result;
+}
+
+static int boundarySamples(const auto &samples, const std::vector<Duration> &starts) {
+    // Samples within 8 ticks past a frame start. Native animations ran on a 16 Hz clock, which still showed the
+    // previous frame there.
+    int result = 0;
+    for (const auto &[phase, frame] : samples)
+        result += frame > 0 && frame + 1 < std::ssize(starts) && phase < (starts[frame] + Duration::fromTicks(8)).ticks();
+    return result;
+}
+
+static void expectFrameWindows(const auto &samples, const std::vector<Duration> &starts) {
+    // Every sample shows the frame whose half-open window holds its animation phase.
+    for (const auto &[phase, frame] : samples) {
+        SCOPED_TRACE(phase);
+        ASSERT_GE(frame, 0);
+        ASSERT_LT(frame + 1, std::ssize(starts));
+        EXPECT_GE(phase, starts[frame].ticks());
+        EXPECT_LT(phase, starts[frame + 1].ticks());
+    }
+}
 
 GAME_TEST(MM8GFPresentation, CompositeEnchantmentsReachActualMeleeDamageWithoutLosingTheirOtherBonuses) {
     const bool old = engine->config->gameplay.FixMM8CompositeEnchantmentDamage.value();
@@ -117,6 +179,86 @@ GAME_TEST(MM8GFPresentation, HeldMonsterInfoRevealsOnlyThePermittedResistanceRow
     }
     game.releaseButton(BUTTON_RIGHT);
     game.tick();
+}
+
+GAME_TEST(MM8GFPresentation, AnimatedDecorationAndTextureShowEachFrameForItsWholeLength) {
+    // An animated decoration and an animated texture show each frame from its own start up to the next frame's
+    // start, so the first frame lasts no longer and the last no shorter than the frame table says.
+    ASSERT_NO_FATAL_FAILURE(gt::create(game));
+    game.goToGame();
+    int decoration = -1;
+    for (int i = 0; i < std::ssize(pLevelDecorations); ++i) {
+        const LevelDecoration &candidate = pLevelDecorations[i];
+        const DecorationData *desc = pDecorationTable->decoration(candidate.uDecorationDescID);
+        if ((candidate.uFlags & (LEVEL_DECORATION_INVISIBLE | LEVEL_DECORATION_OBELISK_CHEST)) ||
+            (desc->uFlags & (DECORATION_DATA_MARKER | DECORATION_DATA_DONT_DRAW | DECORATION_DATA_EMITS_FIRE)))
+            continue;
+        const int sprite = decorationSprite(candidate);
+        const auto starts = spriteFrameStarts(sprite);
+        std::set<std::string> names;
+        for (int frame = 0; frame + 1 < std::ssize(starts); ++frame)
+            names.insert(pSpriteFrameTable->pSpriteSFrames[sprite + frame].textureName);
+        if (starts.size() < 3 || std::ssize(names) + 1 != std::ssize(starts))
+            continue;
+        if (decoration < 0 || (candidate.vPosition - pParty->pos).length() < (pLevelDecorations[decoration].vPosition - pParty->pos).length())
+            decoration = i;
+    }
+    ASSERT_GE(decoration, 0);
+    int face = -1;
+    std::vector<Duration> textureStarts;
+    std::vector<GraphicsImage *> textures;
+    for (int i = 0; i < std::ssize(pOutdoor->faces) && face < 0; ++i) {
+        const BLVFace &candidate = pOutdoor->faces[i];
+        if (!candidate.IsAnimated() || !pTextureFrameTable->animationLength(candidate.animationId))
+            continue;
+        textureStarts = textureFrameStarts(candidate.animationId);
+        textures.clear();
+        for (int frame = 0; frame + 1 < std::ssize(textureStarts); ++frame) {
+            const Duration middle = textureStarts[frame] + (textureStarts[frame + 1] - textureStarts[frame]) / 2;
+            textures.push_back(pTextureFrameTable->animationFrame(candidate.animationId, middle));
+        }
+        if (textures.size() >= 2 && std::set(textures.begin(), textures.end()).size() == textures.size())
+            face = i;
+    }
+    ASSERT_GE(face, 0);
+
+    const LevelDecoration &target = pLevelDecorations[decoration];
+    const Vec2f away = (pParty->pos.xy() - target.vPosition.xy()) / (pParty->pos.xy() - target.vPosition.xy()).length();
+    const Vec2f stand = target.vPosition.xy() + away * 600.0f;
+    const int yaw = std::lround(std::atan2(-away.y, -away.x) * 180 / std::numbers::pi);
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(stand.x, stand.y, target.vPosition.z), yaw); // Camera placement fixture.
+    game.tick();
+    const int sprite = decorationSprite(target);
+    const auto spriteStarts = spriteFrameStarts(sprite);
+    // Outdoor decorations start their animations |x + y| ticks in.
+    const Duration offset = Duration::fromTicks(static_cast<int>(std::abs(target.vPosition.x + target.vPosition.y)));
+    auto decorationFrames = tapes.custom([&] {
+        int drawn = -1;
+        for (int i = 0; i < uNumBillboardsToDraw; ++i) {
+            if (pBillboardRenderList[i].object_pid != Pid(OBJECT_Decoration, decoration))
+                continue;
+            for (int frame = 0; frame + 1 < std::ssize(spriteStarts); ++frame) {
+                const auto &images = pSpriteFrameTable->pSpriteSFrames[sprite + frame].sprites;
+                if (std::ranges::find(images, pBillboardRenderList[i].sprite) != images.end())
+                    drawn = frame;
+            }
+        }
+        return std::pair(((animTimer->time() + offset) % spriteStarts.back()).ticks(), drawn);
+    });
+    auto textureFrames = tapes.custom([&] {
+        const auto drawn = std::ranges::find(textures, pOutdoor->faces[face].GetTexture()); // What the renderer draws.
+        return std::pair((animTimer->time() % textureStarts.back()).ticks(),
+                         drawn == textures.end() ? -1 : static_cast<int>(drawn - textures.begin()));
+    });
+    test.startTaping();
+    for (int frame = 0; frame < 600 && (!boundarySamples(decorationFrames, spriteStarts) ||
+                                        !boundarySamples(textureFrames, textureStarts)); ++frame)
+        game.tick(); // The animations cycle while the party watches.
+    test.stopTaping();
+    EXPECT_GT(boundarySamples(decorationFrames, spriteStarts), 0);
+    EXPECT_GT(boundarySamples(textureFrames, textureStarts), 0);
+    expectFrameWindows(decorationFrames, spriteStarts);
+    expectFrameWindows(textureFrames, textureStarts);
 }
 
 GAME_TEST(MM8GFPresentation, DISABLED_StatsConditionCapture) {

@@ -12,6 +12,7 @@
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Image.h"
@@ -24,9 +25,11 @@
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UITransition.h"
 #include "Media/MediaPlayer.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 
 extern GraphicsImage *transition_ui_icon; // Read-only observation of the transition screen's existing image owner.
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
 
 static void createDungeonParty(EngineController &game) {
     createClassProfileHero(game);
@@ -297,6 +300,52 @@ GAME_TEST(MM8DungeonTravel, DrainedLairUsesNativeStillImageWithoutOpeningMovie) 
     EXPECT_EQ(pParty->_viewYaw, back.data.move_map_descr.yaw & 2047);
     EXPECT_EQ(pParty->GetFood(), food);
     EXPECT_EQ(pParty->GetGold(), gold);
+}
+
+GAME_TEST(MM8DungeonTravel, OgreFortAndUpliftedLibraryEntrancesFaceTheGrayFaceDirection) {
+    // Entering the Ogre Raiding Fort and the Uplifted Library left the party facing the wrong way.
+    AnyConfigEntry *facing = engine->config->gameplay.entry("fix_mm8_entrance_facing");
+    const std::string initial = facing ? facing->string() : "";
+    MM_AT_SCOPE_EXIT(if (facing) facing->setString(initial); MM7_LoadLods());
+    struct Entrance {
+        const char *source;
+        int event;
+        const char *target;
+        Vec2f arrival;
+        int nativeYaw;
+        int fixedYaw;
+    };
+    const std::array<Entrance, 2> entrances = {{
+        {"out03.odm", 502, "d12.blv", Vec2f(-3424, 32), 520, 1024},
+        {"out01.odm", 503, "d40.blv", Vec2f(-592, 624), 552, 0},
+    }};
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        game.goToMainMenu();
+        if (facing)
+            facing->setString(fixed ? "true" : "false");
+        MM7_LoadLods(); // Map scripts are patched as each map loads.
+        createDungeonParty(game);
+        const auto arrivals = nativeDungeonArrivals();
+        for (const Entrance &entrance : entrances) {
+            SCOPED_TRACE(entrance.source);
+            const MapId source = pMapTable->GetMapInfo(entrance.source);
+            const MapId target = pMapTable->GetMapInfo(entrance.target);
+            loadDungeonSource(game, source, arrivals);
+            useDungeonFace(game, entrance.event);
+            auto map = tapes.map();
+            auto yaw = tapes.custom([] { return pParty->_viewYaw; });
+            auto pitch = tapes.custom([] { return pParty->_viewPitch; });
+            test.startTaping();
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+            finishDungeonTransition(game, target);
+            test.stopTaping();
+            EXPECT_EQ(map, tape(source, target));
+            EXPECT_EQ(yaw.back(), fixed ? entrance.fixedYaw : entrance.nativeYaw);
+            EXPECT_EQ(pitch.back(), 0);
+            EXPECT_EQ(pParty->pos.xy(), entrance.arrival);
+        }
+    }
 }
 
 GAME_TEST(MM8DungeonTravel, DISABLED_EntranceAndReturnCapture) {

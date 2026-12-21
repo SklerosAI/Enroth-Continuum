@@ -226,6 +226,27 @@ GAME_TEST(MM8Rest, WaitButtonsKeepBuffsAndUseNativeMinuteDawnWithoutRestHealing)
     expectNativeBuffs(hero, true);
 }
 
+GAME_TEST(MM8Rest, WaitingShortensRecoveryByTheTimeWaited) {
+    // Waiting in the Rest dialog shortens a character's recovery by the time waited, not twice that.
+    prepareRest(game, 1);
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
+    engine->config->debug.NoActors.setValue(true);
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(hero));
+    hero.timeToRecovery = Duration::fromMinutes(10); // Declared recovery fixture, longer than the wait.
+    auto time = tapes.time();
+    auto recovery = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 319}); // Wait 5 minutes.
+    game.tick();
+    finishRest(game);
+    test.stopTaping();
+    EXPECT_EQ(time.delta(), Duration::fromMinutes(5));
+    EXPECT_EQ(recovery, tape(Duration::fromMinutes(10), Duration::fromMinutes(5)));
+    EXPECT_EQ(current_screen_type, SCREEN_REST);
+}
+
 static void checkRestEncounter(EngineController &game, TestController &test, CommonTapeRecorder &tapes, int count,
                                const std::function<void()> &capture = {}) {
     prepareRest(game, count);

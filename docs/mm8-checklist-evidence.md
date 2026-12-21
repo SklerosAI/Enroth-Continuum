@@ -3966,6 +3966,44 @@ Fortune rerolls respect All Artifacts and Storage together. A Fortune artifact m
 native reservation with All Artifacts off and stays collected with it on, so a second preview of it refuses Take
 and rerolls.
 
+### GF-D14
+
+Outdoor secret stashes check Perception, and each stash marks itself found. An out01 stash yields to a
+Perception hero and refuses a Repair one, and the reverse with the fix off. The out03 stash that marked its
+neighbour now marks itself and refuses a second loot. Both frozen tests went red on the unfixed source.
+
+### FORTUNE-15
+
+Random bookshelf rewards go through Fortune from each shelf's own native pool and treasure level. d20's
+random-book shelves, which print a line for the empty draw, now join the others. The frozen catalogue test went
+red on d20 event 454 before the fix.
+
+### FORTUNE-16
+
+Bookshelf offers use the shared preview, Reroll and Take flow only while Chests & other loot is on. Fixed
+books, empty draws and exhausted shelves keep their native result, and with the switch off every shelf delivers
+natively. The same catalogue test went red before the fix.
+
+### FORTUNE-01
+
+The unified Fortune launch flag alone makes both chest loot and corpse loot rerollable in one session. An
+out01 chest rerolls and stays eligible until its loot leaves, and a corpse offers a rerolled preview.
+
+### REWARD-14
+
+A legacy Architect training trait stays as saved and grants no new training. A Knight carrying the legacy
+Alchemy trait is still refused by the Alchemy Grandmaster, and the trait survives.
+
+### MINO-04
+
+Both native Minotaur faces can be picked for the Light or the Dark path, and the created hero keeps both
+choices.
+
+### GF-E18
+
+Loading an outdoor game keeps the sky the map had when it was saved. A session saved under sky02 restores
+sky02 rather than the plansky3 a fresh visit picks. The save keeps the native 12-byte sky name field.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

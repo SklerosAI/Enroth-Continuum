@@ -495,3 +495,6 @@ whole requirements.
 
 Display Inventory serves downed members, far shot monsters turn hostile, dropped items stay on their map and
 Fortune respects Storage and All Artifacts. The round reaches fifty of two hundred whole requirements.
+
+Secret stashes check Perception, d20's shelves join Fortune, and the unified launch, legacy trait, Minotaur
+face and sky restore rows close. The round reaches fifty-seven of two hundred whole requirements.

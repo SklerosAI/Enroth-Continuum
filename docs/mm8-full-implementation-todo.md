@@ -1061,7 +1061,7 @@ inputs](../src/Engine/MM8/MM8SessionResources.h).
 - [x] **MINO-02** Implement Body, Mind and Spirit through Master at base and Grandmaster eligibility at Lord.
 - [x] **MINO-03** Implement the specified chosen Light/Dark progression with the same ceilings and a clear creation
   selector.
-- [ ] **MINO-04** Make both supported appearances available to either chosen path.
+- [x] **MINO-04** Make both supported appearances available to either chosen path.
 - [x] **MINO-05** Let promotion unlock eligibility without granting free mastery, skill points, books or spells.
 - [x] **MINO-06** Preserve the native promotion quest, conditions and rewards.
 - [x] **MINO-07** Preserve GM Axe, Master Plate and Master Armsmaster targets.
@@ -1100,7 +1100,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 
 ## 22. Fortune's Turn
 
-- [ ] **FORTUNE-01** Port unified chest and non-chest reroll behavior through verified MM8 providers.
+- [x] **FORTUNE-01** Port unified chest and non-chest reroll behavior through verified MM8 providers.
 - [x] **FORTUNE-02** Keep launch enablement, session dice checkbox and chest-only compatibility distinct.
 - [ ] **FORTUNE-03** Preserve random chest-slot provenance, fixed items, flags, traps and eligibility.
 - [ ] **FORTUNE-04** Implement monster gold/drop/item rerolls and once-only corpse/source retirement.
@@ -1116,9 +1116,9 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 - [ ] **FORTUNE-12** Persist required chest provenance, consumed sources and pending-offer receipts explicitly.
 - [ ] **FORTUNE-13** Verify travel, refill, save/reload, disable/re-enable and source cancellation.
 - [x] **FORTUNE-14** Verify combinations with All Artifacts and Storage.
-- [ ] **FORTUNE-15** Include eligible random bookshelf rewards explicitly, including random books, using each
+- [x] **FORTUNE-15** Include eligible random bookshelf rewards explicitly, including random books, using each
   shelf's native MM8 item type, treasure level, exclusions and eligibility.
-- [ ] **FORTUNE-16** Route bookshelf offers through the shared preview/Reroll/Take flow and Chests & other loot
+- [x] **FORTUNE-16** Route bookshelf offers through the shared preview/Reroll/Take flow and Chests & other loot
   control. Fixed books, quest items and lore-only interactions keep their native behavior.
 - [ ] **FORTUNE-17** Execute bookshelf prerequisites, costs, traps and unrelated event effects once. Preserve
   consumed-source and pending-offer state through repeated clicks, cancel/exit and refused item delivery.
@@ -1150,7 +1150,7 @@ Source and existing controls: [Fortune requirements](mm8-mods-and-custom-charact
 - [ ] **REWARD-12** Verify championship results, totals, quest effects and the Warlord reward remain canonical.
 - [ ] **REWARD-13** Verify supported portable ring equipment effects, broken/removed state, stacking and temporary
   skill/mastery rules.
-- [ ] **REWARD-14** Keep legacy Architect training traits preserved without silently introducing new training
+- [x] **REWARD-14** Keep legacy Architect training traits preserved without silently introducing new training
   permission.
 - [ ] **REWARD-15** Verify reward claims and trait ownership through ordinary profile saves, travel, refill and fresh
   reload.
@@ -1418,7 +1418,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-E15** Close [E15](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E16** Close [E16](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E17** Close [E17](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E18** Close [E18](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E18** Close [E18](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E19** Native Flute routing is default-on and independently switchable. Unit and actual item-use controls
   verify Flute when enabled and the original Heal sample when disabled at `1eaa3229b`. Heard playback remains separate.
 - [ ] **GF-E20** Close [E20](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
@@ -1508,7 +1508,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-D11** Close [D11](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D12** Close [D12](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D13** Close [D13](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D14** Close [D14](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D14** Close [D14](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D15** Close [D15](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D16** Close [D16](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D17** Close [D17](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.

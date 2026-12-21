@@ -5,78 +5,67 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 ## Current state
 
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
-300 open**. The new target is **560 checked and 100 open**. The round has 50 of 200 requirements accepted. 150 remain. Prioritize
+300 open**. The new target is **560 checked and 100 open**. The round has 57 of 200 requirements accepted. 143 remain. Prioritize
 remaining systems, keep development headless and on SSD, and show one current capture representing each work area.
 Full checkpoints follow twenty-five accepted requirements, with focused coherent batches and file-boundary gates
 between them. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier stopped-round
 records below remain historical evidence and do not constrain the newly authorized scope.
 
+Secret stashes check Perception, d20's shelves join Fortune, and the unified launch, legacy trait, Minotaur
+face and sky restore rows close. The round reaches fifty-seven of two hundred whole requirements.
+
 Display Inventory serves downed members, far shot monsters turn hostile, dropped items stay on their map and
 Fortune respects Storage and All Artifacts. The round reaches fifty of two hundred whole requirements.
-
 
 Two more GrayFace rows close as not needed for this engine. The round reaches forty-six of two hundred
 whole requirements.
 
-
 Rest waits recover at the right speed and sprite animation frames keep their lengths. The round reaches
 forty-four of two hundred whole requirements.
-
 
 Ogre Raiding Fort and Uplifted Library entrances face the right way. The round reaches forty-two of two hundred
 whole requirements.
 
-
 Scroll readers, summoned allies and five rows that need no patch in this engine close. The round reaches forty
 of two hundred whole requirements.
 
-
 Souldrinker's reach, the stray "Nothing here", chest hints and Lloyd's Beacon images close, with MM8's Fire Bolt
 and Dragon breath visible again on the way. The round reaches thirty-three of two hundred whole requirements.
-
 
 Whole-second map timers, club treasure, main-menu Enter and lava while airborne close after the twenty-five
 item full checkpoint, with the Dragon breath kill crash fixed on the way. The round reaches twenty-nine of two
 hundred whole requirements.
 
-
 Turn-based hiring, Hour of Power's Haste part, the Heroism pedestal and Grandmaster Axe armor now close on
 one acceptance-bound green round. The round reaches twenty-five of two hundred whole requirements and its
 scheduled full checkpoint.
-
 
 Existing original-source monster contacts and exact current parser/condition identity close the
 monster severity correction. The round reaches twenty-one of two hundred whole requirements.
 Historical execution labels remain intact; the pending systems input cohort still awaits the
 unchanged internal resource guard before compilation and meaningful E7/timer counterexamples.
 
-
 Chest portrait selection and original Psychic Shock resource correction reach whole-requirement acceptance with frozen
 actual-input evidence. The round reaches 20 of two hundred. Focused shared-title and provider checks pass; broader
 event, provider and file-transaction requirements retain their separate gates.
-
 
 The actual negative-over-zero stat-screen repair closes GF-O33 with exact pinned behavior and frozen
 red-to-green input evidence. The round reaches seventeen of two hundred. Its explicit priority substitution
 preserves the fullscreen-flash requirement in the remaining backlog. Event/chest and further spell candidates
 retain their separate verification gates. Full validation remains due at twenty-five accepted requirements.
 
-
 Paralyzed-target area damage and first-record item-spell targeting close two further GrayFace requirements
 through exact unchanged core/input evidence and explicit provider applicability. The round reaches sixteen of
 two hundred. New UI/recipient counterexamples remain uncompiled while the internal reserve guard waits.
 No current-build or whole pending-event claim is made.
 
-
 Parsed Grandmaster mastery, distinct Ice spells and Energy/Body attack channels close four further GrayFace
 requirements through paired-column units and actual AI/contact matrices. Each consumer matrix initializes once.
 The round reaches fourteen of two hundred. Full validation remains due at twenty-five accepted requirements.
 
-
 Stored MM8 localized sound loading closes GF-O25 through actual resource-provider controls and exact payload
 conservation. The round reaches ten of two hundred. The broader parser and world/profile candidates remain open.
 The next full checkpoint remains twenty-five accepted requirements.
-
 
 The private SSD continuation is `artifacts/mm8/next-200-from-360-2026-12-21/START-HERE.md` under the development
 root. Its canonical state, fixed queue, source bundles and read-only resume audit distinguish passing checks,
@@ -87,16 +76,13 @@ lookup close four further GrayFace requirements. The round reaches nine of two h
 original-mode controls and unchanged historical reader evidence retain exact source labels. Full validation remains
 due at twenty-five accepted requirements.
 
-
 The native NPC namespace requirement closes through current safe query/refusal and actual street input,
 complete finite source ownership and unchanged ordinary-file evidence. The round reaches five of two hundred.
 Unknown spell-provider corrections also pass their red-to-green controls; their whole overlay requirement remains open.
 
-
 The new round accepts four complete requirements: remaining special-opcode consumers and inherited dagger
 mastery, progressive chance and club recovery dispositions. Exact existing source-bound witnesses are reused.
 The round reaches four of two hundred; broader event continuation and failure recovery remain in progress.
-
 
 The December 19 UTC personal playtest delivery installs the current MM8 Release helper from frozen source
 `8468b48ab`. Atlas and MM7 use `efff2d24e`, while MM6 retains its installed `cfb68cfb6` temple movement repair.
@@ -133,12 +119,10 @@ Twenty-nine temporary MM8 checkouts and forty-seven branch tips are preserved in
 the tips also retain local archive refs. One continuing MM8 branch and checkout remain. Installed helpers and
 owner profiles are unchanged by this source round. Atlas/helper routes and continuing build aliases remain valid.
 
-
 The seven-family created-protagonist progression and retained-file journey closes CLASS-15. The owner-capped
 round reaches exactly one hundred additional requirements: 360 checked and 300 open. Run the frozen final full
 checkpoint, retain all plans and evidence on SSD, consolidate completed temporary lanes and stop. The saved
 special-opcode alternate and remaining backlog are unaccepted and do not extend this round.
-
 
 Complete world ownership, stable physical references, restore generation policy, native byte banks, equipment
 branches, creation choices and portable path policy close seven further requirements. The round reaches ninety-nine
@@ -146,31 +130,26 @@ of one hundred. The created-family training, promotion and fresh-load journey is
 The special-opcode alternate remains saved and unregistered. Run the final full checkpoint at one hundred,
 consolidate the temporary lanes and stop.
 
-
 The joined custom-body, inactive-state and paid-receipt journey passes its three fresh-process phases.
 Eight-family promotion conservation, independent identity/reference boundaries and retained world/service progression
 close eight further whole requirements. The round reaches ninety-two of one hundred. Two native event/encounter
 repairs pass their frozen probes, and the current/parked world journey passes. Their owning finite reviews remain
 separate until accepted. The final full checkpoint is still one hundred.
 
-
 The eighty-item full checkpoint passes 2,121 unit tests, 1,011 MM8 tests, 844 MM7 tests, seventeen enabled MM8
 complements and the MM7 storage control. Its forty-five conditional/reference skips retain exact triggers.
 Finite promotion, timer-owner, date-operand and callback-RNG composition closes CLASS-09 and EVT-11, EVT-12,
 EVT-14. The round reaches eighty-four of one hundred. The next full checkpoint is the final hundred.
 
-
 BOOK-01 closes by exact actual-input, source and native-surface composition. The round reaches eighty of one hundred.
 The original-provider recruit cohort and default repair matrix pass after bounded fixture corrections. The full
 checkpoint is due now. Accept no further requirement before it passes.
-
 
 The native house/fine repair and final reachable indoor service controls close SERVICE-01, SERVICE-08 and
 SERVICE-10. Exact helper title/data probes, current launcher controls and source-labelled normal process evidence
 close BOOT-01, BOOT-04 and BOOT-12. The round reaches seventy-nine of one hundred. A current hidden guild
 capture passes and the latest hundred frames remain on SSD. Owner profiles and installed apps are unchanged.
 The next full checkpoint is eighty. Unaccepted recruit and source-only additions retain their limits.
-
 
 The following finite review reaches seventy-three of one hundred. Whole-pack atomicity, shared class queries,
 invalid-content/write preservation, native capture fencing, roster identities, relaunch-only resources, original
@@ -179,13 +158,11 @@ The current indoor guild and bank/temple cases also complete, but their whole se
 The separate retained-fine comparison reproduces a legacy jail diversion, and the larger recruit fixture needs a
 valid initial indoor placement. No passing aggregate or installed-app update is claimed for those pending cases.
 
-
 The next finite systems review closes COMBAT-08, INN-13, SERVICE-03, SERVICE-07 and SERVICE-09. The native
 turn-based projectile repair passes both unchanged journey cases, seven cannon cases and nine shared controls.
 Timed recruit refill preserves all canonical owners. Existing source-bound NPC payload, commerce generation and
 complete teacher evidence require no duplicate new games. Suppressed captures supply no functional credit.
 The next full checkpoint remains eighty, followed by final validation, consolidation and stop at one hundred.
-
 
 The active defense batch restores original Grandmaster Chain coefficient rounding after a larger physical hit
 reproduces a one-point discrepancy. The one-game armor matrix passes all 111 physical contacts across native
@@ -394,18 +371,6 @@ focused round passes the unchanged five-role projectile journey and seven shared
 new projectile/refill prerequisites still fail. That aggregate is not reported as all passing. Scoped static
 checks pass. The next full checkpoint remains eighty.
 
-
-
-
-
-
-
-
-
-
-
-
-
 The initial class-domain batch adds selected original-catalog reconciliation for all sixteen native forms,
 624 class/skill ceilings, all 105 decoded teaching topics, exact level 1/10/200 vital endpoints and actual
 paid repeated training with poor and insufficient-XP refusals. Each matrix uses one initialized game.
@@ -468,7 +433,6 @@ comparison repair passes twenty below/equality inputs across natural, halved and
 and resource conservation. Focused MM8 spell/ranged consumers, shared sibling controls, scoped static checks and
 the hidden equality-hit frame pass. The rest of COMBAT-02 remains open. Its completed defense batch triggers the
 next shared integration checkpoint. The preceding full source checkpoint remains separate from this later repair.
-
 
 The installed app and owner profiles remain unchanged.
 
@@ -814,13 +778,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 281 | 445 |
-| GrayFace entries | 61 | 67 | 114 | 189 |
+| Main delivery | 78 | 162 | 286 | 445 |
+| GrayFace entries | 61 | 67 | 116 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 410 | 660 |
+| Total | 154 | 244 | 417 | 660 |
 
-The current census is **410 of 660**, or 62.1%, with **250 open**. Excluding foundations and separately deferred
-work gives **395 of 634 active delivery/GrayFace requirements**, or 62.3%. These are fixed requirement counts,
+The current census is **417 of 660**, or 63.2%, with **243 open**. Excluding foundations and separately deferred
+work gives **402 of 634 active delivery/GrayFace requirements**, or 63.4%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

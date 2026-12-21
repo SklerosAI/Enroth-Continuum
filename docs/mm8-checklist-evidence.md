@@ -3635,6 +3635,15 @@ registry and platform-path precedence. A completed original red exposes portable
 was fixed. Deriving mode from the final user path makes all twenty-four selected checks pass unchanged. Explicit data
 and separate-profile requirements remain, with MM6 and MM7 branches preserved.
 
+### CLASS-15
+
+All seven legal starting families complete actual creation with a chosen voice, paid training, their own native
+promotion and an ordinary manual save. Fresh-process Main Menu loading retains the exact protagonist, body, identity,
+items, skills, awards and earned experience, then funds another real training transaction without new resources.
+Twelve unchanged-route phases retain their original source labels; the current Vampire phases supply the large
+quest prerequisite held after house input, preserving every creation grant. One initialization per writer and explicit
+spatial, initial-resource and route fixtures avoid claiming natural acquisition. All fourteen witnesses pass.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

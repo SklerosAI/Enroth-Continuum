@@ -685,3 +685,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   promotion conservation and finite data/world/service progression compose with passing native-owner probes.
 - 2026-12-21: MM8 reaches ninety-nine of the owner-capped hundred through complete world ownership, native byte banks,
   equipment, one-game creation choices and a tested portable-path repair. The created-family file journey is last.
+- 2026-12-21: MM8 reaches exactly one hundred additional whole requirements, with all seven created-family training,
+  promotion and fresh-file journeys passing. The fixed census is360/660 checked and300 open; final validation follows.

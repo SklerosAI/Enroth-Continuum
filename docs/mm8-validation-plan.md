@@ -399,3 +399,7 @@ Current world, native arithmetic and encounter probes pass with twenty-five MM8 
 The one-initialization creation-choice test and twenty-four real CLI/startup checks pass with three baseline MM7
 controls. Scoped native proofs, exact source-bound bank persistence and eighteen equipment cases reconcile seven
 whole requirements. Portable mode has a completed unchanged-test red-to-green record. Final full remains at100.
+
+Fourteen actual native-family creation, paid-training, promotion and retained-load witnesses pass. Twelve retain
+their original source labels under exact unchanged-route applicability; two current Vampire phases close the final
+fixture. All seven retained profiles preserve their save bytes during continuation. Final full100 is next.

@@ -921,7 +921,7 @@ GAME_TEST(Issues, Issue2267) {
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
             fmt::println("DIAG i={} ai={} hp={} rec={} active={} dist={} arrows={}", i, static_cast<int>(pActors[0].aiState), pActors[0].hp,
-                pParty->pCharacters[0].timeToRecovery.ticks(), pParty->activeCharacterIndex(), (pActors[0].pos - pParty->pos).length(),
+                pParty->pCharacters[0].timeToRecovery.ticks(), pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, (pActors[0].pos - pParty->pos).length(),
                 std::ranges::count_if(pSpriteObjects, [](const SpriteObject &s) { return s.uObjectDescID != 0; }));
         }
         ASSERT_EQ(pActors[0].aiState, Dead);

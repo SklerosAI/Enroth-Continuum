@@ -11,11 +11,13 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Snapshots/MM8CharacterBeacons.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterSnapshot.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Timer.h"
 #include "Utility/ScopeGuard.h"

@@ -73,12 +73,14 @@ std::string one(event_fix_test::Host host, EvtOpcode opcode, std::string payload
     return event_fix_test::record(host.event, 0, opcode, std::move(payload)) + event_fix_test::record(host.event, 1, EVENT_Exit);
 }
 
-void click(EngineController &game, event_fix_test::Host host) {
+void click(EngineController &game, event_fix_test::Host host, uint64_t *revisionBeforeDispatch = nullptr) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_TRUE(pParty->hasActiveCharacter());
     ASSERT_TRUE(pParty->activeCharacter().CanAct());
     game.pointMouseAtFace(host.face);
     ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::face(host.face));
+    if (revisionBeforeDispatch)
+        *revisionBeforeDispatch = mm8EventExecutionRevision(); // Mouse placement advances two ordinary frames.
     // Queued face dispatch precedes this guard. It suppresses only later same-frame AI/physics.
     engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
     game.pressAndReleaseButton(BUTTON_LEFT);
@@ -185,6 +187,7 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
     auto sounds = tapes.sounds();
     auto speeches = tapes.speeches(); // One observer of each function for this entire initialized matrix.
     int inputs = 0;
+    uint64_t preparationExecutions = 0;
 
     auto worldInput = [&](const std::string &source, const s::World &expected) {
         SCOPED_TRACE(fmt::format("declared face input {}", inputs));
@@ -194,11 +197,14 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
         const auto oldGold = pParty->GetGold();
         const auto oldBank = pParty->GetBankGold();
         const auto oldQuests = pParty->_questBits;
-        const auto revision = mm8EventExecutionRevision();
+        const auto beforePreparation = mm8EventExecutionRevision();
+        uint64_t revision = 0;
         test.startTaping();
         game.tick();
-        ASSERT_NO_FATAL_FAILURE(s::click(game, host));
+        ASSERT_NO_FATAL_FAILURE(s::click(game, host, &revision));
         test.stopTaping();
+        ASSERT_GE(revision, beforePreparation);
+        preparationExecutions += revision - beforePreparation;
         ASSERT_GT(worlds.size(), 0u);
         EXPECT_EQ(worlds.back(), expected);
         EXPECT_EQ(items.back(), oldItems);
@@ -350,6 +356,7 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
     }
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_declared_face_inputs", inputs);
+    testing::Test::RecordProperty("preparation_event_executions", preparationExecutions);
     testing::Test::RecordProperty("distinct_special_opcode_handlers", 8);
     testing::Test::RecordProperty("new_file_phases", 0);
 }
@@ -366,6 +373,8 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DISABLED_CaptureTempleEventHost) {
     engine->config->debug.NoDamage.setValue(true);
     ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")));
     ASSERT_NO_FATAL_FAILURE(mm8_owner_test::quiesceOriginalActors(game));
+    const Vec3f arrival = pParty->pos;
+    const int arrivalYaw = pParty->_viewYaw;
     const auto host = event_fix_test::findHost(game);
     ASSERT_FALSE(pIndoor->lights.empty());
     const int group = pIndoor->lights.front().group;
@@ -375,7 +384,19 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DISABLED_CaptureTempleEventHost) {
     for (const auto &light : pIndoor->lights)
         if (light.group == group)
             ASSERT_EQ(light.uAtributes & 8, 0);
+    game.teleportTo(engine->_currentLoadedMapId, arrival, arrivalYaw * 360.0f / 2048);
+    // Presentation-only fixture for the representative capture, not spell-acquisition credit.
+    pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_EXPERT, 3, 0, -1);
     game.tick(2);
-    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+    ASSERT_EQ(pMovie_Track, nullptr);
+    const RgbaImage frame = drawOffscreenGameFrame(game, true);
+    int visibleWorldPixels = 0;
+    for (int y = 40; y < 340; ++y)
+        for (int x = 20; x < 450; ++x) {
+            const Color pixel = frame[y][x];
+            visibleWorldPixels += pixel.r > 16 || pixel.g > 16 || pixel.b > 16;
+        }
+    ASSERT_GT(visibleWorldPixels, 1000); // A black world viewport is not a useful progress capture.
+    writeOffscreenCapture(path, frame);
     testing::Test::RecordProperty("initialized_games", 1);
 }

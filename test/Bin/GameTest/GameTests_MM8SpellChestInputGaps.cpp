@@ -336,6 +336,7 @@ GAME_TEST(MM8QuickSpellMasteryInput, ConfiguredQuickKeyChargesTheQuickSpellsOwnS
     ASSERT_EQ(hero.mana, manaBeforeInstall);
 
     int rows = 0, discriminating = 0;
+    auto messages = tapes.uiMessages(); // Register once; compare only messages appended by the current input row.
     const auto press = [&](int mana, int ownFee, bool admit, bool counterexample) {
         SCOPED_TRACE(fmt::format("mana{} ownFee{} admit{}", mana, ownFee, admit));
         ASSERT_NO_FATAL_FAILURE(rt::wait(game)); // Natural recovery expiry after the previous cast or fallback attack.
@@ -344,22 +345,25 @@ GAME_TEST(MM8QuickSpellMasteryInput, ConfiguredQuickKeyChargesTheQuickSpellsOwnS
         pParty->pPartyBuffs[buff] = SpellBuff{}; // Declared absent effect so commitment is observable.
         hero.mana = mana; // Declared SP endpoint fixture.
         gameTimer->setPaused(false); // Paused input deliberately ignores the gameplay quick key.
-        auto messages = tapes.uiMessages();
         auto mp = charTapes.mp(0);
         auto quick = charTapes.quickSpell(0);
         auto effect = tapes.custom([buff] { return pParty->pPartyBuffs[buff].Active(); });
         test.startTaping();
+        game.tick(); // Drain an empty baseline frame before taking the per-row message offset.
+        const size_t messageOffset = messages.flatten().size();
         game.pressAndReleaseKey(PlatformKey::KEY_S); // Actual configured quick-cast key, never the spell helper.
         game.tick(2); // Admission queues the cast for the next frame.
         test.stopTaping();
+        auto rowMessages = messages.flatten();
+        rowMessages.erase(rowMessages.begin(), rowMessages.begin() + messageOffset);
         if (admit) {
-            EXPECT_CONTAINS(messages.flatten(), UIMSG_CastQuickSpell);
-            EXPECT_MISSES(messages.flatten(), UIMSG_Attack);
+            EXPECT_CONTAINS(rowMessages, UIMSG_CastQuickSpell);
+            EXPECT_MISSES(rowMessages, UIMSG_Attack);
             EXPECT_EQ(hero.mana, mana - ownFee); // Own-school fee is the only debit.
             EXPECT_TRUE(effect.back());
         } else {
-            EXPECT_CONTAINS(messages.flatten(), UIMSG_Attack); // Native insufficient-SP fallback.
-            EXPECT_MISSES(messages.flatten(), UIMSG_CastQuickSpell);
+            EXPECT_CONTAINS(rowMessages, UIMSG_Attack); // Native insufficient-SP fallback.
+            EXPECT_MISSES(rowMessages, UIMSG_CastQuickSpell);
             EXPECT_EQ(mp, tape(mana));
             EXPECT_EQ(effect, tape(false));
         }
@@ -492,6 +496,7 @@ GAME_TEST(MM8QuickSpellMasteryInput, ModifiedNumericRulesOwnerQuickKeyUsesOwnSch
     ASSERT_EQ(hero.mana, manaBeforeInstall);
 
     int rows = 0, discriminating = 0;
+    auto messages = tapes.uiMessages(); // Register once; compare only messages appended by the current input row.
     const auto press = [&](int mana, int ownFee, bool admit, bool counterexample) {
         SCOPED_TRACE(fmt::format("mana{} ownFee{} admit{}", mana, ownFee, admit));
         ASSERT_NO_FATAL_FAILURE(rt::wait(game)); // Natural recovery expiry after the previous cast or fallback attack.
@@ -500,22 +505,25 @@ GAME_TEST(MM8QuickSpellMasteryInput, ModifiedNumericRulesOwnerQuickKeyUsesOwnSch
         pParty->pPartyBuffs[buff] = SpellBuff{}; // Declared absent effect so commitment is observable.
         hero.mana = mana; // Declared SP endpoint fixture.
         gameTimer->setPaused(false); // Paused input deliberately ignores the gameplay quick key.
-        auto messages = tapes.uiMessages();
         auto mp = charTapes.mp(0);
         auto quick = charTapes.quickSpell(0);
         auto effect = tapes.custom([buff] { return pParty->pPartyBuffs[buff].Active(); });
         test.startTaping();
+        game.tick(); // Drain an empty baseline frame before taking the per-row message offset.
+        const size_t messageOffset = messages.flatten().size();
         game.pressAndReleaseKey(PlatformKey::KEY_S); // Actual configured quick-cast key, never the spell helper.
         game.tick(2); // Admission queues the cast for the next frame.
         test.stopTaping();
+        auto rowMessages = messages.flatten();
+        rowMessages.erase(rowMessages.begin(), rowMessages.begin() + messageOffset);
         if (admit) {
-            EXPECT_CONTAINS(messages.flatten(), UIMSG_CastQuickSpell);
-            EXPECT_MISSES(messages.flatten(), UIMSG_Attack);
+            EXPECT_CONTAINS(rowMessages, UIMSG_CastQuickSpell);
+            EXPECT_MISSES(rowMessages, UIMSG_Attack);
             EXPECT_EQ(hero.mana, mana - ownFee); // Own-school fee is the only debit.
             EXPECT_TRUE(effect.back());
         } else {
-            EXPECT_CONTAINS(messages.flatten(), UIMSG_Attack); // Native insufficient-SP fallback.
-            EXPECT_MISSES(messages.flatten(), UIMSG_CastQuickSpell);
+            EXPECT_CONTAINS(rowMessages, UIMSG_Attack); // Native insufficient-SP fallback.
+            EXPECT_MISSES(rowMessages, UIMSG_CastQuickSpell);
             EXPECT_EQ(mp, tape(mana));
             EXPECT_EQ(effect, tape(false));
         }

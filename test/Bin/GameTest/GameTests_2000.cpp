@@ -907,13 +907,14 @@ GAME_TEST(Issues, Issue2267) {
     prepareForBattleTest();
     engine->config->debug.NoActors.setValue(false);
 
-    // Expert bow shoots single arrows, peasants die in one hit.
+    // Expert bow shoots single arrows.
     Character &char0 = pParty->pCharacters[0];
     char0.inventory.equip(ITEM_SLOT_BOW, Item(ITEM_CROSSBOW));
     char0.setSkillValue(SKILL_BOW, CombinedSkillValue(10, MASTERY_EXPERT));
 
     Actor *peasant = game.spawnMonster(pParty->pos + Vec3f(0, 500, 0), MONSTER_PEASANT_DWARF_FEMALE_A_A);
     peasant->moveSpeed = 1;
+    peasant->hp = 1; // A wounded peasant flees out of bow range, a one-hit kill keeps the scenario to two kills.
     ASSERT_TRUE(pMonsterStats->infos[peasant->monsterInfo.id].bloodSplatOnDeath);
 
     auto shootUntilDead = [&] {

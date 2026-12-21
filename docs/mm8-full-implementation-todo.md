@@ -1321,10 +1321,10 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-S2** Close [S2](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S3** Close [S3](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S4** Close [S4](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S5** Close [S5](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S5** Close [S5](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S6** Close [S6](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S7** Close [S7](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S8** Close [S8](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S8** Close [S8](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S9** Close [S9](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S10** Close [S10](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S11** Close [S11](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.

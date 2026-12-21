@@ -3746,6 +3746,21 @@ with one-game actual primary and secondary enemy contacts, where high Body resis
 to four while Physical stays sixty-four. The test calls no attack or damage handler directly. This unconditional
 replacement preserves explicit rank, choice, resistance and spatial prerequisites rather than claiming a campaign.
 
+### GF-S5
+
+The current unconditional damage predicate separates paralysis from invulnerability. Exact historical actual
+book-cast Fireball collateral and Inferno viewport contacts damage explicitly paralyzed targets, while immune and
+outside controls remain unchanged. Their source and relevant receiving paths are unchanged. Original source labels
+are retained, with no invented faulty-mode switch, natural Paralysis acquisition or new current-build claim.
+
+### GF-S8
+
+The ordinary learning and scroll catalogues target the first physical inventory record for all four official
+item spells: Fire Aura, Recharge Item, Enchant Item and Vampiric Weapon. Cleared inventory, first-free allocation
+and typed owner admission establish record zero independently of visual cell coordinates. Actual pixel selection
+and committed mutations pass in exact historical source-bound cases. This is the existing inventory-owner
+replacement disposition, with no injected-message helper misrepresented as ordinary book input.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

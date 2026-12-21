@@ -450,3 +450,8 @@ The next full checkpoint remains twenty-five accepted requirements.
 Parsed Grandmaster mastery, distinct Ice spells and Energy/Body attack channels close four further GrayFace
 requirements through paired-column units and actual AI/contact matrices. Each consumer matrix initializes once.
 The round reaches fourteen of two hundred. Full validation remains due at twenty-five accepted requirements.
+
+Paralyzed-target area damage and first-record item-spell targeting close two further GrayFace requirements
+through exact unchanged core/input evidence and explicit provider applicability. The round reaches sixteen of
+two hundred. New UI/recipient counterexamples remain uncompiled while the internal reserve guard waits.
+No current-build or whole pending-event claim is made.

@@ -129,10 +129,10 @@ Ours says where our engine stands today and what MM8 needs:
 | S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
 | S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | bounded accepted | See R9 acceptance note below. |
-| S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
+| S5 | Area damage skipped paralyzed monsters | engine | replacement | actual Fireball/Inferno contacts on paralyzed targets, with immune/outside controls |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
 | S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | bounded accepted | MM6/MM8 personal and party stronger-shorter controls pass. |
-| S8 | Item spells misbehaved on the first inventory item | engine | unchecked | |
+| S8 | Item spells misbehaved on the first inventory item | engine | replacement | first physical record, all four item spells through actual book/scroll pixel targeting |
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-s9) |
 | S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | bounded accepted | Actual non-front MM8 melee/arrow zero-recovery selection passes. |
 | S11 | Quick Spell checked spell points with another school's mastery | engine | shared | `KeyboardInputHandler.cpp:260` |
@@ -491,6 +491,14 @@ native quest eligibility, confirmation, decline, full-party refusal and once-onl
 five-map guard and independent elapsed-month domain remains open. See
 [native Cauri and Dyson input](../test/Bin/GameTest/GameTests_MM8FinalQuests.cpp) and
 [fresh-file continuation](../test/Bin/GameTest/GameTests_MM8FinalQuestProfile.cpp).
+
+## Area and inventory consumers
+
+S5 uses the existing damage predicate that admits paralyzed actors separately from their ability to act.
+Actual area contacts retain immune and outside controls. S8 uses typed physical inventory ownership, so record
+zero is a valid target for all four item spells. Ordinary book and scroll catalogues retain actual pixel targeting
+and committed mutations. These are unconditional replacement dispositions with exact retained source labels.
+
 
 ## Monster parser replacement dispositions
 

@@ -2,6 +2,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Testing/Unit/MM8TestData.h"
@@ -126,6 +127,85 @@ UNIT_TEST(MM8Tables, OwnedTextTablesSkipBlankRows) {
 
     ASSERT_NO_THROW(initializeAutonotes(data->textData("autonote.txt")));
     EXPECT_FALSE(pAutonoteTxt[295].pText.empty());
+}
+
+namespace {
+// Declared table fixture: real MM8 parser entry, independent columns and both native attack/spell slots.
+std::string monsterParserTable(std::string_view firstSpell, std::string_view secondSpell,
+                               std::string_view firstAttack = "Phys", std::string_view secondAttack = "Phys") {
+    std::array<std::string_view, 39> cells;
+    cells.fill("0");
+    cells[0] = "1";
+    cells[1] = "Parser witness";
+    cells[2] = "Parser witness";
+    cells[3] = "1";
+    cells[4] = "10";
+    cells[9] = "N";
+    cells[10] = "Short";
+    cells[11] = "Normal";
+    cells[17] = firstAttack;
+    cells[18] = "1D1";
+    cells[20] = "50";
+    cells[21] = secondAttack;
+    cells[22] = "1D1";
+    cells[24] = "50";
+    cells[25] = firstSpell;
+    cells[26] = "50";
+    cells[27] = secondSpell;
+    std::string result = "header\r\nheader\r\nheader\r\nheader\r\n";
+    for (size_t index = 0; index < cells.size(); ++index) {
+        if (index)
+            result += '\t';
+        result += cells[index];
+    }
+    return result + "\r\n";
+}
+} // namespace
+
+UNIT_TEST(MM8Tables, BothSpellColumnsAcceptNativeGrandmasterGMAndLegacyGWithoutChangingRank) {
+    MonsterStats stats;
+    stats.Initialize(Blob::fromString(monsterParserTable("Ice Bolt,GM,12", "Ice Blast,G,17")), GameTitle::MM8);
+    const auto &row = stats.infos[static_cast<MonsterId>(1)];
+    EXPECT_EQ(row.spell1SkillMastery, CombinedSkillValue(12, MASTERY_GRANDMASTER));
+    EXPECT_EQ(row.spell2SkillMastery, CombinedSkillValue(17, MASTERY_GRANDMASTER));
+    stats.Initialize(Blob::fromString(monsterParserTable("Ice Bolt,G,12", "Ice Blast,GM,17")), GameTitle::MM8);
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(1)].spell1SkillMastery, CombinedSkillValue(12, MASTERY_GRANDMASTER));
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(1)].spell2SkillMastery, CombinedSkillValue(17, MASTERY_GRANDMASTER));
+}
+
+UNIT_TEST(MM8Tables, BothSpellColumnsKeepIceBoltDistinctFromIceBlast) {
+    MonsterStats stats;
+    for (bool swapped : {false, true}) {
+        stats.Initialize(Blob::fromString(monsterParserTable(swapped ? "Ice Blast,M,8" : "Ice Bolt,M,8",
+                                                           swapped ? "Ice Bolt,M,8" : "Ice Blast,M,8")), GameTitle::MM8);
+        const auto &row = stats.infos[static_cast<MonsterId>(1)];
+        EXPECT_EQ(row.spell1Id, swapped ? SPELL_WATER_ICE_BLAST : SPELL_WATER_ICE_BOLT);
+        EXPECT_EQ(row.spell2Id, swapped ? SPELL_WATER_ICE_BOLT : SPELL_WATER_ICE_BLAST);
+        EXPECT_EQ(row.spell1SkillMastery, CombinedSkillValue(8, MASTERY_MASTER));
+        EXPECT_EQ(row.spell2SkillMastery, CombinedSkillValue(8, MASTERY_MASTER));
+    }
+}
+
+UNIT_TEST(MM8Tables, BothAttackColumnsKeepEnergyDistinctFromEarth) {
+    MonsterStats stats;
+    for (bool swapped : {false, true}) {
+        stats.Initialize(Blob::fromString(monsterParserTable("0", "0", swapped ? "Earth" : "Ener",
+                                                           swapped ? "Ener" : "Earth")), GameTitle::MM8);
+        const auto &row = stats.infos[static_cast<MonsterId>(1)];
+        EXPECT_EQ(row.attack1Type, swapped ? DAMAGE_EARTH : DAMAGE_ENERGY);
+        EXPECT_EQ(row.attack2Type, swapped ? DAMAGE_ENERGY : DAMAGE_EARTH);
+    }
+}
+
+UNIT_TEST(MM8Tables, BothAttackColumnsKeepBodyDistinctFromPhysical) {
+    MonsterStats stats;
+    for (bool swapped : {false, true}) {
+        stats.Initialize(Blob::fromString(monsterParserTable("0", "0", swapped ? "Phys" : "Body",
+                                                           swapped ? "Body" : "Phys")), GameTitle::MM8);
+        const auto &row = stats.infos[static_cast<MonsterId>(1)];
+        EXPECT_EQ(row.attack1Type, swapped ? DAMAGE_PHYSICAL : DAMAGE_BODY);
+        EXPECT_EQ(row.attack2Type, swapped ? DAMAGE_BODY : DAMAGE_PHYSICAL);
+    }
 }
 
 UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {

@@ -61,6 +61,18 @@ Blob languageEntry(std::string_view name, std::string_view content) {
     return Blob::concat(Blob::concat(Blob::view(fullName.data(), fullName.size()), tail), compressed);
 }
 
+// MM8 language entries keep the same header when their payload is stored without zlib compression.
+Blob storedLanguageEntry(std::string_view name, std::string_view content) {
+    std::array<char, 64> fullName{};
+    memcpy(fullName.data(), name.data(), name.size());
+    LodImageHeader_MM6 header{};
+    header.dataSize = content.size();
+    header.decompressedSize = 0;
+    header.flags = 0x100;
+    Blob tail = Blob::view(reinterpret_cast<const char *>(&header) + sizeof(header.name), sizeof(header) - sizeof(header.name));
+    return Blob::concat(Blob::concat(Blob::view(fullName.data(), fullName.size()), tail), Blob::view(content));
+}
+
 Blob makeSnd(std::string_view name, std::string_view content) {
     const uint32_t count = 1;
     SndEntry_MM7 entry{};
@@ -130,6 +142,41 @@ UNIT_TEST(MM8ResourceArchives, SoundSourceChangesTitleWithoutReusingEntries) {
             EXPECT_EQ(archive.read("LEGACY.WAV").str(), "RIFF legacy sample");
         }
     }
+}
+
+UNIT_TEST(MM8ResourceArchives, StoredAndCompressedSoundsUseTheActualLocalizedProviderWithoutLegacyLeakage) {
+    MemoryFileSystem files("sounds");
+    const std::string raw("RIFF\0\0\0\0WAVEraw", 15);
+    const std::string packed("RIFF\1\0\0\0WAVEpacked", 18);
+    files.write("sounds/audio.snd", makeSnd("raw.wav", "foreign legacy raw"));
+    files.write("data/englishd.lod", makeLod(LOD_VERSION_MM8, {
+        {"raw.wav", storedLanguageEntry("raw.wav", raw)},
+        {"packed.wav", languageEntry("packed.wav", packed)}
+    }));
+    GameSoundArchive archive;
+    archive.open(files, GameTitle::MM8);
+    EXPECT_TRUE(archive.exists("RAW"));
+    EXPECT_TRUE(archive.exists("packed.wav"));
+    EXPECT_EQ(archive.read("RAW").str(), raw);
+    EXPECT_EQ(archive.read("raw.wav").str(), raw);
+    EXPECT_EQ(archive.read("PACKED.WAV").str(), packed);
+    archive.open(files, GameTitle::MM7);
+    EXPECT_EQ(archive.read("RAW.WAV").str(), "foreign legacy raw");
+    EXPECT_FALSE(archive.exists("packed.wav"));
+    archive.open(files, GameTitle::MM8);
+    EXPECT_EQ(archive.read("raw").str(), raw);
+    EXPECT_EQ(archive.read("packed").str(), packed);
+}
+
+UNIT_TEST(MM8ResourceArchives, TruncatedLocalizedSoundHeaderCannotReturnRawPayloadOrFallbackToLegacy) {
+    MemoryFileSystem files("sounds");
+    files.write("sounds/audio.snd", makeSnd("broken.wav", "legacy fallback must not be returned"));
+    files.write("data/englishd.lod", makeLod(LOD_VERSION_MM8, {{"broken.wav", Blob::fromString("RIFFshort")}}));
+    GameSoundArchive archive;
+    archive.open(files, GameTitle::MM8);
+    EXPECT_TRUE(archive.exists("broken"));
+    EXPECT_THROW((void)archive.read("broken"), Exception);
+    EXPECT_THROW((void)archive.read("missing"), Exception);
 }
 
 UNIT_TEST(MM8ResourceArchives, OwnedTablesAndSoundUseRuntimeProviders) {

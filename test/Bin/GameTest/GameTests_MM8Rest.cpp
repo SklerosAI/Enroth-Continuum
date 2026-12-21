@@ -242,6 +242,7 @@ GAME_TEST(MM8Rest, WaitingShortensRecoveryByTheTimeWaited) {
         auto &hero = pParty->pCharacters[0];
         ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(hero));
         hero.timeToRecovery = Duration::fromMinutes(10); // Declared recovery fixture, longer than the wait.
+        pParty->_roundingDt = 0_ticks; // Halved recovery on the walk in carries an odd tick into the next pass.
         auto time = tapes.time();
         auto recovery = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
         test.startTaping();

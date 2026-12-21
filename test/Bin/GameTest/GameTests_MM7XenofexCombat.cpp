@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <numbers>
 #include <optional>
 #include <utility>
@@ -8,10 +9,12 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MapEnums.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/ItemEnums.h"
@@ -60,8 +63,14 @@ static void leaveThroughExit(EngineController &game) {
     ASSERT_NE(exit, pIndoor->faces.end());
     auto [position, yaw] = approachFace(*exit);
     game.teleportTo(MAP_COLONY_ZOD, position, yaw);
+    {
+        auto pick = engine->PickKeyboard(engine->config->gameplay.KeyboardInteractionDepth.value(), &vis_decoration_noevent_filter, &vis_door_filter);
+        fprintf(stderr, "DIAG before pid type=%d id=%d exit=%d active=%d tb=%d screen=%d\n", static_cast<int>(pick.pid.type()), pick.pid.id(), static_cast<int>(exit - pIndoor->faces.begin()),
+                pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, pParty->bTurnBasedModeOn, static_cast<int>(current_screen_type));
+    }
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
+    fprintf(stderr, "DIAG after screen=%d\n", static_cast<int>(current_screen_type));
     ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
     game.pressGuiButton("Transition_Yes");
     game.skipLoadingScreen();

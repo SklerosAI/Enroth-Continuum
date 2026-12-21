@@ -225,6 +225,32 @@ GAME_TEST(MM8LichPromotions, OriginalFourthJarBypassesFifthAndFollowupHonoraryFi
                     expectSubject(order[slot], before[order[slot]], identity, 0, changed,
                         slot != 3 && (slot > 0 || before[order[slot]].body._achievedAwardsBits[lichHonoraryAward]));
                 }
+                // Post-success repeat: a second ordinary topic press in this same game, with no fixture in between.
+                // The checked 738 shape has no topic write. The now-promoted fourth and non-source fifth fall to the
+                // same step-25 missing-jar reply as the else branch, so nothing is re-promoted, re-awarded or consumed.
+                const auto repeated = subjects();
+                const Item held = pParty->pPickedItem;
+                const int questItems = countItems();
+                const int jars = countItems(jar);
+                const bool questActive = pParty->_questBits[activeQuest];
+                const auto initialTopic = pNPCStats->pNPCData[initialNpc].dialogue_1_evt_id;
+                std::vector<size_t> rosterOrder;
+                for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+                    rosterOrder.push_back(pParty->pCharacters.rosterIdAt(slot));
+                Feedback quiet;
+                choose(game, followupEvent); // Requires the retained NPC75 slot-2 738 button, then presses it.
+                expectUnchanged(repeated);
+                EXPECT_EQ(quiet.sounds, 0);
+                EXPECT_EQ(current_npc_text, pNPCTopics[113].pText);
+                EXPECT_TRUE(mm8::sameQuestItemSource(pParty->pPickedItem, held));
+                EXPECT_EQ(countItems(), questItems);
+                EXPECT_EQ(countItems(jar), jars);
+                EXPECT_EQ(pParty->_questBits[activeQuest], questActive);
+                EXPECT_EQ(pNPCStats->pNPCData[initialNpc].dialogue_1_evt_id, initialTopic);
+                EXPECT_EQ(pNPCStats->pNPCData[followupNpc].dialogue_3_evt_id, followupEvent);
+                ASSERT_EQ(pParty->pCharacters.size(), rosterOrder.size());
+                for (size_t slot = 0; slot < rosterOrder.size(); ++slot)
+                    EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), rosterOrder[slot]);
             } else {
                 expectUnchanged(before); // Fifth honorary jump reaches the original missing reply, even with no necromancers.
                 EXPECT_EQ(current_npc_text, pNPCTopics[113].pText);

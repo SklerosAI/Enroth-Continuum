@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "Utility/ScopeGuard.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -307,6 +308,9 @@ GAME_TEST(MM8Recruitment, DialogueDuplicateDoesNotAddAnotherSlot) {
 }
 
 GAME_TEST(MM8Recruitment, DialogueTurnBasedRefusalKeepsParty) {
+    const bool oldTurnBasedHiring = engine->config->gameplay.FixMM8TurnBasedHiring.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TurnBasedHiring.setValue(oldTurnBasedHiring));
+    engine->config->gameplay.FixMM8TurnBasedHiring.setValue(false);
     createHero(game);
     talkToRosterRecruit(game);
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);

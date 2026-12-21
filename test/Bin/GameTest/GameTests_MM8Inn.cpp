@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "Utility/ScopeGuard.h"
 #include "MM8CreationTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
@@ -956,6 +957,9 @@ GAME_TEST(MM8Inn, ReusedQueueProjectileDoesNotRetainFormerCharacterTarget) {
 }
 
 GAME_TEST(MM8Inn, TurnBasedModeRechecksHireAndDismissAtConfirmation) {
+    const bool oldTurnBasedHiring = engine->config->gameplay.FixMM8TurnBasedHiring.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TurnBasedHiring.setValue(oldTurnBasedHiring));
+    engine->config->gameplay.FixMM8TurnBasedHiring.setValue(false);
     createHero(game);
     recruitFixture(2);
     pParty->_questBits.set(static_cast<QuestBit>(403));

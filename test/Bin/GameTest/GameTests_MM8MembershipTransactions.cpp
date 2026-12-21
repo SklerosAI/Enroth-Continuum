@@ -405,6 +405,9 @@ static std::vector<int64_t> mm8TransactionTurnState() {
 }
 
 GAME_TEST(MM8MembershipTransactions, NativeTurnInputKeepsEachOccupiedQueueAndRefusedInnMembershipThenRebuildsAfterExit) {
+    const bool oldTurnBasedHiring = engine->config->gameplay.FixMM8TurnBasedHiring.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8TurnBasedHiring.setValue(oldTurnBasedHiring));
+    engine->config->gameplay.FixMM8TurnBasedHiring.setValue(false);
     // Turn-based hire/dismiss refusals preserve the real input-created queue at every supported party size.
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ::testing::Test::RecordProperty("initialized_games", 1);

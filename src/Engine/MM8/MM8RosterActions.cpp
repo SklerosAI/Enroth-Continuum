@@ -7,12 +7,14 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Engine.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/Party.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 
 namespace mm8 {
 
@@ -126,6 +128,10 @@ RosterActionResult recruitRosterCharacter(Party &party, const RecruitIdentity &i
     if (policy == RosterActionPolicy::ROSTER_ACTION_INN &&
         (roster == 0 || !party._questBits[static_cast<QuestBit>(400 + roster)]))
         return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    if (&party == pParty && party.bTurnBasedModeOn && engine->config->gameplay.FixMM8TurnBasedHiring.value()) {
+        pTurnEngine->End(true); // GrayFace ends turn mode at the common hire entry, before the full and duplicate checks.
+        party.bTurnBasedModeOn = false;
+    }
     std::array<int, 5> slots;
     slots.fill(-1);
     std::vector<size_t> members = activeRosterIds(party);

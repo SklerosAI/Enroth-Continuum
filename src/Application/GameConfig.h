@@ -314,6 +314,10 @@ class GameConfig : public Config {
             "Disable to retain native Physical damage. Other explicit damage-school tags are unchanged. "
             "This option takes effect when the spell table is loaded."};
 
+        Bool FixMM8TurnBasedHiring = {this, "fix_mm8_turn_based_hiring", true,
+            "MM8 only. A recruit joining in turn-based mode ends turn-based mode first, as GrayFace does. "
+            "Disable to restore the native refusal. Native Inn, event and NPC hiring share this rule. Dismissal is unchanged."};
+
         Bool FixMM8PsychicShock = {this, "fix_mm8_psychic_shock", true,
             "MM8 only. Correct Psychic Shock to deal twelve plus one twelve-sided die per Mind skill point, as the Mok patch does. "
             "Disable for the native one-sided dice. Custom numeric spell banks keep their own rules. "

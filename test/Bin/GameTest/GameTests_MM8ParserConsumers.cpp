@@ -175,6 +175,8 @@ GAME_TEST(MM8ParserConsumers, ParsedIceBoltAndIceBlastReachRealWindupFlightAndIm
                 const int gold = pParty->GetGold();
                 bool launched = false;
                 test.startTaping();
+                game.tick(); // Seed the observer before querying delta; ordinary AI still owns action timing.
+                ASSERT_EQ(hp, tape(parser_consumers::health));
                 for (int frame = 0; frame < 1200 && hp.delta() == 0; ++frame) {
                     game.tick();
                     if (hp.delta() < 0)
@@ -236,6 +238,8 @@ GAME_TEST(MM8ParserConsumers, ParsedEnergyEarthBodyAndPhysicalChannelsReachBothR
                 ScopeGuard restore([&] { grng = previous; });
                 grng = &upper; // Declared hit and four-halving endpoints; no direct damage/attack routine.
                 test.startTaping();
+                game.tick(); // Seed the observer before querying delta; ordinary AI still owns action timing.
+                ASSERT_EQ(hp, tape(parser_consumers::health));
                 for (int frame = 0; frame < 1200 && hp.delta() == 0; ++frame)
                     game.tick();
                 pActors[id].aiState = Disabled;

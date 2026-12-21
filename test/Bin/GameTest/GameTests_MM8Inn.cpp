@@ -399,6 +399,20 @@ GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventori
     game.pressAndReleaseKey(PlatformKey::KEY_TAB);
     game.tick(2);
     EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    const auto awards = allAwards();
+    const auto retainedAward = std::ranges::find_if(awards, [&](AwardId award) {
+        return memberBefore._achievedAwardsBits[award] && !heroBefore._achievedAwardsBits[award] &&
+            !pAwards[award].pText.empty();
+    });
+    ASSERT_NE(retainedAward, awards.end());
+    game.pressGuiButton("CharacterWindow_Awards");
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+        return line.text.find("Retained recruit") != std::string::npos;
+    }));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [&](const DrawnText &line) {
+        return line.text == pAwards[*retainedAward].pText;
+    }));
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_ClickAwardsUpBtn, 0, 0);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_ClickAwardsDownBtn, 0, 0);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_ClickAwardScrollBar, 0, 0);

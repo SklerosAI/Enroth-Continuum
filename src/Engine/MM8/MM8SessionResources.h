@@ -60,8 +60,9 @@ struct MM8SessionResourceInputs {
 
 /**
  * Owns copied archive bytes and resource meanings for one MM8 resource generation. Construction performs no global
- * lookup, asset loading, RNG, session staging or live publication. Rebuild explicitly when selected definitions
- * change, not at each capture/menu refresh. Current/custom NPC values never expand its frozen authored domains.
+ * lookup, asset loading, RNG, session staging or live publication. Production freezes selected definitions for the
+ * process and rebuilds on relaunch, not at capture/menu refresh. Test replacement must construct a new generation.
+ * Current/custom NPC values never expand its frozen authored domains.
  */
 class MM8SessionResourceBundle {
  public:

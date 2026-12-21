@@ -179,8 +179,10 @@ Roster storage must keep references stable or replace stored pointers with handl
 must not relocate live objects while GUI windows, spell casts, audio or turn queues still refer to them.
 Keep recruitment receipts, availability, dismissed characters and the original protagonist identity with roster state.
 Do not treat recruitable characters as MM6/MM7 profession hirelings.
-The decoded roster table numbers 51 templates, while the public reference describes 50 live records. Resolve that
-template-to-record mapping and any placeholder before using a table ID as an array index or recruit identity.
+The shipped table has 51 numbered templates, but native loading consumes records 0 through 49 and ignores the
+trailing record. Record 0 is the protagonist placeholder. The fifty retained identities, occupied slots and template
+rows remain separate. Receipt bit 400+n and offer topic 600+n bind native record n through the explicit catalog.
+See [roster rules](mm8-data-and-rules.md) and [boundary controls](../src/Engine/MM8/Tests/MM8Roster_ut.cpp).
 
 ### Four different identities
 
@@ -1131,6 +1133,22 @@ Do not migrate every subsystem before the first MM8 vertical slice.
 Keep one continuing title branch and consolidate temporary lanes. Split concurrent work by files and stable
 interfaces, not by assigning two people to `Character.cpp`. Reuse the single canonical data installation and existing
 dependency builds. The [implementation plan](mm8-implementation-plan.md) defines checkpoint gates and test cadence.
+
+### Resource and definition reload policy
+
+MM8 freezes selected resource meanings, class/recruit/appearance definitions and correction settings during process
+initialization. Changing those files or settings requires a full relaunch. New Game, save/load, map travel and menu
+refresh reuse the selected generation. They do not infer new domains from incoming or live values.
+
+A relaunch constructs and validates a complete new bundle before publication. Saved required-provider identities
+and versions must pass that bundle's admission before a load can publish. Missing or incompatible required
+providers refuse without substituting an older native-only backup. Optional inactive definitions retain their
+separate compatibility policy. Production has no live reload command. Deliberate test replacement constructs a
+new generation, and stale UI, event, inspection and class-choice contexts refuse rather than borrowing it.
+
+Source: [startup publisher](../src/Engine/Engine.cpp),
+[owned bundle](../src/Engine/MM8/MM8SessionResources.h),
+[pack preflight](../src/Engine/MM8/MM8SessionPack.cpp).
 
 ## Source
 

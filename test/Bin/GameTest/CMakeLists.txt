@@ -72,6 +72,9 @@ set(GAME_TEST_MAIN_SOURCES
     GameTests_MM8ParserConsumers.cpp
     GameTests_MM8RelicConditionConsumers.cpp
     GameTests_MM8QuestionRecipients.cpp
+    GameTests_MM8ChestInactiveRecipients.cpp
+    GameTests_MM8PsychicShockCorrection.cpp
+    GameTests_MM8SpellChestInputGaps.cpp
     GameTests_MM8WaterWalkCadence.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp

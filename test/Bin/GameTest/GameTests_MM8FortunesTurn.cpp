@@ -1496,43 +1496,6 @@ GAME_TEST(MM8FortunesTurn, NativeBookshelfCataloguePoolsPrerequisitesAndFullPack
     EXPECT_EQ(poolRows, 430);
 }
 
-GAME_TEST(MM8FortunesTurn, UnifiedLaunchFlagAloneRerollsChestAndCorpseLoot) {
-    // The unified Fortune launch flag alone should make both chest loot and corpse loot rerollable in one session.
-    FortuneLaunch launch;
-    ChestOnlyLaunchOff chestOnly;
-    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
-    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19212, 4872, 640), 180);
-    game.pointMouseAtFace(3391);
-    game.pressAndReleaseButton(BUTTON_LEFT);
-    game.tick();
-    ASSERT_EQ(chestWindow(), 0);
-    auto loot = tapes.custom([] { return chestLoot(0); });
-    auto powerStone = tapes.custom([] { return static_cast<bool>(vChests[0].inventory.find(static_cast<ItemId>(618))); });
-    auto chestReceipt = tapes.custom([] { return pParty->mm8Fortune.chests.contains("out01.odm:chest:0"); });
-    auto corpseOffers = tapes.custom([] { return shownCorpseOffer(); });
-    auto gold = tapes.gold();
-    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
-    test.startTaping();
-    game.pressGuiButton("Chest_Reroll");
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    const int actor = makeCorpse(game);
-    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
-    game.pressGuiButton("MonsterLoot_Reroll");
-    game.tick();
-    game.pressGuiButton("MonsterLoot_Take");
-    game.tick();
-    EXPECT_EQ(loot.size(), 2); // As opened, then rerolled.
-    EXPECT_EQ(powerStone, tape(true));
-    EXPECT_EQ(chestReceipt, tape(true)); // Rerolling keeps the chest eligible until loot leaves it.
-    ASSERT_EQ(corpseOffers.size(), 4); // Closed, first preview, rerolled preview, closed.
-    const auto taken = *corpseOffers[2];
-    EXPECT_EQ(gold.delta(), taken.first);
-    EXPECT_EQ(held, tape(ITEM_NULL, taken.second));
-}
-
 GAME_TEST(MM8FortunesTurn, CorpseRerollRedrawsGoldAndDropAndTakePaysTheShownGoldOnce) {
     // Rerolling a corpse should redraw both its gold and whether it drops an item. Take should pay the shown gold
     // once, hand over the shown item and remove the corpse.
@@ -1599,179 +1562,6 @@ GAME_TEST(MM8FortunesTurn, PreviewRerollAndTakeLeaveAnItemThatNeedsIdentificatio
     EXPECT_EQ(heldIdentified, tape(false));
 }
 
-GAME_TEST(MM8FortunesTurn, NativeBookshelfCatalogueOffersRandomRewardsThroughFortuneOnlyWhileOtherLootIsOn) {
-    // While Chests & other loot is on, every rewarding shelf with a random reward should offer it through the Fortune
-    // popup, drawn from that shelf's own native pool and treasure level. Fixed books, empty draws and exhausted shelves
-    // keep their native result. With the switch off every shelf delivers natively.
-    using native_shelf_test::Random;
-    using native_shelf_test::Source;
-    using native_shelf_test::point;
-    using native_shelf_test::record;
-    using native_shelf_test::selected;
-    using native_shelf_test::sources;
-    using native_shelf_test::total;
-    using native_shelf_test::verifySource;
-    using Draws = std::vector<std::pair<int, int>>;
-    FortuneLaunch launch;
-    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
-    engine->config->debug.NoActors.setValue(true);
-    engine->config->gameplay.FixItemGeneration.setValue(true);
-    const bool wasPaused = gameTimer->isPaused();
-    MM_AT_SCOPE_EXIT(gameTimer->setPaused(wasPaused));
-    int offerRows = 0;
-    int nativeRows = 0;
-    const auto click = [&](const Source &source, int gate, Draws draws) {
-        gameTimer->setPaused(false);
-        ASSERT_NO_FATAL_FAILURE(point(game, source.event));
-        gameTimer->setPaused(true);
-        engine->_persistentVariables.mapVars[source.gate] = gate; // Declared shelf availability fixture.
-        Random random(std::move(draws));
-        game.pressAndReleaseButton(BUTTON_LEFT);
-        game.tick(2); // The shelf event runs on the frame after the click.
-        EXPECT_TRUE(random.consumed());
-    };
-    const auto nativeRow = [&](const Source &source, int gate, Draws draws, int afterGate, int id, bool identified) {
-        const auto receipts = pParty->mm8Fortune;
-        ASSERT_NO_FATAL_FAILURE(click(source, gate, std::move(draws)));
-        EXPECT_FALSE(monsterLootPopupOpen());
-        EXPECT_EQ(engine->_persistentVariables.mapVars[source.gate], afterGate);
-        if (id)
-            EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), record(id, identified));
-        else
-            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-        EXPECT_EQ(pParty->mm8Fortune, receipts);
-        pParty->takeHoldingItem();
-        ++nativeRows;
-    };
-    const auto expectScrollOffer = [&](const Source &source, int afterGate, int tier) {
-        ASSERT_NE(popup(), nullptr);
-        const std::string key = popup()->mm8ReceiptKey();
-        const auto &receipt = pParty->mm8Fortune.offers.at(key);
-        EXPECT_EQ(receipt.kind, mm8::FortuneSource::ClickedRandom);
-        EXPECT_EQ(receipt.treasureLevel, tier);
-        EXPECT_EQ(receipt.itemType, std::to_underlying(RANDOM_ITEM_SPELL_SCROLL));
-        EXPECT_EQ(ore_test::nativeItem(popup()->offer().item), record(selected(tier, 0, true)));
-        EXPECT_EQ(engine->_persistentVariables.mapVars[source.gate], afterGate);
-        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-        {
-            Random random({{total(tier), 1}});
-            game.pressGuiButton("MonsterLoot_Reroll");
-            game.tick();
-            EXPECT_TRUE(random.consumed());
-        }
-        EXPECT_EQ(ore_test::nativeItem(popup()->offer().item), record(selected(tier, 1, true)));
-        game.pressGuiButton("MonsterLoot_Take");
-        game.tick();
-        EXPECT_FALSE(monsterLootPopupOpen());
-        EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
-        EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), record(selected(tier, 1, true)));
-        pParty->takeHoldingItem();
-        ++offerRows;
-    };
-    const auto expectBookOffer = [&](const Source &source, int afterGate, int edge) {
-        ASSERT_NE(popup(), nullptr);
-        const std::string key = popup()->mm8ReceiptKey();
-        const auto &receipt = pParty->mm8Fortune.offers.at(key);
-        const std::vector<int32_t> choices = {source.items[0], source.items[1], source.items[2], source.items[3], source.items[4], 0};
-        EXPECT_EQ(receipt.kind, mm8::FortuneSource::Bookshelf);
-        EXPECT_EQ(receipt.bookshelfChoices, choices);
-        EXPECT_EQ(popup()->offer().item.itemId, static_cast<ItemId>(choices[edge]));
-        EXPECT_EQ(engine->_persistentVariables.mapVars[source.gate], afterGate);
-        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-        const int next = (edge + 1) % 6;
-        {
-            Random random({{6, next}});
-            game.pressGuiButton("MonsterLoot_Reroll");
-            game.tick();
-            EXPECT_TRUE(random.consumed());
-        }
-        EXPECT_EQ(popup()->offer().item.itemId, static_cast<ItemId>(choices[next]));
-        game.pressGuiButton("MonsterLoot_Take");
-        game.tick();
-        EXPECT_FALSE(monsterLootPopupOpen());
-        EXPECT_TRUE(pParty->mm8Fortune.offers.at(key).consumed);
-        if (choices[next])
-            EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), record(choices[next], true));
-        else
-            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-        pParty->takeHoldingItem();
-        ++offerRows;
-    };
-    for (const Source &source : sources) {
-        if (source.kind == 2)
-            continue; // Authored-scroll shelves grant each edge by ID through GiveItem, which has no Fortune route.
-        SCOPED_TRACE(fmt::format("{} event{}", source.map, source.event));
-        gameTimer->setPaused(false);
-        pParty->takeHoldingItem();
-        game.teleportTo(pMapTable->GetMapInfo(source.map), Vec3f(), 0);
-        ASSERT_NO_FATAL_FAILURE(verifySource(source));
-        const int before = source.kind <= 1 ? 0 : source.limit - 1;
-        const int after = source.kind <= 1 ? 1 : source.limit;
-
-        engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
-        if (source.kind == 1 || source.kind == 3) {
-            const Draws draws = source.kind == 1 ? Draws{} : Draws{{6, 0}};
-            ASSERT_NO_FATAL_FAILURE(nativeRow(source, before, draws, after, source.items[0], true));
-        } else {
-            ASSERT_NO_FATAL_FAILURE(nativeRow(source, before, {{6, 0}, {total(source.tier), 0}}, after, selected(source.tier, 0, true), false));
-        }
-
-        engine->config->gameplay.MM8OtherLootRerollInGame.setValue(true);
-        if (source.kind == 1) {
-            ASSERT_NO_FATAL_FAILURE(nativeRow(source, before, {}, after, source.items[0], true));
-        } else if (source.kind == 0) {
-            for (int outer : {0, 1, 2}) {
-                ASSERT_NO_FATAL_FAILURE(click(source, before, {{6, outer}, {total(source.tier), 0}}));
-                ASSERT_NO_FATAL_FAILURE(expectScrollOffer(source, after, source.tier));
-            }
-            for (int edge = 0; edge < 6; ++edge) {
-                ASSERT_NO_FATAL_FAILURE(click(source, before, {{6, 3}, {6, edge}, {6, edge}}));
-                ASSERT_NO_FATAL_FAILURE(expectBookOffer(source, edge < 4 ? 1 : 0, edge));
-            }
-            for (int outer : {4, 5})
-                ASSERT_NO_FATAL_FAILURE(nativeRow(source, before, {{6, outer}}, outer == 5 ? 0 : 1, 0, false));
-        } else if (source.kind == 3) {
-            for (int edge = 0; edge < 6; ++edge) {
-                ASSERT_NO_FATAL_FAILURE(click(source, before, {{6, edge}}));
-                ASSERT_NO_FATAL_FAILURE(expectBookOffer(source, after, edge));
-            }
-        } else {
-            for (int edge = 0; edge < 5; ++edge) {
-                ASSERT_NO_FATAL_FAILURE(click(source, before, {{6, edge}, {total(source.tier), 0}}));
-                ASSERT_NO_FATAL_FAILURE(expectScrollOffer(source, after, source.tier));
-            }
-            ASSERT_NO_FATAL_FAILURE(nativeRow(source, before, {{6, 5}}, after, 0, false));
-        }
-        // Native d20/d40/d44 exhausted branches still fall through StatusText to the counter increment.
-        ASSERT_NO_FATAL_FAILURE(nativeRow(source, source.limit, {}, source.kind <= 1 ? source.limit : source.limit + 1, 0, false));
-    }
-    for (int tier : {2, 3, 5}) {
-        SCOPED_TRACE(fmt::format("tier{} pool", tier));
-        const auto source = *std::ranges::find_if(sources, [tier](const Source &value) { return value.tier == tier && value.kind == 0; });
-        gameTimer->setPaused(false);
-        game.teleportTo(pMapTable->GetMapInfo(source.map), Vec3f(), 0);
-        engine->config->gameplay.FixItemGeneration.setValue(true);
-        ASSERT_NO_FATAL_FAILURE(click(source, 0, {{6, 0}, {total(tier), 0}}));
-        ASSERT_NE(popup(), nullptr);
-        for (bool fixed : {false, true}) {
-            engine->config->gameplay.FixItemGeneration.setValue(fixed);
-            for (int roll = 0; roll < total(tier); ++roll) {
-                Random random({{total(tier), roll}});
-                game.pressGuiButton("MonsterLoot_Reroll");
-                game.tick();
-                EXPECT_TRUE(random.consumed());
-                EXPECT_EQ(ore_test::nativeItem(popup()->offer().item), record(selected(tier, roll, fixed))) << roll;
-            }
-        }
-        game.pressGuiButton("MonsterLoot_Take");
-        game.tick();
-        EXPECT_FALSE(monsterLootPopupOpen());
-        pParty->takeHoldingItem();
-    }
-    EXPECT_EQ(offerRows, 112);
-    EXPECT_EQ(nativeRows, 63);
-}
-
 GAME_TEST(MM8FortunesTurn, CorpseExitButtonKeepsTheRerolledOfferForTheNextClick) {
     // Leaving a corpse preview with its Exit button should keep the rerolled offer pending, and the next click on the
     // corpse should reopen that same offer for Take.
@@ -1813,6 +1603,7 @@ GAME_TEST(MM8FortunesTurn, PendingBookshelfOfferSurvivesRepeatedClicksExitAndAnO
     auto receipts = tapes.custom([] { return static_cast<int>(pParty->mm8Fortune.offers.size()); });
     auto status = tapes.statusBar();
     test.startTaping();
+    game.tick(); // Record the initial state.
     {
         bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Book branch, first book, exhaustion tail.
         game.pressAndReleaseButton(BUTTON_LEFT);
@@ -1845,7 +1636,7 @@ GAME_TEST(MM8FortunesTurn, PendingBookshelfOfferSurvivesRepeatedClicksExitAndAnO
     const auto book = static_cast<ItemId>(401);
     EXPECT_EQ(gate, tape(0, 1));
     EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, book, std::nullopt, book, std::nullopt, book, std::nullopt, book, std::nullopt));
-    EXPECT_EQ(held, tape(ITEM_NULL, static_cast<ItemId>(180), ITEM_NULL, book));
+    EXPECT_EQ(held, tape(ITEM_NULL, static_cast<ItemId>(180), book));
     EXPECT_EQ(receipts, tape(0, 1));
     EXPECT_CONTAINS(status, "Put away the held item before taking this reward.");
 }

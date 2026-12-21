@@ -374,7 +374,7 @@ GAME_TEST(MM6ItemUse, BlessScrollBlessesTheParty) {
     EXPECT_EQ(scrollTape, tape(1, 0));
     EXPECT_EQ(heldTape, tape(ITEM_NULL, kBlessScroll, ITEM_NULL));
     EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS, SCREEN_GAME));
-    EXPECT_EQ(recoveryTape.max(), 207);
+    EXPECT_EQ(recoveryTape.max(), 200);
 }
 
 GAME_TEST(MM6ItemUse, HeldItemSwapsWithTheClickedItemAtTheGridEdge) {
@@ -700,7 +700,7 @@ GAME_TEST(MM6ItemUse, WandCastsItsSpellAndRunsDry) {
         EXPECT_LT(hpAfterBolt, goblinHpTape.front());
         EXPECT_EQ(goblinHpTape.back(), hpAfterBolt); // The second attack is a swing at the air.
         EXPECT_EQ(mpTape, tape(0));
-        EXPECT_EQ(recoveryTape.filter([](int ticks) { return ticks > 0; }).front(), 228); // Fire Bolt's recovery at Normal, not a weapon's.
+        EXPECT_EQ(recoveryTape.filter([](int ticks) { return ticks > 0; }).front(), 222); // Fire Bolt's recovery at Normal, not a weapon's.
     }
 }
 

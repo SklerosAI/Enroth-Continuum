@@ -36,6 +36,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
@@ -829,4 +830,32 @@ GAME_TEST(MM8ChestTransactions, ActualNativeIndoorRefillPreservesAcquiredOwnersA
     EXPECT_EQ(rows, 2);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_native_indoor_refill_rows", rows);
+}
+
+GAME_TEST(MM8ChestTransactions, ItemNameLeavesTheStatusBarWithTheMouse) {
+    // An item's name stayed on the status bar after the mouse moved off it in the chest window.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    openDaggerWoundChest(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    const Pointi origin = chestTable[vChests[0].chestTypeId].inventoryOffset;
+    const Pointi item = firstGridCell(0, false);
+    const std::string name = vChests[0].inventory.entry(item)->GetDisplayName();
+    std::optional<Pointi> empty;
+    const Sizei grid = vChests[0].inventory.gridSize();
+    for (int y = 0; y < grid.h && !empty; y++)
+        for (int x = 0; x < grid.w && !empty; x++)
+            if (!vChests[0].inventory.entry(Pointi(x, y)))
+                empty = Pointi(x, y);
+    ASSERT_TRUE(empty);
+    auto status = tapes.statusBar();
+    game.moveMouse(origin + *empty * 32 + Pointi(16, 16));
+    for (int frame = 0; frame < 30 && !engine->_statusBar->get().empty(); ++frame)
+        game.tick(); // A message the chest left on the status bar runs out.
+    ASSERT_EQ(engine->_statusBar->get(), "");
+    test.startTaping();
+    game.moveMouse(origin + item * 32 + Pointi(16, 16));
+    game.tick();
+    game.moveMouse(origin + *empty * 32 + Pointi(16, 16));
+    game.tick();
+    EXPECT_EQ(status, tape(name, std::string()));
 }

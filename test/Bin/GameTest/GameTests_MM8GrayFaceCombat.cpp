@@ -1,5 +1,6 @@
 #include <array>
 #include <cmath>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
+#include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
@@ -413,5 +415,53 @@ GAME_TEST(MM8GrayFaceCombat, DeadBerserkMeleeTargetCannotRedirectDamageToRemoteP
         EXPECT_EQ(mm8::worldCharacterSource(pParty->pCharacters, 0), source);
         EXPECT_TRUE(hero.knowsSpell(SPELL_MIND_BERSERK));
         EXPECT_EQ(hero.getSkillValue(SKILL_MIND), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, MonsterSummonedByAMonsterSidesWithItsSummoner) {
+    // A monster summoned by another monster had the wrong monster as its ally.
+    constexpr MonsterId summonerModel = static_cast<MonsterId>(12); // Native Regnan Brigadier, melee only.
+    ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_KNIGHT));
+    for (bool friendly : {false, true}) {
+        SCOPED_TRACE(friendly);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        const int summoner = game.spawnMonster(gf_combat::ahead(400, -100), summonerModel, friendly ? SpawnFlags(SPAWN_FRIENDLY) : SpawnFlags())->id;
+        // No row of MM8's monsters.txt summons, so a native model carries the special.
+        pActors[summoner].monsterInfo.specialAbilityType = MONSTER_SPECIAL_ABILITY_SUMMON;
+        pActors[summoner].monsterInfo.field_3C_some_special_attack = 4; // Native Lizardman Soldier.
+        pActors[summoner].monsterInfo.specialAbilityDamageDiceRolls = 1; // Always the A variant.
+        pActors[summoner].monsterInfo.specialAbilityDamageDiceBonus = 0;
+        const int foe = friendly ? game.spawnMonster(gf_combat::ahead(400, 300), static_cast<MonsterId>(4), SPAWN_DUMMY)->id : -1;
+        if (friendly)
+            pActors[foe].hp = 10000;
+        const auto minion = [summoner]() -> const Actor * {
+            for (const Actor &actor : pActors)
+                if (actor.summonerId == Pid::actor(summoner) && actor.aiState != Removed)
+                    return &actor;
+            return nullptr;
+        };
+        auto ally = tapes.custom([=] {
+            const Actor *actor = minion();
+            return actor ? std::tuple(true, actor->hostilityGroup, actor->ActorEnemy()) : std::tuple(false, MONSTER_TYPE_INVALID, false);
+        });
+        auto target = tapes.custom([=] {
+            const Actor *actor = minion();
+            return actor ? ai_near_actors_targets_pid[actor->id] : Pid();
+        });
+        auto summonerHp = actorTapes.hp(summoner);
+        test.startTaping();
+        for (int frame = 0; frame < 3000 && !minion(); ++frame)
+            game.tick(); // The summoner fights, and one of its attack decisions in twenty summons.
+        ASSERT_NE(minion(), nullptr);
+        for (int frame = 0; frame < 100 && minion()->aiState == Summoned; ++frame)
+            game.tick(); // The minion materializes.
+        test.stopTaping();
+        const auto summonerAlly = friendly ? MONSTER_TYPE_INVALID : monsterTypeForMonsterId(summonerModel);
+        EXPECT_EQ(ally.back(), std::tuple(true, summonerAlly, !friendly));
+        EXPECT_MISSES(target, Pid::actor(summoner));
+        EXPECT_EQ(target.back(), friendly ? Pid::actor(foe) : Pid::character(0));
+        if (!friendly)
+            EXPECT_EQ(summonerHp, tape(summonerHp.front()));
     }
 }

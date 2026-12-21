@@ -12,6 +12,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -20,6 +21,8 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/ItemGrid.h"
 #include "Media/Audio/SoundList.h"
 #include "Utility/ScopedRollback.h"
 #include "Utility/ScopeGuard.h"
@@ -309,4 +312,49 @@ GAME_TEST(MM8GrayFaceItemActions, InspectedCorpseLateArtifactUsesRealGeneratorAn
     EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
     EXPECT_EQ(pParty->mm8ArtifactCollection, collected);
     EXPECT_EQ(pParty->GetGold(), 1001);
+}
+
+GAME_TEST(MM8GrayFaceItemActions, RecoveringMemberCantReadScroll) {
+    // A member who was still recovering from an attack could read a spell scroll.
+    constexpr ItemId featherFall = static_cast<ItemId>(312);
+    for (bool recovering : {true, false}) {
+        SCOPED_TRACE(recovering);
+        test.prepareForNextTest();
+        auto status = tapes.statusBar();
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto feather = tapes.custom([] { return pParty->FeatherFallActive(); });
+        auto mana = charTapes.mp(0);
+        ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+        ASSERT_NO_FATAL_FAILURE(safeSite(game));
+        ASSERT_NO_FATAL_FAILURE(settle(game));
+        ASSERT_EQ(mm8::spellForScroll(featherFall), SPELL_AIR_FEATHER_FALL);
+        auto &hero = pParty->pCharacters[0];
+        hero.inventory.clear();
+        Item scroll;
+        mm8::setItemIdIntoNull(&scroll, featherFall, std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_TRUE(hero.inventory.add(Pointi(0, 0), scroll));
+        test.startTaping();
+        if (recovering) {
+            game.pressAndReleaseKey(PlatformKey::KEY_A); // The hero swings at the air.
+            game.tick();
+        }
+        game.goToInventory(0);
+        game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + Pointi(16, 16));
+        game.tick();
+        ASSERT_EQ(pParty->pPickedItem.itemId, featherFall);
+        ASSERT_EQ(hero.timeToRecovery > 0_ticks, recovering);
+        game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
+        game.tick(2); // A scroll that was read casts on the next frame.
+        test.stopTaping();
+        if (recovering) {
+            EXPECT_EQ(held, tape(ITEM_NULL, featherFall));
+            EXPECT_EQ(feather, tape(false));
+            EXPECT_CONTAINS(status, "That player is not active");
+        } else {
+            EXPECT_EQ(held, tape(ITEM_NULL, featherFall, ITEM_NULL));
+            EXPECT_EQ(feather, tape(false, true));
+            EXPECT_MISSES(status, "That player is not active");
+        }
+        EXPECT_EQ(mana, tape(mana.front()));
+    }
 }

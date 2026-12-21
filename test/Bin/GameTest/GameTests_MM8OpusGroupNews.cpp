@@ -218,3 +218,27 @@ GAME_TEST(MM8OpusGroupNews, StreetActorWithoutNpcSpeaksOnlyItsGroupsCurrentNews)
     EXPECT_EQ(actorGroup, tape(group));
     EXPECT_EQ(payload.size(), 1);
 }
+
+GAME_TEST(MM8OpusGroupNews, ClosingStreetNewsDoesNotSayNothingHere) {
+    // "Nothing here" showed on the status bar after a street actor's news window was closed.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    const std::optional<GroupNewsActor> found = reachableAuthoredGroupNewsActor(game);
+    ASSERT_TRUE(found);
+    auto status = tapes.statusBar();
+    auto screen = tapes.screen();
+    auto shown = tapes.custom([] { return pGUIWindow_BranchlessDialogue ? branchless_dialogue_str : std::string(); });
+    test.startTaping();
+    approachGroupNewsActor(game, *found);
+    game.pointMouseAtActor(found->id);
+    ASSERT_TRUE(mousePicksActorInRange(found->id));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+    ASSERT_NO_FATAL_FAILURE(closeGroupNews(game));
+    test.stopTaping();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BRANCHLESS_NPC_DIALOG, SCREEN_GAME));
+    EXPECT_EQ(shown, tape(std::string(), pNPCStats->pCatchPhrases[pNPCStats->pGroups[pActors[found->id].group]], std::string()));
+    EXPECT_MISSES(status, "Nothing here");
+}

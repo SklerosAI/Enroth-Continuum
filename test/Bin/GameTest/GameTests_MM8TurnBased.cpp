@@ -1,20 +1,27 @@
 #include <algorithm>
 #include <array>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
+
+#include "Utility/ScopeGuard.h"
 
 static void createTurnBasedHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -165,4 +172,50 @@ GAME_TEST(MM8TurnBased, EnterInTheMainMenuDoesNotReachTheNewGame) {
     game.tick();
     test.stopTaping();
     EXPECT_EQ(mode, tape(false, true));
+}
+
+GAME_TEST(MM8TurnBased, OnlyTheMemberWhoseTurnItIsReadsAScroll) {
+    // In turn-based mode a member waiting for another member's turn could read a spell scroll.
+    AnyConfigEntry *readers = engine->config->gameplay.entry("fix_mm8_inactive_scroll_readers");
+    const std::string initial = readers ? readers->string() : "";
+    MM_AT_SCOPE_EXIT(if (readers) readers->setString(initial));
+    constexpr ItemId featherFall = static_cast<ItemId>(312);
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fix);
+        test.prepareForNextTest();
+        if (readers)
+            readers->setString(fix ? "true" : "false");
+        auto status = tapes.statusBar();
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto feather = tapes.custom([] { return pParty->FeatherFallActive(); });
+        ASSERT_NO_FATAL_FAILURE(createTurnBasedHero(game));
+        ASSERT_EQ(mm8::spellForScroll(featherFall), SPELL_AIR_FEATHER_FALL);
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 7});
+        GameUI_ReloadPlayerPortraits(1, pParty->pCharacters[1].uCurrentFace);
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        ASSERT_TRUE(pParty->bTurnBasedModeOn);
+        for (int frame = 0; frame < 200 && (pTurnEngine->turn_stage != TE_ATTACK || !pParty->hasActiveCharacter()); ++frame)
+            game.tick();
+        ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+        ASSERT_TRUE(pParty->hasActiveCharacter());
+        const int waiting = 1 - pParty->activeCharacterIndex();
+        ASSERT_EQ(pParty->pCharacters[waiting].timeToRecovery, 0_ticks); // A member one initiative step behind shows no recovery.
+        Item scroll;
+        mm8::setItemIdIntoNull(&scroll, featherFall, std::to_underlying(ITEM_IDENTIFIED));
+        pParty->setHoldingItem(scroll);
+        game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(waiting) + Pointi(31, 40));
+        game.tick(2); // A scroll that was read casts on the next frame.
+        test.stopTaping();
+        if (fix) {
+            EXPECT_EQ(held, tape(ITEM_NULL, featherFall));
+            EXPECT_EQ(feather, tape(false));
+            EXPECT_CONTAINS(status, "That player is not active");
+        } else {
+            EXPECT_EQ(held, tape(ITEM_NULL, featherFall, ITEM_NULL));
+            EXPECT_EQ(feather, tape(false, true));
+            EXPECT_MISSES(status, "That player is not active");
+        }
+    }
 }

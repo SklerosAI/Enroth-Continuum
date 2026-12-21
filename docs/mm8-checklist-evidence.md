@@ -3855,6 +3855,28 @@ it on.
 Lava burns only a party standing in it. On an authored d38 lava face the party burns while standing, and a jump
 lets the burn come due in the air without damage, with the burn landing after touchdown.
 
+### GF-M13
+
+Souldrinker drains monsters only within the party's ranged reach, as GrayFace does, behind the default-on
+fix_mm8_souldrinker_range option. An actual Grandmaster book cast drains monsters at 2000 and 4600 and spares one
+at 6000. With the option off it reaches all three, as vanilla did. The frozen test went red on the unfixed source.
+
+### GF-M1
+
+"Nothing here" no longer follows a message window. Clicking a street actor whose only content is group news
+and closing the window with Escape never puts "Nothing here" on the status bar.
+
+### GF-S6
+
+Hints do not stay after the mouse leaves. In an actual chest, an item's name leaves the status bar on the first
+frame after the mouse moves off it.
+
+### GF-E3
+
+Lloyd's Beacon images are saved for every roster member. Three separate game processes set a beacon and save
+with a high roster member, reload, rehire and recall, then reload again, and the beacon image, position and expiry
+survive each step.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

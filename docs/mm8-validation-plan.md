@@ -477,3 +477,6 @@ scheduled full checkpoint.
 Whole-second map timers, club treasure, main-menu Enter and lava while airborne close after the twenty-five
 item full checkpoint, with the Dragon breath kill crash fixed on the way. The round reaches twenty-nine of two
 hundred whole requirements.
+
+Souldrinker's reach, the stray "Nothing here", chest hints and Lloyd's Beacon images close, with MM8's Fire Bolt
+and Dragon breath visible again on the way. The round reaches thirty-three of two hundred whole requirements.

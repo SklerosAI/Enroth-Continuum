@@ -1384,7 +1384,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M29** Close [M29](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M30** Close [M30](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M31** Close [M31](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M32** Close [M32](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M32** Close [M32](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M33** Close [M33](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M34** Close [M34](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M35** Close [M35](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
@@ -1408,7 +1408,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-E5** Close [E5](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E6** Close [E6](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E7** Close [E7](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E8** Close [E8](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E8** Close [E8](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E9** Close [E9](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E10** Close [E10](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E11** Close [E11](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.

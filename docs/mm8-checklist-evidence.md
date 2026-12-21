@@ -3933,6 +3933,16 @@ Sprite animations show each frame for its whole length. An animated out01 decora
 always shows the frame whose half-open window holds its animation time, so the first frame is not longer and the
 last not shorter than the frame table says.
 
+### GF-E8
+
+No patch needed. The culling frustum is rebuilt each frame from the same field of view and viewport as the
+projection, so buildings at the sides of the view are drawn.
+
+### GF-M32
+
+No patch needed. There is no Direct3D renderer. OpenGL animates fluid faces through the texture frame table
+like any other face.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

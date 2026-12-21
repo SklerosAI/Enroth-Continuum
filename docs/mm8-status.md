@@ -5,11 +5,15 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 ## Current state
 
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
-300 open**. The new target is **560 checked and 100 open**. The round has 44 of 200 requirements accepted. 156 remain. Prioritize
+300 open**. The new target is **560 checked and 100 open**. The round has 46 of 200 requirements accepted. 154 remain. Prioritize
 remaining systems, keep development headless and on SSD, and show one current capture representing each work area.
 Full checkpoints follow twenty-five accepted requirements, with focused coherent batches and file-boundary gates
 between them. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier stopped-round
 records below remain historical evidence and do not constrain the newly authorized scope.
+
+Two more GrayFace rows close as not needed for this engine. The round reaches forty-six of two hundred
+whole requirements.
+
 
 Rest waits recover at the right speed and sprite animation frames keep their lengths. The round reaches
 forty-four of two hundred whole requirements.
@@ -807,12 +811,12 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
 | Main delivery | 78 | 162 | 280 | 445 |
-| GrayFace entries | 61 | 67 | 109 | 189 |
+| GrayFace entries | 61 | 67 | 111 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 404 | 660 |
+| Total | 154 | 244 | 406 | 660 |
 
-The current census is **404 of 660**, or 61.2%, with **256 open**. Excluding foundations and separately deferred
-work gives **389 of 634 active delivery/GrayFace requirements**, or 61.4%. These are fixed requirement counts,
+The current census is **406 of 660**, or 61.5%, with **254 open**. Excluding foundations and separately deferred
+work gives **391 of 634 active delivery/GrayFace requirements**, or 61.7%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

@@ -489,3 +489,6 @@ whole requirements.
 
 Rest waits recover at the right speed and sprite animation frames keep their lengths. The round reaches
 forty-four of two hundred whole requirements.
+
+Two more GrayFace rows close as not needed for this engine. The round reaches forty-six of two hundred
+whole requirements.

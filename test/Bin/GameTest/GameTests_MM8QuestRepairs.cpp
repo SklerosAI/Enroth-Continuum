@@ -1,9 +1,7 @@
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdlib>
 #include <iterator>
-#include <numbers>
 #include <string>
 #include <utility>
 
@@ -12,7 +10,6 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
-#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/Decoration.h"
 #include "Utility/Exception.h"
@@ -40,29 +37,6 @@ static void clickDecorationEvent(EngineController &game, int eventId) {
         return;
     }
     FAIL() << "Cannot point at the decoration with event " << eventId;
-}
-
-static void clickOutdoorFaceEvent(EngineController &game, int eventId) {
-    for (int index = 0; index < std::ssize(pOutdoor->faces); ++index) {
-        const BLVFace &face = pOutdoor->faces[index];
-        if (face.eventId != eventId || face.facePlane.normal.xy().length() < 0.5f)
-            continue;
-        const Vec3f center = face.boundingBox.center();
-        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
-        for (int distance : {200, 120, 320}) {
-            game.teleportTo(engine->_currentLoadedMapId, Vec3f(center.x + normal.x * distance, center.y + normal.y * distance, center.z), yaw);
-            try {
-                game.pointMouseAtFace(index);
-            } catch (const Exception &) {
-                continue;
-            }
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
-            return;
-        }
-    }
-    FAIL() << "Cannot point at a face with event " << eventId;
 }
 
 static void beginSecretPerception(EngineController &game, AnyConfigEntry *secret, bool fixed) {
@@ -216,8 +190,8 @@ GAME_TEST(MM8SecretPerception, StashMarksItselfFoundRatherThanItsNeighbour) {
         auto neighbour = tapes.questBit(static_cast<QuestBit>(276));
         test.startTaping();
         game.tick(); // Record the initial state.
-        ASSERT_NO_FATAL_FAILURE(clickOutdoorFaceEvent(game, 496));
-        ASSERT_NO_FATAL_FAILURE(clickOutdoorFaceEvent(game, 496));
+        ASSERT_NO_FATAL_FAILURE(clickDecorationEvent(game, 496));
+        ASSERT_NO_FATAL_FAILURE(clickDecorationEvent(game, 496));
         test.stopTaping();
         EXPECT_EQ(items.size(), fixed ? 2 : 3);
         EXPECT_EQ(own, fixed ? tape(false, true) : tape(false));

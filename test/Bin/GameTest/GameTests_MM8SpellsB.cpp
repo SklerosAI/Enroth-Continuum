@@ -111,9 +111,7 @@ static void checkFlight(EngineController &game, TestController &test, CommonTape
 
     const Duration priorRecoveryRounding = pParty->_roundingDt;
     castFromSpellbook(game, SPELL_DRAGON_FLIGHT);
-    Duration castingRecovery = gameTimer->dt() + priorRecoveryRounding;
-    if (pParty->uFlags2 & PARTY_FLAGS_2_RUNNING)
-        castingRecovery /= 2;
+    const Duration castingRecovery = gameTimer->dt() + priorRecoveryRounding;
     EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM);
     game.pressKey(PlatformKey::KEY_PAGEUP);
     game.tick(10); // The party rises clear of the ground.
@@ -122,7 +120,7 @@ static void checkFlight(EngineController &game, TestController &test, CommonTape
 
     EXPECT_EQ(flyTape.max(), Duration::fromHours(2));
     EXPECT_EQ(mpTape, mana);
-    // Native row124 recovery250 scales to533 ticks. Account for elapsed recovery, including running and rounding.
+    // Native row124 recovery250 scales to533 ticks. Account for elapsed recovery, including rounding.
     EXPECT_EQ(recoveryTape.max() + castingRecovery, 533_ticks);
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21020));
     EXPECT_EQ(flyingTape, tape(false, true));

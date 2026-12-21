@@ -148,7 +148,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
 | S22 | Inactive characters couldn't use chests | engine | corrected | Chest portrait recovery refusal removed under default-on port option; frozen actual selection and ownership checks. |
 | S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
-| S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | partial arithmetic | Native words/file controls exist; new arithmetic probes await execution. |
+| S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | mm8 | Whole-second calendar first alarms and converted rearm, exact unit vectors and one ordinary game loop |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
 | S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
@@ -203,14 +203,14 @@ Ours says where our engine stands today and what MM8 needs:
 | M40 | Asynchronous mouse broke mouse look | interface | n/a | |
 | M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | unchecked | |
 | M42 | Shops couldn't repair or sell some artifacts | engine | shared | MM8-only `fix_mm8_artifact_shop_services`, default on. `MM8ShopRules.h`, native/corrected input controls |
-| M43 | Lava hurt a party in the air | engine | unchecked | lava damage, `Engine.cpp:1414` |
+| M43 | Lava hurt a party in the air | engine | bounded accepted | Authored d38 lava burns a standing party, a jump defers the burn to touchdown |
 | M44 | Memory leak in mipmap generation | crash | n/a | |
 
 ## MM8 only
 
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
-| E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | missing category admission | Club parses; typed loot forces an empty pool. Proposal unexecuted. |
+| E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | mm8 | `fix_mm8_clubs_generation`, actual Ogre corpse clicks at every tier, native-off controls |
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | staged, unexecuted | Three-process image/save/recall journey registered, unexecuted. |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
@@ -220,7 +220,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
-| E11 | Enter pressed in the main menu reached the new game | interface | unchecked | |
+| E11 | Enter pressed in the main menu reached the new game | interface | bounded accepted | Actual main-menu Return stays in the menu and the new game starts outside turn-based mode |
 | E12 | Save screenshots shrunk horizontally | interface | n/a | |
 | E13 | Bumpy water shore in software rendering | interface | n/a | |
 | E14 | Monster Mass Distortion and Implosion wasted the turn | engine | bounded accepted | Existing substitution passes. Native-off completes its lost turn. No new spell implementation. |

@@ -126,6 +126,18 @@ static void initSpellSprite(SpriteObject *spritePtr,
 }
 
 /**
+ * @return                              Depth to which Souldrinker drains the monsters in the viewport.
+ */
+static int souldrinkerDepth() {
+    const GameConfig::Gameplay &gameplay = engine->config->gameplay;
+    if (engine->gameTitle() != GameTitle::MM8)
+        return gameplay.MassSpellDepth.value();
+    if (gameplay.FixMM8SouldrinkerRange.value())
+        return gameplay.RangedAttackDepth.value();
+    return uCurrentlyLoadedLevelType == LEVEL_INDOOR ? gameplay.MouseInfoDepthIndoor.value() : gameplay.MouseInfoDepthOutdoor.value();
+}
+
+/**
  * Notify that spell casting failed.
  */
 static void spellFailed(CastSpellInfo *pCastSpell, LstrId error_str_id) {
@@ -3481,7 +3493,7 @@ void CastSpellInfoHelpers::castSpell() {
                 case SPELL_DARK_SOULDRINKER:
                 {
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
-                    std::vector<Actor*> actorsInViewport = render->getActorsInViewport(engine->config->gameplay.MassSpellDepth.value());
+                    std::vector<Actor*> actorsInViewport = render->getActorsInViewport(souldrinkerDepth());
                     for (Actor *actor : actorsInViewport) {
                         pSpellSprite.vPosition = actor->pos - Vec3f(0, 0, actor->height * -0.8);
                         pSpellSprite.spell_target_pid = Pid(OBJECT_Actor, actor->id);

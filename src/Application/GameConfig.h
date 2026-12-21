@@ -219,7 +219,8 @@ class GameConfig : public Config {
         Int MassSpellDepth = {this, "mass_spell_depth", 4096, &ValidateRangedAttackDepth,
             "Max depth for mass spells, the ones that hit every monster in the viewport - Inferno, Turn Undead, "
             "Mass Fear, Dispel Magic, Prismatic Light and Souldrinker. Vanilla used 4096 for all of them except "
-            "Souldrinker, which reached to the mouse info depth of 12800 outdoors and 16192 indoors."};
+            "Souldrinker, which reached to the mouse info depth of 12800 outdoors and 16192 indoors. "
+            "MM8 Souldrinker follows fix_mm8_souldrinker_range instead."};
 
         Int MinRecoveryMelee = {this, "minimum_recovery_melee", 30, &ValidateRecovery,
             "Minimum recovery time for melee weapons. Was 30 in vanilla."};
@@ -597,6 +598,10 @@ class GameConfig : public Config {
         Bool FixMM8ArmageddonDamage = {this, "fix_mm8_armageddon_damage", true,
             "MM8 only. Armageddon deals Dark damage to monsters and the party, as the GrayFace patch does. "
             "In vanilla it used the unresistable Magic damage type. Native party damage still uses Luck, not stored Dark resistance."};
+
+        Bool FixMM8SouldrinkerRange = {this, "fix_mm8_souldrinker_range", true,
+            "MM8 only. Souldrinker drains monsters only within the ranged attack depth, as the GrayFace patch does. "
+            "In vanilla it reached to the mouse info depth."};
 
         Bool FixMM8LightBoltUndead = {this, "fix_mm8_light_bolt_undead", true,
             "MM8 only. Light Bolt doubles its rolled damage against undead before resistance, as the GrayFace patch does. "

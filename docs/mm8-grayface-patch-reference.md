@@ -372,8 +372,8 @@ the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArti
 | D6 | d19: Dyson Leland could be hired before any quest needs him | `d19.evt` | event 203 checks two quest bits first |
 | D7 | d27: the 100000 experience for the Heart of Air could be skipped by Town Portal | `d27.evt` | map-leave event 6 gains the reward the Plane of Air's map-leave gives, same quest-bit guard |
 | D8 | d29: the same for the Heart of Fire | `d29.evt` | the same change |
-| D9 | out03: wrong facing entering the Ogre Raiding Fort | `out03.evt` | event 502 `MoveToMap` direction |
-| D10 | out01: wrong facing entering the Uplifted Library | `out01.evt` | event 503 `MoveToMap` direction |
+| D9 | out03: wrong facing entering the Ogre Raiding Fort | `out03.evt` | event 502 `MoveToMap` yaw 520 to 1024, applied by `fix_mm8_entrance_facing` |
+| D10 | out01: wrong facing entering the Uplifted Library | `out01.evt` | event 503 `MoveToMap` yaw 552 to 0, applied by `fix_mm8_entrance_facing` |
 | D11 | d07, d16, d17, d19, d22: angry guards calmed after save and reload | the five `.evt` | map-reload events gain early exits, map-leave events reset map variable 9 when calm |
 | D12 | d07: wererats hostile after the Blackmail letter | `global.evt` | event 32 clears the quest bit d07's map reload reads |
 | D13 | Trash heaps checked Repair instead of Perception and gave the wrong message | `global.evt` | events 281 to 284 and 598 test Perception, two status texts become one |

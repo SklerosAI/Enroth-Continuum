@@ -983,6 +983,17 @@ void GUIWindow_Shop::houseScreenClick() {
         return;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && _currentDialogue == DIALOGUE_SHOP_DISPLAY_EQUIPMENT &&
+        pParty->hasActiveCharacter() && !pParty->activeCharacter().CanAct()) {
+        if (!engine->config->gameplay.FixMM8DeadDisplayInventory.value()) {
+            pAudioPlayer->playUISound(SOUND_error);
+            return;
+        }
+        current_character_screen_window = WINDOW_CHARACTER_INVENTORY;
+        pParty->activeCharacter().OnInventoryLeftClick();
+        return;
+    }
+
     if (!checkIfPlayerCanInteract()) {
         pAudioPlayer->playUISound(SOUND_error);
         return;

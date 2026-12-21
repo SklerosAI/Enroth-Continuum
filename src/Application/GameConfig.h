@@ -477,6 +477,10 @@ class GameConfig : public Config {
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
             "autosave was written after, so loading it lost the fare and the days without the trip."};
 
+        Bool FixMM8FarMonstersAppearGreen = {this, "fix_mm8_far_monsters_appear_green", true,
+            "MM8 only. Mark a hostile monster hit from beyond the active radius as hostile, so its minimap dot turns red, "
+            "as the GrayFace patch does. Disable to keep its dot green until it comes close, as in vanilla."};
+
         Bool FixMM8InactivePlayersActing = {this, "fix_mm8_inactive_players_acting", true,
             "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
             "Disable to retain the original recovering-portrait refusal and attack dispatch."};
@@ -484,6 +488,10 @@ class GameConfig : public Config {
         Bool FixMM8InactiveScrollReaders = {this, "fix_mm8_inactive_scroll_readers", true,
             "MM8 only. A member who is recovering, or waits for another member's turn in turn-based mode, can't read a spell "
             "scroll, as the GrayFace patch does. Disable to let them read one, as in vanilla."};
+
+        Bool FixMM8DeadDisplayInventory = {this, "fix_mm8_dead_display_inventory", true,
+            "MM8 only. Let a member who can't act move items on a shop's Display Inventory screen, as the GrayFace patch "
+            "does. Disable to refuse the click with an error sound, as in vanilla."};
 
         Bool FixMM8WeaponSkillRecovery = {this, "fix_mm8_weapon_skill_recovery", true,
             "MM8 only. Include equipped skill bonuses in Expert-or-better Sword, Axe and Bow recovery, as the GrayFace patch does. "

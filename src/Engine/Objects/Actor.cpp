@@ -3390,6 +3390,9 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         projectileSprite->uSpellID != SPELL_BLASTER_PROJECTILE)
         return 0;
 
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8FarMonstersAppearGreen.value() &&
+        !pMonster->ActorNearby() && (pMonster->ActorEnemy() || pMonster->GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY))
+        pMonster->attributes |= ACTOR_HOSTILE; // The AI lists set it only within their active radius.
     pMonster->attributes |= ACTOR_NEARBY | ACTOR_ACTIVE;
     if (pMonster->aiState == Fleeing) pMonster->attributes |= ACTOR_FLEEING;
     bool hit_will_stun = false, hit_will_paralyze = false, hit_will_halve_armor = false;

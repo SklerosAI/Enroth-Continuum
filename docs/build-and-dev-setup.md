@@ -53,6 +53,7 @@ On the owner's Mac, all active source checkouts, their shared Git database, deve
 `/Volumes/TB/EnrothDevelopment.sparseimage`. Verify the mounted image and backing drive rather than assuming the backing filesystem format.
 The installed Atlas bundle and live title profiles remain local. Larger runtime payloads use the SSD layout below.
 The main title source checkouts and installed game data, profiles and save backups remain local.
+On the owner's Mac, active title checkouts, their shared Git database, tools, builds and private evidence live on
 Retained playtest recordings join the external capture artifacts, with their original paths preserved.
 
 The owner-selected runtime payload lives under `runtime-support/Application Support/Enroth Continuum` on the SSD.
@@ -68,6 +69,10 @@ Compatibility symlinks preserve existing toolchain, build and private-evidence p
 Local branches, ignored files and uncommitted changes are preserved. Nested submodule Git paths are repaired too.
 
 After connecting TB, mount the image before opening a linked checkout. The mount command works without source access:
+Compatibility links preserve the original toolchain, build and evidence paths. Active title worktrees are registered
+at their physical SSD locations under `checkouts/`. Existing logical source paths remain compatibility links.
+
+From the continuing MM8 checkout, mount the image and run development commands with external temporary storage:
 
 ```sh
 hdiutil attach -nobrowse /Volumes/TB/EnrothDevelopment.sparseimage
@@ -159,7 +164,7 @@ documentation pass. A restart instruction must select the next work and its appl
 The continuing MM8 source is registered at `~/.codex/worktrees/mm8-recruitment/Enroth-Continuum` on `codex/mm8`.
 Its `build` link resolves to `/Volumes/EnrothDev/Enroth-Continuum/builds/mm8`. Keep that CMake tree associated with
 its registered source checkout. Build products, compiler caches, captures and disposable profiles use the SSD.
-The installed app and ordinary title profiles remain independent of development storage.
+The installed app and ordinary title profiles remain local. The current data and artwork roots need the mounted SSD.
 
 Before a new implementation batch, reconcile relevant shared renderer, test-policy and tooling changes from the
 continuing MM7 branch. Do not merge an entire sibling title or repeat completed MM8 foundations just to align docs.

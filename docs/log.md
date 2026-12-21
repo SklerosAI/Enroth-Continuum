@@ -899,3 +899,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-19 UTC: Current playtest Atlas replaces the installed bundle with rebuilt MM7/MM8 and retained MM6 temple
   repair. Full guarded candidates, copied saves, installed headless checks and hidden Play routing pass. A verified
   local MM7 artwork-path migration preserves all other effective settings and protected saves/recordings.
+- 2026-12-21: Owner-authorized runtime assets, recordings and generated-art exports move to verified SSD storage.
+  Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.

@@ -1,6 +1,7 @@
 #include <cstring>
 
 #include "Testing/Game/GameTest.h"
+#include "Utility/ScopeGuard.h"
 #include "MM8ItemContinuationTestHelpers.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Data/MapData.h"
@@ -11,6 +12,9 @@
 namespace it = item_continuation_test;
 
 static void expectNativeSelectorActor(int family) {
+    const bool oldClubsGeneration = engine->config->gameplay.FixMM8ClubsGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8ClubsGeneration.setValue(oldClubsGeneration));
+    engine->config->gameplay.FixMM8ClubsGeneration.setValue(false);
     const auto source = std::ranges::find_if(pActors, [family](const Actor &actor) {
         return actor.aiState != Removed && actor.monsterInfo.treasureType == static_cast<RandomItemType>(family);
     });

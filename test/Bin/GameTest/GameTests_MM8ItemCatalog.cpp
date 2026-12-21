@@ -336,6 +336,9 @@ class FactoryRandom final : public RandomEngine {
 } // namespace native_catalog_test
 
 GAME_TEST(MM8ItemCatalog, NativeTemplatesClassificationAndGenerationFamiliesUseOneInitializedGame) {
+    const bool oldClubsGeneration = engine->config->gameplay.FixMM8ClubsGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8ClubsGeneration.setValue(oldClubsGeneration));
+    engine->config->gameplay.FixMM8ClubsGeneration.setValue(false);
     namespace nc = native_catalog_test;
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     const auto refs = nc::references();

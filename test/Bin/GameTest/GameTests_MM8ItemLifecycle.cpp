@@ -1786,6 +1786,9 @@ GAME_TEST(MM8ItemLifecycle, NativeSecondGemFamilyMatchesTheOriginalGemSelectorAc
 }
 
 GAME_TEST(MM8ItemLifecycle, NativeUnmappedClubSelectorKeepsTheOriginalEmptyPoolFallbackAtEveryTreasureTier) {
+    const bool oldClubsGeneration = engine->config->gameplay.FixMM8ClubsGeneration.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8ClubsGeneration.setValue(oldClubsGeneration));
+    engine->config->gameplay.FixMM8ClubsGeneration.setValue(false);
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     const bool old = engine->config->gameplay.FixItemGeneration.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixItemGeneration.setValue(old));

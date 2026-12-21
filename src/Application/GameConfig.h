@@ -540,6 +540,10 @@ class GameConfig : public Config {
             "With this off, the first candidate gains one chance and the last loses one, including zero-weight matches. "
             "MM8 zero-total pools keep their native first-candidate result in either setting."};
 
+        Bool FixMM8ClubsGeneration = {this, "fix_mm8_clubs_generation", true,
+            "MM8 only. Club treasure is picked from the items tagged as clubs, as the GrayFace patch does. "
+            "In vanilla no item matched a Club treasure request, so monsters meant to drop clubs dropped a Longsword."};
+
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
             "MM6 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, as the "
             "GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest after "

@@ -59,6 +59,13 @@ static mm8::MapTimerTail seededTail(int64_t reference) {
     return bytes;
 }
 
+static mm8::MapTimerTail visitedTail(uint32_t lastVisit) {
+    mm8::MapTimerTail bytes = seededTail(0);
+    for (int kind = 0; kind < 4; ++kind)
+        putWord(&bytes, kind, lastVisit); // A word at the last visit is never stale, so validation keeps the whole tail.
+    return bytes;
+}
+
 static std::string record(int event, int step, EvtOpcode opcode, std::initializer_list<int> payload) {
     std::string bytes;
     for (int value : {static_cast<int>(payload.size()) + 4, event & 255, event >> 8, step, static_cast<int>(std::to_underlying(opcode))})
@@ -148,6 +155,11 @@ class ScopedBank {
     bool paused;
     bool fixed;
 };
+
+static void placeClock(EngineController &game, int64_t ticks) {
+    // Declared clock fixture. A frame polls timers before it advances party time, so the next tick polls here.
+    game.runGameRoutine([&] { pParty->playing_time = Time::fromTicks(ticks); });
+}
 
 static mm8::MapTimerTail parkedOutdoorTail(std::string_view name) {
     const auto &games = engine->_mm8SessionResources->view().originalGames;
@@ -306,4 +318,39 @@ GAME_TEST(MM8MapTimers, CallbackTransitionParksPublishedWordAndInvalidatesRemain
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
     // Native destination timers replace the synthetic bank. The two-map fixture ends here; no old program restore
     // is applied to the destination, and the framework's next-test reset owns the completed map transition.
+}
+
+GAME_TEST(MM8MapTimers, OrdinaryLoopUsesNativeWeeklySetupAndConvertedAnnualRearmFromOneGame) {
+    // Ordinary weekly timers missed the poll at their whole week, and annual long timers rearmed a few ticks early.
+    createClassProfileHero(game);
+    map_timer_test::ScopedBank bank(game);
+    auto fixTape = tapes.config(engine->config->gameplay.FixMapTimers);
+    auto counterTape = tapes.custom([] { return static_cast<int>(engine->_persistentVariables.mapVars[2]); });
+    auto tailTape = tapes.custom([] { return map_timer_test::tail(); });
+
+    const auto weeklyTail = map_timer_test::visitedTail(1);
+    bank.install(map_timer_test::counter(500, EVENT_OnTimer, 2), 1, 2, weeklyTail);
+    test.startTaping();
+    game.tick(); // The poll guard skips the registration frame.
+    map_timer_test::placeClock(game, map_timer_test::week); // Whole seconds drop the two registration ticks.
+    game.tick();
+
+    constexpr int64_t firstDeadline = 100 + map_timer_test::year;
+    constexpr int64_t integerRearm = firstDeadline + map_timer_test::year;
+    const auto annualTail = map_timer_test::visitedTail(100);
+    bank.install(map_timer_test::counter(500, EVENT_OnLongTimer, 0), 100, 100, annualTail);
+    game.tick();
+    map_timer_test::placeClock(game, firstDeadline);
+    game.tick();
+    map_timer_test::placeClock(game, integerRearm);
+    game.tick(); // A year converted through whole seconds ends a few ticks after this poll.
+    game.tick(10); // The next poll comes thirty game seconds later.
+
+    auto firstFiring = annualTail;
+    map_timer_test::putWord(&firstFiring, 0, static_cast<uint32_t>(firstDeadline));
+    auto secondFiring = annualTail;
+    map_timer_test::putWord(&secondFiring, 0, static_cast<uint32_t>(integerRearm + map_timer_test::poll));
+    EXPECT_EQ(fixTape, tape(true));
+    EXPECT_EQ(counterTape, tape(0, 1, 0, 1, 2));
+    EXPECT_EQ(tailTape, tape(weeklyTail, annualTail, firstFiring, secondFiring)); // The ordinary weekly timer owns no word.
 }

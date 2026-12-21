@@ -184,7 +184,8 @@ GAME_TEST(MM8SecretPerception, StashMarksItselfFoundRatherThanItsNeighbour) {
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, secret, fixed));
         game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(), 0);
-        pParty->pCharacters.rosterAt(0).setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(7, MASTERY_NOVICE)); // The stash asks for rank 7.
+        for (Skill skill : {SKILL_PERCEPTION, SKILL_REPAIR}) // The stash asks for rank 7 of Perception, or of Repair before the fix.
+            pParty->pCharacters.rosterAt(0).setSkillValue(skill, CombinedSkillValue(7, MASTERY_NOVICE));
         auto items = tapes.mapItemCount();
         auto own = tapes.questBit(static_cast<QuestBit>(275));
         auto neighbour = tapes.questBit(static_cast<QuestBit>(276));

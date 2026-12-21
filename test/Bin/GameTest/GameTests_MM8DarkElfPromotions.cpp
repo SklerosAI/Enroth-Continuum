@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -200,6 +201,84 @@ GAME_TEST(MM8DarkElfPromotions, SeparateHouseFollowupGatesOnFirstAwardThenClears
                 before[roster].body._achievedAwardsBits[promotedAward] || promote,
                 before[roster].body._achievedAwardsBits[darkElfHonoraryAward] || (slot && *slot > 0 && !promote));
         }
+        EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.back()), registered ? promoted() : mm8::ClassFormIdentity(11, std::nullopt));
+
+        // Post-success repeat: a second ordinary press of the same house 733 button in this same game. Both checked 733
+        // grammars have no visibility gate or topic write, and success gates only on the first member's award, so the
+        // topic stays. Every slot>0 body is now non-source. Only a missing award20 may be added, nothing else.
+        const auto repeat = subjects();
+        std::vector<std::optional<size_t>> slots;
+        int honorary0 = 0;
+        int promoted0 = 0;
+        int gained = 0;
+        for (size_t roster = 0; roster < repeat.size(); ++roster) {
+            slots.push_back(pParty->pCharacters.activeIndexForRoster(roster));
+            honorary0 += repeat[roster].body._achievedAwardsBits[darkElfHonoraryAward];
+            promoted0 += repeat[roster].body._achievedAwardsBits[promotedAward];
+            if (slots.back() && *slots.back() > 0) {
+                EXPECT_FALSE(takesPromotion(repeat[roster].identity));
+                gained += !repeat[roster].body._achievedAwardsBits[darkElfHonoraryAward];
+            }
+        }
+        EXPECT_FALSE(repeat[order[4]].body._achievedAwardsBits[darkElfHonoraryAward]); // New fifth received only award19.
+        const auto *resources = engine->_mm8SessionResources.get();
+        const auto generation = resources ? resources->generation() : 0;
+        const int initialTopic = pNPCStats->pNPCData[initialNpc].dialogue_2_evt_id;
+        const HouseId initialHouse = pNPCStats->pNPCData[initialNpc].house;
+        const bool completed = pParty->_questBits[completionQuest];
+        const bool rescued = pParty->_questBits[rescueQuest];
+        const ItemId held = pParty->pPickedItem.itemId;
+        const int rescueItems = dark_elf_test::countItems();
+        auto activeTape = tapes.custom([] { return static_cast<bool>(pParty->_questBits[activeQuest]); });
+        auto completionTape = tapes.custom([] { return static_cast<bool>(pParty->_questBits[completionQuest]); });
+        auto rescueTape = tapes.custom([] { return static_cast<bool>(pParty->_questBits[rescueQuest]); });
+        auto honoraryTape = tapes.custom([] {
+            int count = 0;
+            for (const auto &body : pParty->pCharacters.roster())
+                count += body._achievedAwardsBits[darkElfHonoraryAward];
+            return count;
+        });
+        auto promotionTape = tapes.custom([] {
+            int count = 0;
+            for (const auto &body : pParty->pCharacters.roster())
+                count += body._achievedAwardsBits[promotedAward];
+            return count;
+        });
+        auto experienceTape = tapes.totalExperience();
+        auto itemTape = tapes.totalItemCount();
+        auto goldTape = tapes.gold();
+        auto foodTape = tapes.food();
+        auto screenTape = tapes.screen();
+        test.startTaping();
+        game.tick(); // Prime the passive tapes with a pre-press frame. No input.
+        choose(game, followupEvent); // Ordinary repeat press. Its helper asserts the visible current 733 button.
+        test.stopTaping();
+        EXPECT_EQ(activeTape, tape(false));
+        EXPECT_EQ(completionTape, tape(completed));
+        EXPECT_EQ(rescueTape, tape(rescued));
+        EXPECT_EQ(honoraryTape, gained ? tape(honorary0, honorary0 + gained) : tape(honorary0));
+        EXPECT_EQ(promotionTape, tape(promoted0));
+        EXPECT_EQ(experienceTape, tape(experienceTape.front()));
+        EXPECT_EQ(itemTape, tape(itemTape.front()));
+        EXPECT_EQ(goldTape, tape(goldTape.front()));
+        EXPECT_EQ(foodTape, tape(foodTape.front()));
+        EXPECT_EQ(screenTape, tape(SCREEN_HOUSE));
+        for (size_t roster = 0; roster < repeat.size(); ++roster) {
+            const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+            EXPECT_EQ(slot, slots[roster]);
+            expectSubject(roster, repeat[roster], repeat[roster].identity, 0, repeat[roster].body._achievedAwardsBits[promotedAward],
+                repeat[roster].body._achievedAwardsBits[darkElfHonoraryAward] || (slot && *slot > 0));
+            EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, repeat[roster].body.inventory));
+        }
+        EXPECT_EQ(pParty->pPickedItem.itemId, held);
+        EXPECT_EQ(dark_elf_test::countItems(), rescueItems);
+        EXPECT_EQ(pNPCStats->pNPCData[followupNpc].dialogue_3_evt_id, followupEvent);
+        EXPECT_EQ(pNPCStats->pNPCData[initialNpc].dialogue_2_evt_id, initialTopic);
+        EXPECT_EQ(pNPCStats->pNPCData[initialNpc].house, initialHouse);
+        EXPECT_EQ(houseNpcs.at(currentHouseNpc).npc, &pNPCStats->pNPCData[followupNpc]);
+        EXPECT_EQ(engine->_mm8SessionResources.get(), resources);
+        if (resources)
+            EXPECT_EQ(resources->generation(), generation);
         EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.back()), registered ? promoted() : mm8::ClassFormIdentity(11, std::nullopt));
     }
 }

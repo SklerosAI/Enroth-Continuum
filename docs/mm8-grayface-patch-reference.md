@@ -188,7 +188,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M25 | Summoning crashed at the monster limit | crash | unchecked | |
 | M26 | `monsters.txt` Body attack type read as Physical | data | replacement | paired-column parser and actual Body/Physical resistance contacts |
 | M27 | Decorations with an ID counted as interactive | interface | bounded accepted | Actual MM8 keyboard targeting retains wells and barrels, skips ID-only fixtures. |
-| M28 | Grandmaster Axe didn't halve armor class | engine | shared, input pending | Shared correction exists; the one-game actual Axe proc, next-hit armor and expiry matrix remains unexecuted. |
+| M28 | Grandmaster Axe didn't halve armor class | engine | bounded accepted | One-game actual Axe proc, next-hit armor class and natural expiry matrix passes. |
 | M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | bounded accepted | Actual severity contacts pass; current source matches retained proof. |
 | M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |
 | M31 | Cosmetic icon fixes | data | port | see D20 |
@@ -216,7 +216,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
-| E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | missing native hire policy | End-TB-before-hire input probes are registered, unexecuted. |
+| E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | `fix_mm8_turn_based_hiring`, actual turn-mode Inn, event and street hires, native-off controls |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
@@ -276,7 +276,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O37 | Movement rounding made walking imprecise and jumps low | engine | unchecked | see S26 |
 | O38 | Save failures on some systems | crash | n/a | |
 | O39 | `games.lod` needed a special sort order | data | n/a | name lookup, `LodReader.cpp:116` |
-| K1 | Hour of Power's Haste part didn't work (Mok) | engine | unchecked | |
+| K1 | Hour of Power's Haste part didn't work (Mok) | engine | bounded accepted | Actual Hour of Power Haste recovery, refusal, expiry weakness and weak recast through real attacks pass. |
 | K2 | Psychic Shock used one-sided damage dice (Mok) | data | corrected | Optional original-bank d12 projection; frozen forty-eight actual impacts, native/off and provider controls pass. |
 | K3 | Rare crash after an Arcomage duel (Mok) | crash | n/a | |
 | K4 | Buggy free disk space check removed (Mok) | crash | n/a | |
@@ -296,7 +296,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
-| H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
+| H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | Actual click on the authored out07 pedestal writes Grandmaster Heroism and never Haste. |
 | H2 | `CheckItemsCount` compared the wrong value | script | bounded accepted | See R9 acceptance note below. |
 | H3 | Artifact skill bonus accumulation | engine | bounded accepted | Native517/ordinary maxima and independent artifact delta pass. Full catalogue remains open. |
 | H4 | Unsafe comparisons in the party-hits-monster routine | engine | bounded accepted | Retained roster49 fixture keeps impact equipment after airborne dismissal and slot compaction. |

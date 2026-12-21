@@ -469,3 +469,7 @@ Existing original-source monster contacts and exact current parser/condition ide
 monster severity correction. The round reaches twenty-one of two hundred whole requirements.
 Historical execution labels remain intact; the pending systems input cohort still awaits the
 unchanged internal resource guard before compilation and meaningful E7/timer counterexamples.
+
+Turn-based hiring, Hour of Power's Haste part, the Heroism pedestal and Grandmaster Axe armor now close on
+one acceptance-bound green round. The round reaches twenty-five of two hundred whole requirements and its
+scheduled full checkpoint.

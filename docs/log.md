@@ -711,3 +711,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   evidence closes GF-M29. The next full checkpoint remains 25.
 - 2026-12-21: Owner-authorized runtime assets, recordings and generated-art exports move to verified SSD storage.
   Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.
+- 2026-12-21: MM8 next-200 round reaches 25 accepted whole requirements; focused and retained source-bound
+  evidence closes GF-E7, GF-K1, GF-H1, GF-M28. The next full checkpoint remains 25.

@@ -3801,6 +3801,33 @@ the unchanged Poison1 control. The relevant parser, consumer and test sources st
 evidence; condition protection and native-record controls supplement the contacts. This is retained
 executed evidence, with no new-build or fresh-file onset claim and no original faulty-mode switch.
 
+### GF-E7
+
+A recruit joining in turn-based mode ends turn-based mode first, as GrayFace does, behind the default-on
+fix_mm8_turn_based_hiring option. Actual Return-key turn mode precedes every row. Native Inn hire, Add Players
+event faces, street JOIN and house JOIN all end turn mode and append the recruit, while full and duplicate
+attempts end turn mode and keep their native refusals. Street decline keeps turn mode. The frozen tests went red
+on the unfixed source after complete input, and three existing native refusal controls keep the original policy
+with the option off.
+
+### GF-K1
+
+Hour of Power's Haste part works. One initialized game casts actual Master Hour of Power and measures four
+real attack recovery debits. The Haste reduction applies, a shorter Fire Haste is refused without replacing the
+composite payload, natural expiry leaves the party weak and removes the reduction, and a weak recast suppresses
+Haste while applying the other four effects.
+
+### GF-H1
+
+The authored Heroism pedestal casts Heroism. An actual click on the single original out07 pedestal writes
+Grandmaster rank-five Heroism with its duration and melee bonus, and no sampled frame publishes Haste.
+
+### GF-M28
+
+Grandmaster Axe halves armor class through the shared correction. One initialized game makes twelve actual
+attacks over ten rows covering the proc chance, the physical save, the halved armor on the next hit and natural
+expiry, with legal one- and two-handed Axe controls. The shared CanBeDamaged policy stays explicit.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

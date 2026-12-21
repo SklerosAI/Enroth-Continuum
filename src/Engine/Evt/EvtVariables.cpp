@@ -1275,6 +1275,11 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
         return;
     }
 
+    // Native MM8 truncates the operand before saturating either persistent byte bank.
+    if (engine->gameTitle() == GameTitle::MM8 && var_type >= VAR_MapPersistentVariable_0 &&
+        var_type <= VAR_MapPersistentDecorVariable_24)
+        val = static_cast<uint8_t>(val);
+
     if (var_type >= VAR_MapPersistentVariable_0 && var_type <= VAR_MapPersistentVariable_74) {
         if (255 - val > engine->_persistentVariables.mapVars[std::to_underlying(var_type) - std::to_underlying(VAR_MapPersistentVariable_0)]) {
             engine->_persistentVariables.mapVars[std::to_underlying(var_type) - std::to_underlying(VAR_MapPersistentVariable_0)] += val;

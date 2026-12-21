@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <cmath>
 #include <deque>
 #include <string>
 #include <utility>
@@ -4960,7 +4961,20 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
         pMonster->radius = monsterDesc->monsterRadius;
         pMonster->height = monsterDesc->monsterHeight;
         pMonster->moveSpeed = monsterDesc->movementSpeed;
-        pMonster->initialPosition = engine->gameTitle() == GameTitle::MM6 ? mm6Position : spawn->position;
+        if (engine->gameTitle() == GameTitle::MM8) {
+            // MM8 stores actor coordinates as signed words before the full-width ring checks below.
+            const auto nativeWord = [](float coordinate) {
+                float word = std::fmod(std::trunc(coordinate), 65536.0f);
+                if (word > 32767.0f)
+                    word -= 65536.0f;
+                if (word < -32768.0f)
+                    word += 65536.0f;
+                return word;
+            };
+            pMonster->initialPosition = Vec3f(nativeWord(spawn->position.x), nativeWord(spawn->position.y), nativeWord(spawn->position.z));
+        } else {
+            pMonster->initialPosition = engine->gameTitle() == GameTitle::MM6 ? mm6Position : spawn->position;
+        }
         pMonster->pos = pMonster->initialPosition;
         pMonster->tetherDistance = 256;
         pMonster->sectorId = pSector;

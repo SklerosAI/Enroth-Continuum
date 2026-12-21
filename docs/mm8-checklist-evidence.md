@@ -3770,6 +3770,29 @@ the unchanged full test then passes, followed by a layout-only identical-token c
 rows across ten adverse Relics conserve items and all other owners. Twelve current shared-title checks and
 four translation-unit static checks pass. No unsanitized arm64 crash or whole-event closure is claimed.
 
+### GF-S22
+
+The precise already-open chest portrait branch permits a recovering member under the default-on port option.
+Six actual input rows in one game verify recovery, native-off refusal, ready and sleeping-zero baselines, loot
+ownership and the same-owner inventory toggle. The frozen red completes with the wrong recipient; its unchanged
+case passes after repair. Official S22 is unconditional; the comparison switch is explicitly port policy.
+
+### GF-K2
+
+Psychic Shock uses twelve-sided dice in the recognized complete original numeric bank under its default-on
+load-time option: twelve plus one die per Mind skill point. Native decode/off, unknown numeric banks, selected
+text and later overrides retain their owners. A frozen learned-book case completes forty-eight actual impacts
+before and after correction. Enabled provider units and unchanged original formula/catalogue controls pass.
+Finite restore-call review establishes that this resource projection is not serialized or reloaded by saves.
+
+### GF-S11
+
+The existing quick-key admission uses the configured spell's own school. A finite mapping review covers all
+ninety-nine regular native spells and the nine school boundaries behind the original missing-decrement defect.
+Actual native-eleven Incinerate input distinguishes Fire from adjacent Air mastery at four SP endpoints, using
+explicitly modified full numeric providers. Both admission and projectile contacts pass. Native fees are not
+claimed to vary; the earlier limited native-fee skip draft is preserved separately and earns no proof credit.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -1655,6 +1655,17 @@ count-mismatched table refuses before lookup. Malformed links and unowned genera
 the sibling scratch NPC bank is not borrowed as an MM8 source. A safe type query requires an admitted record,
 rather than treating a broad numeric range as proof that such a record exists.
 
+## Quick-spell school admission
+
+The configured quick key prices its stored spell using that spell's own school mastery, independently of the
+remembered book page. The original missing-decrement defect affects the nine regular native school boundaries.
+The current semantic mapping covers all ninety-nine regular spells. An actual native-eleven Incinerate fixture
+contrasts Fire Grandmaster with Air Novice under two complete modified numeric providers and four SP endpoints.
+It observes admission, fallback attack, projectile flight and receiving damage. The provider costs are declared
+prerequisites, not evidence that original fees vary by mastery. The full numeric owner restores after the case.
+An earlier chosen-buff native-fee draft is retained privately and is not regular evidence or a claimed absence
+of the original defect. No production quick-key change is needed for this disposition.
+
 ## Stat screen colors
 
 The shared stat-color helper follows the trilogy GrayFace correction: a zero base uses a divisor of minus one,

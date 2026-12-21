@@ -135,7 +135,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S8 | Item spells misbehaved on the first inventory item | engine | replacement | first physical record, all four item spells through actual book/scroll pixel targeting |
 | S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-s9) |
 | S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | bounded accepted | Actual non-front MM8 melee/arrow zero-recovery selection passes. |
-| S11 | Quick Spell checked spell points with another school's mastery | engine | shared | `KeyboardInputHandler.cpp:260` |
+| S11 | Quick Spell checked spell points with another school's mastery | engine | verified | Own-school mapping; native-eleven configured-key endpoints and finite regular-spell boundary review. |
 | S12 | The game failed when started from another folder | crash | n/a | |
 | S13 | Unconscious characters identified and repaired items in shops (`FixDeadPlayerIdentifyItem`) | engine | bounded accepted | MM6/MM8 shop guard. Native inventory refusal remains independent. |
 | S14 | Crash on a facet without vertices | crash | unchecked | |
@@ -146,7 +146,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
 | S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, actual book/water six-clock-journey controls |
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
-| S22 | Inactive characters couldn't use chests | engine | unchecked | |
+| S22 | Inactive characters couldn't use chests | engine | corrected | Chest portrait recovery refusal removed under default-on port option; frozen actual selection and ownership checks. |
 | S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | shared | MM6/MM8 `fix_map_timers`. MM8 native words and fresh-file continuation. |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
@@ -277,7 +277,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O38 | Save failures on some systems | crash | n/a | |
 | O39 | `games.lod` needed a special sort order | data | n/a | name lookup, `LodReader.cpp:116` |
 | K1 | Hour of Power's Haste part didn't work (Mok) | engine | unchecked | |
-| K2 | Psychic Shock used one-sided damage dice (Mok) | data | source candidate | Original-bank d12 correction is optional. Native/off and custom banks stay intact. Runtime gates pending. |
+| K2 | Psychic Shock used one-sided damage dice (Mok) | data | corrected | Optional original-bank d12 projection; frozen forty-eight actual impacts, native/off and provider controls pass. |
 | K3 | Rare crash after an Arcomage duel (Mok) | crash | n/a | |
 | K4 | Buggy free disk space check removed (Mok) | crash | n/a | |
 
@@ -285,8 +285,10 @@ K2's `fix_mm8_psychic_shock` option takes effect when numeric spell rules load. 
 sides in the complete recognized original numeric bank, giving twelve plus one twelve-sided die per Mind skill
 point. The pure decoder defaults to the original one-sided dice. Modified numeric banks and later rule overrides
 retain their values. A custom `spells.txt` owns its type, flags and wording independently and does not suppress a
-correction to an original numeric bank. The source candidate and its ordinary book-input proposal are unbuilt.
-This row remains open pending the actual regression and continuation gates.
+correction to an original numeric bank. Forty-eight ordinary learned-book impacts pass with original/custom text,
+native-off and later numeric providers; enabled units verify complete-bank recognition and unknown-bank refusal.
+The frozen actual startup input first reproduced one-sided damage. Numeric resource rules are not serialized,
+and the finite restore-call review establishes that loading a save does not reinstall a different projection.
 
 ## Hook-only fixes
 

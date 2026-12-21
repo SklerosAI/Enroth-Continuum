@@ -460,3 +460,7 @@ The actual negative-over-zero stat-screen repair closes GF-O33 with exact pinned
 red-to-green input evidence. The round reaches seventeen of two hundred. Its explicit priority substitution
 preserves the fullscreen-flash requirement in the remaining backlog. Event/chest and further spell candidates
 retain their separate verification gates. Full validation remains due at twenty-five accepted requirements.
+
+Chest portrait selection and original Psychic Shock resource correction reach whole-requirement acceptance with frozen
+actual-input evidence. The round reaches 20 of two hundred. Focused shared-title and provider checks pass; broader
+event, provider and file-transaction requirements retain their separate gates.

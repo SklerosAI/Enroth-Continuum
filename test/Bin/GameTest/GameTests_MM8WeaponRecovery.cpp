@@ -113,3 +113,46 @@ GAME_TEST(MM8WeaponRecovery, ActualArtifactBowShotsUseEffectiveRankByDefaultAndS
         EXPECT_EQ(hero.GetAttackRecoveryTime(true), base[0]);
     }
 }
+
+GAME_TEST(MM8WeaponRecovery, StandingPartyRecoversAtFullSpeedWithRunOn) {
+    // A party standing still with the run toggle on recovered at half speed.
+    const bool alwaysRun = engine->config->settings.AlwaysRun.value();
+    MM_AT_SCOPE_EXIT(engine->config->settings.AlwaysRun.setValue(alwaysRun));
+    ASSERT_NO_FATAL_FAILURE(recovery::create(game));
+    Character &hero = pParty->pCharacters[0];
+    for (bool run : {true, false}) {
+        SCOPED_TRACE(run);
+        engine->config->settings.AlwaysRun.setValue(run);
+        hero.timeToRecovery = Duration::fromMinutes(10); // Declared recovery fixture, longer than the wait.
+        auto time = tapes.time();
+        auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(timer.front() - timer.back(), time.delta());
+    }
+}
+
+GAME_TEST(MM8WeaponRecovery, RunningPartyRecoversAtHalfSpeed) {
+    // A party running with the run toggle on recovers at half speed.
+    const bool alwaysRun = engine->config->settings.AlwaysRun.value();
+    MM_AT_SCOPE_EXIT(engine->config->settings.AlwaysRun.setValue(alwaysRun));
+    ASSERT_NO_FATAL_FAILURE(recovery::create(game));
+    engine->config->settings.AlwaysRun.setValue(true);
+    Character &hero = pParty->pCharacters[0];
+    hero.timeToRecovery = Duration::fromMinutes(10); // Declared recovery fixture, longer than the run.
+    auto time = tapes.time();
+    auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    auto position = tapes.custom([] { return pParty->pos; });
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(); // The party starts running.
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    pParty->_roundingDt = 0_ticks; // Halving carries an odd tick into the next frame.
+    game.tick();
+    test.stopTaping();
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_NE(position.front(), position.back());
+    EXPECT_EQ(timer.front() - timer.back(), time.delta() / 2);
+}

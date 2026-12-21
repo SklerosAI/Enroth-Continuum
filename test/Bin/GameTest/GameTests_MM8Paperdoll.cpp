@@ -1467,6 +1467,39 @@ GAME_TEST(MM8Paperdoll, NativeBodyRestrictionsRefuseMinotaurHeadFeetAndDragonWea
     }
 }
 
+GAME_TEST(MM8Paperdoll, LeftEdgeOfTheDollTakesAHeldRing) {
+    // The leftmost 8 pixels of the paper doll ignored clicks, so a ring dropped there stayed on the cursor. The ring is
+    // a fixture.
+    for (int x : {466, 468, 475}) {
+        SCOPED_TRACE(x);
+        test.prepareForNextTest();
+        createPaperdollHero(game);
+        ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+        const ItemId ringId = paperdollItemType(ITEM_TYPE_RING);
+        Item ring;
+        mm8::setItemIdIntoNull(&ring, ringId, std::to_underlying(ITEM_IDENTIFIED));
+        pParty->setHoldingItem(ring);
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto rings = charTapes.custom(0, [](const Character &character) {
+            int result = 0;
+            for (ItemSlot slot : allRingSlots())
+                result += static_cast<bool>(character.inventory.entry(slot));
+            return result;
+        });
+        test.startTaping();
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(x, 200));
+        game.tick();
+        if (x < mm8PaperdollViewport.x) { // Left of the doll, the click lands on neither the doll nor the backpack.
+            EXPECT_EQ(held, tape(ringId));
+            EXPECT_EQ(rings.size(), 1);
+        } else {
+            EXPECT_EQ(held, tape(ringId, ITEM_NULL));
+            EXPECT_EQ(rings.delta(), 1);
+        }
+    }
+}
+
 static void prepareNativeSkillFixture(Character *character, Skill skill, int rank) {
     // Synthetic learned-state fixture, using an actual native class that can train this skill through Expert.
     const int native = *mm8::nativeSkill(skill);

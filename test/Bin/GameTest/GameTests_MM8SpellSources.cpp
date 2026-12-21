@@ -180,6 +180,50 @@ GAME_TEST(MM8SpellSources, WandsCastTheirNativeSpells) {
     }
 }
 
+GAME_TEST(MM8SpellSources, EmptyWandBreaksOnTheNextAttack) {
+    // An MM8 wand at 0 charges stayed whole in the hand. It neither vanished as in the original nor broke as in the
+    // GrayFace patch.
+    for (bool destroyEmpty : {false, true}) {
+        SCOPED_TRACE(destroyEmpty);
+        test.prepareForNextTest();
+        createHero(game);
+        clearMonsters(game);
+        engine->config->gameplay.DestroyDischargedWands.setValue(destroyEmpty);
+        Character &hero = pParty->pCharacters[0];
+        if (InventoryEntry held = hero.inventory.entry(ITEM_SLOT_MAIN_HAND))
+            hero.inventory.take(held);
+        Item wand(static_cast<ItemId>(152)); // Witch's Wand of Fire.
+        wand.numCharges = 1;
+        wand.maxCharges = 5;
+        ASSERT_TRUE(hero.inventory.equip(ITEM_SLOT_MAIN_HAND, wand));
+        const int dummy = spawnDummyAhead(game, 300);
+        auto chargesTape = tapes.custom([] { return wandCharges(0); });
+        auto brokenTape = tapes.custom([] {
+            InventoryConstEntry held = pParty->pCharacters[0].inventory.entry(ITEM_SLOT_MAIN_HAND);
+            return held && held->IsBroken();
+        });
+        test.startTaping();
+        game.tick();
+
+        game.pointMouseAtActor(dummy);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int i = 0; i < 1000 && hero.timeToRecovery > 0_ticks; i++)
+            game.tick(); // The hero recovers from the wand cast.
+        ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+
+        if (destroyEmpty) {
+            EXPECT_EQ(chargesTape, tape(1, -1));
+            EXPECT_EQ(brokenTape, tape(false));
+        } else {
+            EXPECT_EQ(chargesTape, tape(1, 0));
+            EXPECT_EQ(brokenTape, tape(false, true));
+        }
+    }
+}
+
 GAME_TEST(MM8SpellSources, SummonWispScrollSummonsForTheFifthMember) {
     // An MM8 Summon Wisp scroll cast MM7's Summon Elemental, which MM8 has no spell number for, and the cast threw. The
     // fifth member reads it from the portrait and summons a wisp without spell points. A reader who can't act keeps

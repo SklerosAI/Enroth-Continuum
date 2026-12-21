@@ -697,6 +697,39 @@ GAME_TEST(MM8ItemUse, OtherReagentsAreRefusedAndKept) {
     EXPECT_EQ(itemUseSounds(sounds), tape(SOUND_error));
 }
 
+GAME_TEST(MM8ItemUse, RepeatedPureMightPotionStaysInTheHand) {
+    // A second Pure Might potion was used up although it did nothing. The earlier drink and the potion are fixtures.
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        createHero(game, CLASS_MM8_KNIGHT);
+        engine->config->gameplay.FixWastedBlackPotion.setValue(fixed);
+        pParty->pCharacters[0]._pureStatPotionUsed[ATTRIBUTE_MIGHT] = true;
+        packFixture(ITEM_POTION_PURE_MIGHT);
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto count = tapes.totalItemCount(ITEM_POTION_PURE_MIGHT);
+        auto might = charTapes.stat(0, ATTRIBUTE_MIGHT);
+        auto recovery = charTapes.isRecovering(0);
+        auto speeches = tapes.speeches();
+        test.startTaping();
+        game.tick();
+        liftFromInventory(game, ITEM_POTION_PURE_MIGHT);
+        useOnPortrait(game, 0);
+        EXPECT_EQ(might.size(), 1);
+        if (fixed) {
+            EXPECT_EQ(held, tape(ITEM_NULL, ITEM_POTION_PURE_MIGHT));
+            EXPECT_EQ(count, tape(1));
+            EXPECT_EQ(recovery, tape(false));
+            EXPECT_TRUE(speeches.flatten().empty());
+        } else {
+            EXPECT_EQ(held, tape(ITEM_NULL, ITEM_POTION_PURE_MIGHT, ITEM_NULL));
+            EXPECT_EQ(count, tape(1, 0));
+            EXPECT_EQ(recovery, tape(false, true));
+            EXPECT_EQ(speeches.flatten(), tape(SPEECH_DRINK_POTION));
+        }
+    }
+}
+
 GAME_TEST(MM8Horseshoe, DefaultChoiceAcceptsEveryValueOnTheBodyOrFifthPortraitOnce) {
     horseshoe_test::Setting choice(nullptr);
     createHero(game, CLASS_MM8_KNIGHT);

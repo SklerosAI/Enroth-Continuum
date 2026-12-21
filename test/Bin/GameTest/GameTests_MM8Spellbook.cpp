@@ -39,6 +39,8 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UISpellbook.h"
 
+#include "Io/KeyboardActionMapping.h"
+
 #include "Utility/Math/TrigLut.h"
 
 static void createHero(EngineController &game, Class clazz) {
@@ -501,6 +503,38 @@ GAME_TEST(MM8Spellbook, NewCasterBooksStartOnTheirFirstLearnedSchool) {
     }
 }
 
+
+GAME_TEST(MM8Spellbook, QuickCastKeyInTheOpenBookKeepsTheQuickSpell) {
+    // The quick spell key pressed in the open spellbook set the quick spell to -1, and the character screen crashed.
+    ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_VAMPIRE));
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job, MM8 can't reach one yet.
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE, true);
+    hero.mana = 100;
+    auto quick = charTapes.quickSpell(0);
+    auto mana = charTapes.mp(0);
+    auto screen = tapes.screen();
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(openNativeBook(game));
+    game.pressGuiButton("SpellBook_School10");
+    game.tick();
+    game.pressGuiButton("SpellBook_Spell1");
+    game.tick();
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    game.tick();
+    game.pressGuiButton("SpellBook_Exit");
+    game.tick(2); // The exit button queues the close for the next frame.
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
+    game.tick(2); // The key queues the Inventory for the next frame.
+
+    EXPECT_EQ(quick, tape(SPELL_NONE, SPELL_VAMPIRE_LEVITATE));
+    EXPECT_EQ(mana, tape(100));
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_SPELL_BOOK, SCREEN_GAME, SCREEN_CHARACTERS));
+}
 
 GAME_TEST(MM8Spellbook, InstalledDarkElfAndDragonQuickSpellsUseTheirRacialSchools) {
     struct Ability { int base; int page; int slot; Skill skill; SpellId spell; int cost; };

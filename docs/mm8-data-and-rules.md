@@ -662,6 +662,13 @@ which check occupied membership after the dispatcher's fallback. Party-owned ope
 fixed slot is empty. Character rewards, class changes and experience do not gain phantom recipients. Inactive
 compatibility recipients skip portrait animation while retaining the operation's sound and state effects.
 
+Question continuations enter a fresh event interpreter and reselect the implicit recipient. An earlier explicit
+ForPartyMember selection is not retained across the yield. ShowFace and ReceiveDamage use their own operands,
+independently of that inherited selector. Native-off ReceiveDamage with its active operand and no selected member
+skips damage and continues the event. The default inactive-party correction retains its eligible entry stand-in.
+The original GrayFace hook temporarily supplies an actual global member, so chest admission needs a separate
+composition check. The port's virtual variable-recipient stand-in does not by itself prove that chest behavior.
+
 Native EVT Set Class to Lich transforms stored state independently of the previous native class. It floors the four
 unsigned elemental base resistance words at 20, writes Mind/Body base words as 65000, saves current appearance as
 previous appearance, and chooses Lich face/voice from current face sex. Repeating Set repeats the transformation and
@@ -1640,6 +1647,14 @@ MM8 NPC record and type queries share the owned native-table admission boundary.
 count-mismatched table refuses before lookup. Malformed links and unowned generated links have distinct refusals;
 the sibling scratch NPC bank is not borrowed as an MM8 source. A safe type query requires an admitted record,
 rather than treating a broad numeric range as proof that such a record exists.
+
+## Stat screen colors
+
+The shared stat-color helper follows the trilogy GrayFace correction: a zero base uses a divisor of minus one,
+while nonzero bases keep signed ratio behavior. Negative actual values with a zero base therefore draw Yellow.
+Equal values remain White and higher actual values remain Green. The widened numerator preserves the original
+bounded stat results while avoiding signed multiplication overflow. Actual equipment, Disease and Stats-tab
+input supply the zero-base and signed-value observations.
 
 ## Acid weapon enchantment
 

@@ -2073,8 +2073,9 @@ Color UI_GetHealthManaAndOtherQualitiesStringColor(int actual_value,
     if (actual_value == base_value) {
         return colorTable.White; // Default - white.
     } else if (actual_value < base_value) {
-        if (100 * actual_value / base_value >=
-            25)  // Yellow( current_pos > 1/4 )
+        // GrayFace's stat-color hook uses -1 for a zero base and preserves signed division otherwise.
+        const int divisor = base_value == 0 ? -1 : base_value;
+        if (100LL * actual_value / divisor >= 25)  // Yellow above the quarter-base threshold.
             R = 255, G = 255, B = 100;
         else  // Red( current_pos < 1/4 )
             R = 255, G = 0, B = 0;

@@ -1311,6 +1311,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 character.playEmotion(ir.data.portrait_id, 0_ticks);
             break;
         case EVENT_ReceiveDamage:
+            // Native MM8's own active operand exits when no member is selected. The optional inactive-member
+            // correction supplies its event-wide stand-in separately; variable-recipient fallback is unrelated.
+            if (engine->gameTitle() == GameTitle::MM8 && !engine->config->gameplay.FixInactivePartyEvents.value() &&
+                ir.who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter())
+                break;
             for (Character &character : iterateCharacters(resolveTarget(ir.who), grng))
                 character.receiveDamage(ir.data.damage_descr.damage, ir.data.damage_descr.damage_type);
             break;

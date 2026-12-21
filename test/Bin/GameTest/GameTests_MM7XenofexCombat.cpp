@@ -60,6 +60,8 @@ static void leaveThroughExit(EngineController &game) {
     ASSERT_NE(exit, pIndoor->faces.end());
     auto [position, yaw] = approachFace(*exit);
     game.teleportTo(MAP_COLONY_ZOD, position, yaw);
+    while (!pParty->hasActiveCharacter())
+        game.tick(); // The party recovers from its last blows, an exit needs a character who can act.
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);

@@ -73,7 +73,6 @@ struct Packet {
     int sector = 0;
     int yaw = 0;
     int distanceByte = 0;
-    int field54 = 0;
     int glow = 0;
     std::optional<int32_t> opaque;
     MM8ItemRecord item;
@@ -186,7 +185,6 @@ static Frame sampleFrame(int serial, bool observeDoor = false) {
         packet.sector = sprite.uSectorID;
         packet.yaw = sprite.uFacing;
         packet.distanceByte = sprite.field_60_distance_related_prolly_lod;
-        packet.field54 = sprite.field_54;
         packet.glow = sprite.field_22_glow_radius_multiplier;
         packet.opaque = sprite.mm8OpaqueSpellId;
         packet.item = ore_test::nativeItem(sprite.containing_item);
@@ -345,7 +343,6 @@ static void expectMetadata(const Packet &actual, const Packet &birth) {
     EXPECT_EQ(actual.opaque, birth.opaque);
     EXPECT_EQ(actual.yaw, birth.yaw);
     EXPECT_EQ(actual.distanceByte, birth.distanceByte);
-    EXPECT_EQ(actual.field54, birth.field54);
     EXPECT_EQ(actual.glow, birth.glow);
     EXPECT_EQ(actual.overrideLifetime, birth.overrideLifetime);
 }

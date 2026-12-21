@@ -2,6 +2,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ChestTestHelpers.h"
 #include "MM8GrayFaceOwnerTestHelpers.h"
 #include "MM8EventSkillDoorTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"

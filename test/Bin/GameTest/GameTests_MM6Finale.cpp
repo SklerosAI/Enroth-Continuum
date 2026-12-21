@@ -2,6 +2,7 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
@@ -70,12 +71,15 @@ static void blast(EngineController &game, int actorId, Vec3f position, int viewY
     // The boss is down to its last hit point, a new party can't wear down 1300. The first character fires the blaster
     // at it until it falls.
     pActors[actorId].hp = 1;
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    engine->config->debug.NoDamage.setValue(true); // The boss shoots back and can fell the shooter before a bolt hits.
     game.teleportTo(engine->_currentLoadedMapId, position, viewYaw);
     game.pointMouseAtActor(actorId);
     for (int shot = 0; shot < 100 && pActors[actorId].aiState != Dying && pActors[actorId].aiState != Dead; shot++) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
+    engine->config->debug.NoDamage.setValue(noDamage);
     ASSERT_TRUE(pActors[actorId].aiState == Dying || pActors[actorId].aiState == Dead);
 }
 

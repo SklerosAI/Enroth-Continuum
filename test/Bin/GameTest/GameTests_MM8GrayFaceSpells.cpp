@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -294,31 +295,33 @@ GAME_TEST(MM8GrayFaceSpells, WaitBeforeDawnUsesNightMinuteCacheOnlyWithFixAndNat
     }
 }
 
-GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinMassSpellDepth) {
+GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinRangedAttackDepth) {
     // Souldrinker drained monsters far beyond the party, as far away as the mouse could identify them.
-    const int initial = engine->config->gameplay.MassSpellDepth.value();
-    MM_AT_SCOPE_EXIT(engine->config->gameplay.MassSpellDepth.setValue(initial));
+    AnyConfigEntry *range = engine->config->gameplay.entry("fix_mm8_souldrinker_range");
+    const std::string initial = range ? range->string() : "";
+    MM_AT_SCOPE_EXIT(if (range) range->setString(initial));
     ASSERT_NO_FATAL_FAILURE(createAtPlane(game, CLASS_MM8_NECROMANCER));
     ASSERT_NO_FATAL_FAILURE(promoteCaster(game));
     auto &hero = pParty->pCharacters[0];
     ASSERT_EQ(hero.maxSkillMastery(SKILL_DARK), MASTERY_GRANDMASTER);
     hero.setSkillValue(SKILL_DARK, CombinedSkillValue(10, MASTERY_GRANDMASTER));
     hero.setSpellKnown(SPELL_DARK_SOULDRINKER);
-    const int vanillaDepth = engine->config->gameplay.MouseInfoDepthOutdoor.value(); // Vanilla Souldrinker reached as far as the mouse info depth.
-    for (bool vanilla : {false, true}) {
-        SCOPED_TRACE(vanilla);
-        engine->config->gameplay.MassSpellDepth.setValue(vanilla ? vanillaDepth : engine->config->gameplay.MassSpellDepth.defaultValue());
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        if (range)
+            range->setString(fixed ? "true" : "false");
         for (Actor &actor : pActors)
             actor.aiState = Removed;
         ASSERT_NO_FATAL_FAILURE(settle(game));
         hero.mana = 500;
         const int nearby = game.spawnMonster(ahead(2000, -200), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+        const int ranged = game.spawnMonster(ahead(4600), static_cast<MonsterId>(4), SPAWN_DUMMY)->id; // Past the other mass spells, within a bow shot.
         const int distant = game.spawnMonster(ahead(6000, 200), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
-        for (int id : {nearby, distant})
+        for (int id : {nearby, ranged, distant})
             pActors[id].hp = 1000;
         game.tick(); // Souldrinker drains the monsters drawn in the last frame.
-        ASSERT_EQ(render->getActorsInViewport(vanillaDepth).size(), 2);
-        auto hp = actorTapes.hps({nearby, distant});
+        ASSERT_EQ(render->getActorsInViewport(engine->config->gameplay.MouseInfoDepthOutdoor.value()).size(), 3);
+        auto hp = actorTapes.hps({nearby, ranged, distant});
         auto mp = charTapes.mp(0);
         test.startTaping();
         game.castSpell(0, SPELL_DARK_SOULDRINKER);
@@ -326,8 +329,9 @@ GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinMassSpellDepth) 
             game.tick();
         test.stopTaping();
         ASSERT_LT(mp.delta(), 0);
-        EXPECT_EQ(hp.front(), std::vector<int>({1000, 1000}));
+        EXPECT_EQ(hp.front(), std::vector<int>({1000, 1000, 1000}));
         EXPECT_LT(hp.slice(0).back(), 1000);
-        EXPECT_EQ(hp.slice(1).back() < 1000, vanilla);
+        EXPECT_LT(hp.slice(1).back(), 1000);
+        EXPECT_EQ(hp.slice(2).back() < 1000, !fixed);
     }
 }

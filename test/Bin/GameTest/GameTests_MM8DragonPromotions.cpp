@@ -235,6 +235,43 @@ GAME_TEST(MM8DragonPromotions, OriginalAndRegisteredInitialAndFollowupUseAllThre
             }
             const auto fifthTarget = registered ? promoted() : mm8::ClassFormIdentity{15, std::nullopt};
             EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.back()), fifthTarget);
+
+            // Second ordinary followup press at the same actual site, same game, no new fixtures. The admitted
+            // followup grammar (MM8PromotionBindings.cpp:500-544) has no topic or quest write, so the topic remains
+            // and choose() requires its live button and current context. Slot zero keeps the explicit honorary
+            // gate above. Every later occupant is now outside the source role, so a repeat may only add honorary.
+            const auto repeated = subjects();
+            const int repeatedItems = countItems();
+            const bool repeatedActive = pParty->_questBits[activeQuest];
+            const bool repeatedVisible = pParty->_questBits[visibleQuest];
+            const auto repeatedGold = pParty->GetGold();
+            const auto repeatedBank = pParty->GetBankGold();
+            const auto repeatedFood = pParty->GetFood();
+            for (size_t roster = 0; roster < repeated.size(); ++roster) {
+                const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+                ASSERT_FALSE(slot && *slot > 0 && takesPromotion(repeated[roster].identity)); // Nothing left to promote.
+            }
+            choose(game, site, followupEvent);
+            for (size_t roster = 0; roster < repeated.size(); ++roster) {
+                const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+                expectSubject(roster, repeated[roster], repeated[roster].identity, 0,
+                    repeated[roster].body._achievedAwardsBits[promotedAward],
+                    repeated[roster].body._achievedAwardsBits[dragonHonoraryAward] || (slot && *slot > 0));
+                EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, repeated[roster].body.inventory));
+            }
+            EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.back()), fifthTarget);
+            EXPECT_EQ(countItems(), repeatedItems);
+            EXPECT_EQ(pParty->_questBits[activeQuest], repeatedActive);
+            EXPECT_EQ(pParty->_questBits[visibleQuest], repeatedVisible);
+            EXPECT_EQ(pParty->GetGold(), repeatedGold);
+            EXPECT_EQ(pParty->GetBankGold(), repeatedBank);
+            EXPECT_EQ(pParty->GetFood(), repeatedFood);
+            EXPECT_EQ(pNPCStats->pNPCData[mainNpc].dialogue_3_evt_id, followupEvent);
+            EXPECT_EQ(pNPCStats->pNPCData[relocatedNpc].dialogue_3_evt_id, followupEvent);
+            EXPECT_EQ(pNPCStats->pNPCData[siteSpec(site).npc].house, siteSpec(site).house);
+            EXPECT_FALSE(topicButton().empty());
+            const int successReply = engine->_globalEventMap.instruction(followupEvent, 5).data.text_id;
+            EXPECT_EQ(current_npc_text, pNPCTopics.at(successReply - 1).pText); // Not the step3 missing-award reply.
         }
     }
 }

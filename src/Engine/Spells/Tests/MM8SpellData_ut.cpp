@@ -112,7 +112,7 @@ static Blob acidBurstSource(std::string_view school) {
         "28\tx\tSynthetic neighbor\tnone\tneighbor\tdescription\tbasic\texpert\tmaster\tgrandmaster\t\t\r\n");
 }
 
-UNIT_TEST(MM8SpellData, AcidBurstParserOptionMatchesOnlyMM8LiteralNoneAndPreservesCustomDamageTags) {
+UNIT_TEST(MM8SpellData, UnknownSpellProviderRetainsItsAcidBurstTagRegardlessOfCorrectionOption) {
     ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
     const std::array cases = {std::pair{"none", DAMAGE_PHYSICAL}, std::pair{"NoNe", DAMAGE_PHYSICAL},
         std::pair{"none ", DAMAGE_PHYSICAL}, std::pair{"\"none\"", DAMAGE_PHYSICAL}, std::pair{"unknown", DAMAGE_PHYSICAL},
@@ -125,8 +125,7 @@ UNIT_TEST(MM8SpellData, AcidBurstParserOptionMatchesOnlyMM8LiteralNoneAndPreserv
                 SCOPED_TRACE(std::to_underlying(title));
                 SpellStats parsed;
                 parsed.Initialize(acidBurstSource(tag), title, fixed);
-                const bool matches = title == GameTitle::MM8 && fixed && (std::string_view(tag) == "none" || std::string_view(tag) == "NoNe");
-                EXPECT_EQ(parsed.pInfos[SPELL_WATER_ACID_BURST].damageType, matches ? DAMAGE_WATER : native);
+                EXPECT_EQ(parsed.pInfos[SPELL_WATER_ACID_BURST].damageType, native);
                 EXPECT_EQ(parsed.pInfos[static_cast<SpellId>(28)].damageType, DAMAGE_PHYSICAL);
             }
     SpellStats nativeCaller;
@@ -149,4 +148,36 @@ UNIT_TEST(MM8SpellData, OwnedAcidBurstSourceRetainsPhysicalOffAndUsesWaterOn) {
     for (SpellId spell : native.pInfos.indices())
         if (spell != SPELL_WATER_ACID_BURST)
             EXPECT_EQ(native.pInfos[spell].damageType, patched.pInfos[spell].damageType) << std::to_underlying(spell);
+}
+
+UNIT_TEST(MM8SpellData, UnrecognizedProviderKeepsExplicitTargetFlagsAndDescriptionWording) {
+    ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
+    pSpellDatas[SPELL_WATER_POISON_SPRAY].flags = {};
+    pSpellDatas[SPELL_LIGHT_DAY_OF_PROTECTION].flags = {};
+    const auto row = [](SpellId id, std::string_view flags, std::string_view description) {
+        return std::to_string(std::to_underlying(id)) + "\tx\tCustom spell\tdark\tcustom\t" + std::string(description) +
+            "\tbasic\texpert\tmaster\tgrandmaster\t" + std::string(flags) + "\t\r\n";
+    };
+    const Blob source = Blob::fromString("header\r\nheader\r\n" +
+        row(SPELL_WATER_POISON_SPRAY, "", "custom source") +
+        row(SPELL_LIGHT_DAY_OF_PROTECTION, "x", "custom target") +
+        row(SPELL_DARK_CONTROL_UNDEAD, "", "Custom Mind Magic wording"));
+    SpellStats parsed;
+    parsed.Initialize(source, GameTitle::MM8, true);
+    EXPECT_FALSE(pSpellDatas[SPELL_WATER_POISON_SPRAY].flags & SPELL_SHIFT_CLICK_CASTABLE);
+    EXPECT_TRUE(pSpellDatas[SPELL_LIGHT_DAY_OF_PROTECTION].flags & SPELL_SHIFT_CLICK_CASTABLE);
+    EXPECT_EQ(parsed.pInfos[SPELL_DARK_CONTROL_UNDEAD].pDescription, "Custom Mind Magic wording");
+}
+
+UNIT_TEST(MM8SpellData, ChangedOwnedProviderDoesNotInheritOriginalOnlyCorrections) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
+    const Blob source = data->textData("spells.txt");
+    // An added section header remains valid table input but makes this a distinct selected provider.
+    const Blob modified = Blob::fromString(std::string(source.str()) + "\r\n\tCustom provider section\r\n");
+    SpellStats parsed;
+    parsed.Initialize(modified, GameTitle::MM8, true);
+    EXPECT_EQ(parsed.pInfos[SPELL_WATER_ACID_BURST].damageType, DAMAGE_PHYSICAL);
 }

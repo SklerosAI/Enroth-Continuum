@@ -1,8 +1,11 @@
 #include <algorithm>
 #include <array>
 #include <initializer_list>
+#include <limits>
+#include <stdexcept>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -15,6 +18,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -147,6 +151,72 @@ static void replaceContextProviderAtSameAddress() {
         throw;
     }
     EXPECT_EQ(engine->_mm8SessionResources.get(), address);
+}
+
+GAME_TEST(MM8NpcNamespace, NativeStreetLookupAndTypeShareOwnedTableAndDistinctRefusals) {
+    createTopicContextHero(game); // One initialization for all admitted IDs and refusal boundaries.
+    ASSERT_EQ(pNPCStats->pNPCData.size(), 551u);
+    ASSERT_EQ(pNPCStats->uNumNewNPCs, 551);
+    for (int id = 0; id <= 550; ++id) {
+        SCOPED_TRACE(id);
+        EXPECT_EQ(getNPCData(id), &pNPCStats->pNPCData[id]);
+        EXPECT_EQ(getNPCType(id), NPC_TYPE_QUEST);
+    }
+    const auto expectRefusal = [](int id, std::string_view reason) {
+        SCOPED_TRACE(id);
+        for (bool typeOnly : {true, false}) {
+            try {
+                if (typeOnly)
+                    (void) getNPCType(id);
+                else
+                    (void) getNPCData(id);
+                FAIL() << "Unowned NPC link admitted";
+            } catch (const std::out_of_range &error) {
+                EXPECT_NE(std::string_view(error.what()).find(reason), std::string_view::npos);
+            }
+        }
+    };
+    for (int id : {std::numeric_limits<int>::min(), -5000, -1, 551, 999, 4999})
+        expectRefusal(id, "outside the authored and generated namespaces");
+    for (int id : {5000, 5099, 5100, 32767, std::numeric_limits<int>::max()})
+        expectRefusal(id, "no owned generated-record source");
+    {
+        // A sibling scratch record is not a generated MM8 source, even when its encoded index fits that array.
+        const auto original = pNPCStats->pAdditionalNPC[0];
+        ScopeGuard restore([&] { pNPCStats->pAdditionalNPC[0] = original; });
+        pNPCStats->pAdditionalNPC[0].name = "Foreign scratch owner";
+        pNPCStats->pAdditionalNPC[0].canJoin = true;
+        expectRefusal(5000, "no owned generated-record source");
+    }
+    {
+        auto *original = pNPCStats;
+        ScopeGuard restore([&] { pNPCStats = original; });
+        pNPCStats = nullptr; // Missing native owner, not an empty authored record.
+        expectRefusal(0, "native551-row table");
+        expectRefusal(550, "native551-row table");
+    }
+    {
+        const auto original = pNPCStats->uNumNewNPCs;
+        ScopeGuard restore([&] { pNPCStats->uNumNewNPCs = original; });
+        for (int count : {0, 501, 550, 552}) {
+            pNPCStats->uNumNewNPCs = count;
+            expectRefusal(550, "native551-row table");
+        }
+    }
+    {
+        pNPCStats->pNPCData.push_back(pNPCStats->pNPCData.back());
+        ScopeGuard restore([&] { pNPCStats->pNPCData.pop_back(); });
+        expectRefusal(550, "native551-row table");
+        expectRefusal(551, "native551-row table");
+    }
+    Actor *actor = nativeTopicActor();
+    ASSERT_NE(actor, nullptr);
+    const int nativeNpcId = actor->npcId;
+    ASSERT_NO_FATAL_FAILURE(talkToContextActor(game, actor)); // Actual click reaches the authored street record.
+    EXPECT_EQ(speakingNpcId, nativeNpcId);
+    EXPECT_EQ(getNPCData(speakingNpcId), &pNPCStats->pNPCData[nativeNpcId]);
+    EXPECT_EQ(getNPCType(speakingNpcId), NPC_TYPE_QUEST);
+    game.goToGame();
 }
 
 GAME_TEST(MM8NpcTopicContext, NativeStreetVisibilityMatchesTheUnscopedNativeControl) {

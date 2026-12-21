@@ -138,3 +138,27 @@ UNIT_TEST(MM8QuestDataFixes, OwnedCauriAndDysonMatchSelectedOfficialRecordsAndCo
             EXPECT_FALSE(mm8::patchedQuestDataFile(title, file, original, false, true, true, true, true, true));
     }
 }
+
+UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    // A selected provider can retain valid native framing while changing unrelated content. No enabled feature
+    // combination is authority to replace that provider with a recognized-original derivative.
+    for (std::string_view file : {"global.evt", "out07.evt", "d07.evt", "d16.evt", "d17.evt", "d19.evt",
+                                  "d22.evt", "d27.evt", "d29.evt"}) {
+        SCOPED_TRACE(file);
+        const std::string original(data->textData(file).str());
+        ASSERT_FALSE(original.empty());
+        std::string modified = original;
+        modified.back() ^= 1;
+        const std::string incoming = modified;
+        for (unsigned options = 0; options < 64; ++options) {
+            SCOPED_TRACE(options);
+            EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified,
+                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32));
+            EXPECT_EQ(modified, incoming);
+        }
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false));
+    }
+}

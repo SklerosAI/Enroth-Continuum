@@ -669,6 +669,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
     if (title == GameTitle::MM8)
         return filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||
                filter == "MM8InventoryOwnership.DISABLED_CaptureExtraRecordInventory" ||
+               filter == "MM8SpecialOpcodeConsumers.DISABLED_CaptureTempleEventHost" ||
                filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
                filter == "MM8SystemsCombat.DISABLED_CaptureWeaponImpact" ||
                filter == "MM8SystemsCombat.DISABLED_CaptureNativeDragonPrimaryAttack" ||

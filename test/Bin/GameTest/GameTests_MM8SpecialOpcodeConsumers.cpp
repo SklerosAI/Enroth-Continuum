@@ -187,6 +187,7 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
     int inputs = 0;
 
     auto worldInput = [&](const std::string &source, const s::World &expected) {
+        SCOPED_TRACE(fmt::format("declared face input {}", inputs));
         mm8_owner_test::LocalProgram program(game, source);
         const auto oldItems = ore_test::ownedItems(*pParty);
         const auto oldHeld = ore_test::nativeItem(pParty->pPickedItem);
@@ -205,7 +206,7 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
         EXPECT_EQ(purse.back(), oldGold);
         EXPECT_EQ(account.back(), oldBank);
         EXPECT_EQ(quests.back(), oldQuests);
-        EXPECT_EQ(mm8EventExecutionRevision(), revision + 1);
+        EXPECT_EQ(mm8EventExecutionRevision(), revision + 1) << "input " << inputs;
         ++inputs;
     };
 

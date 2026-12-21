@@ -432,3 +432,37 @@ GAME_TEST(MM8MonsterImpacts, DISABLED_CaptureDragonBreathKill) {
     std::fclose(file);
     EXPECT_EQ(pActors[target].aiState, Dying);
 }
+
+GAME_TEST(MM8MonsterImpacts, DISABLED_CaptureFireBoltControl) {
+    // Frames for review, one per tick: an ordinary Fire Bolt at the same Ogre, to compare with the Dragon breath.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    prepare(game, {7, 28, 49});
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    caster.setSpellKnown(SPELL_FIRE_FIRE_BOLT);
+    caster.mana = 100;
+    engine->config->debug.NoDamage.setValue(true);
+    const int target = game.spawnMonster(ahead(2400), static_cast<MonsterId>(31), SPAWN_DUMMY)->id;
+    pActors[target].hp = 1;
+    game.goToGame();
+    game.tick();
+    std::string log;
+    game.castQuickSpellAtActor(0, SPELL_FIRE_FIRE_BOLT, target);
+    for (int frame = 0; frame < 12; ++frame) {
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT)
+                log += fmt::format("frame {} sprite {} desc {} pos {} {} {}\n", frame, std::to_underlying(sprite.spriteId), sprite.uObjectDescID,
+                                   sprite.vPosition.x, sprite.vPosition.y, sprite.vPosition.z);
+        writeOffscreenCapture(fmt::format("{}-{:02}.png", base, frame).c_str(), drawOffscreenGameFrame(game));
+        game.tick();
+    }
+    std::FILE *file = std::fopen((base + "-sprites.txt").c_str(), "w");
+    ASSERT_NE(file, nullptr);
+    std::fputs(log.c_str(), file);
+    std::fclose(file);
+}

@@ -20,6 +20,7 @@
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
+#include "Engine/Timer.h"
 #include "Engine/Snapshots/MM8DateSchedule.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -54,8 +55,7 @@ constexpr Cell map74{"map74", 0xC7, VAR_MapPersistentVariable_74, false, 74};
 constexpr Cell decor0{"decor0", 0xC8, VAR_MapPersistentDecorVariable_0, true, 0};
 constexpr Cell decor24{"decor24", 0xE0, VAR_MapPersistentDecorVariable_24, true, 24};
 // Declared branch witness inside the explicit map bank, away from both ends.
-constexpr Cell branchMarker{"marker37", 0x7D + 37,
-    static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + 37), false, 37};
+constexpr Cell branchMarker{"marker37", 0x7D + 37, static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + 37), false, 37};
 
 enum class BankBranch { None, Taken, NotTaken };
 
@@ -209,10 +209,7 @@ void expectConserved(const BankReceipt &before) {
     }
 }
 
-} // namespace variable_boundaries
-
 GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeArithmeticThroughActualClicks) {
-    using namespace variable_boundaries;
     const bool oldActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
     // One initialized game: ordinary creation and the authored first-map greeting.
@@ -238,8 +235,8 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
     const int food = pParty->GetFood();
     const MapId map = engine->_currentLoadedMapId;
 
-    // Control click: the same face and input path with an Exit-only programme measures the natural frame advance.
-    Duration frameAdvance;
+    // Compare the party clock with the independently accumulated simulation timer on the same actual input.
+    // Absolute platform milliseconds truncate to ticks, so equal frame counts can naturally differ by one tick.
     {
         SCOPED_TRACE("control");
         owner::LocalProgram program(game, owner::exit(faceEvent, 0));
@@ -249,10 +246,11 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
         const auto rng = random->captureGameplayState();
         const auto revision = mm8EventExecutionRevision();
         const Time start = pParty->GetPlayingTime();
+        const Duration simulationStart = gameTimer->time();
         test.startTaping();
         ASSERT_NO_FATAL_FAILURE(clickEventFace(game, faceEvent));
         test.stopTaping();
-        frameAdvance = pParty->GetPlayingTime() - start;
+        EXPECT_EQ(pParty->GetPlayingTime() - start, gameTimer->time() - simulationStart);
         EXPECT_EQ(mm8EventExecutionRevision(), revision + 1); // Exactly one actual dispatch per click.
         EXPECT_EQ(random->captureGameplayState(), rng);
         EXPECT_EQ(engine->_persistentVariables.mapVars, mapBefore);
@@ -277,6 +275,7 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
         const auto rng = random->captureGameplayState();
         const auto revision = mm8EventExecutionRevision();
         const Time start = pParty->GetPlayingTime();
+        const Duration simulationStart = gameTimer->time();
         auto cellTape = tapes.custom([cell = row.cell] { return static_cast<int>(bankByte(cell)); });
         auto markerTape = tapes.custom([] { return static_cast<int>(bankByte(branchMarker)); });
         test.startTaping();
@@ -289,7 +288,7 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
         // Whole-bank equality: only the row cell and, for Compare, the marker change. Decor 25..124 stay untouched.
         EXPECT_EQ(engine->_persistentVariables.mapVars, expectedMap);
         EXPECT_EQ(engine->_persistentVariables.decorVars, expectedDecor);
-        EXPECT_EQ(pParty->GetPlayingTime() - start, frameAdvance); // No event-driven clock change.
+        EXPECT_EQ(pParty->GetPlayingTime() - start, gameTimer->time() - simulationStart); // No event-driven clock change.
         EXPECT_EQ(random->captureGameplayState(), rng);           // No gameplay RNG draw.
         expectConserved(before);
     }
@@ -301,3 +300,5 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
     EXPECT_EQ(foodTape, tape(food));
     EXPECT_EQ(mapTape, tape(map));
 }
+
+} // namespace variable_boundaries

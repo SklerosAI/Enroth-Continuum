@@ -164,11 +164,11 @@ std::string monsterParserTable(std::string_view firstSpell, std::string_view sec
 
 UNIT_TEST(MM8Tables, BothSpellColumnsAcceptNativeGrandmasterGMAndLegacyGWithoutChangingRank) {
     MonsterStats stats;
-    stats.Initialize(Blob::fromString(monsterParserTable("Ice Bolt,GM,12", "Ice Blast,G,17")), GameTitle::MM8);
+    stats.Initialize(Blob::fromString(monsterParserTable("Ice Bolt,GM,12", "Ice Blast,G,17")), GameTitle::MM8, MONSTER_MISSILE_NAMES_GRAYFACE);
     const auto &row = stats.infos[static_cast<MonsterId>(1)];
     EXPECT_EQ(row.spell1SkillMastery, CombinedSkillValue(12, MASTERY_GRANDMASTER));
     EXPECT_EQ(row.spell2SkillMastery, CombinedSkillValue(17, MASTERY_GRANDMASTER));
-    stats.Initialize(Blob::fromString(monsterParserTable("Ice Bolt,G,12", "Ice Blast,GM,17")), GameTitle::MM8);
+    stats.Initialize(Blob::fromString(monsterParserTable("Ice Bolt,G,12", "Ice Blast,GM,17")), GameTitle::MM8, MONSTER_MISSILE_NAMES_GRAYFACE);
     EXPECT_EQ(stats.infos[static_cast<MonsterId>(1)].spell1SkillMastery, CombinedSkillValue(12, MASTERY_GRANDMASTER));
     EXPECT_EQ(stats.infos[static_cast<MonsterId>(1)].spell2SkillMastery, CombinedSkillValue(17, MASTERY_GRANDMASTER));
 }
@@ -177,7 +177,7 @@ UNIT_TEST(MM8Tables, BothSpellColumnsKeepIceBoltDistinctFromIceBlast) {
     MonsterStats stats;
     for (bool swapped : {false, true}) {
         stats.Initialize(Blob::fromString(monsterParserTable(swapped ? "Ice Blast,M,8" : "Ice Bolt,M,8",
-                                                           swapped ? "Ice Bolt,M,8" : "Ice Blast,M,8")), GameTitle::MM8);
+                                                           swapped ? "Ice Bolt,M,8" : "Ice Blast,M,8")), GameTitle::MM8, MONSTER_MISSILE_NAMES_GRAYFACE);
         const auto &row = stats.infos[static_cast<MonsterId>(1)];
         EXPECT_EQ(row.spell1Id, swapped ? SPELL_WATER_ICE_BLAST : SPELL_WATER_ICE_BOLT);
         EXPECT_EQ(row.spell2Id, swapped ? SPELL_WATER_ICE_BOLT : SPELL_WATER_ICE_BLAST);
@@ -190,7 +190,7 @@ UNIT_TEST(MM8Tables, BothAttackColumnsKeepEnergyDistinctFromEarth) {
     MonsterStats stats;
     for (bool swapped : {false, true}) {
         stats.Initialize(Blob::fromString(monsterParserTable("0", "0", swapped ? "Earth" : "Ener",
-                                                           swapped ? "Ener" : "Earth")), GameTitle::MM8);
+                                                           swapped ? "Ener" : "Earth")), GameTitle::MM8, MONSTER_MISSILE_NAMES_GRAYFACE);
         const auto &row = stats.infos[static_cast<MonsterId>(1)];
         EXPECT_EQ(row.attack1Type, swapped ? DAMAGE_EARTH : DAMAGE_ENERGY);
         EXPECT_EQ(row.attack2Type, swapped ? DAMAGE_ENERGY : DAMAGE_EARTH);
@@ -201,7 +201,7 @@ UNIT_TEST(MM8Tables, BothAttackColumnsKeepBodyDistinctFromPhysical) {
     MonsterStats stats;
     for (bool swapped : {false, true}) {
         stats.Initialize(Blob::fromString(monsterParserTable("0", "0", swapped ? "Phys" : "Body",
-                                                           swapped ? "Body" : "Phys")), GameTitle::MM8);
+                                                           swapped ? "Body" : "Phys")), GameTitle::MM8, MONSTER_MISSILE_NAMES_GRAYFACE);
         const auto &row = stats.infos[static_cast<MonsterId>(1)];
         EXPECT_EQ(row.attack1Type, swapped ? DAMAGE_PHYSICAL : DAMAGE_BODY);
         EXPECT_EQ(row.attack2Type, swapped ? DAMAGE_BODY : DAMAGE_PHYSICAL);

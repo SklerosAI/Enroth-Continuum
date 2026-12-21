@@ -15,10 +15,13 @@
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/UI/UIGame.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
 
 namespace {
 constexpr int initialHealth = 10000;
@@ -218,6 +221,56 @@ GAME_TEST(MM8MonsterImpacts, DragonAttackCorrectionHitsNativeSmallRatWithoutChan
             dragonAttack(game, test, charTapes, actorTapes, tapes, fix, model, height);
         }
     }
+}
+
+GAME_TEST(MM8MonsterImpacts, DragonKillThatGrowsTheSpriteListStopsTheBreathAtTheCorpse) {
+    // A Dragon's breath that killed a monster whose death dropped an item into a full sprite list aborted the game, or
+    // flew on through the corpse.
+    class DropRolls final : public RandomEngine {
+     public:
+        float randomFloat() override { return 0.5f; }
+        int random(int hi) override { return hi == 100 ? 0 : hi - 1; } // The Ogre's death reagent always drops.
+        int peek(int hi) const override { return hi == 100 ? 0 : hi - 1; }
+        void seed(int) override {}
+    } rolls;
+    prepare(game, {7, 28, 49});
+    Character &dragon = pParty->pCharacters[2];
+    dragon.classType = CLASS_MM8_DRAGON;
+    dragon.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
+    engine->config->debug.NoDamage.setValue(true);
+    const MonsterId ogre = static_cast<MonsterId>(31);
+    const int target = game.spawnMonster(ahead(600), ogre, SPAWN_DUMMY)->id;
+    const int behind = game.spawnMonster(ahead(900), ogre, SPAWN_DUMMY)->id;
+    pActors[target].hp = 1;
+    game.goToGame();
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 2) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+        game.tick();
+    }
+    ASSERT_EQ(pParty->activeCharacterIndex(), 2);
+    game.pointMouseAtActor(target);
+    pSpriteObjects.clear();
+    pSpriteObjects.shrink_to_fit(); // The breath takes the only slot, so the reagent drop has to grow the list.
+    ScopedRollback<RandomEngine *> random(&grng, &rolls);
+    const SpriteId breath = spriteForSpell(SPELL_DRAGON_RANGED_ATTACK);
+    const SpriteId impact = static_cast<SpriteId>(std::to_underlying(breath) + 1);
+    const SpriteId reagent = pItemTable->items[static_cast<ItemId>(653)].spriteId;
+    auto targetState = actorTapes.aiState(target);
+    auto behindHp = actorTapes.hp(behind);
+    auto sprites = tapes.custom([] {
+        AccessibleVector<SpriteId> result;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID)
+                result.push_back(sprite.spriteId);
+        return result;
+    });
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(3); // The breath launches and crosses the 600 units to the Ogre, and would cross the 300 behind it.
+    EXPECT_CONTAINS(targetState, Dying);
+    EXPECT_CONTAINS(sprites, AccessibleVector<SpriteId>({impact, reagent}));
+    EXPECT_MISSES(sprites, AccessibleVector<SpriteId>({breath, reagent}));
+    EXPECT_EQ(behindHp.size(), 1u);
 }
 
 GAME_TEST(MM8MonsterImpacts, SpellTwoSpraysRetainFanAbilityAndIncomingDamage) {

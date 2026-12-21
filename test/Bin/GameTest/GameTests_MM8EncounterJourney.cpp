@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <numbers>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,6 +42,13 @@ struct Birth {
     AIState state;
     friend bool operator==(const Birth &, const Birth &) = default;
 };
+
+void PrintTo(const Birth &birth, std::ostream *stream) {
+    *stream << fmt::format("actor{} kind{} group{} name{} sector{} initial({},{},{}) current({},{},{}) state{}",
+        birth.actor, std::to_underlying(birth.nativeKind), birth.group, birth.name, birth.sector,
+        birth.initial.x, birth.initial.y, birth.initial.z, birth.current.x, birth.current.y, birth.current.z,
+        std::to_underlying(birth.state));
+}
 
 class AngleRandom final : public RandomEngine {
  public:
@@ -357,6 +365,12 @@ GAME_TEST(MM8EncounterJourney, OriginalTempleClickAndJointSiegeTimerPublishNativ
     gameTimer->setPaused(true);
     test.stopTaping();
     EXPECT_EQ(born, tape(std::vector<e::Birth>{}, expected));
+    const auto published = e::births(island, first);
+    ASSERT_EQ(published.size(), expected.size());
+    for (size_t index : {0u, 1u, 2u, 36u, 37u, 38u}) {
+        SCOPED_TRACE(fmt::format("native overflow source at published slot{}", index));
+        EXPECT_EQ(published[index], expected[index]);
+    }
     EXPECT_EQ(source, tape(expectedSource));
     std::vector<int> expectedRequests(48, 2048);
     expectedRequests.push_back(6); // Original co-due event479 chooses one otherwise inert Jump/Exit branch.

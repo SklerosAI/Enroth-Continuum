@@ -235,11 +235,12 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
     const int food = pParty->GetFood();
     const MapId map = engine->_currentLoadedMapId;
 
+    // Register each declared source so stale original periodic registrations cannot add unrelated dispatch attempts.
     // Compare the party clock with the independently accumulated simulation timer on the same actual input.
     // Absolute platform milliseconds truncate to ticks, so equal frame counts can naturally differ by one tick.
     {
         SCOPED_TRACE("control");
-        owner::LocalProgram program(game, owner::exit(faceEvent, 0));
+        owner::LocalProgram program(game, owner::exit(faceEvent, 0), true);
         const auto mapBefore = engine->_persistentVariables.mapVars;
         const auto decorBefore = engine->_persistentVariables.decorVars;
         const BankReceipt before = captureBankReceipt();
@@ -261,7 +262,7 @@ GAME_TEST(MM8VariableBoundaries, OriginalDialectMapAndDecorBankEndsFollowNativeA
     for (const BankRow &row : rows) {
         SCOPED_TRACE(row.id);
         expectDecodedSelectors(row);
-        owner::LocalProgram program(game, programFor(row));
+        owner::LocalProgram program(game, programFor(row), true);
         bankByte(row.cell) = static_cast<unsigned char>(row.before); // Declared pre-value fixture.
         bankByte(branchMarker) = 0;                                      // Declared branch-witness reset.
 

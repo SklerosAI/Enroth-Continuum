@@ -398,14 +398,14 @@ void prepareRoute(EngineController &game, const FamilyRoute &route, std::vector<
         handedIn->clear();
         return;
     case Route::VAMPIRE:
+        game.runGameRoutine([] { vampire_test::giveItem(0, vampire_test::secondQuestItem); });
+        ASSERT_NO_FATAL_FAILURE(vampire_test::openInitial(game));
         game.runGameRoutine([] {
-            // Declared held-source prerequisite: retain every creation grant rather than requiring both quest
-            // items to fit the hero's already occupied bag. The existing native Vampire profile uses this source.
+            // Declared held-source prerequisite after door input, which would otherwise stow the held item.
+            // Retain every creation grant; the existing native Vampire profile uses this exact source boundary.
             ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
             mm8::setItemIdIntoNull(&pParty->pPickedItem, vampire_test::questItem);
-            vampire_test::giveItem(0, vampire_test::secondQuestItem);
         });
-        ASSERT_NO_FATAL_FAILURE(vampire_test::openInitial(game));
         *handedIn = {vampire_test::questItem, vampire_test::secondQuestItem};
         return;
     }

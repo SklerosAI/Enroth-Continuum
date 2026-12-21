@@ -204,6 +204,10 @@ static int turnHireBeaconBindStreetRecruit(int npc) {
             throw Exception("No standing friendly actor can carry the declared recruit surface");
         actor->npcId = npc;
     }
+    for (Actor &other : pActors)
+        if (other.id != actor->id)
+            other.aiState = Removed; // Declared combat isolation, as in the common-entry street surface.
+    actor->aiState = Standing;
     actor->monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY; // Turn-mode monster phases would walk it out of view.
     return actor->id;
 }

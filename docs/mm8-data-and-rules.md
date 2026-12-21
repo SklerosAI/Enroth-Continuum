@@ -1640,6 +1640,12 @@ count-mismatched table refuses before lookup. Malformed links and unowned genera
 the sibling scratch NPC bank is not borrowed as an MM8 source. A safe type query requires an admitted record,
 rather than treating a broad numeric range as proof that such a record exists.
 
+## Acid weapon enchantment
+
+MM8 Acid weapon enchantment 15 deals twelve points. The default-on `gameplay.fix_mm8_acid_enchantment`
+uses Body damage, following GrayFace FixOfAcid. Disabling it restores the original Water channel. Venom and
+other enchantments keep their independent damage types, amounts and source-activation rules.
+
 ## Source
 
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),
@@ -1678,7 +1684,3 @@ rather than treating a broad numeric range as proof that such a record exists.
 - [GrayFace MM8 Patch 2.5.7](https://github.com/GrayFace/Misc/releases/tag/MM8Patch-2.5.7)
 
 See also: [Architecture](mm8-architecture.md), [Implementation plan](mm8-implementation-plan.md), [MM8 assets](mm8-assets.md), [MM6 port](mm6-port-architecture.md)
-
-MM8 Acid weapon enchantment 15 deals twelve points. The default-on `gameplay.fix_mm8_acid_enchantment`
-uses Body damage, following GrayFace FixOfAcid. Disabling it restores the original Water channel. Venom and
-other enchantments keep their independent damage types, amounts and source-activation rules.

@@ -914,7 +914,7 @@ GAME_TEST(Issues, Issue2267) {
 
     Actor *peasant = game.spawnMonster(pParty->pos + Vec3f(0, 500, 0), MONSTER_PEASANT_DWARF_FEMALE_A_A);
     peasant->moveSpeed = 1;
-    peasant->hp = 1; // A wounded peasant flees out of bow range, a one-hit kill keeps the scenario to two kills.
+    peasant->hp = peasant->monsterInfo.hp = 1; // A wounded peasant flees out of bow range, so one bolt has to kill.
     ASSERT_TRUE(pMonsterStats->infos[peasant->monsterInfo.id].bloodSplatOnDeath);
 
     auto shootUntilDead = [&] {

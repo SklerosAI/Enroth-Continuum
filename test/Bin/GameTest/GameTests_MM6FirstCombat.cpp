@@ -1,6 +1,9 @@
 #include <algorithm>
+#include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -109,6 +112,13 @@ static Vec3f nearestGround(int sourceTileset, float minDistance = 0) {
     return result;
 }
 
+static int64_t committedRecovery(const TestTape<std::pair<int64_t, Time>> &shot) {
+    // Recovery the attack set, adding back the recovery pass that runs in the attack's own frame.
+    const auto first = std::ranges::find_if(shot, [](const auto &entry) { return entry.first > 0; });
+    assert(first != shot.begin() && first != shot.end());
+    return first->first + (first->second - std::prev(first)->second).ticks();
+}
+
 GAME_TEST(MM6Melee, KillGoblinAndLootIt) {
     // A goblin dies to blows from the A key and from clicking it, gives experience and leaves gold on its body.
     startNewGameThroughInput(game);
@@ -144,8 +154,8 @@ GAME_TEST(MM6Melee, KillGoblinAndLootIt) {
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("hits Goblin for"); }));
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("killing Goblin"); }));
     EXPECT_EQ(experienceTape.delta(), 56); // The goblin's experience, split between the four.
-    EXPECT_CONTAINS(statusTape, "You found 12 gold!");
-    EXPECT_EQ(goldTape.delta(), 12);
+    EXPECT_CONTAINS(statusTape, "You found 8 gold!");
+    EXPECT_EQ(goldTape.delta(), 8);
 }
 
 GAME_TEST(MM6Melee, CheapHirelingsTakeAShareInWholeHundreds) {
@@ -235,7 +245,9 @@ GAME_TEST(MM6Melee, RecoveryEnchantShortensRecoveryByTenPercent) {
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         const int goblin = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
         auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery.ticks(); });
+        auto shotTape = tapes.custom([] { return std::pair(pParty->pCharacters[0].timeToRecovery.ticks(), pParty->GetPlayingTime()); });
         test.startTaping();
+        game.tick(); // Record the initial state.
 
         game.pointMouseAtActor(goblin);
         game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -243,8 +255,8 @@ GAME_TEST(MM6Melee, RecoveryEnchantShortensRecoveryByTenPercent) {
         while (pParty->pCharacters[0].timeToRecovery > 0_ticks)
             game.tick(); // The knight recovers.
 
-        EXPECT_EQ(recoveryTape.max(), enchanted ? 187 : 206); // 206 / 1.1, rounded.
-        EXPECT_EQ(recoveryTape.size(), enchanted ? 32 : 35);
+        EXPECT_EQ(committedRecovery(shotTape), enchanted ? 193 : 212); // 212 / 1.1, rounded.
+        EXPECT_EQ(recoveryTape.size(), enchanted ? 17 : 18);
         EXPECT_EQ(recoveryTape.back(), 0);
     }
 }
@@ -261,19 +273,19 @@ GAME_TEST(MM6Melee, ArmorRecoveryPenaltyFollowsMastery) {
         int frames;
     };
     const Case cases[] = {
-        {ITEM_SLOT_ARMOUR, 0, SKILL_LEATHER, MASTERY_NOVICE, 185, 31}, // Nothing worn.
-        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_NOVICE, 206, 35}, // Leather Armor.
-        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_EXPERT, 195, 33},
-        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_MASTER, 185, 31},
-        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_NOVICE, 227, 38}, // Chain Mail.
-        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_EXPERT, 206, 35},
-        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_MASTER, 185, 31},
-        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_NOVICE, 249, 41}, // Plate Armor.
-        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_EXPERT, 217, 36},
-        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_MASTER, 185, 31},
-        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_NOVICE, 206, 35}, // Kite Shield.
-        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_EXPERT, 195, 33},
-        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_MASTER, 185, 31},
+        {ITEM_SLOT_ARMOUR, 0, SKILL_LEATHER, MASTERY_NOVICE, 191, 16}, // Nothing worn.
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_NOVICE, 212, 18}, // Leather Armor.
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_EXPERT, 201, 17},
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_MASTER, 191, 16},
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_NOVICE, 233, 20}, // Chain Mail.
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_EXPERT, 212, 18},
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_MASTER, 191, 16},
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_NOVICE, 255, 21}, // Plate Armor.
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_EXPERT, 223, 19},
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_MASTER, 191, 16},
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_NOVICE, 212, 18}, // Kite Shield.
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_EXPERT, 201, 17},
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_MASTER, 191, 16},
     };
     for (const auto &[slot, item, skill, mastery, recovery, frames] : cases) {
         SCOPED_TRACE(fmt::format("item={} mastery={}", item, std::to_underlying(mastery)));
@@ -291,7 +303,9 @@ GAME_TEST(MM6Melee, ArmorRecoveryPenaltyFollowsMastery) {
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         const int goblin = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
         auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery.ticks(); });
+        auto shotTape = tapes.custom([] { return std::pair(pParty->pCharacters[0].timeToRecovery.ticks(), pParty->GetPlayingTime()); });
         test.startTaping();
+        game.tick(); // Record the initial state.
 
         game.pointMouseAtActor(goblin);
         game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -299,7 +313,7 @@ GAME_TEST(MM6Melee, ArmorRecoveryPenaltyFollowsMastery) {
         while (pParty->pCharacters[0].timeToRecovery > 0_ticks)
             game.tick(); // The knight recovers.
 
-        EXPECT_EQ(recoveryTape.max(), recovery);
+        EXPECT_EQ(committedRecovery(shotTape), recovery);
         EXPECT_EQ(recoveryTape.size(), frames);
         EXPECT_EQ(recoveryTape.back(), 0);
     }

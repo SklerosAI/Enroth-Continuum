@@ -212,6 +212,10 @@ static constexpr std::string_view mm8PortalSnapshotProfileWriteFilter = "MM8Port
 static constexpr std::array<std::string_view, 3> mm8PortalSnapshotProfileFilters = {
     mm8PortalSnapshotProfileWriteFilter, "MM8PortalSnapshotProfile.DISABLED_ContinueProfile", "MM8PortalSnapshotProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8BeaconImagesProfileWriteFilter = "MM8BeaconImagesProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8BeaconImagesProfileFilters = {
+    mm8BeaconImagesProfileWriteFilter, "MM8BeaconImagesProfile.DISABLED_ContinueProfile", "MM8BeaconImagesProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8LloydDepartureProfileWriteFilter = "MM8LloydDepartureProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8LloydDepartureProfileFilters = {
     mm8LloydDepartureProfileWriteFilter, "MM8LloydDepartureProfile.DISABLED_ContinueProfile", "MM8LloydDepartureProfile.DISABLED_VerifyRetainedProfile",
@@ -667,7 +671,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||
+        return std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
+               filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||
                filter == "MM8InventoryOwnership.DISABLED_CaptureExtraRecordInventory" ||
                filter == "MM8SpecialOpcodeConsumers.DISABLED_CaptureTempleEventHost" ||
                filter == "MM8NpcNamespace.DISABLED_CaptureNativeStreetAdmission" ||
@@ -1080,7 +1085,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8QuestRepairsProfileWriteFilter || filter == mm8TurnMovementProfileWriteFilter || filter == mm8MissileDataProfileWriteFilter ||
             filter == mm8RegenerationProfileWriteFilter || filter == mm8NativeClassJourneyWriteFilter || filter == mm8NativeClassConsistencyWriteFilter ||
             filter == mm8EventOwnerProfileWriteFilter || filter == mm8DefeatLeaveProfileWriteFilter ||
-            filter == mm8PortalSnapshotProfileWriteFilter || filter == mm8LloydDepartureProfileWriteFilter ||
+            filter == mm8PortalSnapshotProfileWriteFilter || filter == mm8LloydDepartureProfileWriteFilter || filter == mm8BeaconImagesProfileWriteFilter ||
             filter == mm8AgeProfileWriteFilter ||
             filter == mm8TransportLeaveProfileWriteFilter || filter == mm8EventSkillsProfileWriteFilter || filter == mm8ChestBulkProfileWriteFilter ||
             filter == mm8TrainingProfileWriteFilter ||
@@ -1118,6 +1123,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8EventOwnerProfileFilters, filter) ||
             std::ranges::contains(mm8DefeatLeaveProfileFilters, filter) || std::ranges::contains(mm8PortalSnapshotProfileFilters, filter) ||
             std::ranges::contains(mm8LloydDepartureProfileFilters, filter) ||
+            std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
             std::ranges::contains(mm8AgeProfileFilters, filter) || std::ranges::contains(mm8TransportLeaveProfileFilters, filter) ||
             std::ranges::contains(mm8EventSkillsProfileFilters, filter) || std::ranges::contains(mm8ChestBulkProfileFilters, filter) ||
             std::ranges::contains(mm8TrainingProfileFilters, filter) ||

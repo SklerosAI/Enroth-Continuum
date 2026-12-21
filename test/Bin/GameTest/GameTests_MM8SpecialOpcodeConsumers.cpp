@@ -162,8 +162,18 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
     ASSERT_FALSE(pLevelDecorations.empty());
     // Cog zero is a legitimate native decoration cog too. The native sprite handler has no texture-style zero guard.
     const int decorationCog = pLevelDecorations.front().uCog;
+    // The original "on" token has no matching decoration definition. Native lookup returns zero on a miss,
+    // and SetSprite stores that zero rather than preserving the old descriptor. Also exercise a real replacement.
     const DecorationId nativeOn = pDecorationTable->decorationId("on");
-    ASSERT_NE(nativeOn, DECORATION_NULL); // Original out07 SetSprite sources use this selected native definition.
+    ASSERT_EQ(nativeOn, DECORATION_NULL);
+    const auto namedDecoration = std::ranges::find_if(pLevelDecorations, [](const LevelDecoration &decoration) {
+        return decoration.uDecorationDescID != DECORATION_NULL;
+    });
+    ASSERT_NE(namedDecoration, pLevelDecorations.end());
+    const DecorationId restoredDescriptor = namedDecoration->uDecorationDescID;
+    const std::string restoredName = pDecorationTable->decorations[std::to_underlying(restoredDescriptor)].internalName;
+    ASSERT_FALSE(restoredName.empty());
+    ASSERT_EQ(pDecorationTable->decorationId(restoredName), restoredDescriptor);
     gameTimer->setPaused(true);
 
     auto worlds = tapes.custom(s::world);
@@ -321,8 +331,8 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
     }
 
     // Native446C17 visits every matching decoration cog, including zero. "0" preserves its descriptor.
-    // The selected original out07 replacement "on" is applied only on the final input, after all movement checks.
-    for (bool show : {false, true}) {
+    // Apply the missing authored token and then a canonical descriptor after all movement checks.
+    for (const auto &[show, name] : std::array<std::pair<bool, std::string>, 3>{{{false, "0"}, {true, "on"}, {true, restoredName}}}) {
         s::World expected = s::world();
         int matches = 0;
         for (size_t i = 0; i < pLevelDecorations.size(); ++i) {
@@ -330,12 +340,12 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
                 continue;
             auto &entry = expected.decorations[i];
             std::get<2>(entry) = show ? std::get<2>(entry) & ~0x20 : std::get<2>(entry) | 0x20;
-            if (show)
-                std::get<1>(entry) = nativeOn;
+            if (name != "0")
+                std::get<1>(entry) = name == "on" ? nativeOn : restoredDescriptor;
             ++matches;
         }
         ASSERT_GT(matches, 0);
-        ASSERT_NO_FATAL_FAILURE(worldInput(s::one(host, EVENT_SetSprite, s::spritePayload(decorationCog, show, show ? "on" : "0")), expected));
+        ASSERT_NO_FATAL_FAILURE(worldInput(s::one(host, EVENT_SetSprite, s::spritePayload(decorationCog, show, name)), expected));
     }
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_declared_face_inputs", inputs);

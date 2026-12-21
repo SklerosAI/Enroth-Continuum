@@ -138,7 +138,7 @@ GAME_TEST(MM8GrayFaceConsumers, NativeVampireMindImmunityNegatesActualEventDamag
                     const bool resisted = high || (vampire && type == DAMAGE_MIND) || lich;
                     const int expected = immune ? 0 : resisted ? 4 : 64;
                     mm8_owner_test::LocalProgram source(game, mm8_owner_test::record(501, 0, EVENT_ReceiveDamage,
-                        {0, std::to_underlying(type), 64, 0, 0, 0}) + mm8_owner_test::exit(501, 1));
+                        {0, static_cast<int>(type), 64, 0, 0, 0}) + mm8_owner_test::exit(501, 1));
                     const auto owned = ore_test::ownedItems(*pParty);
                     const auto quests = pParty->_questBits;
                     auto hp = charTapes.hp(0);

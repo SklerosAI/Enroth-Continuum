@@ -217,9 +217,14 @@ static void activateOriginalFace(EngineController &game, const std::function<boo
         const auto normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
         for (int side : {1, -1}) {
             const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, floor + 1);
-            if (indoor && pIndoor->GetSector(stand) == 0) {
-                ++outside;
-                continue;
+            if (indoor) {
+                int sector = 0;
+                int floorFace = -1;
+                const float supportedFloor = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
+                if (!sector || floorFace < 0 || std::abs(supportedFloor - floor) > 1) {
+                    ++outside;
+                    continue;
+                }
             }
             const Vec2f delta = center.xy() - stand.xy();
             const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
@@ -257,6 +262,7 @@ static Vec3f initialPosition(std::string_view map) {
     // Original MoveToMap arrivals, independently checked against the selected sector/floor geometry.
     if (map == "d24.blv") return {1, -100, -85};
     if (map == "d20.blv") return {-900, -127, 1};
+    if (map == "d19.blv") return {0, 64, 1};
     if (map == "d47.blv") return {1328, -1576, 4};
     if (map == "d48.blv") return {2116, 9631, 1};
     if (map == "d49.blv") return {9690, 1334, 1176};
@@ -620,6 +626,10 @@ static void knightAlternatives(EngineController &game, OfferTapes &observed) {
     expectPublication(observed, clearOffer, expectedNpc, observed.quest[clearOffer[2]]);
     pParty->_questBits.set(static_cast<QuestBit>(14));
     pParty->_questBits.reset(static_cast<QuestBit>(90));
+    // Earlier independent recruit routes supplied Q20. Native door201 refuses that later-story endpoint.
+    pParty->_questBits.reset(static_cast<QuestBit>(20));
+    pParty->_questBits.reset(static_cast<QuestBit>(27));
+    engine->_persistentVariables.mapVars[9] = 0; // Declared original door201 admission, not its quest reward.
     enterHouse(game, "d19.blv", 180, 9);
     game.tick();
     const auto introduce = observed.mark();

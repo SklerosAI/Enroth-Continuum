@@ -12,6 +12,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8FinalQuestTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -639,6 +640,9 @@ static void knightAlternatives(EngineController &game, OfferTapes &observed) {
 }
 
 GAME_TEST(MM8RecruitOfferMatrix, OriginalHouseQuestAndRegistrationSourcesComposeWithoutReplacingRetainedBodies) {
+    // This cohort selects the original Dyson OR rule before resource/session initialization.
+    // The default repaired story-and-both-later-flags rule has its own actual door matrix.
+    ASSERT_NO_FATAL_FAILURE(final_quest_test::policies(game, true, false));
     createClassProfileHero(game);
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
     ASSERT_EQ(occupied(), std::vector<size_t>{0});

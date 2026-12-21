@@ -224,12 +224,12 @@ Ours says where our engine stands today and what MM8 needs:
 | E12 | Save screenshots shrunk horizontally | interface | n/a | |
 | E13 | Bumpy water shore in software rendering | interface | n/a | No patch needed. There is no software renderer, only OpenGL and the test null renderer |
 | E14 | Monster Mass Distortion and Implosion wasted the turn | engine | bounded accepted | Existing substitution passes. Native-off completes its lost turn. No new spell implementation. |
-| E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | |
+| E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | A ring dropped on the doll's leftmost pixels is worn, a click left of the doll keeps it |
 | E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
 | E17 | Party not centered on the minimap | interface | unchecked | |
 | E18 | Sky bitmap reset on every load, sky names limited to 12 bytes (`FixSkyBitmap`) | engine | mm8 | |
 | E19 | The Flute made the Heal sound | interface | mm8 | `fix_mm8_flute_sound` default-on. Unit and actual item-use input verify both settings at `1eaa3229b` |
-| E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | unchecked | |
+| E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | bounded accepted | The quick spell key in the open book keeps the quick spell |
 | E21 | Monster Paralyze did nothing and wasted the turn | engine | shared | `fix_unimplemented_monster_spells`, off loses the turn without Dispel. `Actor.cpp:275`, `MM8MonsterSpells` |
 | E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | partial, missing guard | Special binding, eligibility and loot claim guard are missing. |
 
@@ -267,7 +267,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |
 | O29 | Death in the arena crashed | crash | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o29) |
 | O30 | Autosave was written after the transport fare was paid | engine | open | MM8 retains native paid departure. See O30 policy above. |
-| O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | mm8 | A Rest wait shortens recovery by the time waited with the run toggle on or off, `Party.cpp` `Rest` |
+| O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | mm8 | A Rest wait shortens recovery by the time waited with the run toggle on or off, `Engine.cpp` |
 | O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
 | O33 | A "negative/0" crash in the stats screen | crash | corrected | Shared zero divisor uses native minus one; actual negative stat draws Yellow; frozen red/green and shared-title checks. |
 | O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |
@@ -427,8 +427,8 @@ Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
 | P2 | Stats screen shows the condition that sets the stats | bounded accepted | MM8 first native stat condition controls arithmetic and displayed label independently of portrait priority. |
 | P3 | Inactive members selectable, the attack key picks an active one | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
 | P4 | House animation no longer restarts on a topic click (`FixHouseAnimationRestart`) | unchecked | |
-| P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | `destroy_discharged_wands`, `GameConfig.h:428` |
-| P6 | A Black Potion with no effect isn't used up | gated | MM6 only, `Character.cpp:3418` |
+| P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | With `destroy_discharged_wands` off an empty MM6 or MM8 wand breaks on the next attack |
+| P6 | A Black Potion with no effect isn't used up | shared | A repeated Pure Might potion stays in the hand, `fix_wasted_black_potion` |
 | P7 | Harden, Recharge and similar potions aren't used up on improper items | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p7) |
 | P8 | Harden Item works on artifacts (`HardenArtifacts`) | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-p8) |
 | P9 | Resting on shipyards | unchecked | |

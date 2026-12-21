@@ -693,3 +693,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   representative headless captures per work area, SSD checkpoints and twenty-five-item full validation cadence.
 - 2026-12-21: MM8 next-200 round reaches 4 accepted whole requirements; focused and retained source-bound
   evidence closes EVT-15, GF-O10, GF-O11, GF-H7. The next full checkpoint remains 25.
+- 2026-12-21: MM8 next-200 round reaches 5 accepted whole requirements; focused and retained source-bound
+  evidence closes SERVICE-04. The next full checkpoint remains 25.

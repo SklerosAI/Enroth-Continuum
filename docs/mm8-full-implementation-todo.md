@@ -616,7 +616,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   without self-whitelisting live values.
 - [x] **SERVICE-03** Resolve native NPC fields currently frozen as unowned and add owners where reachable behavior
   requires them.
-- [ ] **SERVICE-04** Resolve additional/generated NPC namespaces and reject only genuinely unsupported or foreign
+- [x] **SERVICE-04** Resolve additional/generated NPC namespaces and reject only genuinely unsupported or foreign
   shapes.
 - [x] **SERVICE-05** Verify dialogue entry, greetings, inspection, exit, house animation and re-entry behavior.
 - [ ] **SERVICE-06** Exercise weapon, armor, magic and alchemy buy/sell/identify/repair/steal services.

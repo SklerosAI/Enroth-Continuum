@@ -3671,6 +3671,15 @@ The inherited club base recovery is one hundred ticks. Actual native club attack
 disabled cause damage and enter nonzero recovery. Broken and turn-based inputs retain separate observations.
 The recovery tape is not described as an exact one-hundred-tick measurement after ordinary modifiers.
 
+### SERVICE-04
+
+Record and type queries now share explicit native-table ownership admission, preserve every admitted identity,
+and distinguish malformed links, foreign/missing tables and generated links without a record owner. The frozen
+negative query previously reached a fatal sibling-follower bound; the unchanged current matrix and actual street
+dialogue now pass. Complete native map/script framing and producer/loader/save ownership compose the finite namespace
+domain. Existing ordinary-file witnesses retain exact original source labels. No generated bank is invented and
+no loose native type classifier is misrepresented as a native ownership check.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

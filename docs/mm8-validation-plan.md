@@ -433,3 +433,7 @@ installed replacement and physical play acceptance remain separate.
 The new round accepts four complete requirements: remaining special-opcode consumers and inherited dagger
 mastery, progressive chance and club recovery dispositions. Exact existing source-bound witnesses are reused.
 The round reaches four of two hundred; broader event continuation and failure recovery remain in progress.
+
+The native NPC namespace requirement closes through current safe query/refusal and actual street input,
+complete finite source ownership and unchanged ordinary-file evidence. The round reaches five of two hundred.
+Unknown spell-provider corrections also pass their red-to-green controls; their whole overlay requirement remains open.

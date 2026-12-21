@@ -1,18 +1,25 @@
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -21,6 +28,11 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/MM8CharacterBeacons.h"
+#include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Engine/Snapshots/MM8CharacterResistances.h"
+#include "Engine/Snapshots/MM8CharacterSnapshot.h"
+#include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -35,11 +47,188 @@
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 // These exact disabled tests use an externally created disposable native profile. The manifest must exist before
 // engine initialization. No resource-bundle replacement, RAM loader override or late definition publication occurs.
 static constexpr std::string_view alphaId = "test.extra:alpha";
 static constexpr std::string_view betaId = "test.extra:beta";
+
+
+static constexpr int64_t customStateExpiry = 1000000000000LL;
+static constexpr std::array<int, 3> customKnownSpells = {1, 66, 122};
+
+static MM8CharacterBuffs customBuffFields() {
+    MM8CharacterBuffs result;
+    for (size_t slot = 0; slot < result.buffs.size(); ++slot) {
+        auto &buff = result.buffs[slot];
+        // Native slot12 is Regeneration. Dormant metadata cannot heal the later reader's wounded active Alpha.
+        buff.expireTimeTicks = slot == 12 ? 0 : customStateExpiry + slot;
+        buff.power = 101 + slot;
+        buff.mastery = 1 + slot % 4;
+        buff.overlayId = slot == 6 ? 0xA155 : 0; // Hammerhands is an opaque WORD, not a physical overlay handle.
+    }
+    return result;
+}
+
+static MM8CharacterUsage customUsageFields() {
+    return {{1, 0, 1, 0, 1, 0, 1}, 2, 3};
+}
+
+static Color customPreviewColor(int x, int y) {
+    return Color((3 + x * 7) % 256, (11 + y * 5) % 256, (x + y) % 256);
+}
+
+static RgbaImage customPreviewPixels() {
+    auto image = RgbaImage::solid(Color(), Sizei(92, 68));
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x)
+            image[y][x] = customPreviewColor(x, y);
+    return image;
+}
+
+static MM8CharacterBeacons customBeaconFields() {
+    const auto map = pMapTable->GetMapInfo("out01.odm");
+    const auto nativeMap = engine->_mm8SessionResources->view().beacons.runtimeMap(map).nativeIndex;
+    MM8CharacterBeacons result;
+    result.beacons[0].unknown = 0xC321; // Nonneutral dormant backing has no preview and is not a present beacon.
+    result.beacons[4] = {customStateExpiry + 100, {128, -256, 512}, 37, -21, 0xBEEF, nativeMap};
+    return result;
+}
+
+static void seedCustomProfileFields() {
+    ASSERT_GT(pParty->GetPlayingTime().ticks(), 2);
+    ASSERT_LT(pParty->GetPlayingTime().ticks(), customStateExpiry);
+    auto &alpha = pParty->pCharacters.rosterAt(50);
+    auto &beta = pParty->pCharacters.rosterAt(51);
+    ASSERT_EQ(alpha.classType, CLASS_MM8_KNIGHT);
+    ASSERT_EQ(beta.classType, CLASS_MM8_CLERIC);
+    ASSERT_GE(beta.GetMaxMana(), 7);
+    beta.mana = 7;
+    alpha.conditions.set(CONDITION_CURSED, Time::fromTicks(1));
+    alpha.conditions.set(CONDITION_WEAK, Time::fromTicks(2));
+    for (int native : customKnownSpells)
+        alpha.setSpellKnown(*mm8::engineSpell(native)); // Declared saved metadata, not learned/cast acquisition.
+    applyMM8CharacterBuffs(customBuffFields(), &alpha);
+    applyMM8CharacterUsage(customUsageFields(), &alpha);
+    MM8CharacterRecord raw;
+    replaceMM8CharacterBeacons(customBeaconFields(), &raw);
+    MM8BeaconPreviews preview;
+    preview.policy = MM8BeaconPreviewPolicy::REQUIRE_LIVE;
+    preview.characterIdentity = alphaId;
+    preview.images[4] = GraphicsImage::Create(customPreviewPixels());
+    applyMM8CharacterBeacons(raw, engine->_mm8SessionResources->view().beacons, preview, &alpha);
+}
+
+static void assertCustomProfileFields(const Party &party) {
+    const auto &alpha = party.pCharacters.rosterAt(50);
+    const auto &beta = party.pCharacters.rosterAt(51);
+    EXPECT_EQ(alpha.conditions.get(CONDITION_CURSED), Time::fromTicks(1));
+    EXPECT_EQ(alpha.conditions.get(CONDITION_WEAK), Time::fromTicks(2));
+    for (int native : customKnownSpells)
+        EXPECT_TRUE(alpha.knowsSpell(*mm8::engineSpell(native)));
+    EXPECT_EQ(captureMM8CharacterBuffs(alpha), customBuffFields());
+    EXPECT_EQ(captureMM8CharacterUsage(alpha), customUsageFields());
+    EXPECT_EQ(beta.classType, CLASS_MM8_CLERIC);
+    EXPECT_EQ(beta.mana, 7);
+    MM8CharacterRecord raw;
+    MM8BeaconPreviews preview;
+    preview.policy = MM8BeaconPreviewPolicy::REQUIRE_LIVE;
+    preview.characterIdentity = alphaId;
+    ASSERT_TRUE(alpha.vBeacons[4]);
+    ASSERT_NE(alpha.vBeacons[4]->image, nullptr);
+    preview.images[4] = alpha.vBeacons[4]->image;
+    captureMM8CharacterBeacons(alpha, raw, engine->_mm8SessionResources->view().beacons, preview, &raw);
+    EXPECT_EQ(readMM8CharacterBeacons(raw), customBeaconFields());
+    for (int slot = 0; slot < 4; ++slot)
+        EXPECT_FALSE(alpha.vBeacons[slot]);
+    const auto &image = alpha.vBeacons[4]->image->rgba();
+    ASSERT_EQ(image.size(), Sizei(92, 68));
+    for (int y = 0; y < image.height(); ++y)
+        for (int x = 0; x < image.width(); ++x)
+            EXPECT_EQ(image[y][x], customPreviewColor(x, y));
+}
+
+struct CustomProfileOwner {
+    std::string instance;
+    std::string definition;
+    uint32_t version;
+    size_t roster;
+    bool paid;
+    std::string body;
+    std::array<std::string, 5> previews;
+    bool operator==(const CustomProfileOwner &) const = default;
+};
+
+static std::vector<CustomProfileOwner> customProfileOwners(const Party &party, const MM8PartyRecord &native,
+                                                          const MM8ExtendedRoster &additional) {
+    const auto &resources = engine->_mm8SessionResources->view();
+    std::vector<CustomProfileOwner> result;
+    for (size_t roster = 0; roster < party.pCharacters.rosterSize(); ++roster) {
+        const auto &body = party.pCharacters.rosterAt(roster);
+        const auto &binding = party.pCharacters.mm8BindingForRoster(roster);
+        auto record = [&] {
+            if (roster < 50)
+                return native.character(roster);
+            const auto row = std::ranges::find(additional.characters, roster, [](const auto &value) { return value.binding.rosterIndex; });
+            if (row == additional.characters.end())
+                throw Exception("Missing explicit additional owner backing{}", roster);
+            return row->body;
+        }();
+        captureMM8CharacterProgression(body, record, &record);
+        captureMM8CharacterFlags(body, record, &record);
+        captureMM8CharacterAttributes(body, record, &record);
+        captureMM8CharacterConditions(body, record, &record);
+        captureMM8CharacterAppearance(body, record, resources.portraits, &record);
+        captureMM8CharacterRecovery(body, record, &record);
+        captureMM8CharacterResistances(body, record, &record);
+        replaceMM8CharacterBuffs(captureMM8CharacterBuffs(body), &record);
+        replaceMM8CharacterUsage(captureMM8CharacterUsage(body), &record);
+        captureMM8Inventory(body.inventory, record, resources.inventory, &record);
+        CustomProfileOwner owner{binding.instanceId, binding.definitionId, binding.definitionVersion, binding.rosterIndex,
+            party.pCharacters.mm8FirstHirePaid(roster), {}, {}};
+        MM8BeaconPreviews preview;
+        preview.policy = MM8BeaconPreviewPolicy::REQUIRE_LIVE;
+        preview.characterIdentity = binding.instanceId;
+        for (int slot = 0; slot < 5; ++slot) {
+            if (!body.vBeacons[slot])
+                continue;
+            preview.images[slot] = body.vBeacons[slot]->image;
+            if (!preview.images[slot])
+                throw Exception("Present retained beacon lost its decoded image");
+            for (Color pixel : preview.images[slot]->rgba().pixels()) {
+                owner.previews[slot] += static_cast<char>(pixel.r);
+                owner.previews[slot] += static_cast<char>(pixel.g);
+                owner.previews[slot] += static_cast<char>(pixel.b);
+            }
+        }
+        captureMM8CharacterBeacons(body, record, resources.beacons, preview, &record);
+        // Exclude only live portrait/talk animation from the canonical retained-body comparison.
+        owner.body.assign(reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size());
+        result.push_back(std::move(owner));
+    }
+    return result;
+}
+
+static std::vector<size_t> customProfileOrder() {
+    std::vector<size_t> result;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        result.push_back(pParty->pCharacters.rosterIdAt(slot));
+    return result;
+}
+
+static std::vector<int> customProfileQuests() {
+    std::vector<int> result;
+    for (int id = 1; id <= 512; ++id)
+        result.push_back(pParty->_questBits[static_cast<QuestBit>(id)]);
+    return result;
+}
+
+static std::string customProfileHeld() {
+    const auto raw = captureMM8WorldItem(pParty->pPickedItem, engine->_mm8SessionResources->view().inventory);
+    return std::string(reinterpret_cast<const char *>(raw.bytes().data()), raw.bytes().size());
+}
 
 static void createCustomProfileHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -132,6 +321,76 @@ static void saveCustomProfile(EngineController &game, bool firstSave) {
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm8");
 }
 
+
+static void selectCustomProfileMember(EngineController &game, size_t roster) {
+    const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+    ASSERT_TRUE(slot);
+    if (!pParty->hasActiveCharacter() || pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()) != roster) {
+        game.pressGuiButton(fmt::format("Game_Character{}", *slot + 1));
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), roster);
+}
+
+static void earnCustomProfileReceipts(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                      const MM8PartyRecord &native, const MM8ExtendedRoster &additional) {
+    const auto *catalog = engine->_mm8SessionResources->view().customRecruits;
+    ASSERT_NE(catalog, nullptr);
+    const auto alpha = catalog->findDefinition("test.extra:knight");
+    const auto beta = catalog->findDefinition("test.extra:cleric");
+    ASSERT_TRUE(alpha);
+    ASSERT_TRUE(beta);
+    ASSERT_GT(alpha->hireCost, 0);
+    ASSERT_GT(beta->hireCost, 0);
+    ASSERT_TRUE(beta->requiredQuestBit);
+    if (alpha->requiredQuestBit)
+        pParty->_questBits.set(static_cast<QuestBit>(*alpha->requiredQuestBit));
+    pParty->_questBits.set(static_cast<QuestBit>(*beta->requiredQuestBit)); // Declared original provider prerequisite.
+    pParty->SetGold(4321 + alpha->hireCost + beta->hireCost);
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    auto owners = tapes.custom([native, additional] { return customProfileOwners(*pParty, native, additional); });
+    auto order = tapes.custom(customProfileOrder);
+    auto gold = tapes.gold();
+    auto quest = tapes.custom(customProfileQuests);
+    auto held = tapes.custom(customProfileHeld);
+    test.startTaping();
+    game.tick();
+    auto firstPaid = owners.front();
+    firstPaid[50].paid = true;
+    auto bothPaid = firstPaid;
+    bothPaid[51].paid = true;
+    pack_test::selectRetained(game, pParty->pCharacters.rosterAt(50).name);
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(customProfileOrder(), (std::vector<size_t>{0, 50}));
+    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
+    pack_test::selectRetained(game, pParty->pCharacters.rosterAt(51).name);
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(customProfileOrder(), (std::vector<size_t>{0, 50, 51}));
+    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(51));
+    for (size_t roster : {50u, 51u}) {
+        selectCustomProfileMember(game, roster);
+        game.pressGuiButton("MM8Inn_Dismiss");
+        game.tick();
+        game.pressGuiButton("MM8Inn_Dismiss");
+        game.tick();
+        ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(roster));
+    }
+    test.stopTaping();
+    EXPECT_EQ(owners, tape(owners.front(), firstPaid, bothPaid));
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 50}, std::vector<size_t>{0, 50, 51},
+        std::vector<size_t>{0, 51}, std::vector<size_t>{0}));
+    EXPECT_EQ(gold, tape(4321 + alpha->hireCost + beta->hireCost, 4321 + beta->hireCost, 4321));
+    EXPECT_EQ(quest, tape(quest.front()));
+    EXPECT_EQ(held, tape(held.front()));
+    game.goToGame();
+    // A settled first-hire receipt bypasses only this definition prerequisite and fee, per availableInnRecruitOffers.
+    pParty->_questBits.reset(static_cast<QuestBit>(*beta->requiredQuestBit));
+    testing::Test::RecordProperty("actual_custom_first_hires", 2);
+    testing::Test::RecordProperty("actual_custom_dismissals", 2);
+}
+
 static void assertCustomProfileProvider(bool changedManifest) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
@@ -209,6 +468,7 @@ static void assertCustomProfileState(const Party &party, bool customOnly) {
             EXPECT_EQ(party.pCharacters.rosterIdAt(slot), expected[slot]);
         EXPECT_FALSE(party.pCharacters.activeIndexForRoster(*alpha));
     }
+    assertCustomProfileFields(party);
 }
 
 static void assertCustomProfilePacket(std::string_view slot, bool customOnly) {
@@ -225,6 +485,97 @@ static void assertCustomProfilePacket(std::string_view slot, bool customOnly) {
     EXPECT_EQ(alpha->body.rawItem(0).rawByte(MM8ItemByte::MAX_CHARGES), 17);
     EXPECT_EQ(alpha->body.rawItem(0).rawByte(MM8ItemByte::PADDING), 0xA5);
     EXPECT_EQ(alpha->body.rawItem(2).rawDword(MM8ItemDword::NUMBER), 1);
+    EXPECT_EQ(alpha->body.conditionTicks(0), 1);
+    EXPECT_EQ(alpha->body.conditionTicks(1), 2);
+    for (int id : customKnownSpells)
+        EXPECT_TRUE(alpha->body.knowsSpell(*mm8::engineSpell(id)));
+    EXPECT_EQ(readMM8CharacterBuffs(alpha->body), customBuffFields());
+    EXPECT_EQ(readMM8CharacterUsage(alpha->body), customUsageFields());
+    EXPECT_EQ(readMM8CharacterBeacons(alpha->body), customBeaconFields());
+    EXPECT_EQ(alpha->beaconRgb[4].size(), 92u * 68 * 3);
+    for (int slot = 0; slot < 4; ++slot)
+        EXPECT_TRUE(alpha->beaconRgb[slot].empty());
+    size_t pixel = 0;
+    for (int y = 0; y < 68; ++y)
+        for (int x = 0; x < 92; ++x) {
+            const Color expected = customPreviewColor(x, y);
+            ASSERT_LT(pixel + 2, alpha->beaconRgb[4].size());
+            EXPECT_EQ(alpha->beaconRgb[4][pixel++], expected.r);
+            EXPECT_EQ(alpha->beaconRgb[4][pixel++], expected.g);
+            EXPECT_EQ(alpha->beaconRgb[4][pixel++], expected.b);
+        }
+    const MM8PartyRecord native(candidate->session->originalPacket().read("party.bin"));
+    EXPECT_EQ(customProfileOwners(candidate->session->party(), native, extension), customProfileOwners(*pParty, native, extension));
+}
+
+
+static void customProfileRefill(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                const MM8PartyRecord &native, const MM8ExtendedRoster &additional) {
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] { engine->config->debug.NoDamage.setValue(noDamage); });
+    engine->config->debug.NoDamage.setValue(true); // Protection during actual-door placement, not combat acceptance.
+    ASSERT_EQ(customProfileOrder(), (std::vector<size_t>{0, 49, 7, 28}));
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(50));
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(51));
+    ASSERT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
+    ASSERT_TRUE(pParty->pCharacters.mm8FirstHirePaid(51));
+    ASSERT_EQ(pParty->GetGold(), 4321);
+    auto owners = tapes.custom([native, additional] { return customProfileOwners(*pParty, native, additional); });
+    auto order = tapes.custom(customProfileOrder);
+    auto gold = tapes.gold();
+    auto quest = tapes.custom(customProfileQuests);
+    auto held = tapes.custom(customProfileHeld);
+    const auto island = pMapTable->GetMapInfo("out01.odm");
+    const auto temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ASSERT_GT(pOutdoor->ddm.lastRespawnDay, 0);
+    const int before = pOutdoor->ddm.respawnCount;
+    auto maps = tapes.map();
+    auto generations = tapes.custom([island] { return engine->_currentLoadedMapId == island ? pOutdoor->ddm.respawnCount : -1; });
+    auto clock = tapes.time();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, temple));
+    {
+        // Declared return eligibility. The original exit and native loader perform the observed refill.
+        ScopedRollback interval(&pMapTable->pInfos[island].respawnIntervalDays, 0u);
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island));
+    }
+    test.stopTaping();
+    EXPECT_EQ(owners, tape(owners.front()));
+    EXPECT_EQ(order, tape(std::vector<size_t>{0, 49, 7, 28}));
+    EXPECT_EQ(gold, tape(4321));
+    EXPECT_EQ(quest, tape(quest.front()));
+    EXPECT_EQ(held, tape(held.front()));
+    EXPECT_EQ(maps, tape(island, temple, island));
+    EXPECT_EQ(generations, tape(before, -1, before + 1));
+    EXPECT_TRUE(std::is_sorted(clock.begin(), clock.end()));
+    EXPECT_LT(clock.back() - clock.front(), Duration::fromMinutes(1));
+    assertCustomProfileFields(*pParty);
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    const auto beta = engine->_mm8SessionResources->view().customRecruits->findDefinition("test.extra:cleric");
+    ASSERT_TRUE(beta);
+    ASSERT_TRUE(beta->requiredQuestBit);
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(*beta->requiredQuestBit)]);
+    auto rehireOwners = tapes.custom([native, additional] { return customProfileOwners(*pParty, native, additional); });
+    auto rehireOrder = tapes.custom(customProfileOrder);
+    auto rehireGold = tapes.gold();
+    auto rehireQuest = tapes.custom(customProfileQuests);
+    test.startTaping();
+    game.tick();
+    pack_test::selectRetained(game, pParty->pCharacters.rosterAt(51).name);
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(rehireOwners, tape(rehireOwners.front()));
+    EXPECT_EQ(rehireOrder, tape(std::vector<size_t>{0, 49, 7, 28}, std::vector<size_t>{0, 49, 7, 28, 51}));
+    EXPECT_EQ(rehireGold, tape(4321));
+    EXPECT_EQ(rehireQuest, tape(rehireQuest.front()));
+    game.goToGame();
+    selectCustomProfileMember(game, 51); // Preserve the original writer's selected fifth and reader timing.
+    testing::Test::RecordProperty("inactive_custom_timed_refills", 1);
+    testing::Test::RecordProperty("canonical_retained_custom_refill_owners", 52);
+    testing::Test::RecordProperty("custom_paid_rehire_after_quest_and_refill", 1);
 }
 
 GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
@@ -232,16 +583,17 @@ GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
     createCustomProfileHero(game);
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
     ASSERT_TRUE(ufs->exists("saves/autosave.mm8"));
-    {
-        const auto initial = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8",
-                                                 engine->_mm8SessionResources->view());
-        ASSERT_TRUE(initial);
-        ASSERT_EQ(initial->session->party().pCharacters.rosterSize(), 52u);
-        EXPECT_FALSE(initial->session->party().pCharacters.mm8FirstHirePaid(50));
-        EXPECT_FALSE(initial->session->party().pCharacters.mm8FirstHirePaid(51));
-    }
-    // Explicit synthetic retained-state fixture. Ordinary Inn hire/dismiss/fee controls live in MM8CustomRecruits.
-    // Here only fixture construction sets membership/receipts, isolating actual durable save/load routing.
+    const auto initial = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8",
+                                             engine->_mm8SessionResources->view());
+    ASSERT_TRUE(initial);
+    ASSERT_EQ(initial->session->party().pCharacters.rosterSize(), 52u);
+    EXPECT_FALSE(initial->session->party().pCharacters.mm8FirstHirePaid(50));
+    EXPECT_FALSE(initial->session->party().pCharacters.mm8FirstHirePaid(51));
+    const MM8PartyRecord native(initial->session->originalPacket().read("party.bin"));
+    MM8ExtendedRoster additional;
+    decodeMM8ExtendedRoster(initial->session->originalPacket().read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &additional);
+    earnCustomProfileReceipts(game, test, tapes, native, additional);
+    // Declared retained progression and field fixtures follow the actual paid hire/dismiss transactions.
     auto &alpha = pParty->pCharacters.rosterAt(50);
     auto &beta = pParty->pCharacters.rosterAt(51);
     alpha.name = "Retained Alpha";
@@ -264,15 +616,15 @@ GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
     const Item moved = alpha.inventory.take(item);
     const auto &definition = engine->_mm8SessionResources->view().inventory.definition(moved.itemId);
     ASSERT_TRUE(alpha.inventory.tryRestoreAt(2, Pointi(0, 0), moved, {moved.itemId, definition.footprint}));
-    pParty->pCharacters.setMM8FirstHirePaid(50, true);
-    pParty->pCharacters.setMM8FirstHirePaid(51, true);
+    seedCustomProfileFields();
     game.runGameRoutine([&] {
-        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 49, 7, 28, 51});
-        pParty->setActiveCharacterIndex(4);
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 4>{0, 49, 7, 28});
+        pParty->setActiveCharacterIndex(0);
         for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
             GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
     });
-    pParty->SetGold(4321);
+    customProfileRefill(game, test, tapes, native, additional);
+    EXPECT_EQ(pParty->GetGold(), 4321);
     assertCustomProfileState(*pParty, false);
     saveCustomProfile(game, true);
     assertCustomProfilePacket("save000.mm8", false);

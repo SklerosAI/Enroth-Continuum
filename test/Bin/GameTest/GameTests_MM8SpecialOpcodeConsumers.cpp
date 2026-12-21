@@ -188,7 +188,7 @@ GAME_TEST(MM8SpecialOpcodeConsumers, DeclaredNativeProgramsReachDistinctWorldIte
         game.tick();
         ASSERT_NO_FATAL_FAILURE(s::click(game, host));
         test.stopTaping();
-        ASSERT_FALSE(worlds.empty());
+        ASSERT_GT(worlds.size(), 0u);
         EXPECT_EQ(worlds.back(), expected);
         EXPECT_EQ(items.back(), oldItems);
         EXPECT_EQ(held.back(), oldHeld);

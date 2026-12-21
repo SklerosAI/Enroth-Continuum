@@ -22,13 +22,21 @@ This installs previously completed work. It does not start the queued next hundr
 fixed checklist census below. Installed source/build records and the complete private transaction stay on the SSD.
 
 The owner caps this execution round at **100 total additional fixed checklist requirements**, with systems first.
-The starting census remains **260 of 660 checked and 400 open**. Sixty-five requirements are accepted, leaving thirty-five
+The starting census remains **260 of 660 checked and 400 open**. Seventy-three requirements are accepted, leaving twenty-seven
 more before the stop. The final target is 360 checked and 300 open. Save all plans and evidence, reconcile temporary
 lanes, leave the handoff and stop at one hundred. Continue restricted Opus 5.5 source/docs lanes in parallel.
 
 The saved two-hundred-row queue remains the backlog. The original first hundred retain their ordering guidance,
 and the unused work stays saved for a future round. Each whole literal predicate needs evidence before its checkbox
 changes. Earlier milestones below retain the larger objective that was active when recorded.
+
+The following finite review reaches seventy-three of one hundred. Whole-pack atomicity, shared class queries,
+invalid-content/write preservation, native capture fencing, roster identities, relaunch-only resources, original
+date-opcode absence and copied inactive inspection close with exact existing evidence and current Awards input.
+The current indoor guild and bank/temple cases also complete, but their whole service reviews remain pending.
+The separate retained-fine comparison reproduces a legacy jail diversion, and the larger recruit fixture needs a
+valid initial indoor placement. No passing aggregate or installed-app update is claimed for those pending cases.
+
 
 The next finite systems review closes COMBAT-08, INN-13, SERVICE-03, SERVICE-07 and SERVICE-09. The native
 turn-based projectile repair passes both unchanged journey cases, seven cannon cases and nine shared controls.
@@ -664,13 +672,13 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | Checklist group | Before reconciliation | Reconciled | Current | Requirements |
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
-| Main delivery | 78 | 162 | 243 | 445 |
+| Main delivery | 78 | 162 | 251 | 445 |
 | GrayFace entries | 61 | 67 | 67 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 325 | 660 |
+| Total | 154 | 244 | 333 | 660 |
 
-The current census is **325 of 660**, or 49.2%, with **335 open**. Excluding foundations and separately deferred
-work gives **310 of 634 active delivery/GrayFace requirements**, or 48.9%. These are fixed requirement counts,
+The current census is **333 of 660**, or 50.5%, with **327 open**. Excluding foundations and separately deferred
+work gives **318 of 634 active delivery/GrayFace requirements**, or 50.2%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

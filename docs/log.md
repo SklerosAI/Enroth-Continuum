@@ -675,3 +675,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-20: Accept finite MM8 monster programs and target-count dispositions with the current one-game source matrix, reaching60additional fixed requirements.
 - 2026-12-20: Owner caps the active MM8 round at100total additional requirements, with60accepted and40remaining, and continues restricted Opus5.5 source/docs lanes.
 - 2026-12-20: Accept five MM8 systems contracts after native projectile retirement repair and finite refill, NPC, stock and teacher reviews, reaching65of100.
+- 2026-12-20: Reconcile eight MM8 pack, identity, resource, event-absence and inactive-inspection contracts, reaching73of100 with exact source-labelled evidence.

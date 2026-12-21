@@ -3319,6 +3319,97 @@ Source: [all teacher routes](../test/Bin/GameTest/GameTests_MM8MasteryTeachers.c
 [training rules](../src/Engine/MM8/MM8MasteryTraining.cpp),
 [registered rules](../test/Bin/GameTest/GameTests_MM8RegisteredClassRules.cpp).
 
+### CUSTOM-02
+
+Whole class, recruit, appearance and promotion packs construct validated temporary owners before the single
+startup publisher can replace the selected bundle. Late malformed recruits, invalid graphs, missing resources,
+duplicate definitions and extension-capacity refusal preserve the previous candidate and generation. Typed unit
+proofs compose with the actual loader consumer and source-labelled ordinary startup refusals. No live hot reload
+or malformed-pack publication is claimed.
+
+Source: [pack preflight](../src/Engine/MM8/MM8SessionPack.cpp),
+[atomic pack controls](../src/Engine/MM8/Tests/MM8SessionPack_ut.cpp).
+
+### CUSTOM-05
+
+Native and registered classes use the same copied catalog and ordinary factory, skill, mastery, spell, combat,
+equipment and promotion-rule queries. Recruit definitions refer to catalog identities. Generic event admission
+and promotion bindings use those identities without per-recruit interpreter branches. Actual registered-class
+consumers compose with class-event and single-source factory controls.
+
+Source: [registered consumers](../test/Bin/GameTest/GameTests_MM8RegisteredClassRules.cpp),
+[event admission](../src/Engine/MM8/MM8ClassEventAdmission.cpp),
+[catalog](../src/Engine/MM8/MM8ClassForms.cpp).
+
+### CUSTOM-22
+
+Malformed and late-invalid definition batches, missing required appearance assets, duplicate identities and
+interrupted roster-admission writes preserve their previous owner or refuse before publication. Required asset
+and fallback validation compose with whole-pack staging, including native appearance adapters. Pre-primary faults
+preserve old files and live state. Post-rename uncertainty retains the actual new disk state while retiring old
+live authority for reload. Existing explicit fallback policy remains distinct from missing required content.
+
+Source: [pack controls](../src/Engine/MM8/Tests/MM8SessionPack_ut.cpp),
+[asset validation](../src/Engine/MM8/Tests/MM8AppearanceManifest_ut.cpp),
+[write transaction controls](../src/Engine/MM8/Tests/MM8RosterAdmission_ut.cpp).
+
+### CUSTOM-23
+
+Default native capture still refuses additional bodies. The explicit native-core path is selected only after
+complete extended ownership has been prepared, and the native view cannot silently discard a caller's extra
+characters. Empty native occupancy, custom-only order, complete source preservation and additional character
+references have independent refusal controls. The explicit extension feature and validated bank remain mandatory.
+
+Source: [native-core controls](../src/Engine/Snapshots/Tests/MM8PartyFieldProjection_ut.cpp),
+[extended capture](../src/Engine/Snapshots/MM8FreshSessionCapture.cpp).
+
+### DATA-05
+
+The native reader consumes fifty retained records and ignores the trailing template. Protagonist, template,
+retained identity, receipt, offer topic and occupied slot are explicit separate boundaries. Bounds, copy/move,
+custom namespace reservation and additional-body controls compose with actual existing-record recruitment,
+dismissal and rehire. The stale architecture question is reconciled with the current reader and owned-data proof.
+
+Source: [roster reader](../src/Engine/MM8/MM8Roster.cpp),
+[roster controls](../src/Engine/MM8/Tests/MM8Roster_ut.cpp),
+[retained party](../src/Engine/PartyCharacters.cpp).
+
+### DATA-11
+
+Production freezes selected definitions and correction settings for the process. Changing them requires relaunch,
+which validates a complete new bundle before publication. New Game, load, travel and menu refresh reuse the
+selected generation. Actual stale inspection, class-choice, name-entry and teacher contexts refuse replaced
+definitions, while copied resource/domain controls prevent inference from live values. Source-labelled changed-
+definition fresh-file inspection supplies the relaunch boundary. No production live reload command is promised.
+
+Source: [reload policy](mm8-architecture.md),
+[owned resources](../src/Engine/MM8/MM8SessionResources.cpp),
+[stale creation controls](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp).
+
+### EVT-13
+
+An independently framed private census covers every original local and global event member and finds no date
+opcodes. Decoder, source-order, pure-bank and synthetic live-input controls retain their separate scope. The live
+integration and preserved date owner do not turn the pure manager into support for arbitrary custom scripts.
+The shifted opcode operand policy and durable timer transaction remain separate requirements.
+
+Source: [date bank](../src/Engine/MM8/MM8DateRuntime.cpp),
+[dialect controls](../src/Engine/Evt/Tests/MM8EvtDialect_ut.cpp),
+[synthetic live control](../test/Bin/GameTest/GameTests_MM8Events.cpp).
+
+### INN-06
+
+Inactive inspection copies the retained character and routes Stats, Skills, Spells, Inventory, Biography, Awards
+and Conditions through that explicit owner. The current one-game copied-view case now navigates Awards and
+observes an inactive-only award and header while preserving both inventories, selection and retained state.
+Stale context/resource controls, native body/contract coverage, registered retained rendering and source-labelled
+changed-definition fresh-file inspection compose the remaining view boundaries. Historical hidden captures retain
+their source labels. Original-native imports and physical platform play remain separate acceptance.
+
+Source: [inspection input](../test/Bin/GameTest/GameTests_MM8Inn.cpp),
+[displayed character](../src/GUI/UI/UICharacter.cpp),
+[custom file inspection](../test/Bin/GameTest/GameTests_MM8CustomProfile.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

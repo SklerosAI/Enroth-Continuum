@@ -370,3 +370,8 @@ See also: [MM8 status](mm8-status.md), [full checklist](mm8-full-implementation-
 The owner-capped round now accepts65of100. COMBAT-08, INN-13, SERVICE-03, SERVICE-07 and SERVICE-09 close by
 finite source/consumer composition and the exact current projectile repair checks. Full checkpoint80 and final100
 remain the next broad triggers. Continue authored recruit offers, guild reachability and service identity.
+
+The capped round now accepts73of100 with27left. The next full checkpoint remains80 and final validation100.
+Eight finite catalog/ownership/inspection contracts close by exact existing source-bound component and file
+composition, current Awards input and independent original date-opcode absence. Pending native fine repair and
+authored indoor/recruit consumers retain their own red/fixture limits.

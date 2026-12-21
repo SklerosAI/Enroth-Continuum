@@ -232,7 +232,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
   explicit at boundaries.
 - [ ] **DATA-04** Verify every consumed text/binary table field, count, signedness, flag, index and trailing-data
   policy.
-- [ ] **DATA-05** Document and test template IDs versus retained character IDs, including the fifty-record native
+- [x] **DATA-05** Document and test template IDs versus retained character IDs, including the fifty-record native
   boundary.
 - [ ] **DATA-06** Complete all required language/archive consumers, long-name handling, payload headers and strict
   collision behavior.
@@ -244,7 +244,7 @@ Source and existing controls: [status](mm8-status.md), [agent workflow](agent-wo
   incoming save or live state.
 - [x] **DATA-10** Keep copied resource generations coherent across archive bytes, map metadata, inventory footprints,
   NPC domains and entity definitions.
-- [ ] **DATA-11** Define explicit resource/mod reload behavior and rebuild frozen contexts when definitions change.
+- [x] **DATA-11** Define explicit resource/mod reload behavior and rebuild frozen contexts when definitions change.
 - [ ] **DATA-12** Audit every remaining MM7 map, enum, table, localization and resource-name assumption reached by
   MM8.
 - [ ] **DATA-13** Verify optional overlays/data corrections preserve recognized original input and leave unknown
@@ -340,7 +340,7 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
   paths.
 - [x] **INN-04** Verify native protagonist and dismissal restrictions without applying MM7 hireling rules.
 - [x] **INN-05** Exercise every active position and empty position with parties of one through five members.
-- [ ] **INN-06** Complete full inactive-character inspection across stats, skills, spells, inventory, biography,
+- [x] **INN-06** Complete full inactive-character inspection across stats, skills, spells, inventory, biography,
   awards and conditions.
   Retained native and custom offers have a read-only copied record with all these views and stale-owner controls.
   A custom native-profile fixture checks inspection after fresh load with changed definitions, and ordinary custom
@@ -576,7 +576,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   records.
 - [ ] **EVT-12** Complete live date-runtime integration if required by supported inputs and settle the native
   opcode-62 operand policy explicitly.
-- [ ] **EVT-13** Retain the verified absence disposition for unused original date opcodes without claiming the pure
+- [x] **EVT-13** Retain the verified absence disposition for unused original date opcodes without claiming the pure
   manager enables arbitrary custom scripts.
 - [ ] **EVT-14** Verify callback RNG ordering and do not reset away gameplay changes made by restored on-load events.
 - [ ] **EVT-15** Verify native light groups, map notes, encounter/summon state and every used special opcode.
@@ -918,11 +918,11 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 ## 19. Additional custom characters and class registration
 
 - [x] **CUSTOM-01** Provide an external local MM8 definition/asset directory and a documented minimal recruit example.
-- [ ] **CUSTOM-02** Validate a whole definition pack atomically before publishing any class or offer.
+- [x] **CUSTOM-02** Validate a whole definition pack atomically before publishing any class or offer.
 - [x] **CUSTOM-03** Keep stable namespaced instance IDs, definition IDs and positive definition versions separate.
 - [ ] **CUSTOM-04** Validate names, descriptions, class references, level, attributes, skills, spells and legal
   starting equipment.
-- [ ] **CUSTOM-05** Register new classes through ordinary catalog/rule queries instead of per-recruit interpreter
+- [x] **CUSTOM-05** Register new classes through ordinary catalog/rule queries instead of per-recruit interpreter
   branches.
 - [ ] **CUSTOM-06** Validate portrait/mood sequences, voice, body/paperdoll bindings and native fallback behavior.
 - [ ] **CUSTOM-07** Validate availability predicates, quest conditions, fees, one-time offers and required
@@ -950,9 +950,9 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-20** Cover empty/full parties, the fifth slot, repeated hire/decline, dismissal/rehire, inactive
   inventory and travel.
 - [x] **CUSTOM-21** Verify fresh save/load/resave/further-fresh-load with custom characters and inserted definitions.
-- [ ] **CUSTOM-22** Verify malformed definitions, late validation failure, missing assets, duplicate IDs and
+- [x] **CUSTOM-22** Verify malformed definitions, late validation failure, missing assets, duplicate IDs and
   interrupted writes preserve old state.
-- [ ] **CUSTOM-23** Keep native capture's extended-shape refusal until complete extended ownership is implemented.
+- [x] **CUSTOM-23** Keep native capture's extended-shape refusal until complete extended ownership is implemented.
 - [x] **CUSTOM-24** Document adding an ordinary recruit without editing engine/event/UI/save code.
 - [x] **CUSTOM-25** Admit newly registered instances into an existing campaign through an explicit atomic path,
   preserving old bodies, storage indexes and source backing. Validate new defaults against the current calendar

@@ -445,23 +445,35 @@ GAME_TEST(MM8GrayFaceCombat, MonsterSummonedByAMonsterSidesWithItsSummoner) {
             const Actor *actor = minion();
             return actor ? std::tuple(true, actor->hostilityGroup, actor->ActorEnemy()) : std::tuple(false, MONSTER_TYPE_INVALID, false);
         });
-        auto target = tapes.custom([=] {
-            const Actor *actor = minion();
-            return actor ? ai_near_actors_targets_pid[actor->id] : Pid();
-        });
+        auto summonerHitBy = tapes.custom([summoner] { return pActors[summoner].lastCharacterIdToHit; });
+        auto foeHitBy = tapes.custom([foe] { return foe >= 0 ? pActors[foe].lastCharacterIdToHit : Pid(); });
         auto summonerHp = actorTapes.hp(summoner);
         test.startTaping();
         for (int frame = 0; frame < 3000 && !minion(); ++frame)
             game.tick(); // The summoner fights, and one of its attack decisions in twenty summons.
         ASSERT_NE(minion(), nullptr);
-        for (int frame = 0; frame < 100 && minion()->aiState == Summoned; ++frame)
-            game.tick(); // The minion materializes.
+        const Pid minionPid = Pid::actor(minion()->id);
+        if (friendly) {
+            for (int frame = 0; frame < 300 && pActors[foe].lastCharacterIdToHit != minionPid; ++frame)
+                game.tick(); // The minion materializes, joins its summoner against the foe and strikes it.
+        } else {
+            bool swinging = false;
+            for (int frame = 0; frame < 300; ++frame) {
+                game.tick(); // The minion materializes, walks up and swings once.
+                if (minion()->aiState == AttackingMelee)
+                    swinging = true;
+                else if (swinging)
+                    break;
+            }
+            ASSERT_TRUE(swinging);
+        }
         test.stopTaping();
         const auto summonerAlly = friendly ? MONSTER_TYPE_INVALID : monsterTypeForMonsterId(summonerModel);
         EXPECT_EQ(ally.back(), std::tuple(true, summonerAlly, !friendly));
-        EXPECT_MISSES(target, Pid::actor(summoner));
-        EXPECT_EQ(target.back(), friendly ? Pid::actor(foe) : Pid::character(0));
-        if (!friendly)
+        EXPECT_MISSES(summonerHitBy, minionPid);
+        if (friendly)
+            EXPECT_CONTAINS(foeHitBy, minionPid);
+        else
             EXPECT_EQ(summonerHp, tape(summonerHp.front()));
     }
 }

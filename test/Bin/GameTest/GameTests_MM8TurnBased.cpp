@@ -200,8 +200,13 @@ GAME_TEST(MM8TurnBased, OnlyTheMemberWhoseTurnItIsReadsAScroll) {
             game.tick();
         ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
         ASSERT_TRUE(pParty->hasActiveCharacter());
-        const int waiting = 1 - pParty->activeCharacterIndex();
-        ASSERT_EQ(pParty->pCharacters[waiting].timeToRecovery, 0_ticks); // A member one initiative step behind shows no recovery.
+        const int turn = pParty->activeCharacterIndex();
+        const int waiting = 1 - turn;
+        for (int frame = 0; frame < 10 && pParty->pCharacters[waiting].timeToRecovery > 0_ticks; ++frame)
+            game.tick(); // The round opens and the queue counts down to the first member's turn.
+        ASSERT_EQ(pTurnEngine->turn_stage, TE_ATTACK);
+        ASSERT_EQ(pParty->activeCharacterIndex(), turn);
+        ASSERT_EQ(pParty->pCharacters[waiting].timeToRecovery, 0_ticks); // One initiative step behind shows as no recovery.
         Item scroll;
         mm8::setItemIdIntoNull(&scroll, featherFall, std::to_underlying(ITEM_IDENTIFIED));
         pParty->setHoldingItem(scroll);

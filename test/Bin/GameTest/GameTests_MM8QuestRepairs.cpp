@@ -242,3 +242,20 @@ GAME_TEST(MM8QuestRepairs, DISABLED_NativeQuestCapture) {
     ASSERT_NO_FATAL_FAILURE(qr::hitGuard(game));
     writeOffscreenCapture((stem + "-guard.png").c_str(), drawOffscreenGameFrame(game));
 }
+
+GAME_TEST(MM8SecretPerception, ProbeOut03Event496) {
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(), 0);
+    for (size_t i = 0; i < pLevelDecorations.size(); i++)
+        if (pLevelDecorations[i].uEventID >= 490 && pLevelDecorations[i].uEventID <= 500)
+            fprintf(stderr, "DIAG decoration %zu event %d pos %.0f %.0f %.0f desc %d\n", i, pLevelDecorations[i].uEventID, pLevelDecorations[i].vPosition.x,
+                    pLevelDecorations[i].vPosition.y, pLevelDecorations[i].vPosition.z, static_cast<int>(pLevelDecorations[i].uDecorationDescID));
+    for (size_t i = 0; i < pOutdoor->faces.size(); i++) {
+        const BLVFace &face = pOutdoor->faces[i];
+        if (face.eventId >= 490 && face.eventId <= 500)
+            fprintf(stderr, "DIAG face %zu event %d clickable %d normal %.2f %.2f %.2f center %.0f %.0f %.0f\n", i, face.eventId, face.Clickable(),
+                    face.facePlane.normal.x, face.facePlane.normal.y, face.facePlane.normal.z, face.boundingBox.center().x, face.boundingBox.center().y,
+                    face.boundingBox.center().z);
+    }
+}

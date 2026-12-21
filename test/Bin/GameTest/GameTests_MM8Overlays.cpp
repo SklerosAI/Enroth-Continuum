@@ -2455,6 +2455,7 @@ GAME_TEST(MM8SchoolEffectConsumers, PaidLightAndDarkRemainderUsesVisibleBanksNat
             std::pair{MASTERY_GRANDMASTER, 3}, std::pair{MASTERY_GRANDMASTER, 4}})
         ASSERT_NO_FATAL_FAILURE(ld::admission(game, SPELL_DARK_ARMAGEDDON, mastery, used < (mastery == MASTERY_GRANDMASTER ? 4 : 3), used));
     int fanContacts = 0, fanFloorStops = 0;
+    engine->config->gameplay.FixMM8FarMonstersAppearGreen.setValue(false);
     for (const auto [mastery, count] : {std::pair{MASTERY_EXPERT, 5}, std::pair{MASTERY_MASTER, 7}, std::pair{MASTERY_GRANDMASTER, 9}})
         ASSERT_NO_FATAL_FAILURE(ld::fan(game, mastery, count, &fanContacts, &fanFloorStops));
     EXPECT_EQ(fanContacts, 2);

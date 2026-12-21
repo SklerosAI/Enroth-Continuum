@@ -148,7 +148,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
 | S22 | Inactive characters couldn't use chests | engine | corrected | Chest portrait recovery refusal removed under default-on port option; frozen actual selection and ownership checks. |
 | S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
-| S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | shared | MM6/MM8 `fix_map_timers`. MM8 native words and fresh-file continuation. |
+| S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | partial arithmetic | Native timer words and historical file controls exist. New precision probes and complete arithmetic proposal await execution. |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
 | S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
@@ -188,8 +188,8 @@ Ours says where our engine stands today and what MM8 needs:
 | M25 | Summoning crashed at the monster limit | crash | unchecked | |
 | M26 | `monsters.txt` Body attack type read as Physical | data | replacement | paired-column parser and actual Body/Physical resistance contacts |
 | M27 | Decorations with an ID counted as interactive | interface | bounded accepted | Actual MM8 keyboard targeting retains wells and barrels, skips ID-only fixtures. |
-| M28 | Grandmaster Axe didn't halve armor class | engine | shared | GrayFace's rate, `Actor.cpp:3157` |
-| M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | shared | `Character.cpp:1694` to `:1730` |
+| M28 | Grandmaster Axe didn't halve armor class | engine | shared, input pending | Shared correction exists; the one-game actual Axe proc, next-hit armor and expiry matrix remains unexecuted. |
+| M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | bounded accepted | Original-source actual severity contacts pass; exact relevant source still matches retained executed evidence. |
 | M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |
 | M31 | Cosmetic icon fixes | data | port | see D20 |
 | M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | unchecked | |
@@ -210,13 +210,13 @@ Ours says where our engine stands today and what MM8 needs:
 
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
-| E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | mm8 | item generation for MM8 kinds |
+| E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | missing category admission | Explicit Club tags parse; typed MM8 loot still forces the empty fallback. The repair proposal is unexecuted. |
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
-| E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | mm8 | roster and save layout |
+| E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | staged, unexecuted | High retained-ID image/save/recall journey is registered for three hidden-rendered processes; no new file proof yet. |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
-| E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | roster |
+| E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | missing native hire policy | Corrected common hiring must end turn mode before admission. Frozen actual-input probes await execution. |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
@@ -231,7 +231,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E19 | The Flute made the Heal sound | interface | mm8 | `fix_mm8_flute_sound` default-on. Unit and actual item-use input verify both settings at `1eaa3229b` |
 | E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | unchecked | |
 | E21 | Monster Paralyze did nothing and wasted the turn | engine | shared | `fix_unimplemented_monster_spells`, off loses the turn without Dispel. `Actor.cpp:275`, `MM8MonsterSpells` |
-| E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | mm8 | |
+| E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | partial, missing guard | Quest-bit persistence exists; special eligibility and the actual corpse-loot claim guard remain unimplemented. |
 
 ## Older MM8 list and Mok's patch
 

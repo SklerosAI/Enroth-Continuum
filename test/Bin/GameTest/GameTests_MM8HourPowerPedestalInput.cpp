@@ -157,20 +157,24 @@ GAME_TEST(MM8HourPowerPedestalInput, HourOfPowerHasteRecoveryCrossSourceRefusalE
     // One passive observer registration spans every actual action in this one initialized game. The independent
     // oracle is the native25tick Haste decrement scaled by the ordinary action multipliers, never the recovery getter.
     auto recovery = charTapes.custom(0, [](const Character &body) { return body.timeToRecovery; });
-    auto actualMeleeDebit = [&] {
+    auto actualMeleeDebit = [&](Duration *debit) {
         game.goToGame();
         pParty->pCharacters[0].timeToRecovery = 0_ticks; // Declared ready action after paid spells, not elapsed recovery.
         pParty->setActiveCharacterIndex(0); // Declared action owner; the A key still performs the real dispatch.
         ASSERT_TRUE(pParty->pCharacters[0].CanAct());
+        const size_t offset = recovery.size();
         test.startTaping();
         game.tick(); // Seed the tape with one ordinary no-action frame.
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(2);
         test.stopTaping();
-        EXPECT_GT(recovery.max(), 0_ticks);
-        return recovery.max();
+        const std::vector<Duration> row(recovery.begin() + offset, recovery.end());
+        ASSERT_FALSE(row.empty());
+        *debit = *std::max_element(row.begin(), row.end());
+        EXPECT_GT(*debit, 0_ticks);
     };
-    const Duration baselineDebit = actualMeleeDebit();
+    Duration baselineDebit = 0_ticks;
+    ASSERT_NO_FATAL_FAILURE(actualMeleeDebit(&baselineDebit));
     const Duration hasteDebitReduction = 25_ticks * debug_combat_recovery_mul * flt_debugrecmod3;
 
     // 1. Actual Master rank-3 Hour of Power from occupied1 (retained28). Its Haste part is applied and consumed.
@@ -184,7 +188,8 @@ GAME_TEST(MM8HourPowerPedestalInput, HourOfPowerHasteRecoveryCrossSourceRefusalE
     EXPECT_EQ(haste.overlayId, 29);
     for (size_t slot = 0; slot < ordinary.size(); ++slot)
         EXPECT_EQ(pParty->pCharacters[slot].GetAttackRecoveryTime(false), ordinary[slot] - 25_ticks) << slot;
-    const Duration hastedDebit = actualMeleeDebit();
+    Duration hastedDebit = 0_ticks;
+    ASSERT_NO_FATAL_FAILURE(actualMeleeDebit(&hastedDebit));
     const Duration debitTolerance = gameTimer->dt() * 4;
     ASSERT_GT(hasteDebitReduction, debitTolerance * 2); // An unchanged debit cannot fit this comparison window.
     EXPECT_GE(hastedDebit, baselineDebit - hasteDebitReduction - debitTolerance);
@@ -234,7 +239,8 @@ GAME_TEST(MM8HourPowerPedestalInput, HourOfPowerHasteRecoveryCrossSourceRefusalE
         EXPECT_EQ(pParty->pCharacters[slot].GetAttackRecoveryTime(false), ordinary[slot]) << slot;
     }
 
-    const Duration expiredDebit = actualMeleeDebit();
+    Duration expiredDebit = 0_ticks;
+    ASSERT_NO_FATAL_FAILURE(actualMeleeDebit(&expiredDebit));
     EXPECT_GE(expiredDebit, baselineDebit - debitTolerance);
     EXPECT_LE(expiredDebit, baselineDebit + debitTolerance);
 
@@ -247,7 +253,8 @@ GAME_TEST(MM8HourPowerPedestalInput, HourOfPowerHasteRecoveryCrossSourceRefusalE
         EXPECT_TRUE(pParty->pCharacters[slot].conditions.has(CONDITION_WEAK)) << slot;
         EXPECT_EQ(pParty->pCharacters[slot].GetAttackRecoveryTime(false), ordinary[slot]) << slot;
     }
-    const Duration weakRecastDebit = actualMeleeDebit();
+    Duration weakRecastDebit = 0_ticks;
+    ASSERT_NO_FATAL_FAILURE(actualMeleeDebit(&weakRecastDebit));
     EXPECT_GE(weakRecastDebit, baselineDebit - debitTolerance);
     EXPECT_LE(weakRecastDebit, baselineDebit + debitTolerance);
     testing::Test::RecordProperty("new_game_initializations", 1);

@@ -27,6 +27,7 @@
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8MapDecode.h"

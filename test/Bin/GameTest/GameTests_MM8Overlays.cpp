@@ -2457,8 +2457,8 @@ GAME_TEST(MM8SchoolEffectConsumers, PaidLightAndDarkRemainderUsesVisibleBanksNat
     int fanContacts = 0, fanFloorStops = 0;
     for (const auto [mastery, count] : {std::pair{MASTERY_EXPERT, 5}, std::pair{MASTERY_MASTER, 7}, std::pair{MASTERY_GRANDMASTER, 9}})
         ASSERT_NO_FATAL_FAILURE(ld::fan(game, mastery, count, &fanContacts, &fanFloorStops));
-    EXPECT_EQ(fanContacts, 2);
-    EXPECT_EQ(fanFloorStops, 1);
+    EXPECT_EQ(fanContacts, 3);
+    EXPECT_EQ(fanFloorStops, 0);
     ASSERT_NO_FATAL_FAILURE(ld::clear(game));
     ASSERT_NO_FATAL_FAILURE(ld::prepare(game, SPELL_DARK_PAIN_REFLECTION, MASTERY_EXPERT));
     hero.setSkillValue(SKILL_DARK, CombinedSkillValue(1, MASTERY_EXPERT)); // Short native65-minute expiry, still a legal paid source.

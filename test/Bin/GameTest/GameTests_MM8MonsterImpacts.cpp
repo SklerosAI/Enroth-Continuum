@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <string>
@@ -18,6 +19,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
@@ -394,7 +396,7 @@ GAME_TEST(MM8MonsterImpacts, MonsterSpiritLashRetainsNativeCloseRangeAdmission) 
 }
 
 GAME_TEST(MM8MonsterImpacts, DISABLED_CaptureDragonBreathKill) {
-    // Frames for review: a Dragon's breath in flight toward an Ogre, then the Ogre falling where the breath burst.
+    // Frames for review, one per tick: a Dragon's breath flying at an Ogre, the burst and the Ogre falling.
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
@@ -406,17 +408,27 @@ GAME_TEST(MM8MonsterImpacts, DISABLED_CaptureDragonBreathKill) {
     dragon.classType = CLASS_MM8_DRAGON;
     dragon.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
     engine->config->debug.NoDamage.setValue(true);
-    const int target = game.spawnMonster(ahead(1200), static_cast<MonsterId>(31), SPAWN_DUMMY)->id;
+    const int target = game.spawnMonster(ahead(2400), static_cast<MonsterId>(31), SPAWN_DUMMY)->id;
     pActors[target].hp = 1;
     game.goToGame();
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
     game.tick();
     ASSERT_EQ(pParty->activeCharacterIndex(), 2);
     game.pointMouseAtActor(target);
+    const SpriteId breath = spriteForSpell(SPELL_DRAGON_RANGED_ATTACK);
+    std::string log;
     game.pressAndReleaseKey(PlatformKey::KEY_A);
-    game.tick();
-    writeOffscreenCapture((base + "-flight.png").c_str(), drawOffscreenGameFrame(game));
-    game.tick(4); // The breath reaches the Ogre and the Ogre starts to fall.
-    ASSERT_EQ(pActors[target].aiState, Dying);
-    writeOffscreenCapture((base + "-kill.png").c_str(), drawOffscreenGameFrame(game));
+    for (int frame = 0; frame < 12; ++frame) {
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID && (sprite.spriteId == breath || sprite.spriteId == impactSprite(breath)))
+                log += fmt::format("frame {} sprite {} desc {} pos {} {} {}\n", frame, std::to_underlying(sprite.spriteId), sprite.uObjectDescID,
+                                   sprite.vPosition.x, sprite.vPosition.y, sprite.vPosition.z);
+        writeOffscreenCapture(fmt::format("{}-{:02}.png", base, frame).c_str(), drawOffscreenGameFrame(game));
+        game.tick();
+    }
+    std::FILE *file = std::fopen((base + "-sprites.txt").c_str(), "w");
+    ASSERT_NE(file, nullptr);
+    std::fputs(log.c_str(), file);
+    std::fclose(file);
+    EXPECT_EQ(pActors[target].aiState, Dying);
 }

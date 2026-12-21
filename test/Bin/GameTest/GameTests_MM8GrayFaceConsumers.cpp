@@ -3,6 +3,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8GrayFaceOwnerTestHelpers.h"
+#include "MM8EventSkillDoorTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "MM8PassiveEffectsTestHelpers.h"
@@ -111,9 +112,11 @@ GAME_TEST(MM8GrayFaceConsumers, NativeVampireMindImmunityNegatesActualEventDamag
         engine->config->debug.NoDamage.setValue(oldDamage); engine->config->debug.NoActors.setValue(oldActors));
     engine->config->debug.NoActors.setValue(false);
     ASSERT_NO_FATAL_FAILURE(mm8_owner_test::create(game));
-    game.teleportTo(pMapTable->GetMapInfo("d05.blv"), Vec3f(-3008, -1696, 2464), 90);
+    engine->config->debug.NoDamage.setValue(true); // Placement protection only; measured damage below is enabled.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")));
     ASSERT_NO_FATAL_FAILURE(mm8_owner_test::quiesceOriginalActors(game));
     engine->config->debug.NoActors.setValue(true);
+    const auto host = event_fix_test::findHost(game); // Use supported native floor geometry, not a guessed pose.
     engine->config->debug.NoDamage.setValue(false);
     auto &hero = pParty->pCharacters[0];
     int rows = 0;
@@ -137,8 +140,8 @@ GAME_TEST(MM8GrayFaceConsumers, NativeVampireMindImmunityNegatesActualEventDamag
                     const bool immune = (lich && (high || type != DAMAGE_FIRE)) || (fixed && vampire && type == DAMAGE_MIND);
                     const bool resisted = high || (vampire && type == DAMAGE_MIND) || lich;
                     const int expected = immune ? 0 : resisted ? 4 : 64;
-                    mm8_owner_test::LocalProgram source(game, mm8_owner_test::record(501, 0, EVENT_ReceiveDamage,
-                        {0, static_cast<int>(type), 64, 0, 0, 0}) + mm8_owner_test::exit(501, 1));
+                    mm8_owner_test::LocalProgram source(game, mm8_owner_test::record(host.event, 0, EVENT_ReceiveDamage,
+                        {0, static_cast<int>(type), 64, 0, 0, 0}) + mm8_owner_test::exit(host.event, 1));
                     const auto owned = ore_test::ownedItems(*pParty);
                     const auto quests = pParty->_questBits;
                     auto hp = charTapes.hp(0);
@@ -148,7 +151,7 @@ GAME_TEST(MM8GrayFaceConsumers, NativeVampireMindImmunityNegatesActualEventDamag
                     grng = &upper; // Upper resistance draws ensure all four native halvings when not immune.
                     test.startTaping();
                     game.tick();
-                    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, 501)); // Actual face and original-dialect ReceiveDamage.
+                    ASSERT_NO_FATAL_FAILURE(event_fix_test::click(game, host)); // Actual face and original-dialect ReceiveDamage.
                     test.stopTaping();
                     if (expected) {
                         EXPECT_EQ(hp, tape(1000, 1000 - expected));

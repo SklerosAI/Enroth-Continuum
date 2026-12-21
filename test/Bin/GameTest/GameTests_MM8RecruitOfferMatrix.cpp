@@ -188,27 +188,46 @@ static void ready(EngineController &game) {
 }
 
 static void activateOriginalFace(EngineController &game, const std::function<bool(const EvtInstruction &)> &matches,
-                                 const std::function<bool()> &reached) {
+                                 const std::function<bool()> &reached, std::string_view source) {
     const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
     const auto &faces = indoor ? pIndoor->faces : pOutdoor->faces;
+    int candidates = 0;
+    int outside = 0;
+    int lastFace = -1;
+    float lastFloor = 0;
     for (size_t id = 0; id < faces.size(); ++id) {
         const BLVFace face = faces[id];
         if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f ||
             !engine->_localEventMap.isInteractive(face.eventId) ||
             !std::ranges::any_of(engine->_localEventMap.function(face.eventId), matches))
             continue;
+        ++candidates;
+        lastFace = id;
         const auto center = face.boundingBox.center();
+        float floor = face.boundingBox.z1;
+        if (indoor) {
+            floor = center.z;
+            for (int vertex : face.vertexIds)
+                floor = std::min(floor, pIndoor->vertices[vertex].z); // Bounds include a below-floor margin.
+        }
+        lastFloor = floor;
         const auto normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
         for (int side : {1, -1}) {
-            const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, face.boundingBox.z1 + 1);
-            if (indoor && pIndoor->GetSector(stand) == 0)
+            const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, floor + 1);
+            if (indoor && pIndoor->GetSector(stand) == 0) {
+                ++outside;
                 continue;
+            }
             const Vec2f delta = center.xy() - stand.xy();
             const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
             const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
                 180 / std::numbers::pi), -40, 40);
             for (int pitch : {aim, 0, -20, 20}) {
+                if (indoor)
+                    pParty->velocity = Vec3f();
                 game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                if (indoor)
+                    pParty->velocity = Vec3f();
                 game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
                 game.tick();
                 if (reached())
@@ -227,7 +246,8 @@ static void activateOriginalFace(EngineController &game, const std::function<boo
             }
         }
     }
-    throw Exception("Original recruit source has no reachable face on {}", std::to_underlying(engine->_currentLoadedMapId));
+    throw Exception("Original recruit source {} has no reachable face on map{}: candidates{} outside{} lastFace{} floor{}",
+        source, std::to_underlying(engine->_currentLoadedMapId), candidates, outside, lastFace, lastFloor);
 }
 
 static void enterHouse(EngineController &game, std::string_view map, int houseId, int npcId, bool absent = false) {
@@ -241,7 +261,7 @@ static void enterHouse(EngineController &game, std::string_view map, int houseId
         return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
     }, [house] {
         return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
-    });
+    }, fmt::format("{} house{} NPC{}", map, houseId, npcId));
     const auto resident = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[npcId], &HouseNpcDesc::npc);
     if (absent) {
         ASSERT_EQ(resident, houseNpcs.end());
@@ -261,7 +281,7 @@ static void enterPrisoner(EngineController &game) {
     game.goToGame();
     activateOriginalFace(game, [](const EvtInstruction &instruction) {
         return instruction.opcode == EVENT_SpeakNPC && instruction.data.npc_descr.npc_id == 295;
-    }, [] { return current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == 295; });
+    }, [] { return current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == 295; }, "d20.blv originalNPC295");
 }
 
 static void pressTopic(EngineController &game, DialogueId topic) {

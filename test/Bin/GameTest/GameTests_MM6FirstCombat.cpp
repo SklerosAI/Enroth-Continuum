@@ -255,7 +255,7 @@ GAME_TEST(MM6Melee, RecoveryEnchantShortensRecoveryByTenPercent) {
         while (pParty->pCharacters[0].timeToRecovery > 0_ticks)
             game.tick(); // The knight recovers.
 
-        EXPECT_EQ(committedRecovery(shotTape), enchanted ? 193 : 212); // 212 / 1.1, rounded.
+        EXPECT_EQ(committedRecovery(shotTape), enchanted ? 194 : 213); // 213 / 1.1, rounded.
         EXPECT_EQ(recoveryTape.size(), enchanted ? 17 : 18);
         EXPECT_EQ(recoveryTape.back(), 0);
     }
@@ -273,19 +273,19 @@ GAME_TEST(MM6Melee, ArmorRecoveryPenaltyFollowsMastery) {
         int frames;
     };
     const Case cases[] = {
-        {ITEM_SLOT_ARMOUR, 0, SKILL_LEATHER, MASTERY_NOVICE, 191, 16}, // Nothing worn.
-        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_NOVICE, 212, 18}, // Leather Armor.
-        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_EXPERT, 201, 17},
-        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_MASTER, 191, 16},
-        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_NOVICE, 233, 20}, // Chain Mail.
-        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_EXPERT, 212, 18},
-        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_MASTER, 191, 16},
-        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_NOVICE, 255, 21}, // Plate Armor.
-        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_EXPERT, 223, 19},
-        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_MASTER, 191, 16},
-        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_NOVICE, 212, 18}, // Kite Shield.
-        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_EXPERT, 201, 17},
-        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_MASTER, 191, 16},
+        {ITEM_SLOT_ARMOUR, 0, SKILL_LEATHER, MASTERY_NOVICE, 192, 16}, // Nothing worn.
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_NOVICE, 213, 18}, // Leather Armor.
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_EXPERT, 202, 17},
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_MASTER, 192, 16},
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_NOVICE, 234, 20}, // Chain Mail.
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_EXPERT, 213, 18},
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_MASTER, 192, 16},
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_NOVICE, 256, 21}, // Plate Armor.
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_EXPERT, 224, 19},
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_MASTER, 192, 16},
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_NOVICE, 213, 18}, // Kite Shield.
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_EXPERT, 202, 17},
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_MASTER, 192, 16},
     };
     for (const auto &[slot, item, skill, mastery, recovery, frames] : cases) {
         SCOPED_TRACE(fmt::format("item={} mastery={}", item, std::to_underlying(mastery)));

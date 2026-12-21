@@ -3710,6 +3710,14 @@ preserving physical directory positions. Exact historical unskipped unsorted-mem
 map metadata remain applicable through unchanged reader, format, resource and test sources. Original source labels
 are retained. This is a library replacement disposition, separate from whole-map gameplay or a legacy search toggle.
 
+### GF-O25
+
+The actual MM8 localized sound provider loads stored and compressed payloads with exact byte preservation,
+including embedded NULs, case/suffix normalization and MM8-to-MM7-to-MM8 source changes. Truncated headers and
+missing members refuse without returning a legacy SND fallback. Current owned-resource controls also pass.
+This is a library replacement for raw sound loading, with no invented original-mode switch. These declared
+loader payloads do not establish heard audio, waveform decoding or a complete playback catalog.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

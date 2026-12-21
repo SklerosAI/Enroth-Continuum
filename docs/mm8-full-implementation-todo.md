@@ -1453,7 +1453,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-O22** Close [O22](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O23** Close [O23](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O24** Close [O24](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O25** Close [O25](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O25** Close [O25](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O26** Close [O26](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O27** Close [O27](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O28** Close [O28](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.

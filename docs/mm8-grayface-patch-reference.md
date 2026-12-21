@@ -261,7 +261,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |
 | O23 | Credits scrolled too fast | interface | unchecked | |
 | O24 | Party creation animation ran too fast | interface | unchecked | |
-| O25 | Uncompressed sounds didn't load | data | n/a | |
+| O25 | Uncompressed sounds didn't load | data | replacement | actual stored/compressed MM8 localized-provider byte reads and malformed/source-switch controls |
 | O26 | "Invalid ID reached!" log spam | interface | n/a | |
 | O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | n/a | |
 | O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |

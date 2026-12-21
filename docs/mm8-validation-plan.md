@@ -442,3 +442,7 @@ Acid damage channel, native Vampire Mind immunity, natural Water Walk cadence an
 lookup close four further GrayFace requirements. The round reaches nine of two hundred. Frozen actual counterexamples,
 original-mode controls and unchanged historical reader evidence retain exact source labels. Full validation remains
 due at twenty-five accepted requirements.
+
+Stored MM8 localized sound loading closes GF-O25 through actual resource-provider controls and exact payload
+conservation. The round reaches ten of two hundred. The broader parser and world/profile candidates remain open.
+The next full checkpoint remains twenty-five accepted requirements.

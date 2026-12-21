@@ -5,11 +5,16 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 ## Current state
 
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
-300 open**. The new target is **560 checked and 100 open**. The round has 9 of 200 requirements accepted; 191 remain. Prioritize
+300 open**. The new target is **560 checked and 100 open**. The round has 10 of 200 requirements accepted; 190 remain. Prioritize
 remaining systems, keep development headless and on SSD, and show one current capture representing each work area.
 Full checkpoints follow twenty-five accepted requirements, with focused coherent batches and file-boundary gates
 between them. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier stopped-round
 records below remain historical evidence and do not constrain the newly authorized scope.
+
+Stored MM8 localized sound loading closes GF-O25 through actual resource-provider controls and exact payload
+conservation. The round reaches ten of two hundred. The broader parser and world/profile candidates remain open.
+The next full checkpoint remains twenty-five accepted requirements.
+
 
 The private SSD continuation is `artifacts/mm8/next-200-from-360-2026-12-21/START-HERE.md` under the development
 root. Its canonical state, fixed queue, source bundles and read-only resume audit distinguish passing checks,
@@ -748,12 +753,12 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
 | Main delivery | 78 | 162 | 280 | 445 |
-| GrayFace entries | 61 | 67 | 74 | 189 |
+| GrayFace entries | 61 | 67 | 75 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 369 | 660 |
+| Total | 154 | 244 | 370 | 660 |
 
-The current census is **369 of 660**, or 55.9%, with **291 open**. Excluding foundations and separately deferred
-work gives **354 of 634 active delivery/GrayFace requirements**, or 55.8%. These are fixed requirement counts,
+The current census is **370 of 660**, or 56.1%, with **290 open**. Excluding foundations and separately deferred
+work gives **355 of 634 active delivery/GrayFace requirements**, or 56.0%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

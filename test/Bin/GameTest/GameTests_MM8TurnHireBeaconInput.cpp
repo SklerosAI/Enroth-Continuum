@@ -660,6 +660,10 @@ GAME_TEST(MM8BeaconImagesProfile, DISABLED_ContinueProfile) {
     game.tick();
     ASSERT_EQ(pParty->pCharacters.activeIndexForRoster(11), std::optional<size_t>(2));
     game.goToGame();
+    const auto &caster = pParty->pCharacters.rosterAt(11);
+    for (int frame = 0; frame < 1000 && caster.timeToRecovery; ++frame)
+        game.tick(); // Ordinary readiness after rehire; retained recovery was intentionally saved, not reset.
+    ASSERT_EQ(caster.timeToRecovery, 0_ticks);
     const auto destination = *pParty->pCharacters.rosterAt(11).vBeacons[1];
     const int mana = pParty->pCharacters.rosterAt(11).mana;
     const int cost = pSpellDatas[SPELL_WATER_LLOYDS_BEACON].mana_per_skill[MASTERY_GRANDMASTER];
@@ -680,6 +684,8 @@ GAME_TEST(MM8BeaconImagesProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(pParty->_viewYaw, destination._partyViewYaw);
     EXPECT_EQ(pParty->pCharacters.rosterAt(11).mana, mana - cost);
     ASSERT_NO_FATAL_FAILURE(turnHireBeaconCheckFileImages(*incoming, *pParty));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pGUIWindow_CurrentMenu, nullptr);
     ASSERT_NO_FATAL_FAILURE(fortune_test::quicksave(game));
     const auto saved = fortune_test::saved("quicksave0.mm8");
     ASSERT_EQ(saved->party().pCharacters.activeIndexForRoster(11), std::optional<size_t>(2));

@@ -338,6 +338,8 @@ static void exerciseSimpleSource(EngineController &game, OfferTapes &observed, c
     SCOPED_TRACE(fmt::format("native roster{} NPC{} house{}", source.roster, source.npc, source.house));
     if (source.quest)
         pParty->_questBits.reset(static_cast<QuestBit>(source.quest)); // Declared original quest boundary.
+    if (source.map == "d24.blv")
+        pParty->_questBits.set(static_cast<QuestBit>(23)); // Original intact-house admission prerequisite.
     enterHouse(game, source.map, source.house, source.npc);
     if (source.gate) {
         game.tick();
@@ -632,12 +634,13 @@ GAME_TEST(MM8RecruitOfferMatrix, OriginalHouseQuestAndRegistrationSourcesCompose
     test.startTaping();
     ScopeGuard stopTapes([&] { if (test.isTaping()) test.stopTaping(); });
     game.tick();
+    // Original NPC13 must be met before the intact-lair leave callback relocates it.
+    originalAlias(game, observed);
     for (const auto &source : sources)
         exerciseSimpleSource(game, observed, source);
     prepareArtifactGate(game, observed);
     itemRegistrationChain(game, observed, backing);
     finishArtifactGate(game, observed, backing);
-    originalAlias(game, observed);
     knightAlternatives(game, observed);
     const auto finalBodies = retainedOwners(backing, &finalHero);
     EXPECT_EQ(observed.bodies.back(), finalBodies);

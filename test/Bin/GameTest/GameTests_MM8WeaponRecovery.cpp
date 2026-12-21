@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <iterator>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "Engine/Graphics/Vis.h"
@@ -72,7 +74,7 @@ GAME_TEST(MM8WeaponRecovery, ActualArtifactBowShotsUseEffectiveRankByDefaultAndS
         EXPECT_EQ(hero.GetRangedDamageMax(), maximum);
         base[branch] = hero.GetAttackRecoveryTime(true);
         applied[branch] = debug_combat_recovery_mul * flt_debugrecmod3 * base[branch];
-        auto timer = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+        auto timer = tapes.custom([] { return std::pair(pParty->pCharacters[0].timeToRecovery, pParty->GetPlayingTime()); });
         auto arrows = tapes.custom([] {
             return std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
                 return sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW && sprite.spell_caster_pid.type() == OBJECT_Character;
@@ -91,10 +93,13 @@ GAME_TEST(MM8WeaponRecovery, ActualArtifactBowShotsUseEffectiveRankByDefaultAndS
         random->setType(RANDOM_ENGINE_SEQUENTIAL);
         random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, static_cast<uint32_t>(hitRange - dice - 2)});
         test.startTaping();
+        game.tick(); // Record the initial state.
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(2);
-        ASSERT_GT(timer.max(), 0_ticks);
-        peak[branch] = timer.max();
+        const auto shot = std::ranges::find_if(timer, [](const auto &entry) { return entry.first > 0_ticks; });
+        ASSERT_NE(shot, timer.end());
+        ASSERT_NE(shot, timer.begin());
+        peak[branch] = shot->first + (shot->second - std::prev(shot)->second); // The shot frame's own recovery pass runs after the attack.
         for (int frame = 0; frame < 150 && pActors[target].hp == hp; ++frame)
             game.tick();
         EXPECT_CONTAINS(arrows, true);

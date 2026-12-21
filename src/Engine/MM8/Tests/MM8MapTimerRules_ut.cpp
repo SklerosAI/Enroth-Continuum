@@ -130,7 +130,7 @@ UNIT_TEST(MM8MapTimerRules, LongTimerFirstVisitIsImmediateButRetainedVisitUsesEx
     EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, tail, epoch + 50, epoch + 100), epoch + 368680);
     spec.onLongTimer = false;
     spec.eachYear = 1;
-    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 100), 123863140);
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 100), 123863144); // Exact original seconds round-trip.
 }
 
 UNIT_TEST(MM8MapTimerRules, RetriggerKeepsNativeEqualityButStrictlyOverdueClampsBeforeOneDispatch) {
@@ -182,8 +182,7 @@ UNIT_TEST(MM8MapTimerRules, PassedClockBorrowMatchesIndependentCompiledDllVector
 }
 
 UNIT_TEST(MM8MapTimerRules, OrdinaryYearMonthWeekDoNotUseTheDailySignedLowWordBorrow) {
-    // Native unhooked4410C9..4411FA: exact float-conversion vectors. The existing integer-period approximation
-    // remains within256 ticks here; full original float rounding stays explicitly deferred beyond this regression.
+    // Exact vectors of the original 53-bit nearest-even multiplication and truncating store.
     constexpr std::array<int64_t, 2> clocks = {0x80000000LL, 0xFFFFFFFFLL};
     constexpr std::array<std::array<int64_t, 3>, 2> native = {{
         {2271346806LL, 2157805680LL, 2150064240LL},
@@ -197,8 +196,7 @@ UNIT_TEST(MM8MapTimerRules, OrdinaryYearMonthWeekDoNotUseTheDailySignedLowWordBo
             spec.eachWeek = kind == 2;
             const int64_t alarm = mm8::fixedMapTimerFirstAlarm(spec, {}, 1, clocks[row]);
             EXPECT_GT(alarm, clocks[row]); // The prior borrowed path scheduled negative/past unsigned alarms.
-            EXPECT_GE(alarm, native[row][kind] - 256);
-            EXPECT_LE(alarm, native[row][kind] + 256);
+            EXPECT_EQ(alarm, native[row][kind]);
         }
     }
 }
@@ -233,4 +231,55 @@ UNIT_TEST(MM8MapTimerRules, WeeklyPrecisionControlKeepsDailyLongAndInvalidClockP
     EXPECT_THROW(mm8::fixedMapTimerFirstAlarm(weekly, tail, 1, -1), std::invalid_argument);
     EXPECT_THROW(mm8::fixedMapTimerFirstAlarm(weekly, tail, -1, 2), std::invalid_argument);
     EXPECT_EQ(tail, original);
+}
+
+UNIT_TEST(MM8MapTimerRules, OriginalCalendarPrecisionRetainsFullSigned64ClockAndNativeLowWordRecomposition) {
+    // Ordinary calendar alarms match the original x87 whole-second conversion, from an independent exact oracle.
+    // The high clocks tell an exact integer load apart from converting the clock to double before multiplying.
+    struct Row {
+        int64_t now;
+        std::array<int64_t, 3> alarms;
+    };
+    constexpr std::array<Row, 16> rows = {{
+        {0LL, {123863046LL, 10321920LL, 2580480LL}},
+        {2LL, {123863046LL, 10321920LL, 2580480LL}},
+        {5LL, {123863050LL, 10321924LL, 2580484LL}},
+        {64LL, {123863110LL, 10321984LL, 2580544LL}},
+        {100LL, {123863144LL, 10322018LL, 2580578LL}},
+        {2147483647LL, {2271346802LL, 2157805676LL, 2150064235LL}},
+        {2147483648LL, {2271346806LL, 2157805680LL, 2150064240LL}},
+        {4294967295LL, {4418830562LL, 4305289436LL, 4297547995LL}},
+        {4294967296LL, {4418830566LL, 4305289440LL, 4297548000LL}},
+        {9162596898LL, {9286460418LL, 9172919292LL, 9165177851LL}},
+        {9162596899LL, {-9038734261LL, -9152275387LL, -9160016827LL}},
+        {9007199254740991LL, {123863298LL, 10322172LL, 2580731LL}},
+        {9007199254740992LL, {123863046LL, 10321920LL, 2580480LL}},
+        {9007199254740995LL, {123863046LL, 10321920LL, 2580480LL}},
+        {18014398509481987LL, {123863046LL, 10321920LL, 2580480LL}},
+        {9223372036854775807LL, {123863046LL, 10321920LL, 2580480LL}},
+    }};
+    for (const auto &row : rows) {
+        for (int kind = 0; kind < 3; ++kind) {
+            mm8::MapTimerSpec spec;
+            spec.eachYear = kind == 0;
+            spec.eachMonth = kind == 1;
+            spec.eachWeek = kind == 2;
+            EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, row.now), row.alarms[kind]);
+        }
+    }
+}
+
+UNIT_TEST(MM8MapTimerRules, AnnualRearmKeepsOriginalConversionSeparateFromExactGrayFaceFirstAlarm) {
+    mm8::MapTimerSpec spec;
+    spec.onLongTimer = true;
+    spec.eachYear = 1;
+    const auto tail = mm8::withMapTimerWord({}, mm8::MapTimerKind::Year, 100);
+    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, tail, 100, 100), 123863140); // Integer GrayFace period from the year marker.
+    EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, 100, 101), 123863146); // The annual period converted through whole seconds.
+    EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, 100, 123863146), 123863146); // Equality remains due.
+    EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, 100, 123863147), 247726193); // Strict overdue uses now+converted period.
+    constexpr int64_t overflowBoundary = 9223372036730912762LL;
+    EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, overflowBoundary, overflowBoundary), (-9223372036854775807LL - 1));
+    EXPECT_THROW(mm8::fixedMapTimerNextAlarm(spec, 101, 100), std::invalid_argument);
+    EXPECT_THROW(mm8::fixedMapTimerNextAlarm(spec, 100, -1), std::invalid_argument);
 }

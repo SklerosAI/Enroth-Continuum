@@ -48,7 +48,8 @@ MapTimerTail validatedMapTimerTail(const MapTimerTail &tail, int64_t lastVisitTi
 /**
  * Default-on policy only. Caller validates the map owner once before registration and gates this call.
  * Daily setup reproduces the official DLL's signed-low-dword borrow, unsigned modulo and signed comparison.
- * Ordinary year/month/week use the unborrowed clock. Original float-conversion rounding remains separate.
+ * Ordinary year/month/week convert the clock through whole seconds as the original x87 code does, with 53-bit
+ * nearest-even multiplication and truncation, keeping the native signed low 32-bit calendar fields.
  * A daily alarm may return a negative signed carrier for its native uint64 bits. Do not clamp it.
  */
 int64_t fixedMapTimerFirstAlarm(const MapTimerSpec &spec, const MapTimerTail &validatedTail,
@@ -56,7 +57,8 @@ int64_t fixedMapTimerFirstAlarm(const MapTimerSpec &spec, const MapTimerTail &va
 
 /**
  * Default-on calendar firing. Caller invokes this only for a due alarm. A long timer's advanced alarm equal
- * to now remains equal, while an advanced alarm strictly before now becomes now+period. Daily OnTimer instead
+ * to now remains equal, while an advanced alarm strictly before now becomes now+period. The period goes through
+ * the original whole-second conversion, unlike the integer periods of validation and long first setup. Daily OnTimer instead
  * recomputes its authored clock through the native passed-clock helper. No callback or owner mutation occurs here.
  */
 int64_t fixedMapTimerNextAlarm(const MapTimerSpec &spec, int64_t alarmTicks, int64_t nowTicks);

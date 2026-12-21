@@ -93,6 +93,57 @@ MapTimerTail validatedMapTimerTail(const MapTimerTail &tail, int64_t lastVisitTi
     return result;
 }
 
+/**
+ * Reproduces the original x87 sequence FILD, FMUL, FISTP with 53-bit precision, round-to-nearest-even
+ * multiplication and a truncating store, independently of the host floating-point state.
+ *
+ * @param value                         Exact integer that FILD loads.
+ * @param numerator                     Multiplier numerator, at most 8947849.
+ * @param denominatorPower              Multiplier denominator as a power of two.
+ * @return                              `value * numerator / 2^denominatorPower`, rounded as the original did.
+ */
+static uint64_t originalScaledInteger(uint64_t value, uint32_t numerator, int denominatorPower) {
+    const uint64_t lower = (value & UINT32_MAX) * numerator;
+    const uint64_t upper = (value >> 32) * numerator + (lower >> 32);
+    const uint64_t lowWord = (upper << 32) | (lower & UINT32_MAX);
+    const uint64_t highWord = upper >> 32;
+    const int bits = highWord ? 64 + static_cast<int>(std::bit_width(highWord)) : static_cast<int>(std::bit_width(lowWord));
+    const int excess = bits > 53 ? bits - 53 : 0;
+    uint64_t significand = lowWord;
+    if (excess) {
+        // A numerator of at most 8947849 keeps excess below 64.
+        significand = (lowWord >> excess) | (highWord << (64 - excess));
+        const uint64_t remainder = lowWord & ((uint64_t{1} << excess) - 1);
+        const uint64_t half = uint64_t{1} << (excess - 1);
+        if (remainder > half || (remainder == half && (significand & 1)))
+            ++significand;
+    }
+    return excess >= denominatorPower ? significand << (excess - denominatorPower)
+                                       : significand >> (denominatorPower - excess);
+}
+
+static constexpr std::array<int64_t, 4> originalPeriodSeconds = {29030400, 2419200, 604800, 86400};
+
+static int64_t originalTicksFromSeconds(int64_t seconds) {
+    // The original multiplies seconds by 128 and then by the float 8947849 / 2^28. The power of two cancels exactly.
+    const uint64_t magnitude = seconds < 0 ? uint64_t{0} - static_cast<uint64_t>(seconds) : static_cast<uint64_t>(seconds);
+    const int64_t ticks = static_cast<int64_t>(originalScaledInteger(magnitude, 8947849, 21));
+    return seconds < 0 ? -ticks : ticks;
+}
+
+static int64_t originalCalendarAlarm(MapTimerKind kind, int64_t nowTicks) {
+    const uint64_t seconds = originalScaledInteger(static_cast<uint64_t>(nowTicks), 15, 6);
+    // The native calendar division reads the signed low 32 bits, while its seconds remainder uses all 64 bits.
+    const int32_t lowSeconds = std::bit_cast<int32_t>(static_cast<uint32_t>(seconds));
+    const int64_t recomposed = int64_t(lowSeconds) - lowSeconds % 60 + static_cast<int64_t>(seconds % 60) +
+        originalPeriodSeconds[kindIndex(kind)];
+    return originalTicksFromSeconds(recomposed); // A negative alarm is a native signed carrier, never clamped.
+}
+
+static int64_t originalPeriodTicks(MapTimerKind kind) {
+    return originalTicksFromSeconds(originalPeriodSeconds[kindIndex(kind)]);
+}
+
 static int64_t nextDailyAlarm(const MapTimerSpec &spec, int64_t nowTicks) {
     const uint64_t passedTime = passedCalendarClock(nowTicks);
     // Exact official integer formula. Hour values above23 remain meaningful authored inputs.
@@ -118,9 +169,8 @@ int64_t fixedMapTimerFirstAlarm(const MapTimerSpec &spec, const MapTimerTail &va
     }
     if (kind == MapTimerKind::Day)
         return nextDailyAlarm(spec, nowTicks);
-    // Ordinary year/month/week bypass the GrayFace daily hook and consume the unborrowed native clock.
-    // Native float-to-seconds rounding is a separate remaining precision boundary.
-    return wrappedAdd(nowTicks, mapTimerPeriod(kind));
+    // Ordinary year/month/week bypass the GrayFace daily hook and retain the original calendar conversion.
+    return originalCalendarAlarm(kind, nowTicks);
 }
 
 int64_t fixedMapTimerNextAlarm(const MapTimerSpec &spec, int64_t alarmTicks, int64_t nowTicks) {
@@ -131,8 +181,10 @@ int64_t fixedMapTimerNextAlarm(const MapTimerSpec &spec, int64_t alarmTicks, int
     const MapTimerKind kind = mapTimerKind(spec);
     if (!spec.onLongTimer && kind == MapTimerKind::Day)
         return nextDailyAlarm(spec, nowTicks);
-    const int64_t next = wrappedAdd(alarmTicks, mapTimerPeriod(kind));
-    return static_cast<uint64_t>(next) < static_cast<uint64_t>(nowTicks) ? wrappedAdd(nowTicks, mapTimerPeriod(kind)) : next;
+    // Rearming converts the period through whole seconds. Validation and the long first setup use integer periods.
+    const int64_t period = originalPeriodTicks(kind);
+    const int64_t next = wrappedAdd(alarmTicks, period);
+    return static_cast<uint64_t>(next) < static_cast<uint64_t>(nowTicks) ? wrappedAdd(nowTicks, period) : next;
 }
 
 MapTimerTail withMapTimerFiring(const MapTimerTail &tail, const MapTimerSpec &spec, int64_t nowTicks) {

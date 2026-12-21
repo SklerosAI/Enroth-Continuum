@@ -227,7 +227,7 @@ GAME_TEST(MM8SharedSpells1, FlyWithoutSpellPoints) {
     castFromSpellbook(game, SPELL_AIR_FLY);
 
     EXPECT_EQ(mpTape, tape(100));
-    EXPECT_EQ(recoveryTape.max(), 527_ticks); // Fly's whole Master recovery.
+    EXPECT_EQ(recoveryTape.max(), 520_ticks); // Fly's whole Master recovery of 533, less the cast frame's recovery pass.
     EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
     EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
     EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);

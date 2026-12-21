@@ -172,7 +172,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | replacement | paired-column G/GM parser and actual Haste tier/rank controls |
 | M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | replacement | exact paired names and actual source-slot flight/impact controls |
 | M11 | `monsters.txt` Energy damage read as Earth | data | replacement | paired-column parser and actual Energy/Earth resistance contacts |
-| M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
+| M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | No patch needed. Nothing writes `gamma.pcx`, the gamma preview stays in memory |
 | M13 | Souldrinker hit monsters beyond the party's range | engine | mm8 | `fix_mm8_souldrinker_range`, ranged attack depth as GrayFace's 5120, actual book casts, native-off control |
 | M14 | Acid Burst did Physical damage | engine | bounded accepted | Default-on MM8 literal `none` uses Water, native-off uses Physical. Actual book impact and parser controls pass. |
 | M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | bounded accepted | Actual MM8 replacement, offhand and native-off controls pass. |
@@ -194,13 +194,13 @@ Ours says where our engine stands today and what MM8 needs:
 | M31 | Cosmetic icon fixes | data | port | see D20 |
 | M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | unchecked | |
 | M33 | Rare crash on a facet without a vertex | crash | unchecked | |
-| M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | |
+| M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | No patch needed. There is no Direct3D renderer, only OpenGL and the test null renderer |
 | M35 | Broken unidentified items used the wrong repair-shop tint | interface | bounded accepted | Actual repair UI distinguishes corrected red from native green without item mutation. |
 | M36 | Telepathy or a theft left a corpse without its random items | engine | bounded accepted | Actual Telepathy, earned corpse loot and late artifact conservation pass. |
 | M37 | Light gray blinking in full screen | interface | n/a | |
 | M38 | Loading a save in the turn-based movement phase blocked spells | engine | bounded accepted | See R9 acceptance note below. |
-| M39 | Monsters summoned by monsters got the wrong ally | engine | unchecked | |
-| M40 | Asynchronous mouse broke mouse look | interface | n/a | |
+| M39 | Monsters summoned by monsters got the wrong ally | engine | bounded accepted | A summoned minion takes its hostile or party-side summoner's ally and strikes its foe, never the summoner |
+| M40 | Asynchronous mouse broke mouse look | interface | n/a | No patch needed. Mouse input comes through SDL, there is no asynchronous DirectInput mouse |
 | M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | unchecked | |
 | M42 | Shops couldn't repair or sell some artifacts | engine | shared | MM8-only `fix_mm8_artifact_shop_services`, default on. `MM8ShopRules.h`, native/corrected input controls |
 | M43 | Lava hurt a party in the air | engine | bounded accepted | Authored d38 lava burns a standing party, a jump defers the burn to touchdown |
@@ -211,7 +211,7 @@ Ours says where our engine stands today and what MM8 needs:
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | mm8 | `fix_mm8_clubs_generation`, actual Ogre corpse clicks at every tier, native-off controls |
-| E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
+| E2 | The intro couldn't be skipped on the first launch | interface | n/a | No patch needed. Any click or key skips a video in `VideoState.cpp`, with no first-launch state |
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | bounded accepted | Three-process beacon image, save, rehire, recall and reload journey passes |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
@@ -222,7 +222,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
 | E11 | Enter pressed in the main menu reached the new game | interface | bounded accepted | Actual main-menu Return stays in the menu and the new game starts outside turn-based mode |
 | E12 | Save screenshots shrunk horizontally | interface | n/a | |
-| E13 | Bumpy water shore in software rendering | interface | n/a | |
+| E13 | Bumpy water shore in software rendering | interface | n/a | No patch needed. There is no software renderer, only OpenGL and the test null renderer |
 | E14 | Monster Mass Distortion and Implosion wasted the turn | engine | bounded accepted | Existing substitution passes. Native-off completes its lost turn. No new spell implementation. |
 | E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | |
 | E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
@@ -242,7 +242,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | bounded accepted | Recovering portrait inspection and ready-owner attack dispatch pass. |
 | O4 | Save and load slot not preserved | interface | unchecked | |
 | O5 | Windows XP needed a compatibility mode | crash | n/a | |
-| O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
+| O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | mm8 | `fix_mm8_inactive_scroll_readers`, recovering and non-turn readers refused, native-off control |
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | bounded accepted | See R9 acceptance note below. |
 | O8 | Protection from Magic didn't stop Poison | engine | bounded accepted | Paid charges, original poison attacks and native-off equipment order pass. |
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |

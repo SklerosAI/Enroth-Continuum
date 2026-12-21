@@ -14,6 +14,7 @@
 
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Objects/Actor.h"
@@ -278,6 +279,55 @@ GAME_TEST(MM8MonsterImpacts, DragonKillThatGrowsTheSpriteListStopsTheBreathAtThe
     EXPECT_CONTAINS(sprites, AccessibleVector<SpriteId>({impact, reagent}));
     EXPECT_MISSES(sprites, AccessibleVector<SpriteId>({breath, reagent}));
     EXPECT_EQ(behindHp.size(), 1u);
+}
+
+GAME_TEST(MM8MonsterImpacts, DragonBreathLeavesAFireTrail) {
+    // A Dragon's breath flew invisible, with no fire trail.
+    prepare(game, {7, 28, 49});
+    Character &dragon = pParty->pCharacters[2];
+    dragon.classType = CLASS_MM8_DRAGON;
+    dragon.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
+    engine->config->debug.NoDamage.setValue(true);
+    const int target = game.spawnMonster(ahead(2400), static_cast<MonsterId>(31), SPAWN_DUMMY)->id;
+    pActors[target].hp = initialHealth;
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 2);
+    game.pointMouseAtActor(target);
+    const SpriteId breath = spriteForSpell(SPELL_DRAGON_RANGED_ATTACK);
+    auto sprites = tapes.sprites();
+    auto particles = tapes.custom([] { return std::ranges::count_if(engine->particle_engine->pParticles,
+                                                                    [](const Particle &particle) { return particle.type != ParticleType_Invalid; }); });
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(3); // The breath is in flight, halfway to the Ogre.
+    EXPECT_CONTAINS(sprites.flatten(), breath);
+    EXPECT_MISSES(sprites.flatten(), impactSprite(breath));
+    EXPECT_GT(particles.max(), 0);
+}
+
+GAME_TEST(MM8MonsterImpacts, FireBoltLeavesAFireTrail) {
+    // MM8's Fire Bolt flew invisible, with no fire trail.
+    prepare(game, {7, 28, 49});
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    caster.setSpellKnown(SPELL_FIRE_FIRE_BOLT);
+    caster.mana = 100;
+    engine->config->debug.NoDamage.setValue(true);
+    const int target = game.spawnMonster(ahead(2400), static_cast<MonsterId>(31), SPAWN_DUMMY)->id;
+    pActors[target].hp = initialHealth;
+    game.goToGame();
+    game.tick();
+    auto sprites = tapes.sprites();
+    auto particles = tapes.custom([] { return std::ranges::count_if(engine->particle_engine->pParticles,
+                                                                    [](const Particle &particle) { return particle.type != ParticleType_Invalid; }); });
+    test.startTaping();
+    game.castQuickSpellAtActor(0, SPELL_FIRE_FIRE_BOLT, target);
+    game.tick(); // The bolt is in flight, short of the Ogre.
+    EXPECT_CONTAINS(sprites.flatten(), SPRITE_SPELL_FIRE_FIRE_BOLT);
+    EXPECT_MISSES(sprites.flatten(), SPRITE_SPELL_FIRE_FIRE_BOLT_IMPACT);
+    EXPECT_GT(particles.max(), 0);
 }
 
 GAME_TEST(MM8MonsterImpacts, SpellTwoSpraysRetainFanAbilityAndIncomingDamage) {

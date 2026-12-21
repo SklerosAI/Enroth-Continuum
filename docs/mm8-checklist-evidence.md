@@ -3644,6 +3644,33 @@ Twelve unchanged-route phases retain their original source labels; the current V
 quest prerequisite held after house input, preserving every creation grant. One initialization per writer and explicit
 spatial, initial-resource and route fixtures avoid claiming natural acquisition. All fourteen witnesses pass.
 
+### EVT-15
+
+A finite used-opcode ledger composes native handler rules, existing actual source witnesses and metadata-only
+contracts. The remaining eight special consumers now pass seventeen actual face inputs in one initialized temple:
+matched lights/textures/decorations, a moving-door pause, ordered held/backpack removal, unsigned bounty bounds and
+functional sound/reaction requests. Missing decoration names follow the native zero lookup. Existing note-editor
+and ordinary-file witnesses, plus native encounter birth controls, retain exact source labels. No per-source/map
+Cartesian run or claim of all opcodes in one new matrix is made.
+
+### GF-O10
+
+The inherited shared dagger gate requires Mastery Master before either hand can triple damage. Existing actual
+contacts include two-hand Expert refusal and Master/Grandmaster success endpoints. The exact one-game source and
+passing full-checkpoint XML remain unchanged, so no repeat initialization or new runtime correction is required.
+
+### GF-O11
+
+The same actual dagger matrix independently distinguishes progressive skill-percent chance from a flat ten
+percent at rank-ten and rank-thirty boundary draws. Source uses random(100) below the effective rank. Explicit
+percentile fixtures prove the decision boundary, without claiming natural frequency sampling.
+
+### GF-H7
+
+The inherited club base recovery is one hundred ticks. Actual native club attacks with the club-as-mace option
+disabled cause damage and enter nonzero recovery. Broken and turn-based inputs retain separate observations.
+The recovery tape is not described as an exact one-hundred-tick measurement after ordinary modifiers.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

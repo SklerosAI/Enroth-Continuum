@@ -429,3 +429,7 @@ an explicit unchanged-path review. Separate source-bound native-family profile a
 Temporary MM8 lane state, drafts and history are verified in private SSD archives before retirement. The source
 round is stopped at one hundred, with 360 of 660 fixed requirements checked and 300 open. Future implementation,
 installed replacement and physical play acceptance remain separate.
+
+The new round accepts four complete requirements: remaining special-opcode consumers and inherited dagger
+mastery, progressive chance and club recovery dispositions. Exact existing source-bound witnesses are reused.
+The round reaches four of two hundred; broader event continuation and failure recovery remain in progress.

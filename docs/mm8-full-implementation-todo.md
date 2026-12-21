@@ -579,7 +579,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [x] **EVT-13** Retain the verified absence disposition for unused original date opcodes without claiming the pure
   manager enables arbitrary custom scripts.
 - [x] **EVT-14** Verify callback RNG ordering and do not reset away gameplay changes made by restored on-load events.
-- [ ] **EVT-15** Verify native light groups, map notes, encounter/summon state and every used special opcode.
+- [x] **EVT-15** Verify native light groups, map notes, encounter/summon state and every used special opcode.
 - [ ] **EVT-16** Give every unreachable or unsupported operation an evidence-backed disposition instead of a silent
   skip.
 - [ ] **EVT-17** Give bookshelves an explicit native interaction census covering random rewards, fixed books,
@@ -1438,8 +1438,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-O7** Close [O7](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O8** Close [O8](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O9** Close [O9](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O10** Close [O10](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
-- [ ] **GF-O11** Close [O11](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O10** Close [O10](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
+- [x] **GF-O11** Close [O11](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O12** Close [O12](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [ ] **GF-O13** Close [O13](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
 - [x] **GF-O14** Close [O14](mm8-grayface-patch-reference.md#older-mm8-list-and-moks-patch) with a current MM8 disposition and evidence.
@@ -1484,7 +1484,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-H4** Close [H4](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H5** Close [H5](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H6** Close [H6](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-H7** Close [H7](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-H7** Close [H7](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H8** Close [H8](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H9** Close [H9](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-H10** Close [H10](mm8-grayface-patch-reference.md#hook-only-fixes) with a current MM8 disposition and evidence.

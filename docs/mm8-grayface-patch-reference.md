@@ -246,8 +246,8 @@ Ours says where our engine stands today and what MM8 needs:
 | O7 | Item bonuses to weapon skills were ignored in recovery time | engine | bounded accepted | See R9 acceptance note below. |
 | O8 | Protection from Magic didn't stop Poison | engine | bounded accepted | Paid charges, original poison attacks and native-off equipment order pass. |
 | O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | bounded accepted | Native landing/speech and corrected outdoor collision controls pass. |
-| O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
-| O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
+| O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master gate; actual offhand Expert refusal and higher-mastery contacts pass |
+| O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | Skill-percent rank-ten/thirty actual contact endpoints pass |
 | O12 | Haste failed with dead and weak members at once | engine | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-o12) |
 | O13 | Buggy autosave and quicksave name localization | interface | n/a | |
 | O14 | Temporary resistance bonuses didn't work | engine | bounded accepted | Unsigned stored bonuses reach native stats and actual Fire damage. |
@@ -293,7 +293,7 @@ Hook rows whose fix has no readme line, or a line too general to tell.
 | H4 | Unsafe comparisons in the party-hits-monster routine | engine | bounded accepted | Retained roster49 fixture keeps impact equipment after airborne dismissal and slot compaction. |
 | H5 | Light Bolt didn't double damage on undead | engine | bounded accepted | Actual MM8 undead double damage, resistance and Sunray controls pass. |
 | H6 | Clubs swung without a sound | interface | bounded accepted | Actual club sound requests and native-off/other-hand controls pass. |
-| H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
+| H7 | Clubs had no recovery | engine | shared | 100-tick base; actual club input enters nonzero recovery with club-as-mace disabled |
 | H8 | `OnMapLeave` didn't run on party death | script | bounded accepted | Cross-map defeat retains callback changes with pre-week visit time. |
 | H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | bounded accepted | Three supplied spell slots pass AI, flight, impact and reviewed native frames. |
 | H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | bounded accepted | Existing aliases reach attack-two AI, flight and impact. |

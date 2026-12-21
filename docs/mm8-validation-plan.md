@@ -473,3 +473,7 @@ unchanged internal resource guard before compilation and meaningful E7/timer cou
 Turn-based hiring, Hour of Power's Haste part, the Heroism pedestal and Grandmaster Axe armor now close on
 one acceptance-bound green round. The round reaches twenty-five of two hundred whole requirements and its
 scheduled full checkpoint.
+
+Whole-second map timers, club treasure, main-menu Enter and lava while airborne close after the twenty-five
+item full checkpoint, with the Dragon breath kill crash fixed on the way. The round reaches twenty-nine of two
+hundred whole requirements.

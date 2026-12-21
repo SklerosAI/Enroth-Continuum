@@ -713,3 +713,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Installed Atlas and live profiles remain unchanged. Compatibility links retain the launch paths.
 - 2026-12-21: MM8 next-200 round reaches 25 accepted whole requirements; focused and retained source-bound
   evidence closes GF-E7, GF-K1, GF-H1, GF-M28. The next full checkpoint remains 25.
+- 2026-12-21: MM8 next-200 round reaches 29 accepted whole requirements; focused and retained source-bound
+  evidence closes GF-S24, GF-E1, GF-E11, GF-M43. The next full checkpoint remains 50.

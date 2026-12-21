@@ -3828,6 +3828,33 @@ Grandmaster Axe halves armor class through the shared correction. One initialize
 attacks over ten rows covering the proc chance, the physical save, the halved armor on the next hit and natural
 expiry, with legal one- and two-handed Axe controls. The shared CanBeDamaged policy stays explicit.
 
+### GF-S24
+
+Ordinary map timers convert their periods through whole seconds, as the original does. Ordinary yearly, monthly
+and weekly first alarms use the original whole-second calendar product with full signed 64-bit precision, and
+non-daily rearms use the converted period. Seventeen unit vectors pin the exact values, and one ordinary game loop
+reaches the native weekly setup and the converted annual rearm. The frozen runtime and unit cases went red on the
+unfixed source.
+
+### GF-E1
+
+Club treasure is generated from the club-tagged items, as GrayFace does, behind the default-on
+fix_mm8_clubs_generation option. Actual Ogre deaths and corpse clicks across every Ogre producer, treasure tier
+and weight policy publish clubs to the retained loot recipient, generated tiers four to six follow the same pool,
+and the loaded skill tag and weight decide a custom club. The frozen test went red on the unfixed source with only
+the fix on, and native catalog, unmapped-selector and continuation checks keep the vanilla pool with it off.
+
+### GF-E11
+
+Enter pressed in the main menu does not reach the game. An actual Return at the MM8 main menu leaves the menu
+unchanged, a new game created through input starts outside turn-based mode, and Return in the game still turns
+it on.
+
+### GF-M43
+
+Lava burns only a party standing in it. On an authored d38 lava face the party burns while standing, and a jump
+lets the burn come due in the air without damage, with the burn landing after touchdown.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

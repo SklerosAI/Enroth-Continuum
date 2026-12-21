@@ -1,17 +1,21 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8GrayFaceOwnerTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/MM8/MM8RosterActions.h"
@@ -340,4 +344,35 @@ GAME_TEST(MM8TurnHireCommonInput, NativeStreetDeclineKeepsTurnModeAndFullJoinEnd
     ASSERT_NO_FATAL_FAILURE(h::cleanPreviousRow(game));
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_street_decline_or_full_confirmations", rows);
+}
+
+GAME_TEST(MM8TurnHireCommonInput, DISABLED_CaptureTurnModeStreetJoin) {
+    // Frames for review: the street recruit's offer while turn mode is on, then the party after JOIN.
+    namespace h = native_hire_input;
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const std::string offerPath = base + "-offer.png";
+    const std::string joinedPath = base + "-joined.png";
+    ASSERT_NO_FATAL_FAILURE(h::owner::create(game));
+    const int actor = h::streetSurface();
+    ASSERT_NO_FATAL_FAILURE(h::fixture(game, h::solo, false));
+    game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(180, 0, 0), 0);
+    ASSERT_NO_FATAL_FAILURE(h::enter(game));
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_NO_FATAL_FAILURE(h::pressTopic(game, DIALOGUE_SCRIPTED_LINE_1));
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    writeOffscreenCapture(offerPath.c_str(), drawOffscreenGameFrame(game, true));
+    ASSERT_NO_FATAL_FAILURE(h::pressTopic(game, DIALOGUE_MM8_RECRUIT_JOIN));
+    game.tick();
+    game.goToGame();
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    ASSERT_TRUE(pParty->pCharacters.activeIndexForRoster(h::recruit));
+    writeOffscreenCapture(joinedPath.c_str(), drawOffscreenGameFrame(game));
 }

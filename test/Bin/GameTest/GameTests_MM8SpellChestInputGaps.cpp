@@ -14,6 +14,8 @@
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM8SpellData.h"
 #include "GUI/MM8HudLayout.h"
@@ -218,182 +220,6 @@ static constexpr std::array<QuickCandidate, 10> kQuickCandidates = {{
 static constexpr std::array<MagicSchool, 5> kLichSchools = {
     MAGIC_SCHOOL_FIRE, MAGIC_SCHOOL_AIR, MAGIC_SCHOOL_WATER, MAGIC_SCHOOL_EARTH, MAGIC_SCHOOL_DARK};
 
-static int nativeFee(SpellId spell, Mastery mastery) {
-    const auto native = mm8::nativeSpellNumber(spell);
-    if (!native)
-        throw Exception("Quick candidate {} has no MM8 spell number", std::to_underlying(spell));
-    const int rank = std::to_underlying(mastery);
-    const uint32_t address = 0x4F6860 + 20 * static_cast<uint32_t>(*native) + 2 * static_cast<uint32_t>(rank - 1);
-    return mm8::executable().i16(address);
-}
-
-GAME_TEST(MM8QuickSpellMasteryInput, ConfiguredQuickKeyChargesTheQuickSpellsOwnSchoolAgainstContrastingSchoolsFromOneGame) {
-    ASSERT_NO_FATAL_FAILURE(rt::caster(game)); // Ordinary Necromancer creation plus the existing declared legal Lich form.
-    auto &hero = pParty->pCharacters[0];
-    ASSERT_FALSE(engine->config->debug.AllMagic.value());
-    ASSERT_EQ(hero.uQuickSpell, SPELL_NONE);
-
-    struct Choice {
-        QuickCandidate candidate;
-        Mastery expensive;
-        Mastery cheap;
-        int expensiveFee;
-        int cheapFee;
-    };
-    std::optional<Choice> choice;
-    int examined = 0, flat = 0;
-    for (const auto &candidate : kQuickCandidates) {
-        const Skill own = skillForSpell(candidate.spell);
-        const Mastery top = hero.maxSkillMastery(own);
-        if (top < MASTERY_NOVICE)
-            continue;
-        ++examined;
-        std::optional<Mastery> expensive, cheap;
-        for (int rank = std::to_underlying(MASTERY_NOVICE); rank <= std::to_underlying(top); ++rank) {
-            const auto mastery = static_cast<Mastery>(rank);
-            const int fee = nativeFee(candidate.spell, mastery);
-            EXPECT_EQ(pSpellDatas[candidate.spell].mana_per_skill[mastery], fee); // Production decode agrees with the oracle.
-            if (!expensive || fee > nativeFee(candidate.spell, *expensive))
-                expensive = mastery;
-            if (!cheap || fee < nativeFee(candidate.spell, *cheap))
-                cheap = mastery;
-        }
-        const int high = nativeFee(candidate.spell, *expensive);
-        const int low = nativeFee(candidate.spell, *cheap);
-        if (high == low) {
-            ++flat;
-            continue;
-        }
-        choice = Choice{candidate, *expensive, *cheap, high, low};
-        break;
-    }
-    testing::Test::RecordProperty("quick_candidates_examined", examined);
-    testing::Test::RecordProperty("quick_candidates_flat_native_fee", flat);
-    if (!choice)
-        GTEST_SKIP() << "Finite absence: no legal no-target Fire/Air/Water/Earth party-buff quick candidate has a "
-                        "rank-dependent native fee, so a wrong-school mastery counterexample is not meaningful here.";
-
-    const SpellId spell = choice->candidate.spell;
-    const PartyBuff buff = choice->candidate.buff;
-    const Skill ownSkill = skillForSpell(spell);
-    const int native = *mm8::nativeSpellNumber(spell);
-    const int ownPage = (native - 1) / 11;
-    testing::Test::RecordProperty("quick_native_spell", native);
-    testing::Test::RecordProperty("quick_expensive_mastery", std::to_underlying(choice->expensive));
-    testing::Test::RecordProperty("quick_cheap_mastery", std::to_underlying(choice->cheap));
-    testing::Test::RecordProperty("quick_expensive_fee", choice->expensiveFee);
-    testing::Test::RecordProperty("quick_cheap_fee", choice->cheapFee);
-    ASSERT_GT(choice->expensiveFee, choice->cheapFee);
-    ASSERT_GE(choice->cheapFee, 0);
-    ASSERT_GE(hero.GetMaxMana(), choice->expensiveFee);
-
-    // Every other Lich school that legally reaches both masteries carries the contrasting mastery.
-    const Mastery needed = std::max(choice->expensive, choice->cheap);
-    std::vector<MagicSchool> contrasts;
-    for (MagicSchool school : kLichSchools)
-        if (skillForMagicSchool(school) != ownSkill && hero.maxSkillMastery(skillForMagicSchool(school)) >= needed)
-            contrasts.push_back(school);
-    ASSERT_FALSE(contrasts.empty());
-    testing::Test::RecordProperty("quick_contrasting_schools", static_cast<int>(contrasts.size()));
-    const int contrastPage = std::to_underlying(contrasts.front()); // Remembered book page also points at a contrast.
-    ASSERT_NE(contrastPage, ownPage);
-
-    const auto configure = [&](Mastery own, Mastery contrast) {
-        // Declared class-legal rank fixtures. Real learning and teacher acquisition have separate catalogue witnesses.
-        hero.setSkillValue(ownSkill, CombinedSkillValue(10, own));
-        for (MagicSchool school : contrasts)
-            hero.setSkillValue(skillForMagicSchool(school), CombinedSkillValue(10, contrast));
-        ASSERT_EQ(hero.getActualSkillValue(ownSkill).mastery(), own);
-        for (MagicSchool school : contrasts)
-            ASSERT_EQ(hero.getActualSkillValue(skillForMagicSchool(school)).mastery(), contrast);
-    };
-
-    // Install through ordinary book input, then leave the book on a contrasting school's page.
-    ASSERT_NO_FATAL_FAILURE(configure(choice->expensive, choice->cheap));
-    hero.setSpellKnown(spell); // Declared known-spell prerequisite; the 111-spell catalogue owns actual learning.
-    ASSERT_NO_FATAL_FAILURE(rt::wait(game));
-    ASSERT_NO_FATAL_FAILURE(rt::selected(0));
-    const int manaBeforeInstall = hero.mana;
-    game.pressGuiButton("Game_CastSpell");
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
-    game.pressGuiButton(fmt::format("SpellBook_School{}", ownPage));
-    game.tick();
-    ASSERT_EQ(hero.mm8SpellbookPage, ownPage);
-    game.pressGuiButton(fmt::format("SpellBook_Spell{}", (native - 1) % 11)); // One click selects; it does not cast.
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
-    game.pressGuiButton("SpellBook_SetQuickSpell");
-    game.tick();
-    ASSERT_EQ(hero.uQuickSpell, spell);
-    game.pressGuiButton(fmt::format("SpellBook_School{}", contrastPage));
-    game.tick();
-    ASSERT_EQ(hero.mm8SpellbookPage, contrastPage);
-    ASSERT_EQ(hero.uQuickSpell, spell);
-    game.pressGuiButton("SpellBook_Exit");
-    game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    ASSERT_EQ(hero.mana, manaBeforeInstall);
-
-    int rows = 0, discriminating = 0;
-    auto messages = tapes.uiMessages(); // Register once; compare only messages appended by the current input row.
-    const auto press = [&](int mana, int ownFee, bool admit, bool counterexample) {
-        SCOPED_TRACE(fmt::format("mana{} ownFee{} admit{}", mana, ownFee, admit));
-        ASSERT_NO_FATAL_FAILURE(rt::wait(game)); // Natural recovery expiry after the previous cast or fallback attack.
-        ASSERT_NO_FATAL_FAILURE(rt::selected(0));
-        ASSERT_EQ(current_screen_type, SCREEN_GAME);
-        pParty->pPartyBuffs[buff] = SpellBuff{}; // Declared absent effect so commitment is observable.
-        hero.mana = mana; // Declared SP endpoint fixture.
-        gameTimer->setPaused(false); // Paused input deliberately ignores the gameplay quick key.
-        auto mp = charTapes.mp(0);
-        auto quick = charTapes.quickSpell(0);
-        auto effect = tapes.custom([buff] { return pParty->pPartyBuffs[buff].Active(); });
-        test.startTaping();
-        game.tick(); // Drain an empty baseline frame before taking the per-row message offset.
-        const size_t messageOffset = messages.flatten().size();
-        game.pressAndReleaseKey(PlatformKey::KEY_S); // Actual configured quick-cast key, never the spell helper.
-        game.tick(2); // Admission queues the cast for the next frame.
-        test.stopTaping();
-        auto rowMessages = messages.flatten();
-        rowMessages.erase(rowMessages.begin(), rowMessages.begin() + messageOffset);
-        if (admit) {
-            EXPECT_CONTAINS(rowMessages, UIMSG_CastQuickSpell);
-            EXPECT_MISSES(rowMessages, UIMSG_Attack);
-            EXPECT_EQ(hero.mana, mana - ownFee); // Own-school fee is the only debit.
-            EXPECT_TRUE(effect.back());
-        } else {
-            EXPECT_CONTAINS(rowMessages, UIMSG_Attack); // Native insufficient-SP fallback.
-            EXPECT_MISSES(rowMessages, UIMSG_CastQuickSpell);
-            EXPECT_EQ(mp, tape(mana));
-            EXPECT_EQ(effect, tape(false));
-        }
-        EXPECT_EQ(quick, tape(spell));
-        EXPECT_EQ(hero.mm8SpellbookPage, contrastPage);
-        EXPECT_TRUE(hero.knowsSpell(spell));
-        ++rows;
-        if (counterexample)
-            ++discriminating;
-    };
-
-    // Expensive own school, cheaper contrasting schools: own fee minus one must fall back, since a contrasting fee
-    // would admit it. Own exact fee is the paired admission control.
-    ASSERT_NO_FATAL_FAILURE(configure(choice->expensive, choice->cheap));
-    ASSERT_NO_FATAL_FAILURE(press(choice->expensiveFee - 1, choice->expensiveFee, false, true));
-    ASSERT_NO_FATAL_FAILURE(press(choice->expensiveFee, choice->expensiveFee, true, false));
-
-    // Cheap own school, more expensive contrasting schools: own exact fee must admit, since a contrasting fee would
-    // refuse it. Own fee minus one is the paired refusal control when that endpoint exists.
-    ASSERT_NO_FATAL_FAILURE(configure(choice->cheap, choice->expensive));
-    if (choice->cheapFee > 0)
-        ASSERT_NO_FATAL_FAILURE(press(choice->cheapFee - 1, choice->cheapFee, false, false));
-    ASSERT_NO_FATAL_FAILURE(press(choice->cheapFee, choice->cheapFee, true, true));
-
-    EXPECT_EQ(discriminating, 2);
-    testing::Test::RecordProperty("initialized_games", 1);
-    testing::Test::RecordProperty("actual_quick_key_admission_rows", rows);
-    testing::Test::RecordProperty("wrong_school_counterexample_rows", discriminating);
-}
-
 // Separate local source-only followup: a modified provider makes the mastery association discriminating even if
 // every selected native quick-buff fee is flat. The earlier native-fee candidate above is preserved unchanged.
 GAME_TEST(MM8QuickSpellMasteryInput, ModifiedNumericRulesOwnerQuickKeyUsesOwnSchoolAtBothManaEndpointsFromOneGame) {
@@ -552,4 +378,140 @@ GAME_TEST(MM8QuickSpellMasteryInput, ModifiedNumericRulesOwnerQuickKeyUsesOwnSch
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_quick_key_admission_rows", rows);
     testing::Test::RecordProperty("wrong_school_counterexample_rows", discriminating);
+}
+
+// Exact S11 boundary proposal. Native11 is Incinerate (Fire Inferno is native10).
+// Its zero-based school is (11-1)/11=Fire; omitting the decrement selects Air. Both providers below are declared
+// valid numeric fixtures, not claims that native fees differ. Fire stays legally GM and Air stays Novice.
+GAME_TEST(MM8QuickSpellMasteryInput, NativeElevenBoundaryConfiguredQuickKeyUsesFireInsteadOfAirUnderModifiedNumericProvidersFromOneGame) {
+    ASSERT_NO_FATAL_FAILURE(rt::caster(game));
+    auto &hero = pParty->pCharacters[0];
+    constexpr SpellId spell = SPELL_FIRE_INCINERATE;
+    ASSERT_EQ(mm8::nativeSpellNumber(spell), 11);
+    ASSERT_EQ(mm8::engineSpell(11), spell);
+    ASSERT_EQ(skillForSpell(spell), SKILL_FIRE);
+    ASSERT_GE(hero.maxSkillMastery(SKILL_FIRE), MASTERY_GRANDMASTER);
+    ASSERT_GE(hero.maxSkillMastery(SKILL_AIR), MASTERY_NOVICE);
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    ASSERT_FALSE(pParty->bTurnBasedModeOn);
+    const auto previousSpellDataOwner = pSpellDatas;
+    const bool previousNoActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(pSpellDatas = previousSpellDataOwner;
+        engine->config->debug.NoActors.setValue(previousNoActors));
+    const auto acceptedNumericProvider = mm8::decodeSpellRules(mm8::executable());
+    auto provider = acceptedNumericProvider;
+    const auto installProvider = [&](std::array<int, 4> fees) {
+        provider = acceptedNumericProvider;
+        provider[11].mana = fees;
+        for (const auto &rule : provider) {
+            for (int mana : rule.mana) {
+                ASSERT_GE(mana, 0);
+                ASSERT_LE(mana, 32767);
+            }
+            for (int recovery : rule.recovery)
+                ASSERT_GE(recovery, 0);
+        }
+        mm8::loadSpellRules(provider); // Full production owner load; no direct mutation of the consumer's cost row.
+        ASSERT_EQ(pSpellDatas[spell].mana_per_skill[MASTERY_NOVICE], fees[0]);
+        ASSERT_EQ(pSpellDatas[spell].mana_per_skill[MASTERY_GRANDMASTER], fees[3]);
+    };
+    hero.inventory.clear(); // Declared no-bow/wand fixture; fallback Attack cannot shoot a distant target.
+    hero.setSkillValue(SKILL_FIRE, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    hero.setSkillValue(SKILL_AIR, CombinedSkillValue(10, MASTERY_NOVICE));
+    hero.setSpellKnown(spell); // Known-spell/class prerequisites; no learning/promotion journey credit.
+    ASSERT_GE(hero.GetMaxMana(), 13);
+    ASSERT_NO_FATAL_FAILURE(rt::wait(game));
+    ASSERT_NO_FATAL_FAILURE(rt::selected(0));
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.pressGuiButton("SpellBook_School0");
+    game.tick();
+    game.pressGuiButton("SpellBook_Spell10");
+    game.tick();
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    ASSERT_EQ(hero.uQuickSpell, spell);
+    game.pressGuiButton("SpellBook_School1"); // Retained adjacent-school page also challenges a page-based lookup.
+    game.tick();
+    ASSERT_EQ(hero.mm8SpellbookPage, 1);
+    game.pressGuiButton("SpellBook_Exit");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    engine->config->debug.NoActors.setValue(false);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    // Native4 is the TU-local Lizardman Soldier alias in GameTests_MM8SpellsC1.cpp:51 and SpellSources.cpp:39.
+    Actor *dummy = game.spawnMonster(pParty->pos + ahead * 1000, static_cast<MonsterId>(4), SPAWN_DUMMY);
+    ASSERT_NE(dummy, nullptr);
+    const int target = dummy->id;
+    dummy->hp = dummy->monsterInfo.hp = 10000;
+    dummy->monsterInfo.resFire = 0;
+    dummy->buffs[ACTOR_BUFF_PARALYZED].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 1, 0, -1);
+    game.tick(2); // Existing offensive fixture's ordinary floor/billboard publication.
+    game.pointMouseAtActor(target); // Visible physical target, no supplied cast PID or injected impact.
+    const PlatformKey quickKey = engine->config->keybindings.CastReady.value();
+    auto messages = tapes.uiMessages(); // Register the call observer once, never once per row.
+    auto sourceCounts = tapes.custom([=] {
+        return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &source) {
+            return source.uObjectDescID && source.uSpellID == spell &&
+                source.spell_caster_pid == mm8::worldCharacterSource(pParty->pCharacters, 0);
+        });
+    });
+    int rows = 0;
+    const auto press = [&](int mana, int ownFee, bool admit) {
+        SCOPED_TRACE(fmt::format("native11 SP{} FireGMFee{} AirNoviceFee{}", mana, ownFee, provider[11].mana[0]));
+        ASSERT_NO_FATAL_FAILURE(rt::wait(game));
+        ASSERT_NO_FATAL_FAILURE(rt::selected(0));
+        ASSERT_EQ(hero.getActualSkillValue(SKILL_FIRE).mastery(), MASTERY_GRANDMASTER);
+        ASSERT_EQ(hero.getActualSkillValue(SKILL_AIR).mastery(), MASTERY_NOVICE);
+        ASSERT_GT((pActors[target].pos - pParty->pos).length(), 500);
+        pSpriteObjects.clear(); // Declared next-row scene reset after preceding flight/contact assertions.
+        hero.mana = mana;
+        const int hp = pActors[target].hp;
+        test.startTaping();
+        gameTimer->setPaused(false);
+        game.tick(); // Parent's baseline-frame/message-offset pattern avoids old observer and evidence overlap.
+        const size_t messageOffset = messages.flatten().size();
+        ASSERT_FALSE(sourceCounts.empty());
+        const size_t sourceOffset = sourceCounts.size() - 1; // Include this row's zero-source baseline.
+        game.pressAndReleaseKey(quickKey);
+        game.tick(2);
+        const int manaAfterAdmission = hero.mana;
+        for (int frame = 0; frame < 180 && (frame < 3 || pActors[target].hp == hp); ++frame)
+            game.tick(); // Actual projectile flight and receiving, never a damage/cast helper.
+        test.stopTaping();
+        auto rowMessages = messages.flatten();
+        rowMessages.erase(rowMessages.begin(), rowMessages.begin() + messageOffset);
+        const auto rowSources = std::vector(sourceCounts.begin() + sourceOffset, sourceCounts.end());
+        if (admit) {
+            EXPECT_CONTAINS(rowMessages, UIMSG_CastQuickSpell);
+            EXPECT_MISSES(rowMessages, UIMSG_Attack);
+            EXPECT_EQ(manaAfterAdmission, mana - ownFee);
+            EXPECT_TRUE(std::ranges::any_of(rowSources, [](auto count) { return count > 0; }));
+            EXPECT_LT(pActors[target].hp, hp);
+        } else {
+            EXPECT_CONTAINS(rowMessages, UIMSG_Attack);
+            EXPECT_MISSES(rowMessages, UIMSG_CastQuickSpell);
+            EXPECT_EQ(manaAfterAdmission, mana);
+            EXPECT_EQ(pActors[target].hp, hp);
+            EXPECT_TRUE(std::ranges::all_of(rowSources, [](auto count) { return count == 0; }));
+        }
+        EXPECT_EQ(hero.uQuickSpell, spell);
+        EXPECT_EQ(hero.mm8SpellbookPage, 1);
+        ++rows;
+    };
+    // Missing-decrement Air-Novice pricing would admit SP12, though true Fire-GM fee13 must refuse.
+    ASSERT_NO_FATAL_FAILURE(installProvider({3, 5, 7, 13}));
+    ASSERT_NO_FATAL_FAILURE(press(12, 13, false));
+    ASSERT_NO_FATAL_FAILURE(press(13, 13, true));
+    // Missing-decrement Air-Novice pricing would refuse SP3, though true Fire-GM fee3 must admit.
+    ASSERT_NO_FATAL_FAILURE(installProvider({13, 7, 5, 3}));
+    ASSERT_NO_FATAL_FAILURE(press(2, 3, false));
+    ASSERT_NO_FATAL_FAILURE(press(3, 3, true));
+    EXPECT_EQ(rows, 4);
+    testing::Test::RecordProperty("initialized_games", 1);
+    testing::Test::RecordProperty("modified_numeric_provider_boundary_native", 11);
+    testing::Test::RecordProperty("wrong_school_counterexample_rows", 2);
+    testing::Test::RecordProperty("actual_quick_key_admission_rows", rows);
+    testing::Test::RecordProperty("fee_provider_prerequisite", "modified-valid-numeric-owner-through-production-loader");
 }

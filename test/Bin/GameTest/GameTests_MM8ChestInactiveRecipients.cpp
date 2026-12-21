@@ -286,3 +286,69 @@ GAME_TEST(MM8ChestInactiveRecipients, EntryStandInSurvivesActualPartySleepBefore
     testing::Test::RecordProperty("entry_candidate_then_script_sleep_rows", 2);
     testing::Test::RecordProperty("predicate_scope", "existing_eager_O2_regression_not_new_requirement_credit");
 }
+
+GAME_TEST(MM8ChestInactiveRecipients, RetiredFifthStandInRefusesChestWithoutReselectingAndStopsTheFollowingMarker) {
+    const bool oldFix = engine->config->gameplay.FixInactivePartyEvents.value();
+    const auto oldMarker = engine->_persistentVariables.mapVars[74];
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix);
+        engine->_persistentVariables.mapVars[74] = oldMarker);
+    ASSERT_NO_FATAL_FAILURE(owner::create(game));
+    ASSERT_NO_FATAL_FAILURE(owner::quiesceOriginalActors(game));
+    ASSERT_NO_FATAL_FAILURE(prepareMembers(game));
+    ASSERT_NO_FATAL_FAILURE(chest_bulk::openIsland(game));
+    ASSERT_TRUE(vChests[0].inventory.find(markerId));
+    const Item marker = *vChests[0].inventory.find(markerId);
+    ASSERT_NO_FATAL_FAILURE(chest_bulk::close(game));
+
+    // Explicit bounded port policy, NOT a claim about original/GF retired-owner semantics. The entry-selected
+    // fifth occupied position ceases to exist after actual event dismissal; OpenChest must refuse rather than
+    // assert, access an unoccupied body, reselect, or borrow the first body's variable recipient.
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixInactivePartyEvents.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(prepareOwnDamageMembers(game, true));
+        ASSERT_NO_FATAL_FAILURE(seedChest(marker));
+        // Declared nonempty inventory canaries: each occupied owner has a distinct count of the same native
+        // physical item. In particular, retired roster49 must retain its five copies after membership changes.
+        for (int slot = 0; slot < 5; ++slot)
+            for (int count = 0; count <= slot; ++count)
+                ASSERT_TRUE(pParty->pCharacters[slot].inventory.tryAdd(marker));
+        ASSERT_EQ(pParty->pCharacters.size(), 5);
+        ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 49);
+        ASSERT_FALSE(pParty->hasActiveCharacter());
+        std::vector<InventoryState> rosterBefore;
+        for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster)
+            rosterBefore.push_back(inventoryState(pParty->pCharacters.rosterAt(roster)));
+        const auto chestBefore = chest_bulk::bytes(chest_bulk::wire(0));
+        const int goldBefore = pParty->GetGold();
+        engine->_persistentVariables.mapVars[74] = 0;
+
+        // MM8 raw Players variable0x13E maps to VAR_MM8_Players. Native Subtract consumes an occupied slot,
+        // here zero-based4, through the ordinary event membership path. ForPartyMember0 deliberately carries
+        // the map-marker feedback on a surviving body and must NOT replace OpenChest's cached own-active owner.
+        owner::LocalProgram program(game, owner::record(501, 0, EVENT_ForPartyMember, {0}) +
+            owner::variable(501, 1, EVENT_Subtract, 0x13E, 4) +
+            owner::variable(501, 2, EVENT_Set, 0xC7, 41) +
+            owner::record(501, 3, EVENT_OpenChest, {0}) +
+            owner::variable(501, 4, EVENT_Set, 0xC7, 99) + owner::exit(501, 5));
+        ASSERT_NO_FATAL_FAILURE(owner::pressureInput(game)); // Actual contact and exactly one execution revision.
+        ASSERT_EQ(pParty->pCharacters.size(), 4);
+        constexpr std::array<size_t, 4> remaining = {0, 7, 12, 28};
+        for (size_t slot = 0; slot < remaining.size(); ++slot)
+            EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), remaining[slot]);
+        EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(49));
+        EXPECT_EQ(engine->_persistentVariables.mapVars[74], 41); // Reached chest, but did not run its successor99.
+        EXPECT_EQ(chestWindow(), -1);
+        EXPECT_EQ(chest_bulk::bytes(chest_bulk::wire(0)), chestBefore);
+        EXPECT_EQ(pParty->GetGold(), goldBefore);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_EQ(pParty->pCharacters.rosterSize(), rosterBefore.size());
+        for (size_t roster = 0; roster < rosterBefore.size(); ++roster)
+            EXPECT_EQ(inventoryState(pParty->pCharacters.rosterAt(roster)), rosterBefore[roster]) << roster;
+        // Removing the only awake member may cause ordinary post-event auto-wake/focus normalization. Neither
+        // post-frame Sleep nor HUD selection is an oracle for this synchronous occupied-range refusal.
+    }
+    testing::Test::RecordProperty("new_game_initializations", 1);
+    testing::Test::RecordProperty("retired_cached_fifth_actual_contact_rows", 2);
+    testing::Test::RecordProperty("predicate_scope", "explicit_bounded_port_refusal_not_native_retirement_parity");
+}

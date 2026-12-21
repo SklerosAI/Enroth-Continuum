@@ -1294,6 +1294,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     _activeStandIn && !pParty->hasActiveCharacter() && !pParty->pCharacters.empty();
                 if (supplyStandIn) {
                     const int slot = *_activeStandIn == CHOOSE_PLAYER5 ? 4 : std::to_underlying(*_activeStandIn);
+                    if (slot < 0 || slot >= std::ssize(pParty->pCharacters))
+                        return false; // Same-event dismissal retired this slot; do not silently choose another owner.
                     pParty->setActiveCharacterIndex(slot);
                 }
                 ScopeGuard restoreSelection([&] { if (supplyStandIn) pParty->setActiveCharacterIndex(-1); });

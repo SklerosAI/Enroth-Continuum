@@ -668,7 +668,9 @@ independently of that inherited selector. Native-off ReceiveDamage with its acti
 skips damage and continues the event. The default inactive-party correction retains its eligible entry stand-in.
 The cached entry stand-in also supplies the actual member during synchronous OpenChest admission and Disarm.
 That call restores an originally empty HUD selection on success, refusal or exception. The fifth event selector
-maps to occupied slot four. This adapter is MM8-only and uses the existing inactive-party-event option; native-off
+maps to occupied slot four. If same-event dismissal retires the cached slot, chest admission refuses before
+using it, without a new random choice. That bounded safety refusal is port policy; native/GF retirement semantics
+are not established. This adapter is MM8-only and uses the existing inactive-party-event option; native-off
 chest admission still refuses no selection. Untrapped contact and ownership input probes cover this composition;
 trapped chest and no-eligible event domains retain separate gates.
 

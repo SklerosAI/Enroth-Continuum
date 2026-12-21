@@ -33,7 +33,7 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
 #elif defined(EC_MM7_ONLY)
     app->add_option("--game", game, "Game to launch: mm7 only.")->option_text("GAME");
 #elif defined(EC_MM8_ONLY)
-    app->add_option("--game", game, "Game to launch: mm8 only. Use --user-path for a separate persistent session profile.")->option_text("GAME");
+    app->add_option("--game", game, "Game to launch: mm8 only.")->option_text("GAME");
 #else
     app->add_option("--game", game, "Game to select: mm6, mm7 or mm8 (runtime unavailable). Defaults to mm7.")->option_text("GAME");
 #endif
@@ -45,6 +45,9 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         "MM7 game data folder. If omitted, check ENROTH_CONTINUUM_MM7_PATH, "
         "then OPENENROTH_MM7_PATH; either override is exclusive. Without an override, "
         "check ~/Library/Application Support/Enroth Continuum/Game Data/MM7, then the current folder."
+#elif defined(EC_MM8_ONLY)
+        "MM8 game data folder. Required: pass it explicitly, or use --portable to take the current folder. "
+        "No other default folder is searched."
 #else
         "Selected game's data folder. If omitted, check its environment override, "
         "current folder, platform-specific installation paths, then its Mac support folder."
@@ -52,7 +55,13 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         )->check(CLI::ExistingDirectory)->option_text("PATH");
     app->add_option(
         "--user-path", result.userPath,
-        "User data folder. Defaults to the selected game's separate profile.")->check(CLI::ExistingDirectory)->option_text("PATH");
+#ifdef EC_MM8_ONLY
+        "Persistent MM8 profile folder, kept separate from the data folder. Without it or a portable current folder, "
+        "the session is a RAM-only preview with no disk profile."
+#else
+        "User data folder. Defaults to the selected game's separate profile."
+#endif
+        )->check(CLI::ExistingDirectory)->option_text("PATH");
     app->add_option(
         "--sprite-scale", result.spriteScale,
         "Sprite artwork resolution multiple for this launch only: 1, 2, 4 or 8.")->check(CLI::IsMember({1, 2, 4, 8}));
@@ -61,8 +70,13 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         "Artwork pack resolution multiple for this launch only: 1, 2, 4 or 8.")->check(CLI::IsMember({1, 2, 4, 8}));
     app->add_flag(
         "--portable", portable,
+#ifdef EC_MM8_ONLY
+        "Default an omitted --data-path and --user-path to the current folder. A '.portable' file in the current "
+        "folder turns this on. With --data-path elsewhere, the current folder becomes the MM8 profile.");
+#else
         "Run in portable mode, game & user data paths will default to current folder. "
         "If '.portable' file exists in the current folder, then this parameter defaults to 'true'.");
+#endif
     app->add_flag(
         "--tracing-rng", result.tracingRng,
         "Use random number generators that print stack trace on each call.");
@@ -107,7 +121,6 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         throw Exception("This MM8 app only accepts --game mm8.");
     result.gameTitle = GameTitle::MM8;
     result.mm8SessionPreview = true;
-    result.ramFsUserData = result.userPath.isEmpty();
 #else
     if (game == "mm6") {
         result.gameTitle = GameTitle::MM6;
@@ -133,6 +146,11 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         if (result.dataPath.isEmpty())
             result.dataPath = fs::cwd();
     }
+
+#ifdef EC_MM8_ONLY
+    // Portable defaults can supply a profile, so choose RAM or disk mode from the final user path.
+    result.ramFsUserData = result.userPath.isEmpty();
+#endif
 
     if (result.subcommand == SUBCOMMAND_RETRACE) {
         result.ramFsUserData = true; // No config & no user data if retracing.

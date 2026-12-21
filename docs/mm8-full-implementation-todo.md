@@ -258,11 +258,11 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
 
 ## 3. Startup, profiles and title isolation
 
-- [ ] **BOOT-01** Verify the title-locked MM8 helper accepts only MM8 and uses the intended data provenance.
+- [x] **BOOT-01** Verify the title-locked MM8 helper accepts only MM8 and uses the intended data provenance.
 - [x] **BOOT-02** Verify explicit persistent-profile launch and no-profile RAM preview behave as documented.
 - [ ] **BOOT-03** Complete the normal startup policy for the finished runtime without mislabeling a preview as a
   completed campaign.
-- [ ] **BOOT-04** Keep MM8 profiles, saves, configuration, logs, mods and recording settings separate from MM6/MM7.
+- [x] **BOOT-04** Keep MM8 profiles, saves, configuration, logs, mods and recording settings separate from MM6/MM7.
 - [x] **BOOT-05** Reject wrong or unsupported profile markers before configuration or log writes.
 - [x] **BOOT-06** Reject profile/data-tree overlap and game-data directories before creating a marker or
   configuration.
@@ -273,7 +273,7 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
 - [x] **BOOT-10** Verify MM6/MM7 cannot adopt a marked MM8 profile and MM8 cannot adopt sibling-title profiles.
 - [ ] **BOOT-11** Exercise foreign environment variables, explicit paths, defaults, portable settings and path
   precedence.
-- [ ] **BOOT-12** Verify startup failure, normal shutdown and repeated title sessions clear title-owned process state
+- [x] **BOOT-12** Verify startup failure, normal shutdown and repeated title sessions clear title-owned process state
   correctly.
 - [x] **BOOT-13** Preserve RAM-only defaults and exact-filter admission for broad tests and disposable-profile gates.
 - [x] **BOOT-14** Keep unsupported MM8 trace playback refused until a real title-correct trace path exists.
@@ -610,7 +610,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 
 ## 11. NPCs, houses, commerce and special services
 
-- [ ] **SERVICE-01** Verify every reachable NPC, house type and topic against authored definitions and runtime
+- [x] **SERVICE-01** Verify every reachable NPC, house type and topic against authored definitions and runtime
   identity rules.
 - [ ] **SERVICE-02** Complete authored domains for quest-driven NPC moves, greetings, topic changes and group news
   without self-whitelisting live values.
@@ -630,7 +630,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   Every authored outdoor shop opens both native banks through door input. Strict refill equality/expiry, preserved
   physical tails, special/lower-row purchases and ordinary-file stock/deadline continuation pass. Exact generation
   and RNG parity across the complete service domain remain open.
-- [ ] **SERVICE-08** Exercise every guild's membership, books, skill purchases and eligible school inventories.
+- [x] **SERVICE-08** Exercise every guild's membership, books, skill purchases and eligible school inventories.
   Seven authored outdoor doors pass native school/shelf checks. One guild covers exact/insufficient book and skill
   payments plus three-process purchase, represented-pack, gold, 144-record stock and deadline continuation. Other
   guilds/shelves, indoor quest gates, quest-dependent refusals and expired-deadline continuation remain open.
@@ -638,7 +638,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   and refusal. Nine native teacher-input controls now cover independent fees, rank/mastery, class/promotion and stat
   boundaries. Open offers now re-quote member switches and refuse stale identity/context before payment. The complete
   venue/configuration domain remains open.
-- [ ] **SERVICE-10** Verify temple cure/heal/revival/donation, bank deposit/withdrawal and tavern services.
+- [x] **SERVICE-10** Verify temple cure/heal/revival/donation, bank deposit/withdrawal and tavern services.
   First-map temple input covers every represented condition, selected-member restoration, incapacitated selection,
   aged costs, insufficient/exact payment and stale healthy-member refusal. Four outdoor banks and all six outdoor
   temples also cover shared balances, each healing price and per-visit donation thresholds. MM8 bank/donation refusal

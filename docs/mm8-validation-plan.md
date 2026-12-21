@@ -375,3 +375,7 @@ The capped round now accepts73of100 with27left. The next full checkpoint remains
 Eight finite catalog/ownership/inspection contracts close by exact existing source-bound component and file
 composition, current Awards input and independent original date-opcode absence. Pending native fine repair and
 authored indoor/recruit consumers retain their own red/fixture limits.
+
+The capped round now accepts79of100, with21left. Complete the next whole predicate and resolve pending
+regular fixtures, then run the full checkpoint at80. Final validation, consolidation and stop remain100.
+Service and boot evidence preserves individual/aggregate and source labels, including the failed intro observer.

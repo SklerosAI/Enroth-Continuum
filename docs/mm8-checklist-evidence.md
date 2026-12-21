@@ -3410,6 +3410,76 @@ Source: [inspection input](../test/Bin/GameTest/GameTests_MM8Inn.cpp),
 [displayed character](../src/GUI/UI/UICharacter.cpp),
 [custom file inspection](../test/Bin/GameTest/GameTests_MM8CustomProfile.cpp).
 
+### SERVICE-01
+
+The finite native provider census distinguishes actual interactive roots, conditional and hint-only records,
+unplaced rows and house presentation. Selected NPC/topic/map/resource/session/conversation identities govern
+street and house input. Actual resident switches and stale-owner refusals compose with service-family controls.
+The frozen council-house/fine comparison passes unchanged after excluding MM8 from MM7's prison diversion.
+Nonexistent transition providers retain their absence disposition. Whole mutation and additional-namespace
+contracts remain separate from this selected-native identity proof.
+
+Source: [identity input](../test/Bin/GameTest/GameTests_MM8OpusServiceIdentity.cpp),
+[house entry](../src/GUI/UI/UIHouses.cpp), [native comparison](../test/Bin/GameTest/GameTests_MM8HouseFine.cpp).
+
+### SERVICE-08
+
+All reachable native guild providers have original door and eligible shelf input evidence, including the indoor
+quest-gated guild and its actual wrecked-house refusal. Eight reachable owners remain distinct from nine positive
+configurations and zero-count rows. Actual book/skill payment and refusal, strict deadline equality/expiry,
+hidden-bank conservation and source-labelled fresh files compose with complete configured generation controls.
+No membership award or unplaced visit is invented. Older file phases retain their future-deadline scope.
+
+Source: [indoor guild journey](../test/Bin/GameTest/GameTests_MM8GuildJourney.cpp),
+[outdoor inputs](../test/Bin/GameTest/GameTests_MM8MagicGuilds.cpp),
+[guild owners](../test/Bin/GameTest/GameTests_MM8Services.cpp).
+
+### SERVICE-10
+
+The original provider census joins outdoor controls with the additional indoor bank and temple. Both indoor
+doors exercise actual quest refusal and successful service surfaces. Deposit/withdrawal, cure/heal/revival,
+donation and tavern consumers cover typed balances, retained recipients, native costs, stale/refused actions and
+clock conservation. Existing source-labelled fresh processes supply service continuation. Wounds, funds, access
+and placements remain declared prerequisites. Arcomage outcomes and broader special services keep separate gates.
+
+Source: [indoor service input](../test/Bin/GameTest/GameTests_MM8IndoorBankTemple.cpp),
+[bank/temple controls](../test/Bin/GameTest/GameTests_MM8BankTemple.cpp),
+[restoration](../test/Bin/GameTest/GameTests_MM8Temple.cpp).
+
+### BOOT-01
+
+The signed delivered helper actually rejects MM6, MM7, differently cased and unknown title choices before
+startup. Fresh invalid data refuses naturally. Explicit MM8 data wins four foreign environment decoys and reaches
+the headless menu. Relevant startup sources are byte-identical to current, while helper execution retains its
+exact delivered source label. The no-video positive fixture proves initialization/provenance, without normal-quit
+or default-config credit. The earlier bounded intro timeout remains a failed observation.
+
+Source: [title lock](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp),
+[startup](../src/Application/Startup/GameStarter.cpp),
+[path controls](../src/Application/Startup/Tests/MM8Startup_ut.cpp).
+
+### BOOT-04
+
+Per-title profile, save, config, log and mod owners compose with current Atlas arguments, environment and
+recording-directory controls. The exact current Swift self-test passes. Source-labelled actual routing and
+recording evidence stays distinct from model and controlled-startup checks. All helper probes preserve installed
+apps, protected profiles, recordings and data. The shared recording variable remains launcher-selected per title,
+without claiming a new production recording session.
+
+Source: [launcher policy](../launcher/GameBuild.swift), [launcher controls](../launcher/tests/main.swift),
+[profile admission](../src/Engine/MM8/MM8SessionProfile.cpp).
+
+### BOOT-12
+
+A fresh natural startup failure leaves the native marker and MM8 log without writing configuration. Existing
+source-labelled zero-exit processes cover normal config save and subsequent fresh-process read, with relevant
+startup and diagnostic owners unchanged. Repeated New Game/Load clears party/session owners. Production creates
+one starter per process and exits after startup failure. Controlled stops supply no normal-shutdown credit, and
+no reusable failed-starter embedding API is promised.
+
+Source: [startup/teardown](../src/Application/Startup/GameStarter.cpp),
+[profile owner](../src/Engine/MM8/MM8SessionProfile.cpp), [session reset](../src/Engine/Party.cpp).
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

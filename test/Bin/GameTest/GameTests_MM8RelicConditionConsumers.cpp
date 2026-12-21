@@ -42,9 +42,11 @@ struct StatRow { Attribute attribute; LstrId label; };
 constexpr std::array<StatRow, 7> statRows = {{
     {ATTRIBUTE_MIGHT, LSTR_MIGHT}, {ATTRIBUTE_INTELLIGENCE, LSTR_INTELLECT}, {ATTRIBUTE_PERSONALITY, LSTR_PERSONALITY},
     {ATTRIBUTE_ENDURANCE, LSTR_ENDURANCE}, {ATTRIBUTE_ACCURACY, LSTR_ACCURACY}, {ATTRIBUTE_SPEED, LSTR_SPEED},
-    {ATTRIBUTE_LUCK, LSTR_LUCK}}};
+    {ATTRIBUTE_LUCK, LSTR_LUCK}
+}};
 constexpr std::array<Attribute, 6> drawnResistances = {ATTRIBUTE_RESIST_FIRE, ATTRIBUTE_RESIST_AIR, ATTRIBUTE_RESIST_WATER,
-    ATTRIBUTE_RESIST_EARTH, ATTRIBUTE_RESIST_MIND, ATTRIBUTE_RESIST_BODY};
+    ATTRIBUTE_RESIST_EARTH, ATTRIBUTE_RESIST_MIND, ATTRIBUTE_RESIST_BODY
+};
 constexpr int kMM8StatsLeftX = 16;   // MM8 left Stats column, as drawn by CharacterUI_StatsTab_Draw.
 constexpr int kMM8StatsRightX = 264; // MM8 right Stats column.
 
@@ -412,7 +414,9 @@ GAME_TEST(MM8RelicConditionConsumers, ZeroBaseNegativeActualStatsRowReachesColou
         for (const auto &[candidate, attributes] : adverse) {
             if (native >= 0 || (pItemTable->items[static_cast<ItemId>(candidate)].rarity == RARITY_RELIC) != relicPass)
                 continue;
-            if (std::ranges::any_of(attributes, [&](Attribute a) { return diseasePercent[std::to_underlying(a)] < 100; }))
+            if (std::ranges::any_of(attributes, [&](Attribute a) {
+                    return diseasePercent[std::to_underlying(a)] < 100;
+                }))
                 native = candidate;
         }
     ASSERT_GE(native, 0) << "GAP: current tracked Disease percentages never scale an adverse native leaf below 100%; "

@@ -112,3 +112,11 @@ else()
 
     set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT OpenEnroth)
 endif()
+
+if(OE_BUILD_TESTS)
+    add_library(test_bin_mm8_options OBJECT Tests/MM8Options_ut.cpp OpenEnrothOptions.cpp)
+    target_compile_definitions(test_bin_mm8_options PRIVATE EC_MM8_ONLY=1)
+    target_link_libraries(test_bin_mm8_options PUBLIC testing_unit application_startup library_cli)
+    target_check_style(test_bin_mm8_options)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_bin_mm8_options)
+endif()

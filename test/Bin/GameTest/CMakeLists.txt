@@ -117,6 +117,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8LichProfile.cpp
         GameTests_MM8KnightRelocationProfile.cpp
         GameTests_MM8RegisteredCreation.cpp
+        GameTests_MM8CreationChoices.cpp
+        GameTests_MM8FamilyProgressionProfile.cpp
         GameTests_MM8CreationScaling.cpp
         GameTests_MM8StartingClassProfile.cpp
         GameTests_MM8KnightRelocations.cpp

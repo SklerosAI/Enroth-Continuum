@@ -437,3 +437,8 @@ The round reaches four of two hundred; broader event continuation and failure re
 The native NPC namespace requirement closes through current safe query/refusal and actual street input,
 complete finite source ownership and unchanged ordinary-file evidence. The round reaches five of two hundred.
 Unknown spell-provider corrections also pass their red-to-green controls; their whole overlay requirement remains open.
+
+Acid damage channel, native Vampire Mind immunity, natural Water Walk cadence and order-independent archive
+lookup close four further GrayFace requirements. The round reaches nine of two hundred. Frozen actual counterexamples,
+original-mode controls and unchanged historical reader evidence retain exact source labels. Full validation remains
+due at twenty-five accepted requirements.

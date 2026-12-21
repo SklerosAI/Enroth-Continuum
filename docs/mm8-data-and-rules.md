@@ -1299,7 +1299,8 @@ and up to four successful saves halve the damage. Light, Dark, Magic and Physica
 character resistance getter. Luck alone supplies no resistance to them. Native Lich damage negation at 65000
 precedes the saves. With `gameplay.fix_mm8_vampire_mind_immunity` disabled, Vampire Mind's 65000 getter
 retains ordinary saving throws. The default-on correction negates Mind damage for native Vampire and Nosferatu.
-It preserves registered forms' explicit high-resistance policy and other classes' imported large resistance words. The special-condition routine at `0x48ED43` instead uses the ordinary Luck-plus-attribute/resistance save,
+It preserves registered forms' explicit high-resistance policy and other classes' imported large resistance words.
+The special-condition routine at `0x48ED43` instead uses the ordinary Luck-plus-attribute/resistance save,
 including 65000. Neither that route nor the selected SetCondition handler at `0x4933B2` adds a class-only absolute
 condition gate. Equipment protection and Protection from Magic remain separate. Damage reductions and the
 fork's optional resistance-bonus addition retain their own consumers.

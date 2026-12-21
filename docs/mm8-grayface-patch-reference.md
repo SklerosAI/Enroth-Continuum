@@ -144,7 +144,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S17 | Random item generation favored the first candidate | engine | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. |
 | S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | bounded accepted | Actual MM8 duration popup pairs pass with native-off comparisons. |
 | S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
-| S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, `Engine.cpp:1623` |
+| S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, actual book/water six-clock-journey controls |
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
 | S22 | Inactive characters couldn't use chests | engine | unchecked | |
 | S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
@@ -182,7 +182,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M19 | A monster's spell at another monster used the wrong spell for damage | engine | bounded accepted | Both actual MM8 monster spell slots use their own damage school against another monster. |
 | M20 | Berserk melee monsters hit the party from afar after their target died | engine | bounded accepted | Actual dead-target fallback refuses remote hits. Close control passes. |
 | M21 | Failed alchemy broke Hardened items | engine | bounded accepted | [Evidence](mm8-checklist-evidence.md#gf-m21) |
-| M22 | "of Acid" did Water damage instead of Body | engine | shared | `Item.cpp:129` |
+| M22 | "of Acid" did Water damage instead of Body | engine | shared | `fix_mm8_acid_enchantment`, actual 48-contact Body/Water and inactive-source controls |
 | M23 | Armageddon was unresistable, the patch makes it Dark | engine | bounded accepted | MM8 default Dark versus native Magic, occupied party and actor controls pass. |
 | M24 | `OnMapLeave` didn't run for stable and boat trips | script | bounded accepted | Actual boat/stable callback order, ownership and fresh files pass. |
 | M25 | Summoning crashed at the monster limit | crash | unchecked | |
@@ -213,7 +213,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | mm8 | item generation for MM8 kinds |
 | E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | mm8 | roster and save layout |
-| E4 | Vampires weren't immune to Mind | engine | mm8 | |
+| E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
 | E6 | `voltylX` bitmap had a black border | data | port | see D19 |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | roster |
@@ -491,6 +491,15 @@ native quest eligibility, confirmation, decline, full-party refusal and once-onl
 five-map guard and independent elapsed-month domain remains open. See
 [native Cauri and Dyson input](../test/Bin/GameTest/GameTests_MM8FinalQuests.cpp) and
 [fresh-file continuation](../test/Bin/GameTest/GameTests_MM8FinalQuestProfile.cpp).
+
+## Native-family Mind immunity disposition
+
+The default-on E4 correction negates native Vampire and Nosferatu Mind damage. Its off mode retains the
+original resistance rolls. The actual native-event matrix preserves Lich, Knight and unrelated channel controls.
+The port keeps registered-form high-resistance policy and arbitrary imported resistance words independent.
+It resolves the named native-family defect without claiming every incidental effect of removing GrayFace's
+ten-byte native class gate. See [rules](mm8-data-and-rules.md) and [accepted evidence](mm8-checklist-evidence.md).
+
 
 ## Source
 

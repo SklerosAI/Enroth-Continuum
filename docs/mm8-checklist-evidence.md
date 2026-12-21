@@ -3680,6 +3680,36 @@ dialogue now pass. Complete native map/script framing and producer/loader/save o
 domain. Existing ordinary-file witnesses retain exact original source labels. No generated bank is invented and
 no loose native type classifier is misrepresented as a native ownership check.
 
+### GF-M22
+
+Default-on Acid weapon enchantment 15 now deals twelve Body damage. The explicit off mode preserves original
+Water damage. One-game actual attacks cross Water/Body immunity and functional, broken and backpack sources,
+with Venom, recovery, mana and physical-owner controls. The frozen complete red matrix fails only the two intended
+corrected-mode channel cases and passes unchanged after the fix. Original numeric element consumers remain intact.
+
+### GF-E4
+
+Native Vampire and Nosferatu now negate Mind damage under the default-on correction. Disabling it restores
+original resistance rolls. The unchanged one-game 48-row actual native-event matrix covers both forms, Lich, Knight,
+three channels and low/high stored bases. Only the four intended corrected-mode assertions fail the frozen red.
+This port resolves the named native-family bug. It preserves registered-form policy and arbitrary imported high
+resistances, and does not claim every incidental effect of removing the original ten-byte class gate.
+
+### GF-S20
+
+The existing Water Walk correction passes six ordinary-clock journeys from one initialized game. Actual book
+casts and native water physics cross enabled/disabled Master-on-water, Master-on-land and Grandmaster-on-water
+controls. Every game-loop frame checks the twenty-minute versus original five-minute debit boundaries, with
+land/Grandmaster non-drain and HP/item conservation. No clock or standing-water flag is replaced. Encounter and
+skill prerequisites are declared fixtures, with no natural acquisition or unsafe traversal credit.
+
+### GF-O39
+
+The archive reader replaces the original sorted-search constraint with an independent name index while
+preserving physical directory positions. Exact historical unskipped unsorted-member reads and complete owned-MM8
+map metadata remain applicable through unchanged reader, format, resource and test sources. Original source labels
+are retained. This is a library replacement disposition, separate from whole-map gameplay or a legacy search toggle.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -216,15 +216,16 @@ static void activateOriginalFace(EngineController &game, const std::function<boo
         lastFloor = floor;
         const auto normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
         for (int side : {1, -1}) {
-            const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, floor + 1);
+            Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, floor + 1);
             if (indoor) {
                 int sector = 0;
                 int floorFace = -1;
                 const float supportedFloor = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
-                if (!sector || floorFace < 0 || std::abs(supportedFloor - floor) > 1) {
+                if (!sector || floorFace < 0 || supportedFloor <= -29000) {
                     ++outside;
                     continue;
                 }
+                stand.z = supportedFloor + 1; // A native wall bottom can be above its actual standing floor.
             }
             const Vec2f delta = center.xy() - stand.xy();
             const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);

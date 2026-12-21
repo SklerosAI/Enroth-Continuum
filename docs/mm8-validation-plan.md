@@ -402,4 +402,12 @@ whole requirements. Portable mode has a completed unchanged-test red-to-green re
 
 Fourteen actual native-family creation, paid-training, promotion and retained-load witnesses pass. Twelve retain
 their original source labels under exact unchanged-route applicability; two current Vampire phases close the final
-fixture. All seven retained profiles preserve their save bytes during continuation. Final full100 is next.
+fixture. All seven retained profiles preserve their save bytes during continuation. Final validation is recorded below.
+
+The owner-capped hundred-item source candidate passes the final guarded checkpoint at `5b6f49296`: 2,137 units,
+1,016 MM8, 844 MM7, seventeen enabled MM8 complements and one MM7 storage control. The forty-five declared
+conditional/reference skips retain their exact enabling triggers. MM6 retains its prior passing checkpoint under
+an explicit unchanged-path review. Separate source-bound native-family profile and capture gates pass.
+Temporary MM8 lane state, drafts and history are verified in private SSD archives before retirement. The source
+round is stopped at one hundred, with 360 of 660 fixed requirements checked and 300 open. Future implementation,
+installed replacement and physical play acceptance remain separate.

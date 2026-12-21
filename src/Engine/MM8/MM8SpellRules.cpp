@@ -1,10 +1,12 @@
 #include "MM8SpellRules.h"
 
 #include <cstdint>
+#include <string>
 
 #include "Engine/MM8/MM8Executable.h"
 
 #include "Utility/Exception.h"
+#include "Utility/Sha256.h"
 
 namespace mm8 {
 
@@ -23,9 +25,22 @@ int presentationId(const Executable &exe, std::uint32_t address, int spell) {
     return value;
 }
 
+bool originalNumericSpellBank(const Executable &exe) {
+    std::string bytes;
+    bytes.reserve(kSpellRowCount * spellRowSize);
+    try {
+        for (std::uint32_t i = 0; i < kSpellRowCount * spellRowSize; ++i)
+            bytes.push_back(static_cast<char>(exe.u8(spellTableAddress + i)));
+    } catch (const Exception &) {
+        return false; // A provider may expose decoded fields without the original bank's complete opaque tail.
+    }
+    // Identity covers all133 complete20-byte rows. Version headers or a single native-looking65 row grant no authority.
+    return sha256(bytes) == "a0e5ad9b032b26b982a4875d0f6d637f438bac6df3e8a1ca0afb1c5b44466b75";
+}
+
 } // namespace
 
-std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe) {
+std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe, bool fixPsychicShock) {
     std::array<SpellRule, kSpellRowCount> result;
     for (int spell = 0; spell < kSpellRowCount; spell++) {
         const std::uint32_t row = spellTableAddress + spell * spellRowSize;
@@ -39,6 +54,8 @@ std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe) {
         rule.damageAdd = exe.u8(row + 16);
         rule.damageDiceSides = exe.u8(row + 17);
     }
+    if (fixPsychicShock && originalNumericSpellBank(exe))
+        result[65].damageDiceSides = 12; // K2 changes sides, not count: generic damage is12 + skill-level dice.
     return result;
 }
 

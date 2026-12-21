@@ -181,3 +181,45 @@ UNIT_TEST(MM8SpellData, ChangedOwnedProviderDoesNotInheritOriginalOnlyCorrection
     parsed.Initialize(modified, GameTitle::MM8, true);
     EXPECT_EQ(parsed.pInfos[SPELL_WATER_ACID_BURST].damageType, DAMAGE_PHYSICAL);
 }
+
+UNIT_TEST(MM8SpellData, PsychicNumericProjectionAndLaterOverrideStayIndependentOfOriginalAndCustomTextProviders) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    ScopedRollback<decltype(pSpellDatas)> restore(&pSpellDatas, pSpellDatas);
+    const auto original = ownedExecutable(*data);
+    const std::string text(data->textData("spells.txt").str());
+    const size_t row = text.find("\r\n65\t");
+    ASSERT_NE(row, std::string::npos);
+    size_t school = row + 2;
+    for (int field = 0; field < 3; ++field) {
+        school = text.find('\t', school);
+        ASSERT_NE(school, std::string::npos);
+        ++school;
+    }
+    const size_t end = text.find('\t', school);
+    ASSERT_NE(end, std::string::npos);
+    std::string customText = text;
+    customText.replace(school, end - school, "fire");
+    for (bool fixed : {false, true}) {
+        auto selected = mm8::decodeSpellRules(original, fixed);
+        for (bool laterOverride : {false, true}) {
+            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(laterOverride);
+            if (laterOverride)
+                selected[65].damageDiceSides = 5;
+            mm8::loadSpellRules(selected);
+            const auto numeric = pSpellDatas[SPELL_MIND_PSYCHIC_SHOCK];
+            for (bool custom : {false, true}) {
+                SCOPED_TRACE(custom);
+                SpellStats parsed;
+                parsed.Initialize(Blob::fromString(custom ? customText : text), GameTitle::MM8);
+                EXPECT_EQ(parsed.pInfos[SPELL_MIND_PSYCHIC_SHOCK].damageType, custom ? DAMAGE_FIRE : DAMAGE_MIND);
+                EXPECT_EQ(pSpellDatas[SPELL_MIND_PSYCHIC_SHOCK].baseDamage, 12);
+                EXPECT_EQ(pSpellDatas[SPELL_MIND_PSYCHIC_SHOCK].bonusSkillDamage, laterOverride ? 5 : fixed ? 12 : 1);
+                EXPECT_EQ(pSpellDatas[SPELL_MIND_PSYCHIC_SHOCK].mana_per_skill, numeric.mana_per_skill);
+                EXPECT_EQ(pSpellDatas[SPELL_MIND_PSYCHIC_SHOCK].recovery_per_skill, numeric.recovery_per_skill);
+            }
+        }
+    }
+}

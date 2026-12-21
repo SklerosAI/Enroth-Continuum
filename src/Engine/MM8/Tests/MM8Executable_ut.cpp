@@ -227,6 +227,7 @@ UNIT_TEST(MM8Executable, SpellTableRefusesNegativeValues) {
     data[0x4F6860 - kDataAddress + 20 * 5 + 8] = '\xFF';
     data[0x4F6860 - kDataAddress + 20 * 5 + 9] = '\xFF';
     EXPECT_THROW((void) mm8::decodeSpellRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+    EXPECT_THROW((void) mm8::decodeSpellRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data)), true), Exception);
 }
 
 UNIT_TEST(MM8Executable, OwnedSpellTable) {
@@ -242,6 +243,65 @@ UNIT_TEST(MM8Executable, OwnedSpellTable) {
     EXPECT_EQ(rules[100].mana[0], 5); // Glamour, the first Dark Elf spell.
     EXPECT_EQ(rules[103].damageDiceSides, 17); // Darkfire Bolt.
     EXPECT_EQ(rules[104].mana, (std::array<int, 4>{})); // An unused racial slot.
+}
+
+UNIT_TEST(MM8Executable, PsychicShockOptionalProjectionKeepsNativeDecodeAndChangesOnlyTheOriginalSidesField) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    const mm8::Executable original(Blob::fromFile(Path(path) / "MM8-Rel.exe"));
+    const auto native = mm8::decodeSpellRules(original);
+    const auto off = mm8::decodeSpellRules(original, false);
+    const auto fixed = mm8::decodeSpellRules(original, true);
+    EXPECT_EQ(native[65].damageAdd, 12);
+    EXPECT_EQ(native[65].damageDiceSides, 1);
+    EXPECT_EQ(fixed[65].mana, (std::array<int, 4>{25, 25, 25, 25}));
+    EXPECT_EQ(fixed[65].recovery, (std::array<int, 4>{110, 110, 110, 100}));
+    for (int spell = 0; spell < mm8::kSpellRowCount; ++spell) {
+        SCOPED_TRACE(spell);
+        EXPECT_EQ(off[spell].mana, native[spell].mana);
+        EXPECT_EQ(off[spell].recovery, native[spell].recovery);
+        EXPECT_EQ(off[spell].damageAdd, native[spell].damageAdd);
+        EXPECT_EQ(off[spell].damageDiceSides, native[spell].damageDiceSides);
+        EXPECT_EQ(fixed[spell].mana, native[spell].mana);
+        EXPECT_EQ(fixed[spell].recovery, native[spell].recovery);
+        EXPECT_EQ(fixed[spell].damageAdd, native[spell].damageAdd);
+        EXPECT_EQ(fixed[spell].damageDiceSides, spell == 65 ? 12 : native[spell].damageDiceSides);
+    }
+}
+
+UNIT_TEST(MM8Executable, PsychicShockProjectionRequiresTheCompleteNumericBankBeyondVersionAndOneRecognizableRow) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    const mm8::Executable original(Blob::fromFile(Path(path) / "MM8-Rel.exe"));
+    std::string data(kDataSize, '\0');
+    constexpr uint32_t bank = 0x4F6860;
+    for (uint32_t i = 0; i < 133 * 20; ++i)
+        data[bank - kDataAddress + i] = static_cast<char>(original.u8(bank + i));
+    // The owned numeric bank, not unrelated executable bytes, supplies this provider identity.
+    const mm8::Executable copiedBank(makeImage(0x38A317B0, 0xC1D000, data));
+    EXPECT_EQ(mm8::decodeSpellRules(copiedBank, true)[65].damageDiceSides, 12);
+    for (int mutation : {0, 1, 2}) {
+        SCOPED_TRACE(mutation);
+        std::string changed = data;
+        if (mutation == 0)
+            changed[bank - kDataAddress + 65 * 20 + 17] = 5; // A later provider's explicit Psychic Shock dice.
+        else if (mutation == 1)
+            changed[bank - kDataAddress + 2 * 20 + 16] ^= 1; // An unrelated formula differs while row65 still looks original.
+        else
+            changed[bank - kDataAddress + 132 * 20 + 19] ^= 1; // Even a decoded-away opaque field retires complete-bank identity.
+        const mm8::Executable unknown(makeImage(0x38A317B0, 0xC1D000, changed));
+        const auto native = mm8::decodeSpellRules(unknown);
+        const auto requested = mm8::decodeSpellRules(unknown, true);
+        EXPECT_EQ(requested[65].damageDiceSides, mutation == 0 ? 5 : 1);
+        for (int spell = 0; spell < mm8::kSpellRowCount; ++spell) {
+            EXPECT_EQ(requested[spell].mana, native[spell].mana);
+            EXPECT_EQ(requested[spell].recovery, native[spell].recovery);
+            EXPECT_EQ(requested[spell].damageAdd, native[spell].damageAdd);
+            EXPECT_EQ(requested[spell].damageDiceSides, native[spell].damageDiceSides);
+        }
+    }
 }
 
 // Independent legal starting rows reviewed against the original executable. Promoted and Dragon rows are outside

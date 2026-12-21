@@ -666,8 +666,11 @@ Question continuations enter a fresh event interpreter and reselect the implicit
 ForPartyMember selection is not retained across the yield. ShowFace and ReceiveDamage use their own operands,
 independently of that inherited selector. Native-off ReceiveDamage with its active operand and no selected member
 skips damage and continues the event. The default inactive-party correction retains its eligible entry stand-in.
-The original GrayFace hook temporarily supplies an actual global member, so chest admission needs a separate
-composition check. The port's virtual variable-recipient stand-in does not by itself prove that chest behavior.
+The cached entry stand-in also supplies the actual member during synchronous OpenChest admission and Disarm.
+That call restores an originally empty HUD selection on success, refusal or exception. The fifth event selector
+maps to occupied slot four. This adapter is MM8-only and uses the existing inactive-party-event option; native-off
+chest admission still refuses no selection. Untrapped contact and ownership input probes cover this composition;
+trapped chest and no-eligible event domains retain separate gates.
 
 Native EVT Set Class to Lich transforms stored state independently of the previous native class. It floors the four
 unsigned elemental base resistance words at 20, writes Mind/Body base words as 65000, saves current appearance as
@@ -1252,8 +1255,10 @@ Native MM8 Telekinesis target confirmation starts caster recovery and selects th
 chest event. The selected member supplies the Disarm score. With no ready member, the native chest handler refuses
 before trap handling. Original target confirmation at `0x4314FC..0x431503`, recovery selection at
 `0x48FC1F..0x48FC46` and the chest guard at `0x4200F3..0x4200F9` retain this ordering. GrayFace's S22 hook removes a
-recovering-portrait selection refusal at its separate 1.1 address `0x420F1F`, allowing an explicitly selected member
-to interact. It does not remove this chest guard or define an implicit fallback body. The bounded native
+recovering-portrait selection refusal on the already-open chest screen at its separate 1.1 address `0x420F1F`.
+The port applies that branch under its existing default-on inactive-player option, retaining native-off refusal
+and zero-recovery sleeping selection. This comparison option is a port policy; official S22 is unconditional.
+S22 does not remove the chest admission guard or define an implicit fallback body. The bounded native
 Telekinesis fixture supplies two healthy occupied bodies and observes the recipient handoff. It does not establish
 solo inactive chest access.
 

@@ -29,6 +29,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -48,6 +49,7 @@
 #include "Testing/Game/GameTest.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 namespace spell_catalogue_test {
 // Aim through the native ray picker. A corpse retains its standing height while its art is near the floor,
@@ -1532,6 +1534,11 @@ GAME_TEST(MM8SpellDamageConsumers, OriginalScalarDamageRulesAndActualSpiritLashD
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoDamage.setValue(true);
+    ScopedRollback<decltype(pSpellDatas)> originalDamageRules(&pSpellDatas, pSpellDatas);
+    const bool psychicCorrection = engine->config->gameplay.FixMM8PsychicShock.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMM8PsychicShock.setValue(psychicCorrection));
+    engine->config->gameplay.FixMM8PsychicShock.setValue(false);
+    mm8::loadSpellRules(mm8::decodeSpellRules(mm8::executable())); // Explicit original/off projection; all882 native formula expectations stay intact.
     const auto &original = mm8::executable();
     int metadata = 0, methods = 0;
     for (const auto row : sc::rows) {

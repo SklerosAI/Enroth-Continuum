@@ -22,10 +22,12 @@ struct SpellRule {
 
 /**
  * @param exe                           `MM8-Rel.exe`.
- * @return                              The spell table, indexed by MM8's spell numbers.
+ * @param fixPsychicShock               Opt-in K2 projection for the complete recognized original numeric bank only.
+ *                                      Pure/default decoding remains native. Unknown/modified banks keep every field.
+ * @return                              The selected spell table, indexed by MM8's spell numbers.
  * @throws Exception                    When a row has a negative cost or recovery.
  */
-std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe);
+std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe, bool fixPsychicShock = false);
 
 /**
  * Sounds and sprite objects of MM8's spells in `MM8-Rel.exe`, indexed by MM8's spell numbers. Index 0 is unused.

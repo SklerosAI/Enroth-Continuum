@@ -277,9 +277,16 @@ Ours says where our engine stands today and what MM8 needs:
 | O38 | Save failures on some systems | crash | n/a | |
 | O39 | `games.lod` needed a special sort order | data | n/a | name lookup, `LodReader.cpp:116` |
 | K1 | Hour of Power's Haste part didn't work (Mok) | engine | unchecked | |
-| K2 | Psychic Shock dealt 12 + 1 instead of 12 + 1d12 (Mok) | data | mm8 | 1.0 spell table keeps the vanilla dice |
+| K2 | Psychic Shock used one-sided damage dice (Mok) | data | source candidate | Original-bank d12 correction is optional. Native/off and custom banks stay intact. Runtime gates pending. |
 | K3 | Rare crash after an Arcomage duel (Mok) | crash | n/a | |
 | K4 | Buggy free disk space check removed (Mok) | crash | n/a | |
+
+K2's `fix_mm8_psychic_shock` option takes effect when numeric spell rules load. It changes Psychic Shock's die
+sides in the complete recognized original numeric bank, giving twelve plus one twelve-sided die per Mind skill
+point. The pure decoder defaults to the original one-sided dice. Modified numeric banks and later rule overrides
+retain their values. A custom `spells.txt` owns its type, flags and wording independently and does not suppress a
+correction to an original numeric bank. The source candidate and its ordinary book-input proposal are unbuilt.
+This row remains open pending the actual regression and continuation gates.
 
 ## Hook-only fixes
 

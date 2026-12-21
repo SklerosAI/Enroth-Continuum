@@ -940,7 +940,8 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
             current_screen_type = SCREEN_CHEST_INVENTORY;
             return;
         }
-        if (player->timeToRecovery) {
+        if (player->timeToRecovery &&
+            !(engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8InactivePlayersActing.value())) {
             return;
         }
         pParty->setActiveCharacterIndex(uPlayerID);

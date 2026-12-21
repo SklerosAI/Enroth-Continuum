@@ -11,7 +11,8 @@ namespace mm8 {
 
 /**
  * Writes MM8's spell costs, recoveries and damage dice into `pSpellDatas`, at the engine spell of each MM8 spell
- * number. Summon Elemental and Sacrifice, which MM8 has no number for, keep MM7's rows.
+ * number. Summon Elemental and Sacrifice, which MM8 has no number for, keep MM7's rows. Loads exactly the supplied
+ * projection: optional original-provider corrections belong to decodeSpellRules, never to this later-provider loader.
  *
  * @param rules                         MM8's spell table, see `decodeSpellRules`.
  * @throws Exception                    When a damage value doesn't fit `SpellData`.

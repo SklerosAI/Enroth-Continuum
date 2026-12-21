@@ -314,6 +314,11 @@ class GameConfig : public Config {
             "Disable to retain native Physical damage. Other explicit damage-school tags are unchanged. "
             "This option takes effect when the spell table is loaded."};
 
+        Bool FixMM8PsychicShock = {this, "fix_mm8_psychic_shock", true,
+            "MM8 only. Correct Psychic Shock to deal twelve plus one twelve-sided die per Mind skill point, as the Mok patch does. "
+            "Disable for the native one-sided dice. Custom numeric spell banks keep their own rules. "
+            "This option takes effect when the numeric spell table is loaded."};
+
         Bool FixMM8AcidEnchantment = {this, "fix_mm8_acid_enchantment", true,
             "MM8 only. The of Acid weapon enchantment deals Body damage, as GrayFace does. "
             "Disable to retain the native Water damage. The fixed twelve-point amount and other enchantments are unchanged."};

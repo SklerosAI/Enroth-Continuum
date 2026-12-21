@@ -965,7 +965,7 @@ void Engine::MM7_Initialize() {
         mm6::loadSpellRules(mm6::decodeSpellRules(mm6::executable()));
     }
     if (gameTitle() == GameTitle::MM8)
-        mm8::loadSpellRules(mm8::decodeSpellRules(mm8::executable()));
+        mm8::loadSpellRules(mm8::decodeSpellRules(mm8::executable(), config->gameplay.FixMM8PsychicShock.value()));
 
     gameTimer = new Timer();
 

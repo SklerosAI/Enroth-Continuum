@@ -74,6 +74,7 @@
 #include "Utility/Math/TrigLut.h"
 #include "Utility/String/Transformations.h"
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIMessageQueue.h"
@@ -1285,8 +1286,20 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         }
-        case EVENT_OpenChest:
-            if (!Chest::open(ir.data.chest_id, _context.objectPid))
+        case EVENT_OpenChest: {
+            const bool opened = [&] {
+                // GF supplies a real active member during this synchronous event. The cached virtual recipient
+                // must also reach chest admission and Disarm; it must not become a permanent HUD selection.
+                const bool supplyStandIn = engine->gameTitle() == GameTitle::MM8 && _pickActiveStandIn &&
+                    _activeStandIn && !pParty->hasActiveCharacter() && !pParty->pCharacters.empty();
+                if (supplyStandIn) {
+                    const int slot = *_activeStandIn == CHOOSE_PLAYER5 ? 4 : std::to_underlying(*_activeStandIn);
+                    pParty->setActiveCharacterIndex(slot);
+                }
+                ScopeGuard restoreSelection([&] { if (supplyStandIn) pParty->setActiveCharacterIndex(-1); });
+                return Chest::open(ir.data.chest_id, _context.objectPid);
+            }();
+            if (!opened)
                 return {EVT_FLOW_STOP};
             if (isOriginalBreedingZoneBookEvent(_context, _events) &&
                 ir.data.chest_id == breedingZoneBookChestId)
@@ -1306,6 +1319,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 ir.data.chest_id == barrowLanternChestId)
                 engine->_persistentVariables.mapVars[barrowLanternMapVariable] = 1;
             break;
+        }
         case EVENT_ShowFace:
             for (Character &character : iterateCharacters(resolveTarget(ir.who), vrng))
                 character.playEmotion(ir.data.portrait_id, 0_ticks);

@@ -1,14 +1,19 @@
 #include <algorithm>
+#include <cstdlib>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -386,4 +391,32 @@ GAME_TEST(MM8MonsterImpacts, MonsterSpiritLashRetainsNativeCloseRangeAdmission) 
     EXPECT_MISSES(states, AttackingRanged4);
     EXPECT_EQ(healths(), before);
     assertInactiveUnchanged(before);
+}
+
+GAME_TEST(MM8MonsterImpacts, DISABLED_CaptureDragonBreathKill) {
+    // Frames for review: a Dragon's breath in flight toward an Ogre, then the Ogre falling where the breath burst.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    prepare(game, {7, 28, 49});
+    Character &dragon = pParty->pCharacters[2];
+    dragon.classType = CLASS_MM8_DRAGON;
+    dragon.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
+    engine->config->debug.NoDamage.setValue(true);
+    const int target = game.spawnMonster(ahead(1200), static_cast<MonsterId>(31), SPAWN_DUMMY)->id;
+    pActors[target].hp = 1;
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 2);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    writeOffscreenCapture((base + "-flight.png").c_str(), drawOffscreenGameFrame(game));
+    game.tick(4); // The breath reaches the Ogre and the Ogre starts to fall.
+    ASSERT_EQ(pActors[target].aiState, Dying);
+    writeOffscreenCapture((base + "-kill.png").c_str(), drawOffscreenGameFrame(game));
 }

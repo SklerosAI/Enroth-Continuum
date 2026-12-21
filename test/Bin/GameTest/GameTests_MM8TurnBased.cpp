@@ -13,6 +13,7 @@
 #include "Engine/Party.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
+#include "GUI/GUIWindow.h"
 #include "GUI/UI/UIGame.h"
 
 static void createTurnBasedHero(EngineController &game) {
@@ -148,4 +149,20 @@ GAME_TEST(MM8TurnBased, FiveOccupiedSlotsKeepStableQueueIdentityAcrossRounds) {
     game.tick();
     EXPECT_FALSE(pParty->bTurnBasedModeOn);
     EXPECT_TRUE(pTurnEngine->pQueue.empty());
+}
+
+GAME_TEST(MM8TurnBased, EnterInTheMainMenuDoesNotReachTheNewGame) {
+    // Enter pressed in the main menu took effect in the game once a new game started.
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    auto mode = tapes.turnBasedMode();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    EXPECT_EQ(menu, tape(MENU_MAIN));
+    ASSERT_NO_FATAL_FAILURE(createTurnBasedHero(game));
+    EXPECT_EQ(mode, tape(false));
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN); // In the game Enter switches to turn-based mode.
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(mode, tape(false, true));
 }

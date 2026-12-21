@@ -13,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -290,5 +291,43 @@ GAME_TEST(MM8GrayFaceSpells, WaitBeforeDawnUsesNightMinuteCacheOnlyWithFixAndNat
         EXPECT_NEAR(pOutdoor->vSunlight.z, std::sin(std::numbers::pi / 960), 0.000001);
         EXPECT_EQ(pOutdoor->max_terrain_dimming_level, 19);
         test.stopTaping();
+    }
+}
+
+GAME_TEST(MM8GrayFaceSpells, SouldrinkerDrainsOnlyMonstersWithinMassSpellDepth) {
+    // Souldrinker drained monsters far beyond the party, as far away as the mouse could identify them.
+    const int initial = engine->config->gameplay.MassSpellDepth.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.MassSpellDepth.setValue(initial));
+    ASSERT_NO_FATAL_FAILURE(createAtPlane(game, CLASS_MM8_NECROMANCER));
+    ASSERT_NO_FATAL_FAILURE(promoteCaster(game));
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_DARK), MASTERY_GRANDMASTER);
+    hero.setSkillValue(SKILL_DARK, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    hero.setSpellKnown(SPELL_DARK_SOULDRINKER);
+    const int vanillaDepth = engine->config->gameplay.MouseInfoDepthOutdoor.value(); // Vanilla Souldrinker reached as far as the mouse info depth.
+    for (bool vanilla : {false, true}) {
+        SCOPED_TRACE(vanilla);
+        engine->config->gameplay.MassSpellDepth.setValue(vanilla ? vanillaDepth : engine->config->gameplay.MassSpellDepth.defaultValue());
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        ASSERT_NO_FATAL_FAILURE(settle(game));
+        hero.mana = 500;
+        const int nearby = game.spawnMonster(ahead(2000, -200), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+        const int distant = game.spawnMonster(ahead(6000, 200), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+        for (int id : {nearby, distant})
+            pActors[id].hp = 1000;
+        game.tick(); // Souldrinker drains the monsters drawn in the last frame.
+        ASSERT_EQ(render->getActorsInViewport(vanillaDepth).size(), 2);
+        auto hp = actorTapes.hps({nearby, distant});
+        auto mp = charTapes.mp(0);
+        test.startTaping();
+        game.castSpell(0, SPELL_DARK_SOULDRINKER);
+        for (int frame = 0; frame < 10 && hero.mana == 500; ++frame)
+            game.tick();
+        test.stopTaping();
+        ASSERT_LT(mp.delta(), 0);
+        EXPECT_EQ(hp.front(), std::vector<int>({1000, 1000}));
+        EXPECT_LT(hp.slice(0).back(), 1000);
+        EXPECT_EQ(hp.slice(1).back() < 1000, vanilla);
     }
 }

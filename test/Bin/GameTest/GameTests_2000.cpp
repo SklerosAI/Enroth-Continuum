@@ -922,10 +922,6 @@ GAME_TEST(Issues, Issue2267) {
         for (int i = 0; i < 100 && pActors[0].aiState != Dead; i++) {
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
-            fprintf(stderr, "DIAG i=%d hp=%d max=%d ai=%d dist=%.0f spd=%d rec0=%d active=%d status=%s\n", i, pActors[0].hp, pActors[0].monsterInfo.hp,
-                    static_cast<int>(pActors[0].aiState), (pActors[0].pos - pParty->pos).length(), pActors[0].moveSpeed,
-                    static_cast<int>(pParty->pCharacters[0].timeToRecovery.ticks()), pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
-                    engine->_statusBar->get().c_str());
         }
         ASSERT_EQ(pActors[0].aiState, Dead);
         game.tick(5); // Wait out the bloodsplat.

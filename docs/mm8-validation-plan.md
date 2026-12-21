@@ -492,3 +492,6 @@ forty-four of two hundred whole requirements.
 
 Two more GrayFace rows close as not needed for this engine. The round reaches forty-six of two hundred
 whole requirements.
+
+Display Inventory serves downed members, far shot monsters turn hostile, dropped items stay on their map and
+Fortune respects Storage and All Artifacts. The round reaches fifty of two hundred whole requirements.

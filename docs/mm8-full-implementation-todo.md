@@ -1115,7 +1115,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 - [ ] **FORTUNE-11** Use native MM8 RNG, pools and generation semantics for accepted rolls.
 - [ ] **FORTUNE-12** Persist required chest provenance, consumed sources and pending-offer receipts explicitly.
 - [ ] **FORTUNE-13** Verify travel, refill, save/reload, disable/re-enable and source cancellation.
-- [ ] **FORTUNE-14** Verify combinations with All Artifacts and Storage.
+- [x] **FORTUNE-14** Verify combinations with All Artifacts and Storage.
 - [ ] **FORTUNE-15** Include eligible random bookshelf rewards explicitly, including random books, using each
   shelf's native MM8 item type, treasure level, exclusions and eligibility.
 - [ ] **FORTUNE-16** Route bookshelf offers through the shared preview/Reroll/Take flow and Chests & other loot
@@ -1317,7 +1317,7 @@ file-level aliases accounted for without counting them as additional fixes.
 
 ### Shared MM6–MM8 fixes
 
-- [ ] **GF-S1** Close [S1](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S1** Close [S1](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S2** Close [S2](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S3** Close [S3](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S4** Close [S4](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1358,8 +1358,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-M3** Close [M3](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M4** Close [M4](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M5** Close [M5](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M6** Close [M6](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M7** Close [M7](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M6** Close [M6](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M7** Close [M7](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M8** Close [M8](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M9** Close [M9](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M10** Close [M10](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.

@@ -3943,6 +3943,29 @@ projection, so buildings at the sides of the view are drawn.
 No patch needed. There is no Direct3D renderer. OpenGL animates fluid faces through the texture frame table
 like any other face.
 
+### GF-M7
+
+A shop's Display Inventory screen moves an unconscious member's items. A dagger in a downed member's backpack
+picks up on click with the fix on, and the click plays the error sound with it off. The frozen test aborted on the
+unfixed source.
+
+### GF-M6
+
+A hostile monster shot from beyond the active radius turns hostile at once, so its minimap dot turns red. An
+out04 troll shot from 7168 units away becomes hostile with the fix on and stays unmarked with it off. The frozen
+test went red on the unfixed source.
+
+### GF-S1
+
+An item dropped on one map stays on that map. A dagger dropped on Ravenshore stays there across the east border
+and back and never appears on the neighbour map.
+
+### FORTUNE-14
+
+Fortune rerolls respect All Artifacts and Storage together. A Fortune artifact moved into Storage keeps its
+native reservation with All Artifacts off and stays collected with it on, so a second preview of it refuses Take
+and rerolls.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

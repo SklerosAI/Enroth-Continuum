@@ -51,8 +51,17 @@ colliding names require an explicit transfer choice with both originals preserve
 On the owner's Mac, all active source checkouts, their shared Git database, development tools, build outputs and private evidence live on
 `/Volumes/EnrothDev/Enroth-Continuum`. The APFS volume is a sparse image stored at
 `/Volumes/TB/EnrothDevelopment.sparseimage`. Verify the mounted image and backing drive rather than assuming the backing filesystem format.
-Installed app, ordinary game data, profiles and save backups remain local and independent of the source checkouts.
+The installed Atlas bundle and live title profiles remain local. Larger runtime payloads use the SSD layout below.
 Retained playtest recordings join the external capture artifacts, with their original paths preserved.
+
+The owner-selected runtime payload lives under `runtime-support/Application Support/Enroth Continuum` on the SSD.
+The original Application Support `Game Data`, `Mods` and `Recordings` paths are compatibility links. Installed
+Atlas data and optional artwork selections retain their original logical paths. Play now needs the mounted SSD
+as well as the local app. Live `Profiles`, preferences and assistant conversation histories remain internal.
+Generated-art exports are retained on the SSD, with compatibility links where their original paths were in use.
+The canonical installed `/Applications/Enroth Continuum.app` contains one MM6, MM7 and MM8 helper. Development
+`.app` outputs on the SSD are build artifacts, not additional installed copies.
+
 Compatibility symlinks preserve existing toolchain, build and private-evidence paths. Git worktrees are registered at their physical SSD paths under `checkouts/`, with `mm7`, `mm8`, `mm6` and
 `mm6-hd-rendering` directories. The original checkout paths remain compatibility links for existing build caches and commands.
 Local branches, ignored files and uncommitted changes are preserved. Nested submodule Git paths are repaired too.

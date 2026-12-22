@@ -144,6 +144,10 @@ static int fare(const Character *character, const HouseData &house) {
     return PriceCalculator::transportCostForPlayer(character, house);
 }
 
+static bool isRouteOffered(const TransportInfo &route) {
+    return route.pSchedule[pParty->uCurrentDayOfMonth % 7] && (route.uQuestBit == QBIT_INVALID || pParty->_questBits[route.uQuestBit]);
+}
+
 void GUIWindow_Transport::mainDialogue() {
     Recti travel_window = this->frameRect;
     travel_window.x = SIDE_TEXT_BOX_POS_X;
@@ -167,12 +171,12 @@ void GUIWindow_Transport::mainDialogue() {
 
         if (schedule_id != 255 && (lastsched != schedule_id)) {
             assert(schedule_id < transportSchedule.size());
-            routeActive = transportRoute(schedule_id).pSchedule[pParty->uCurrentDayOfMonth % 7];
+            routeActive = isRouteOffered(transportRoute(schedule_id));
         }
 
         lastsched = schedule_id;
 
-        if (routeActive && (transportRoute(schedule_id).uQuestBit == QBIT_INVALID || pParty->_questBits[transportRoute(schedule_id).uQuestBit])) {
+        if (routeActive) {
             int travel_time = getTravelTimeTransportDays(schedule_id);
             optionsText.push_back(localization->format(LSTR_D_DAYS_TO_S, travel_time, pMapTable->pInfos[transportRoute(schedule_id).uMapInfoID].name));
             hasActiveRoute = true;
@@ -219,7 +223,7 @@ void GUIWindow_Transport::transportDialogue() {
     }
     const TransportInfo route = transportRoute(routeId);
 
-    if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
+    if (isRouteOffered(route)) {
         const bool crossMap = engine->_currentLoadedMapId != route.uMapInfoID;
         if (engine->gameTitle() != GameTitle::MM8 && crossMap)
             autoSave();
@@ -352,12 +356,8 @@ bool isTravelAvailable(HouseId houseId) {
     for (int schedule : houseRoutes(houseId)) {
         if (engine->gameTitle() == GameTitle::MM8 && schedule == mm8::kNoTransportRoute)
             continue;
-        const TransportInfo route = transportRoute(schedule);
-        if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-            if (route.uQuestBit == QBIT_INVALID || pParty->_questBits[route.uQuestBit]) {
-                return true;
-            }
-        }
+        if (isRouteOffered(transportRoute(schedule)))
+            return true;
     }
     return false;
 }

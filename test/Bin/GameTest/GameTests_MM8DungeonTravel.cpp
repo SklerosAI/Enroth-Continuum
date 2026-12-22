@@ -967,6 +967,51 @@ GAME_TEST(MM8DungeonTravel, ClickInRavenshoreDismissesTheDireWolfDenLeaveMessage
     EXPECT_EQ(shown, tape(true, false));
 }
 
+GAME_TEST(MM8DungeonTravel, TempleFindsTheProphecyInAnyMembersPack) {
+    // Walking out of the Abandoned Temple with the Prophecies of the Snake in another pack than the active member's
+    // left the quest to find them open.
+    constexpr ItemId prophecies = static_cast<ItemId>(652);
+    const QuestBit findThem = static_cast<QuestBit>(135);
+    const QuestBit foundThem = static_cast<QuestBit>(136);
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8TempleProphecies.setValue(true);
+        MM7_LoadLods();
+    });
+    for (bool fixed : {true, false}) {
+        for (int carrier : {0, 1}) {
+            SCOPED_TRACE(fmt::format("fixed {} carrier {}", fixed, carrier));
+            test.prepareForNextTest();
+            config.FixMM8TempleProphecies.setValue(fixed);
+            MM7_LoadLods(); // Map scripts are patched as each map loads.
+            createDungeonParty(game);
+            const MapId island = engine->_currentLoadedMapId;
+            const MapId temple = pMapTable->GetMapInfo("d05.blv");
+            pParty->_questBits.set(findThem); // Progression fixture, Pascella Tisk asked for the book.
+            ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[carrier].inventory, prophecies));
+            walkThroughTempleDoor(game, temple);
+            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+            game.tick();
+            ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+
+            auto map = tapes.map();
+            auto books = tapes.totalItemCount(prophecies);
+            auto asked = tapes.questBit(findThem);
+            auto found = tapes.questBit(foundThem);
+            test.startTaping();
+            game.tick();
+            walkThroughTempleDoor(game, island);
+            test.stopTaping();
+
+            const bool counted = fixed || carrier == 0;
+            EXPECT_EQ(map, tape(temple, island));
+            EXPECT_EQ(books, tape(1));
+            EXPECT_EQ(asked, counted ? tape(true, false) : tape(true));
+            EXPECT_EQ(found, counted ? tape(false, true) : tape(false));
+        }
+    }
+}
+
 GAME_TEST(MM8DungeonTravel, PassagesBetweenTwoDungeonsKeepBothAcrossRepeatedEntry) {
     // Going back and forth between two linked dungeons and out through a second door keeps what the party changed in each.
     struct Hop {

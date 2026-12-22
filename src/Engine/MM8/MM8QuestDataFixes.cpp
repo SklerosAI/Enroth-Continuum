@@ -32,8 +32,9 @@ struct Script {
     int leave = -1;
     int calmJump = -1;
 };
-constexpr std::array<Script, 14> scripts = {{
+constexpr std::array<Script, 15> scripts = {{
     {"global.evt", "ce9f2511a3ad2a1b442259df8e8e2d3e0e685987d02ef0e1dc6864159b353dac"},
+    {"d05.evt", "4d927f8fe38c8e96f8a979bae2990b992d23e3a1c5ffd7d9699ea02ddf92a0d3"},
     {"out07.evt", "18aa1a08e4a24bd4ef87e653674d52baeafc2c16ffd1a62f36b0b5f1ad727328"},
     {"d07.evt", "6543a9b20a091a1ae13f4326399ada7ef9361d99317c794dd45c9c6a51cffb83", 1, 4, -1, 17, 6, 3},
     {"d16.evt", "285fccb6d970404ae9e62ff42ba1932155b7296126ed0345097ad27c2a98cfa1", 5, 3, 7, -1, 10, 8},
@@ -141,7 +142,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                                                    bool cauriRescue, bool dysonRecruitment, bool trashPerception,
                                                    bool entranceFacing, bool secretPerception, bool blackmailWererats,
                                                    bool guardCalm, bool ravenshoreEvents, bool silverDustCargo,
-                                                   bool cargoRefusal) {
+                                                   bool cargoRefusal, bool templeProphecies) {
     if (title != GameTitle::MM8 || original.size() > 65536)
         return std::nullopt;
     const Script *script = nullptr;
@@ -160,6 +161,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool ravenshore = ravenshoreEvents && script->name == "out02.evt";
     const bool cargo = silverDustCargo && script->name == "global.evt";
     const bool refusal = cargoRefusal && script->name == "global.evt";
+    const bool prophecies = templeProphecies && script->name == "d05.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)
@@ -167,7 +169,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const int stashes = static_cast<int>(std::ranges::count(secretStashes, script->name, &SecretStash::name));
     const bool secret = secretPerception && stashes > 0;
     if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret && !blackmail && !twoMonths &&
-         !ravenshore && !cargo && !refusal) || sha256(original) != script->hash)
+         !ravenshore && !cargo && !refusal &&
+         !prophecies) || sha256(original) != script->hash)
         return std::nullopt;
     // Every optional global transform starts from the same proven original, never from a partially patched provider.
     const bool global = (cauri || blackmail || cargo || refusal) && script->name == "global.evt";
@@ -180,7 +183,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     std::string result;
     int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0, facingEdits = 0;
     int secretEdits = 0, blackmailEdits = 0, necromancerEdits = 0, calmEdits = 0, ravenshoreEdits = 0, cargoEdits = 0;
-    int refusalEdits = 0;
+    int refusalEdits = 0, propheciesEdits = 0;
     std::string cargoClear; // A cargo topic's quest bit clear, held back until the topic has checked the price.
     constexpr int vaultOpened = 126; // Map variable 1, which the original Ravenshore script never uses.
     for (const Record &record : *records) {
@@ -223,6 +226,19 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                 cargoClear.clear();
                 refusalEdits++;
             }
+            continue;
+        }
+        if (prophecies && record.event == 10 && record.step >= 1) {
+            if (record.step == 2) {
+                if (record.bytes != variable(10, 2, 14, 17, 652, 4))
+                    return std::nullopt;
+                result += instruction(10, 2, 35, std::string(1, static_cast<char>(5))); // The whole party carries the book.
+                propheciesEdits++;
+            }
+            const auto changed = remapped(record, [](int step) { return step + (step >= 2); });
+            if (!changed)
+                return std::nullopt;
+            result += *changed;
             continue;
         }
         if (entrance && record.event == entrance->event && record.opcode == 6) {
@@ -486,7 +502,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0) ||
         necromancerEdits != static_cast<int>(guard && script->name == "d19.evt") ||
         calmEdits != (twoMonths ? (script->name == "d19.evt" ? 1 : 3) : 0) || ravenshoreEdits != (ravenshore ? 3 : 0) ||
-        cargoEdits != (cargo ? 2 : 0) || refusalEdits != (refusal ? 9 : 0))
+        cargoEdits != (cargo ? 2 : 0) || refusalEdits != (refusal ? 9 : 0) ||
+        propheciesEdits != static_cast<int>(prophecies))
         return std::nullopt;
     return result;
 }

@@ -52,6 +52,7 @@ class ResourceManager {
      * @param mm8SilverDustCargo        Make the recognized Silver Dust of the Sea purchase set its own cargo quest bits.
      * @param mm8CargoRefusal           Make a recognized trade cargo topic that refuses a party short of gold leave its
      *                                  quest bits alone.
+     * @param mm8TempleProphecies       Make the recognized Abandoned Temple find the Prophecies of the Snake in any pack.
      * @param mm8VoltylBorder           Remove the black frame around the recognized original `voltylX` bitmap.
      * @param mm8ScoreBackground        Remove the pale fringe from the recognized original `scoreBG` icon.
      * @param mm8MonsterPalettes        Recolour the MM8 monster variants whose original palettes are recognized, see
@@ -63,7 +64,8 @@ class ResourceManager {
               bool mm8CauriRescue = true, bool mm8DysonRecruitment = true, bool mm8EntranceFacing = true,
               bool mm8SecretPerception = true, bool mm8BlackmailWererats = true, bool mm8GuardCalm = true,
               bool mm8RavenshoreEvents = true, bool mm8SilverDustCargo = true, bool mm8CargoRefusal = true,
-              bool mm8VoltylBorder = true, bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true);
+              bool mm8TempleProphecies = true, bool mm8VoltylBorder = true, bool mm8ScoreBackground = true,
+              bool mm8MonsterPalettes = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -204,6 +206,7 @@ class ResourceManager {
     bool _mm8RavenshoreEvents = true;
     bool _mm8SilverDustCargo = true;
     bool _mm8CargoRefusal = true;
+    bool _mm8TempleProphecies = true;
     bool _mm8VoltylBorder = true;
     bool _mm8ScoreBackground = true;
     std::unordered_map<int, Palette> _mm8MonsterPalettes;

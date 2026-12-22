@@ -1685,6 +1685,15 @@ refusal then changes no quest bit. See
 [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
 [the refusal](../test/Bin/GameTest/GameTests_MM8RewardWitnesses.cpp).
 
+The Abandoned Temple's map-leave event, d05 event 10, finds the Prophecies of the Snake, item 652: unless quest bit 136
+is already set, it compares the item and on a match sets bit 136 and clears the journal bit 135. Its compare runs for
+the active member alone, so a book in any other pack leaves the quest open until the party walks out again with the
+right member selected. Global event 19, where the book is handed in, checks the whole party first. Bit 136 is read and
+written only by these two events in the 62 MM8 scripts, and the GrayFace patch does not ship `d05.evt`. Default-on
+`gameplay.fix_mm8_temple_prophecies` inserts a whole-party `ForPartyMember` before the compare in the recognized
+original `d05.evt`. See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
+[the walk out](../test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp).
+
 ## Native body and class equipment admission
 
 Original MM8 wear admission at `0x49326F` checks appearance separately from class. Native Minotaur faces reject

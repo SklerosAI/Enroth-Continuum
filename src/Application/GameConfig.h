@@ -637,6 +637,10 @@ class GameConfig : public Config {
             "MM8 only. A trade cargo seller in a recognized original global script who refuses a party short of gold "
             "leaves every quest bit as it was. In vanilla the topic cleared a cargo quest bit before it checked the gold, "
             "so a refusal could withdraw the offer. Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8TempleProphecies = {this, "fix_mm8_temple_prophecies", true,
+            "MM8 only. Walking out of the Abandoned Temple in a recognized original script marks the Prophecies of the "
+            "Snake found when any party member carries them. In vanilla only the active member's pack counted. Modified "
+            "scripts remain as supplied. Read at resource initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

@@ -377,6 +377,30 @@ UNIT_TEST(MM8QuestDataFixes, CargoRefusalChecksThePriceBeforeAnyQuestBit) {
     }
 }
 
+UNIT_TEST(MM8QuestDataFixes, TemplePropheciesAreFoundInAnyPack) {
+    // Walking out of the Abandoned Temple found the Prophecies of the Snake only in the active member's pack.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("d05.evt").str());
+    const auto patch = [](GameTitle title, std::string_view bytes, bool prophecies) {
+        return mm8::patchedQuestDataFile(title, "d05.evt", bytes, true, true, true, true, true, true, true, true, true,
+                                         true, true, true, true, prophecies);
+    };
+    const auto fixed = patch(GameTitle::MM8, original, true);
+    ASSERT_TRUE(fixed);
+    EXPECT_EQ(sha256(*fixed), "75e0ba8558f4f3fe9a27efda82c62faa87a62e0f24f10c940086bb349f9144b7");
+    EXPECT_EQ(fixed->size(), original.size() + 6);
+    EXPECT_EQ(outside(original, {10}), outside(*fixed, {10}));
+    EXPECT_FALSE(patch(GameTitle::MM8, original, false));
+    EXPECT_FALSE(patch(GameTitle::MM8, *fixed, true));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+        EXPECT_FALSE(patch(title, original, true));
+    std::string modified(original);
+    modified.back() ^= 1;
+    EXPECT_FALSE(patch(GameTitle::MM8, modified, true));
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)

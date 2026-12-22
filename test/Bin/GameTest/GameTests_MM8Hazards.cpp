@@ -26,6 +26,7 @@
 #include "Engine/Party.h"
 #include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/mm7_data.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Utility/Exception.h"
@@ -36,6 +37,13 @@ static bool isLiquidTile(Pointi gridPos, mm8::TerrainLiquid liquid, bool burning
     const TileData &tile = pOutdoor->pTerrain.tileDataByGrid(gridPos);
     return (tile.flags & TILE_WATER) && mm8::terrainLiquid(pOutdoor->mm8TileTable, tile.sourceTileset) == liquid &&
         static_cast<bool>(tile.flags & TILE_BURN) == burning;
+}
+
+static bool insideBorder(Pointi gridPos) {
+    // Outdoors the party is held inside this square, so a tile past it can't be walked on.
+    const Vec2i corner = gridToWorld(gridPos);
+    return -maxPartyAxisDistance <= corner.x && corner.x + 512 <= maxPartyAxisDistance &&
+        -maxPartyAxisDistance <= corner.y - 512 && corner.y <= maxPartyAxisDistance;
 }
 
 static Vec3f tileCenter(Pointi gridPos) {
@@ -58,13 +66,13 @@ static bool clearOfDecorations(const Vec3f &pos, float margin) {
 }
 
 static Vec3f liquidPatch(mm8::TerrainLiquid liquid, bool burning) {
-    // The middle of a three by three patch of the liquid, away from the map's edges and buildings.
+    // The middle of a three by three patch of the liquid, inside the border and away from buildings.
     for (int y = 10; y < 117; ++y) {
         for (int x = 10; x < 117; ++x) {
             bool patch = true;
             for (int dy = -1; dy <= 1; ++dy)
                 for (int dx = -1; dx <= 1; ++dx)
-                    patch = patch && isLiquidTile(Pointi(x + dx, y + dy), liquid, burning);
+                    patch = patch && insideBorder(Pointi(x + dx, y + dy)) && isLiquidTile(Pointi(x + dx, y + dy), liquid, burning);
             if (patch && clearOfModels(tileCenter(Pointi(x, y)), 512))
                 return tileCenter(Pointi(x, y));
         }
@@ -73,12 +81,14 @@ static Vec3f liquidPatch(mm8::TerrainLiquid liquid, bool burning) {
 }
 
 static Vec3f flatShoreFacingEast(mm8::TerrainLiquid liquid, bool burning) {
-    // The middle of a dry tile with three tiles of the liquid east of it, on three rows of flat ground with nothing in
-    // the way.
+    // The middle of a dry tile with three tiles of the liquid east of it, on three rows of flat ground inside the
+    // border with nothing in the way.
     for (int y = 10; y < 117; ++y) {
         for (int x = 10; x < 114; ++x) {
             bool shore = true;
             for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 3; ++dx)
+                    shore = shore && insideBorder(Pointi(x + dx, y + dy));
                 for (int dx = -1; dx <= 0; ++dx)
                     shore = shore && !pOutdoor->pTerrain.isWaterByGrid(Pointi(x + dx, y + dy));
                 for (int dx = 1; dx <= 3; ++dx)
@@ -373,7 +383,7 @@ GAME_TEST(MM8Hazards, FlyLiftsThePartyAndSetsItDownWhenTheSpellRunsOut) {
     game.releaseKey(PlatformKey::KEY_PAGEUP);
     for (int frame = 0; frame < 1300 && pParty->FlyActive(); ++frame)
         game.tick(); // The party hovers for the hour that one skill point buys.
-    for (int frame = 0; frame < 100 && pParty->pos.z > arrivalFloor().z + 1; ++frame)
+    for (int frame = 0; frame < 100 && (pParty->isAirborne() || pParty->pos.z > arrivalFloor().z + 1); ++frame)
         game.tick(); // The party falls.
 
     const auto height = frames.map([](const auto &frame) { return std::get<2>(frame); });
@@ -382,6 +392,6 @@ GAME_TEST(MM8Hazards, FlyLiftsThePartyAndSetsItDownWhenTheSpellRunsOut) {
     EXPECT_GT(height.max(), 100);
     const auto spellRanOutInTheAir = [](const auto &frame) { return !std::get<0>(frame) && std::get<2>(frame) > 100; };
     EXPECT_TRUE(frames.contains(spellRanOutInTheAir));
-    EXPECT_EQ(frames.back(), std::tuple(false, false, 0));
+    EXPECT_EQ(frames.back(), std::tuple(false, false, 1)); // Outdoors the party stands a unit above the ground.
     EXPECT_GE(time.back() - time.front(), Duration::fromHours(1));
 }

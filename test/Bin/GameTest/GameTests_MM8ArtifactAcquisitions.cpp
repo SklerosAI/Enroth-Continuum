@@ -63,9 +63,10 @@ void createHero(EngineController &game) {
 Item generatedArtifact(EngineController &game) {
     Item item;
     game.runGameRoutine([&] {
-        // Declared native ledger and RNG fixture: every artifact but 500 is generated.
+        // Declared native ledger and RNG fixture: every artifact but 500 and 501 is generated.
         pParty->mm8GeneratedArtifacts.fill(true);
         pParty->mm8GeneratedArtifacts[0] = false;
+        pParty->mm8GeneratedArtifacts[1] = false;
         auto *random = application->component<EngineRandomComponent>();
         const auto previous = random->captureGameplayState();
         MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));
@@ -82,7 +83,7 @@ Item generatedArtifact(EngineController &game) {
         raw.setRawDword(MM8ItemDword::FLAGS, raw.rawDword(MM8ItemDword::FLAGS) | 0x80000001u);
         raw.setRawByte(MM8ItemByte::PADDING, 0xA7);
         applyMM8WorldItem(raw, mm8::liveInventoryContext(), &item);
-        EXPECT_TRUE(std::ranges::all_of(pParty->mm8GeneratedArtifacts, [](bool value) { return value; }));
+        EXPECT_EQ(std::ranges::count(pParty->mm8GeneratedArtifacts, false), 1); // Only 501 is left to roll.
     });
     return item;
 }
@@ -119,6 +120,7 @@ void loseAndProveUnavailable(EngineController &game, const Item &expected) {
     const int index = mm8::artifactCollectionIndex(expected.itemId);
     ASSERT_GE(index, 0);
     ASSERT_TRUE(acquired.collected[index]);
+    ASSERT_TRUE(generated[index]);
     ASSERT_EQ(ore_test::countItem(*pParty, expected.itemId), 1);
     // Explicit item-loss fixture, not player disposal input: history must survive regardless of physical possession.
     Item lost;
@@ -145,7 +147,9 @@ void loseAndProveUnavailable(EngineController &game, const Item &expected) {
         ASSERT_GE(nextIndex, 0);
         EXPECT_FALSE(acquired.collected[nextIndex]);
         EXPECT_EQ(pParty->mm8ArtifactCollection, acquired); // An unclaimed generation is not a collection event.
-        EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated); // The exhausted native reservations remain honest.
+        auto reserved = generated;
+        reserved[nextIndex] = true;
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, reserved); // The lost artifact stays generated, and the new one joins it.
     });
 }
 

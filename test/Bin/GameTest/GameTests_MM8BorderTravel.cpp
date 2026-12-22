@@ -472,3 +472,77 @@ GAME_TEST(MM8BorderTravel, DISABLED_ReadBorderDepartureProfile) {
     EXPECT_EQ(pParty->GetGold(), 200);
     EXPECT_EQ(pParty->pCharacters[0].health, 1);
 }
+
+GAME_TEST(MM8BorderRollbackProfile, DISABLED_WriteProfile) {
+    // A save made after a failed border trip loads in a new process. This process fails the trip and saves.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    createBorderParty(game);
+    constexpr int direction = 2; // East.
+    const auto &route = mm8::travelRules().borders[1][direction];
+    const MapId home = pMapTable->GetMapInfo("out02.odm");
+    const MapId away = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map));
+    openBorder(game, home, direction);
+    pParty->SetFood(route.travelDays);
+    pParty->SetGold(200);
+    auto mapTape = tapes.map();
+    auto foodTape = tapes.food();
+    auto statusTape = tapes.statusBar();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    game.tick(); // Records the departure. The open border offer keeps the clock stopped.
+    mm8::testing::setDestinationLoadFailureForTest(away);
+    MM_AT_SCOPE_EXIT(mm8::testing::setDestinationLoadFailureForTest(MAP_INVALID));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+    game.skipLoadingScreen(); // The destination's loading screen runs into the departure's.
+    ASSERT_EQ(current_screen_type, SCREEN_CHANGE_LOCATION); // The departure stands past the edge, so the border is offered again.
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 445}); // Native cancel art.
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(home, away, home));
+    EXPECT_EQ(foodTape, tape(route.travelDays, 0, route.travelDays));
+    EXPECT_CONTAINS(statusTape, "The destination could not be loaded.");
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+    game.pressKey(PlatformKey::KEY_DOWN);
+    for (int frame = 0; frame < 16 && pParty->pos.x > mm8::kBorderAxisLimit - 256; ++frame)
+        game.tick(); // The party backs away from the edge, so a load doesn't offer the border again.
+    game.releaseKey(PlatformKey::KEY_DOWN);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_LT(pParty->pos.x, mm8::kBorderAxisLimit);
+    saveClassProfile(game, true);
+    const auto &resources = engine->_mm8SessionResources->view();
+    const auto departure = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", resources);
+    const auto saved = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources);
+    ASSERT_TRUE(departure);
+    ASSERT_TRUE(saved);
+    EXPECT_EQ(departure->session->header().mapName(), "out02.odm");
+    EXPECT_EQ(saved->session->header().mapName(), "out02.odm");
+    EXPECT_EQ(departure->session->party().GetFood(), route.travelDays);
+    EXPECT_EQ(saved->session->party().GetFood(), route.travelDays);
+    EXPECT_EQ(saved->session->party().GetGold(), 200);
+}
+
+GAME_TEST(MM8BorderRollbackProfile, DISABLED_VerifyProfile) {
+    // The save made after a failed border trip loads in a new process, and the same trip then arrives.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    constexpr int direction = 2; // East.
+    const auto &route = mm8::travelRules().borders[1][direction];
+    const MapId home = pMapTable->GetMapInfo("out02.odm");
+    const MapId away = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map));
+    loadClassProfile(game, "save000.mm8");
+    auto mapTape = tapes.map();
+    auto foodTape = tapes.food();
+    auto goldTape = tapes.gold();
+    auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    test.startTaping();
+    game.tick(); // Record the loaded party before the input changes it.
+    openBorder(game, home, direction);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+    finishBorder(game, away, route.arrival);
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(home, away));
+    EXPECT_EQ(foodTape, tape(route.travelDays, 0));
+    EXPECT_EQ(goldTape, tape(200));
+    EXPECT_EQ(dayTape.delta(), route.travelDays);
+}

@@ -914,6 +914,9 @@ batch before running it. Its ordinary-file counterparts are the exact headless f
 `MM8BorderTravel.DISABLED_ReadBorderDepartureProfile`, through the existing marked disposable-profile guard.
 The writer creates a departure autosave and an ordinary arrival checkpoint. The fresh reader menu-loads the
 autosave, observes the reoffered border and cancels without consuming resources or changing saved bytes.
+`MM8BorderRollbackProfile.DISABLED_WriteProfile` and `MM8BorderRollbackProfile.DISABLED_VerifyProfile` run in that
+order through the same guard. The writer fails the destination of a border crossing, cancels the reoffered border,
+backs away from the edge and writes `save000.mm8`. The second process loads it and crosses the same border.
 
 `MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` uses `MM8_DUNGEON_CAPTURE_STEM` for five frames:
 `special-entrance`, `still-entrance`, `still-side`, `return-offer` and `returned`. Reserve all five before running.

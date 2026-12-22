@@ -163,7 +163,7 @@ Ours says where our engine stands today and what MM8 needs:
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | M1 | "Nothing here" shown after a simple message dialog such as a guard's | interface | bounded accepted | Closing a street actor's group news never shows "Nothing here" |
-| M2 | Indoors, enemy monsters' bodies stopped each other's shots (`FixMonstersBlockingShots`, patch default off) | engine | unchecked | |
+| M2 | Indoors, enemy monsters' bodies stopped each other's shots (`FixMonstersBlockingShots`, patch default off) | engine | mm8 | `fix_mm8_monsters_blocking_shots`, off by default and switched on the Atlas mods page, lets a monster's indoor shot pass its allies |
 | M3 | Direct3D 7 couldn't run big resolutions | crash | n/a | |
 | M4 | Windows 10 compatibility | crash | n/a | |
 | M5 | A script switching a static texture to an animated one crashed the next load | crash | unchecked | |

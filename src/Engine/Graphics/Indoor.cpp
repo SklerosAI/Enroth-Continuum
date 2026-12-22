@@ -1696,7 +1696,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
             case PARTY_Jump:
                 if ((!isAboveGround || pParty->pos.z <= floorZ + 6 && pParty->velocity.z <= 0) && pParty->jump_strength) {
                     isAboveGround = true;
-                    pParty->velocity.z += pParty->jump_strength * 64;
+                    pParty->velocity.z += pParty->jump_strength * 96;
                 }
                 break;
             default:

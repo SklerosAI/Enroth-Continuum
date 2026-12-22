@@ -1132,12 +1132,6 @@ static void setPartyTravelOverlayHidden(PartyBuff key, bool hidden) {
     }
 }
 
-static float outdoorStrafeSpeed(float walkSpeed) {
-    if (engine->gameTitle() == GameTitle::MM8)
-        return walkSpeed / 2; // MM8-Rel.exe 0x4746B3 strafes outdoors at half the walk speed.
-    return 3 * walkSpeed / 4;
-}
-
 void ODM_ProcessPartyActions() {
     bool waterWalkActive = false;
     pParty->uFlags &= ~PARTY_FLAG_STANDING_ON_WATER;
@@ -1299,11 +1293,11 @@ void ODM_ProcessPartyActions() {
             {
                 float sin_y = sinf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dx = sin_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.x -= outdoorStrafeSpeed(dx);
+                partyInputSpeed.x -= dx / 2;
 
                 float cos_y = cosf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dy = cos_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.y += outdoorStrafeSpeed(dy);
+                partyInputSpeed.y += dy / 2;
 
                 partyIsWalking = true;
             } break;
@@ -1312,11 +1306,11 @@ void ODM_ProcessPartyActions() {
             {
                 float sin_y = sinf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dx = sin_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.x += outdoorStrafeSpeed(dx);
+                partyInputSpeed.x += dx / 2;
 
                 float cos_y = cosf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dy = cos_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.y -= outdoorStrafeSpeed(dy);
+                partyInputSpeed.y -= dy / 2;
 
                 partyIsWalking = true;
             } break;

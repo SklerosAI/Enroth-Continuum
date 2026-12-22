@@ -1,8 +1,12 @@
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/MapEnums.h"
 #include "Engine/Party.h"
+
+#include "Io/KeyboardActionMapping.h"
 #include "Library/Platform/Interface/PlatformEnums.h"
 
 #include "MM7GameplayHarness.h"
@@ -59,4 +63,29 @@ GAME_TEST(MM7GameplayHarness, ContractFailureStillReleasesHeldKey) {
     int yawAfterFailure = pParty->_viewYaw;
     game.tick(3);
     EXPECT_EQ(pParty->_viewYaw, yawAfterFailure); // A leaked held key would keep turning during these frames.
+}
+
+GAME_TEST(MM7GameplayHarness, OutdoorStrafeMovesAtHalfTheWalkSpeed) {
+    // An outdoor strafe moved the party at three quarters of the walk speed. MM7-Rel.exe strafes outdoors at half of it,
+    // as it does indoors. The forward walk shows the walk speed itself didn't change.
+    constexpr Vec3f openField(9856, 13056, 1); // Flat Harmondale grass with no model or decoration nearby.
+    struct Step {
+        InputAction action;
+        Vec2f move;
+    };
+    game.startNewGame();
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->settings.AlwaysRun.setValue(false);
+    test.startTaping();
+    for (const Step &step : {Step{INPUT_ACTION_MOVE_FORWARD, Vec2f(192, 0)}, Step{INPUT_ACTION_STRAFE_LEFT, Vec2f(0, 96)}}) {
+        game.teleportTo(MAP_HARMONDALE, openField, 0);
+        auto xy = tapes.custom([] { return pParty->pos.xy(); });
+        game.tick();
+        const PlatformKey key = keyboardActionMapping->keyFor(step.action);
+        game.pressKey(key);
+        game.tick(5);
+        game.releaseKey(key);
+        game.tick();
+        EXPECT_EQ(xy.back() - xy.front(), step.move);
+    }
 }

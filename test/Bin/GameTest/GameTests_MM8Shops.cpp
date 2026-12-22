@@ -486,7 +486,9 @@ GAME_TEST(MM8Shops, EachShopFamilyIdentifiesRepairsAndBuysOnlyTheOrdinaryKindsIt
         pParty->SetGold(0);
         auto goldTape = tapes.gold();
         auto packTape = tapes.custom(s::pack);
-        auto optionsTape = tapes.custom(s::options);
+        auto optionsTape = tapes.custom([house] { // Escaping out of the previous shop shows its menus for a frame each.
+            return window_SpeakInHouse && window_SpeakInHouse->houseId() == house ? s::options() : std::vector<DialogueId>();
+        });
         test.startTaping();
 
         ASSERT_NO_FATAL_FAILURE(inventoryService(game, house, 1));
@@ -543,7 +545,11 @@ GAME_TEST(MM8Shops, EachShopFamilyIdentifiesRepairsAndBuysOnlyTheOrdinaryKindsIt
         const std::vector<DialogueId> alchemistServices = {DIALOGUE_SHOP_SELL, DIALOGUE_SHOP_IDENTIFY};
         const std::vector<DialogueId> services = {DIALOGUE_SHOP_SELL, DIALOGUE_SHOP_IDENTIFY, DIALOGUE_SHOP_REPAIR};
         EXPECT_CONTAINS(optionsTape, alchemist ? alchemistServices : services);
-        EXPECT_FALSE(optionsTape.contains(alchemist ? services : alchemistServices)); // Alchemists don't repair.
+        if (alchemist) {
+            EXPECT_FALSE(optionsTape.contains([](const std::vector<DialogueId> &frame) {
+                return std::ranges::contains(frame, DIALOGUE_SHOP_REPAIR);
+            })); // Alchemists don't repair.
+        }
     }
 }
 

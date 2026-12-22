@@ -545,6 +545,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
     pParty->pCharacters[0].health = 1000; // Outlasts the bolt.
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("d05.blv"), hall, 90);
+    game.goToGame();
     engine->config->debug.NoActors.setValue(false);
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
@@ -574,7 +575,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
         });
         auto diag = tapes.custom([shooterActor, blocker] {
             const Actor &a = pActors[shooterActor];
-            return fmt::format("ai{} sec{} psec{} bsec{} d{:.0f} z{:.0f} pz{:.0f} bz{:.0f} rec{} hostile{}", std::to_underlying(a.aiState), a.sectorId, 0,
+            return fmt::format("screen{} tb{} t{} ai{} sec{} psec{} bsec{} d{:.0f} z{:.0f} pz{:.0f} bz{:.0f} rec{} hostile{}", std::to_underlying(current_screen_type), pParty->bTurnBasedModeOn, pParty->GetPlayingTime().ticks(), std::to_underlying(a.aiState), a.sectorId, 0,
                 pActors[blocker].sectorId, (a.pos - pParty->pos).length(), a.pos.z, pParty->pos.z, pActors[blocker].pos.z, a.monsterInfo.recoveryTime.ticks(), a.ActorEnemy());
         });
         auto blockerHp = actorTapes.hp(blocker);
@@ -583,8 +584,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
         game.tick();
         for (int frame = 0; frame < 300 && boltTape.back() == "none"; ++frame)
             game.tick(); // The shooter takes aim and fires.
-        EXPECT_EQ(diag, tape(std::string("x")));
-        ASSERT_EQ(boltTape.back(), std::string("before blocker"));
+        ASSERT_EQ(boltTape.back(), std::string("before blocker")) << ::testing::PrintToString(diag);
         for (int frame = 0; frame < 30 && boltTape.back() != "none"; ++frame)
             game.tick(); // The bolt flies down the hall.
         test.stopTaping();

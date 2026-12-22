@@ -2057,6 +2057,26 @@ GAME_TEST(MM8MapMusicProfile, DISABLED_VerifyProfile) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }
 
+GAME_TEST(MM8Automap, IslandMapUncoversWhereThePartyWalks) {
+    // Walking from the island's start toward its eastern portal uncovers the map where the party arrives and keeps the
+    // start uncovered.
+    engine->config->debug.NoActors.setValue(true); // The walk is about the island's map.
+    createClassProfileHero(game);
+    const Vec2f arrival = journey_test::startToPortal451.back();
+    const Pointi start = worldToGrid(Vec3f(islandStart.x, islandStart.y, 0)) - Pointi(20, 20); // The map's cells start 20 grid cells in.
+    const Pointi end = worldToGrid(Vec3f(arrival.x, arrival.y, 0)) - Pointi(20, 20);
+    auto startUncovered = tapes.custom([start] { return pOutdoor->IsMapCellFullyRevealed(start.x, start.y); });
+    auto endUncovered = tapes.custom([end] { return pOutdoor->IsMapCellFullyRevealed(end.x, end.y); });
+    auto endSeen = tapes.custom([end] { return pOutdoor->IsMapCellPartiallyRevealed(end.x, end.y); });
+    test.startTaping();
+    game.tick();
+    journey_test::walkRoute(game, journey_test::startToPortal451);
+    test.stopTaping();
+    EXPECT_EQ(startUncovered, tape(true));
+    EXPECT_EQ(endSeen, tape(false, true));
+    EXPECT_EQ(endUncovered, tape(false, true));
+}
+
 GAME_TEST(MM8Automap, TempleMapKeepsTheWallsThePartyHasSeen) {
     // The map book draws the Abandoned Temple's walls the party has seen, adds the rooms of a walk north, and still
     // draws all of them after the party walks out to the island and back in.

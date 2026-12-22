@@ -295,6 +295,9 @@ static constexpr std::array<std::string_view, 6> mm8StorageProfileFilters = {
     "MM8StorageProfile.DISABLED_VerifyRetainedProfile", "MM8StorageProfile.DISABLED_VerifyDisabledProfile",
     "MM8StorageProfile.DISABLED_ContinueDisabledProfile", "MM8StorageProfile.DISABLED_VerifyReenabledProfile",
 };
+static constexpr std::array<std::string_view, 2> mm8ModStateProfileFilters = {
+    "MM8ModStateProfile.DISABLED_DamagedStashOrReceiptRefusesQuickLoad", "MM8ModStateProfile.DISABLED_FailedSaveKeepsTheOldSaveAndTheStash",
+};
 static constexpr std::string_view mm8FortuneArtifactProfileWriteFilter = "MM8FortuneArtifactProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneArtifactProfileFilters = {
     mm8FortuneArtifactProfileWriteFilter, "MM8FortuneArtifactProfile.DISABLED_VerifyDisabledProfile",
@@ -1128,6 +1131,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneHeapTreeProfileWriteFilter ||
             filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
+            std::ranges::contains(mm8ModStateProfileFilters, filter) ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
             filter == mm8WriteFailureTravelProfileWriteFilter ||

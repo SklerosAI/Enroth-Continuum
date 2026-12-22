@@ -616,6 +616,15 @@ profile, one process each. Each one saves a hero through the Save menu, makes th
 then presses F5 or opens Save or Load from the game menu. The status line must name the saves folder, the game keeps
 running and `save000.mm8` stays unchanged. The tests restore the folder's permissions and skip when run as root.
 
+`MM8ModStateProfile.DISABLED_DamagedStashOrReceiptRefusesQuickLoad` and
+`MM8ModStateProfile.DISABLED_FailedSaveKeepsTheOldSaveAndTheStash` are exact writer filters for the same disposable
+profile, one process each, run with `ENROTH_MM8_STORAGE=1`. The first deposits an item in the stash, quick saves,
+withdraws it and presses F9 over the quick save twice, once with its stash item damaged and once with its Fortune
+receipt block damaged. Both refuse with a status line, the game, the stash and the file stay as they were, and the
+undamaged quick save then loads the stash. The second makes the saves folder read-only and saves over `save000.mm8`
+from the Save menu with a deposited item. The save refuses, the menu stays open and the file and stash are kept.
+With the folder writable again the next save writes the stash and backs up the old file. It skips when run as root.
+
 `MM8SaveBoundaries.DISABLED_QuickSaveWhileWalking` is an exact writer filter for the same disposable profile. It holds
 the forward key while pressing F5 and expects an ordinary quick save.
 

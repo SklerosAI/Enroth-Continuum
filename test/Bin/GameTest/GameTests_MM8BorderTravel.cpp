@@ -373,7 +373,7 @@ GAME_TEST(MM8BorderTravel, FailedDestinationLoadKeepsTheDeparture) {
     pParty->SetGold(200);
 
     auto mapTape = tapes.map();
-    auto posTape = tapes.custom([] { return pParty->pos; });
+    auto posTape = tapes.custom([] { return pParty->pos.xy(); }); // The reloaded map settles the party onto its ground.
     auto goldTape = tapes.gold();
     auto foodTape = tapes.food();
     auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });

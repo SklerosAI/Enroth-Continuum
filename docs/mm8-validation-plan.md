@@ -560,3 +560,6 @@ Championship rings and Fortune offers follow their rules without duplication. Th
 two hundred.
 
 Fortune rolls follow MM8's own generation. The round reaches one hundred and thirteen of two hundred.
+
+The inherited side-system ledger and versioned custom packs land. The round reaches one hundred and fifteen of two
+hundred.

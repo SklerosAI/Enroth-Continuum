@@ -720,7 +720,7 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
   actually played venue transactions and campaign acquisition under BOOK-07. See [Arcomage durability](mm8-status.md#arcomage-source-adapter).
 - [ ] **BOOK-09** Verify every reachable collectible buyer, trade, fountain, well, shrine, skill challenge and other
   special interaction.
-- [ ] **BOOK-10** Record actual absence for inherited MM6/MM7-only side systems instead of inventing MM8 equivalents.
+- [x] **BOOK-10** Record actual absence for inherited MM6/MM7-only side systems instead of inventing MM8 equivalents.
 
 Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellbook](../src/GUI/UI/MM8Spellbook.cpp),
 [beacon owners](../src/Engine/Snapshots/MM8BeaconResources.h), [Arcomage rules](../src/Engine/MM8/MM8ArcomageRules.h),
@@ -941,7 +941,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
   identities.
 - [x] **CUSTOM-16** Treat changed definition defaults as defaults for new recruits, without resetting existing
   progression.
-- [ ] **CUSTOM-17** Implement definition-version compatibility/migration and clear missing-pack refusal before
+- [x] **CUSTOM-17** Implement definition-version compatibility/migration and clear missing-pack refusal before
   publication. Required recruit-definition refusal now preserves the selected extended primary instead of silently
   loading an older native-only backup. Full migration and class/model-provider coverage remain open.
 - [x] **CUSTOM-18** Preserve compatible disabled state inertly where supported and refuse incompatible feature removal

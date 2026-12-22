@@ -4288,6 +4288,16 @@ once.
 
 An accepted Fortune's Turn roll is what MM8's own generation makes for that source, from the same random state.
 
+### BOOK-10
+
+A ledger records which inherited MM6 and MM7 side systems MM8 has, lacks or only partly has, and MM8 no longer answers
+its own council topic with MM7's Oracle.
+
+### CUSTOM-17
+
+Recruit, class form and appearance packs can accept saves made with their earlier versions, and a save they can't load
+is refused with a clear reason before it is published.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

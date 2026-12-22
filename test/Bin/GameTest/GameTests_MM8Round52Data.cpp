@@ -4,6 +4,8 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -232,4 +234,38 @@ GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {
     EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(182)); // Its stopping sound.
     EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(169)); // d06's wood door0201 moving.
     EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(170)); // Its stopping sound.
+}
+
+GAME_TEST(MM8Round52Data, OutdoorFogRollsEachMapsNativeChances) {
+    // MM8 rolled its outdoor fog from MM7's per-map chances, so the Plane of Air fogged at every dawn and Shadowspire's
+    // certain fog rarely came.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoActors.setValue(true); // Monsters near the arrival point would keep the party from resting.
+    auto map = tapes.map();
+    auto weather = tapes.custom([] {
+        const bool foggy = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && (pOutdoor->weather.flags & MAP_WEATHER_FOGGY);
+        return std::pair(engine->_currentLoadedMapId, foggy);
+    });
+    test.startTaping();
+    game.tick();
+    const MapId shadowspire = pMapTable->GetMapInfo("out06.odm");
+    const MapId air = pMapTable->GetMapInfo("elema.odm");
+    for (const auto &[outside, position, fogged] : {std::tuple(shadowspire, Vec3f(11520, 4608, 1281), true),
+                                                    std::tuple(air, Vec3f(1657, 182, 776), false)}) {
+        game.teleportTo(outside, position, 0);
+        game.goToGame();
+        for (int frame = 0; frame < 100 && (pParty->uFlags & PARTY_FLAG_AIRBORNE); ++frame)
+            game.tick(); // The party drops onto the ground.
+        pressAction(game, INPUT_ACTION_REST);
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        game.pressGuiButton("Rest_WaitTillDawn");
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Cancelling completes the wait, through 3am.
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(weather.contains(std::pair(outside, true)), fogged);
+    }
+    EXPECT_CONTAINS(map, shadowspire);
+    EXPECT_CONTAINS(map, air);
 }

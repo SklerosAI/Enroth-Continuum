@@ -15,6 +15,8 @@
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8Fog.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
@@ -437,28 +439,27 @@ void OutdoorLocation::SetFog() {
         return;
     }
 
-    MapId map_id = engine->_currentLoadedMapId;
-    if (map_id == MAP_INVALID || map_id == MAP_CELESTE ||
-        map_id == MAP_PIT || map_id > MAP_SHOALS)
-        return;
+    const MapId map_id = engine->_currentLoadedMapId;
+    mm8::FogChances chances;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        chances = mm8::nativeFogChances(mm8::executable(), map_id);
+    } else {
+        if (map_id == MAP_INVALID || map_id == MAP_CELESTE || map_id == MAP_PIT || map_id > MAP_SHOALS)
+            return;
+        const FogProbabilityTableEntry &entry = fog_probability_table[map_id];
+        chances = {entry.small_fog_chance, entry.average_fog_chance, entry.dense_fog_chance};
+    }
 
-    unsigned chance = vrng->random(100);
-
-    if (chance < fog_probability_table[map_id].small_fog_chance) {
+    const int chance = vrng->random(100);
+    if (chance < chances.light) {
         weather.flags |= MAP_WEATHER_FOGGY;
         weather.fogWeakDistance = 4096;
         weather.fogStrongDistance = 8192;
-    } else if (chance <
-               fog_probability_table[map_id].small_fog_chance +
-                   fog_probability_table[map_id].average_fog_chance) {
+    } else if (chance < chances.light + chances.average) {
         weather.fogWeakDistance = 0;
         weather.fogStrongDistance = 4096;
         weather.flags |= MAP_WEATHER_FOGGY;
-    } else if (fog_probability_table[map_id].dense_fog_chance &&
-               chance <
-                   fog_probability_table[map_id].small_fog_chance +
-                       fog_probability_table[map_id].average_fog_chance +
-                       fog_probability_table[map_id].dense_fog_chance) {
+    } else if (chances.dense && chance < chances.light + chances.average + chances.dense) {
         weather.fogWeakDistance = 0;
         weather.fogStrongDistance = 2048;
         weather.flags |= MAP_WEATHER_FOGGY;

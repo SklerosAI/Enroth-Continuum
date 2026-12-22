@@ -28,6 +28,8 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/Books/MM6BookLayout.h"
+#include "GUI/UI/Books/TownPortalBook.h"
+#include "GUI/UI/Books/WorldMap.h"
 
 #include "Io/Mouse.h"
 #include "Io/KeyboardInputHandler.h"
@@ -66,6 +68,12 @@ static constexpr std::array<MM8MapButton, 6> mm8MapButtons = {{
 }};
 
 static constexpr SoundId kMM8MapButtonSound = static_cast<SoundId>(74); // MM8's StartMainChoice01, 0x4138FE.
+
+static constexpr std::string_view kWorldMapLabel = "World map";
+static constexpr std::string_view kLocalMapLabel = "Local map";
+static constexpr Pointi kMM7WorldMapTab = {397, 76}; // Below Zoom Out, clear of every town on the Town Portal map.
+static constexpr Pointi kMM7WorldMapTabOff = {408, 76};
+static constexpr Pointi kMM8WorldMapButton = {483, 192}; // The notes book's second category slot, clear of every town on the Town Portal map.
 
 namespace {
 constexpr Recti mm8NoteCanvas(151, 128, 264, 264);
@@ -145,6 +153,9 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
         pBtn_Book_4 = createMM6Tab(mm6::books::kSouthTabY, BOOK_SCROLL_DOWN, INPUT_ACTION_DIALOG_DOWN, localization->str(LSTR_SCROLL_DOWN), ui_book_button4_on);
         pBtn_Book_5 = createMM6Tab(mm6::books::kEastTabY, BOOK_SCROLL_RIGHT, INPUT_ACTION_DIALOG_RIGHT, localization->str(LSTR_SCROLL_RIGHT), ui_book_button5_on);
         pBtn_Book_6 = createMM6Tab(mm6::books::kWestTabY, BOOK_SCROLL_LEFT, INPUT_ACTION_DIALOG_LEFT, localization->str(LSTR_SCROLL_LEFT), ui_book_button6_on);
+        ui_book_button7_on = assets->getIcon("anot3on"); // The notes book's obelisk tab.
+        ui_book_button7_off = assets->getIcon("anot3off");
+        _worldMapButton = createMM6Tab(mm6::books::kWorldMapTabY, BOOK_WORLD_MAP, INPUT_ACTION_INVALID, kWorldMapLabel, ui_book_button7_on);
     } else if (engine->gameTitle() == GameTitle::MM8) {
         ui_book_map_background = assets->getIcon("irbgrnd");
         _mm8Header = assets->getIcon("irb-1"); // 0x4CE9B9
@@ -154,6 +165,10 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
             _mm8Buttons[i] = CreateButton(std::string(button.id), button.position, down->size(), BUTTON_TYPE_NORMAL, 0, UIMSG_ClickBooksBtn,
                                           std::to_underlying(button.action), button.inputAction, localization->str(button.label), {down});
         }
+        ui_book_button7_on = assets->getIcon("irt05r"); // The notes book's obelisk button.
+        ui_book_button7_off = assets->getIcon("irt05b");
+        _worldMapButton = CreateButton(kMM8WorldMapButton, ui_book_button7_off->size(), BUTTON_TYPE_NORMAL, 0, UIMSG_ClickBooksBtn,
+                                       std::to_underlying(BOOK_WORLD_MAP), INPUT_ACTION_INVALID, kWorldMapLabel, {ui_book_button7_off});
         vButtons.front()->id = "MapBook_Close";
         vButtons.front()->rect = Recti(Pointi(555, 445), assets->getLocalizedIcon("c_close_up")->size()); // 0x4CE85B
         CreateButton("MapBook_NotesCanvas", mm8NoteCanvas.topLeft(), mm8NoteCanvas.size(), BUTTON_TYPE_NORMAL, 0,
@@ -188,7 +203,12 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
              std::to_underlying(BOOK_SCROLL_RIGHT), INPUT_ACTION_DIALOG_RIGHT, localization->str(LSTR_SCROLL_RIGHT), {ui_book_button5_on});
         pBtn_Book_6 = CreateButton(pViewport.topLeft() + Pointi(397, 226), {50, 34}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickBooksBtn,
              std::to_underlying(BOOK_SCROLL_LEFT), INPUT_ACTION_DIALOG_LEFT, localization->str(LSTR_SCROLL_LEFT), {ui_book_button6_on});
+        ui_book_button7_on = assets->getIcon("tab-an-3b"); // The notes book's obelisk tab.
+        ui_book_button7_off = assets->getIcon("tab-an-3a");
+        _worldMapButton = CreateButton(pViewport.topLeft() + kMM7WorldMapTab, {50, 34}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickBooksBtn,
+             std::to_underlying(BOOK_WORLD_MAP), INPUT_ACTION_INVALID, kWorldMapLabel, {ui_book_button7_on});
     }
+    _worldMapButton->id = "MapBook_WorldMap";
 }
 
 GUIWindow_MapBook::~GUIWindow_MapBook() {
@@ -221,7 +241,7 @@ bool GUIWindow_MapBook::acceptsMM8NoteInput() const {
 
 void GUIWindow_MapBook::beginMM8Note() {
     auto *owner = currentMM8Notes();
-    if (!owner || owner->size() != mm8::MapNotes::kSize || !mm8NoteCanvas.contains(mouse->position()))
+    if (_worldMap || !owner || owner->size() != mm8::MapNotes::kSize || !mm8NoteCanvas.contains(mouse->position()))
         return;
     const mm8::MapNotes notes(*owner);
     if (notes.count() == static_cast<int32_t>(mm8::MapNotes::kCapacity)) {
@@ -311,12 +331,80 @@ void GUIWindow_MapBook::drawMM8Notes() {
     render->ResetUIClipRect();
 }
 
+/**
+ * @return                              Which of the eight `game_ui_minimap_dirs` arrows points where the party looks.
+ */
+static int partyArrowOctant() {
+    int ArrowOctant = 0;
+    int PartyDirection = pParty->_viewYaw & TrigLUT.uDoublePiMask;
+    if (PartyDirection <= 1920) ArrowOctant = 6;
+    if (PartyDirection < 1664) ArrowOctant = 5;
+    if (PartyDirection <= 1408) ArrowOctant = 4;
+    if (PartyDirection < 1152) ArrowOctant = 3;
+    if (PartyDirection <= 896) ArrowOctant = 2;
+    if (PartyDirection < 640) ArrowOctant = 1;
+    if (PartyDirection <= 384) ArrowOctant = 0;
+    if (PartyDirection < 128 || PartyDirection > 1920) ArrowOctant = 7;
+    return ArrowOctant;
+}
+
+void GUIWindow_MapBook::showWorldMap(bool show) {
+    cancelMM8Note();
+    _worldMap = show;
+    _worldMapMarker = show ? worldMapMarker() : std::nullopt;
+    _worldMapButton->label = show ? kLocalMapLabel : kWorldMapLabel;
+}
+
+void GUIWindow_MapBook::drawWorldMap() {
+    const WorldMapPage &page = worldMapPage();
+    if (engine->gameTitle() == GameTitle::MM6)
+        drawExitButton();
+    render->DrawQuad2D(assets->getIcon(page.background), page.position);
+    if (_worldMapMarker && _worldMapMarker->town) {
+        const auto [icon, position] = townPortalTownIcon(*_worldMapMarker->town);
+        render->DrawQuad2D(icon, position);
+    }
+    if (engine->gameTitle() == GameTitle::MM6) {
+        render->DrawQuad2D(assets->getIcon("tabexit"), {360, 332}); // The Town Portal page draws the exit tab again over its map.
+        drawMM6Tab(mm6::books::kWorldMapTabY, ui_book_button7_on, ui_book_button7_off, true);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        render->DrawQuad2D(ui_book_button7_off, kMM8WorldMapButton);
+        render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
+    } else {
+        drawExitButton();
+        render->DrawQuad2D(ui_book_button7_off, pViewport.topLeft() + kMM7WorldMapTabOff);
+    }
+    if (_worldMapMarker)
+        render->DrawQuad2D(game_ui_minimap_dirs[partyArrowOctant()], _worldMapMarker->position - Pointi(3, 3), colorTable.Red);
+
+    if (engine->_currentLoadedMapId == MAP_INVALID)
+        return;
+    const std::string &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
+    if (engine->gameTitle() == GameTitle::MM6) {
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.White, mapName, 3, mm6::books::kTitleFrame);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        DrawText(assets->pFontComic.get(), {220, 460}, ui_book_map_coordinates_color, mapName, Recti(0, 0, 640, 480)); // Where the local map shows the coordinates.
+    } else {
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.White, mapName, 3, pViewport); // Where the Town Portal page has its title.
+    }
+}
+
 void GUIWindow_MapBook::Update() {
     const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
     if (_mm8EditingNote && keyboard_input_status == WINDOW_INPUT_CONFIRMED)
         controlMM8Note(0);
     else if (_mm8EditingNote && keyboard_input_status == WINDOW_INPUT_NONE)
         cancelMM8Note();
+    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_WORLD_MAP) {
+        pAudioPlayer->playUISound(isMM8 ? kMM8MapButtonSound : SOUND_StartMainChoice02);
+        showWorldMap(!_worldMap);
+    }
+    if (_worldMap) {
+        drawWorldMap();
+        if (_bookButtonClicked)
+            _bookButtonClicked--;
+        return; // The local map's buttons do nothing here.
+    }
     if (!isMM8)
         drawExitButton();
     auto [minX, maxX] = viewparams->GetMapViewMinMaxX();
@@ -330,6 +418,7 @@ void GUIWindow_MapBook::Update() {
         drawMM6Tab(mm6::books::kSouthTabY, ui_book_button4_on, ui_book_button4_off, isButtonPressed(BOOK_SCROLL_DOWN));
         drawMM6Tab(mm6::books::kEastTabY, ui_book_button5_on, ui_book_button5_off, isButtonPressed(BOOK_SCROLL_RIGHT));
         drawMM6Tab(mm6::books::kWestTabY, ui_book_button6_on, ui_book_button6_off, isButtonPressed(BOOK_SCROLL_LEFT));
+        drawMM6Tab(mm6::books::kWorldMapTabY, ui_book_button7_on, ui_book_button7_off, isButtonPressed(BOOK_WORLD_MAP));
     } else if (isMM8) {
         render->DrawQuad2D(ui_book_map_background, {0, 0});
         render->DrawQuad2D(_mm8Header, {0, 0}); // 0x4CE4C6
@@ -344,6 +433,7 @@ void GUIWindow_MapBook::Update() {
             if (!art.empty())
                 render->DrawQuad2D(assets->getIcon(art), button.position);
         }
+        render->DrawQuad2D(isButtonPressed(BOOK_WORLD_MAP) ? ui_book_button7_off : ui_book_button7_on, kMM8WorldMapButton);
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
     } else {
         render->DrawQuad2D(ui_book_map_background, pViewport.topLeft());
@@ -383,9 +473,15 @@ void GUIWindow_MapBook::Update() {
         } else {
             render->DrawQuad2D(ui_book_button6_on, pViewport.topLeft() + Pointi(397, 226));
         }
+
+        if (isButtonPressed(BOOK_WORLD_MAP)) {
+            render->DrawQuad2D(ui_book_button7_off, pViewport.topLeft() + kMM7WorldMapTabOff);
+        } else {
+            render->DrawQuad2D(ui_book_button7_on, pViewport.topLeft() + kMM7WorldMapTab);
+        }
     }
 
-    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && isMM8) {
+    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && isMM8 && _bookButtonAction != BOOK_WORLD_MAP) {
         pAudioPlayer->playUISound(kMM8MapButtonSound); // Also when the press changes nothing.
         switch (_bookButtonAction) { // 0x413871
         case BOOK_ZOOM_IN: viewparams->CenterOnPartyZoomIn(); break;
@@ -582,20 +678,8 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
         ArrowYPos = tl_y;
     }
 
-    if (DrawArrow == 1) {
-        int ArrowOctant = 0;
-        int PartyDirection = pParty->_viewYaw & TrigLUT.uDoublePiMask;
-        if (PartyDirection <= 1920) ArrowOctant = 6;
-        if (PartyDirection < 1664) ArrowOctant = 5;
-        if (PartyDirection <= 1408) ArrowOctant = 4;
-        if (PartyDirection < 1152) ArrowOctant = 3;
-        if (PartyDirection <= 896) ArrowOctant = 2;
-        if (PartyDirection < 640) ArrowOctant = 1;
-        if (PartyDirection <= 384) ArrowOctant = 0;
-        if (PartyDirection < 128 || PartyDirection > 1920) ArrowOctant = 7;
-
-        render->DrawQuad2D(game_ui_minimap_dirs[ArrowOctant], {ArrowXPos, ArrowYPos}, colorTable.Red);
-    }
+    if (DrawArrow == 1)
+        render->DrawQuad2D(game_ui_minimap_dirs[partyArrowOctant()], {ArrowXPos, ArrowYPos}, colorTable.Red);
 
     if (!pLevelDecorations.empty()) {
         render->BeginLines2D();
@@ -620,6 +704,8 @@ void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y) {
 }
 
 std::string GetMapBookHintText(int mouse_x, int mouse_y) {
+    if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()); map && map->showsWorldMap())
+        return {};
     if (engine->gameTitle() == GameTitle::MM8) {
         if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get())) {
             if (const std::string note = map->mm8NoteHint({mouse_x, mouse_y}); !note.empty())

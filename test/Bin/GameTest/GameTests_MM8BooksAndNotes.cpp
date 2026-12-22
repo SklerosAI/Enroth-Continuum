@@ -12,6 +12,7 @@
 #include "Testing/Game/GameTest.h"
 #include "OffscreenCaptureForTest.h"
 #include "MM8ProfileTestHelpers.h"
+#include "WorldMapForTest.h"
 
 #include "Arcomage/Arcomage.h"
 #include "Engine/AssetsManager.h"
@@ -621,6 +622,52 @@ GAME_TEST(MM8BooksAndNotes, MapCompassScrollsByNativeSteps) {
     }));
 }
 
+GAME_TEST(MM8BooksAndNotes, WorldMapMarksThePartysIsland) {
+    // The map book's world map button turns the book to the Town Portal map, with the party's island lit and the party's
+    // arrow on it, and back to the local map. Escape closes the book from the world map.
+    createClassProfileHero(game);
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0);
+    auto quads = tapes.hudQuads();
+    auto book = tapes.custom(openBook);
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    for (int press = 0; press < 3; ++press) {
+        game.pressGuiButton("MapBook_WorldMap");
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+
+    EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_MAPS_BOOK, WINDOW_NULL));
+    EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "-lwlw-");
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {0, 0}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tphell", {460, 303}})); // Dagger Wound Island's town.
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {487, 324}})); // The arrow at the center of the town's art.
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"irt05b", {483, 192}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"c_close_up", {555, 445}}));
+    EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"irt05r", {483, 192}})); // The button at rest on the local map.
+    EXPECT_CONTAINS(sounds.flatten(), kMM8MapButton);
+}
+
+GAME_TEST(MM8BooksAndNotes, WorldMapMarksTheIslandADungeonOpensOnto) {
+    // In a dungeon the world map lights the region that the dungeon's exit leads to, and puts the party's arrow there.
+    createClassProfileHero(game);
+    game.teleportTo(pMapTable->GetMapInfo("d09.blv"), Vec3f(-1752, 1402, 449), 0);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    game.pressGuiButton("MapBook_WorldMap");
+    game.tick();
+
+    EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "-lw");
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tpelf", {274, 174}})); // Ravenshore's town.
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {302, 192}}));
+    EXPECT_FALSE(quads.flatten().contains([](const DrawnQuad &quad) { return quad.texture.starts_with("tp") && quad.texture != "tpelf"; }));
+}
+
 GAME_TEST(MM8BooksAndNotes, RemovedLastNoteReopensItsSelectedCategoryEmpty) {
     createClassProfileHero(game);
     constexpr int note = 295;
@@ -932,6 +979,11 @@ GAME_TEST(MM8BooksAndNotes, DISABLED_CaptureNativeBooks) {
     capture("map-building-hint");
     game.releaseButton(BUTTON_RIGHT, building->point);
     game.tick();
+    game.pressGuiButton("MapBook_WorldMap");
+    game.tick();
+    game.moveMouse({620, 460});
+    game.tick();
+    capture("map-world");
     game.pressGuiButton("MapBook_Close");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);

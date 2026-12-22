@@ -1,5 +1,9 @@
 #include "TownPortalBook.h"
 
+#include <array>
+#include <string_view>
+#include <utility>
+
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -94,6 +98,10 @@ static std::array<Recti, TOWN_PORTAL_DESTINATION_COUNT_WITH_CHEATS> townPortalBu
 
 static std::array<GraphicsImage *, TOWN_PORTAL_DESTINATION_COUNT_WITH_CHEATS> ui_book_townportal_icons;
 
+static constexpr std::array<std::string_view, TOWN_PORTAL_DESTINATION_COUNT> townPortalIconNames = {
+    "tpharmndy", "tpelf", "tpwarlock", "tpisland", "tpheaven", "tphell"
+};
+
 static const Pointi MM8_TOWN_PORTAL_CLOSE_POSITION = {553, 448}; // MM8-Rel.exe 0x4D3FBC.
 
 static TownPortalData townPortalDestination(int townId) {
@@ -116,12 +124,8 @@ GUIWindow_TownPortalBook::GUIWindow_TownPortalBook(Pid casterPid, SpellCastFlags
 
     ui_book_townportal_background = assets->getIcon("townport");
 
-    ui_book_townportal_icons[0] = assets->getIcon("tpharmndy");
-    ui_book_townportal_icons[1] = assets->getIcon("tpelf");
-    ui_book_townportal_icons[2] = assets->getIcon("tpwarlock");
-    ui_book_townportal_icons[3] = assets->getIcon("tpisland");
-    ui_book_townportal_icons[4] = assets->getIcon("tpheaven");
-    ui_book_townportal_icons[5] = assets->getIcon("tphell");
+    for (int i = 0; i < TOWN_PORTAL_DESTINATION_COUNT; ++i)
+        ui_book_townportal_icons[i] = assets->getIcon(townPortalIconNames[i]);
 
     if (engine->gameTitle() == GameTitle::MM8) {
         vButtons.front()->id = "TownPortalBook_Close";
@@ -277,4 +281,12 @@ void GUIWindow_TownPortalBook::hintTown(int townId) {
     }
 
     engine->_statusBar->setPermanent(LSTR_TOWN_PORTAL_TO_S, pMapTable->pInfos[townPortalDestination(townId).mapInfoID].name);
+}
+
+std::pair<GraphicsImage *, Pointi> townPortalTownIcon(int townId) {
+    assert(engine->gameTitle() != GameTitle::MM6 && townId >= 0 && townId < TOWN_PORTAL_DESTINATION_COUNT);
+    GraphicsImage *icon = assets->getIcon(townPortalIconNames[townId]);
+    if (engine->gameTitle() == GameTitle::MM8)
+        return {icon, mm8::travelRules().townPortal[townId].iconPos};
+    return {icon, townPortalButtonsPos[townId].topLeft()};
 }

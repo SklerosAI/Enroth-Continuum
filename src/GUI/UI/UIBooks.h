@@ -23,9 +23,10 @@ enum class BookButtonAction {
     BOOK_NOTES_INSTRUCTORS = 11,
     BOOK_NEXT_PAGE = 12,
     BOOK_PREV_PAGE = 13,
+    BOOK_WORLD_MAP = 14, // Switches the map book between the local map and the world map.
 
     BOOK_BUTTON_FIRST = BOOK_ZOOM_IN,
-    BOOK_BUTTON_LAST = BOOK_PREV_PAGE
+    BOOK_BUTTON_LAST = BOOK_WORLD_MAP
 };
 using enum BookButtonAction;
 

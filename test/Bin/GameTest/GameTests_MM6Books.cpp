@@ -4,9 +4,12 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "WorldMapForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
 #include "Engine/MM6/MM6ScopedNewGameSave.h"
@@ -199,6 +202,34 @@ GAME_TEST(MM6BooksHeadless, MapWestAndEastTabsScroll) {
     EXPECT_TRUE(texturesTape.front().containsAll("mapbordr", "zoom+off", "zoom-on", "tabnoff", "tabsoff", "tabwoff", "tabeoff"));
     EXPECT_CONTAINS(texturesTape[2], "tabwon");
     EXPECT_CONTAINS(texturesTape[3], "tabeon");
+}
+
+GAME_TEST(MM6BooksHeadless, WorldMapPlacesThePartyOnItsMap) {
+    // The map book's world map tab turns the book to the Town Portal map, with the party's arrow where the party stands
+    // in New Sorpigal's square of the map grid, and back to the local map. Escape closes the book from the world map.
+    auto quads = tapes.hudQuads();
+    auto screen = tapes.screen();
+    enterFirstMapFromNewGame(game);
+    const Vec3f spot(6308, 5988, 0); // North-east of the map's center, half a pixel off the world map's pixel grid.
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(spot.x, spot.y, pOutdoor->pTerrain.heightByPos(spot)), 0);
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    for (int press = 0; press < 3; ++press) {
+        game.pressGuiButton("MapBook_WorldMap");
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
+    EXPECT_EQ(mapBookPages(quads, "mapbordr"), "-lwlw-");
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {8, 8}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tabexit", {360, 332}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"anot3on", {415, 258}}));
+    EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {395, 261}}));
+    EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"anot3off", {418, 258}})); // The tab at rest on the local map.
 }
 
 GAME_TEST(MM6BooksHeadless, CalendarShowsTimeInEnrothAndMoon) {

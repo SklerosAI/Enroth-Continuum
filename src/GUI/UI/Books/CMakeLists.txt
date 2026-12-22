@@ -9,7 +9,8 @@ set(GUI_UI_BOOKS_SOURCES
         MM6TownPortalBook.cpp
         MM6LloydsBook.cpp
         QuestBook.cpp
-        TownPortalBook.cpp)
+        TownPortalBook.cpp
+        WorldMap.cpp)
 
 set(GUI_UI_BOOKS_HEADERS
         AutonotesBook.h
@@ -21,9 +22,10 @@ set(GUI_UI_BOOKS_HEADERS
         MM6TownPortalBook.h
         MM6LloydsBook.h
         QuestBook.h
-        TownPortalBook.h)
+        TownPortalBook.h
+        WorldMap.h)
 
 add_library(gui_ui_books STATIC ${GUI_UI_BOOKS_SOURCES} ${GUI_UI_BOOKS_HEADERS})
 target_check_style(gui_ui_books)
 
-target_link_libraries(gui_ui_books PUBLIC utility)
+target_link_libraries(gui_ui_books PUBLIC utility engine_resources)

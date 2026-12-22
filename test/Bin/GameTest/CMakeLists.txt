@@ -398,6 +398,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM8EnhancedMinotaurTestHelpers.h
         MM8MinotaurRecruitTestHelpers.h
         MM8MapNoteTestHelpers.h
+        WorldMapForTest.h
         MM8OreTestHelpers.h
         MM8VendorTestHelpers.h
         MM8SeerTestHelpers.h

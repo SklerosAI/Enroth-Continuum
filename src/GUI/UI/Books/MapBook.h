@@ -8,6 +8,7 @@
 #include "Engine/MM8/MM8MapNotes.h"
 
 #include "GUI/UI/UIBooks.h"
+#include "GUI/UI/Books/WorldMap.h"
 
 std::string GetMapBookHintText(int mouse_x, int mouse_y);  // sub_444564
 
@@ -23,9 +24,15 @@ struct GUIWindow_MapBook : public GUIWindow_Book {
     bool acceptsMM8NoteInput() const;
     std::string mm8NoteHint(Pointi point) const;
 
+    bool showsWorldMap() const {
+        return _worldMap;
+    }
+
  private:
     void drawMM8Notes();
     void showMM8NoteControls(bool visible);
+    void showWorldMap(bool show);
+    void drawWorldMap();
 
     bool _mm8EditingNote = false;
     std::optional<size_t> _mm8NoteIndex;
@@ -35,4 +42,7 @@ struct GUIWindow_MapBook : public GUIWindow_Book {
     std::array<GUIButton *, 3> _mm8NoteControls = {};
     GraphicsImage *_mm8Header = nullptr;
     std::array<GUIButton *, 6> _mm8Buttons = {};
+    bool _worldMap = false;
+    std::optional<WorldMapMarker> _worldMapMarker;
+    GUIButton *_worldMapButton = nullptr;
 };

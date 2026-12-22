@@ -27,6 +27,7 @@ constexpr int kNorthTabY = 118;
 constexpr int kSouthTabY = 153;
 constexpr int kWestTabY = 188;
 constexpr int kEastTabY = 223;
+constexpr int kWorldMapTabY = 258;
 constexpr int kPotionTabY = 118;
 constexpr int kFountainTabY = 153;
 constexpr int kObeliskTabY = 188;

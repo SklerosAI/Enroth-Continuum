@@ -450,20 +450,25 @@ GAME_TEST(MM8QuestionRecipients, NativeOffReceiveDamageActiveZeroReturnsWithoutB
 
 GAME_TEST(MM8QuestionRecipients, PortraitClickDuringAQuestionPicksTheMemberTheAnswerResumesOn) {
     // A portrait click while a question waited made a sleeping member active, and the answer acted on them. A click picks
-    // only a member who can act, and a digit key only types into the answer.
+    // a member who can act, also one who is still recovering from an action, and a digit key only types into the answer.
+    enum class Member { MEMBER_READY, MEMBER_RECOVERING, MEMBER_ASLEEP };
+    using enum Member;
     const bool oldActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
     ASSERT_NO_FATAL_FAILURE(prepareSelectedPartyFixture(game));
     QuestionStringsFixture strings;
-    for (bool asleep : {false, true}) {
-        SCOPED_TRACE(asleep);
+    for (Member member : {MEMBER_READY, MEMBER_RECOVERING, MEMBER_ASLEEP}) {
+        SCOPED_TRACE(std::to_underlying(member));
+        const bool asleep = member == MEMBER_ASLEEP;
         if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1) {
             game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
             game.tick();
         } // Selecting the already-active portrait opens inspection.
         ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+        const Duration recovery = member == MEMBER_RECOVERING ? Duration::fromMinutes(10) : 0_ticks; // Outlasts the walk to the face.
+        pParty->pCharacters[3].timeToRecovery = recovery; // Recovery fixture, the test is about the click.
         if (asleep)
             pParty->pCharacters[3].conditions.set(CONDITION_SLEEP, pParty->GetPlayingTime()); // Condition fixture, the test is about the click.
         resetRecipientStats();
@@ -481,6 +486,7 @@ GAME_TEST(MM8QuestionRecipients, PortraitClickDuringAQuestionPicksTheMemberTheAn
         game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
         game.tick();
+        ASSERT_EQ(pParty->pCharacters[3].timeToRecovery > 0_ticks, member == MEMBER_RECOVERING);
         game.pressGuiButton("Game_Character4");
         game.tick();
         ASSERT_NO_FATAL_FAILURE(typeAnswer(game, "alpha"));

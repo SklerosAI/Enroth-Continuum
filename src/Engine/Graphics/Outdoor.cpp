@@ -766,7 +766,7 @@ bool OutdoorLocation::PrepareDecorations() {
             decorationsWithSound.push_back(i);
         }
 
-        if ((engine->_currentLoadedMapId == MAP_EVENMORN_ISLAND) && decor->uCog == 20)
+        if (engine->gameTitle() == GameTitle::MM7 && engine->_currentLoadedMapId == MAP_EVENMORN_ISLAND && decor->uCog == 20)
             decor->uFlags |= LEVEL_DECORATION_OBELISK_CHEST;
         if (!decor->uEventID) {
             if (decor->IsInteractive()) {

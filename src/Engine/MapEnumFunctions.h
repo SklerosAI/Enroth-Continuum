@@ -67,9 +67,7 @@ inline bool isHirelingsBlockedOnMap(MapId mapid) {
 }
 
 inline bool isHirelingsBlockedOnMap(GameTitle title, MapId mapid) {
-    // MM6 map IDs reuse the MM7 enum values; its first outdoor map is 15,
-    // which is MAP_SHOALS only in MM7.
-    return title == GameTitle::MM6 ? false : isHirelingsBlockedOnMap(mapid);
+    return title == GameTitle::MM7 && isHirelingsBlockedOnMap(mapid); // MM6 and MM8 map IDs don't follow the MM7 enum.
 }
 
 inline Segment<MapId> allMaps() {

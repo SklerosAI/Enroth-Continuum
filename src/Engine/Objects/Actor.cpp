@@ -3298,10 +3298,10 @@ void Actor::InitializeActors() {
     bool good = false;
     bool evil = false;
     // MM8.exe 0x4092F5 calms every peasant, whatever the map and the party's alignment.
-    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_CELESTE) {
+    if (engine->gameTitle() == GameTitle::MM7 && engine->_currentLoadedMapId == MAP_CELESTE) {
         bCelestia = true;
     }
-    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_PIT) {
+    if (engine->gameTitle() == GameTitle::MM7 && engine->_currentLoadedMapId == MAP_PIT) {
         bPit = true;
     }
     if (pParty->isPartyGood())

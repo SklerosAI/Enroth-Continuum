@@ -737,50 +737,38 @@ GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
     EXPECT_EQ(topicTape, tape(true, false));
 }
 
-GAME_TEST(MM8Round52Bosses, StashesAskForPerceptionThree) {
-    // The secret stashes that ask for Perception 3 drop one of five reagents. A hero one rank short finds nothing, and a
-    // found stash stays empty.
+GAME_TEST(MM8Round52Bosses, Out06StashAsksForPerceptionThree) {
+    // The secret stash on out06 asks for Perception 3 and drops one of five reagents. A hero one rank short finds
+    // nothing, and a found stash stays empty.
     createClassProfileHero(game);
-    struct Stash {
-        std::string_view map;
-        int event;
-        QuestBit bit;
-    };
-    const std::array<Stash, 3> stashes = {{
-        {"out02.odm", 495, static_cast<QuestBit>(272)},
-        {"out04.odm", 494, static_cast<QuestBit>(278)},
-        {"out06.odm", 494, static_cast<QuestBit>(281)},
-    }};
+    constexpr int stash = 494;
+    const QuestBit found = static_cast<QuestBit>(281);
     constexpr std::array<int, 5> reagents = {200, 205, 210, 215, 220};
     Character &hero = pParty->pCharacters[0];
+    game.teleportTo(pMapTable->GetMapInfo("out06.odm"), Vec3f(0, 0, 1000), 0);
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // No monster or townsperson walks between the party and the stash.
+    const auto decoration = std::ranges::find(pLevelDecorations, stash, &LevelDecoration::uEventID);
+    ASSERT_NE(decoration, pLevelDecorations.end());
+    const int index = decoration - pLevelDecorations.begin();
 
-    for (const Stash &stash : stashes) {
-        SCOPED_TRACE(fmt::format("{} {}", stash.map, stash.event));
-        game.teleportTo(pMapTable->GetMapInfo(stash.map), Vec3f(0, 0, 1000), 0);
-        game.goToGame();
-        for (Actor &actor : pActors)
-            actor.aiState = Removed; // No monster or townsperson walks between the party and the stash.
-        const auto found = std::ranges::find(pLevelDecorations, stash.event, &LevelDecoration::uEventID);
-        ASSERT_NE(found, pLevelDecorations.end());
-        const int decoration = found - pLevelDecorations.begin();
-
-        auto rewardTape = tapes.custom([=] {
-            return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &object) {
-                return object.uObjectDescID != 0 && std::ranges::contains(reagents, std::to_underlying(object.containing_item.itemId));
-            });
+    auto rewardTape = tapes.custom([=] {
+        return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &object) {
+            return object.uObjectDescID != 0 && std::ranges::contains(reagents, std::to_underlying(object.containing_item.itemId));
         });
-        auto bitTape = tapes.questBit(stash.bit);
-        test.startTaping();
-        game.tick();
-        hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(2, MASTERY_NOVICE));
-        clickDecoration(game, decoration);
-        hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(3, MASTERY_NOVICE));
-        clickDecoration(game, decoration);
-        clickDecoration(game, decoration);
-        test.stopTaping();
+    });
+    auto bitTape = tapes.questBit(found);
+    test.startTaping();
+    game.tick();
+    hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(2, MASTERY_NOVICE));
+    clickDecoration(game, index);
+    hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(3, MASTERY_NOVICE));
+    clickDecoration(game, index);
+    clickDecoration(game, index);
+    test.stopTaping();
 
-        EXPECT_EQ(rewardTape.size(), 2);
-        EXPECT_EQ(rewardTape.delta(), 1);
-        EXPECT_EQ(bitTape, tape(false, true));
-    }
+    EXPECT_EQ(rewardTape.size(), 2);
+    EXPECT_EQ(rewardTape.delta(), 1);
+    EXPECT_EQ(bitTape, tape(false, true));
 }

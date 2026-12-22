@@ -714,7 +714,8 @@ void Chest::OnChestLeftClick() {
         if (entry) {
             Item item = chest->inventory.take(entry);
             item.chestRerollSource = 0;
-            claimChestReroll(*chest);
+            if (!item.isGold()) // TEMP red: a picked-up gold pile leaves the chest rerollable.
+                claimChestReroll(*chest);
 
             if (item.isGold()) {
                 pParty->partyFindsGold(item.goldAmount, GOLD_RECEIVE_SHARE);

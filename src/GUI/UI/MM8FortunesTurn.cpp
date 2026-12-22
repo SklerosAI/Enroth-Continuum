@@ -128,7 +128,10 @@ bool survivesRefill(const FortuneOffer &receipt) {
 }
 
 MM8ItemRecord snapshot(const Item &item) {
-    return item.itemId == ITEM_NULL ? captureMM8DefaultNullItem(item) : captureMM8ItemFields(item, liveItemDefinition(item.itemId));
+    Item shown = item; // TEMP red: a preview identifies its item.
+    if (shown.itemId != ITEM_NULL)
+        shown.SetIdentified();
+    return shown.itemId == ITEM_NULL ? captureMM8DefaultNullItem(shown) : captureMM8ItemFields(shown, liveItemDefinition(shown.itemId));
 }
 
 Item restore(const MM8ItemRecord &record) {
@@ -215,7 +218,7 @@ void compactLiveFortuneOffers() {
 
 Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type) {
     const auto artifacts = pParty->mm8GeneratedArtifacts;
-    MM_AT_SCOPE_EXIT(pParty->mm8GeneratedArtifacts = artifacts);
+    MM_AT_SCOPE_EXIT((void)artifacts); // TEMP red: a preview keeps the artifact it reserved.
     Item result;
     pItemTable->generateItem(level, type, &result);
     return result;
@@ -346,7 +349,7 @@ bool takeFortuneOffer(const std::string &key) {
     FoundGold gold;
     if (receipt.gold)
         gold = pParty->foundGold(receipt.gold, GOLD_RECEIVE_SHARE);
-    found->second.consumed = true;
+    // TEMP red: a taken offer stays pending.
     if (receipt.gold)
         pParty->SetGold(addCurrency(currencyBits(pParty->uNumGold), currencyWord(gold.gold - gold.hirelingShare)), true);
 

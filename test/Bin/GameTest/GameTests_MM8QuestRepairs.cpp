@@ -105,6 +105,7 @@ static void waitTwoMonths(EngineController &game) {
     // 57 dawns are at least 56 whole days, the 1344 hours that the guard and pirate counters wait for.
     for (int dawn = 0; dawn < 57; ++dawn) {
         const ScreenType screen = current_screen_type;
+        qr::isolate(); // Dagger Wound brings hostile monsters back within days, and they refuse the rest.
         game.pressAndReleaseKey(PlatformKey::KEY_R);
         game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_REST) << "dawn " << dawn << ", screen before " << std::to_underlying(screen)

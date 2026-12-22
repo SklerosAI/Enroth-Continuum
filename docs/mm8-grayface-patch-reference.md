@@ -219,7 +219,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E6 | `voltylX` bitmap had a black border | data | mm8 | `fix_mm8_voltyl_border` gives each black edge pixel of the recognized original bitmap the colour one step inward, so it tiles without seams |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | `fix_mm8_turn_based_hiring`, actual turn-mode Inn, event and street hires, native-off controls |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | No patch needed. Culling planes come from the same field of view and viewport as the projection |
-| E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
+| E9 | Indoor field of view wasn't widened with the wider view | interface | mm8 | `fix_mm8_indoor_fov` sets the indoor focal length from the 3D view's shape with GrayFace's formula, 76.2 degrees across the classic view |
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
 | E11 | Enter pressed in the main menu reached the new game | interface | bounded accepted | Actual main-menu Return stays in the menu and the new game starts outside turn-based mode |
 | E12 | Save screenshots shrunk horizontally | interface | mm8 | `fix_mm8_save_screenshots` center-crops the view to the 260x160 preview's proportions. Unit pixels verify it, a rendered world needs hidden GL |

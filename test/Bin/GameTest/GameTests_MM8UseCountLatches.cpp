@@ -196,15 +196,15 @@ static std::optional<int> doorsOpened(MapId map, std::initializer_list<int> door
 
 static std::optional<bool> wallPassable(MapId map, int cog) {
     // Whether every face of the wall group lets the party through.
-    if (engine->_currentLoadedMapId != map)
-        return std::nullopt;
+    if (engine->_currentLoadedMapId != map || pIndoor->faces.empty())
+        return std::nullopt; // The map's geometry is released in loading screen frames before the map id switches.
     return std::ranges::all_of(pIndoor->faces, [=](const BLVFace &face) {
         return face.cogNumber != cog || (face.attributes & FACE_ETHEREAL);
     });
 }
 
 static std::optional<bool> wallHidden(MapId map, int cog) {
-    if (engine->_currentLoadedMapId != map)
+    if (engine->_currentLoadedMapId != map || pIndoor->faces.empty())
         return std::nullopt;
     return std::ranges::all_of(pIndoor->faces, [=](const BLVFace &face) {
         return face.cogNumber != cog || (face.attributes & FACE_IsInvisible);

@@ -26,11 +26,12 @@ inline Time nextHazardDamageDeadline(Time now, bool lava) {
  * @param targetBurns                   Whether the tile the step reaches burns.
  * @param currentOnLand                 Whether the party stands on a dry tile.
  * @param targetOnLand                  Whether the tile the step reaches is dry.
- * @param[out] inLiquid                 Set when the party stands in a liquid that hurts it, left alone otherwise.
+ * @param[out] inLiquid                 Set to whether the party stands in a liquid that hurts it.
  * @return                              Whether the party may take the step.
  */
 inline bool outdoorLiquidStepAllowed(bool flying, bool closeToGround, bool waterWalk, bool levitates, bool targetBurns,
                                      bool currentOnLand, bool targetOnLand, bool *inLiquid) {
+    *inLiquid = false;
     if (flying || !closeToGround || levitates || (waterWalk && !targetBurns))
         return true;
     if (currentOnLand)

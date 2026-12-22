@@ -1588,7 +1588,8 @@ void ODM_ProcessPartyActions() {
             waterMoveX = mm8::outdoorLiquidStepAllowed(pParty->bFlying, partyCloseToGround, waterWalkActive, levitates,
                 burns({partyNewGridPos.x, partyOldGridPos.y}), partyCurrentOnLand, partyNewXOnLand, &partyDrowningFlag);
             waterMoveY = mm8::outdoorLiquidStepAllowed(pParty->bFlying, partyCloseToGround, waterWalkActive, levitates,
-                burns({partyOldGridPos.x, partyNewGridPos.y}), partyCurrentOnLand, partyNewYOnLand, &partyDrowningFlag);
+                burns({partyOldGridPos.x, partyNewGridPos.y}), partyCurrentOnLand, partyNewYOnLand,
+                &partyDrowningFlag); // MM8-Rel.exe 0x475AA0, the second axis decides whether the party is in liquid.
         } else {
             if (pParty->bFlying || !partyCloseToGround || waterWalkActive || !partyCurrentOnLand)
                 waterMoveX = 1;
@@ -1635,8 +1636,8 @@ void ODM_ProcessPartyActions() {
                 const TileData &tile = pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pParty->pos));
                 if (engine->gameTitle() == GameTitle::MM8 && (tile.flags & TILE_BURN))
                     pParty->uFlags |= PARTY_FLAG_BURNING; // MM8-Rel.exe 0x475BBB.
-                else
-                    pParty->uFlags |= PARTY_FLAG_WATER_DAMAGE;
+                else if (engine->gameTitle() != GameTitle::MM8 || (tile.flags & TILE_WATER))
+                    pParty->uFlags |= PARTY_FLAG_WATER_DAMAGE; // MM8-Rel.exe 0x475BC9 drowns only on water.
             }
         }
     }

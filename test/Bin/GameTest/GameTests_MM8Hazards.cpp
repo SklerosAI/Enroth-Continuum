@@ -162,33 +162,50 @@ GAME_TEST(MM8Hazards, ShoreStopsAWalkIntoTheSeaThatWaterWalkCarries) {
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
     hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    hero.mana = 100; // Water Walk carries the party only while its caster has mana left.
     arriveAtMapCenter(game, "out01.odm");
     const Vec3f shore = flatShoreFacingEast(mm8::TERRAIN_LIQUID_WATER, false);
-    auto frames = tapes.custom([shore] {
-        return std::tuple(pParty->WaterWalkActive(), static_cast<int>(pParty->pos.x - shore.x),
-                          static_cast<bool>(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER),
+    int walkIndex = -1; // 0 walks without Water Walk, 1 with it.
+    auto frames = tapes.custom([&] {
+        return std::tuple(walkIndex, pParty->WaterWalkActive(), static_cast<int>(pParty->pos.x - shore.x),
+                          pOutdoor->pTerrain.isWaterByPos(pParty->pos), static_cast<bool>(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER),
                           static_cast<bool>(pParty->uFlags & PARTY_FLAG_WATER_DAMAGE));
     });
     auto health = charTapes.hp(0);
     test.startTaping();
     game.tick();
 
-    for (bool waterWalk : {false, true}) {
+    for (int index : {0, 1}) {
+        walkIndex = index;
         game.teleportTo(engine->_currentLoadedMapId, shore, 0);
-        if (waterWalk)
+        ASSERT_FALSE(pOutdoor->pTerrain.isWaterByPos(pParty->pos));
+        ASSERT_FALSE(pParty->isAirborne());
+        if (index == 1) {
             game.castSpell(0, SPELL_WATER_WATER_WALK);
+            game.tick(); // The cast lands.
+            ASSERT_TRUE(pParty->WaterWalkActive());
+        }
         walkEast(game, shore);
     }
 
-    const auto east = [](const auto &frame) { return std::get<1>(frame); };
-    const auto dry = frames.filter([](const auto &frame) { return !std::get<0>(frame); });
-    const auto walked = frames.filter([](const auto &frame) { return std::get<0>(frame); });
-    EXPECT_GT(dry.map(east).max(), 128); // The party walks up to the water.
-    EXPECT_LT(dry.map(east).max(), 256); // The sea starts a half tile east of the shore tile's middle.
-    EXPECT_FALSE(dry.contains([](const auto &frame) { return std::get<2>(frame); }));
-    EXPECT_GE(walked.map(east).max(), 2 * 512 + 256); // Into the third tile of the sea.
-    EXPECT_TRUE(std::get<2>(walked.back()));
-    EXPECT_FALSE(frames.contains([](const auto &frame) { return std::get<3>(frame); }));
+    for (int index : {0, 1}) {
+        SCOPED_TRACE(index);
+        const bool waterWalk = index == 1;
+        const auto walk = frames.filter([index](const auto &frame) { return std::get<0>(frame) == index; });
+        const auto east = walk.map([](const auto &frame) { return std::get<2>(frame); });
+        EXPECT_EQ(walk.map([](const auto &frame) { return std::get<1>(frame); }).unique().back(), waterWalk);
+        EXPECT_GT(east.max(), 128); // The party walks up to the water.
+        if (waterWalk) {
+            EXPECT_GE(east.max(), 2 * 512 + 256); // Into the third tile of the sea.
+            EXPECT_TRUE(std::get<3>(walk.back()));
+            EXPECT_TRUE(std::get<4>(walk.back()));
+            EXPECT_FALSE(walk.contains([](const auto &frame) { return std::get<3>(frame) && !std::get<4>(frame); }));
+        } else {
+            EXPECT_LT(east.max(), 256); // The sea starts a half tile east of the shore tile's middle.
+            EXPECT_FALSE(walk.contains([](const auto &frame) { return std::get<3>(frame) || std::get<4>(frame); }));
+        }
+        EXPECT_FALSE(walk.contains([](const auto &frame) { return std::get<5>(frame); }));
+    }
     EXPECT_EQ(health.size(), 1);
 }
 
@@ -258,6 +275,7 @@ GAME_TEST(MM8Hazards, WaterWalkStopsAtTheEdgeOfIronsandLava) {
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
     hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    hero.mana = 100; // Water Walk carries the party only while its caster has mana left.
     arriveAtMapCenter(game, "out04.odm");
     const Vec3f shore = flatShoreFacingEast(mm8::TERRAIN_LIQUID_LAVA, true);
     game.teleportTo(engine->_currentLoadedMapId, shore, 0);
@@ -295,6 +313,7 @@ GAME_TEST(MM8Hazards, LevitationCarriesThePartyOverTheSeaAndIronsandLava) {
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT));
     hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE);
+    hero.mana = 100;
     int walkIndex = -1; // The case whose shore the party walks from.
     Vec3f shore;
     auto frames = tapes.custom([&] {
@@ -306,6 +325,7 @@ GAME_TEST(MM8Hazards, LevitationCarriesThePartyOverTheSeaAndIronsandLava) {
     game.tick();
 
     game.castSpell(0, SPELL_VAMPIRE_LEVITATE);
+    game.tick(); // The cast lands.
     ASSERT_TRUE(mm8::partyLevitates());
     for (int index = 0; index < std::ssize(cases); ++index) {
         SCOPED_TRACE(cases[index].map);
@@ -336,6 +356,7 @@ GAME_TEST(MM8Hazards, FlyLiftsThePartyAndSetsItDownWhenTheSpellRunsOut) {
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_AIR, CombinedSkillValue(1, MASTERY_GRANDMASTER)); // Grandmaster Fly drains no mana.
     hero.setSpellKnown(SPELL_AIR_FLY);
+    hero.mana = 100; // The fly up key lifts the party only while Fly's caster has mana left.
     arriveAtMapCenter(game, "out01.odm");
     auto frames = tapes.custom([] {
         return std::tuple(pParty->FlyActive(), static_cast<bool>(pParty->bFlying), static_cast<int>(pParty->pos.z - arrivalFloor().z));
@@ -345,8 +366,8 @@ GAME_TEST(MM8Hazards, FlyLiftsThePartyAndSetsItDownWhenTheSpellRunsOut) {
     game.tick();
 
     game.castSpell(0, SPELL_AIR_FLY);
+    game.tick(); // The cast lands.
     ASSERT_TRUE(pParty->FlyActive());
-    ASSERT_GT(hero.mana, 0); // Lifting off needs a spell point to spare.
     game.pressKey(PlatformKey::KEY_PAGEUP);
     game.tick(10); // The party rises for a second.
     game.releaseKey(PlatformKey::KEY_PAGEUP);

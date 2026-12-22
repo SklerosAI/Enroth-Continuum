@@ -1,11 +1,14 @@
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Localization.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -36,6 +39,27 @@ void leaveHouse(EngineController &game) {
         game.tick();
     }
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+std::vector<std::vector<std::string>> skillTabScreens(const TestMultiTape<DrawnText> &texts, std::initializer_list<Skill> skills) {
+    // Frames that drew a row for any of the skills, each reduced to "<skill> <rank>" rows, with repeats folded.
+    std::vector<std::vector<std::string>> result;
+    for (const auto &frame : texts) {
+        std::vector<std::string> rows;
+        for (Skill skill : skills) {
+            const std::string name(localization->skillName(skill));
+            for (const DrawnText &text : frame) {
+                const size_t rank = text.text.rfind('\r'); // The rank follows a carriage return and a 3-digit margin.
+                const bool row = text.text.starts_with(name) && text.text.size() > name.size() &&
+                                 (text.text[name.size()] == ' ' || text.text[name.size()] == '\r');
+                if (row && rank != std::string::npos && rank + 4 <= text.text.size())
+                    rows.push_back(fmt::format("{} {}", name, text.text.substr(rank + 4)));
+            }
+        }
+        if (!rows.empty() && (result.empty() || result.back() != rows))
+            result.push_back(std::move(rows));
+    }
+    return result;
 }
 
 } // namespace
@@ -333,4 +357,55 @@ GAME_TEST(MM7ArchitectRing, EffectiveSkillRowIncludesNativeHirelingHelp) {
         return text.text.starts_with("Alchemy ") && text.text.ends_with("17");
     }));
     EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+}
+
+GAME_TEST(MM7ArchitectRing, SkillsTabListsAlchemyOnlyWhileTheRingIsWorn) {
+    // The skills tab kept the rows it was opened with. A ring put on there didn't list the Alchemy it grants, and
+    // taking off a ring that was worn when the tab opened crashed the game.
+    game.startNewGame();
+    Character &knight = pParty->pCharacters[0];
+    knight.inventory.clear();
+    knight.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(3));
+    knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
+    Item ring(ITEM_ARTIFACT_ARCHITECTS_RING);
+    ring.SetIdentified();
+    ASSERT_TRUE(knight.inventory.tryAdd(Pointi(0, 0), ring));
+    const Pointi firstInventoryCell(30, 33);
+    const Pointi paperdollBody(540, 180);
+    const Pointi firstRingSlot(506, 218);
+    const std::string sword = fmt::format("{} 3", localization->skillName(SKILL_SWORD));
+    const std::string alchemy = fmt::format("{} 15", localization->skillName(SKILL_ALCHEMY));
+    game.goToInventory(0);
+    auto textTape = tapes.drawnTexts();
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto trainedTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_ALCHEMY); });
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_InventoryBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstInventoryCell);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, paperdollBody);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_DetalizBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstRingSlot);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_InventoryBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstRingSlot);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstRingSlot);
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(skillTabScreens(textTape, {SKILL_SWORD, SKILL_ALCHEMY}),
+              (std::vector<std::vector<std::string>>{{sword}, {sword, alchemy}, {sword}, {sword, alchemy}, {sword}}));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, ITEM_ARTIFACT_ARCHITECTS_RING, ITEM_NULL, ITEM_ARTIFACT_ARCHITECTS_RING, ITEM_NULL,
+                             ITEM_ARTIFACT_ARCHITECTS_RING));
+    EXPECT_EQ(trainedTape, tape(CombinedSkillValue::none()));
 }

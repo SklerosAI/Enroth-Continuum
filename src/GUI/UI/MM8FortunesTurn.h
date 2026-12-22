@@ -11,9 +11,20 @@ struct EvtContext;
 class EvtInstruction;
 
 namespace mm8 {
-/** Compact only canonical consumed transactions, using an explicit current native generation/Removed-owner proof.
- * Pending or unknown receipts always survive. Each world source retains its numerically latest consumed serial. */
+/**
+ * Erases the canonical receipts of `nativeMap` that can never be claimed again: every receipt of an older
+ * generation, a corpse receipt whose actor is Removed, and each consumed world source's older serials. A source
+ * keeps its numerically latest consumed serial. Other maps, unknown receipts and the current generation's other
+ * pending receipts survive.
+ *
+ * @param state                         Receipts to compact.
+ * @param nativeMap                     Lowercase file name of the loaded map.
+ * @param generation                    The loaded map's native refill count.
+ * @param removedActorPids              Packed PIDs of the loaded map's Removed actors.
+ */
 void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int generation, std::span<const uint32_t> removedActorPids);
+/** `compactFortuneOffers` for the live party, proven by the loaded map's refill count and Removed actors. */
+void compactLiveFortuneOffers();
 
 /** Native gameplay draws and native MM8 item records; previews leave artifact generation/collection untouched. */
 Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type);

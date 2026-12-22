@@ -88,24 +88,10 @@ uint32_t nextTransaction(const std::string &prefix) {
     return result;
 }
 
-void compactLiveOffers();
-
 std::string currentMap() {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID)
         throw Exception("MM8 Fortune needs a current native map");
     return ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
-}
-
-void compactLiveOffers() {
-    if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
-        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
-        return;
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
-    std::vector<uint32_t> removed;
-    for (const auto &actor : pActors)
-        if (actor.aiState == Removed && actor.id >= 0 && actor.id <= Pid::ID_MAX)
-            removed.push_back(Pid::actor(actor.id).packed());
-    compactFortuneOffers(&pParty->mm8Fortune, currentMap(), generation, removed);
 }
 
 std::string eventPrefix(const EvtContext &context) {
@@ -166,18 +152,16 @@ void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int g
     std::map<std::string, uint32_t> latest;
     // Complete fallible preparation precedes erasure; no borrowed row survives a map mutation.
     for (const auto &[key, receipt] : state->offers) {
-        if (!receipt.consumed)
-            continue;
         const auto identity = offerIdentity(key, receipt);
         if (!identity)
             continue;
         const bool currentMap = receipt.mapName == nativeMap && generation >= 0;
-        const bool retiredGeneration = currentMap && identity->generation < generation;
+        const bool retiredGeneration = currentMap && identity->generation < generation; // Lookups compose only the loaded generation, so even a pending older key is unreachable.
         const bool removedCorpse = currentMap && identity->generation == generation && receipt.kind == FortuneSource::Corpse &&
             std::ranges::find(removedActorPids, receipt.objectPid) != removedActorPids.end();
         if (retiredGeneration || removedCorpse) {
             erase.push_back(key);
-        } else if (receipt.kind != FortuneSource::Corpse) {
+        } else if (receipt.consumed && receipt.kind != FortuneSource::Corpse) {
             latest[identity->group] = std::max(latest[identity->group], receipt.transaction);
             candidates.push_back({key, *identity});
         }
@@ -187,6 +171,18 @@ void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int g
             erase.push_back(candidate.key);
     for (const auto &key : erase)
         state->offers.erase(key);
+}
+
+void compactLiveFortuneOffers() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
+        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
+        return;
+    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+    std::vector<uint32_t> removed;
+    for (const auto &actor : pActors)
+        if (actor.aiState == Removed && actor.id >= 0 && actor.id <= Pid::ID_MAX)
+            removed.push_back(Pid::actor(actor.id).packed());
+    compactFortuneOffers(&pParty->mm8Fortune, currentMap(), generation, removed);
 }
 
 Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type) {
@@ -241,7 +237,7 @@ bool resumeCorpseFortune(int actor) {
 }
 
 std::string prepareCorpseFortune(int actor) {
-    compactLiveOffers();
+    compactLiveFortuneOffers();
     const auto key = corpseFortuneKey(actor);
     if (pParty->mm8Fortune.offers.contains(key))
         return key;
@@ -337,7 +333,7 @@ bool takeFortuneOffer(const std::string &key) {
         pParty->setHoldingItem(item);
     if (!gold.status.empty())
         engine->_statusBar->setEvent(std::move(gold.status));
-    compactLiveOffers(); // Native Removed state and item/gold publication now own the completed transaction.
+    compactLiveFortuneOffers(); // Native Removed state and item/gold publication now own the completed transaction.
     return true;
 }
 
@@ -366,7 +362,7 @@ bool resumeFortuneEvent(const EvtContext &context) {
 bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction &ir, bool paidService) {
     if (!randomRewardEnabled() || (!clickedLootCaptureActive() && !paidService) || ir.data.give_item_descr.item_id != ITEM_NULL)
         return false;
-    compactLiveOffers();
+    compactLiveFortuneOffers();
     const auto level = ir.data.give_item_descr.treasure_level;
     if (!isRandomTreasureLevel(level))
         return false;
@@ -386,7 +382,7 @@ bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction 
 bool captureFortuneBookshelf(const EvtContext &context, int instruction, std::span<const ItemId> choices) {
     if (!randomRewardEnabled() || !clickedLootCaptureActive() || choices.empty())
         return false;
-    compactLiveOffers();
+    compactLiveFortuneOffers();
     const auto prefix = eventPrefix(context) + std::to_string(instruction) + ":";
     const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);

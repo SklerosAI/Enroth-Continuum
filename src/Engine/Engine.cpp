@@ -117,6 +117,7 @@
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/MM6HudLayout.h"
+#include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/MM8Hud.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIPopup.h"
@@ -915,6 +916,8 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     if (bLoading && engine->gameTitle() == GameTitle::MM6) {
         mm6::testing::notePreEventMapLoadForTest(GameTitle::MM6);
     }
+    if (!bLoading && engine->gameTitle() == GameTitle::MM8)
+        mm8::compactLiveFortuneOffers();
     onMapLoad();
 
     // OE fix - onMapLoad() above runs the reload event of d11.evt, which zeroes the inserted key count in map var 18

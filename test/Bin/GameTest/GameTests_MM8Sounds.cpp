@@ -1,3 +1,5 @@
+#include <string>
+
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 
@@ -5,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -12,9 +15,18 @@
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIHouses.h"
 
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/FileSystem/Merging/MergingFileSystem.h"
+#include "Library/Lod/LodReader.h"
+#include "Library/Lod/LodWriter.h"
+
 #include "Media/Audio/AudioPlayer.h"
+#include "Media/Audio/SoundList.h"
 
 #include "Utility/Exception.h"
+#include "Utility/Streams/BlobOutputStream.h"
+#include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr SoundId kMM8Gold = static_cast<SoundId>(133); // MM8's "gold01".
 static constexpr SoundId kMM8Fizzle = static_cast<SoundId>(136); // MM8's "fizzle".
@@ -172,6 +184,43 @@ GAME_TEST(MM8Sounds, QuestBookPlaysTheBookSounds) {
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
     EXPECT_EQ(sounds.flatten().filter([](SoundId id) { return id == kMM8OpenBook || id == kMM8CloseBook; }),
               tape(kMM8OpenBook, kMM8CloseBook));
+}
+
+GAME_TEST(MM8Sounds, UndecodableBookSoundLeavesTheQuestBookWorking) {
+    // An undecodable sound entry crashed the game when the quest book opened, instead of leaving that sound silent.
+    createClassProfileHero(game);
+    LodReader language(dfs->read("data/englishd.lod"));
+    ASSERT_TRUE(language.exists("openbook.wav"));
+    Blob damaged;
+    BlobOutputStream stream(&damaged);
+    LodWriter writer(&stream, language.info());
+    for (const std::string &name : language.ls())
+        writer.write(name, name == "openbook.wav" ? Blob::fromString("not a sound") : language.read(name));
+    writer.close();
+    stream.close();
+    MemoryFileSystem overlay("undecodable-sound");
+    overlay.write("data/englishd.lod", damaged);
+    MergingFileSystem files({&overlay, dfs});
+    const auto forgetBookSounds = [] {
+        for (SoundId id : {kMM8OpenBook, kMM8CloseBook})
+            pSoundList->soundInfo(id)->dataSource = nullptr; // A loaded sound is never read from the archive again.
+    };
+    ScopeGuard reopen([&] { forgetBookSounds(); pAudioPlayer->Initialize(); });
+    ScopedRollback<FileSystem *> data(&dfs, &files);
+    forgetBookSounds();
+    pAudioPlayer->Initialize();
+
+    auto screen = tapes.screen();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    game.pressGuiButton("QuestBook_Close");
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
+    EXPECT_EQ(sounds.flatten().filter([](SoundId id) { return id == kMM8OpenBook || id == kMM8CloseBook; }), tape(kMM8CloseBook));
 }
 
 GAME_TEST(MM8Sounds, RawSoundIdApiContractKeepsNativeIds) {

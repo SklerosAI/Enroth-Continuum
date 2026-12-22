@@ -722,6 +722,9 @@ manifest. Source registration is separate from successful runtime verification; 
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
 chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
 vanilla turn-mode and quit cues.
+The optional-media fallbacks in `MM8Media.*` and `MM8Sounds.UndecodableBookSoundLeavesTheQuestBookWorking` swap data
+files through an in-memory overlay of the data file system and restore it afterwards. They cover truncated movie
+archives, missing, undecodable and cut-short room movies, missing and undecodable map music and an undecodable sound.
 Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
 guild doors and exact/insufficient book and skill payments. The exact disabled `MM8MagicGuildsProfile.DISABLED_WriteProfile`,
 `MM8MagicGuildsProfile.DISABLED_ContinueProfile` and `MM8MagicGuildsProfile.DISABLED_VerifyRetainedProfile` use three separate

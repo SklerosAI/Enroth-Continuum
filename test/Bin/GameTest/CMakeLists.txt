@@ -17,6 +17,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_2500.cpp
         GameTests_CreationStatBonuses.cpp
         GameTests_MM8.cpp
+        GameTests_MM8MediaFallbacks.cpp
         GameTests_MM8ReadyActions.cpp
         GameTests_MM8PortalSnapshot.cpp
         GameTests_MM8MonsterProjectiles.cpp

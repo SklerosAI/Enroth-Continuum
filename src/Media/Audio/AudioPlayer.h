@@ -45,6 +45,13 @@ class AudioPlayer {
     void MusicPause();
     void MusicResume();
 
+    /**
+     * @return                          Track the music player has open, or `MUSIC_INVALID` if it has none.
+     */
+    [[nodiscard]] MusicId playingMusicTrack() const {
+        return currentMusicTrack;
+    }
+
     void UpdateSounds();
     void pauseAllSounds();
     void pauseLooping();

@@ -74,6 +74,18 @@ class ScopedFailingSaveWrite {
     FailingSaveWriteFileSystem _failing;
 };
 
+int groundSwordCount() {
+    return static_cast<int>(std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+        return sprite.uObjectDescID != 0 && sprite.containing_item.itemId == ITEM_CRUDE_LONGSWORD;
+    }));
+}
+
+void dropSword(EngineController &game) {
+    pParty->setHoldingItem(Item(ITEM_CRUDE_LONGSWORD));
+    game.pressAndReleaseButton(BUTTON_LEFT, 240, 170); // A click in the viewport drops the held item.
+    game.tick();
+}
+
 std::string prepareOutdoorCaptureProbe() {
     pOutdoor->lastVisitTime = Time::fromTicks(pParty->GetPlayingTime().ticks() - 1);
     pSpriteObjects.emplace_back(); // A free slot that save compaction would remove.
@@ -272,6 +284,55 @@ GAME_TEST(MM7SaveFailure, QuickWriteFailureKeepsSlotAndReportsError) {
     EXPECT_EQ(engine->_statusBar->get(), localization->str(LSTR_ERROR));
     for (int i = 0; i < 5; ++i)
         EXPECT_FALSE(ufs->exists(fmt::format("saves/quicksave{}.mm7", i)));
+}
+
+GAME_TEST(MM7SaveFailure, FailedAutosaveKeepsLeftMap) {
+    // A failed autosave on a map change lost the map the party left, silently. A sword dropped in Harmondale was gone
+    // when the party came back.
+    auto mapTape = tapes.map();
+    auto statusTape = tapes.statusBar();
+    auto groundSwordsTape = tapes.custom([] { return groundSwordCount(); });
+    game.startNewGame();
+    game.teleportTo(MAP_HARMONDALE, Vec3f(0, 22200, 2384), 90); // Next to the north edge, facing it.
+    test.startTaping();
+    dropSword(game);
+    {
+        ScopedFailingSaveWrite failingWrite;
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(10); // The party walks off the edge and the travel window opens.
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+        game.skipLoadingScreen();
+    }
+    game.teleportTo(MAP_HARMONDALE, Vec3f(0, 22200, 2384), 90);
+
+    EXPECT_EQ(mapTape, tape(MAP_HARMONDALE, MAP_TULAREAN_FOREST, MAP_HARMONDALE));
+    EXPECT_EQ(groundSwordsTape, tape(1, 0, 1));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_ERROR));
+}
+
+GAME_TEST(MM7SaveFailure, FailedNewGameAutosaveStartsFreshWorld) {
+    // A New Game whose autosave failed to write went on in the previous game's world. A sword the previous party
+    // dropped in Harmondale still lay there.
+    auto mapTape = tapes.map();
+    auto statusTape = tapes.statusBar();
+    auto groundSwordsTape = tapes.custom([] { return groundSwordCount(); });
+    game.startNewGame();
+    game.teleportTo(MAP_HARMONDALE, Vec3f(0, 22200, 2384), 90); // Next to the north edge, facing it.
+    test.startTaping();
+    dropSword(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave. The session now holds Harmondale with the sword.
+    game.tick();
+    {
+        ScopedFailingSaveWrite failingWrite;
+        game.startNewGame();
+    }
+    game.teleportTo(MAP_HARMONDALE, Vec3f(0, 22200, 2384), 90);
+
+    EXPECT_EQ(mapTape, tape(MAP_HARMONDALE, MAP_EMERALD_ISLAND, MAP_HARMONDALE));
+    EXPECT_EQ(groundSwordsTape.frontBack(), tape(1, 0));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_ERROR));
 }
 
 GAME_TEST(MM7LoadAdmission, CorruptBodyRefusesBeforeLiveStateChanges) {

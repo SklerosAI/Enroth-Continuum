@@ -5,11 +5,14 @@ MM8's continuing source, installed opening-area playtest, accepted contracts and
 ## Current state
 
 The owner has resumed with **200 further fixed requirements** from the completed census of **360 checked and
-300 open**. The new target is **560 checked and 100 open**. The round has 78 of 200 requirements accepted. 122 remain. Prioritize
+300 open**. The new target is **560 checked and 100 open**. The round has 80 of 200 requirements accepted. 120 remain. Prioritize
 remaining systems, keep development headless and on SSD, and show one current capture representing each work area.
 Full checkpoints follow twenty-five accepted requirements, with focused coherent batches and file-boundary gates
 between them. Restricted source/docs-only Opus lanes continue under the existing approval. Earlier stopped-round
 records below remain historical evidence and do not constrain the newly authorized scope.
+
+The MM8 indoor view widens like the GrayFace patch and monster variants use the approved recolours. The round
+reaches eighty of two hundred whole requirements.
 
 Valkyrie joins the Ravenshore Inn as MM8's built-in Dragoon recruit. The round reaches seventy-eight of two
 hundred whole requirements.
@@ -797,12 +800,12 @@ owns accepted scope and modes, and detailed source/receipt identities stay priva
 | --- | ---: | ---: | ---: | ---: |
 | Foundations | 15 | 15 | 15 | 15 |
 | Main delivery | 78 | 162 | 293 | 445 |
-| GrayFace entries | 61 | 67 | 130 | 189 |
+| GrayFace entries | 61 | 67 | 132 | 189 |
 | Deferred future | 0 | 0 | 0 | 11 |
-| Total | 154 | 244 | 438 | 660 |
+| Total | 154 | 244 | 440 | 660 |
 
-The current census is **438 of 660**, or 66.4%, with **222 open**. Excluding foundations and separately deferred
-work gives **423 of 634 active delivery/GrayFace requirements**, or 66.7%. These are fixed requirement counts,
+The current census is **440 of 660**, or 66.7%, with **220 open**. Excluding foundations and separately deferred
+work gives **425 of 634 active delivery/GrayFace requirements**, or 67.0%. These are fixed requirement counts,
 not engineering effort, player readiness or campaign completion. The earlier bounded-outcome rounds use a
 different denominator. The coded-system inventory below retains its independent production-baseline meanings.
 

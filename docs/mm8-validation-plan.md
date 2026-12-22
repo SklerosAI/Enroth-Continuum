@@ -516,3 +516,6 @@ seventy-seven of two hundred whole requirements.
 
 Valkyrie joins the Ravenshore Inn as MM8's built-in Dragoon recruit. The round reaches seventy-eight of two
 hundred whole requirements.
+
+The MM8 indoor view widens like the GrayFace patch and monster variants use the approved recolours. The round
+reaches eighty of two hundred whole requirements.

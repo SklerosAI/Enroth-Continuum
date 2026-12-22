@@ -4109,6 +4109,16 @@ Valkyrie, a free level 5 human Dragoon, waits at the Ravenshore Inn whenever the
 older campaign gains her when loaded. Before promotion a Dragoon has MM7's Lancer limits, and the Knight promotion
 makes her a Dragon Knight. Dragoon stays selectable at New Game.
 
+### GF-E9
+
+Indoors the MM8 view now widens like the GrayFace patch, 76.2 degrees across the classic 640x480 view and wider on wide
+windows. The fix_mm8_indoor_fov option restores the vanilla 60 degrees.
+
+### GF-D18
+
+The monster colour variants use the owner-approved recolours, rebuilt at load from the shipped palettes and only when the
+palettes are the originals. The fix_mm8_monster_palettes option restores the vanilla colours.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

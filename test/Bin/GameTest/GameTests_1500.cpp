@@ -2,6 +2,8 @@
 #include <array>
 #include <memory>
 #include <chrono>
+#include <cmath>
+#include <numbers>
 #include <unordered_set>
 #include <ranges>
 #include <string>
@@ -24,6 +26,8 @@
 #include "Engine/Objects/SpriteObject.h"
 
 #include "Library/Random/SequentialRandomEngine.h"
+
+#include "Utility/Exception.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
@@ -976,7 +980,7 @@ GAME_TEST(Issues, Issue1898) {
     EXPECT_EQ(charHealth.delta(), totalHealth.delta()); // all health lost from one character
 }
 
-GAME_TEST(Issues, Issue1890) {
+GAME_TEST(Issues, Issue1890a) {
     // Leaving the Mercenary Guild, the party landed inside the first step of the stairs in Tatalia instead of on top of it.
     // Stuck in the step, it was held back when walking forward.
     test.prepareForNextTest(125, RANDOM_ENGINE_MERSENNE_TWISTER); // 125 ms is exactly 16 game ticks, every frame moves the party equally.
@@ -999,6 +1003,50 @@ GAME_TEST(Issues, Issue1890) {
     EXPECT_EQ(zTape.front(), 3088); // Arrived on top of the first step.
     EXPECT_LT(zTape.adjacentDeltas().max(), 0); // Only goes down. A party stuck in the step gets pushed up and out of it by collisions.
     EXPECT_EQ(steps.min(), steps.max()); // The party moves the same distance every frame.
+}
+
+GAME_TEST(Issues, Issue1890b) {
+    // After leaving the Mercenary Guild, the Wine Cellar door in Tatalia put the party high above the cellar floor, at the
+    // height of the Guild's exit.
+    auto mapTape = tapes.map();
+    auto zTape = tapes.custom([] { return static_cast<int>(pParty->pos.z); });
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    game.teleportTo(MAP_MERCENARY_GUILD, Vec3f(896, 2700, 1), 270); // Facing the exit door.
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, MAP_TATALIA);
+    const auto door = std::ranges::find_if(pOutdoor->faces, [](const BLVFace &face) { return face.eventId == 501 && face.Clickable(); });
+    ASSERT_NE(door, pOutdoor->faces.end());
+    const int doorFace = door - pOutdoor->faces.begin();
+    bool pointed = false;
+    for (float distance : {150.0f, 300.0f, -150.0f, -300.0f}) {
+        Vec3f position = door->boundingBox.center() + distance * door->facePlane.normal;
+        position.z = door->boundingBox.z1;
+        const int yaw = std::lround(std::atan2(-distance * door->facePlane.normal.y, -distance * door->facePlane.normal.x) * 180 / std::numbers::pi);
+        game.teleportTo(MAP_TATALIA, position, yaw); // In front of the Wine Cellar door, facing it.
+        try {
+            game.pointMouseAtFace(doorFace);
+            pointed = true;
+            break;
+        } catch (const Exception &) {
+            // The door is out of view from this side.
+        }
+    }
+    ASSERT_TRUE(pointed);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    test.startTaping();
+    game.tick(10); // A party put above the floor falls down to it.
+    EXPECT_EQ(mapTape, tape(MAP_WINE_CELLAR));
+    EXPECT_LE(zTape.max(), 1); // Arrived on the cellar floor.
 }
 
 // 1900

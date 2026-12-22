@@ -447,6 +447,36 @@ GAME_TEST(MM6ElementalSpells, RockBlastAndDeathBlossom) {
     }
 }
 
+GAME_TEST(MM6ElementalSpells, RockBlastLeavesFromTheCastersPortrait) {
+    // Rock Blast rolled off from the portrait left of its caster's, and from the middle of the party for the first
+    // character.
+    auto rocksTape = tapes.custom([] {
+        // Who threw each flying rock, and how far left of the party it flies.
+        std::vector<std::pair<int, int>> result;
+        const Vec3f left(-TrigLUT.sin(pParty->_viewYaw), TrigLUT.cos(pParty->_viewYaw), 0);
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID != 0 && std::to_underlying(sprite.spriteId) == 4070)
+                result.emplace_back(sprite.spell_caster_pid.id(), std::lround(dot(sprite.vPosition - pParty->pos, left)));
+        return result;
+    });
+    enterFirstMapFromNewGame(game);
+    for (int caster : {KNIGHT, CLERIC, SORCERER, DRUID})
+        teachSpell(caster, mm6::SPELL_ROCK_BLAST, CombinedSkillValue(1, MASTERY_NOVICE));
+    test.startTaping();
+
+    for (int caster : {KNIGHT, CLERIC, SORCERER, DRUID})
+        castFromSpellbook(game, mm6::SPELL_ROCK_BLAST, caster);
+
+    // The portraits sit 24 and 8 units to either side of the party's middle, the rock keeps its offset as it rolls ahead.
+    const auto rocks = rocksTape.flatten();
+    for (auto [caster, left] : {std::pair(KNIGHT, 24), std::pair(CLERIC, 8), std::pair(SORCERER, -8), std::pair(DRUID, -24)}) {
+        SCOPED_TRACE(fmt::format("caster={}", caster));
+        const auto thrown = rocks.filter([caster](const std::pair<int, int> &rock) { return rock.first == caster; });
+        ASSERT_GT(thrown.size(), 0);
+        EXPECT_EQ(thrown.front().second, left);
+    }
+}
+
 GAME_TEST(MM6ElementalSpells, StunAndTurnToStone) {
     // Stun and Turn to Stone were turned down as not available. Stun adds to a monster's recovery without hurting it. Turn to Stone petrifies it for 5 minutes per skill point.
     for (SpellId spell : {mm6::SPELL_STUN, mm6::SPELL_TURN_TO_STONE}) {

@@ -417,6 +417,30 @@ GAME_TEST(MM6Dungeons, AngelaGreeting) {
     EXPECT_EQ(speechTape.flatten(), tape(SPEECH_GOOD_DAY));
 }
 
+GAME_TEST(MM6Dungeons, LairOfTheWolfCorridorWallBlocksWalking) {
+    // The party walked through a corridor wall in the Lair of the Wolf.
+    // Fixture: no actors. The party walks along the corridor into its west wall, once in front of the panel it couldn't
+    // pass and once in front of the panel it walked through.
+    std::vector<float> stops;
+    for (float y : {-12736.0f, -12864.0f}) {
+        SCOPED_TRACE(y);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        startNewGameThroughInput(game);
+        game.teleportTo(pMapTable->GetMapInfo("d17.blv"), Vec3f(1920, y, 1568), 180); // In the corridor, facing the wall.
+        auto xTape = tapes.custom([] { return pParty->pos.x; });
+        auto sectorTape = tapes.custom([] { return pIndoor->GetSector(pParty->pos); });
+        test.startTaping();
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(10); // The party walks up to the wall.
+        game.releaseKey(PlatformKey::KEY_UP);
+        EXPECT_EQ(sectorTape.size(), 1);
+        EXPECT_GT(xTape.min(), 1792 + pParty->radius / 2); // Collision keeps the party a radius away from the wall.
+        stops.push_back(xTape.back());
+    }
+    EXPECT_EQ(stops[0], stops[1]);
+}
+
 GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
     // The Abandoned Temple's monsters never noticed the party, and the party could rest next to them. Now the bats of
     // the entrance hall bite and the party can't rest there. In the cage room, far from every monster, it rests and
@@ -456,6 +480,33 @@ GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
     EXPECT_EQ(hpTape.back(), hpTape.front()); // And the rest healed everyone.
     EXPECT_EQ(conditionTape.back(), tape(CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD));
     EXPECT_GE(timeTape.back() - timeTape.front(), Duration::fromHours(8));
+}
+
+GAME_TEST(MM6Dungeons, RestInDragoonsCavernsCostsFood) {
+    // Resting in the Dragoons' Caverns cost no food while the party had one particular quest open.
+    // Fixture: no actors and no rest encounters, so that the rest runs its full eight hours.
+    for (bool quest : {false, true}) {
+        SCOPED_TRACE(quest);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        startNewGameThroughInput(game);
+        pParty->_questBits[static_cast<QuestBit>(98)] = quest; // The quest whose bit is MM7's rebuilt Castle Harmondale.
+        const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance("d06.blv");
+        ASSERT_TRUE(entrance);
+        game.teleportTo(pMapTable->GetMapInfo("d06.blv"), entrance->placement.pos, 0); // Where the cavern door puts the party.
+        MapData &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+        const auto encounterChance = map.encounterChance;
+        MM_AT_SCOPE_EXIT(map.encounterChance = encounterChance);
+        map.encounterChance = 0;
+        auto foodTape = tapes.food();
+        auto timeTape = tapes.time();
+        test.startTaping();
+
+        restAndHeal(game);
+
+        EXPECT_EQ(foodTape, tape(7, 5)); // A dungeon rest costs two food.
+        EXPECT_GE(timeTape.back() - timeTape.front(), Duration::fromHours(8));
+    }
 }
 
 GAME_TEST(MM6Dungeons, AbandonedTemplePartlyLootedChestReopensWithoutTakingAnotherItem) {
@@ -734,6 +785,37 @@ GAME_TEST(MM6Dungeons, GharikForgeFloorAndChests) {
     // Every character takes the timer's 25 fire damage at least once while the party stands on the hot floor.
     for (int i = 0; i < 4; i++)
         EXPECT_LT(std::ranges::min(hpTape, {}, [i](const auto &hps) { return hps[i]; })[i], 2000) << i;
+}
+
+GAME_TEST(MM6Dungeons, GharikForgeMonstersGiveExperienceAndGold) {
+    // Monsters in Gharik's Forge gave no experience when killed and no gold when looted.
+    // Fixture: the party gets 2000 HP, 200 might and 200 accuracy, a new party doesn't survive the forge.
+    startNewGameThroughInput(game);
+    useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("oute3.odm"), 103); // Gharik's Forge, on its island.
+    confirmTransition(game);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d18.blv"));
+    strengthenParty();
+    int target = -1; // The nearest monster whose race carries gold.
+    for (Actor &actor : pActors)
+        if (!actor.IsNotAlive() && pMonsterStats->infos[actor.monsterInfo.id].goldDiceRolls > 0 &&
+            (target < 0 || (actor.pos - pParty->pos).length() < (pActors[target].pos - pParty->pos).length()))
+            target = actor.id;
+    ASSERT_GE(target, 0);
+    auto stateTape = actorTapes.aiState(target);
+    auto expTape = tapes.totalExperience();
+    auto goldTape = tapes.gold();
+    test.startTaping();
+
+    killActor(game, target);
+    lootMM6CampaignChainCorpse(game, target);
+    if (current_screen_type == SCREEN_MONSTER_LOOT) {
+        game.pressGuiButton("MonsterLoot_Take");
+        game.tick();
+    }
+
+    EXPECT_CONTAINS(stateTape, Dead);
+    EXPECT_GT(expTape.delta(), 0);
+    EXPECT_GT(goldTape.delta(), 0);
 }
 
 GAME_TEST(MM6Dungeons, TempleDoorDialogArt) {

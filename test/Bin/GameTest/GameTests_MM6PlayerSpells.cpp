@@ -86,6 +86,8 @@ static constexpr int KNIGHT = 0;
 static constexpr int CLERIC = 1;
 static constexpr int SORCERER = 2;
 static constexpr int DRUID = 3;
+static constexpr ItemId kFlyScroll = static_cast<ItemId>(220);
+static constexpr ItemId kWaterWalkScroll = static_cast<ItemId>(226);
 
 static PlatformKey characterKey(int characterIndex) {
     return static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + characterIndex);
@@ -213,6 +215,11 @@ static void lookAtStats(EngineController &game, int characterIndex) {
     game.tick();
 }
 
+static void readScroll(EngineController &game, int characterIndex, Pointi cell) {
+    drinkFromBackpack(game, characterIndex, cell); // A scroll dropped on the paperdoll is read.
+    game.tick(); // The character screen closes, the reader casts on the next frame.
+}
+
 GAME_TEST(MM6PlayerSpells, Fly) {
     // MM6 Fly was turned down as not available, and the shared Fly lasted an hour per level at every mastery.
     auto mpTape = charTapes.mp(SORCERER);
@@ -256,6 +263,53 @@ GAME_TEST(MM6PlayerSpells, FlyEndsWhenTheCasterRunsDry) {
     const int64_t start = std::get<2>(flightTape.front());
     EXPECT_EQ(flightTape, tape(std::tuple(mana, false, start), std::tuple(1, false, start), std::tuple(1, true, start), std::tuple(1, true, start + 1),
                                std::tuple(0, true, start + 1), std::tuple(0, true, start + 2), std::tuple(0, false, start + 2)));
+}
+
+GAME_TEST(MM6PlayerSpells, FlyScrollOverLongerFlyKeepsTheDrain) {
+    // A Fly scroll read while a longer cast Fly was up made that flight free, the caster's spell points stopped draining.
+    auto mpTape = charTapes.mp(SORCERER);
+    auto readerMpTape = charTapes.mp(KNIGHT);
+    auto flyTape = partyBuffDurationTape(tapes, PARTY_BUFF_FLY);
+    auto flyingTape = tapes.custom([] { return pParty->bFlying; });
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_FLY, CombinedSkillValue(10, MASTERY_MASTER)); // Ten hours of flight, the scroll gives five.
+    const Pointi scroll = pParty->pCharacters[KNIGHT].inventory.add(Item(kFlyScroll)).geometry().topLeft();
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_FLY);
+    readScroll(game, KNIGHT, scroll);
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10); // The party rises clear of the ground.
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    game.tick(200); // Ten game minutes, a spell point drains every five.
+
+    EXPECT_EQ(flyTape.max(), Duration::fromHours(10));
+    EXPECT_EQ(mpTape.adjacentDeltas().unique(), tape(-mm6::spellManaRecovery(mm6::SPELL_FLY, MASTERY_MASTER).mana, -1));
+    EXPECT_EQ(readerMpTape, tape(0));
+    EXPECT_EQ(flyingTape, tape(false, true));
+}
+
+GAME_TEST(MM6PlayerSpells, ShorterFlyOverFlyScrollKeepsTheFlight) {
+    // A Fly cast that would end before the scroll flight already up handed that flight to the scroll's reader, and the
+    // party dropped at the first drain because the reader had no spell points.
+    auto readerMpTape = charTapes.mp(KNIGHT);
+    auto flyTape = partyBuffDurationTape(tapes, PARTY_BUFF_FLY);
+    auto flyingTape = tapes.custom([] { return pParty->bFlying; });
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_FLY, CombinedSkillValue(3, MASTERY_MASTER)); // Three hours of flight, the scroll gives five.
+    const Pointi scroll = pParty->pCharacters[KNIGHT].inventory.add(Item(kFlyScroll)).geometry().topLeft();
+    test.startTaping();
+
+    readScroll(game, KNIGHT, scroll);
+    castFromSpellbook(game, mm6::SPELL_FLY);
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10); // The party rises clear of the ground.
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    game.tick(200); // Ten game minutes, a spell point drains every five.
+
+    EXPECT_EQ(flyTape.max(), Duration::fromHours(5));
+    EXPECT_EQ(readerMpTape, tape(0));
+    EXPECT_EQ(flyingTape, tape(false, true));
 }
 
 GAME_TEST(MM6PlayerSpells, Jump) {
@@ -322,6 +376,34 @@ GAME_TEST(MM6PlayerSpells, WaterWalk) {
         }
         EXPECT_EQ(onWaterTape.back(), waterWalk);
         EXPECT_EQ(drowningTape.back(), !waterWalk);
+    }
+}
+
+GAME_TEST(MM6PlayerSpells, WaterWalkScroll) {
+    // A Water Walk scroll failed for a reader without spell points, and a reader with spell points paid for the walk on
+    // the water. Like scroll flight, a scroll's walk on water has no spell-point owner.
+    for (int reader : {KNIGHT, SORCERER}) {
+        SCOPED_TRACE(fmt::format("reader={}", reader));
+        test.prepareForNextTest();
+        auto mpTape = charTapes.mp(reader);
+        auto waterWalkTape = partyBuffDurationTape(tapes, PARTY_BUFF_WATER_WALK);
+        auto onWaterTape = tapes.custom([] { return static_cast<bool>(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER); });
+        auto drowningTape = tapes.custom([] { return static_cast<bool>(pParty->uFlags & PARTY_FLAG_WATER_DAMAGE); });
+        enterFirstMapFromNewGame(game);
+        const Pointi scroll = pParty->pCharacters[reader].inventory.add(Item(kWaterWalkScroll)).geometry().topLeft();
+        test.startTaping();
+
+        readScroll(game, reader, scroll);
+        game.runGameRoutine([] { pParty->pos = waterAhead(); });
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(6); // The party drops from shore height to the water and walks out over it.
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick(400); // Twenty game minutes on the water, the walk drains a spell point every twenty.
+
+        EXPECT_EQ(waterWalkTape.max(), Duration::fromHours(5)); // A scroll casts at Master with skill 5.
+        EXPECT_EQ(mpTape.size(), 1);
+        EXPECT_TRUE(onWaterTape.back());
+        EXPECT_FALSE(drowningTape.back());
     }
 }
 

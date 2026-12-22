@@ -39,6 +39,11 @@ void PrintTo(const DrawnLine &line, std::ostream *stream) {
             << int(line.color.g) << ", " << int(line.color.b) << ")";
 }
 
+void PrintTo(const DrawnTextBounds &text, std::ostream *stream) {
+    *stream << "\"" << text.text << "\" covering (" << text.bounds.x << ", " << text.bounds.y << ", " << text.bounds.w << ", "
+            << text.bounds.h << ") in (" << text.frame.x << ", " << text.frame.y << ", " << text.frame.w << ", " << text.frame.h << ")";
+}
+
 void PrintTo(const DrawnSegment &segment, std::ostream *stream) {
     *stream << "(" << segment.start.x << ", " << segment.start.y << ")-(" << segment.end.x << ", " << segment.end.y << ") in ("
             << int(segment.color.r) << ", " << int(segment.color.g) << ", " << int(segment.color.b) << ")";
@@ -294,6 +299,10 @@ TestMultiTape<DrawnText> CommonTapeRecorder::drawnTexts() {
 
 TestMultiTape<DrawnLine> CommonTapeRecorder::titleLines() {
     return _controller->recordFunctionTape<DrawnLine>(CALL_GUIWINDOW_DRAWN_TITLE_LINE);
+}
+
+TestMultiTape<DrawnTextBounds> CommonTapeRecorder::textBounds() {
+    return _controller->recordFunctionTape<DrawnTextBounds>(CALL_DRAWN_TEXT_BOUNDS);
 }
 
 TestMultiTape<DrawnSegment> CommonTapeRecorder::lineSegments() {

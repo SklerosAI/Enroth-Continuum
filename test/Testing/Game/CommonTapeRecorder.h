@@ -30,6 +30,7 @@ void PrintTo(const DrawnQuad &quad, std::ostream *stream);
 void PrintTo(const DrawnText &text, std::ostream *stream);
 void PrintTo(const DrawnLine &line, std::ostream *stream);
 void PrintTo(const DrawnSegment &segment, std::ostream *stream);
+void PrintTo(const DrawnTextBounds &text, std::ostream *stream);
 
 class CommonTapeRecorder {
  public:
@@ -151,6 +152,8 @@ class CommonTapeRecorder {
     TestMultiTape<DrawnText> drawnTexts(); // Like allGUIWindowsText, but with the color each string was drawn in.
 
     TestMultiTape<DrawnLine> titleLines(); // Lines drawn by GUIWindow::DrawTitleText, where they start and their color.
+
+    TestMultiTape<DrawnTextBounds> textBounds(); // Boxes covered by drawn strings and title lines, and their frames.
 
     /**
      * Return a tape object of SpecialAttackTypes listing all the special attack attempts on the party.

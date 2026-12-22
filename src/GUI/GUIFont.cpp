@@ -13,6 +13,9 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/EngineCallObserver.h"
+
+#include "Utility/ScopeGuard.h"
 
 static Color parseColorTag(const char *tag, const Color &defaultColor) {
     char color_code[20];
@@ -373,6 +376,12 @@ void GUIFont::DrawText(const Recti &rect, Pointi position, Color defaultColor, s
 
     render->BeginTextNew(_texture.get());
 
+    Recti bounds;
+    auto notifyBounds = ScopeGuard([&] {
+        if (engine->callObserver && !bounds.isEmpty())
+            engine->callObserver->notify(CALL_DRAWN_TEXT_BOUNDS, DrawnTextBounds{std::string(text), bounds, rect});
+    });
+
     if (!position.x) {
         position.x = 12;
     }
@@ -443,6 +452,7 @@ void GUIFont::DrawText(const Recti &rect, Pointi position, Color defaultColor, s
             Recti dstRect(out_x, out_y, _font.metrics(c).width, _font.height());
 
             render->DrawTextNew(srcRect, dstRect, {draw_color, shadowColor});
+            bounds = bounds.isEmpty() ? dstRect : bounds | dstRect;
 
             out_x += _font.metrics(c).width;
             if (i < len - 1) {

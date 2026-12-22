@@ -5,6 +5,7 @@
 
 #include "Library/Color/Color.h"
 #include "Library/Geometry/Point.h"
+#include "Library/Geometry/Rect.h"
 
 enum class EngineCall {
     CALL_PLAY_SOUND,
@@ -22,9 +23,10 @@ enum class EngineCall {
     CALL_PLAY_SPEECH,
     CALL_VIDEO_REQUEST,
     CALL_DRAW_2D_LINE,
+    CALL_DRAWN_TEXT_BOUNDS,
 
     CALL_FIRST = CALL_PLAY_SOUND,
-    CALL_LAST = CALL_DRAW_2D_LINE
+    CALL_LAST = CALL_DRAWN_TEXT_BOUNDS
 };
 using enum EngineCall;
 
@@ -72,6 +74,18 @@ struct DrawnSegment {
     Color color;
 
     friend bool operator==(const DrawnSegment &l, const DrawnSegment &r) = default;
+};
+
+/**
+ * Payload of `CALL_DRAWN_TEXT_BOUNDS`, a string drawn by `GUIFont::DrawText` or a line drawn by
+ * `GUIWindow::DrawTitleText`, the box its glyphs cover and the frame it was drawn into.
+ */
+struct DrawnTextBounds {
+    std::string text;
+    Recti bounds;
+    Recti frame;
+
+    friend bool operator==(const DrawnTextBounds &l, const DrawnTextBounds &r) = default;
 };
 
 /**

@@ -52,9 +52,62 @@ static std::vector<std::string> missingArt(const TestMultiTape<std::string> &tex
     return result;
 }
 
+static std::vector<std::string> overflowingText(const TestMultiTape<DrawnTextBounds> &texts) {
+    // Strings whose glyphs reach past the left or right edge of their frame, or off the 640x480 screen.
+    const Recti screen(0, 0, 640, 480);
+    std::set<std::string> result;
+    for (const DrawnTextBounds &text : texts.flatten()) {
+        const bool fitsFrame = text.bounds.x >= text.frame.x && text.bounds.x + text.bounds.w <= text.frame.x + text.frame.w;
+        if (!fitsFrame || !screen.contains(text.bounds))
+            result.insert(text.text);
+    }
+    return {result.begin(), result.end()};
+}
+
 static void pressAction(EngineController &game, InputAction action) {
     game.pressAndReleaseKey(keyboardActionMapping->keyFor(action));
     game.tick(2); // The world key queues its window for the next frame.
+}
+
+static void walkCharacterScreensAndHouse(EngineController &game) {
+    // Opens the inventory, stats, skills and awards tabs, then talks to the proprietor of house 1.
+    pressAction(game, INPUT_ACTION_OPEN_INVENTORY);
+    for (PlatformKey key : {PlatformKey::KEY_C, PlatformKey::KEY_S, PlatformKey::KEY_A, PlatformKey::KEY_ESCAPE}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(1));
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    if (currentHouseNpc == -1) {
+        game.pressGuiButton("House_Npc0");
+        game.tick();
+    }
+}
+
+static void walkBooksRestAndMenu(EngineController &game) {
+    // Opens the four books, the rest screen on house 107's doorstep, then clicks the sound and gamma arrows in the menu.
+    for (InputAction action : {INPUT_ACTION_OPEN_QUESTS, INPUT_ACTION_OPEN_AUTONOTES, INPUT_ACTION_OPEN_MAP,
+                               INPUT_ACTION_OPEN_CALENDAR}) {
+        pressAction(game, action);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)); // Its doorstep is quiet enough to rest on.
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(345, 212)); // The sound volume's left arrow.
+    game.tick();
+    game.pressGuiButton("Controls_Video");
+    game.tick();
+    game.pressGuiButton("Video_GammaDecrease");
+    game.tick();
 }
 
 static void enterDungeon(EngineController &game, std::string_view dungeon) {
@@ -148,17 +201,7 @@ GAME_TEST(MM8Round52Data, CharacterScreensAndHouseDialogueDrawOnlyArtMM8Ships) {
     auto textures = tapes.hudTextures();
     test.startTaping();
     game.tick();
-    pressAction(game, INPUT_ACTION_OPEN_INVENTORY);
-    for (PlatformKey key : {PlatformKey::KEY_C, PlatformKey::KEY_S, PlatformKey::KEY_A, PlatformKey::KEY_ESCAPE}) {
-        game.pressAndReleaseKey(key);
-        game.tick();
-    }
-    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(1));
-    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
-    if (currentHouseNpc == -1) {
-        game.pressGuiButton("House_Npc0");
-        game.tick();
-    }
+    ASSERT_NO_FATAL_FAILURE(walkCharacterScreensAndHouse(game));
     EXPECT_TRUE(screen.contains(SCREEN_CHARACTERS));
     EXPECT_TRUE(screen.contains(SCREEN_HOUSE));
     EXPECT_EQ(tab, tape(WINDOW_NULL, WINDOW_CHARACTER_INVENTORY, WINDOW_CHARACTER_STATS, WINDOW_CHARACTER_SKILLS,
@@ -178,34 +221,28 @@ GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
     auto gamma = tapes.custom([] { return engine->config->graphics.Gamma.value(); });
     test.startTaping();
     game.tick();
-    for (InputAction action : {INPUT_ACTION_OPEN_QUESTS, INPUT_ACTION_OPEN_AUTONOTES, INPUT_ACTION_OPEN_MAP,
-                               INPUT_ACTION_OPEN_CALENDAR}) {
-        pressAction(game, action);
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        game.tick();
-    }
-    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)); // Its doorstep is quiet enough to rest on.
-    game.goToGame();
-    game.pressAndReleaseKey(PlatformKey::KEY_R);
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    game.pressGuiButton("GameMenu_Controls");
-    game.tick();
-    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(345, 212)); // The sound volume's left arrow.
-    game.tick();
-    game.pressGuiButton("Controls_Video");
-    game.tick();
-    game.pressGuiButton("Video_GammaDecrease");
-    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walkBooksRestAndMenu(game));
     EXPECT_TRUE(screen.contains(SCREEN_BOOKS));
     EXPECT_TRUE(screen.contains(SCREEN_REST));
     EXPECT_TRUE(screen.contains(SCREEN_MENU));
     EXPECT_EQ(volume.delta(), -1);
     EXPECT_EQ(gamma.delta(), -1);
     EXPECT_EQ(missingArt(textures), std::vector<std::string>());
+}
+
+GAME_TEST(MM8Round52Data, TextOnTheWalkedScreensFitsItsFrames) {
+    // Every string the character screens, house dialogue, books, rest screen and game menu draw stays inside the frame
+    // it is drawn into, in the font the screen uses.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    auto texts = tapes.textBounds();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walkCharacterScreensAndHouse(game));
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(walkBooksRestAndMenu(game));
+    EXPECT_GT(texts.flatten().size(), 0u);
+    EXPECT_EQ(overflowingText(texts), std::vector<std::string>());
 }
 
 GAME_TEST(MM8Round52Data, DungeonDoorsPlayTheirMapsNativeSound) {

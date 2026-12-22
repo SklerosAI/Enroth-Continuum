@@ -347,8 +347,12 @@ void GUIWindow::DrawTitleText(GUIFont *pFont, int horizontalMargin, int vertical
     Color lastcolor = color;
     while (std::getline(stream, line)) {
         int x_offset = pFont->AlignText_Center(width, line);
-        if (engine->callObserver)
+        if (engine->callObserver) {
             engine->callObserver->notify(CALL_GUIWINDOW_DRAWN_TITLE_LINE, DrawnLine{line, {x + x_offset, y}, lastcolor});
+            const Recti bounds(x + x_offset, y, pFont->GetLineWidth(line), pFont->GetHeight());
+            if (!bounds.isEmpty())
+                engine->callObserver->notify(CALL_DRAWN_TEXT_BOUNDS, DrawnTextBounds{line, bounds, frameRect});
+        }
         lastcolor = pFont->DrawTextLine(line, lastcolor, color, {x + x_offset, y});
         y += pFont->GetHeight() - lineSpacing;
     }

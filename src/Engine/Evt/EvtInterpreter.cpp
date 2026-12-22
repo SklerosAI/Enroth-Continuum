@@ -1591,8 +1591,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     return {EVT_FLOW_JUMP, ir.target_step};
             break;
         case EVENT_ChangeDoorState:
-            if (engine->gameTitle() == GameTitle::MM8)
-                break; // TEMP red: MM8 scripts leave their doors alone.
             if (engine->gameTitle() == GameTitle::MM6 && ir.data.door_descr.door_action == DOOR_ACTION_SWITCH &&
                 engine->config->gameplay.FixDoorStateSwitch.value()) {
                 mm6::switchDoorEvenIfMoving(ir.data.door_descr.door_id);
@@ -1852,8 +1850,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             Mastery mastery = ir.data.spell_descr.spell_mastery;
             if (engine->gameTitle() == GameTitle::MM8 && (mastery < MASTERY_NOVICE || mastery > MASTERY_GRANDMASTER))
                 mastery = MASTERY_NOVICE; // MM8-Rel.exe casts an out-of-range mastery as novice (0x4473C6).
-            if (engine->gameTitle() == GameTitle::MM8)
-                mastery = MASTERY_NOVICE; // TEMP red: MM8 scripts cast every spell at novice.
             eventCastSpell(spell, mastery, ir.data.spell_descr.spell_level,
                          Vec3f(ir.data.spell_descr.fromx, ir.data.spell_descr.fromy, ir.data.spell_descr.fromz),
                          Vec3f(ir.data.spell_descr.tox, ir.data.spell_descr.toy, ir.data.spell_descr.toz));
@@ -1968,8 +1964,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             // ordinary next-record path. Their operands remain preserved by the parser.
             break;
         case EVENT_StatusText:
-            if (engine->gameTitle() == GameTitle::MM8)
-                break; // TEMP red: MM8 scripts show no status text.
             if (_context.source == EVT_SOURCE_GLOBAL) {
                 if (!_context.objectPid) // An NPC topic.
                     current_npc_text = pNPCTopics[ir.data.text_id - 1].pText;

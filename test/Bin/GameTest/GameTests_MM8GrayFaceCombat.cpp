@@ -532,3 +532,64 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotFromBeyondTheActiveRadiusTurnsHostile) {
         EXPECT_EQ(hostile, fixed ? tape(false, true) : tape(false));
     }
 }
+
+GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
+    // Indoors, a monster's shot stopped in mid-air at a monster of its own side instead of flying on to the party.
+    constexpr float shooterDistance = 1000;
+    constexpr float blockerDistance = 500;
+    constexpr MonsterId shooterId = static_cast<MonsterId>(110); // Fires a single fire bolt.
+    constexpr MonsterId blockerId = static_cast<MonsterId>(109); // Another monster of the shooter's family.
+    const Vec3f hall(-3200, -2816, 944); // The Abandoned Temple's great hall, level and open for 1400 to the north.
+    ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
+    engine->config->debug.NoDamage.setValue(false);
+    pParty->pCharacters[0].health = 1000; // Outlasts the bolt.
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("d05.blv"), hall, 90);
+    engine->config->debug.NoActors.setValue(false);
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8MonstersBlockingShots.setValue(fixed);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        for (SpriteObject &sprite : pSpriteObjects)
+            sprite.uObjectDescID = 0;
+        game.teleportTo(engine->_currentLoadedMapId, hall, 90);
+        const int blocker = game.spawnMonster(gf_combat::ahead(blockerDistance), blockerId, SPAWN_DUMMY)->id;
+        pActors[blocker].monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE; // Only stands in the way.
+        Actor *shooter = game.spawnMonster(gf_combat::ahead(shooterDistance), shooterId, SPAWN_STATIONARY);
+        shooter->monsterInfo.spell1UseChance = shooter->monsterInfo.spell2UseChance = shooter->monsterInfo.attack2Chance = 0;
+        const int shooterActor = shooter->id;
+        ASSERT_EQ(pActors[shooterActor].monsterInfo.attack1MissileType, MONSTER_PROJECTILE_FIRE_BOLT);
+        ASSERT_NE(pActors[blocker].monsterInfo.id, pActors[shooterActor].monsterInfo.id);
+        ASSERT_EQ(monsterTypeForMonsterId(blockerId), monsterTypeForMonsterId(shooterId));
+        ASSERT_EQ(pActors[blocker].GetActorsRelation(&pActors[shooterActor]), HOSTILITY_FRIENDLY);
+        const Vec3f party = pParty->pos;
+        const Vec3f forward = gf_combat::ahead(1) - party;
+        auto boltTape = tapes.custom([shooterActor, party, forward] {
+            std::string result = "none";
+            for (const SpriteObject &sprite : pSpriteObjects)
+                if (sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(shooterActor))
+                    result = dot(sprite.vPosition - party, forward) > blockerDistance ? "before blocker" : "past blocker";
+            return result;
+        });
+        auto blockerHp = actorTapes.hp(blocker);
+        auto partyHp = charTapes.hp(0);
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 300 && boltTape.back() == "none"; ++frame)
+            game.tick(); // The shooter takes aim and fires.
+        ASSERT_EQ(boltTape.back(), std::string("before blocker"));
+        for (int frame = 0; frame < 30 && boltTape.back() != "none"; ++frame)
+            game.tick(); // The bolt flies down the hall.
+        test.stopTaping();
+        EXPECT_EQ(blockerHp.size(), 1);
+        if (fixed) {
+            EXPECT_EQ(boltTape, tape(std::string("none"), std::string("before blocker"), std::string("past blocker"), std::string("none")));
+            EXPECT_LT(partyHp.delta(), 0);
+        } else {
+            EXPECT_EQ(boltTape.front(), std::string("none"));
+            EXPECT_MISSES(boltTape, std::string("past blocker"));
+            EXPECT_EQ(partyHp.size(), 1);
+        }
+    }
+}

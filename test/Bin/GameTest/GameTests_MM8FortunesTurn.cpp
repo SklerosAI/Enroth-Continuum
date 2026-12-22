@@ -739,7 +739,7 @@ GAME_TEST(MM8FortunesTurn, TwoPendingPreviewsCannotClaimTheSameNativeArtifact) {
     EXPECT_NE(popup()->offer().item.itemId, static_cast<ItemId>(500));
 }
 
-GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAndEveryPendingOfferThroughForkRoundTrip) {
+GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAndTheCurrentPendingOfferThroughForkRoundTrip) {
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
     mm8::FortuneState state;
@@ -759,17 +759,16 @@ GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAnd
     };
     const std::string pendingOld = offer(6, 2, false);
     const std::string pendingCurrent = offer(7, 20000, false);
-    const auto oldValue = state.offers.at(pendingOld);
     const auto currentValue = state.offers.at(pendingCurrent);
     std::string latest;
     for (uint32_t serial = 0; serial < 12050; ++serial) {
         latest = offer(7, serial, true);
         mm8::compactFortuneOffers(&state, "out01.odm", 7, {});
-        ASSERT_LE(state.offers.size(), 3u) << serial; // Exceeds the old8192-row limit without growing history.
+        ASSERT_LE(state.offers.size(), 2u) << serial; // More transactions than the codec's row limit, without growing history.
     }
-    ASSERT_EQ(state.offers.size(), 3u);
+    ASSERT_EQ(state.offers.size(), 2u);
     EXPECT_EQ(state.offers.at(latest).transaction, 12049u); // Numeric ordering wins over lexicographic9999.
-    EXPECT_EQ(state.offers.at(pendingOld), oldValue);
+    EXPECT_FALSE(state.offers.contains(pendingOld)); // Its source refilled, so nothing can claim it.
     EXPECT_EQ(state.offers.at(pendingCurrent), currentValue);
     MM8ForkState fork = makeMM8NeutralForkState(makeMM8NativeForkContext());
     fork.fortune = state;
@@ -783,10 +782,10 @@ GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAnd
     mm8::compactFortuneOffers(&state, "out01.odm", 7, {});
     EXPECT_TRUE(state.offers.contains(next));
     EXPECT_FALSE(state.offers.contains(latest));
-    EXPECT_EQ(state.offers.size(), 3u);
+    EXPECT_EQ(state.offers.size(), 2u);
 }
 
-GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireOnlyConsumedOwnersAndKeepUnknownOrPendingRows) {
+GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireUnclaimableOwnersAndKeepUnknownOrClaimableRows) {
     mm8::FortuneState state;
     const auto corpse = [&](std::string map, int generation, int actor, bool consumed) {
         mm8::FortuneOffer row;
@@ -801,27 +800,35 @@ GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireOnlyConsumedOwnersAn
     const auto removed = corpse("out01.odm", 10, 3, true);
     const auto stillDead = corpse("out01.odm", 10, 4, true);
     const auto old = corpse("out01.odm", 9, 5, true);
-    const auto pending = corpse("out01.odm", 9, 6, false);
+    const auto pendingOld = corpse("out01.odm", 9, 6, false);
+    const auto pending = corpse("out01.odm", 10, 6, false);
+    const auto pendingRemoved = corpse("out01.odm", 10, 9, false);
     const auto foreign = corpse("out02.odm", 1, 3, true);
+    const auto foreignPending = corpse("out02.odm", 1, 6, false);
     const auto future = corpse("out01.odm", 11, 7, true);
     mm8::FortuneOffer unknown = state.offers.at(removed);
     state.offers.emplace("custom-provider:opaque", unknown);
-    const std::array<uint32_t, 1> proof = {Pid::actor(3).packed()};
+    const std::array<uint32_t, 2> proof = {Pid::actor(3).packed(), Pid::actor(9).packed()};
     mm8::compactFortuneOffers(&state, "out01.odm", 10, proof);
     EXPECT_FALSE(state.offers.contains(removed));
     EXPECT_FALSE(state.offers.contains(old));
+    EXPECT_FALSE(state.offers.contains(pendingOld));
+    EXPECT_FALSE(state.offers.contains(pendingRemoved));
     EXPECT_TRUE(state.offers.contains(stillDead));
     EXPECT_TRUE(state.offers.contains(pending));
     EXPECT_TRUE(state.offers.contains(foreign));
+    EXPECT_TRUE(state.offers.contains(foreignPending));
     EXPECT_TRUE(state.offers.contains(future));
     EXPECT_TRUE(state.offers.contains("custom-provider:opaque"));
     for (int generation = 12; generation < 112; ++generation) {
         corpse("out01.odm", generation - 1, 8, true);
+        corpse("out01.odm", generation - 1, 10, false);
         mm8::compactFortuneOffers(&state, "out01.odm", generation, {});
-        EXPECT_TRUE(state.offers.contains(pending));
+        EXPECT_FALSE(state.offers.contains(pending));
         EXPECT_TRUE(state.offers.contains(foreign));
+        EXPECT_TRUE(state.offers.contains(foreignPending));
         EXPECT_TRUE(state.offers.contains("custom-provider:opaque"));
-        EXPECT_LE(state.offers.size(), 4u); // Arbitrarily many proven native refills do not accumulate completed corpses.
+        EXPECT_EQ(state.offers.size(), 3u); // Proven refills accumulate neither completed nor abandoned corpses.
     }
     Blob encoded = mm8::encodeFortuneState(state);
     mm8::FortuneState fresh;
@@ -2104,4 +2111,167 @@ GAME_TEST(MM8FortunesTurn, PendingBookshelfOfferSurvivesLeavingTheMapAndComingBa
     EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, book, std::nullopt, book, std::nullopt));
     EXPECT_EQ(held, tape(ITEM_NULL, book));
     EXPECT_EQ(receipts, tape(0, 1));
+}
+
+GAME_TEST(MM8FortunesTurn, RefillClearsAPendingBookshelfOfferAndTheRestockedShelfMakesAFreshOne) {
+    // A pending shelf offer used to stay in the save after its dungeon refilled, where nothing could ever claim it. The
+    // refill should clear it, and the next click should run the restocked shelf again for a fresh offer.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    const MapId dungeon = pMapTable->GetMapInfo("d09.blv");
+    ScopedRollback refill(&pMapTable->pInfos[dungeon].respawnIntervalDays, 0u); // d09 refills on every visit.
+    game.teleportTo(dungeon, Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    auto gate = tapes.custom([=] {
+        return engine->_currentLoadedMapId == dungeon ? std::optional(static_cast<int>(engine->_persistentVariables.mapVars[52])) : std::nullopt;
+    });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto keys = tapes.custom([] {
+        std::vector<std::string> result;
+        for (const auto &[key, receipt] : pParty->mm8Fortune.offers)
+            result.push_back(key);
+        return result;
+    });
+    auto consumed = tapes.custom([] {
+        return static_cast<int>(std::ranges::count(pParty->mm8Fortune.offers | std::views::values, true, &mm8::FortuneOffer::consumed));
+    });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    {
+        bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Book branch, first book, exhaustion tail.
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2); // The shelf event runs on the frame after the click.
+        EXPECT_TRUE(random.consumed());
+    }
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("out02.odm"))); // d09's exit.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 503, dungeon)); // The out02 door back into the refilled d09.
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    {
+        bookshelf_test::ScopedBookshelfRng random({3, 0, 0});
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        EXPECT_TRUE(random.consumed());
+    }
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    const auto book = static_cast<ItemId>(401);
+    EXPECT_EQ(gate, tape<std::optional<int>>(0, 1, std::nullopt, 0, 1));
+    EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, book, std::nullopt, book, std::nullopt));
+    EXPECT_EQ(held, tape(ITEM_NULL, book));
+    ASSERT_EQ(keys.size(), 4); // None, the first offer, none after the refill, the fresh offer.
+    EXPECT_TRUE(keys[0].empty());
+    EXPECT_EQ(keys[1].size(), 1u);
+    EXPECT_TRUE(keys[2].empty());
+    EXPECT_EQ(keys[3].size(), 1u);
+    EXPECT_NE(keys[3], keys[1]);
+    EXPECT_EQ(consumed, tape(0, 1));
+}
+
+GAME_TEST(MM8FortunesTurn, RepeatedRefillsKeepTheSavedReceiptsOfTakenAndAbandonedShelfOffersBounded) {
+    // Shelf offers left pending, and taken ones until the next click, used to stay in the save after every refill.
+    // However many times d09 refills, the save should hold at most the receipt of the current visit.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    const MapId dungeon = pMapTable->GetMapInfo("d09.blv");
+    ScopedRollback refill(&pMapTable->pInfos[dungeon].respawnIntervalDays, 0u); // d09 refills on every visit.
+    game.teleportTo(dungeon, Vec3f(), 0);
+    const size_t empty = mm8::encodeFortuneState({}).size();
+    auto gate = tapes.custom([=] {
+        return engine->_currentLoadedMapId == dungeon ? std::optional(static_cast<int>(engine->_persistentVariables.mapVars[52])) : std::nullopt;
+    });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receipts = tapes.custom([] { return static_cast<int>(pParty->mm8Fortune.offers.size()); });
+    auto saved = tapes.custom([] { return mm8::encodeFortuneState(pParty->mm8Fortune).size(); });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    for (bool take : {false, true}) {
+        for (int visit = 0; visit < 3; ++visit) {
+            ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+            {
+                bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Book branch, first book, exhaustion tail.
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick(2); // The shelf event runs on the frame after the click.
+                EXPECT_TRUE(random.consumed());
+            }
+            game.pressGuiButton(take ? "MonsterLoot_Take" : "MonsterLoot_Close");
+            game.tick();
+            if (take)
+                game.runGameRoutine([] { pParty->takeHoldingItem(); }); // Declared empty-cursor fixture for the next Take.
+            ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("out02.odm"))); // d09's exit.
+            ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 503, dungeon)); // The out02 door back into the refilled d09.
+        }
+    }
+    const auto book = static_cast<ItemId>(401);
+    EXPECT_EQ(gate, tape<std::optional<int>>(0, 1, std::nullopt, 0, 1, std::nullopt, 0, 1, std::nullopt, 0,
+                                             1, std::nullopt, 0, 1, std::nullopt, 0, 1, std::nullopt, 0));
+    EXPECT_EQ(shown.count(std::optional(book)), 6);
+    EXPECT_EQ(held, tape(ITEM_NULL, book, ITEM_NULL, book, ITEM_NULL, book, ITEM_NULL));
+    EXPECT_EQ(receipts, tape(0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0));
+    EXPECT_EQ(saved.front(), empty);
+    EXPECT_EQ(saved.back(), empty);
+    EXPECT_EQ(saved.max(), saved[1]); // Never more than one receipt.
+}
+
+GAME_TEST(MM8FortunesTurn, TakenBookshelfOfferStaysTakenThroughAReceiptRoundTripAndATripOutOfTheDungeon) {
+    // A taken shelf offer should not pay again after the Fortune receipts go through the save codec, nor after a trip
+    // out of d09 and back. Clicking the shelf again should run no draws and leave the receipts as they were.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    const MapId dungeon = pMapTable->GetMapInfo("d09.blv");
+    game.teleportTo(dungeon, Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    auto gate = tapes.custom([=] {
+        return engine->_currentLoadedMapId == dungeon ? std::optional(static_cast<int>(engine->_persistentVariables.mapVars[52])) : std::nullopt;
+    });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receipts = tapes.custom([] { return pParty->mm8Fortune; });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    {
+        bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Book branch, first book, exhaustion tail.
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2); // The shelf event runs on the frame after the click.
+        EXPECT_TRUE(random.consumed());
+    }
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    game.runGameRoutine([] { pParty->takeHoldingItem(); }); // Declared empty-cursor fixture.
+    for (bool travel : {false, true}) {
+        if (travel) {
+            ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("out02.odm"))); // d09's exit.
+            ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 503, dungeon)); // The out02 door back into d09.
+        } else {
+            ASSERT_NE(engine->_mm8SessionResources->view().forkContext, nullptr);
+            const auto &context = *engine->_mm8SessionResources->view().forkContext;
+            Blob bytes;
+            encodeMM8ForkState(captureMM8ForkState(*pParty, context), GameTitle::MM8, &bytes);
+            MM8ForkState loaded;
+            decodeMM8ForkState(bytes, GameTitle::MM8, &loaded);
+            pParty->mm8Fortune = {};
+            applyMM8ForkState(loaded, context, pParty);
+        }
+        ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+        bookshelf_test::ScopedBookshelfRng random(std::initializer_list<int>{});
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2); // The shelf event runs on the frame after the click.
+        EXPECT_EQ(std::ranges::count(random.bounds(), 6), 0);
+    }
+    const auto book = static_cast<ItemId>(401);
+    EXPECT_EQ(gate, tape<std::optional<int>>(0, 1, std::nullopt, 1));
+    EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, book, std::nullopt));
+    EXPECT_EQ(held, tape(ITEM_NULL, book, ITEM_NULL));
+    ASSERT_EQ(receipts.size(), 3); // None, the pending offer, the taken offer.
+    ASSERT_EQ(receipts[2].offers.size(), 1u);
+    EXPECT_TRUE(receipts[2].offers.begin()->second.consumed);
 }

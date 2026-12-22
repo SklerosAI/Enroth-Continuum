@@ -1136,7 +1136,6 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
             partyNewPos->x = newPosLow.x;
             partyNewPos->y = newPosLow.y;
         } else {
-            if (terr_slope_advance_x && x_advance_floor > partyNewPos->z) move_in_x = false;
             if (terr_slope_advance_y && y_advance_floor > partyNewPos->z) move_in_y = false;
 
             if (move_in_x) {

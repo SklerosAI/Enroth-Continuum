@@ -831,7 +831,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   normal/hover frames pass. Other surfaces and complete pressed/focus behavior remain open.
   Dungeon dialogs now select original special descriptions and still images. Their small picture draws after
   the MM8 panel, with repeated native-pixel interior checks. Long-heading overlap and broader surfaces remain open.
-- [ ] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
+- [x] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
 - [x] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
 - [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.
 - [ ] **UI-11** Verify native language/resource roles and test localization-sensitive widths and encoding.

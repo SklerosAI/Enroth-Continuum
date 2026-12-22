@@ -4220,6 +4220,11 @@ native refill day, and a saved game returns to both dungeons as they were.
 Character keys, rebinding, rest and door keys, the pause and main menu keys, zoom, strafe and yell all work the
 way their buttons do, and the MM8 credits show their own background art.
 
+### UI-08
+
+The MM8 save and load panels show their native rows, headers, dates, map names and preview picture, scroll the
+way the originals do and keep the preview in the view's own proportions.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

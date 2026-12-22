@@ -21,6 +21,7 @@
 #include "Engine/MM6/MM6ScopedNewGameSave.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
@@ -29,6 +30,7 @@
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/mm7_data.h"
 
 #include "Utility/Math/TrigLut.h"
@@ -390,6 +392,47 @@ GAME_TEST(MM6PlayerSpells, BoltsDontPickAnItem) {
         EXPECT_EQ(targetWindowTape, tape(WINDOW_NULL));
         EXPECT_EQ(hpTape.size(), 2);
     }
+}
+
+GAME_TEST(MM6PlayerSpells, TurnBasedWandFindsItsOwnTarget) {
+    // A turn-based Fireball wand shot opened the monster target cursor after the charge was spent, so Escape lost the
+    // charge without a shot.
+    constexpr ItemId fireballWand = static_cast<ItemId>(145);
+    enterFirstMapFromNewGame(game);
+    ASSERT_EQ(mm6::wandSpell(fireballWand), mm6::SPELL_FIREBALL);
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int monster = game.spawnMonster(pParty->pos + ahead * 1000, sturdyMonster(), SPAWN_DUMMY)->id;
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    for (int frame = 0; frame < 256 && !(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN); ++frame)
+        game.tick();
+    ASSERT_TRUE(pTurnEngine->flags & TE_PLAYER_TURN);
+    const int shooter = pParty->activeCharacterIndex();
+    game.runGameRoutine([&] {
+        CharacterInventory &inventory = pParty->pCharacters[shooter].inventory;
+        for (ItemSlot slot : {ITEM_SLOT_MAIN_HAND, ITEM_SLOT_OFF_HAND})
+            if (InventoryEntry old = inventory.entry(slot))
+                inventory.take(old);
+        Item wand(fireballWand);
+        wand.numCharges = wand.maxCharges = 10;
+        inventory.equip(ITEM_SLOT_MAIN_HAND, wand);
+    });
+    auto chargesTape = tapes.custom([shooter] {
+        InventoryConstEntry wand = pParty->pCharacters[shooter].inventory.entry(ITEM_SLOT_MAIN_HAND);
+        return wand ? wand->numCharges : -1;
+    });
+    auto targetCursorTape = tapes.custom([] { return pGUIWindow_CastTargetedSpell != nullptr; });
+    auto hpTape = actorTapes.hp(monster);
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    for (int frame = 0; frame < 100 && hpTape.size() == 1; frame++)
+        game.tick(); // The fireball flies to the monster.
+
+    EXPECT_EQ(targetCursorTape, tape(false));
+    EXPECT_EQ(chargesTape, tape(10, 9));
+    EXPECT_EQ(hpTape.size(), 2);
 }
 
 GAME_TEST(MM6PlayerSpells, ItemScreenHasMM6Art) {

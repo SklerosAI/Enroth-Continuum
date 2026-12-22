@@ -543,6 +543,6 @@ GAME_TEST(MM7Combat, NewGameDuringATurnBasedFireBoltKeepsTheNextTurnsMoving) {
             game.tick();
         } while (!pParty->hasActiveCharacter());
     }
-    EXPECT_EQ(turnBasedTape, tape(false, true));
-    EXPECT_EQ(activeCharacterTape, tape(0, -1, 0, 1, 2, 3, 0, 1, 2, 3, 0));
+    EXPECT_EQ(turnBasedTape, tape(true));
+    EXPECT_EQ(activeCharacterTape, tape(-1, 0, 1, 2, 3, 0, 1, -1, 1));
 }

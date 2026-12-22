@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <string>
@@ -14,9 +15,13 @@
 #include "Arcomage/Arcomage.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
+#include "Engine/MM8/MM8MapNotes.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Tables/AutonoteTable.h"
@@ -79,6 +84,48 @@ static WindowType openBook() {
     return current_screen_type == SCREEN_BOOKS && pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL;
 }
 
+struct MapBookBuilding {
+    Pointi point; // Where the widest map book draws the model's center.
+    std::string hint;
+};
+
+static std::optional<MapBookBuilding> mapBookBuilding(bool uncovered) {
+    // An island model that the widest map book draws where a right click shows hints, that no other hint overlaps,
+    // and whose map cells around its center are all uncovered, or all still black.
+    for (const BSPModel &model : pOutdoor->pBModels) {
+        if (model.boundingRadius < 256)
+            continue; // A pixel of the widest map spans 171 world units.
+        std::set<std::string> hints;
+        for (const BSPModel &other : pOutdoor->pBModels) {
+            if ((other.boundingCenter.xy() - model.boundingCenter.xy()).length() >= other.boundingRadius + 256)
+                continue;
+            for (int faceId : other.faces) {
+                const BLVFace &face = pOutdoor->faces[faceId];
+                if (!face.eventId || (face.attributes & FACE_EVENT_IS_HINT))
+                    continue;
+                if (std::string hint = getEventHintString(face.eventId); !hint.empty())
+                    hints.insert(hint);
+            }
+        }
+        if (hints.size() != 1)
+            continue;
+        const Pointi cell = worldToGrid(model.boundingCenter) - Pointi(20, 20); // The map's cells start 20 grid cells in.
+        bool cellsMatch = true;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                cellsMatch &= uncovered ? pOutdoor->IsMapCellFullyRevealed(cell.x + dx, cell.y + dy) :
+                    !pOutdoor->IsMapCellPartiallyRevealed(cell.x + dx, cell.y + dy);
+        if (!cellsMatch)
+            continue;
+        const Vec2i center = model.boundingCenter.xy().toInt();
+        const auto screen = mm8::mapNoteToScreen(center.x, center.y, viewparams->indoor_center_x, viewparams->indoor_center_y, 384, false);
+        const Pointi point(screen.x, screen.y);
+        if (Recti(151, 128, 264, 264).contains(point) && pViewport.contains(point)) // The map page, cut at the world view's bottom.
+            return MapBookBuilding{point, *hints.begin()};
+    }
+    return std::nullopt;
+}
+
 static int firstEntryOnPage(const std::vector<std::string> &entries, const AccessibleVector<std::string> &frame) {
     for (const std::string &text : frame) {
         auto entry = std::ranges::find(entries, text);
@@ -113,6 +160,22 @@ GAME_TEST(MM8BooksAndNotes, BookKeysAndTheMapButtonOpenTheirBooks) {
     const auto bookSounds = sounds.flatten().filter([](SoundId id) { return id == kMM8OpenBook || id == kMM8CloseBook; });
     EXPECT_EQ(bookSounds, tape(kMM8OpenBook, kMM8CloseBook, kMM8OpenBook, kMM8CloseBook, kMM8OpenBook, kMM8CloseBook,
                                kMM8OpenBook, kMM8CloseBook, kMM8OpenBook, kMM8CloseBook));
+}
+
+GAME_TEST(MM8BooksAndNotes, MapKeyTurnsAnotherBookToTheMap) {
+    // The map key in another open book turns it to the map book, a book key in the map book turns it to that book,
+    // and the map key in the map book closes it.
+    createClassProfileHero(game);
+    auto screen = tapes.screen();
+    auto book = tapes.custom(openBook);
+    test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
+    for (PlatformKey key : {PlatformKey::KEY_Q, PlatformKey::KEY_M, PlatformKey::KEY_N, PlatformKey::KEY_M, PlatformKey::KEY_M}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_QUEST_BOOK, WINDOW_MAPS_BOOK, WINDOW_AUTONOTES_BOOK, WINDOW_MAPS_BOOK, WINDOW_NULL));
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
 }
 
 GAME_TEST(MM8BooksAndNotes, QuestPagesStopAtTheFirstAndLastPage) {
@@ -419,6 +482,30 @@ GAME_TEST(MM8BooksAndNotes, MapZoomStopsAtTheNativeRange) {
         return !line.text.empty() && mapName.starts_with(line.text) && line.position.y == 45;
     })); // Native title width can wrap the map name; the first rendered line still starts at the original Y.
     EXPECT_TRUE(drawn.flatten().contains([](const DrawnText &text) { return text.position == Pointi(220, 460); })); // The party's coordinates.
+}
+
+GAME_TEST(MM8BooksAndNotes, MapHintNamesOnlyUncoveredBuildings) {
+    // Right-clicking a building in the map book named nothing, or a place above and to the right of it, because the
+    // book looked under the pointer as if its map sat where MM7 draws it.
+    createClassProfileHero(game);
+    const auto uncovered = mapBookBuilding(true);
+    const auto hidden = mapBookBuilding(false);
+    ASSERT_TRUE(uncovered);
+    ASSERT_TRUE(hidden);
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    ASSERT_EQ(viewparams->uMapBookMapZoom, 384u);
+    for (bool shown : {true, false}) {
+        const MapBookBuilding &building = shown ? *uncovered : *hidden;
+        auto boxes = tapes.messageBoxes();
+        test.startTaping();
+        game.pressButton(BUTTON_RIGHT, building.point);
+        game.tick();
+        game.releaseButton(BUTTON_RIGHT, building.point);
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(boxes.flatten(), shown ? tape(building.hint) : AccessibleVector<std::string>()) << building.point.x << "," << building.point.y;
+    }
 }
 
 GAME_TEST(MM8BooksAndNotes, MapCompassScrollsByNativeSteps) {
@@ -751,6 +838,18 @@ GAME_TEST(MM8BooksAndNotes, DISABLED_CaptureNativeBooks) {
     game.tick();
     capture("map-north-pressed");
     game.releaseButton(BUTTON_LEFT);
+    game.tick();
+    for (int i = 0; i < 2; ++i) {
+        game.pressGuiButton("MapBook_ZoomOut");
+        game.tick();
+    }
+    ASSERT_EQ(viewparams->uMapBookMapZoom, 384u);
+    const auto building = mapBookBuilding(true);
+    ASSERT_TRUE(building);
+    game.pressButton(BUTTON_RIGHT, building->point);
+    game.tick();
+    capture("map-building-hint");
+    game.releaseButton(BUTTON_RIGHT, building->point);
     game.tick();
     game.pressGuiButton("MapBook_Close");
     game.tick();

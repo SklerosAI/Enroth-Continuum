@@ -39,6 +39,11 @@ void PrintTo(const DrawnLine &line, std::ostream *stream) {
             << int(line.color.g) << ", " << int(line.color.b) << ")";
 }
 
+void PrintTo(const DrawnSegment &segment, std::ostream *stream) {
+    *stream << "(" << segment.start.x << ", " << segment.start.y << ")-(" << segment.end.x << ", " << segment.end.y << ") in ("
+            << int(segment.color.r) << ", " << int(segment.color.g) << ", " << int(segment.color.b) << ")";
+}
+
 static DoorState doorStateById(int doorId) {
     auto door = std::ranges::find(pIndoor->doors, doorId, &BLVDoor::doorId);
     assert(door != pIndoor->doors.end());
@@ -289,6 +294,10 @@ TestMultiTape<DrawnText> CommonTapeRecorder::drawnTexts() {
 
 TestMultiTape<DrawnLine> CommonTapeRecorder::titleLines() {
     return _controller->recordFunctionTape<DrawnLine>(CALL_GUIWINDOW_DRAWN_TITLE_LINE);
+}
+
+TestMultiTape<DrawnSegment> CommonTapeRecorder::lineSegments() {
+    return _controller->recordFunctionTape<DrawnSegment>(CALL_DRAW_2D_LINE);
 }
 
 TestMultiTape<MonsterSpecialAttack> CommonTapeRecorder::specialAttacks() {

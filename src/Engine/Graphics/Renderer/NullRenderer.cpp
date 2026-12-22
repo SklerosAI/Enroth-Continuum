@@ -34,7 +34,10 @@ void NullRenderer::Present() {
 
 void NullRenderer::BeginLines2D() {}
 void NullRenderer::EndLines2D() {}
-void NullRenderer::RasterLine2D(Pointi a, Pointi b, Color acolor, Color bcolor) {}
+void NullRenderer::RasterLine2D(Pointi a, Pointi b, Color acolor, Color bcolor) {
+    if (engine->callObserver)
+        engine->callObserver->notify(CALL_DRAW_2D_LINE, DrawnSegment{a, b, acolor});
+}
 
 void NullRenderer::BeginScene3D() {
     // TODO(captainurist): doesn't belong here.

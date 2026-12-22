@@ -635,11 +635,12 @@ std::string GetMapBookHintText(int mouse_x, int mouse_y) {
 
     unsigned int pX = mouse_x;
     unsigned int pY = mouse_y;
+    const Pointi mapCenter = engine->gameTitle() == GameTitle::MM8 ? mm8NoteCanvas.center() : Pointi(229, 181); // MM8-Rel.exe 0x44231C.
 
     double v0 = 1.0 / (float)((signed int)viewparams->uMapBookMapZoom * 0.000015258789);
 
-    int global_coord_X = (int64_t)((double)(pX - 229.) * v0 + (double)v20);
-    int global_coord_Y = (int64_t)((double)v21 - (double)(pY - 181.) * v0);
+    int global_coord_X = (int64_t)(((double)pX - mapCenter.x) * v0 + (double)v20);
+    int global_coord_Y = (int64_t)((double)v21 - ((double)pY - mapCenter.y) * v0);
 
     std::string result;
 

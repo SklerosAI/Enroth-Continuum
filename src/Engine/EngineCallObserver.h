@@ -21,9 +21,10 @@ enum class EngineCall {
     CALL_MUSIC_START_SECONDS,
     CALL_PLAY_SPEECH,
     CALL_VIDEO_REQUEST,
+    CALL_DRAW_2D_LINE,
 
     CALL_FIRST = CALL_PLAY_SOUND,
-    CALL_LAST = CALL_VIDEO_REQUEST
+    CALL_LAST = CALL_DRAW_2D_LINE
 };
 using enum EngineCall;
 
@@ -60,6 +61,17 @@ struct DrawnLine {
     Color color;
 
     friend bool operator==(const DrawnLine &l, const DrawnLine &r) = default;
+};
+
+/**
+ * Payload of `CALL_DRAW_2D_LINE`, a line drawn by `Renderer::RasterLine2D`, its end points and the color it starts in.
+ */
+struct DrawnSegment {
+    Pointi start;
+    Pointi end;
+    Color color;
+
+    friend bool operator==(const DrawnSegment &l, const DrawnSegment &r) = default;
 };
 
 /**

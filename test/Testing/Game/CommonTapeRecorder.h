@@ -29,6 +29,7 @@
 void PrintTo(const DrawnQuad &quad, std::ostream *stream);
 void PrintTo(const DrawnText &text, std::ostream *stream);
 void PrintTo(const DrawnLine &line, std::ostream *stream);
+void PrintTo(const DrawnSegment &segment, std::ostream *stream);
 
 class CommonTapeRecorder {
  public:
@@ -129,6 +130,8 @@ class CommonTapeRecorder {
     TestMultiTape<std::string> hudTextures();
 
     TestMultiTape<DrawnQuad> hudQuads(); // Like hudTextures, but with positions, and paletted images drawn by DrawImage too.
+
+    TestMultiTape<DrawnSegment> lineSegments(); // Lines drawn by RasterLine2D, like the map book's walls.
 
     /**
      * Return a tape object of strings listing all the hints whenever a pop up message box was called.

@@ -213,7 +213,7 @@ void EngineDiagnosticRecorder::notify(EngineCall call, const std::type_info &typ
             }
             _textBytes += text.text.size();
             _texts.push_back({{"title", text.text}, {"x", text.position.x}, {"y", text.position.y}, {"rgba", {text.color.r, text.color.g, text.color.b, text.color.a}}});
-        } else if (call != CALL_DRAW_2D_TEXTURE && call != CALL_GUIWINDOW_DRAWTEXT) {
+        } else if (call != CALL_DRAW_2D_TEXTURE && call != CALL_DRAW_2D_LINE && call != CALL_GUIWINDOW_DRAWTEXT) {
             Json output = {{"call", static_cast<int>(call)}, {"frame", _frame}};
             if (type == typeid(int)) {
                 output["value"] = *static_cast<const int *>(data);

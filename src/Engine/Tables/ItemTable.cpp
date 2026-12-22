@@ -268,7 +268,7 @@ void ItemTable::Initialize(ResourceManager *resourceManager, GameTitle title) {
     const char *directory = std::getenv("ENROTH_MM8_MOD_DIR");
     _mm8PrivateArmorReport = mm8::mods::applyPrivateArmorOverrides(title, mm8::mods::armorOverridesEnabled(title),
         Path(directory ? directory : ""), this);
-    arcomage::initializeArtifacts(this);
+    arcomage::initializeArtifacts(this, title);
 }
 
 void ItemTable::loadTables(GameTitle title, const Blob &potions, const Blob &potionNotes, const Blob &standard,

@@ -37,7 +37,7 @@ void ItemTable::InitializeMm6(ResourceManager *resourceManager) {
     Blob combinations = lod::decodeMaybeCompressed(icons.read("useitems.txt"));
     mm6PotionCombinations = mm6::PotionCombinations::parse(combinations.str());
     LoadItemSizes();
-    arcomage::initializeArtifacts(this);
+    arcomage::initializeArtifacts(this, GameTitle::MM6);
 }
 
 void ItemTable::loadMm6Tables(const Blob &standard, const Blob &special, const Blob &templates, const Blob &random) {

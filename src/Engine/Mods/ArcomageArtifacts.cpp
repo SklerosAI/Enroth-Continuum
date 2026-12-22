@@ -17,6 +17,7 @@
 #include "Engine/Tables/ItemTable.h"
 
 #include "Utility/Exception.h"
+#include "Utility/String/Ascii.h"
 
 namespace arcomage {
 
@@ -98,17 +99,26 @@ CombinedSkillValue applySkillEffects(const Character &character, Skill skill, Co
     return CombinedSkillValue(level, mastery);
 }
 
-void initializeArtifacts(ItemTable *table) {
+void initializeArtifacts(ItemTable *table, GameTitle title) {
+    const std::array<std::string_view, 3> icons = {magisterIcon, architectIcon, warlordIcon};
+    for (int kind = 0; kind < 3; ++kind) {
+        const ItemData &row = table->items[ringId(title, kind)];
+        const bool placeholder = row.baseValue == 0 && (row.iconName.empty() || ascii::noCaseEquals(row.iconName, "null"));
+        if (!placeholder && row.iconName != icons[kind]) // A table the rings were already added to passes.
+            throw Exception("Item row {} is not the empty row the game ships there, so the Arcomage championship rings "
+                            "can't be added. Move the modded item in that row to another row.",
+                            std::to_underlying(ringId(title, kind)));
+    }
+
     ItemData original;
     for (ItemId id : table->items.indices()) {
-        if (table->items[id].type == ITEM_TYPE_RING && !isChampionshipRing(engine->gameTitle(), id)) {
+        if (table->items[id].type == ITEM_TYPE_RING && !isChampionshipRing(title, id)) {
             original = table->items[id];
             break;
         }
     }
     const std::array<std::string_view, 3> names = {"The Magister's Ring", "The Architect's Ring", "The Warlord's Ring"};
     const std::array<std::string_view, 3> unidentified = {"Engraved Sapphire Ring", "Engraved Emerald Ring", "Engraved Ruby Ring"};
-    const std::array<std::string_view, 3> icons = {magisterIcon, architectIcon, warlordIcon};
     const std::array<std::string_view, 3> descriptions = {
         "Sapphire Arcomage championship ring. Adds 5 effective ranks to learned magic skills. "
         "Grants at least rank 10 Master Meditation while equipped.",
@@ -129,8 +139,8 @@ void initializeArtifacts(ItemTable *table) {
         ring.baseValue = 50000;
         ring.identifyAndRepairDifficulty = 0;
         ring.uChanceByTreasureLvl.fill(0);
-        table->items[ringId(engine->gameTitle(), kind)] = ring;
-        table->itemSizes[ringId(engine->gameTitle(), kind)] = Sizei(1, 1);
+        table->items[ringId(title, kind)] = ring;
+        table->itemSizes[ringId(title, kind)] = Sizei(1, 1);
     }
 }
 

@@ -30,8 +30,14 @@ bool isChampionshipRing(GameTitle title, ItemId item);
 bool isArchitectRing(GameTitle title, ItemId item);
 bool wearsArchitectRing(const Character &character);
 bool isUtilitySkill(Skill skill);
-/** Creates compatible identities in reserved slots; does not implement character transfers. */
-void initializeArtifacts(ItemTable *table);
+/**
+ * Installs the three championship rings in their reserved item rows. Does not implement character transfers.
+ *
+ * @param table                         Item table loaded from the game's data.
+ * @param title                         Game the table belongs to, which picks the reserved rows.
+ * @throws Exception                    If a reserved row holds anything but the empty row the game ships there.
+ */
+void initializeArtifacts(ItemTable *table, GameTitle title);
 /** Temporary equipment projection. Trained skills and normal class caps are never changed. */
 CombinedSkillValue applySkillEffects(const Character &character, Skill skill, CombinedSkillValue natural);
 /** Adds the ring to the original championship chest after Gina's hand-in, without replacing any contents. */

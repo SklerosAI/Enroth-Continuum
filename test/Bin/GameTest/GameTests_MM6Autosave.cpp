@@ -1978,9 +1978,12 @@ GAME_TEST(MM6InGameSave, SavesWithTheSwordCastleDarkmoorSummons) {
     });
     ASSERT_NE(summoned, pSpriteObjects.end());
     const int sword = summoned - pSpriteObjects.begin();
-    for (int frame = 0; frame < 100 && pSpriteObjects[sword].vVelocity != Vec3f(); frame++)
+    Vec3f lastPosition;
+    for (int frame = 0; frame < 100 && pSpriteObjects[sword].vPosition != lastPosition; frame++) {
+        lastPosition = pSpriteObjects[sword].vPosition;
         game.tick(); // The sword falls from the panel and comes to rest on the floor at its foot.
-    ASSERT_EQ(pSpriteObjects[sword].vVelocity, Vec3f());
+    }
+    ASSERT_EQ(pSpriteObjects[sword].vPosition, lastPosition); // A resting item keeps a small downward velocity.
     game.teleportTo(cd2, pSpriteObjects[sword].vPosition - Vec3f(150, 0, 0), 0, -20); // West of the sword, looking down at it.
     game.pointMouseAtSprite(sword);
     game.pressAndReleaseButton(BUTTON_LEFT);

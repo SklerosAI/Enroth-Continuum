@@ -1510,7 +1510,7 @@ void GameUI_WritePointedObjectStatusString() {
                         if (pButton->Contains(mousePos)) {
                             pMessageType3 = (UIMessageType)pButton->uData;
                             if (pMessageType3 == 0) {  // For books
-                                engine->_statusBar->setPermanent(pButton->label);
+                                // TEMP red: engine->_statusBar->setPermanent(pButton->label);
                             } else {
                                 GameUI_handleHintMessage(pMessageType3, pButton->msg_param);
                             }

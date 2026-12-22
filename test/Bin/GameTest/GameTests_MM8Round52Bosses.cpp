@@ -737,8 +737,8 @@ GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
     EXPECT_EQ(topicTape, tape(true, false));
 }
 
-GAME_TEST(MM8Round52Bosses, Out06StashAsksForPerceptionThree) {
-    // The secret stash on out06 asks for Perception 3 and drops one of five reagents. A hero one rank short finds
+GAME_TEST(MM8Round52Bosses, ShadowspireStashAsksForPerceptionThree) {
+    // The secret stash in Shadowspire asks for Perception 3 and drops one of five reagents. A hero one rank short finds
     // nothing, and a found stash stays empty.
     createClassProfileHero(game);
     constexpr int stash = 494;

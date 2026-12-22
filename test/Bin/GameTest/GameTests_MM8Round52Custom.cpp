@@ -81,9 +81,9 @@ static int recruitFace(Class cls) {
 }
 
 static int otherSexVoice(int face) {
-    // The first voice of the other sex, inside the 25 voices the speech table covers.
+    // The first voice of the other sex.
     const auto &sexes = mm8::portraitRules().sexes;
-    for (int voice = 0; voice < 25; ++voice)
+    for (int voice = 0; voice < mm8::kClassFaceCount; ++voice)
         if (sexes[voice] != sexes[face] && (sexes[voice] == SEX_MALE || sexes[voice] == SEX_FEMALE))
             return voice;
     throw Exception("MM8 has no voice of the other sex");
@@ -584,4 +584,46 @@ GAME_TEST(MM8Round52Custom, RecruitSourcesKeepTheirIdentityAsThePartyClosesUpAnd
     EXPECT_EQ(water, tape(true, false));
     EXPECT_EQ(health, tape(1, 16)); // Novice First Aid at rank 5 heals 15.
     EXPECT_EQ(source.vBeacons[4]->image, beacon.image);
+}
+
+GAME_TEST(MM8Round52Custom, LichVoicesRefuseToRestWithTheirOwnTake) {
+    // Voices 25 to 27 read their speech takes from MM7's table, past the end of each voice's row. MM8 recorded one
+    // take of "can't rest here" for each of them, MM7's row gave them two, so a refusal could play a take MM8 never plays.
+    const std::array<std::pair<int, SoundId>, 3> voices = {{
+        {25, static_cast<SoundId>(7544)}, {26, static_cast<SoundId>(7644)}, {27, static_cast<SoundId>(7744)}}};
+    const int face = recruitFace(CLASS_MM8_CLERIC);
+    for (const auto &[voice, take] : voices) {
+        SCOPED_TRACE(voice);
+        test.prepareForNextTest(); // A call tape can only be created once between resets.
+        game.goToMainMenu();
+        auto previous = std::exchange(engine->_mm8SessionResources,
+            recruitProvider(recruitManifest(CLASS_MM8_CLERIC, face, voice, false), nullptr));
+        ScopeGuard swap([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+        ASSERT_NO_FATAL_FAILURE(startOnTheIsland(game));
+        ASSERT_NO_FATAL_FAILURE(enterRecruitInn(game));
+        ASSERT_NO_FATAL_FAILURE(hire(game, recruitName));
+        game.goToGame();
+        ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), recruitRoster());
+        ASSERT_EQ(pParty->pCharacters[1].uVoiceID, voice);
+        engine->config->debug.NoDamage.setValue(true);
+        const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        game.spawnMonster(pParty->pos + forward * 1000, static_cast<MonsterId>(4), SPAWN_DUMMY);
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+        ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+        auto speeches = tapes.speeches();
+        auto sounds = tapes.sounds();
+        test.startTaping();
+        for (int press = 0; press < 16; ++press) {
+            game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_REST));
+            game.tick();
+        }
+        test.stopTaping();
+        EXPECT_EQ(speeches.flatten(), std::vector(16, SPEECH_CANT_REST_HERE)); // The monster stands too close to rest.
+        std::vector<SoundId> spoken;
+        for (SoundId sound : sounds.flatten())
+            if (speechVoice(sound) >= 0)
+                spoken.push_back(sound);
+        EXPECT_EQ(spoken, std::vector(16, take));
+    }
 }

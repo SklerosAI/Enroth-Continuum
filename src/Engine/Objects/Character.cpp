@@ -85,6 +85,7 @@
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
 #include "Engine/MM8/MM8ShopRules.h"
+#include "Engine/MM8/MM8SpeechTakes.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/AttackList.h"
 #include "Engine/Tables/AwardTable.h"
@@ -5508,7 +5509,8 @@ SoundId Character::playReaction(SpeechId speech, int a3) {
         if (speechCount) {
             // TODO(captainurist): encapsulate the logic here.
             int pickedVariant = speechVariants[speech][vrng->random(speechCount)];
-            int numberOfSubvariants = byte_4ECF08[pickedVariant - 1][uVoiceID];
+            const int numberOfSubvariants = engine->gameTitle() == GameTitle::MM8 ? mm8::speechTakes(pickedVariant, uVoiceID)
+                                                                                   : byte_4ECF08[pickedVariant - 1][uVoiceID];
             if (numberOfSubvariants > 0) {
                 pickedSoundID = vrng->random(numberOfSubvariants) + 2 * (pickedVariant + 50 * uVoiceID) + 4998;
                 pAudioPlayer->playSound((SoundId)pickedSoundID, SOUND_MODE_PID, Pid(OBJECT_Character, characterIndex()));

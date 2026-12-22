@@ -7,6 +7,7 @@ add_library(engine_mm8_executable STATIC
     MM8ArenaRules.cpp MM8ArenaRules.h
     MM8SpellRules.cpp MM8SpellRules.h
     MM8HouseMovies.cpp MM8HouseMovies.h
+    MM8SpeechTakes.cpp MM8SpeechTakes.h
     MM8Portraits.cpp MM8Portraits.h
     MM8CreationItems.cpp MM8CreationItems.h
     MM8ItemRecord.cpp MM8ItemRecord.h

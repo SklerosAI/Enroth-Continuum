@@ -142,7 +142,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                                                    bool cauriRescue, bool dysonRecruitment, bool trashPerception,
                                                    bool entranceFacing, bool secretPerception, bool blackmailWererats,
                                                    bool guardCalm, bool ravenshoreEvents, bool silverDustCargo,
-                                                   bool cargoRefusal, bool templeProphecies, bool trollHomeClearing) {
+                                                   bool cargoRefusal, bool templeProphecies, bool trollHomeClearing,
+                                                   bool wyvernHornPrice) {
     if (title != GameTitle::MM8 || original.size() > 65536)
         return std::nullopt;
     const Script *script = nullptr;
@@ -163,6 +164,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool refusal = cargoRefusal && script->name == "global.evt";
     const bool prophecies = templeProphecies && script->name == "d05.evt";
     const bool trollHome = trollHomeClearing && script->name == "out07.evt";
+    const bool hornPrice = wyvernHornPrice && script->name == "global.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)
@@ -171,10 +173,10 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool secret = secretPerception && stashes > 0;
     if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret && !blackmail && !twoMonths &&
          !ravenshore && !cargo && !refusal &&
-         !prophecies && !trollHome) || sha256(original) != script->hash)
+         !prophecies && !trollHome && !hornPrice) || sha256(original) != script->hash)
         return std::nullopt;
     // Every optional global transform starts from the same proven original, never from a partially patched provider.
-    const bool global = (cauri || blackmail || cargo || refusal) && script->name == "global.evt";
+    const bool global = (cauri || blackmail || cargo || refusal || hornPrice) && script->name == "global.evt";
     const auto trash = global && trashPerception ? patchedDataFile(title, filename, original, false, true) : std::nullopt;
     if (global && trashPerception && !trash)
         return std::nullopt;
@@ -184,7 +186,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     std::string result;
     int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0, facingEdits = 0;
     int secretEdits = 0, blackmailEdits = 0, necromancerEdits = 0, calmEdits = 0, ravenshoreEdits = 0, cargoEdits = 0;
-    int refusalEdits = 0, propheciesEdits = 0, trollHomeEdits = 0;
+    int refusalEdits = 0, propheciesEdits = 0, trollHomeEdits = 0, hornPriceEdits = 0;
     std::string cargoClear; // A cargo topic's quest bit clear, held back until the topic has checked the price.
     constexpr int vaultOpened = 126; // Map variable 1, which the original Ravenshore script never uses.
     for (const Record &record : *records) {
@@ -227,6 +229,13 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                 cargoClear.clear();
                 refusalEdits++;
             }
+            continue;
+        }
+        if (hornPrice && record.event == 243 && record.step == 5) {
+            if (record.bytes != variable(243, 5, 16, 21, 500))
+                return std::nullopt;
+            result += variable(243, 5, 16, 21, 1500); // The gold the topic's title and text promise for each horn.
+            hornPriceEdits++;
             continue;
         }
         if (trollHome && record.event == 504 && record.step == 1) {
@@ -511,7 +520,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         necromancerEdits != static_cast<int>(guard && script->name == "d19.evt") ||
         calmEdits != (twoMonths ? (script->name == "d19.evt" ? 1 : 3) : 0) || ravenshoreEdits != (ravenshore ? 3 : 0) ||
         cargoEdits != (cargo ? 2 : 0) || refusalEdits != (refusal ? 9 : 0) ||
-        propheciesEdits != static_cast<int>(prophecies) || trollHomeEdits != static_cast<int>(trollHome))
+        propheciesEdits != static_cast<int>(prophecies) || trollHomeEdits != static_cast<int>(trollHome) ||
+        hornPriceEdits != static_cast<int>(hornPrice))
         return std::nullopt;
     return result;
 }

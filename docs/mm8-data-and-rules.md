@@ -1738,6 +1738,14 @@ last lizard dies sets the bit. See
 [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
 [the walk out](../test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp).
 
+Global event 243 is the topic of the Wyvern Horn buyer in Ravage Roaming. Its title and text promise 1500 gold for a horn, but
+the script pays 500 for each Wyvern Horn, item 640, it takes, and it can be asked again for every horn the party brings.
+It is the only one of the 62 MM8 scripts that reads or takes item 640. By owner decision the buyer pays what it
+promises: default-on `gameplay.fix_mm8_wyvern_horn_price` changes the gold of step 5 from 500 to 1500 in the
+recognized original `global.evt` and composes with the other `global.evt` repairs. See
+[the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
+[the sale](../test/Bin/GameTest/GameTests_MM8Round52Collectibles.cpp).
+
 ## Native body and class equipment admission
 
 Original MM8 wear admission at `0x49326F` checks appearance separately from class. Native Minotaur faces reject

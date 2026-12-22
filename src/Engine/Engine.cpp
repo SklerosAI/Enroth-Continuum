@@ -961,6 +961,7 @@ void MM7_LoadLods() {
                               engine->config->gameplay.FixMM8GuardCalmDown.value(), engine->config->gameplay.FixMM8RavenshoreEvents.value(),
                               engine->config->gameplay.FixMM8SilverDustCargo.value(), engine->config->gameplay.FixMM8CargoRefusal.value(),
                               engine->config->gameplay.FixMM8TempleProphecies.value(), engine->config->gameplay.FixMM8TrollHomeClearing.value(),
+                              engine->config->gameplay.FixMM8WyvernHornPrice.value(),
                               engine->config->gameplay.FixMM8VoltylBorder.value(), engine->config->gameplay.FixMM8ScoreBackground.value(),
                               engine->config->gameplay.FixMM8MonsterPalettes.value(), engine->config->gameplay.FixMM8EventSkills.value());
 

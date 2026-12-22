@@ -166,8 +166,8 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8CauriRescue, bool mm8DysonRecruitment, bool mm8EntranceFacing,
                            bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8GuardCalm,
                            bool mm8RavenshoreEvents, bool mm8SilverDustCargo, bool mm8CargoRefusal,
-                           bool mm8TempleProphecies, bool mm8TrollHomeClearing, bool mm8VoltylBorder,
-                           bool mm8ScoreBackground, bool mm8MonsterPalettes, bool mm8EventSkills) {
+                           bool mm8TempleProphecies, bool mm8TrollHomeClearing, bool mm8WyvernHornPrice,
+                           bool mm8VoltylBorder, bool mm8ScoreBackground, bool mm8MonsterPalettes, bool mm8EventSkills) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -189,6 +189,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm8CargoRefusal = mm8CargoRefusal;
     _mm8TempleProphecies = mm8TempleProphecies;
     _mm8TrollHomeClearing = mm8TrollHomeClearing;
+    _mm8WyvernHornPrice = mm8WyvernHornPrice;
     _mm8VoltylBorder = mm8VoltylBorder;
     _mm8ScoreBackground = mm8ScoreBackground;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
@@ -290,7 +291,8 @@ Blob ResourceManager::eventsData(std::string_view filename) {
                                                 _mm8CauriRescue, _mm8DysonRecruitment, _mm8TrashPerception,
                                                 _mm8EntranceFacing, _mm8SecretPerception, _mm8BlackmailWererats,
                                                 _mm8GuardCalm, _mm8RavenshoreEvents, _mm8SilverDustCargo,
-                                                _mm8CargoRefusal, _mm8TempleProphecies, _mm8TrollHomeClearing))
+                                                _mm8CargoRefusal, _mm8TempleProphecies, _mm8TrollHomeClearing,
+                                                _mm8WyvernHornPrice))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     if (auto patched = mm8::patchedDataFile(_gameTitle, filename, original.str(), _mm8JuggernautRadius, _mm8TrashPerception))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());

@@ -660,6 +660,10 @@ class GameConfig : public Config {
             "MM8 only. The Ancient Troll Home in a recognized original Murmurwoods script counts as found once the party "
             "walks out with every Thunder Lizard in it dead, as its own leave script says. In vanilla the entrance marked "
             "it found before the party went in. Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8WyvernHornPrice = {this, "fix_mm8_wyvern_horn_price", true,
+            "MM8 only. The Wyvern Horn buyer in a recognized original global script pays the 1500 gold per horn that "
+            "its topic promises. In vanilla the script paid 500. Modified scripts remain as supplied. Read at resource "
+            "initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

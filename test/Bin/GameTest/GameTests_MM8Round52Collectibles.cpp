@@ -13,13 +13,17 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Tables/DecorationTable.h"
@@ -42,6 +46,8 @@
 #include "MM8NpcScriptTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
+
 struct TopicPlacement {
     int npc = 0;
     int slot = 0;
@@ -61,6 +67,11 @@ static void startCollectibleRun(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoDamage.setValue(true);
+}
+
+static void reloadGlobalEvents() {
+    MM7_LoadLods();
+    engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
 }
 
 static std::vector<TopicPlacement> topicPlacements(const std::function<bool(int topic)> &wanted) {
@@ -150,23 +161,33 @@ static std::vector<DecorationPlacement> placedDecorations(const std::function<bo
 }
 
 static void clickPlacedDecoration(EngineController &game, int decoration) {
-    // Stands the party a few steps from the decoration on a side with floor under it, and clicks it once.
+    // Stands the party a few steps from the decoration on a side with floor under it, aims at its middle and clicks it
+    // once from the first spot where it is in reach.
     const Vec3f position = pLevelDecorations[decoration].vPosition;
-    const float middle = pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->uDecorationHeight / 2.0f;
-    for (bool aimed : {false, true}) {
-        for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
-            const Vec3f stand(position.x + side.x * 250, position.y + side.y * 250, position.z);
+    const Vec3f middle = position + Vec3f(0, 0, pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->uDecorationHeight / 2.0f);
+    for (float distance : {250.0f, 150.0f, 400.0f}) {
+        for (int direction = 0; direction < 8; ++direction) {
+            const float angle = direction * std::numbers::pi_v<float> / 4;
+            const Vec2f side(std::cos(angle), std::sin(angle));
+            const Vec3f stand(position.x + side.x * distance, position.y + side.y * distance, position.z);
             if (uCurrentlyLoadedLevelType == LEVEL_INDOOR && !pIndoor->GetSector(stand))
                 continue; // A wall or the void, the party would stand on no floor.
             const int yaw = std::lround(std::atan2(-side.y, -side.x) * 180 / std::numbers::pi);
-            const int pitch = aimed ? std::clamp<int>(std::lround(std::atan2(middle - pParty->eyeLevel, 250.0f) * 180 / std::numbers::pi), -40, 40) : 0;
-            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
+            pParty->velocity = Vec3f();
+            const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel); // Where the ground put the party.
+            const int pitch = std::clamp<int>(std::lround(std::atan2(middle.z - eye.z, (middle.xy() - eye.xy()).length()) *
+                180 / std::numbers::pi), -40, 40);
+            game.teleportTo(engine->_currentLoadedMapId, pParty->pos, yaw, pitch);
             pParty->velocity = Vec3f();
             try {
                 game.pointMouseAtDecoration(decoration);
             } catch (const Exception &) {
                 continue;
             }
+            const Vis_PIDAndDepth pick = engine->PickMouseForTargeting();
+            if (pick.pid != Pid::decoration(decoration) || pick.depth >= engine->config->gameplay.MouseInteractionDepth.value())
+                continue; // Seen, but too far for a click to use it.
             game.pressAndReleaseButton(BUTTON_LEFT);
             game.tick();
             return;
@@ -225,6 +246,7 @@ GAME_TEST(MM8Collectibles, EveryToberskTraderBuysItsGoodAtTheDaysPriceAndRefuses
         auto goldTape = tapes.gold();
         auto goodTape = tapes.totalItemCount(good.item);
         test.startTaping();
+        game.tick();
         pack_test::pressHouseDialogue(game, scriptedLine(trader.slot));
         pack_test::pressHouseDialogue(game, scriptedLine(trader.slot));
         test.stopTaping();
@@ -236,27 +258,38 @@ GAME_TEST(MM8Collectibles, EveryToberskTraderBuysItsGoodAtTheDaysPriceAndRefuses
 }
 
 GAME_TEST(MM8Collectibles, WyvernHornBuyerPaysForEveryHornUntilThePartyHasNone) {
-    // The Wyvern Horn buyer pays five hundred gold for each horn the party brings and refuses when it has none left.
-    // The topic and its text promise fifteen hundred, but the script pays five hundred.
+    // The Wyvern Horn buyer's topic promised 1500 gold per horn, but its script paid 500. The buyer pays for each horn
+    // the party brings and refuses when it has none left.
     constexpr ItemId wyvernHorn = static_cast<ItemId>(640);
+    auto &config = engine->config->gameplay;
     const bool noActors = engine->config->debug.NoActors.value();
     const bool noDamage = engine->config->debug.NoDamage.value();
-    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors); engine->config->debug.NoDamage.setValue(noDamage));
-    ASSERT_NO_FATAL_FAILURE(startCollectibleRun(game));
-    const std::vector<TopicPlacement> buyers = topicPlacements([](int topic) { return topic == 243; });
-    ASSERT_EQ(buyers.size(), 1);
-
-    for (const TopicPlacement &buyer : buyers) {
+    MM_AT_SCOPE_EXIT({
+        engine->config->debug.NoActors.setValue(noActors);
+        engine->config->debug.NoDamage.setValue(noDamage);
+        config.FixMM8WyvernHornPrice.setValue(true);
+        reloadGlobalEvents();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8WyvernHornPrice.setValue(fixed);
+        reloadGlobalEvents();
+        ASSERT_NO_FATAL_FAILURE(startCollectibleRun(game));
+        const std::vector<TopicPlacement> buyers = topicPlacements([](int topic) { return topic == 243; });
+        ASSERT_EQ(buyers.size(), 1);
+        const TopicPlacement &buyer = buyers.front();
         ASSERT_NO_FATAL_FAILURE(visitNpc(game, buyer.npc));
         ASSERT_NO_FATAL_FAILURE(giveItems(wyvernHorn, 2));
         auto goldTape = tapes.gold();
         auto hornTape = tapes.totalItemCount(wyvernHorn);
         test.startTaping();
-        for (int visit = 0; visit < 3; ++visit)
+        game.tick();
+        for (int ask = 0; ask < 3; ++ask)
             pack_test::pressHouseDialogue(game, scriptedLine(buyer.slot));
         test.stopTaping();
         EXPECT_EQ(goldTape.size(), 3);
-        EXPECT_EQ(goldTape.delta(), 1000);
+        EXPECT_EQ(goldTape.delta(), fixed ? 3000 : 1000);
         EXPECT_EQ(hornTape, tape(2, 1, 0));
     }
 }
@@ -302,6 +335,7 @@ static void deliverToEveryPatient(EngineController &game, TestController &test, 
         auto cureTape = tapes.totalItemCount(delivery.item);
         auto doneTape = tapes.questBit(delivery.done);
         test.startTaping();
+        game.tick();
         pack_test::pressHouseDialogue(game, scriptedLine(patient.slot));
         pack_test::pressHouseDialogue(game, scriptedLine(patient.slot));
         test.stopTaping();

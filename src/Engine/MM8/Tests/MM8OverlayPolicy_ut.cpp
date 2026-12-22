@@ -22,13 +22,13 @@ namespace {
 enum class QuestFix {
     HeartDepartureRewards, GuardReload, DragonTopic, CauriRescue, DysonRecruitment, TrashPerception, EntranceFacing,
     SecretPerception, BlackmailWererats, GuardCalm, RavenshoreEvents, SilverDustCargo, CargoRefusal, TempleProphecies,
-    TrollHomeClearing, Count
+    TrollHomeClearing, WyvernHornPrice, Count
 };
 using QuestFixes = std::array<bool, static_cast<size_t>(QuestFix::Count)>;
 
 std::optional<std::string> patch(std::string_view file, std::string_view bytes, const QuestFixes &on) {
     return mm8::patchedQuestDataFile(GameTitle::MM8, file, bytes, on[0], on[1], on[2], on[3], on[4], on[5], on[6], on[7],
-                                     on[8], on[9], on[10], on[11], on[12], on[13], on[14]);
+                                     on[8], on[9], on[10], on[11], on[12], on[13], on[14], on[15]);
 }
 
 QuestFixes only(QuestFix fix) {

@@ -138,7 +138,7 @@ UNIT_TEST(MM8EvtCensus, ShippedScriptsUseOnlyTheLedgeredOperations) {
         count(original, &shipped);
         std::optional<std::string> fixed = mm8::patchedQuestDataFile(GameTitle::MM8, name, original, true, true, true, true,
                                                                      true, true, true, true, true, true, true, true, true,
-                                                                     true, true);
+                                                                     true, true, true);
         if (!fixed)
             fixed = mm8::patchedDataFile(GameTitle::MM8, name, original, true, true);
         count(fixed ? *fixed : original, &patched);

@@ -425,6 +425,29 @@ UNIT_TEST(MM8QuestDataFixes, TrollHomeEntranceLeavesTheFoundBitToTheHome) {
     EXPECT_FALSE(patch(GameTitle::MM8, modified));
 }
 
+UNIT_TEST(MM8QuestDataFixes, WyvernHornBuyerPaysWhatItsTopicPromises) {
+    // The Wyvern Horn buyer's topic promised 1500 gold per horn, but its script paid 500.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("global.evt").str());
+    const auto patch = [](GameTitle title, std::string_view bytes) {
+        return mm8::patchedQuestDataFile(title, "global.evt", bytes, false, false, false, false, false, false, false,
+                                         false, false, false, false, false, false, false, false, true);
+    };
+    const auto fixed = patch(GameTitle::MM8, original);
+    ASSERT_TRUE(fixed);
+    EXPECT_EQ(sha256(*fixed), "54af4523d305da2245916514e4d343d430772a4322d05fb19cbc9763759d01f5");
+    EXPECT_EQ(fixed->size(), original.size());
+    EXPECT_EQ(outside(original, {243}), outside(*fixed, {243}));
+    EXPECT_FALSE(patch(GameTitle::MM8, *fixed));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+        EXPECT_FALSE(patch(title, original));
+    std::string modified(original);
+    modified.back() ^= 1;
+    EXPECT_FALSE(patch(GameTitle::MM8, modified));
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)

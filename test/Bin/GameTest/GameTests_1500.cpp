@@ -47,7 +47,6 @@
 
 #include "Utility/ScopedRollback.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
-#include "Utility/Exception.h"
 
 // 1500
 

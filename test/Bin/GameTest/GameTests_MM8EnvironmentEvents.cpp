@@ -122,6 +122,14 @@ static bool unicornKingIsThere() {
     return king >= 0 && !(pActors[king].attributes & ACTOR_UNKNOW11) && !pActors[king].IsNotAlive();
 }
 
+static void isolateUnicornKing() {
+    // Takes every other actor out of the map, so no attack keeps the party recovering.
+    const int king = unicornKing();
+    for (Actor &actor : pActors)
+        if (actor.id != king)
+            actor.aiState = Removed;
+}
+
 static void setActualStats(Character &character, int value) {
     for (Attribute stat : allStatAttributes())
         character._stats[stat] += value - character.GetActualStat(stat);
@@ -425,15 +433,17 @@ GAME_TEST(MM8EnvironmentEvents, UnicornKingWaitsForTheLastObelisk) {
     game.teleportTo(pMapTable->GetMapInfo("out07.odm"), Vec3f(-20346, 480, 187), 0); // Where the d43.blv exit arrives.
     game.goToGame();
     ASSERT_GE(unicornKing(), 0);
+    isolateUnicornKing();
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
         if (option)
             option->setString(fixed ? "true" : "false");
         pParty->_questBits.reset(woodsObelisk);
-        game.tick(); // The draw list hides or shows the King.
         auto kingTape = tapes.custom([] { return unicornKingIsThere(); });
         auto bitTape = tapes.questBit(woodsObelisk);
         test.startTaping();
+        game.tick(); // The draw list hides or shows the King.
+        ASSERT_TRUE(pParty->hasActiveCharacter());
         clickEventFace(game, obelisk);
         test.stopTaping();
         EXPECT_EQ(bitTape, tape(false, true));
@@ -447,31 +457,34 @@ GAME_TEST(MM8EnvironmentEvents, LootedUnicornKingStaysGone) {
     AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_obelisks");
     const std::string initial = option ? option->string() : "";
     const bool noDamage = engine->config->debug.NoDamage.value();
+    const bool noActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors));
     MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
     engine->config->debug.NoDamage.setValue(true); // The King attacks the party.
     const MapId woods = pMapTable->GetMapInfo("out07.odm");
-    const MapId elsewhere = pMapTable->GetMapInfo("pbp.odm");
-    const Vec3f woodsArrival(-20346, 480, 187); // Where the d43.blv exit arrives.
+    const MapId temple = pMapTable->GetMapInfo("d22.blv");
+    constexpr int templeDoor = 501; // Murmurwoods' Temple of the Sun door, and the temple's way out.
     constexpr QuestBit kingLooted = static_cast<QuestBit>(195);
     for (int bit = 186; bit <= 194; ++bit)
         pParty->_questBits.set(static_cast<QuestBit>(bit)); // Progression fixture, every obelisk was visited.
     pParty->playing_time = Time::fromDays(5 * 28 + 23) + Duration::fromHours(10); // Calendar fixture only, 10:00 on midsummer day.
-    game.teleportTo(woods, woodsArrival, 0);
+    game.teleportTo(woods, Vec3f(-20346, 480, 187), 0); // Where the d43.blv exit arrives.
     game.goToGame();
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
         if (option)
             option->setString(fixed ? "true" : "false");
         pParty->_questBits.reset(kingLooted);
-        game.tick(); // The draw list shows the King.
         const int king = unicornKing();
         ASSERT_GE(king, 0);
-        ASSERT_TRUE(unicornKingIsThere());
+        isolateUnicornKing();
         auto mapTape = tapes.map();
         auto kingTape = tapes.custom([] { return unicornKingIsThere(); });
         auto lootedTape = tapes.questBit(kingLooted);
         test.startTaping();
+        game.tick(); // The draw list shows the King.
+        ASSERT_TRUE(unicornKingIsThere());
         pActors[king].hp = 0;
         Actor::Die(king); // Kill fixture, the test is about his corpse.
         for (int frame = 0; frame < 100 && pActors[king].aiState != Dead; ++frame)
@@ -482,12 +495,16 @@ GAME_TEST(MM8EnvironmentEvents, LootedUnicornKingStaysGone) {
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick();
         game.goToGame();
-        game.teleportTo(elsewhere, Vec3f(13858, -19595, 1), 90);
+        engine->config->debug.NoActors.setValue(true); // The temple's monsters stay out of the way.
+        travel(game, templeDoor);
+        ASSERT_EQ(engine->_currentLoadedMapId, temple);
+        engine->config->debug.NoActors.setValue(false);
         pParty->playing_time += Duration::fromDays(336); // Calendar fixture only, midsummer day a year later and Murmurwoods refills.
-        game.teleportTo(woods, woodsArrival, 0);
+        travel(game, templeDoor);
+        ASSERT_EQ(engine->_currentLoadedMapId, woods);
         game.tick(); // The draw list hides or shows the respawned King.
         test.stopTaping();
-        EXPECT_EQ(mapTape, tape(woods, elsewhere, woods));
+        EXPECT_EQ(mapTape, tape(woods, temple, woods));
         EXPECT_EQ(lootedTape, fixed ? tape(false, true) : tape(false));
         EXPECT_EQ(kingTape, fixed ? tape(true, false) : tape(true, false, true));
     }

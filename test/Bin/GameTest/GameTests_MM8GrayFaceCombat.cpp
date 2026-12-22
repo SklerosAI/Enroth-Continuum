@@ -596,27 +596,14 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
 }
 
 GAME_TEST(MM8GrayFaceCombat, KnockedBackMonsterStaysOnItsLedge) {
-    // A monster knocked back by an arrow fell off the Plane of Earth's platform onto the cave floor far below.
-    constexpr MonsterId model = static_cast<MonsterId>(4); // Native Lizardman Soldier, walks and doesn't fly.
-    const Vec3f nearEdge(1280, 10480, -1344); // 48 short of the platform's south edge, 640 above the floor below.
+    // A monster knocked back by a blow fell off the Plane of Earth's platform onto the cave floor far below.
+    constexpr MonsterId model = static_cast<MonsterId>(4); // Native Lizardman Soldier.
+    const Vec3f start(1280, 10492, -1344); // 60 short of the platform's south edge, 640 above the floor below.
     AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_monster_jump_down");
     const std::string initial = option ? option->string() : "";
     MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
     ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
-    auto &hero = pParty->pCharacters[0];
-    ASSERT_NE(hero.maxSkillMastery(SKILL_BOW), MASTERY_NONE);
-    hero.inventory.clear();
-    hero.setSkillValue(SKILL_BOW, CombinedSkillValue(1, MASTERY_NOVICE));
-    ItemId bow = ITEM_NULL;
-    for (ItemId id : pItemTable->items.indices()) {
-        if (pItemTable->items[id].type == ITEM_TYPE_BOW && pItemTable->items[id].rarity == RARITY_COMMON) {
-            bow = id;
-            break;
-        }
-    }
-    ASSERT_NE(bow, ITEM_NULL);
-    ASSERT_TRUE(mm8::addItemById(&hero.inventory, bow, std::to_underlying(ITEM_IDENTIFIED)));
-    gf_combat::equipFromBag(game, bow);
+    pParty->pCharacters[0].inventory.clear(); // Bare fists, so no weapon or wand effect joins the blow.
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("eleme.blv"), Vec3f(1280, 10760, -1344), 270); // On the platform, facing its south edge.
     game.goToGame();
@@ -627,16 +614,23 @@ GAME_TEST(MM8GrayFaceCombat, KnockedBackMonsterStaysOnItsLedge) {
             option->setString(fixed ? "true" : "false");
         for (Actor &actor : pActors)
             actor.aiState = Removed;
-        const int target = game.spawnMonster(nearEdge, model, SPAWN_DUMMY)->id;
+        const int target = game.spawnMonster(start, model, SPAWN_DUMMY)->id;
+        ASSERT_FALSE(pActors[target].monsterInfo.flying);
         pActors[target].monsterInfo.hp = 1; // Any hit knocks it back as far as a hit can.
         pActors[target].hp = 10000;
         ASSERT_NO_FATAL_FAILURE(gf_combat::waitForRecovery(game));
         auto hp = actorTapes.hp(target);
-        auto knockedBack = actorTapes.custom(target, [=](const Actor &actor) { return actor.pos.y < nearEdge.y; });
-        auto onPlatform = actorTapes.custom(target, [=](const Actor &actor) { return actor.pos.z > nearEdge.z - 50; });
+        auto knockedBack = actorTapes.custom(target, [=](const Actor &actor) { return actor.pos.y < start.y - 20; });
+        auto onPlatform = actorTapes.custom(target, [=](const Actor &actor) { return actor.pos.z > start.z - 50; });
         test.startTaping();
-        for (int shot = 0; shot < 10 && pActors[target].hp == 10000; ++shot)
-            gf_combat::shoot(game, target); // An arrow can miss.
+        game.tick();
+        for (int blow = 0; blow < 10 && pActors[target].hp == 10000; ++blow) {
+            ASSERT_NO_FATAL_FAILURE(gf_combat::waitForRecovery(game));
+            game.pointMouseAtActor(target);
+            game.pressAndReleaseKey(PlatformKey::KEY_A); // A fist can miss.
+            game.tick();
+        }
+        game.tick(10); // The blow pushes it back for a few frames, and off the platform it falls.
         test.stopTaping();
         EXPECT_LT(hp.delta(), 0);
         EXPECT_EQ(knockedBack, tape(false, true));

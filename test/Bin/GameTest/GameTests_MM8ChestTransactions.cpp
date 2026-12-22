@@ -962,15 +962,16 @@ GAME_TEST(MM8ChestTransactions, UnopenedChestArtifactCanBeFoundAgainAfterARefill
     // threw the chest's items away, so no chest could roll that artifact again.
     createClassProfileHero(game);
     const MapId desert = pMapTable->GetMapInfo("out04.odm");
-    const MapId elsewhere = pMapTable->GetMapInfo("pbp.odm");
-    const Vec3f desertArrival(5888, 9984, 192); // Level sand.
+    const MapId dungeon = pMapTable->GetMapInfo("d13.blv");
+    constexpr int dungeonDoor = 501; // Ironsand Desert's door to d13.blv, and d13.blv's way out.
     const bool initial = engine->config->gameplay.FixUnopenedChestArtifacts.value();
     const bool noActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixUnopenedChestArtifacts.setValue(initial);
                      engine->config->debug.NoActors.setValue(noActors));
     engine->config->gameplay.FixUnopenedChestArtifacts.setValue(true);
     engine->config->debug.NoActors.setValue(true);
-    game.teleportTo(desert, desertArrival, 180); // One chest of Ironsand Desert rolls an artifact.
+    game.teleportTo(desert, Vec3f(5888, 9984, 192), 180); // One chest of Ironsand Desert rolls an artifact.
+    game.goToGame();
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
         engine->config->gameplay.FixUnopenedChestArtifacts.setValue(fixed);
@@ -978,18 +979,21 @@ GAME_TEST(MM8ChestTransactions, UnopenedChestArtifactCanBeFoundAgainAfterARefill
         auto chestTape = tapes.custom([=] { return engine->_currentLoadedMapId == desert ? std::optional(chestArtifacts()) : std::nullopt; });
         auto foundTape = tapes.custom([] { return foundArtifacts(); });
         test.startTaping();
-        game.teleportTo(elsewhere, Vec3f(13858, -19595, 1), 90);
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, dungeon));
         pParty->playing_time += Duration::fromDays(336); // Calendar fixture only, Ironsand Desert refills after 336 days.
-        game.teleportTo(desert, desertArrival, 180);
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, desert));
         test.stopTaping();
-        EXPECT_EQ(mapTape, tape(desert, elsewhere, desert));
+        EXPECT_EQ(mapTape, tape(desert, dungeon, desert));
         ASSERT_TRUE(chestTape.front() && chestTape.back());
-        ASSERT_EQ(chestTape.front()->size(), 1);
-        ASSERT_EQ(chestTape.back()->size(), 1);
-        const int rolled = chestTape.front()->front();
-        const int rerolled = chestTape.back()->front();
-        EXPECT_TRUE(std::ranges::contains(foundTape.front(), rolled));
-        EXPECT_EQ(std::ranges::contains(foundTape.back(), rolled), !fixed || rerolled == rolled); // A refill can roll it again.
-        EXPECT_TRUE(std::ranges::contains(foundTape.back(), rerolled));
+        ASSERT_FALSE(chestTape.front()->empty());
+        for (int artifact : *chestTape.front()) {
+            SCOPED_TRACE(artifact);
+            EXPECT_TRUE(std::ranges::contains(foundTape.front(), artifact));
+            const bool rolledAgain = std::ranges::contains(*chestTape.back(), artifact);
+            EXPECT_EQ(std::ranges::contains(foundTape.back(), artifact), !fixed || rolledAgain);
+        }
+        for (int artifact : *chestTape.back())
+            EXPECT_TRUE(std::ranges::contains(foundTape.back(), artifact));
     }
 }

@@ -52,8 +52,23 @@ struct MM8AllArtifactsFlag {
     ~MM8AllArtifactsFlag() { environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", previous); }
 };
 
+struct MM8FortuneLaunchFlags {
+    std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
+    std::string chests = std::getenv("ENROTH_MM8_CHEST_REROLL") ? std::getenv("ENROTH_MM8_CHEST_REROLL") : "";
+    std::string monsters = std::getenv("ENROTH_MM8_MONSTER_LOOT_REROLL") ? std::getenv("ENROTH_MM8_MONSTER_LOOT_REROLL") : "";
+    explicit MM8FortuneLaunchFlags(bool on) {
+        environment->setenv("ENROTH_MM8_CHEST_REROLL", on ? "1" : "0"); // Atlas always passes both, "1" or "0".
+        environment->setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", on ? "1" : "0");
+    }
+    ~MM8FortuneLaunchFlags() {
+        environment->setenv("ENROTH_MM8_CHEST_REROLL", chests);
+        environment->setenv("ENROTH_MM8_MONSTER_LOOT_REROLL", monsters);
+    }
+};
+
 static constexpr int kLibraryChest = 0; // The Uplifted Library chest with an artifact marker, which MM8 always rolls into an artifact.
 static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
+static constexpr ItemId kPowerStone = static_cast<ItemId>(618); // The authored item of the first Dagger Wound chest.
 
 static void openFortuneChest(EngineController &game) {
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19212, 4872, 640), 180);
@@ -671,4 +686,34 @@ GAME_TEST(MM8FortuneChests, PickingUpAGoldPileEndsTheChestsRerolls) {
     EXPECT_EQ(pilesTape.adjacentDeltas().back(), -1);
     EXPECT_EQ(receiptTape, tape(true, false));
     EXPECT_EQ(rerollTape, tape(false, true, false));
+}
+
+GAME_TEST(MM8FortuneChests, ChestOpensWithItsNativeLootAndNoRerollWhileFortunesTurnIsOff) {
+    // With Fortune's Turn off at launch, the first Dagger Wound chest should open with the loot it shows with the mod on,
+    // offer no Reroll, keep no receipt and give up its Power Stone as usual.
+    std::vector<std::vector<int>> layouts;
+    for (bool launched : {true, false}) {
+        SCOPED_TRACE(launched);
+        test.prepareForNextTest();
+        MM8FortuneLaunchFlags flags(launched);
+        createClassProfileHero(game);
+        auto rerollTape = tapes.custom([] { return rerollShown(); });
+        auto receiptTape = tapes.custom([] { return chestReceipt(0).has_value(); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+        layouts.push_back(chestLayout(0));
+        const auto powerStone = vChests[0].inventory.find(kPowerStone);
+        ASSERT_TRUE(powerStone);
+        clickChestCell(game, 0, powerStone.geometry().topLeft());
+        test.stopTaping();
+
+        EXPECT_EQ(rerollTape, launched ? tape(false, true, false) : tape(false));
+        EXPECT_EQ(receiptTape, launched ? tape(true, false) : tape(false));
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
+    }
+    ASSERT_EQ(layouts.size(), 2u);
+    EXPECT_EQ(layouts[1], layouts[0]);
 }

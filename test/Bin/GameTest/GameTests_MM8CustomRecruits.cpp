@@ -997,3 +997,41 @@ GAME_TEST(MM8CustomRecruits, RecruitWhoseClassOptionIsOffIsNeverOffered) {
         game.goToMainMenu();
     }
 }
+
+GAME_TEST(MM8CustomRecruits, InnsOfferNobodyToANewPartyWithoutARecruitsFile) {
+    // Without a recruits.json, neither Adventurer's Inn should offer a new party anybody but the Dragoon option's
+    // Valkyrie at Ravenshore. With one, the Dagger Wound Inn should offer the file's recruit.
+    ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
+    const bool dragoon = mm8::mods::dragoonClassEnabled(GameTitle::MM8);
+    const std::vector<std::string> none;
+    for (bool manifest : {false, true}) {
+        SCOPED_TRACE(manifest);
+        test.prepareForNextTest();
+        std::unique_ptr<MM8SessionResourceBundle> previous;
+        if (manifest) {
+            auto replacement = customRecruitProvider();
+            previous = std::move(engine->_mm8SessionResources);
+            engine->_mm8SessionResources = std::move(replacement);
+        }
+        ScopeGuard restore([&] {
+            if (previous) {
+                game.goToMainMenu();
+                engine->_mm8SessionResources = std::move(previous);
+            }
+        });
+        createCustomRecruitHero(game);
+        auto offers = tapes.custom(innOfferNames);
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+        if (!manifest)
+            pack_test::enterOutdoorHouse(game, "out02.odm", customRecruitInn, ravenshoreInnDoor);
+        test.stopTaping();
+        if (manifest)
+            EXPECT_EQ(offers, tape(none, std::vector<std::string>{"Extra Knight"}));
+        else if (dragoon)
+            EXPECT_EQ(offers, tape(none, std::vector<std::string>{"Valkyrie"}));
+        else
+            EXPECT_EQ(offers, tape(none));
+    }
+}

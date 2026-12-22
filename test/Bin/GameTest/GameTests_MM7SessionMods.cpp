@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -6,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -58,6 +60,17 @@ class SessionModsEnvironment {
  private:
     std::map<std::string, std::optional<std::string>> _original;
 };
+
+static constexpr std::array mm8LaunchFlags = {"ENROTH_MM8_ALL_ARTIFACTS", "ENROTH_MM8_STORAGE", "ENROTH_MM8_CHEST_REROLL",
+    "ENROTH_MM8_MONSTER_LOOT_REROLL", "ENROTH_MM8_DRAGOON_CLASS", "ENROTH_MM8_ENHANCED_MINOTAUR",
+    "ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY", "ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE", "ENROTH_MM8_PRIVATE_PORTRAITS",
+    "ENROTH_MM8_ARMOR_OVERRIDES"};
+
+static bool fortuneSwitchesShown() {
+    return std::ranges::any_of(pPrimaryWindow->vButtons, [](const GUIButton *button) {
+        return button->id == "MonsterLoot_InGameToggle" || button->id == "OtherLoot_InGameToggle";
+    });
+}
 
 static void openSessionMods(EngineController &game) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -171,6 +184,34 @@ GAME_TEST(MM7SessionMods, ArmorCountIncludesOnlyAnAcceptedWholeFile) {
     EXPECT_CONTAINS(texts.flatten(), "Armor AC overrides: 2 loaded");
 }
 
+GAME_TEST(MM7SessionMods, MM8LaunchFlagsChangeNothingInMM7) {
+    // MM8's launch flags should leave an MM7 session without its own flags as it is. Session mods should report every
+    // MM7 mod off and offer no item storage, and the HUD should show no Fortune's Turn switches.
+    SessionModsEnvironment environment("0");
+    for (const char *key : mm8LaunchFlags)
+        environment.set(key, "1");
+    game.startNewGame();
+    auto texts = tapes.allGUIWindowsText();
+    auto switches = tapes.custom([] { return fortuneSwitchesShown(); });
+    test.startTaping();
+    game.tick();
+
+    openSessionMods(game);
+    const auto &buttons = pGUIWindow_CurrentMenu->vButtons;
+    EXPECT_EQ(std::ranges::find(buttons, "SessionMods_Storage", &GUIButton::id), buttons.end());
+    game.pressGuiButton("SessionMods_Back");
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    test.stopTaping();
+
+    EXPECT_EQ(switches, tape(false));
+    for (std::string_view row : {"Fresh vendor stock: Off", "All Artifacts + Storage: Off", "Monster loot rerolls: Off", "Chests & other loot: Off", "Dragoon class: Off"})
+        EXPECT_CONTAINS(texts.flatten(), std::string(row));
+    EXPECT_MISSES(texts.flatten(), std::string("Active in this MM8 session"));
+}
+
 GAME_TEST(MM6SessionMods, MM7StatusPanelIsAbsent) {
     SessionModsEnvironment environment("1");
     startMM6SideQuestGame(game);
@@ -191,6 +232,33 @@ GAME_TEST(MM6SessionMods, MM7StatusPanelIsAbsent) {
     EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_MENU, SCREEN_GAME));
     EXPECT_FALSE(texts.flatten().contains("Session mods"));
     EXPECT_FALSE(gameTimer->isPaused());
+}
+
+GAME_TEST(MM6SessionMods, MM8LaunchFlagsChangeNothingInMM6) {
+    // MM8's launch flags should leave an MM6 session without its own flags as it is. The pause menu should have no
+    // Session mods button, and the HUD should show no Fortune's Turn switches.
+    SessionModsEnvironment environment("0");
+    for (const char *key : {"ENROTH_MM6_ALL_ARTIFACTS", "ENROTH_MM6_CHEST_REROLL", "ENROTH_MM6_MONSTER_LOOT_REROLL"})
+        environment.set(key, "0");
+    for (const char *key : mm8LaunchFlags)
+        environment.set(key, "1");
+    startMM6SideQuestGame(game);
+    auto screens = tapes.screen();
+    auto switches = tapes.custom([] { return fortuneSwitchesShown(); });
+    test.startTaping();
+    game.tick();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    const auto &buttons = pGUIWindow_CurrentMenu->vButtons;
+    EXPECT_EQ(std::ranges::find(buttons, "GameMenu_SessionMods", &GUIButton::id), buttons.end());
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    test.stopTaping();
+
+    EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_MENU, SCREEN_GAME));
+    EXPECT_EQ(switches, tape(false));
 }
 
 GAME_TEST(MM7FortuneControls, CompactCheckboxesStayIndependent) {

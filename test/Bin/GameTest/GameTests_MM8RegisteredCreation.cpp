@@ -6,6 +6,7 @@
 #include <system_error>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <initializer_list>
 #include <utility>
 #include <vector>
@@ -20,9 +21,12 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8ClassFormManifest.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/Mods/PrivateMods.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -680,6 +684,28 @@ GAME_TEST(MM8RegisteredCreation, VoiceControlsKeepTheSelectedFaceClassAndAttribu
             EXPECT_EQ(hero._stats, before._stats);
         }
         EXPECT_EQ(hero.uVoiceID, voice);
+    }
+}
+
+GAME_TEST(MM8RegisteredCreation, NativeCreationShowsNoClassArrowsWithoutARegisteredClass) {
+    // With the Dragoon and Enhanced Minotaur options off and no classes.json, creation should be MM8's own screen with
+    // no class arrows. Registered classes should add them.
+    const bool startupForms = mm8::mods::dragoonClassEnabled(GameTitle::MM8) ||
+        mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8) || ufs->exists(mm8::classFormManifestPath);
+    for (bool registered : {false, true}) {
+        SCOPED_TRACE(registered);
+        test.prepareForNextTest();
+        std::optional<creation_test::Fixture> fixture;
+        if (registered) {
+            fixture.emplace(game);
+        } else {
+            game.pressGuiButton("MainMenu_NewGame");
+            game.tick(2);
+        }
+        ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        const auto &buttons = pGUIWindow_CurrentMenu->vButtons;
+        for (std::string_view arrow : {"PartyCreation_ClassPrev", "PartyCreation_ClassNext"})
+            EXPECT_EQ(std::ranges::find(buttons, arrow, &GUIButton::id) != buttons.end(), registered || startupForms) << arrow;
     }
 }
 

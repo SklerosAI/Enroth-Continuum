@@ -6,6 +6,7 @@
 #include <optional>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -96,6 +97,32 @@ class ChestOnlyLaunchOff {
  private:
     std::optional<std::string> _old;
 };
+
+class FortuneLaunchFlags {
+ public:
+    explicit FortuneLaunchFlags(bool on) {
+        for (const char *name : {"ENROTH_MM8_CHEST_REROLL", "ENROTH_MM8_MONSTER_LOOT_REROLL"}) {
+            const char *old = std::getenv(name);
+            _old.emplace_back(name, old ? std::optional<std::string>(old) : std::nullopt);
+            ::setenv(name, on ? "1" : "0", 1); // Atlas always passes both, "1" or "0".
+        }
+    }
+    ~FortuneLaunchFlags() {
+        closeMonsterLootPopup();
+        for (const auto &[name, old] : _old) {
+            if (old)
+                ::setenv(name.c_str(), old->c_str(), 1);
+            else
+                ::unsetenv(name.c_str());
+        }
+    }
+ private:
+    std::vector<std::pair<std::string, std::optional<std::string>>> _old;
+};
+
+bool hudSwitchShown(std::string_view id) {
+    return std::ranges::find(pPrimaryWindow->vButtons, id, &GUIButton::id) != pPrimaryWindow->vButtons.end();
+}
 
 void createFortuneHero(EngineController &game, Class clazz = CLASS_MM8_KNIGHT) {
     fortune_test::createHero(game, clazz);
@@ -1831,6 +1858,40 @@ GAME_TEST(MM8FortunesTurn, MonsterLootSwitchHoldsAPendingCorpseOfferAndLeavesAFr
     EXPECT_GT(gold[1], gold[0]);
     EXPECT_EQ(gold[2] - gold[1], offers[2]->first);
     EXPECT_EQ(corpses.back(), tape(Removed, Removed));
+}
+
+GAME_TEST(MM8FortunesTurn, CorpseLootsAtOnceWhileFortunesTurnIsOffAtLaunch) {
+    // With Fortune's Turn off at launch, the HUD should show no dice switches, and a clicked corpse should pay its gold
+    // at once and be gone, with no offer popup.
+    for (bool launched : {true, false}) {
+        SCOPED_TRACE(launched);
+        test.prepareForNextTest();
+        FortuneLaunchFlags flags(launched);
+        ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+        const int actor = makeCorpse(game);
+        auto switches = tapes.custom([] {
+            return std::pair(hudSwitchShown("MonsterLoot_InGameToggle"), hudSwitchShown("OtherLoot_InGameToggle"));
+        });
+        auto offers = tapes.custom([] { return shownCorpseOffer().has_value(); });
+        auto gold = tapes.gold();
+        auto corpse = actorTapes.aiState(actor);
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(killCorpse(game, actor));
+        ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, actor));
+        test.stopTaping();
+
+        EXPECT_EQ(switches, tape(std::pair(launched, launched)));
+        EXPECT_EQ(offers, launched ? tape(false, true) : tape(false));
+        EXPECT_EQ(corpse.back(), launched ? Dead : Removed);
+        if (launched) {
+            EXPECT_EQ(gold.size(), 1); // Gold waits for Take.
+        } else {
+            ASSERT_EQ(gold.size(), 2);
+            EXPECT_GT(gold.delta(), 0);
+        }
+    }
 }
 
 GAME_TEST(MM8FortunesTurn, PreviewRerollAndTakeLeaveAnItemThatNeedsIdentificationUnidentified) {

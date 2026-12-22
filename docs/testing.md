@@ -1131,6 +1131,11 @@ order through the same guard. The writer enters Lord Brinne's tomb through its R
 tomb's own door and writes `save000.mm8` where that door put the party. The second process loads it and checks the
 scripted point and facing before it uses both doors again. `save000.mm8` must not change.
 
+`MM8SeerProfile.DISABLED_WriteProfile` and `MM8SeerProfile.DISABLED_VerifyProfile` run in that order through the
+same guard. The writer sells an artifact at Dagger Wound's weapon shop and writes `save000.mm8`, which must remember
+the sale. The second process loads it and asks the Seer in Ravenshore, who must not give the artifact back.
+`save000.mm8` must not change.
+
 `MM8MapMusicProfile.DISABLED_WriteProfile` and `MM8MapMusicProfile.DISABLED_VerifyProfile` run in that order through
 the same guard. The writer walks from Dagger Wound into the Abandoned Temple and writes `save000.mm8` there. The
 second process loads it from the main menu, walks out to the island and loads it again from the game menu. Each load

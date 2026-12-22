@@ -36,6 +36,7 @@ struct MM8ForkState {
     mm8::FortuneState fortune;
     mm8::ArtifactCollectionState collection;
     std::vector<MM8ItemRecord> storage;
+    mm8::ArtifactRecoveryState recovery;
     bool operator==(const MM8ForkState &) const = default;
 };
 
@@ -55,7 +56,7 @@ MM8ForkContext makeMM8NativeForkContext(const mm8::RecruitCatalog &catalog);
 MM8ForkContext makeMM8NativeForkContext();
 MM8ForkState makeMM8NeutralForkState(const MM8ForkContext &context);
 
-/** Version1 is neutral, version2 adds Fortune, version3 adds bounded collection and physical storage owners. */
+/** Version1 is neutral, version2 adds Fortune, version3 collection and storage, version4 the Seer's artifact history. */
 void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst);
 /** Checks lengths, uniqueness and exact EOF before replacing dst. No resource/global lookup or live publication. */
 void decodeMM8ForkState(const Blob &bytes, GameTitle title, MM8ForkState *dst);

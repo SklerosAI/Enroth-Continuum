@@ -547,6 +547,8 @@ namespaced instance and definition identities plus a definition version. Copied 
 character and reject missing, duplicate or incompatible identities before mutation. Native bindings retain all fifty
 original records. Custom bindings cannot replace them, and metadata registration alone creates no live instance.
 The native Party capture result includes its fork owner, so standalone capture cannot silently drop these fields.
+Version 4 adds the Seer's history of artifacts the party held and sold. It is written only when that history is
+nonempty, older readers refuse it as an unknown version, and a native save without the entry loads with no history.
 The unported artifact collection ledger, initialization/version fields and legacy generation ledger still require
 neutral values. Unknown archive entries remain preserved through retained recapture.
 

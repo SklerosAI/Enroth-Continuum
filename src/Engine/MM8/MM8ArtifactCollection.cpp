@@ -1,6 +1,8 @@
 #include "MM8ArtifactCollection.h"
 
+#include <algorithm>
 #include <cassert>
+#include <functional>
 #include <utility>
 
 namespace mm8 {
@@ -37,6 +39,22 @@ bool artifactUnavailable(ItemId item, const std::array<bool, 43> &generated, con
         return generated[index];
     assert(collection.initialized);
     return collection.collected[index];
+}
+
+bool ArtifactRecoveryState::empty() const {
+    return std::ranges::none_of(held, std::identity()) && std::ranges::none_of(sold, std::identity());
+}
+
+void recordArtifactHeld(ArtifactRecoveryState *state, ItemId item) {
+    assert(state);
+    if (const int index = artifactCollectionIndex(item); index >= 0)
+        state->held[index] = true;
+}
+
+void recordArtifactSale(ArtifactRecoveryState *state, ItemId item) {
+    assert(state);
+    if (const int index = artifactCollectionIndex(item); index >= 0)
+        state->sold[index] = true;
 }
 
 } // namespace mm8

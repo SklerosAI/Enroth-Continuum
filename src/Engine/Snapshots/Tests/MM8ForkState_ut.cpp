@@ -264,6 +264,38 @@ UNIT_TEST(MM8ForkState, CollectionStorageUsesRequiredVersionThreeAndPreservesRaw
     EXPECT_EQ(restored, source);
 }
 
+UNIT_TEST(MM8ForkState, SeerArtifactHistoryUsesVersionFourAndRefusesBitsPastTheArtifactPool) {
+    // The Seer's held and sold artifact history round-trips in its own version, with or without collection state.
+    auto source = sampleForkState();
+    source.recovery.held.front() = true;
+    source.recovery.sold.back() = true;
+    Blob encoded;
+    encodeMM8ForkState(source, GameTitle::MM8, &encoded);
+    EXPECT_EQ(encoded.str()[4], 4);
+    MM8ForkState restored;
+    decodeMM8ForkState(encoded, GameTitle::MM8, &restored);
+    EXPECT_EQ(restored, source);
+    source.collection.initialized = true;
+    source.fortune = sampleFortuneState();
+    encodeMM8ForkState(source, GameTitle::MM8, &encoded);
+    decodeMM8ForkState(encoded, GameTitle::MM8, &restored);
+    EXPECT_EQ(restored, source);
+
+    const auto patched = [&](size_t fromEnd, uint32_t word) {
+        std::string bytes(encoded.str());
+        for (int i = 0; i < 4; ++i)
+            bytes[bytes.size() - fromEnd + i] = static_cast<char>(word >> (8 * i));
+        return Blob::fromString(std::move(bytes));
+    };
+    auto output = source;
+    EXPECT_THROW(decodeMM8ForkState(patched(4, 1 << 11), GameTitle::MM8, &output), Exception); // Sold bit 43.
+    EXPECT_EQ(output, source);
+    std::string cleared(encoded.str());
+    std::fill(cleared.end() - 16, cleared.end(), '\0');
+    EXPECT_THROW(decodeMM8ForkState(Blob::fromString(std::move(cleared)), GameTitle::MM8, &output), Exception);
+    EXPECT_EQ(output, source);
+}
+
 UNIT_TEST(MM8ForkState, InvalidCollectionStorageRefusesWithoutReplacingAnyOutputOwner) {
     auto baseline = sampleForkState();
     baseline.collection.initialized = true;

@@ -216,6 +216,7 @@ void Party::zero(bool resetMouseCursor) {
     mm8BountyBoards.fill({});
     mm8Fortune = {};
     mm8ArtifactCollection = {};
+    mm8ArtifactRecovery = {};
     mm8Storage.clear();
     mm8StorageRevision = 0;
     days_played_without_rest = 1;
@@ -899,9 +900,7 @@ void Party::Reset() {
     isArtifactGenerated.fill(false);
     mm8GeneratedArtifacts.fill(false);
     if (engine->gameTitle() == GameTitle::MM8) {
-        // MM8-Rel.exe 0x492370..0x4923D8 marks these native artifacts unavailable at new-game initialization.
-        static constexpr std::array<int, 12> initiallyGenerated = {501, 502, 503, 504, 508, 509, 516, 519, 523, 539, 540, 541};
-        for (int id : initiallyGenerated)
+        for (int id : mm8::nativeReservedArtifacts)
             mm8GeneratedArtifacts[id - 500] = true;
     }
     isArtifactCollected.fill(false);
@@ -1414,6 +1413,7 @@ void Party::recordArtifactAcquisition(const Item &item) {
         return;
     }
     if (this == pParty && engine && engine->gameTitle() == GameTitle::MM8) {
+        mm8::recordArtifactHeld(&mm8ArtifactRecovery, item.itemId);
         if (mm8::mods::allArtifactsEnabled(GameTitle::MM8) || mm8ArtifactCollection.initialized) {
             mm8::initializeArtifactCollection(this);
             mm8::recordArtifactAcquisition(&mm8ArtifactCollection, item.itemId);

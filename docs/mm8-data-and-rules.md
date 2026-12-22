@@ -1601,6 +1601,20 @@ Save menu refuses in the Arena and in turn-based mode before it opens. Our quick
 "No saving in the Arena" with the error sound. Leaving the Arena writes no autosave and shows nothing, as in the
 original.
 
+## The Seer
+
+The Seer in Ravenshore answers topic 705 from `MM8-Rel.exe` at `0x4B2AC7`. The handler walks a table of quest bits
+and items in order. The first entry whose quest bit is set and whose item no active member carries and the cursor
+doesn't hold goes to the cursor with the reply that it was found. Otherwise the reply says there is nothing to
+find. Every entry is a quest item that no shop buys.
+
+By the owner's decision the Seer also returns an artifact or relic once no copy of it is anywhere the game tracks.
+That covers the active and retained characters, the cursor, Storage, shop stock, and the ground items, chests and
+monsters of the loaded map and of every parked map. Only an artifact the party held, or one a loot roll made, counts.
+The artifacts a new game reserves stay out until the party holds them. One the party sold never comes back, so
+selling and asking again can't make gold. The held and sold history lives in version 4 of `ec8fork.bin`. A native
+MM8 save has no such history and loads with none.
+
 ## Open data questions
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
@@ -1611,7 +1625,6 @@ original.
 - Complete racial-ability and periodic-effect catalogues beyond the accepted Regeneration and equipment sources.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
 - Remaining original recruit equipment/appearance combinations, including authored gear outside current skill eligibility.
-- The Seer's native lost-item recovery behind topic 705, a 25-entry quest-bit and item table in `MM8-Rel.exe`.
 
 ## Cursor transparency
 
@@ -1778,7 +1791,7 @@ Houses and services:
 | Arcomage | MM7 | Tavern venues | Present | [Three Rings](arcomage-three-rings.md). `MM8Arcomage.*` |
 | Circus | MM6 | No `Circus` label, no script uses circus prizes | Absent | MM6 house routing only |
 | General Store, Thieves Guild, Mercenary Guild, City Council | MM6 | No such labels | Absent | MM6 house routing only. Unknown MM8 labels parse as the generic house |
-| Seer | MM6 `The Seer`, MM7 `The Seer`, `Seer Good` and `Seer Evil` | One `Seer` house with one resident. Its topic 705 runs MM8's own lost-item recovery in `MM8-Rel.exe` at `0x4B2AC7` | Partial | The MM6 seer module is MM6-only. The native 705 recovery is not implemented, see [open questions](#open-data-questions) |
+| Seer | MM6 `The Seer`, MM7 `The Seer`, `Seer Good` and `Seer Evil` | One `Seer` house with one resident. Its topic 705 runs MM8's own lost-item recovery in `MM8-Rel.exe` at `0x4B2AC7` | Present, native rules and an owner extension | `mm8::seerRules()` decodes the topic, both replies and the quest-bit and item table. The Seer also returns a lost artifact or relic, see [the Seer](#the-seer). The MM6 seer module is MM6-only. `MM8Seer.*`, `MM8SeerProfile.*` |
 | Oracle lost-item recovery | MM7, MM6 has its own `The Oracle` house | The `d09` council door gives a council leader topic 139, the MM7 Oracle's number. The `MM8-Rel.exe` dispatch at `0x4BCDEB` has no case for it and runs global event 139 | Absent | The Oracle branch in `NPCTopics.cpp` is MM7-only. `MM8InheritedAbsence.CouncilTopicNumberedLikeTheMM7OracleShowsItsOwnMessage` |
 | Throne room, Lord and Judge, Master Thief, Harmondale castle rooms | MM7 | No such labels. Houses 600 and 601 end the game through MM8's own end screen | Absent | MM8's house script opens `GUIWindow_MM8GameOver` before the shared throne-room path |
 | Harmondale repair, banners and golem, Colony Zod and other MM7 map script fixes | MM7 | MM7 content | Absent | The `isOriginal*` repairs in `EvtInterpreter.cpp` are MM7-only and match MM7 event signatures. `MM8Saves.NativeMapRowsDoNotInheritLegacyMapSpecificFixes`, `MM8DungeonTravel.AuthoredD20ExitDoesNotUseMm7HeightWorkaround` |

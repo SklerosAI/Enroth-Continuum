@@ -1,0 +1,153 @@
+#pragma once
+
+#include <algorithm>
+#include <string>
+
+#include "Testing/Extensions/ThrowingAssertions.h"
+#include "MM8ClassPackTestHelpers.h"
+#include "MM8JourneyTestHelpers.h"
+
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8ArtifactCollection.h"
+#include "Engine/MM8/MM8Seer.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/NPCTable.h"
+#include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UIHouses.h"
+
+namespace seer_test {
+
+inline constexpr int seer = 502; // The Seer's npcdata row.
+inline constexpr HouseId seerHouse = static_cast<HouseId>(187);
+inline constexpr HouseId weaponShop = static_cast<HouseId>(1); // Dagger Wound's.
+inline constexpr ItemId artifact = static_cast<ItemId>(500); // A sword, so a weapon shop buys it.
+
+inline std::string refused() {
+    return pNPCTopics[mm8::seerRules().refusedText].pText;
+}
+
+inline std::string recovered() {
+    return pNPCTopics[mm8::seerRules().recoveredText].pText;
+}
+
+inline int droppedCopies(ItemId item) {
+    return static_cast<int>(std::ranges::count_if(pSpriteObjects, [item](const SpriteObject &sprite) {
+        return sprite.uObjectDescID && sprite.containing_item.itemId == item;
+    }));
+}
+
+inline int restingCopies(ItemId item) {
+    return static_cast<int>(std::ranges::count_if(pSpriteObjects, [item](const SpriteObject &sprite) {
+        return sprite.uObjectDescID && sprite.containing_item.itemId == item && sprite.vVelocity == Vec3f();
+    }));
+}
+
+inline int carriedCopies(ItemId item) {
+    return static_cast<int>(std::ranges::count_if(pParty->pCharacters.roster(), [item](const Character &member) {
+        return static_cast<bool>(member.inventory.find(item));
+    })) + (pParty->pPickedItem.itemId == item);
+}
+
+inline InventoryEntry giveArtifact() {
+    // Puts an artifact a loot roll made into the hero's backpack.
+    pParty->mm8GeneratedArtifacts[mm8::artifactCollectionIndex(artifact)] = true;
+    return mm8::addItemById(&pParty->pCharacters[0].inventory, artifact, std::to_underlying(ITEM_IDENTIFIED));
+}
+
+inline void pickUp(EngineController &game, ItemId item) {
+    game.goToGame();
+    if (pParty->pPickedItem.itemId == item)
+        return;
+    const auto entry = pParty->pCharacters[0].inventory.find(item);
+    ASSERT_TRUE(entry);
+    const Pointi cell = mapFromInventoryGrid(entry.geometry().topLeft(), characterInventoryGridOrigin(GameTitle::MM8)) + Pointi(16, 16);
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, cell);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+inline void throwHeld(EngineController &game) {
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseButton(BUTTON_LEFT, {320, 40}); // A click on the sky throws the held item.
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+}
+
+inline void throwHeldIntoTheSea(EngineController &game) {
+    // Wades into open sea on the loaded outdoor map and throws the held item into it.
+    const ItemId item = pParty->pPickedItem.itemId;
+    ASSERT_NE(item, ITEM_NULL);
+    constexpr int reach = 3; // Water cells on every side of the party.
+    for (int y = reach; y < 128 - reach; ++y) {
+        for (int x = reach; x < 128 - reach; ++x) {
+            bool open = true;
+            for (int dy = -reach; dy <= reach && open; ++dy)
+                for (int dx = -reach; dx <= reach && open; ++dx)
+                    open = pOutdoor->pTerrain.isWaterByGrid(Pointi(x + dx, y + dy));
+            if (!open)
+                continue;
+            const Vec2i corner = gridToWorld(Pointi(x, y));
+            const Vec3f pos(corner.x + 256, corner.y - 256, 0);
+            game.teleportTo(engine->_currentLoadedMapId, Vec3f(pos.x, pos.y, pOutdoor->pTerrain.heightByPos(pos)), 0);
+            ASSERT_NO_FATAL_FAILURE(throwHeld(game));
+            for (int frame = 0; frame < 50 && droppedCopies(item); ++frame)
+                game.tick(); // The item flies and splashes down.
+            ASSERT_EQ(droppedCopies(item), 0);
+            return;
+        }
+    }
+    throw Exception("No open sea on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+}
+
+inline void throwHeldOntoTheGround(EngineController &game) {
+    // Turns the party away from the house door it stands at and throws the held item onto the street.
+    const ItemId item = pParty->pPickedItem.itemId;
+    ASSERT_NE(item, ITEM_NULL);
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, pParty->_viewYaw * 90 / 512 + 180);
+    ASSERT_NO_FATAL_FAILURE(throwHeld(game));
+    for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
+        game.tick(); // The item flies, bounces and slides to a stop.
+    ASSERT_EQ(restingCopies(item), 1);
+}
+
+inline void visitSeer(EngineController &game) {
+    pack_test::enterOutdoorHouse(game, "out02.odm", seerHouse);
+    journey_test::resident(game, seer);
+}
+
+inline void askSeer(EngineController &game) {
+    journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1);
+}
+
+inline void sellArtifact(EngineController &game) {
+    // Sells the hero's artifact to Dagger Wound's weapon shop through the shop's sell screen.
+    const auto entry = pParty->pCharacters[0].inventory.find(artifact);
+    ASSERT_TRUE(entry);
+    const Pointi cell = entry.geometry().topLeft();
+    const Pointi pixel(6 + cell.x * 32 + 16, 32 + cell.y * 32 + 16);
+    pack_test::enterOutdoorHouse(game, "out01.odm", weaponShop);
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+    game.pressGuiButton("HouseDialogue_Option2"); // Equipment services.
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option0"); // Sell.
+    game.tick();
+    game.moveMouse(pixel);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pixel);
+    game.tick();
+    ASSERT_FALSE(pParty->pCharacters[0].inventory.find(artifact));
+    game.goToGame();
+}
+
+} // namespace seer_test

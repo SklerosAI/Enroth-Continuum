@@ -233,8 +233,8 @@ inline std::unique_ptr<MM8StagedSession> saved(std::string_view name, CorpseSour
     const auto features = readMM8SessionSchema(packet.read(MM8_SESSION_SCHEMA_ENTRY), GameTitle::MM8);
     const Blob fork = packet.read(MM8_FORK_STATE_ENTRY);
     if (!features.requiresCollection || !features.requiresStorage ||
-        fork.str().substr(0, 8) != std::string_view("EC8F\x03\0\0\0", 8))
-        throw Exception("Storage continuation requires both declared capabilities and the version3 fork owner");
+        fork.str().substr(0, 8) != std::string_view("EC8F\x04\0\0\0", 8)) // The stashed artifact was held, which version 4 records.
+        throw Exception("Storage continuation requires both declared capabilities and the version4 fork owner");
     auto result = fortune_test::saved(name);
     expectState(result->party(), source);
     return result;

@@ -166,6 +166,10 @@ static constexpr std::string_view mm8DungeonReturnProfileWriteFilter = "MM8Dunge
 static constexpr std::array<std::string_view, 2> mm8DungeonReturnProfileFilters = {
     mm8DungeonReturnProfileWriteFilter, "MM8DungeonReturnProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8SeerProfileWriteFilter = "MM8SeerProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8SeerProfileFilters = {
+    mm8SeerProfileWriteFilter, "MM8SeerProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8MapMusicProfileWriteFilter = "MM8MapMusicProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 2> mm8MapMusicProfileFilters = {
     mm8MapMusicProfileWriteFilter, "MM8MapMusicProfile.DISABLED_VerifyProfile",
@@ -1251,6 +1255,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8DoorFailureProfileWriteFilter ||
             filter == mm8DungeonPassageProfileWriteFilter ||
             filter == mm8DungeonReturnProfileWriteFilter || filter == mm8WorldReturnProfileWriteFilter ||
+            filter == mm8SeerProfileWriteFilter ||
             filter == mm8MapMusicProfileWriteFilter ||
             filter == mm8AutomapProfileWriteFilter ||
             filter == mm8ExplorationProfileWriteFilter ||
@@ -1325,6 +1330,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8CombatSaveProfileFilters, filter) || std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
             std::ranges::contains(mm8DoorFailureProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
+            std::ranges::contains(mm8SeerProfileFilters, filter) ||
             std::ranges::contains(mm8MapMusicProfileFilters, filter) ||
             std::ranges::contains(mm8AutomapProfileFilters, filter) ||
             std::ranges::contains(mm8ExplorationProfileFilters, filter) ||

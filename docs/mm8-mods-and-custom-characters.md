@@ -810,7 +810,8 @@ checks and allocation before publication and fences the session and stash revisi
 Deposit, withdrawal, loss and map refill never clear artifact collection history. Raw owner, padding, charges, flags
 and expiration bytes remain item-owned through these transfers.
 
-The native generated ledger stays in native Party storage. Collection and stash state use version3 of `ec8fork.bin`.
+The native generated ledger stays in native Party storage. Collection and stash state use version3 of `ec8fork.bin`,
+or version4 once the Seer's artifact history is nonempty.
 The producer schema declares collection and nonempty storage as independent required capabilities, bits6 and7.
 Older readers refuse those capabilities before publication. Neutral and Fortune-only owners retain versions1 and2.
 Detached restore validates every stored item against copied MM8 definitions before replacing the running world.

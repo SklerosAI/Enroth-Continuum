@@ -204,6 +204,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8FortuneStorageProfile.cpp
         GameTests_MM8ArtifactAcquisitions.cpp
         GameTests_MM8ArtifactCollection.cpp
+        GameTests_MM8Seer.cpp
+        GameTests_MM8SeerProfile.cpp
         GameTests_MM8FortuneArtifactProfile.cpp
         GameTests_MM8MinotaurConsumers.cpp
         GameTests_MM8MinotaurConsumersProfile.cpp
@@ -397,6 +399,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM8MapNoteTestHelpers.h
         MM8OreTestHelpers.h
         MM8VendorTestHelpers.h
+        MM8SeerTestHelpers.h
         MM8HorseshoeTestHelpers.h
         MM8ArrivalTestHelpers.h
         MM8DungeonFaceTestHelpers.h

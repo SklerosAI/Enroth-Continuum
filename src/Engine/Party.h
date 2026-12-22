@@ -368,6 +368,7 @@ struct Party {
     std::array<bool, 43> mm8GeneratedArtifacts = {}; // Native MM8 artifact IDs 500..542, separate from legacy saves.
     mm8::FortuneState mm8Fortune;
     mm8::ArtifactCollectionState mm8ArtifactCollection;
+    mm8::ArtifactRecoveryState mm8ArtifactRecovery;
     std::vector<MM8ItemRecord> mm8Storage;
     uint64_t mm8StorageRevision = 0; // Process-local stale-input fence, not item identity.
     bool artifactCollectionInitialized = false;

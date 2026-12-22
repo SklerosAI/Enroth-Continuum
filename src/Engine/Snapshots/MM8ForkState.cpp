@@ -113,12 +113,26 @@ static uint32_t takeForkWord(std::string_view bytes, size_t *offset, size_t widt
     return word;
 }
 
+static uint64_t packForkBits(const std::array<bool, 43> &bits) {
+    uint64_t mask = 0;
+    for (size_t i = 0; i < bits.size(); ++i)
+        mask |= uint64_t(bits[i]) << i;
+    return mask;
+}
+
+static std::array<bool, 43> unpackForkBits(uint64_t mask) {
+    std::array<bool, 43> bits = {};
+    for (size_t i = 0; i < bits.size(); ++i)
+        bits[i] = (mask >> i) & 1;
+    return bits;
+}
+
 void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
     requireForkTitle(title);
     validateForkState(state);
     std::string bytes = "EC8F";
     const bool collectionStorage = state.collection.initialized || !state.storage.empty();
-    const uint32_t version = collectionStorage ? 3 : state.fortune.empty() ? 1 : 2;
+    const uint32_t version = !state.recovery.empty() ? 4 : collectionStorage ? 3 : state.fortune.empty() ? 1 : 2;
     appendForkWord(&bytes, version);
     appendForkWord(&bytes, 8);
     appendForkWord(&bytes, state.architectRingClaimed | (state.warlordRingClaimed << 1) | (state.magisterRingClaimed << 2));
@@ -143,7 +157,7 @@ void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
         appendForkWord(&bytes, static_cast<uint32_t>(fortune.size()));
         bytes += fortune.str();
     }
-    if (version == 3) {
+    if (version >= 3) {
         appendForkWord(&bytes, state.collection.initialized);
         uint64_t collected = 0;
         for (size_t i = 0; i < state.collection.collected.size(); ++i)
@@ -159,6 +173,13 @@ void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
         if (bytes.size() > maximumForkBytes)
             throw Exception("MM8 collection/storage exceeds the bounded fork owner");
     }
+    if (version == 4) {
+        for (const auto &bits : {state.recovery.held, state.recovery.sold}) {
+            const uint64_t mask = packForkBits(bits);
+            appendForkWord(&bytes, static_cast<uint32_t>(mask));
+            appendForkWord(&bytes, static_cast<uint32_t>(mask >> 32));
+        }
+    }
     *dst = Blob::fromString(std::move(bytes));
 }
 
@@ -169,7 +190,7 @@ void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) 
         throw Exception("Invalid MM8 fork state envelope");
     size_t offset = 4;
     const auto forkVersion = takeForkWord(bytes, &offset);
-    if (forkVersion < 1 || forkVersion > 3)
+    if (forkVersion < 1 || forkVersion > 4)
         throw mm8::SessionCompatibilityError("MM8 fork state needs a different capability reader");
     if (takeForkWord(bytes, &offset) != 8)
         throw Exception("Wrong MM8 fork state title");
@@ -210,7 +231,7 @@ void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) 
             throw Exception("MM8 version2 fork owner requires Fortune receipts");
         offset += size;
     }
-    if (forkVersion == 3) {
+    if (forkVersion >= 3) {
         const uint32_t initialized = takeForkWord(bytes, &offset);
         const uint64_t low = takeForkWord(bytes, &offset);
         const uint64_t collected = low | (uint64_t(takeForkWord(bytes, &offset)) << 32);
@@ -226,8 +247,19 @@ void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) 
             deserialize(Blob::view(bytes.substr(offset, MM8ItemRecord::byteSize)), &item);
             offset += MM8ItemRecord::byteSize;
         }
-        if (!state.collection.initialized && state.storage.empty())
+        if (forkVersion == 3 && !state.collection.initialized && state.storage.empty())
             throw Exception("MM8 version3 fork owner requires collection or storage state");
+    }
+    if (forkVersion == 4) {
+        for (auto *bits : {&state.recovery.held, &state.recovery.sold}) {
+            const uint64_t low = takeForkWord(bytes, &offset);
+            const uint64_t mask = low | (uint64_t(takeForkWord(bytes, &offset)) << 32);
+            if (mask >> bits->size())
+                throw Exception("Invalid MM8 artifact recovery shape");
+            *bits = unpackForkBits(mask);
+        }
+        if (state.recovery.empty())
+            throw Exception("MM8 version4 fork owner requires artifact recovery state");
     }
     if (offset != bytes.size())
         throw Exception("MM8 fork state contains trailing bytes");
@@ -252,6 +284,7 @@ MM8ForkState captureMM8ForkState(const Party &party, const MM8ForkContext &conte
     state.fortune = party.mm8Fortune;
     state.collection = party.mm8ArtifactCollection;
     state.storage = party.mm8Storage;
+    state.recovery = party.mm8ArtifactRecovery;
     for (size_t index = 0; index < state.characters.size(); index++)
         state.characters[index].architectAlchemyTraining = party.pCharacters.rosterAt(context.bindings()[index].rosterIndex).architectAlchemyTraining;
     return state;
@@ -293,6 +326,7 @@ void applyMM8ForkState(const MM8ForkState &state, const MM8ForkContext &context,
     auto storage = state.storage;
     std::swap(party->mm8Fortune, fortune);
     party->mm8ArtifactCollection = state.collection;
+    party->mm8ArtifactRecovery = state.recovery;
     party->mm8Storage.swap(storage);
     party->mm8StorageRevision = 0;
     party->architectRingClaimed = state.architectRingClaimed;

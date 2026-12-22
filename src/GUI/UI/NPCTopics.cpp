@@ -23,6 +23,7 @@
 #include "Engine/MM8/MM8Bounty.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "Engine/MM8/MM8BountyRules.h"
+#include "Engine/MM8/MM8Seer.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -647,12 +648,8 @@ void oracleDialogue() {
     // missing item found
     if (item_id != ITEM_NULL) {
         Item item;
-        if (engine->gameTitle() == GameTitle::MM8) {
-            mm8::setItemIdIntoNull(&item, item_id, std::to_underlying(ITEM_IDENTIFIED));
-        } else {
-            item.itemId = item_id;
-            item.flags = ITEM_IDENTIFIED;
-        }
+        item.itemId = item_id;
+        item.flags = ITEM_IDENTIFIED;
         item.postGenerate(ITEM_SOURCE_SCRIPT);
         pParty->setHoldingItem(item);
         // TODO(captainurist): what if fmt throws?
@@ -994,6 +991,12 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, M
         mm8::showBountyFeedback(&reply);
         openMM8BountyRerollPopup(0, true);
         return DIALOGUE_83_bounty_hunting;
+    }
+    if (engine->gameTitle() == GameTitle::MM8 && eventId == mm8::seerRules().topic) {
+        if (!npcContext || !isCurrentMM8NpcTopicContext(*npcContext))
+            return DIALOGUE_MAIN;
+        current_npc_text = pNPCTopics[mm8::answerSeer(pParty)].pText;
+        return DIALOGUE_84_oracle; // MM8-Rel.exe 0x4B2AD2.
     }
     if (engine->gameTitle() == GameTitle::MM8 && eventId >= 300 && eventId <= 416) {
         topicEventId = eventId;

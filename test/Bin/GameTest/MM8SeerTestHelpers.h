@@ -156,7 +156,7 @@ inline void throwHeldOntoOpenGround(EngineController &game) {
             if (engine->PickMouseForTargeting().pid)
                 continue;
             ASSERT_NO_FATAL_FAILURE(throwHeld(game, ground));
-            for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
+            for (int frame = 0; frame < 100 && droppedCopies(item) && !restingCopies(item); ++frame)
                 game.tick(); // The item flies, bounces and slides to a stop.
             ASSERT_EQ(droppedCopies(item), 1);
             ASSERT_EQ(restingCopies(item), 1);

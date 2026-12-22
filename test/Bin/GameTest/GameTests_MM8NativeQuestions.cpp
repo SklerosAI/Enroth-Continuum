@@ -30,6 +30,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/Spells.h"
@@ -68,6 +69,8 @@ static constexpr int questionDoorEvent = 201;
 static constexpr ItemId questionReward = static_cast<ItemId>(629);
 static constexpr std::array<int, 3> questionEvents = {164, 165, 166};
 static constexpr std::array<int, 3> questionSolvedBits = {94, 95, 96};
+static constexpr std::array<unsigned int, 6> askingTopics = {164, 165, 166, 0, 0, 0};
+static constexpr std::array<unsigned int, 6> answeredTopics = {160, 161, 162, 171, 0, 0};
 
 static void createNativeQuestionHero(EngineController &game) {
     game.goToMainMenu();
@@ -339,6 +342,10 @@ static void expectNativeQuestionProgress(const NativeQuestionProgress &expected)
     EXPECT_EQ(countNativeQuestionRewards(), expected.rewards);
 }
 
+static std::string nativeQuestionReply(size_t question, int step) {
+    return pNPCTopics.at(engine->_globalEventMap.instruction(questionEvents[question], step).data.text_id - 1).pText;
+}
+
 static void expectNativeQuestionReply(size_t question, int step) {
     const auto &instruction = engine->_globalEventMap.instruction(questionEvents[question], step);
     ASSERT_EQ(instruction.opcode, EVENT_ShowMessage);
@@ -428,6 +435,36 @@ GAME_TEST(MM8NativeQuestions, IncorrectBlankWhitespaceAndEscapeExecuteOnlyTheAut
             expectNativeQuestionProgress(expected);
         }
     }
+}
+
+GAME_TEST(MM8NativeQuestions, WrongAnswerThenRightAnswerInOneVisitSolvesTheQuestionOnce) {
+    // A wrong answer leaves the question unsolved, and asking it again in the same visit takes the right answer and
+    // solves it once.
+    prepareNativeQuestionJourney(game);
+    const std::string incorrect = nativeQuestionReply(0, 2);
+    const std::string solved = nativeQuestionReply(0, 7);
+
+    auto pendingTape = tapes.custom([] { return pGUIWindow_BranchlessDialogue != nullptr; });
+    auto replyTape = tapes.custom([&] { return current_npc_text == incorrect ? 2 : current_npc_text == solved ? 7 : 0; });
+    auto solvedTape = tapes.questBit(static_cast<QuestBit>(questionSolvedBits[0]));
+    auto noteTape = tapes.custom([] { return pParty->hasAutonote(10); });
+    auto topicsTape = tapes.custom(&nativeQuestionTopics);
+    auto rewardsTape = tapes.custom(&countNativeQuestionRewards);
+    test.startTaping();
+    openNativeQuestion(game, 0);
+    typeNativeQuestionText(game, "wrong");
+    submitNativeQuestion(game);
+    openNativeQuestion(game, 0);
+    typeNativeQuestionText(game, nativeAnswer(0, false));
+    submitNativeQuestion(game);
+    test.stopTaping();
+
+    EXPECT_EQ(pendingTape, tape(false, true, false, true, false));
+    EXPECT_EQ(replyTape, tape(0, 2, 0, 7)); // Topic 171 has its own reply before the question is asked again.
+    EXPECT_EQ(solvedTape, tape(false, true));
+    EXPECT_EQ(noteTape, tape(false, true));
+    EXPECT_EQ(topicsTape, tape(askingTopics, answeredTopics, askingTopics, answeredTopics));
+    EXPECT_EQ(rewardsTape, tape(0));
 }
 
 GAME_TEST(MM8NativeQuestions, FifteenthCharacterLimitAndBackspaceUseTheLiveKeyboardOwner) {
@@ -885,4 +922,70 @@ GAME_TEST(MM8NativeQuestions, DISABLED_VerifyQuestionProfile) {
         EXPECT_EQ(pParty->PartyTimes.HistoryEventTimes[15], history);
     }
     // Deliberately no save: the private driver verifies both writer primary/backup and this quicksave byte-for-byte.
+}
+
+GAME_TEST(MM8NativeQuestions, DISABLED_WriteQuickKeysQuestionProfile) {
+    // Quick save does nothing while a question waits for its answer, and quick load drops the waiting question without
+    // running either answer. Asked again after the load, the question is solved once.
+    engine->config->debug.NoDamage.setValue(true); // Isolate late-map save continuation from the level-one combat fixture.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    prepareNativeQuestionJourney(game);
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(8);
+    ASSERT_EQ(getCurrentQuickSave(), "quicksave0.mm8");
+    const auto quickBytes = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const std::string incorrect = nativeQuestionReply(0, 2);
+    const std::string solved = nativeQuestionReply(0, 7);
+
+    auto pendingTape = tapes.custom([] { return pGUIWindow_BranchlessDialogue != nullptr; });
+    auto replyTape = tapes.custom([&] { return current_npc_text == incorrect ? 2 : current_npc_text == solved ? 7 : 0; });
+    auto solvedTape = tapes.questBit(static_cast<QuestBit>(questionSolvedBits[0]));
+    auto topicsTape = tapes.custom(&nativeQuestionTopics);
+    auto slotTape = tapes.config(engine->config->gameplay.QuickSavesCount);
+    test.startTaping();
+    openNativeQuestion(game, 0);
+    typeNativeQuestionText(game, nativeAnswer(0, false));
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    finishNativeQuestionProfileLoad(game);
+    openNativeQuestion(game, 0);
+    typeNativeQuestionText(game, nativeAnswer(0, false));
+    submitNativeQuestion(game);
+    test.stopTaping();
+
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, "quicksave0.mm8");
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quickBytes.str());
+    EXPECT_EQ(pendingTape, tape(false, true, false, true, false));
+    EXPECT_EQ(replyTape, tape(0, 7));
+    EXPECT_EQ(solvedTape, tape(false, true));
+    EXPECT_EQ(topicsTape, tape(askingTopics, answeredTopics));
+    EXPECT_EQ(slotTape.size(), 1);
+    saveNativeQuestionProfile(game, true);
+}
+
+GAME_TEST(MM8NativeQuestions, DISABLED_VerifyQuickKeysQuestionProfile) {
+    // The quick save taken before the question holds it unsolved, and the save written after the answer holds it
+    // solved, so asking again only gives the hint.
+    engine->config->debug.NoDamage.setValue(true); // Isolate late-map save continuation from the level-one combat fixture.
+    loadNativeQuestionProfile(game, "quicksave0.mm8");
+    const std::string hint = nativeQuestionReply(0, 20);
+
+    auto pendingTape = tapes.custom([] { return pGUIWindow_BranchlessDialogue != nullptr; });
+    auto hintTape = tapes.custom([&] { return current_npc_text == hint; });
+    auto solvedTape = tapes.questBit(static_cast<QuestBit>(questionSolvedBits[0]));
+    auto noteTape = tapes.custom([] { return pParty->hasAutonote(10); });
+    auto topicsTape = tapes.custom(&nativeQuestionTopics);
+    test.startTaping();
+    loadNativeQuestionProfile(game, "save000.mm8");
+    chooseNativeQuestionTopic(game, 171);
+    chooseNativeQuestionTopic(game, questionEvents[0]);
+    test.stopTaping();
+
+    EXPECT_EQ(pendingTape, tape(false));
+    EXPECT_EQ(hintTape, tape(false, true));
+    EXPECT_EQ(solvedTape, tape(false, true));
+    EXPECT_EQ(noteTape, tape(false, true));
+    EXPECT_EQ(topicsTape, tape(askingTopics, answeredTopics, askingTopics, answeredTopics));
 }

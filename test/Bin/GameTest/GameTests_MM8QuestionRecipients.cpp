@@ -23,6 +23,8 @@
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIGame.h"
 
+#include "Io/KeyboardInputHandler.h"
+
 #include "Utility/ScopeGuard.h"
 
 // EVT-03/EVT-06 actual-input candidates: event recipients on both sides of an MM8 Question (opcode 26) yield.
@@ -444,4 +446,44 @@ GAME_TEST(MM8QuestionRecipients, NativeOffReceiveDamageActiveZeroReturnsWithoutB
     EXPECT_EQ(rows, 2);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("actual_native_off_damage_fallback_rows", rows);
+}
+
+GAME_TEST(MM8QuestionRecipients, PortraitClickDuringAQuestionPicksTheMemberTheAnswerResumesOn) {
+    // A question resumes on the member who is active when it is answered. A portrait click while it waits picks that
+    // member, and a digit key only types into the answer.
+    const bool oldActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
+    ASSERT_NO_FATAL_FAILURE(owner::create(game));
+    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(prepareSelectedPartyFixture(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+    QuestionStringsFixture strings;
+    resetRecipientStats();
+    owner::LocalProgram program(game, questionRecipientProgram(std::nullopt, strings.firstAnswer));
+
+    auto activeTape = tapes.activeCharacterIndex();
+    auto answerTape = tapes.custom([] { return pGUIWindow_BranchlessDialogue ? keyboardInputHandler->GetTextInput() : std::string(); });
+    auto mightTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_MIGHT]; });
+    auto intellectTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_INTELLIGENCE]; });
+    auto markerTape = tapes.custom([] { return static_cast<int>(engine->_persistentVariables.mapVars[74]); });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, 501));
+    ASSERT_NO_FATAL_FAILURE(expectPendingFixtureQuestion(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
+    game.tick();
+    game.pressGuiButton("Game_Character4");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(typeAnswer(game, "alpha"));
+    ASSERT_NO_FATAL_FAILURE(finishQuestion(game, PlatformKey::KEY_RETURN));
+    test.stopTaping();
+
+    EXPECT_EQ(activeTape, tape(1, 3));
+    EXPECT_EQ(answerTape, tape<std::string>("", "4", "", "alpha", ""));
+    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 21, 20, 20, 20}));
+    EXPECT_EQ(intellectTape, tape({20, 20, 20, 20, 20}, {20, 20, 20, 22, 20}));
+    EXPECT_EQ(markerTape, tape(0, successMarker));
 }

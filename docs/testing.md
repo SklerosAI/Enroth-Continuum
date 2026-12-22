@@ -1078,6 +1078,14 @@ wins, the d09 door's quest bit and a legacy Architect trait on the hero are decl
 loads the save, finds the ring claimed and carried, the trait kept and no second hand-in, and refills Ravenshore again.
 Neither the saved chest nor the restocked one holds another ring, and `save000.mm8` must not change.
 
+`MM8NativeQuestions.DISABLED_WriteQuickKeysQuestionProfile` and
+`MM8NativeQuestions.DISABLED_VerifyQuickKeysQuestionProfile` run in that order through the same guard, with no damage.
+The writer quick saves on the question's map, asks the first question in its house and types the right answer. F5 is
+ignored while the question waits. F9 loads the quick save without running either answer, and the quick save must not
+change. The question asked again after the load is solved, and the writer saves `save000.mm8`. The second process
+loads the quick save and finds the question unsolved, then loads `save000.mm8` and gets only the solved hint when it
+asks again.
+
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,
 `HousesCapture`, `QuestionCapture`, `TurnBasedCapture` and `MenusCapture`. The tests are spread over the area files

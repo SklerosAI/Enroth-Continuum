@@ -20,6 +20,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/Item.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellBuff.h"
 #include "Engine/Tables/MapTable.h"
@@ -508,4 +509,45 @@ GAME_TEST(MM8EnvironmentEvents, LootedUnicornKingStaysGone) {
         EXPECT_EQ(lootedTape, fixed ? tape(false, true) : tape(false));
         EXPECT_EQ(kingTape, fixed ? tape(true, false) : tape(true, false, true));
     }
+}
+
+GAME_TEST(MM8EnvironmentEvents, SecondGatePlatformNeedsThePowerStone) {
+    // The platform of the second Dagger Wound gate shows its map message to a party that walks onto it without the Power
+    // Stone and leaves the party where it is. With the stone it takes the stone, sets the gate's quest bit and carries
+    // the party over to the next island.
+    createHero(game);
+    constexpr int gatePlatform = 466;
+    constexpr ItemId powerStone = static_cast<ItemId>(618);
+    constexpr QuestBit gateOpen = static_cast<QuestBit>(2);
+    const Vec3f approach(-18952, 8608, 96); // Where the way back from the next island arrives, south of the ramp.
+    const Vec2f arrival(-13912, 14096);
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, gatePlatform);
+    ASSERT_EQ(texts.size(), 1);
+    const auto carried = [&] { return (pParty->pos.xy() - arrival).length() < 180; };
+
+    auto stoneTape = tapes.totalItemCount(powerStone);
+    auto bitTape = tapes.questBit(gateOpen);
+    auto statusTape = tapes.statusBar();
+    auto carriedTape = tapes.custom(carried);
+    auto mapTape = tapes.map();
+    test.startTaping();
+    for (bool stone : {false, true}) {
+        SCOPED_TRACE(stone);
+        if (stone)
+            ASSERT_TRUE(pParty->pCharacters[0].inventory.tryAdd(Item(powerStone))); // Item fixture, the test is about the platform.
+        engine->_statusBar->clearEvent();
+        game.teleportTo(engine->_currentLoadedMapId, approach, 90);
+        game.pressKey(PlatformKey::KEY_UP);
+        for (int frame = 0; frame < 30 && engine->_statusBar->get() != texts[0] && !carried(); ++frame)
+            game.tick(); // The party walks north up the ramp.
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(stoneTape, tape(0, 1, 0));
+    EXPECT_EQ(bitTape, tape(false, true));
+    EXPECT_EQ(carriedTape, tape(false, true));
+    EXPECT_EQ(mapTape.size(), 1);
+    EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 1);
 }

@@ -122,9 +122,11 @@ static constexpr std::array<std::string_view, 4> mm8AppearanceVersionProfileFilt
     mm8AppearanceVersionProfileRemovedFilter, "MM8AppearanceVersionProfile.DISABLED_VerifyVersion",
 };
 static constexpr std::string_view mm8QuestionProfileWriteFilter = "MM8NativeQuestions.DISABLED_WriteQuestionProfile";
-static constexpr std::array<std::string_view, 3> mm8QuestionProfileFilters = {
+static constexpr std::string_view mm8QuestionQuickKeysProfileWriteFilter = "MM8NativeQuestions.DISABLED_WriteQuickKeysQuestionProfile";
+static constexpr std::array<std::string_view, 5> mm8QuestionProfileFilters = {
     mm8QuestionProfileWriteFilter, "MM8NativeQuestions.DISABLED_ContinueQuestionProfile",
-    "MM8NativeQuestions.DISABLED_VerifyQuestionProfile",
+    "MM8NativeQuestions.DISABLED_VerifyQuestionProfile", mm8QuestionQuickKeysProfileWriteFilter,
+    "MM8NativeQuestions.DISABLED_VerifyQuickKeysQuestionProfile",
 };
 static constexpr std::string_view mm8CannonProfileWriteFilter = "MM8CannonProfile.DISABLED_WriteCannonProfile";
 static constexpr std::array<std::string_view, 3> mm8CannonProfileFilters = {
@@ -1210,6 +1212,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8RecruitVersionProfileWriteFilter || filter == mm8ClassVersionProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
+            filter == mm8QuestionQuickKeysProfileWriteFilter ||
             filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
             filter == mm8LichProfileWriteFilter || filter == mm8ClericProfileWriteFilter || filter == mm8TrollProfileWriteFilter ||
             filter == mm8MinotaurProfileWriteFilter || filter == mm8VampireProfileWriteFilter || filter == mm8DragonProfileWriteFilter || filter == mm8KnightRelocationProfileWriteFilter ||

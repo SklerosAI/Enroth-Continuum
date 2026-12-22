@@ -1003,9 +1003,9 @@ GAME_TEST(MM8CustomRecruits, RecruitWhoseClassOptionIsOffIsNeverOffered) {
     }
 }
 
-GAME_TEST(MM8CustomRecruits, InnsOfferNobodyToANewPartyWithoutARecruitsFile) {
-    // Without a recruits.json, neither Adventurer's Inn should offer a new party anybody but the Dragoon option's
-    // Valkyrie at Ravenshore. With one, the Dagger Wound Inn should offer the file's recruit.
+GAME_TEST(MM8CustomRecruits, InnsOfferOnlyTheirNativeResidentsWithoutARecruitsFile) {
+    // Without a recruits.json, both Adventurer's Inns should offer a new party only their native residents, and the
+    // Dragoon option's Valkyrie at Ravenshore. With one, the file's recruit should join them at Dagger Wound.
     ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
     const bool dragoon = mm8::mods::dragoonClassEnabled(GameTitle::MM8);
     const std::vector<std::string> none;
@@ -1032,11 +1032,11 @@ GAME_TEST(MM8CustomRecruits, InnsOfferNobodyToANewPartyWithoutARecruitsFile) {
         if (!manifest)
             pack_test::enterOutdoorHouse(game, "out02.odm", customRecruitInn, ravenshoreInnDoor);
         test.stopTaping();
-        if (manifest)
-            EXPECT_EQ(offers, tape(none, std::vector<std::string>{"Extra Knight"}));
-        else if (dragoon)
-            EXPECT_EQ(offers, tape(none, std::vector<std::string>{"Valkyrie"}));
-        else
-            EXPECT_EQ(offers, tape(none));
+        if (manifest) {
+            EXPECT_EQ(offers, tape(none, innRows({"Extra Knight"})));
+        } else {
+            const std::vector<std::string_view> ravenshore = dragoon ? std::vector<std::string_view>{"Valkyrie"} : std::vector<std::string_view>{};
+            EXPECT_EQ(offers, tape(none, innRows({}), none, innRows(ravenshore)));
+        }
     }
 }

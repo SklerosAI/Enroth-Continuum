@@ -470,7 +470,7 @@ GAME_TEST(MM8TravelSpells, LloydsBeaconRecalledFromAnotherMapStandsThePartyOnThe
     game.tick();
     game.pressGuiButton("LloydsBook_Slot0");
     game.skipLoadingScreen();
-    game.tick(); // The party's first frame in the temple stands it on the floor.
+    settleOnArrivalFloor(game);
 
     EXPECT_EQ(mapTape, tape(temple, island, temple));
     EXPECT_EQ(beaconTape, tape(false, true));

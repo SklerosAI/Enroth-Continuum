@@ -363,11 +363,11 @@ GAME_TEST(MM8DungeonTravel, EveryVisibleFaceBoundSimpleDungeonDialogKeepsNativeT
             EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
             EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
             EXPECT_EQ(pParty->_viewPitch, move.data.move_map_descr.pitch);
-            settleOnArrivalFloor(game);
-            expectStandingOnFloor();
             EXPECT_EQ(pParty->GetFood(), food);
             EXPECT_EQ(pParty->GetGold(), gold);
             EXPECT_LT(pParty->GetPlayingTime() - departure, Duration::fromMinutes(1));
+            settleOnArrivalFloor(game);
+            expectStandingOnFloor();
             ++checked;
             special += nativeTransitionString(move.str) != 0;
             still += move.data.move_map_descr.house_id != HOUSE_INVALID && houseTable[move.data.move_map_descr.house_id].uAnimationID == 159;
@@ -456,6 +456,38 @@ GAME_TEST(MM8DungeonTravel, AbandonedTempleDoorsStandThePartyOnTheirAuthoredFloo
     expectOnFloor(0, 752, 1856);
 
     EXPECT_EQ(mapTape, tape(island, temple, island));
+    EXPECT_EQ(hpTape.size(), 1);
+    EXPECT_EQ(recoveringTape, tape({false, false}));
+}
+
+GAME_TEST(MM8DungeonTravel, YaardrakesCaveDoorLandsThePartyOnARampItSlidesDown) {
+    // The Shadowspire door into Yaardrake's Cave lands the party on a ramp steep enough to slide it down to the flat
+    // floor at the ramp's foot, 120 units under the arrival, with no fall damage.
+    engine->config->debug.NoActors.setValue(true); // Only a fall may change the party's hit points.
+    createDungeonParty(game);
+    engine->config->debug.NoDamage.setValue(false);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId shadowspire = pMapTable->GetMapInfo("out06.odm");
+    const MapId cave = pMapTable->GetMapInfo("d49.blv");
+    auto mapTape = tapes.map();
+    auto hpTape = charTapes.hps();
+    auto recoveringTape = charTapes.areRecovering();
+    test.startTaping();
+
+    loadDungeonSource(game, shadowspire, arrivals);
+    useDungeonFace(game, 504);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, cave);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(9690, 1334));
+    EXPECT_EQ(pParty->_viewYaw, 1024);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    EXPECT_EQ(pParty->uFallStartZ, 1176);
+    settleOnArrivalFloor(game);
+    expectOnFloor(2, 296, 1056);
+    EXPECT_EQ(pParty->uFallStartZ, 1056);
+
+    EXPECT_EQ(mapTape, tape(island, shadowspire, cave));
     EXPECT_EQ(hpTape.size(), 1);
     EXPECT_EQ(recoveringTape, tape({false, false}));
 }

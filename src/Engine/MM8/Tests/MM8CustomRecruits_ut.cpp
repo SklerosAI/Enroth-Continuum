@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <span>
 #include <utility>
@@ -714,5 +715,27 @@ UNIT_TEST(MM8CustomRecruits, ManifestCompatibleVersionsAreDistinctAndEarlier) {
         Json invalid = source;
         invalid["definitions"][0]["compatibleVersions"] = bad;
         EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << bad.dump();
+    }
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestQuestBitAndFeeStayInsideTheirDomains) {
+    // A recruits.json quest bit names one of the 512 party quest bits and a hiring fee is never negative. Anything else
+    // refuses the whole file.
+    const auto context = recruitContext();
+    const auto rules = recruitRules();
+    for (int bit : {1, 512}) {
+        Json source = Json::parse(manifest());
+        source["definitions"][0]["requiredQuestBit"] = bit;
+        source["definitions"][0]["hireCost"] = 0;
+        const auto definition = mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, rules).findDefinition("test:knight");
+        ASSERT_TRUE(definition);
+        EXPECT_EQ(definition->requiredQuestBit, std::optional<int>(bit));
+        EXPECT_EQ(definition->hireCost, 0);
+    }
+    for (const auto &[field, bad] : std::vector<std::pair<std::string, Json>>{{"requiredQuestBit", 0}, {"requiredQuestBit", 513},
+         {"requiredQuestBit", -1}, {"requiredQuestBit", "8"}, {"hireCost", -1}, {"hireCost", 2.5}}) {
+        Json invalid = Json::parse(manifest());
+        invalid["definitions"][0][field] = bad;
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << field << bad.dump();
     }
 }

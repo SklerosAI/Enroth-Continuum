@@ -996,7 +996,7 @@ void GUIWindow_CharacterRecord::Update() {
                 break;
             }
             case WINDOW_CHARACTER_SKILLS: {
-                if (dword_507CC0_activ_ch != displayedCharacterId()) {
+                if (dword_507CC0_activ_ch != displayedCharacterId() || _skillRows != skillTabRows(*player)) {
                     CharacterUI_ReleaseButtons();
                     CharacterUI_SkillsTab_CreateButtons();
                 }

@@ -16,9 +16,11 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
+#include "Application/GameConfig.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -36,6 +38,7 @@
 #include "Library/Color/ColorTable.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 namespace {
 auto nativeItemOwners() {
@@ -319,6 +322,18 @@ void expectSlotHeader(const Frames<DrawnLine> &titles, const Frames<DrawnQuad> &
 }
 } // namespace
 
+static double matchingShare(const RgbaImage &a, const RgbaImage &b) {
+    // Share of pixels whose channels differ by at most two levels between two draws of one paused scene.
+    if (a.size() != b.size())
+        return 0;
+    const auto close = [](uint8_t l, uint8_t r) { return std::abs(int(l) - int(r)) <= 2; };
+    int matching = 0;
+    for (int y = 0; y < a.height(); ++y)
+        for (int x = 0; x < a.width(); ++x)
+            matching += close(a[y][x].r, b[y][x].r) && close(a[y][x].g, b[y][x].g) && close(a[y][x].b, b[y][x].b);
+    return static_cast<double>(matching) / (a.width() * a.height());
+}
+
 GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
     // The native save and load panels list, label, scroll and preview every slot a player can make.
     ASSERT_TRUE(mm8::startupSessionProfile());
@@ -448,4 +463,52 @@ GAME_TEST(MM8SavePreviews, DISABLED_CaptureNativeSavedMenus) {
     ASSERT_NO_FATAL_FAILURE(writePreviewProfile(game));
     ASSERT_NO_FATAL_FAILURE(capturePreviewMenu(game, stem, true));
     ASSERT_NO_FATAL_FAILURE(capturePreviewMenu(game, stem, false));
+}
+
+GAME_TEST(MM8SavePreviews, DISABLED_ScreenshotKeepsTheViewProportions) {
+    // The save preview squeezed the whole view into its frame, so the picture in the Load panel came out squashed.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT(config.FixMM8SaveScreenshots.setValue(true));
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+    // Looking down at the cooled lava of Dagger Wound Island, the view shows no sky or water, which move in real time.
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(16640, -19200, 256), 0, -45);
+    for (const auto &[fixed, key, title] : {std::tuple(true, PlatformKey::KEY_B, "b"), std::tuple(false, PlatformKey::KEY_C, "c")}) {
+        SCOPED_TRACE(fixed);
+        config.FixMM8SaveScreenshots.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(openPanel(game, true));
+        pressPanelButton(game, "SaveMenu_Slot0");
+        ASSERT_TRUE(saveLoadMenu()->selectedSlot().fileName.empty()); // The new save row.
+        RgbaImage view;
+        RgbaImage squeezed;
+        game.runGameRoutine([&] {
+            view = render->MakeViewportScreenshot(pViewport.w, pViewport.h);
+            squeezed = render->MakeViewportScreenshot(MM8_SAVE_THUMBNAIL_SIZE.w, MM8_SAVE_THUMBNAIL_SIZE.h);
+        });
+        const RgbaImage kept = cropMM8SaveThumbnail(view); // The middle of the view at the view's own proportions.
+        game.pressGuiButton("SaveMenu_Save");
+        game.tick(3);
+        game.pressAndReleaseKey(key);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick(8);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_NO_FATAL_FAILURE(openPanel(game, false));
+        const auto &slots = saveLoadMenu()->slots();
+        const auto found = std::ranges::find_if(slots, [&](const SavegameSlot &slot) { return slot.header.name == title; });
+        ASSERT_NE(found, slots.end());
+        pressPanelButton(game, fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+        ASSERT_NE(saveLoadMenu()->selectedSlot().thumbnail, nullptr);
+        const RgbaImage &preview = saveLoadMenu()->selectedSlot().thumbnail->rgba();
+        const double asKept = matchingShare(preview, kept);
+        const double asSqueezed = matchingShare(preview, squeezed);
+        EXPECT_GT(fixed ? asKept : asSqueezed, 0.95);
+        EXPECT_GT(fixed ? asKept : asSqueezed, fixed ? asSqueezed : asKept);
+        ASSERT_NO_FATAL_FAILURE(closePanel(game, false));
+    }
 }

@@ -638,6 +638,12 @@ It checks the panel images, the visible rows and their highlight, the map, date 
 and the Up, Down and scroll bar controls of both panels. The profile keeps `save001.mm8` to `save009.mm8`
 afterwards, so the save readers above refuse it.
 
+`MM8SavePreviews.DISABLED_ScreenshotKeepsTheViewProportions` is an exact writer filter for the same disposable profile
+that needs `--offscreen-gl`, because the null renderer draws every preview black. It saves through the Save panel
+twice, with `fix_mm8_save_screenshots` on and off, and compares each preview in the Load panel with the view behind the
+open Save panel. With the fix the preview shows the middle of the view at its own proportions. Without it the whole
+view is squeezed into the preview. It writes two ordinary saves and no images.
+
 `MM8RegisteredCreation.NativeStatAndSkillPixelsChangeOnlyTheirDisplayedOwners` clicks the native stat and skill
 slots by screen coordinates. `VoiceControlsKeepTheSelectedFaceClassAndAttributes` checks independent voice input,
 Default and complete bounded voice cycles for both native sexes. The existing exact creation capture filters

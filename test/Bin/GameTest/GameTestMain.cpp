@@ -351,9 +351,10 @@ static constexpr std::array<std::string_view, 3> mm8WalkingSaveProfileFilters = 
 static constexpr std::string_view mm8SavePreviewsWriteFilter = "MM8SavePreviews.DISABLED_WriteProfile";
 static constexpr std::string_view mm8SavePreviewsCaptureFilter = "MM8SavePreviews.DISABLED_CaptureNativeSavedMenus";
 static constexpr std::string_view mm8SavePreviewsPanelFilter = "MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling";
-static constexpr std::array<std::string_view, 5> mm8SavePreviewsFilters = {
+static constexpr std::string_view mm8SavePreviewsProportionsFilter = "MM8SavePreviews.DISABLED_ScreenshotKeepsTheViewProportions";
+static constexpr std::array<std::string_view, 6> mm8SavePreviewsFilters = {
     mm8SavePreviewsWriteFilter, "MM8SavePreviews.DISABLED_ContinueProfile", "MM8SavePreviews.DISABLED_VerifyRetainedProfile",
-    mm8SavePreviewsCaptureFilter, mm8SavePreviewsPanelFilter,
+    mm8SavePreviewsCaptureFilter, mm8SavePreviewsPanelFilter, mm8SavePreviewsProportionsFilter,
 };
 static constexpr std::string_view mm8FortuneOffersProfileWriteFilter = "MM8FortuneOffersProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneOffersProfileFilters = {
@@ -738,7 +739,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8FortunesTurn.NativeBountyPopupKeepsThePeriodAndRejectsKilledOrClaimedTargets" ||
                filter == "MM8FortunesTurn.SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolAndSpendCastManaAndRecoveryOnce" ||
                filter == "MM8FortunesTurn.DISABLED_CapturePendingOffersAndBothHudSwitches" ||
-               filter == mm8SavePreviewsCaptureFilter || filter == "MM8OffscreenFrame.DISABLED_MenusCapture" ||
+               filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
+               filter == "MM8OffscreenFrame.DISABLED_MenusCapture" ||
                filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM8Currency.DISABLED_OffscreenCapture" ||
                filter == "MM8Bounties.DISABLED_AuthoredBountyCapture" ||
@@ -1092,7 +1094,7 @@ int platformMain(int argc, char **argv) {
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
         const bool profileCapture = std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
             filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" || filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
-            filter == mm8SavePreviewsCaptureFilter ||
+            filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
             filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
             filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||
             filter == mm8EnvironmentProfileCaptureFilter || filter == "MM8DungeonJourneyProfile.DISABLED_CaptureRetainedJourney";
@@ -1105,6 +1107,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8NpcOwnershipProfileFilters.front() || filter == mm8SaveBoundariesFilters.front() || std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
             std::ranges::contains(mm8UnreadableSavesFilters, filter) || std::ranges::contains(mm8SavePolicyFilters, filter) ||
             filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsPanelFilter ||
+            filter == mm8SavePreviewsProportionsFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||

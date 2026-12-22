@@ -6,6 +6,7 @@
 #include <numbers>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,7 +14,11 @@
 #include "MM8GFPresentationTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Application/GameConfig.h"
+#include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Graphics/Viewport.h"
@@ -22,16 +27,24 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Pid.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Seasons.h"
+#include "Engine/Snapshots/TableSerialization.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/TileTable.h"
 #include "Engine/Timer.h"
+#include "Library/Color/Color.h"
+#include "Library/Image/Palette.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+#include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
 
 namespace gt = gf_mm8_test;
+
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
 
 static bool drawnOpaqueAt(const RenderBillboardD3D &billboard, int x, int y) {
     // Whether an opaque texel of the billboard covers the pixel, mapped as Vis::IsPointInsideD3DBillboard maps it.
@@ -112,6 +125,31 @@ static void expectFrameWindows(const auto &samples, const std::vector<Duration> 
         EXPECT_GE(phase, starts[frame].ticks());
         EXPECT_LT(phase, starts[frame + 1].ticks());
     }
+}
+
+static void reopenSpriteFrames() {
+    // Startup reads the sprite frame table once, right after it opens the resources.
+    MM7_LoadLods();
+    SpriteFrameTable frames;
+    deserialize(engine->resources()->eventsData("dsft.bin"), &frames, GameTitle::MM8);
+    *pSpriteFrameTable = std::move(frames);
+}
+
+static int blackEdgePixels(std::string_view bitmap) {
+    const RgbaImage &pixels = assets->getBitmap(bitmap)->rgba();
+    int result = 0;
+    for (int y = 0; y < pixels.height(); ++y)
+        for (int x = 0; x < pixels.width(); ++x)
+            if (x == 0 || y == 0 || x == pixels.width() - 1 || y == pixels.height() - 1)
+                result += pixels[y][x] == Color(0, 0, 0);
+    return result;
+}
+
+static int drawnPalette(int actor) {
+    for (int i = 0; i < uNumBillboardsToDraw; ++i)
+        if (pBillboardRenderList[i].object_pid == Pid::actor(actor))
+            return pBillboardRenderList[i].uPaletteId;
+    return -1;
 }
 
 GAME_TEST(MM8GFPresentation, CompositeEnchantmentsReachActualMeleeDamageWithoutLosingTheirOtherBonuses) {
@@ -355,6 +393,104 @@ GAME_TEST(MM8GFPresentation, MonsterAtTheSideOfTheIndoorViewCanBePointedAt) {
             EXPECT_CONTAINS(status, name);
         else
             EXPECT_MISSES(status, name);
+    }
+}
+
+GAME_TEST(MM8GFPresentation, CooledLavaTileHasNoBlackFrame) {
+    // The voltylX tile of cooled lava drew a black frame, so a grid showed over every cell of it.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8VoltylBorder.setValue(true);
+        MM7_LoadLods();
+        assets->releaseImage(assets->getBitmap("voltylx"));
+    });
+    const Vec3f lava(16640, -19200, 256); // A voltylX cell of Dagger Wound Island with cooled lava all round it.
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8VoltylBorder.setValue(fixed);
+        MM7_LoadLods();
+        assets->releaseImage(assets->getBitmap("voltylx")); // Terrain textures outlive a game.
+        ASSERT_NO_FATAL_FAILURE(gt::create(game));
+        game.teleportTo(pMapTable->GetMapInfo("out01.odm"), lava, 0);
+        const auto underfoot = [] { return pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pParty->pos)).textureName; };
+        auto tile = tapes.custom(underfoot);
+        auto frame = tapes.custom([&] { return blackEdgePixels(underfoot()); });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(tile, tape(std::string("voltylx")));
+        EXPECT_EQ(frame, tape(fixed ? 46 : 488)); // An edge pixel stays black where the pixel inside it is black too.
+    }
+}
+
+GAME_TEST(MM8GFPresentation, FoodBasketHasNoPaleFringe) {
+    // The food and gold panel in the top bar drew a pale fringe along the right edge of the food basket.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8ScoreBackground.setValue(true);
+        MM7_LoadLods();
+        assets->releaseImage(assets->getIcon("scoreBG"));
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8ScoreBackground.setValue(fixed);
+        MM7_LoadLods();
+        assets->releaseImage(assets->getIcon("scoreBG")); // Icons stay cached across games.
+        ASSERT_NO_FATAL_FAILURE(gt::create(game));
+        auto quads = tapes.hudQuads();
+        auto basketEdge = tapes.custom([] {
+            const RgbaImage &pixels = assets->getIcon("scoreBG")->rgba();
+            int opaque = 0;
+            for (int y = 11; y <= 18; ++y)
+                for (int x = 32; x <= 39; ++x)
+                    opaque += pixels[y][x].a != 0;
+            return opaque;
+        });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"scorebg", {82, 2}}));
+        EXPECT_EQ(basketEdge, tape(fixed ? 28 : 43));
+    }
+}
+
+GAME_TEST(MM8GFPresentation, WereratRatFormsWearTheirOwnColours) {
+    // The three rat forms of the wererat drew with one palette, so a Bestial Lycanthrope looked like a Bestial Animalist.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        test.prepareForNextTest(); // Leave the map before its sprite frames are replaced.
+        config.FixMM8MonsterPalettes.setValue(true);
+        reopenSpriteFrames();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8MonsterPalettes.setValue(fixed);
+        reopenSpriteFrames();
+        ASSERT_NO_FATAL_FAILURE(gt::create(game));
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const Vec3f side(-ahead.y, ahead.x, 0);
+        std::array<int, 3> rats = {};
+        for (int form = 0; form < 3; ++form) // Bestial Animalist, Shapeshifter and Lycanthrope.
+            rats[form] = game.spawnMonster(pParty->pos + ahead * 700 + side * (200 * (form - 1)), static_cast<MonsterId>(40 + form), SPAWN_DUMMY)->id;
+        auto palettes = tapes.custom([&] { return std::array{drawnPalette(rats[0]), drawnPalette(rats[1]), drawnPalette(rats[2])}; });
+        auto looks = tapes.custom([&] {
+            std::vector<Palette> distinct;
+            for (int rat : rats) {
+                const Palette palette = engine->resources()->palette(drawnPalette(rat));
+                const bool seen = std::ranges::any_of(distinct, [&](const Palette &other) { return other.colors == palette.colors; });
+                if (!seen)
+                    distinct.push_back(palette);
+            }
+            return static_cast<int>(distinct.size());
+        });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(palettes, fixed ? tape(std::array{453, 454, 455}) : tape(std::array{452, 452, 452}));
+        EXPECT_EQ(looks, tape(fixed ? 3 : 1));
     }
 }
 

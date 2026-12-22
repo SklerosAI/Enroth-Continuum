@@ -19,7 +19,9 @@
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Objects/ItemEnums.h"
 #include "Engine/Snapshots/MM8CharacterRecord.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
 
 class Blob;
 class Character;
@@ -62,6 +64,7 @@ struct CustomRecruitDefinition {
     std::vector<SpellId> spells;
     std::optional<int> health;
     std::optional<int> mana;
+    std::vector<ItemId> startingItems; // Placed identified in the pack, in this order.
     std::optional<int> requiredQuestBit;
     std::optional<RecruitVenue> placement; // Absent means every Adventurer's Inn.
     std::optional<AppearanceRef> appearance; // Registered look for `portrait`. Without that art the native face is used.
@@ -129,13 +132,14 @@ class CustomRecruitCatalog {
     std::map<std::string, CustomRecruitDefinition, std::less<>> _definitions;
     std::map<std::string, RecruitAppearance, std::less<>> _appearances;
     CustomRecruitRules _rules;
+    std::optional<MM8InventoryContext> _inventory;
     std::vector<CustomRecruitInstance> _instances;
 };
 
 /** Validate the complete actual1172 new-game batch without changing any live owner or consuming RNG. */
 void validateCustomRecruitNewGame(const CustomRecruitCatalog &catalog, const MM8ExtendedCharacterContext &context);
 
-/** Strict versioned JSON with checked native shadows, optional classForm{id,version}, and explicit empty equipment. */
+/** Strict versioned JSON with checked native shadows, optional classForm{id,version}, and explicit starting equipment. */
 CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules);
 /**
  * Missing manifest and no builtins mean an empty catalog. Malformed present files refuse, never silently disable their

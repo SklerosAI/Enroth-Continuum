@@ -41,4 +41,7 @@ void initializeSpecialItem(Item *item);
 /** Native by-ID insertion into the first vacant physical owner, preserving its seed. No room returns an invalid entry. */
 InventoryEntry addItemById(CharacterInventory *inventory, ItemId id, uint32_t flagsToSet = 0);
 
+/** The same insertion with a copied definition, for owners that never read the loaded catalogue. */
+InventoryEntry addItemById(CharacterInventory *inventory, const MM8InventoryItemDefinition &definition, uint32_t flagsToSet = 0);
+
 } // namespace mm8

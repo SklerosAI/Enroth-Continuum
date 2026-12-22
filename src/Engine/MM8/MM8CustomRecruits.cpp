@@ -20,9 +20,12 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/Inventory.h"
+#include "Engine/Objects/Item.h"
 #include "Engine/Pid.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Json/Json.h"
@@ -70,7 +73,8 @@ static Mastery requiredSpellMastery(int nativeSpell) {
     return static_cast<Mastery>((nativeSpell - 100) % 11 + 1);
 }
 
-static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &definition, const CustomRecruitRules &rules, int currentYear) {
+static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &definition, const CustomRecruitRules &rules,
+                                               const MM8InventoryContext *items, int currentYear) {
     if (!rules.classForms)
         throw Exception("MM8 custom recruit factory requires a copied class catalog");
     const auto native = nativeClass(definition.classType);
@@ -137,7 +141,18 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         throw Exception("MM8 custom recruit health/mana overrides must describe a living, nonnegative initial state");
     body.setHealth(definition.health ? int64_t(*definition.health) : hp);
     body.setMana(definition.mana ? int64_t(*definition.mana) : sp);
-    return body;
+    if (definition.startingItems.empty())
+        return body;
+    if (!items)
+        throw Exception("MM8 custom recruit starting items need a copied item catalog");
+    CharacterInventory pack;
+    applyMM8Inventory(body, *items, &pack);
+    for (ItemId item : definition.startingItems)
+        if (!addItemById(&pack, items->definition(item), std::to_underlying(ITEM_IDENTIFIED)))
+            throw Exception("MM8 custom recruit starting items don't fit in the pack");
+    MM8CharacterRecord packed;
+    captureMM8Inventory(pack, body, *items, &packed);
+    return packed;
 }
 
 static bool hasControlCharacter(std::string_view text) {
@@ -192,7 +207,7 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
         auto sampleDefinition = definition;
         sampleDefinition.health.reset();
         sampleDefinition.mana.reset();
-        candidate.body = makeFreshCustomBody(sampleDefinition, copiedRules, std::max(copiedRules.initialYear, definition.birthYear));
+        candidate.body = makeFreshCustomBody(sampleDefinition, copiedRules, &context.inventory, std::max(copiedRules.initialYear, definition.birthYear));
         Character checked;
         applyMM8ExtendedCharacter(candidate, context, &checked);
         copied.emplace(definition.identity.id, definition);
@@ -223,6 +238,7 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     _definitions = std::move(copied);
     _appearances = std::move(appearances);
     _rules = std::move(copiedRules);
+    _inventory.emplace(context.inventory);
     _instances = std::move(owned);
 }
 
@@ -253,7 +269,7 @@ MM8CharacterRecord CustomRecruitCatalog::freshBodyAtYear(std::string_view defini
     const auto found = _definitions.find(definitionId);
     if (found == _definitions.end())
         throw Exception("MM8 recruit factory references a missing definition");
-    return makeFreshCustomBody(found->second, _rules, currentYear);
+    return makeFreshCustomBody(found->second, _rules, _inventory ? &*_inventory : nullptr, currentYear);
 }
 
 bool acceptsSavedRecruitVersion(const CustomRecruitDefinition &definition, uint32_t savedVersion) {
@@ -363,13 +379,17 @@ static CustomRecruitBuiltins parseCustomRecruitManifest(const Blob &manifest) {
             requireManifestKeys(value, {"id", "version", "name", "biography", "nativeClass", "portrait", "voice", "level",
                 "birthYear", "experience", "skillPoints", "stats", "skills", "spells", "equipment", "health", "mana", "hireCost", "requiredQuestBit", "classForm",
                 "placement", "appearance", "compatibleVersions"});
-            if (value.at("equipment").get<std::string>() != "none")
-                throw Exception("MM8 custom recruits currently support only explicit equipment:none; starter items need a validated factory policy");
+            const Json &equipment = value.at("equipment");
+            if (!equipment.is_array() && equipment.get<std::string>() != "none")
+                throw Exception("MM8 recruit equipment is \"none\" or an array of native item numbers");
             CustomRecruitDefinition definition;
             definition.identity.id = value.at("id").get<std::string>();
             if (isBuiltinRecruitId(definition.identity.id))
                 throw Exception("MM8 recruit manifest cannot define '{}' in the reserved built-in namespace", definition.identity.id);
             definition.identity.definitionVersion = manifestVersion(value.at("version"));
+            if (equipment.is_array())
+                for (const auto &item : equipment)
+                    definition.startingItems.push_back(static_cast<ItemId>(manifestInt(item)));
             definition.name = value.at("name").get<std::string>();
             definition.biography = value.value("biography", std::string());
             const auto cls = engineClass(manifestInt(value.at("nativeClass")));

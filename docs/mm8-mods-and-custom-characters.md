@@ -57,11 +57,11 @@ refuses provider construction before publishing any offers or additional bodies.
 class-compatible body templates and stable bindings. They do not borrow the manifest buffer or its loader's lifetime.
 
 Schema version 1 uses `game: "mm8"`, a `definitions` array and an `instances` array. Each definition supplies `id`,
-positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` and explicit `equipment: "none"`.
-Optional fields are `biography`, `level`, `birthYear`, `experience`, `skillPoints`, seven native-order `stats`,
-`skills`, `spells`, `health`, `mana`, `requiredQuestBit`, `placement`, `appearance` and `compatibleVersions`. Skill
-rows use native skill number, learned level and mastery. Spell rows use native spell numbers. Unknown properties
-refuse rather than becoming ignored mod settings. The one exception is
+positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` and `equipment`, which is either
+`"none"` or an array of native item numbers. Optional fields are `biography`, `level`, `birthYear`, `experience`,
+`skillPoints`, seven native-order `stats`, `skills`, `spells`, `health`, `mana`, `requiredQuestBit`, `placement`,
+`appearance` and `compatibleVersions`. Skill rows use native skill number, learned level and mastery. Spell rows use
+native spell numbers. Unknown properties refuse rather than becoming ignored mod settings. The one exception is
 `hireCost`, which older files set. It loads with a warning and is ignored, because recruits join for free. The input
 is bounded to 1 MiB.
 A name is 1 to 31 bytes without control characters, and a biography is at most 649 bytes. Each skill is listed once,
@@ -76,8 +76,11 @@ one definition without sharing mutable state. IDs use the existing lowercase nam
 records in stable instance-ID order. Storage indexes are not public identity keys or native recruitment topics.
 
 The initial capability uses existing native classes, skill/mastery rules, spell schools and installed portrait and
-voice assets. It accepts empty starting inventory only. New classes/assets and fixed starter equipment need their
-own validated capabilities. Omitted HP and SP derive a rested initial state from copied class, combat, calendar and
+voice assets. A starting kit lists item numbers, repeats allowed. Each item joins identified in the recruit's pack, in
+the listed order, and the player equips it. The class is not checked, so an item the class can't use stays in the
+pack. Each number must name an existing item, and the whole kit must fit the pack, or the file refuses. Items join
+by number like party creation's own grants, with no enchantment rolled. New classes and assets need their own
+validated capabilities. Omitted HP and SP derive a rested initial state from copied class, combat, calendar and
 effective-skill-cap rules. Overrides may describe an initially wounded character within those maximums. The pure
 factory uses no engine globals or random draws.
 

@@ -5,6 +5,7 @@
 #include <string>
 #include <span>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,8 @@
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Inventory.h"
+#include "Engine/Objects/Item.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
@@ -29,7 +32,7 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
-static MM8ExtendedCharacterContext recruitContext() {
+static MM8ExtendedCharacterContext recruitContext(std::span<const MM8InventoryItemDefinition> items = {}) {
     mm8::PortraitRules portraits{};
     for (size_t i = 0; i < portraits.stems.size(); ++i)
         portraits.stems[i] = "synthetic-portrait-" + std::to_string(i);
@@ -40,7 +43,7 @@ static MM8ExtendedCharacterContext recruitContext() {
         {23, PORTRAIT_MOUTH_OPEN_WIDE, 32_ticks, 32_ticks}, {24, PORTRAIT_TALK, 24_ticks, 24_ticks},
     }};
     const std::array<MM8BeaconMapBinding, 1> maps = {{{9, "island.odm", static_cast<MapId>(7)}}};
-    return {portraits, MM8InventoryContext(std::span<const MM8InventoryItemDefinition>()),
+    return {portraits, MM8InventoryContext(items),
         MM8CharacterPresentationContext(GameTitle::MM8, expressions, frames), MM8BeaconContext(GameTitle::MM8, 20, maps)};
 }
 
@@ -844,12 +847,33 @@ UNIT_TEST(MM8CustomRecruits, ManifestSpellNeedsItsSchoolAtTheMasteryTheSpellNeed
         EXPECT_THROW(parsedDefinition(magic(skills, spells)), Exception) << skills << " " << spells.dump();
 }
 
-UNIT_TEST(MM8CustomRecruits, ManifestEquipmentIsExplicitlyNone) {
-    // A recruit starts with an empty pack, and its definition says so with `"equipment": "none"`.
-    const auto context = recruitContext();
-    const auto catalog = mm8::parseCustomRecruitCatalog(Blob::fromString(manifest()), context, recruitRules());
-    EXPECT_EQ(mm8::makeCustomRecruit(catalog, {"test:hero", "test:knight", 3, 50}, context).character->inventory.size(), 0);
+UNIT_TEST(MM8CustomRecruits, ManifestEquipmentIsNoneOrAKitOfExistingItems) {
+    // A recruit's equipment is "none" or a list of item numbers. Each listed item joins identified in the pack, in the
+    // listed order, also one the class can't use.
+    const ItemId sword = static_cast<ItemId>(1);
+    const ItemId armor = static_cast<ItemId>(2);
+    const ItemId gem = static_cast<ItemId>(3);
+    const std::array items = {MM8InventoryItemDefinition{{sword, ITEM_TYPE_SINGLE_HANDED}, Sizei(1, 5)},
+                              MM8InventoryItemDefinition{{armor, ITEM_TYPE_ARMOUR}, Sizei(2, 3)},
+                              MM8InventoryItemDefinition{{gem, ITEM_TYPE_GEM}, Sizei(1, 1)}};
+    const auto context = recruitContext(items);
+    auto native = recruitNativeContext();
+    native.classes.masteryCaps[4][1] = 0; // The manifest's class 4 can't learn Sword.
+    const auto rules = recruitRules(native);
+    const auto pack = [&](const Json &equipment) {
+        const auto catalog = mm8::parseCustomRecruitCatalog(Blob::fromString(manifestWith("equipment", equipment)), context, rules);
+        std::vector<std::tuple<ItemId, bool, InventoryZone>> result;
+        for (const auto entry : mm8::makeCustomRecruit(catalog, {"test:hero", "test:knight", 3, 50}, context).character->inventory.entries())
+            result.emplace_back(entry->itemId, entry->IsIdentified(), entry.zone());
+        return result;
+    };
+    using Pack = std::vector<std::tuple<ItemId, bool, InventoryZone>>;
+    EXPECT_EQ(pack("none"), Pack());
+    EXPECT_EQ(pack(Json::array()), Pack());
+    EXPECT_EQ(pack(Json::array({1, 2, 1})), (Pack{{sword, true, INVENTORY_ZONE_GRID}, {armor, true, INVENTORY_ZONE_GRID}, {sword, true, INVENTORY_ZONE_GRID}}));
+    EXPECT_EQ(pack(Json(std::vector<int>(126, 3))).size(), 126u);
     EXPECT_THROW(parsedDefinition(manifestWithout("equipment")), Exception);
-    for (const Json &bad : std::vector<Json>{"None", "items", "", Json::array(), Json::array({1}), Json::object({{"item", 1}}), nullptr, 0})
-        EXPECT_THROW(parsedDefinition(manifestWith("equipment", bad)), Exception) << bad.dump();
+    for (const Json &bad : std::vector<Json>{"None", "items", "", Json::array({4}), Json::array({0}), Json::array({-1}), Json::array({"1"}),
+         Json::array({1.5}), Json::array({Json::object({{"item", 1}})}), Json(std::vector<int>(127, 3)), Json::object({{"item", 1}}), nullptr, 0})
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(manifestWith("equipment", bad)), context, rules), Exception) << bad.dump();
 }

@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -42,6 +43,8 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Inventory.h"
+#include "Engine/Objects/Item.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -263,6 +266,7 @@ struct TestRecruit {
     std::string_view name;
     Class cls;
     std::string fields; // Further definition properties, each one led by a comma.
+    std::string equipment = R"("none")";
 };
 
 static std::string recruitManifest(const mm8::PortraitRules &portraits, std::initializer_list<TestRecruit> recruits) {
@@ -271,8 +275,8 @@ static std::string recruitManifest(const mm8::PortraitRules &portraits, std::ini
     std::vector<std::string> instances;
     for (const TestRecruit &recruit : recruits) {
         const int face = recruitFace(portraits, recruit.cls);
-        definitions.push_back(fmt::format(R"({{"id":"{}","version":1,"name":"{}","nativeClass":{},"portrait":{},"voice":{},"equipment":"none"{}}})",
-            recruit.definition, recruit.name, *mm8::nativeClass(recruit.cls), face, face, recruit.fields));
+        definitions.push_back(fmt::format(R"({{"id":"{}","version":1,"name":"{}","nativeClass":{},"portrait":{},"voice":{},"equipment":{}{}}})",
+            recruit.definition, recruit.name, *mm8::nativeClass(recruit.cls), face, face, recruit.equipment, recruit.fields));
         instances.push_back(fmt::format(R"({{"id":"{}","definition":"{}","version":1}})", recruit.instance, recruit.definition));
     }
     return fmt::format(R"({{"version":1,"game":"mm8","definitions":[{}],"instances":[{}]}})", join(definitions, ','), join(instances, ','));
@@ -889,6 +893,43 @@ GAME_TEST(MM8CustomRecruits, RecruitWhoseFileStillSetsAFeeJoinsAPartyWithNoGold)
     const std::string summaryName = fmt::format("{}: {}", localization->str(LSTR_NAME), "Extra Knight");
     EXPECT_TRUE(std::ranges::any_of(text, [&](const DrawnText &line) { return line.text == summaryName; }));
     EXPECT_FALSE(std::ranges::any_of(text, [](const DrawnText &line) { return line.text.find("Hiring fee") != std::string::npos; }));
+}
+
+GAME_TEST(MM8CustomRecruits, StartingKitArrivesIdentifiedInThePackEvenWhenTheClassCannotUseIt) {
+    // A configured recruit joins with the items her recruits.json lists, identified in her pack in the listed order.
+    // A Cleric's kit can hold a sword, which a Cleric can't learn to use.
+    constexpr ItemId mace = static_cast<ItemId>(66); // MM8's plain Mace.
+    constexpr ItemId longsword = static_cast<ItemId>(1); // MM8's plain Longsword.
+    game.goToMainMenu();
+    const auto &native = engine->_mm8SessionResources->view();
+    auto replacement = manifestRecruitProvider(native, recruitManifest(native.portraits, {
+        {"test.extra:beta", "test.extra:cleric", "Extra Cleric", CLASS_MM8_CLERIC, "",
+         fmt::format("[{},{}]", std::to_underlying(mace), std::to_underlying(longsword))}}), *native.classForms);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    const auto cleric = pParty->pCharacters.mm8RosterForInstance("test.extra:beta");
+    ASSERT_TRUE(cleric);
+    ASSERT_EQ(pParty->pCharacters.rosterAt(*cleric).maxSkillMastery(SKILL_SWORD), MASTERY_NONE);
+    ASSERT_NE(pParty->pCharacters.rosterAt(*cleric).maxSkillMastery(SKILL_MACE), MASTERY_NONE);
+    ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+    auto order = tapes.custom(customRecruitOrder);
+    auto pack = tapes.custom([] {
+        // Items of the member in party slot 2, with whether each one is identified and in the backpack.
+        std::vector<std::tuple<ItemId, bool, bool>> result;
+        if (pParty->pCharacters.size() > 1)
+            for (const auto entry : pParty->pCharacters[1].inventory.entries())
+                result.emplace_back(entry->itemId, entry->IsIdentified(), entry.zone() == INVENTORY_ZONE_GRID);
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+    hireCustomOffer(game, "Extra Cleric");
+    test.stopTaping();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, *cleric}));
+    EXPECT_EQ(pack, tape(std::vector<std::tuple<ItemId, bool, bool>>{},
+        std::vector<std::tuple<ItemId, bool, bool>>{{mace, true, true}, {longsword, true, true}}));
 }
 
 GAME_TEST(MM8CustomRecruits, PlacedRecruitJoinsAtHerInnAndRejoinsAnotherInnAfterAReload) {

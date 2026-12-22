@@ -5030,6 +5030,21 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
     }
 }
 
+/**
+ * @param attack                        Area attack to look at.
+ * @return                              Point that a target must see for the attack to reach it. In MM8 this is the
+ *                                      center of the bursting sprite's collision sphere, otherwise the attack's
+ *                                      position.
+ */
+static Vec3f aoeSightPoint(const AttackDescription &attack) {
+    if (engine->gameTitle() != GameTitle::MM8 || attack.pid.type() != OBJECT_Sprite)
+        return attack.pos;
+    const SpriteObject &sprite = pSpriteObjects[attack.pid.id()];
+    if (sprite.uObjectDescID == 0)
+        return attack.pos; // A removed sprite has no collision sphere.
+    return attack.pos + Vec3f(0, 0, pObjectTable->pObjects[sprite.uObjectDescID].uRadius); // The position is the sphere's bottom, which a floor hit leaves in the floor's plane.
+}
+
 void evaluateAoeDamage() {
     SpriteObject *pSpriteObj = nullptr;
 
@@ -5090,13 +5105,14 @@ void evaluateAoeDamage() {
                 }
             }
         } else {  // damage from AOE spells
+            const Vec3f sightPoint = aoeSightPoint(attack);
             int distanceSq = (pParty->pos + Vec3f(0, 0, pParty->height / 2) - attack.pos).lengthSqr();
             int attackRangeSq = (attack.attackRange + 32) * (attack.attackRange + 32);
 
             // check spell in range of party
             if (distanceSq < attackRangeSq) {  // party damage
                 // check line of sight to party
-                if (Check_LineOfSight(pParty->pos + Vec3f(0, 0, pParty->eyeLevel), attack.pos)) {
+                if (Check_LineOfSight(pParty->pos + Vec3f(0, 0, pParty->eyeLevel), sightPoint)) {
                     for (int i = 0; i < pParty->pCharacters.size(); i++) {
                         if (pParty->pCharacters[i].conditions.hasNone({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {
                             DamageCharacterFromMonster(attack.pid, attack.attackSpecial, i);
@@ -5118,7 +5134,7 @@ void evaluateAoeDamage() {
                     // check range
                     if (distanceSq < attackRangeSq) {
                         // check line of sight
-                        if (Check_LineOfSight(pActors[actorID].pos + Vec3f(0, 0, 50), attack.pos)) {
+                        if (Check_LineOfSight(pActors[actorID].pos + Vec3f(0, 0, 50), sightPoint)) {
                             switch (attackerType) {
                                 case OBJECT_Character:
                                     Actor::DamageMonsterFromParty(attack.pid, actorID, attVF);

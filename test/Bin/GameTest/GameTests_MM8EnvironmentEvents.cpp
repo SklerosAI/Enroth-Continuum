@@ -4,6 +4,7 @@
 #include <numbers>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -190,6 +191,16 @@ static int castSprites(SpellId spell) {
     return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &object) {
         return object.uObjectDescID != 0 && object.uSpellID == spell;
     });
+}
+
+static AccessibleVector<Vec3i> fireballBursts() {
+    // Where the bursting Fireballs on the map are, rounded and sorted.
+    AccessibleVector<Vec3i> result;
+    for (const SpriteObject &object : pSpriteObjects)
+        if (object.uObjectDescID != 0 && object.spriteId == SPRITE_SPELL_FIRE_FIREBALL_IMPACT)
+            result.push_back(Vec3i(std::lround(object.vPosition.x), std::lround(object.vPosition.y), std::lround(object.vPosition.z)));
+    std::ranges::sort(result, [](const Vec3i &l, const Vec3i &r) { return std::tie(l.x, l.y, l.z) < std::tie(r.x, r.y, r.z); });
+    return result;
 }
 
 static DoorState doorState(int doorId) {
@@ -1246,4 +1257,51 @@ GAME_TEST(MM8EnvironmentEvents, ButtonDropsFourFireballsAndOpensItsDoor) {
     EXPECT_EQ(doorTape, tape(DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN));
     EXPECT_EQ(hpTape.front(), sturdy);
     EXPECT_LT(hpTape.back(), sturdy);
+}
+
+GAME_TEST(MM8EnvironmentEvents, FireballsBurstingOnTheFloorHurtThePartyBesideThem) {
+    // Fireballs that burst on the floor never hurt the party, the floor hid the burst. The d18 button drops four of
+    // them onto the floor around the party that presses it.
+    createClassProfileHero(game);
+    arrive(game, "d18.blv", Vec3f(1342, -1461, 761));
+    constexpr int buttonEvent = 76;
+    constexpr int sturdy = 1000;
+    pParty->pCharacters[0].health = sturdy; // Health fixture, the hero lives through the fireballs.
+
+    auto burstTape = tapes.custom([] { return fireballBursts(); });
+    auto hpTape = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+    clickIndoorEventFace(game, buttonEvent, Vec2f(-1, 0)); // The party stands between the two western fireballs.
+    for (int frame = 0; frame < 200 && castSprites(SPELL_FIRE_FIREBALL) > 0; ++frame)
+        game.tick(); // The fireballs fall and burst on the floor.
+    test.stopTaping();
+
+    EXPECT_CONTAINS(burstTape, tape(Vec3i(1428, -1624, 760), Vec3i(1428, -1284, 760), Vec3i(1632, -1624, 760),
+                                    Vec3i(1632, -1284, 760)));
+    EXPECT_EQ(hpTape.front(), sturdy);
+    EXPECT_LT(hpTape.back(), sturdy);
+}
+
+GAME_TEST(MM8EnvironmentEvents, FireballsBurstingOnTheFloorHurtAMonsterBesideThem) {
+    // Fireballs that burst on the floor never hurt a monster, the floor hid the burst. The d18 button drops four of
+    // them onto the floor, two of them beside a monster.
+    createClassProfileHero(game);
+    arrive(game, "d18.blv", Vec3f(1342, -1461, 761));
+    constexpr int buttonEvent = 76;
+    pParty->pCharacters[0].health = 1000; // Health fixture, the hero lives through the fireballs.
+    const int monster = game.spawnMonster(Vec3f(1634, -1461, 761), static_cast<MonsterId>(4), SPAWN_DUMMY)->id; // Between the two eastern fireballs.
+
+    auto burstTape = tapes.custom([] { return fireballBursts(); });
+    auto monsterHpTape = actorTapes.hp(monster);
+    test.startTaping();
+    game.tick();
+    clickIndoorEventFace(game, buttonEvent, Vec2f(-1, 0));
+    for (int frame = 0; frame < 200 && castSprites(SPELL_FIRE_FIREBALL) > 0; ++frame)
+        game.tick(); // The fireballs fall and burst on the floor.
+    test.stopTaping();
+
+    EXPECT_CONTAINS(burstTape, tape(Vec3i(1428, -1624, 760), Vec3i(1428, -1284, 760), Vec3i(1632, -1624, 760),
+                                    Vec3i(1632, -1284, 760)));
+    EXPECT_LT(monsterHpTape.back(), monsterHpTape.front());
 }

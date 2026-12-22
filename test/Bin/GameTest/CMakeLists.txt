@@ -18,6 +18,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_CreationStatBonuses.cpp
         GameTests_MM8.cpp
         GameTests_MM8MediaFallbacks.cpp
+        GameTests_MM8Round52Media.cpp
         GameTests_MM8ReadyActions.cpp
         GameTests_MM8Round52World.cpp
         GameTests_MM8PortalSnapshot.cpp

@@ -317,7 +317,7 @@ void GameWindowHandler::OnKey(PlatformKey key) {
     if (!keyboardInputHandler || !keyboardActionMapping)
         return;
 
-    if (engine->gameTitle() == GameTitle::MM8 && pGameOverWindow) {
+    if (engine->gameTitle() == GameTitle::MM8 && pGameOverWindow && current_screen_type != SCREEN_VIDEO) {
         if (pGameOverWindow->toggleAndTestFinished())
             finishGameOverWindow();
         return;

@@ -943,6 +943,10 @@ music are stopped. `MM8Media.RoomMovieStaysThroughSpaceAndAClickAndClosesWithThe
 leave a house and its room movie alone, and `MM8Media.NewGameReachesTheIslandWithoutAMovie` that a new game shows no
 movie. Pausing a movie by switching away from the game can't be driven, because the harness doesn't wait for messages
 while a test runs.
+`MM8Round52Media.EndingPlaysTheWinMovieBeforeTheCertificate` turns video on and reaches the ending. Its second case lets
+the win movie run to the end, which takes about eighty-five seconds of real time.
+`MM8Round52Media.DefeatShowsItsMovieAndTheRevivedPartyPlaysOn` and
+`MM8Round52Media.PromotionKeepsTheRoomMovieWithoutAFullscreenMovie` cover the defeat movie and a promotion's room movie.
 Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
 guild doors and exact/insufficient book and skill payments. The exact disabled `MM8MagicGuildsProfile.DISABLED_WriteProfile`,
 `MM8MagicGuildsProfile.DISABLED_ContinueProfile` and `MM8MagicGuildsProfile.DISABLED_VerifyRetainedProfile` use three separate

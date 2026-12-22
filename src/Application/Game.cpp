@@ -1842,6 +1842,8 @@ void Game::gameLoop() {
 
             keyboardInputHandler->GenerateInputActions();
             processQueuedMessages();
+            if (auto *ending = dynamic_cast<GUIWindow_MM8GameOver *>(pGameOverWindow.get()))
+                ending->playEndingMovie(); // The certificate opens during a map load, its movie waits for the loop.
             if (pArcomageGame->_gameInProgress) {
                 ArcomageGame::Loop();
                 render->Present();

@@ -1915,8 +1915,9 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                 const Pointi cell = mapToInventoryGrid(mousePos, chestTable[chest.chestTypeId].inventoryOffset);
                 InventoryEntry entry = engine->gameTitle() == GameTitle::MM6
                                            ? mm6::chestPageEntry(chest, pGUIWindow_CurrentChest->page(), cell)
-                                           : chest.inventory.entry(engine->gameTitle() == GameTitle::MM8 ? cell :
-                                               Pointi((pX - 42) / 32, (pY - 34) / 32));
+                                           : engine->gameTitle() == GameTitle::MM8
+                                           ? mm8::chestPageEntry(chest, pGUIWindow_CurrentChest->page(), cell)
+                                           : chest.inventory.entry(Pointi((pX - 42) / 32, (pY - 34) / 32));
                 if (entry) {
                     if (engine->gameTitle() == GameTitle::MM6) {
                         const int slot = entry.index();

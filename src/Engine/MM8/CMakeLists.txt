@@ -153,7 +153,7 @@ if(OE_BUILD_TESTS)
 endif()
 
 add_library(engine_mm8_data_fixes STATIC MM8DataFixes.cpp MM8DataFixes.h MM8QuestDataFixes.cpp MM8QuestDataFixes.h)
-target_link_libraries(engine_mm8_data_fixes PUBLIC utility)
+target_link_libraries(engine_mm8_data_fixes PUBLIC library_image utility)
 target_check_style(engine_mm8_data_fixes)
 
 if(OE_BUILD_TESTS)

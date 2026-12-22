@@ -75,4 +75,26 @@ void generateChestItemsForTitle(GameTitle title);
 
 }  // namespace mm6
 
+namespace mm8 {
+
+/**
+ * Lays out the items of an MM8 chest that have no cell on its grid onto the pages after the first, while
+ * `fix_chest_overflow` is on. Items go in record order, each into the first page and the first cell in row order where
+ * it fits.
+ *
+ * @param chest                         MM8 chest.
+ * @return                              Items on the later pages, with cells numbered in rows of the grid's width.
+ */
+std::vector<mm6::ChestPageItem> chestPages(const Chest &chest);
+
+/**
+ * @param chest                         MM8 chest.
+ * @param page                          Shown page, 0 for the grid.
+ * @param cell                          Grid cell.
+ * @return                              Item that covers the cell on the page, or an empty entry.
+ */
+InventoryEntry chestPageEntry(Chest &chest, int page, Pointi cell);
+
+}  // namespace mm8
+
 extern std::vector<Chest> vChests;

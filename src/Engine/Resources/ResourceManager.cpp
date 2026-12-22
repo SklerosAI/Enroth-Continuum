@@ -161,7 +161,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8JuggernautRadius, bool mm8TrashPerception,
                            bool mm8HeartDepartureRewards, bool mm8GuardReload, bool mm8DragonTopic,
                            bool mm8CauriRescue, bool mm8DysonRecruitment, bool mm8EntranceFacing,
-                           bool mm8SecretPerception, bool mm8BlackmailWererats) {
+                           bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8VoltylBorder) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -177,6 +177,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm8EntranceFacing = mm8EntranceFacing;
     _mm8SecretPerception = mm8SecretPerception;
     _mm8BlackmailWererats = mm8BlackmailWererats;
+    _mm8VoltylBorder = mm8VoltylBorder;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
     _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
     if (gameTitle == GameTitle::MM8)
@@ -506,7 +507,11 @@ LodImage ResourceManager::rawBitmap(std::string_view filename) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _bitmapsLodReader.displayPath(name));
         return {};
     }
-    return lod::decodeImage(_bitmapsLodReader.read(name));
+    Blob data = _bitmapsLodReader.read(name);
+    LodImage result = lod::decodeImage(data);
+    if (_mm8VoltylBorder)
+        mm8::fixVoltylBorder(_gameTitle, name, data.str(), &result.image);
+    return result;
 }
 
 LodFont ResourceManager::font(std::string_view filename) {

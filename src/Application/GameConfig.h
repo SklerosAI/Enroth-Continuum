@@ -374,6 +374,10 @@ class GameConfig : public Config {
             "MM8 only. A decoration ID alone does not make it an interaction target, as the GrayFace patch does. "
             "Native events and interactive decorations still work. Disable to restore ID-only selection."};
 
+        Bool FixMM8PickRay = {this, "fix_mm8_pick_ray", true,
+            "MM8 only. The mouse picks along the exact ray through the pointed pixel, as the GrayFace patch does. "
+            "In vanilla the ray tilted away from it off the center of the view, so the bottoms of sprites took no clicks."};
+
         Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
             "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
             "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};
@@ -482,6 +486,11 @@ class GameConfig : public Config {
             "MM8 only. Mark a hostile monster hit from beyond the active radius as hostile, so its minimap dot turns red, "
             "as the GrayFace patch does. Disable to keep its dot green until it comes close, as in vanilla."};
 
+        Bool FixMM8MonstersBlockingShots = {this, "fix_mm8_monsters_blocking_shots", false,
+            "MM8 only. Indoors, let a monster's shot pass through every monster that isn't hostile to the shooter, as the "
+            "GrayFace patch's optional fix does. In vanilla, only monsters of exactly the shooter's kind let it through, and "
+            "the shot stopped in mid-air at any other ally."};
+
         Bool FixMM8InactivePlayersActing = {this, "fix_mm8_inactive_players_acting", true,
             "MM8 only. Allow selecting a recovering member who can act, and let Attack pick a ready member, as the GrayFace patch does. "
             "Disable to retain the original recovering-portrait refusal and attack dispatch."};
@@ -567,9 +576,10 @@ class GameConfig : public Config {
             "GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest after "
             "them rolled something else."};
         Bool FixChestOverflow = {this, "fix_chest_overflow", true,
-            "MM6 only. When a chest's items don't all fit on first opening, place the most valuable first and pack them into rows "
-            "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
-            "chest screen turns. In vanilla, an item that didn't fit was never shown."};
+            "MM6 and MM8 only. Show the items that don't fit on a chest's grid on further pages, which a button on the chest "
+            "screen turns. In MM6, a chest whose items don't all fit on first opening also places the most valuable first and "
+            "packs them into rows when that shows more of them, as the GrayFace patch does. In vanilla, an item that didn't fit "
+            "was never shown."};
 
         Bool FixMM8HeartDepartureRewards = {this, "fix_mm8_heart_departure_rewards", true,
             "MM8 only. Recognized original Castle of Air/Fire departures award the native Heart experience once, "
@@ -602,6 +612,10 @@ class GameConfig : public Config {
         Bool FixMM8TrashPerception = {this, "fix_mm8_trash_perception", true,
             "MM8 only. Recognized original trash heaps check Perception and share the existing failure message. "
             "Modified event data remains as supplied. Read at resource initialization."};
+        Bool FixMM8VoltylBorder = {this, "fix_mm8_voltyl_border", true,
+            "MM8 only. Remove the black frame around the recognized original voltylX terrain bitmap, which drew a grid "
+            "over every tile of it, as the GrayFace patch does. Modified bitmaps remain as supplied. Read at resource "
+            "initialization."};
 
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "

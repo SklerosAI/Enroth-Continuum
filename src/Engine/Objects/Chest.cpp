@@ -519,6 +519,7 @@ bool Chest::ChestUI_WritePointedObjectStatusString() {
     Pointi inventoryPos = mapToInventoryGrid(mousePos, chestTable[chest->chestTypeId].inventoryOffset);
 
     InventoryEntry entry = engine->gameTitle() == GameTitle::MM6 ? mm6::chestPageEntry(*chest, pGUIWindow_CurrentChest->page(), inventoryPos)
+                         : engine->gameTitle() == GameTitle::MM8 ? mm8::chestPageEntry(*chest, pGUIWindow_CurrentChest->page(), inventoryPos)
                                                                   : chest->inventory.entry(inventoryPos);
     if (entry) {
         engine->_statusBar->setPermanent(entry->GetDisplayName());
@@ -689,7 +690,9 @@ void Chest::OnChestLeftClick() {
             claimChestReroll(*chest);
         }
     } else {
-        if (InventoryEntry entry = chest->inventory.entry(inventoryPos)) {
+        InventoryEntry entry = engine->gameTitle() == GameTitle::MM8 ? mm8::chestPageEntry(*chest, pGUIWindow_CurrentChest->page(), inventoryPos)
+                                                                      : chest->inventory.entry(inventoryPos);
+        if (entry) {
             Item item = chest->inventory.take(entry);
             item.chestRerollSource = 0;
             claimChestReroll(*chest);
@@ -1041,6 +1044,64 @@ void mm6::generateChestItemsForTitle(GameTitle title) {
     if (chestGenerationRoute(title) != ChestGenerationRoute::InheritedMM7)
         throw std::runtime_error("MM6 chest random-item generation is not implemented");
     GenerateItemsInChest();
+}
+
+/**
+ * @param cells                         Taken cells of one page, in rows of the grid's width.
+ * @param grid                          Chest grid size.
+ * @param size                          Item size in cells.
+ * @return                              First top left cell in row order where the item fits, if any.
+ */
+static std::optional<Pointi> firstFreePageCell(const std::vector<bool> &cells, Sizei grid, Sizei size) {
+    for (int y = 0; y + size.h <= grid.h; y++) {
+        for (int x = 0; x + size.w <= grid.w; x++) {
+            bool fits = true;
+            for (int cy = y; cy < y + size.h && fits; cy++)
+                for (int cx = x; cx < x + size.w && fits; cx++)
+                    fits = !cells[cy * grid.w + cx];
+            if (fits)
+                return Pointi(x, y);
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<mm6::ChestPageItem> mm8::chestPages(const Chest &chest) {
+    std::vector<mm6::ChestPageItem> result;
+    if (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixChestOverflow.value())
+        return result;
+    const Sizei grid = chest.inventory.gridSize();
+    std::vector<std::vector<bool>> pages;
+    for (InventoryConstEntry entry : chest.inventory.entries()) {
+        const Sizei size = entry->inventorySize();
+        if (entry.zone() != INVENTORY_ZONE_STASH || isRandomItem(entry->itemId) || size.w > grid.w || size.h > grid.h)
+            continue;
+        for (size_t page = 0;; page++) {
+            if (page == pages.size())
+                pages.emplace_back(grid.w * grid.h, false);
+            const std::optional<Pointi> cell = firstFreePageCell(pages[page], grid, size);
+            if (!cell)
+                continue;
+            for (int y = cell->y; y < cell->y + size.h; y++)
+                for (int x = cell->x; x < cell->x + size.w; x++)
+                    pages[page][y * grid.w + x] = true;
+            result.push_back({static_cast<int>(page) + 1, entry.index(), cell->y * grid.w + cell->x});
+            break;
+        }
+    }
+    return result;
+}
+
+InventoryEntry mm8::chestPageEntry(Chest &chest, int page, Pointi cell) {
+    if (page == 0)
+        return chest.inventory.entry(cell);
+    const int width = chest.inventory.gridSize().w;
+    for (const mm6::ChestPageItem &item : chestPages(chest)) {
+        InventoryEntry entry = chest.inventory.entry(item.slot);
+        if (item.page == page && Recti(Pointi(item.cell % width, item.cell / width), entry->inventorySize()).contains(cell))
+            return entry;
+    }
+    return {};
 }
 
 void UpdateChestPositions() {

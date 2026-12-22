@@ -11,6 +11,7 @@ inline constexpr Pointi mm8ChestIconFramePosition(517, 34);
 inline constexpr Pointi mm8ChestIconPosition(521, 38);
 inline constexpr Recti mm8ChestExitRect(514, 310, 83, 30);
 inline constexpr Recti mm8ChestRerollRect(500, 260, 112, 30);
+inline constexpr Recti mm8ChestPageRect(500, 222, 112, 30);
 
 // Shared test/fixture callers pass native pixels directly. Chest art, item icons and mouse input have no zoom.
 constexpr Pointi mm8ChestScreenPoint(Pointi native) {

@@ -420,6 +420,14 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.horseshoeSkillPointChoice")
             sendState(message: "MM8 horseshoe preference is saved for its next launch.")
         }
+        else if action == "mm8-chest-pages-on" || action == "mm8-chest-pages-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.chestOverflowPages")
+            sendState(message: "MM8 chest pages preference is saved for its next launch.")
+        }
+        else if action == "mm8-monsters-blocking-shots-on" || action == "mm8-monsters-blocking-shots-off" {
+            preferences.set(action.hasSuffix("-on"), forKey: "mods.mm8.monstersBlockingShots")
+            sendState(message: "MM8 indoor shot preference is saved for its next launch.")
+        }
         else if action == "minotaur-cleric-on" { preferences.set(true, forKey: "mods.minotaurCleric"); sendState(message: "Minotaur Cleric is saved for MM6 and Private mods MM7. Select your MM8 data folder before launching.") }
         else if action == "minotaur-cleric-off" { preferences.set(false, forKey: "mods.minotaurCleric"); sendState(message: "Minotaur Cleric is off for the next launch. Its saves require this option.") }
         else if action == "dragoon-class-on" { preferences.set(true, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon will be available in MM7 party creation on the next private-mods launch.") }
@@ -499,6 +507,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm8FortunesTurn": fortunesTurnEnabled("mm8"),
             "mm8VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm8.vendorRefreshOnEntry"),
             "mm8HorseshoeSkillPoints": mm8HorseshoeSkillPointsEnabled(),
+            "mm8ChestPages": mm8ChestPagesEnabled(),
+            "mm8MonstersBlockingShots": preferences.bool(forKey: "mods.mm8.monstersBlockingShots"),
             "mm8DragoonClass": preferences.bool(forKey: "mods.mm8.dragoonClass"),
             "mm8AllArtifacts": preferences.bool(forKey: "mods.mm8.allArtifacts"),
             "mm8Storage": preferences.bool(forKey: "mods.mm8.storage"),
@@ -757,6 +767,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         do {
             try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true)
             if build == .mm6 { try seedMM6Profile(profilePath) }
+            if build == .mm8 { try writeMM8GameplayConfig(profilePath) }
             let process = Process()
             process.executableURL = engine
             process.arguments = build.arguments(dataPath: dataPath, profilePath: profilePath)
@@ -1011,6 +1022,27 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     private func mm8HorseshoeSkillPointsEnabled() -> Bool {
         let key = "mods.mm8.horseshoeSkillPointChoice"
         return preferences.object(forKey: key) == nil || preferences.bool(forKey: key)
+    }
+
+    private func mm8ChestPagesEnabled() -> Bool {
+        let key = "mods.mm8.chestOverflowPages"
+        return preferences.object(forKey: key) == nil || preferences.bool(forKey: key)
+    }
+
+    /**
+     * Writes the MM8 gameplay choices Atlas owns into the profile's config, creating the file when missing.
+     *
+     * @param profilePath               The Atlas MM8 profile folder.
+     */
+    private func writeMM8GameplayConfig(_ profilePath: URL) throws {
+        let configPath = profilePath.appendingPathComponent(GameBuild.mm8ConfigName)
+        let contents = FileManager.default.fileExists(atPath: configPath.path) ? try String(contentsOf: configPath, encoding: .utf8) : ""
+        let values = GameBuild.mm8GameplayConfig(chestPages: mm8ChestPagesEnabled(),
+                                                 monstersBlockingShots: preferences.bool(forKey: "mods.mm8.monstersBlockingShots"))
+        let updated = GameBuild.settingConfigValues(values, section: "gameplay", in: contents)
+        if updated != contents {
+            try updated.write(to: configPath, atomically: true, encoding: .utf8)
+        }
     }
 
     private func fortunesTurnEnabled(_ title: String) -> Bool {

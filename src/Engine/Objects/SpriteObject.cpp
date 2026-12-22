@@ -432,6 +432,8 @@ LABEL_25:
                 return;
             }
 
+            const bool passAllies = engine->gameTitle() == GameTitle::MM8 &&
+                                    engine->config->gameplay.FixMM8MonstersBlockingShots.value();
             // TODO(Nik-RE-dev): check purpose of inner loop
             for (int loop2 = 0; loop2 < 100; ++loop2) {
                 CollideIndoorWithGeometry(false);
@@ -442,9 +444,10 @@ LABEL_25:
                 }
 
                 for (int actloop = 0; actloop < (signed int)pActors.size(); ++actloop) {
-                    // dont collide against self monster type
                     if (pSpriteObject->spell_caster_pid.type() == OBJECT_Actor) {
-                        if (pActors[pSpriteObject->spell_caster_pid.id()].monsterInfo.id == pActors[actloop].monsterInfo.id) {
+                        Actor &caster = pActors[pSpriteObject->spell_caster_pid.id()];
+                        if (passAllies ? pActors[actloop].GetActorsRelation(&caster) == HOSTILITY_FRIENDLY
+                                       : caster.monsterInfo.id == pActors[actloop].monsterInfo.id) {
                             continue;
                         }
                     }

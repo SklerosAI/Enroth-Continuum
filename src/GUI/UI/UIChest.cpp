@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
@@ -66,10 +67,8 @@ void GUIWindow_Chest::drawExitButton() {
 }
 
 void GUIWindow_Chest::Update() {
-    if (engine->gameTitle() == GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) {
         updatePageButton();
-        updateRerollButton();
-    } else if (engine->gameTitle() == GameTitle::MM8) {
         updateRerollButton();
     }
     if (current_screen_type == SCREEN_CHEST_INVENTORY && pParty->hasActiveCharacter()) {
@@ -109,13 +108,15 @@ void GUIWindow_Chest::Update() {
                 if (entry.zone() == INVENTORY_ZONE_GRID)
                     drawItem(*entry, entry.geometry().topLeft());
         } else {
-            for (const mm6::ChestPageItem &item : vChests[uChestID].mm6Pages)
+            for (const mm6::ChestPageItem &item : laterPageItems())
                 if (InventoryEntry entry = vChests[uChestID].inventory.entry(item.slot); item.page == _page && entry)
                     drawItem(*entry, {item.cell % chestWidthCells, item.cell / chestWidthCells});
         }
 
         drawExitButton();
-        if (_pageButton) {
+        if (_pageButton && engine->gameTitle() == GameTitle::MM8) {
+            drawPanelButton(_pageButton->rect, fmt::format("Page {}/{}", _page + 1, pageCount()));
+        } else if (_pageButton) {
             GUIFont *font = assets->pFontArrus.get();
             GraphicsImage *arrow = assets->getIcon("con_arrr");
             const std::string text = fmt::format("{}/{}", _page + 1, pageCount());
@@ -125,15 +126,8 @@ void GUIWindow_Chest::Update() {
             GUIWindow::DrawText(font, {x, rect.y + (rect.h - font->GetHeight()) / 2}, colorTable.White, text, frameRect);
             render->DrawQuad2D(arrow, {x + textWidth + 4, rect.y + (rect.h - arrow->height()) / 2});
         }
-        if (_rerollButton) {
-            const Recti &rect = _rerollButton->rect;
-            GUIFont *font = assets->pFontArrus.get();
-            render->FillRect(rect, colorTable.Tacha);
-            render->FillRect({rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, colorTable.CarnabyTan);
-            render->FillRect({rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8}, colorTable.Cioccolato);
-            DrawText(font, {rect.x + font->AlignText_Center(rect.w, "Reroll"), rect.y + (rect.h - font->GetHeight()) / 2},
-                     colorTable.PaleCanary, "Reroll", frameRect);
-        }
+        if (_rerollButton)
+            drawPanelButton(_rerollButton->rect, "Reroll");
         if (engine->gameTitle() == GameTitle::MM7 && Chest::canReroll(_chestId)) {
             render->FillRect({337, 326, 105, 24}, colorTable.Tacha);
             render->FillRect({339, 328, 101, 20}, colorTable.CarnabyTan);
@@ -149,9 +143,13 @@ void GUIWindow_Chest::showNextPage() {
     _page = (_page + 1) % pageCount();
 }
 
+std::vector<mm6::ChestPageItem> GUIWindow_Chest::laterPageItems() const {
+    return engine->gameTitle() == GameTitle::MM8 ? mm8::chestPages(vChests[_chestId]) : vChests[_chestId].mm6Pages;
+}
+
 int GUIWindow_Chest::pageCount() const {
     int result = 1;
-    for (const mm6::ChestPageItem &item : vChests[_chestId].mm6Pages)
+    for (const mm6::ChestPageItem &item : laterPageItems())
         result = std::max(result, item.page + 1);
     return result;
 }
@@ -174,10 +172,20 @@ void GUIWindow_Chest::updatePageButton() {
     _page = std::min(_page, pages - 1);
     const bool shown = current_screen_type == SCREEN_CHEST && pages > 1;
     if (shown && !_pageButton) {
-        _pageButton = CreateButton("Chest_NextPage", {400, 284}, {58, 26}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_NextPage, 0);
+        const Recti rect = engine->gameTitle() == GameTitle::MM8 ? mm8ChestPageRect : Recti(400, 284, 59, 27);
+        _pageButton = CreateButton("Chest_NextPage", rect.topLeft(), {rect.w - 1, rect.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_CHEST_NextPage, 0);
         std::rotate(vButtons.begin(), vButtons.end() - 1, vButtons.end()); // Ahead of the chest grid's button, which covers it.
     } else if (!shown && _pageButton) {
         _pageButton->Release();
         _pageButton = nullptr;
     }
+}
+
+void GUIWindow_Chest::drawPanelButton(const Recti &rect, std::string_view text) {
+    GUIFont *font = assets->pFontArrus.get();
+    render->FillRect(rect, colorTable.Tacha);
+    render->FillRect({rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, colorTable.CarnabyTan);
+    render->FillRect({rect.x + 4, rect.y + 4, rect.w - 8, rect.h - 8}, colorTable.Cioccolato);
+    DrawText(font, {rect.x + font->AlignText_Center(rect.w, text), rect.y + (rect.h - font->GetHeight()) / 2},
+             colorTable.PaleCanary, text, frameRect);
 }

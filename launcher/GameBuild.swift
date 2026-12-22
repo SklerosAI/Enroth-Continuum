@@ -68,6 +68,62 @@ enum GameBuild: String {
         }
     }
 
+    /** Config file the MM8 helper reads from its profile folder. */
+    static let mm8ConfigName = "enroth-continuum-mm8.ini"
+
+    /**
+     * MM8 gameplay options Atlas owns, written into the profile's `[gameplay]` section before each launch.
+     *
+     * @param chestPages                Whether chest items that don't fit the grid go on further pages.
+     * @param monstersBlockingShots     Whether monsters' shots pass through their allies indoors.
+     * @return                          Config keys and values, in order.
+     */
+    static func mm8GameplayConfig(chestPages: Bool, monstersBlockingShots: Bool) -> [(key: String, value: String)] {
+        [("fix_chest_overflow", chestPages ? "true" : "false"),
+         ("fix_mm8_monsters_blocking_shots", monstersBlockingShots ? "true" : "false")]
+    }
+
+    /**
+     * Sets keys in one section of a helper's ini and keeps every other line. A missing key goes after the last entry
+     * of its section, and a missing section goes at the end.
+     *
+     * @param values                    Keys and values to set.
+     * @param section                   Section name, without brackets.
+     * @param contents                  Current ini text, empty for a new file.
+     * @return                          The updated ini text.
+     */
+    static func settingConfigValues(_ values: [(key: String, value: String)], section: String, in contents: String) -> String {
+        var lines = contents.components(separatedBy: "\n")
+        if lines.last == "" { lines.removeLast() }
+        var found = Set<String>()
+        var insertion: Int?
+        var inSection = false
+        for index in lines.indices {
+            let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
+                inSection = trimmed == "[\(section)]"
+                if inSection { insertion = index + 1 }
+                continue
+            }
+            guard inSection, !trimmed.isEmpty else { continue }
+            let key = trimmed.split(separator: "=", maxSplits: 1).first?.trimmingCharacters(in: .whitespaces)
+            if let entry = values.first(where: { $0.key == key }) {
+                lines[index] = "\(entry.key) = \(entry.value)"
+                found.insert(entry.key)
+            }
+            insertion = index + 1
+        }
+        let missing = values.filter { !found.contains($0.key) }.map { "\($0.key) = \($0.value)" }
+        if let insertion {
+            lines.insert(contentsOf: missing, at: insertion)
+        } else if !missing.isEmpty {
+            if let last = lines.last, !last.isEmpty { lines.append("") }
+            lines.append("[\(section)]")
+            lines.append(contentsOf: missing)
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
     /** Upstream OpenEnroth plays MM7 only and has no `--game` option. */
     func arguments(dataPath: URL, profilePath: URL) -> [String] {
         switch self {

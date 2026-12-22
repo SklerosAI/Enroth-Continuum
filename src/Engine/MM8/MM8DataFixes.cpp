@@ -1,6 +1,8 @@
 #include "MM8DataFixes.h"
 
+#include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -85,4 +87,31 @@ std::optional<std::string> mm8::patchedDataFile(GameTitle title, std::string_vie
     if (trashPerception && ascii::noCaseEquals(filename, "global.evt"))
         return trashFix(original);
     return std::nullopt;
+}
+
+void mm8::removeEdgeFrame(GrayscaleImage *image, uint8_t frameIndex) {
+    assert(image->width() >= 3 && image->height() >= 3);
+    const int right = image->width() - 1;
+    const int bottom = image->height() - 1;
+    const GrayscaleImage original = GrayscaleImage::copy(*image);
+    for (int y = 0; y <= bottom; y++) {
+        for (int x = 0; x <= right; x++) {
+            if ((x != 0 && x != right && y != 0 && y != bottom) || original[y][x] != frameIndex)
+                continue;
+            const int innerX = std::clamp(x, 1, right - 1);
+            const int innerY = std::clamp(y, 1, bottom - 1);
+            (*image)[y][x] = original[innerY][innerX];
+        }
+    }
+}
+
+bool mm8::fixVoltylBorder(GameTitle title, std::string_view filename, std::string_view original, GrayscaleImage *image) {
+    if (title != GameTitle::MM8 || !ascii::noCaseEquals(filename, "voltylx"))
+        return false;
+    if (original.size() != 16155 || sha256(original) != "eb3afc0722b5daa5b752bff779902e9b0128bb0e44ee232caedff8259cb228de")
+        return false;
+    if (image->width() != 128 || image->height() != 128)
+        return false;
+    removeEdgeFrame(image, 255); // Palette entry 255 of this bitmap is pure black.
+    return true;
 }

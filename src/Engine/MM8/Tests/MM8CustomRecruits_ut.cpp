@@ -11,6 +11,7 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Dragoon.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Valkyrie.h"
 #include "Engine/MM8/Tests/MM8AppearanceTestData.h"
@@ -565,6 +566,44 @@ UNIT_TEST(MM8CustomRecruits, ManifestDragoonIsLeftOutWhileTheDragoonOptionIsOff)
     dragoon.replace(dragoon.find("\"version\":1}"), 12, R"("version":2})");
     files.write(mm8::customRecruitManifestPath, Blob::fromString(dragoon));
     EXPECT_THROW(mm8::loadCustomRecruitCatalog(files, context, rules), Exception); // A form version the option doesn't provide still refuses.
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestMinotaurFormIsLeftOutWhileEnhancedMinotaurIsOff) {
+    // A recruits.json enhanced Minotaur made startup refuse the whole recruit catalog while enhanced Minotaur was off.
+    const auto context = recruitContext();
+    auto native = recruitNativeContext();
+    native.classes.startingSkills[4][3] = 2; // Enhanced Minotaur starting forms need two given skills in the native Minotaur row.
+    native.classes.startingSkills[4][9] = 2;
+    const auto forms = mm8::enhancedMinotaurForms(native);
+    for (const auto &form : forms) {
+        SCOPED_TRACE(form.identity.form->id);
+        Json source = Json::parse(manifest());
+        Json minotaur = source["definitions"][0];
+        minotaur["id"] = "test:minotaur";
+        minotaur["nativeClass"] = form.identity.nativeShadow;
+        minotaur["classForm"] = Json{{"id", form.identity.form->id}, {"version", form.identity.form->version}};
+        source["definitions"].push_back(minotaur);
+        source["instances"].push_back(Json{{"id", "test:bull"}, {"definition", "test:minotaur"}, {"version", 3}});
+        MemoryFileSystem files("minotaur-manifest");
+        files.write(mm8::customRecruitManifestPath, Blob::fromString(source.dump()));
+        for (bool option : {false, true}) {
+            SCOPED_TRACE(option);
+            mm8::CustomRecruitRules rules;
+            rules.classForms.emplace(GameTitle::MM8, native, option ? std::span<const mm8::ClassFormDefinition>(forms) : std::span<const mm8::ClassFormDefinition>());
+            const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
+            std::vector<std::string> instances;
+            for (const auto &instance : catalog.instances())
+                instances.push_back(instance.instanceId);
+            EXPECT_EQ(instances, (option ? std::vector<std::string>{"test:bull", "test:hero"} : std::vector<std::string>{"test:hero"}));
+            EXPECT_TRUE(catalog.findDefinition("test:knight"));
+            EXPECT_EQ(catalog.findDefinition("test:minotaur").has_value(), option);
+        }
+        mm8::CustomRecruitRules rules;
+        rules.classForms.emplace(GameTitle::MM8, native, forms);
+        source["definitions"][1]["classForm"]["version"] = 2;
+        files.write(mm8::customRecruitManifestPath, Blob::fromString(source.dump()));
+        EXPECT_THROW(mm8::loadCustomRecruitCatalog(files, context, rules), Exception);
+    }
 }
 
 UNIT_TEST(MM8CustomRecruits, RecruitLookComesFromTheSelectedPackAndFallsBackToItsNativeFace) {

@@ -1764,7 +1764,7 @@ Houses and services:
 
 | System | Origin | MM8 data | Status | Engine and controls |
 | --- | --- | --- | --- | --- |
-| Jail and prison terms | MM7 | No `Jail` house label, no house uses the MM7 jail animation, no script reads prison terms | Absent | The `enterHouse` jail diversion skips MM8. `MM8HouseFine.OriginalMovie20HouseKeepsItsNativeDestinationAndRetainedFineWithoutMM7PrisonDiversion` |
+| Jail and prison terms | MM7 | No `Jail` house label, no house uses the MM7 jail animation, no script reads prison terms | Absent | The `enterHouse` jail diversion skips MM8. Houses 173, 180 and 182 use MM8's three throne-room movies. `MM8HouseFine.OriginalMovie20HouseKeepsItsNativeDestinationAndRetainedFineWithoutMM7PrisonDiversion`, `MM8Jail.FinedPartyMeetsTheDungeonLordsAndKeepsItsFine` |
 | Fines | MM7 | No event variable for fines exists in any title. Peasant kills and theft are the engine producers | Absent | `ApplyFineForKillingPeasant` returns for MM8. The Town Hall shows a fine only when one is nonzero. `MM8ActorAI.KillingAPeasantCostsNoFine` |
 | Theft and shop bans | MM6, MM7 | No MM8 character reaches Stealing | Absent | `MM8StolenRecovery.OriginalStealingCeilingsAndNativeVisibleRowsKeepPlayerTheftUnavailableWithoutForgedSkills` |
 | Town Hall bounty hunt | MM7 | Topic 579 | Present, native rules | `mm8::bountyRules()`. `MM8Bounties.*`, `MM8NativeHunt.*` |
@@ -1780,6 +1780,7 @@ Houses and services:
 | Temple donations | MM6, MM7 | All temples | Present, native rules | Hour of Power on counted weekdays. `MM8BankTemple.DonationsCastHourOfPowerOnTheWeekdaysTurnCountedPerVisit` |
 | Training | MM6, MM7 | Training halls | Present, native rules | `MM8NativeClassDomains.TrainingQuotesAndPaymentsUseNativeMerchantReputationAndMinimumFee` |
 | Tavern rooms and venue shifts | MM7 | All inns | Present, native room clock | `MM8Taverns.EveryAuthoredInnUsesNativeRoomClockWithoutMM7VenueShifts` |
+| Tavern food | MM6, MM7 | All inns | Present, native quote | `MM8Taverns.FoodRefillAtEveryAuthoredInnUsesNativeGlamourQuoteAndRefusesFullPacksOrInsufficientGold`, `MM8Taverns.FoodBoughtAtATavernPaysForTheNextOutdoorRest` |
 
 NPCs and the party:
 

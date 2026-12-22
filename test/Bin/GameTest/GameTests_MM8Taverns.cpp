@@ -347,6 +347,48 @@ GAME_TEST(MM8Taverns, DISABLED_FoodPurchaseCapture) {
     });
 }
 
+GAME_TEST(MM8Taverns, FoodBoughtAtATavernPaysForTheNextOutdoorRest) {
+    // Food the party buys at a tavern is what the next rest outside eats, and that rest heals and takes eight hours.
+    const HouseId tavern = static_cast<HouseId>(108); // Ravenshore's tavern, whose packs hold more than a new party carries.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    const bool noActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors));
+    engine->config->debug.NoActors.setValue(true); // Without map actors no rest encounter can interrupt the rest.
+    pack_test::enterOutdoorHouse(game, "out02.odm", tavern);
+    ASSERT_NO_FATAL_FAILURE(selectTavernProprietor(game));
+    const auto fill = std::ranges::find(pDialogueWindow->vButtons, "HouseDialogue_Option1", &GUIButton::id);
+    ASSERT_NE(fill, pDialogueWindow->vButtons.end());
+    const std::vector<int> quote = quoteNumbers((*fill)->label);
+    ASSERT_EQ(quote.size(), 2);
+    ASSERT_EQ(quote[0], 10);
+    pParty->pCharacters[0].health = 1; // Wound fixture, so that the rest has something to heal.
+    auto food = tapes.food();
+    auto gold = tapes.gold();
+    auto hp = charTapes.hp(0);
+    auto hour = tapes.custom([] { return pParty->GetPlayingTime().toHours(); });
+    test.startTaping();
+    game.pressGuiButton("HouseDialogue_Option1");
+    game.tick();
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    const int meal = foodRequiredToRest;
+    ASSERT_GT(meal, 0);
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    for (int frame = 0; frame < 200 && remainingRestTime; ++frame) // The rest screen runs the clock in steps.
+        game.tick();
+    ASSERT_EQ(remainingRestTime, 0_ticks);
+    game.goToGame();
+    test.stopTaping();
+    EXPECT_EQ(food, tape(7, 10, 10 - meal));
+    EXPECT_EQ(gold, tape(200, 200 - quote[1]));
+    EXPECT_EQ(hp.front(), 1);
+    EXPECT_EQ(hp.back(), pParty->pCharacters[0].GetMaxHealth());
+    EXPECT_EQ(hour.back() - hour.front(), 8);
+}
 
 static void checkMM8ConversationExit(EngineController &game, TestController &test, const TestMultiTape<DrawnLine> &lines,
                                      std::string_view id) {

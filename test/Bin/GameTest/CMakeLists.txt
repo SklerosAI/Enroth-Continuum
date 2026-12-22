@@ -50,6 +50,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8IndoorBankTemple.cpp
         GameTests_MM8GuildJourney.cpp
         GameTests_MM8HouseFine.cpp
+        GameTests_MM8CouncilAndJail.cpp
         GameTests_MM8OpusServiceIdentity.cpp
         GameTests_MM8RecruitOfferMatrix.cpp
         GameTests_MM8Shops.cpp

@@ -173,7 +173,10 @@ inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, 
         // collision or map triggers. A route that needs authored waypoints must fail with its exact location.
         if (stalled && stalled % 12 == 0) {
             const InputAction side = (stalled / 12) % 2 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
-            tap(game, keyboardActionMapping->keyFor(side), 10 + stalled / 4);
+            const int frames = 10 + stalled / 4;
+            const bool outdoors = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR;
+            // The outdoor routes need longer side steps than MM8's half-speed outdoor strafe covers in these frames.
+            tap(game, keyboardActionMapping->keyFor(side), outdoors ? (frames * 3 + 1) / 2 : frames);
         }
         if (stalled >= 120 && !arrived())
             throw Exception("Journey walking blocked: map={} party=({},{},{}) target=({},{}) distance={} before=({},{})",

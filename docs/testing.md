@@ -863,8 +863,8 @@ timer stops its four moving walls where they are.
 
 `MM8PartyMovement.*` holds each movement key for half a second on flat Shadowspire and Plane of Earth ground, with
 Always Run on and off, and checks the distances and turns against MM8-Rel.exe's speeds. It jumps outdoors and indoors,
-walks off the Plane of Earth's bridge and its low platform, runs into a wall outdoors and indoors, runs at a steep
-Shadowspire ridge and slides down it, and walks onto Dagger Wound's east teleporter pad.
+walks off an Ogre Fortress platform and the Plane of Earth's bridge, runs into a wall outdoors and indoors, runs at a
+steep Shadowspire ridge and slides down it, and walks onto Dagger Wound's east teleporter pad.
 
 `MM8FortuneChests.*` rerolls MM8 chests with Fortune's Turn on. The exact disabled
 `MM8FortuneProfile.DISABLED_WriteProfile`, `MM8FortuneProfile.DISABLED_VerifyDisabledProfile`,

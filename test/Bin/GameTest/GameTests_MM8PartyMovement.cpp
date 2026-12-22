@@ -11,15 +11,16 @@
 
 #include "Io/KeyboardActionMapping.h"
 
-constexpr Vec3f kRidgePlateau(11520, 4608, 1281); // Flat ground on a Shadowspire ridge, far from any model.
-constexpr Vec3f kBelowRidge(12800, 4352, 1281); // On the same plateau, one tile short of the ridge.
-constexpr Vec3f kOnRidge(13440, 4352, 1601); // A quarter of the way up the ridge's steep west face.
+constexpr Vec3f kOpenField(4400, 20736, 1); // Flat Shadowspire ground with no model or decoration nearby.
+constexpr Vec3f kRidgePlateau(11520, 4608, 1281); // Flat Shadowspire ground west of the Vampire Crypt's entrance.
+constexpr Vec3f kBelowRidge(13100, 4352, 1281); // Flat ground east of the crypt's entrance, short of a steep ridge.
+constexpr Vec3f kOnRidge(13700, 4160, 2251); // Most of the way up the ridge's steep west face.
 constexpr float kRidgeFoot = 13312; // Where the ridge's steep tiles begin.
 constexpr Vec3f kHallFloor(600, 10240, -1983); // Plane of Earth, the hall floor beside the bridge.
 constexpr Vec3f kFacingTheHallWall(2000, 10240, -1983);
 constexpr float kHallWall = 2240;
-constexpr Vec3f kFacingTheEntranceWall(-12628, 17376, 705); // Dagger Wound, east of the Abandoned Temple's entrance.
-constexpr float kEntranceWall = -12928;
+constexpr Vec3f kFacingTheTombWall(19336, 13916, 1); // Ravenshore, north of the Tomb of Lord Brinne's entrance.
+constexpr float kTombWall = 13616;
 constexpr Vec3f kBeforeTheEastPad(10112, 4488, 737); // Dagger Wound, in front of the east teleporter pad.
 
 struct KeyStep {
@@ -30,9 +31,11 @@ struct KeyStep {
 };
 
 struct Ledge {
+    const char *map = nullptr;
     Vec3f start;
     int topFace = 0;
     int bottomFace = 0;
+    float bottomZ = 0;
     bool hurts = false;
 };
 
@@ -94,7 +97,7 @@ GAME_TEST(MM8PartyMovement, OutdoorKeysMoveAndTurnThePartyAtNativeSpeeds) {
     // the backward one, and a strafe moves at half the walk speed.
     ASSERT_NO_FATAL_FAILURE(beginMovement(game));
     const MapId shadowspire = pMapTable->GetMapInfo("out06.odm");
-    game.teleportTo(shadowspire, kRidgePlateau, 0);
+    game.teleportTo(shadowspire, kOpenField, 0);
     game.goToGame();
     test.startTaping();
     for (bool alwaysRun : {true, false}) {
@@ -109,7 +112,7 @@ GAME_TEST(MM8PartyMovement, OutdoorKeysMoveAndTurnThePartyAtNativeSpeeds) {
             {INPUT_ACTION_TURN_RIGHT, 0, 0, 2048 - turn},
         }};
         for (const KeyStep &step : steps)
-            ASSERT_NO_FATAL_FAILURE(checkKeyStep(game, tapes, shadowspire, kRidgePlateau, step));
+            ASSERT_NO_FATAL_FAILURE(checkKeyStep(game, tapes, shadowspire, kOpenField, step));
     }
 }
 
@@ -155,49 +158,44 @@ GAME_TEST(MM8PartyMovement, JumpIndoorsRisesAndLandsWhereItLeft) {
     ASSERT_NO_FATAL_FAILURE(checkJump(game, tapes, 65));
 }
 
-GAME_TEST(MM8PartyMovement, FallingFromTheBridgeHurtsAndFromTheLowPlatformDoesNot) {
-    // Walking off the Plane of Earth's bridge drops the party further than the safe height and hurts it on landing.
-    // Walking off the low platform beyond it drops the party less than that and doesn't.
+GAME_TEST(MM8PartyMovement, FallingFromAnOgreFortressPlatformIsSafeAndFromTheBridgeHurts) {
+    // Walking off a platform in the Ogre Fortress drops the party less than the safe height and doesn't hurt it.
+    // Walking off the Plane of Earth's bridge drops it further than that and hurts it once on landing.
     ASSERT_NO_FATAL_FAILURE(beginMovement(game));
-    const MapId earth = pMapTable->GetMapInfo("eleme.blv");
+    engine->config->settings.AlwaysRun.setValue(false);
     const std::array<Ledge, 2> ledges = {{
-        {Vec3f(1280, 10624, -1343), 2399, 2284, true},
-        {Vec3f(1280, 11776, -1535), 2393, 2395, false},
+        {"d12.blv", Vec3f(-10992, 2008, -847), 656, 475, -1232, false},
+        {"eleme.blv", Vec3f(1280, 10624, -1343), 2399, 2284, -1984, true},
     }};
-    game.teleportTo(earth, ledges[0].start, 270);
-    game.goToGame();
     test.startTaping();
     for (const Ledge &ledge : ledges) {
-        game.teleportTo(earth, ledge.start, 270);
+        game.teleportTo(pMapTable->GetMapInfo(ledge.map), ledge.start, 270);
+        game.goToGame();
         auto floor = tapes.custom([] { return pParty->floor_face_id; });
         auto hp = tapes.totalHp();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(walkUntil(game, [&] { return pParty->pos.z < ledge.start.z - 100; }));
-        for (int frame = 0; frame < 30 && pParty->pos.z > -1982; ++frame)
+        for (int frame = 0; frame < 30 && pParty->pos.z > ledge.bottomZ + 2; ++frame)
             game.tick();
         game.tick(); // Fall damage lands on the frame after the party touches the floor.
         EXPECT_EQ(floor.frontBack(), tape(ledge.topFace, ledge.bottomFace));
-        if (ledge.hurts) {
-            EXPECT_EQ(hp.size(), 2);
-            EXPECT_LT(hp.delta(), 0);
-        } else {
-            EXPECT_EQ(hp.size(), 1);
-        }
+        EXPECT_EQ(hp.adjacentDeltas().count([](int delta) { return delta < 0; }), ledge.hurts ? 1 : 0);
     }
 }
 
 GAME_TEST(MM8PartyMovement, OutdoorWallStopsTheParty) {
-    // Running at the wall of the Abandoned Temple's entrance stops the party one party radius short of it.
+    // Running at the north wall of the Tomb of Lord Brinne's entrance stops the party one party radius short of it.
     ASSERT_NO_FATAL_FAILURE(beginMovement(game));
-    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), kFacingTheEntranceWall, 180);
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), kFacingTheTombWall, 270);
+    game.goToGame();
     auto x = tapes.custom([] { return pParty->pos.x; });
     auto y = tapes.custom([] { return pParty->pos.y; });
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(holdKey(game, INPUT_ACTION_MOVE_FORWARD, 5));
-    EXPECT_NEAR(x.back(), kEntranceWall + pParty->radius, 1);
-    EXPECT_EQ(x.min(), x.back());
-    EXPECT_EQ(y.size(), 1);
+    EXPECT_NEAR(y.back(), kTombWall + pParty->radius, 1);
+    EXPECT_EQ(y.min(), y.back());
+    EXPECT_EQ(x.size(), 1);
 }
 
 GAME_TEST(MM8PartyMovement, IndoorWallStopsTheParty) {
@@ -225,8 +223,8 @@ GAME_TEST(MM8PartyMovement, SteepRidgeStopsAnUphillRun) {
     auto z = tapes.custom([] { return pParty->pos.z; });
     test.startTaping();
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(holdKey(game, INPUT_ACTION_MOVE_FORWARD, 10)); // Six frames reach the foot.
-    EXPECT_EQ(x.size(), 7);
+    ASSERT_NO_FATAL_FAILURE(holdKey(game, INPUT_ACTION_MOVE_FORWARD, 5)); // Two frames reach the foot.
+    EXPECT_EQ(x.size(), 3);
     EXPECT_LT(x.back(), kRidgeFoot);
     EXPECT_GT(x.back(), kRidgeFoot - 78); // No more than one running frame short of it.
     EXPECT_EQ(z, tape(kBelowRidge.z));

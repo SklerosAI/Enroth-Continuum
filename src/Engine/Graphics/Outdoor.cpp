@@ -1142,6 +1142,10 @@ void ODM_ProcessPartyActions() {
     float floorZ = ODM_GetFloorLevel(pParty->pos, &partyIsOnWater, &floorFaceId);
     bool partyNotOnModel = floorFaceId == -1;
     int currentGroundLevel = floorZ + 1;
+    bool partyAtHighSlope = pOutdoor->pTerrain.isSlopeTooHighByPos(pParty->pos);
+    float touchingLevel = currentGroundLevel;
+    if (engine->gameTitle() == GameTitle::MM8 && partyAtHighSlope && partyNotOnModel)
+        touchingLevel = floorZ + 1; // A landing leaves the party up to a unit above the truncated ground level.
 
     bool partyHasFeatherFall = pParty->FeatherFallActive() || (engine->gameTitle() != GameTitle::MM8 && pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT))
                                     || pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
@@ -1168,7 +1172,7 @@ void ODM_ProcessPartyActions() {
 
     // is the party in the air - NB not accurate when on slopes of models
     bool partyNotTouchingFloor = false;
-    if (pParty->pos.z <= currentGroundLevel) {  // landing from flight
+    if (pParty->pos.z <= touchingLevel) {  // landing from flight
         ceilingHeight = -1;
         pParty->bFlying = false;
         pParty->uFlags &= ~(PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
@@ -1203,7 +1207,6 @@ void ODM_ProcessPartyActions() {
     }
     int partyOldFlightZ = pParty->sPartySavedFlightZ;
 
-    bool partyAtHighSlope = pOutdoor->pTerrain.isSlopeTooHighByPos(pParty->pos);
     bool partyIsRunning = false;
     bool partyIsWalking = false;
     bool noFlightBob = false;

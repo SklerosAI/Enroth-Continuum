@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "Testing/Extensions/ThrowingAssertions.h"
@@ -9,8 +10,11 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8Seer.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/NPCTable.h"
@@ -74,9 +78,9 @@ inline void pickUp(EngineController &game, ItemId item) {
 
 inline constexpr Pointi sky = {320, 40}; // High in the view, above the horizon.
 
-inline void throwHeld(EngineController &game) {
+inline void throwHeld(EngineController &game, Pointi point = sky) {
     ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
-    game.pressAndReleaseButton(BUTTON_LEFT, sky); // A click on the sky throws the held item.
+    game.pressAndReleaseButton(BUTTON_LEFT, point); // A click on nothing throws the held item.
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
 }
@@ -107,27 +111,49 @@ inline void throwHeldIntoTheSea(EngineController &game) {
     throw Exception("No open sea on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
-inline void throwHeldOntoTheGround(EngineController &game) {
-    // Turns the party away from the house door it stands at until nothing but sky is under the pointer, and throws the
-    // held item onto the street.
+inline void throwHeldOntoOpenGround(EngineController &game) {
+    // Stands on flat dry ground of the loaded outdoor map with nothing the pointer could pick nearby, looks down at the
+    // grass in front and throws the held item onto it.
     const ItemId item = pParty->pPickedItem.itemId;
     ASSERT_NE(item, ITEM_NULL);
-    const Vec3f stand = pParty->pos;
-    const int door = pParty->_viewYaw * 90 / 512;
-    game.moveMouse(sky);
-    for (int pitch : {0, 20}) {
-        for (int turn : {180, 135, 225, 90, 270, 45, 315, 0}) {
-            game.teleportTo(engine->_currentLoadedMapId, stand, door + turn, pitch);
-            if (engine->PickMouseForTargeting().pid)
-                continue; // A house, a tree, a villager or a monster under the pointer takes the click.
-            ASSERT_NO_FATAL_FAILURE(throwHeld(game));
+    constexpr int reach = 1; // Cells of flat dry ground on every side of the party.
+    constexpr float clearance = 640; // Farther than the ground the party looks at.
+    const auto clear = [](const Vec3f &pos) {
+        const auto near = [&pos](const Vec3f &other) { return (other.xy() - pos.xy()).length() < clearance; };
+        return std::ranges::none_of(pOutdoor->pBModels, [&pos](const BSPModel &model) {
+            const BBoxi &box = model.boundingBox;
+            const float dx = std::max({static_cast<float>(box.x1) - pos.x, 0.0f, pos.x - static_cast<float>(box.x2)});
+            const float dy = std::max({static_cast<float>(box.y1) - pos.y, 0.0f, pos.y - static_cast<float>(box.y2)});
+            return Vec2f(dx, dy).length() < clearance;
+        }) && std::ranges::none_of(pLevelDecorations, [&](const LevelDecoration &decoration) { return near(decoration.vPosition); }) &&
+            std::ranges::none_of(pActors, [&](const Actor &actor) { return actor.aiState != Removed && near(actor.pos); }) &&
+            std::ranges::none_of(pSpriteObjects, [&](const SpriteObject &sprite) { return sprite.uObjectDescID && near(sprite.vPosition); });
+    };
+    const Pointi ground = pViewport.center();
+    game.moveMouse(ground);
+    for (int y = reach; y < 127 - reach; ++y) {
+        for (int x = reach; x < 127 - reach; ++x) {
+            const float height = pOutdoor->pTerrain.heightByGrid(Pointi(x, y));
+            bool open = true;
+            for (int dy = -reach; dy <= reach + 1 && open; ++dy)
+                for (int dx = -reach; dx <= reach + 1 && open; ++dx)
+                    open = std::abs(pOutdoor->pTerrain.heightByGrid(Pointi(x + dx, y + dy)) - height) <= 64 &&
+                        (dx > reach || dy > reach || !pOutdoor->pTerrain.isWaterOrShoreByGrid(Pointi(x + dx, y + dy)));
+            const Vec2i corner = gridToWorld(Pointi(x, y));
+            Vec3f pos(corner.x + 256, corner.y - 256, 0);
+            pos.z = pOutdoor->pTerrain.heightByPos(pos);
+            if (!open || !clear(pos))
+                continue;
+            game.teleportTo(engine->_currentLoadedMapId, pos, 0, -20);
+            ASSERT_FALSE(engine->PickMouseForTargeting().pid);
+            ASSERT_NO_FATAL_FAILURE(throwHeld(game, ground));
             for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
                 game.tick(); // The item flies, bounces and slides to a stop.
             ASSERT_EQ(restingCopies(item), 1);
             return;
         }
     }
-    throw Exception("No open sky around the party on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+    throw Exception("No open ground on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
 inline void visitSeer(EngineController &game) {

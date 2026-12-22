@@ -65,9 +65,8 @@ GAME_TEST(MM8Seer, KeepsAnArtifactLeftOnAnotherMap) {
     // An artifact lying on the ground of a map the party left is not lost, so the Seer doesn't make another one.
     createClassProfileHero(game);
     ASSERT_TRUE(seer_test::giveArtifact());
-    pack_test::enterOutdoorHouse(game, "out01.odm", seer_test::weaponShop); // Stands the party on the town's street.
     seer_test::pickUp(game, seer_test::artifact);
-    seer_test::throwHeldOntoTheGround(game);
+    seer_test::throwHeldOntoOpenGround(game);
     seer_test::visitSeer(game);
 
     auto text = tapes.custom([] { return current_npc_text; });

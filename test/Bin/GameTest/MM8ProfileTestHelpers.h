@@ -1,6 +1,8 @@
 #pragma once
 
 #include <algorithm>
+#include <map>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -9,6 +11,10 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -125,6 +131,23 @@ inline void saveClassProfile(EngineController &game, bool firstSave) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_TRUE(ufs->exists("saves/save000.mm8"));
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm8");
+}
+
+inline std::map<std::string, std::string> profileSaveFiles() {
+    std::map<std::string, std::string> result;
+    for (const auto &entry : ufs->ls("saves"))
+        result.emplace(entry.name, std::string(ufs->read(fmt::format("saves/{}", entry.name)).str()));
+    return result;
+}
+
+inline std::string profileSlotRefusal(std::string_view slot) {
+    // Empty when the slot loads with the providers this process selected.
+    try {
+        (void)mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), slot, engine->_mm8SessionResources->view());
+    } catch (const mm8::SessionCompatibilityError &error) {
+        return error.what();
+    }
+    return {};
 }
 
 inline mm8::ClassFormNativeContext copyProfileNativeClasses(const mm8::ClassFormCatalog &catalog) {

@@ -65,6 +65,16 @@ void array(const Json &value, size_t maximum, size_t minimum = 0) {
         throw Exception("MM8 appearance manifest array has an unsupported size");
 }
 
+std::vector<uint32_t> compatibleVersions(const Json &value) {
+    if (!value.contains("compatibleVersions"))
+        return {};
+    array(value.at("compatibleVersions"), 256);
+    std::vector<uint32_t> result;
+    for (const auto &version : value.at("compatibleVersions"))
+        result.push_back(static_cast<uint32_t>(integer(version, 1, UINT32_MAX)));
+    return result;
+}
+
 AppearanceModelRef modelRef(const Json &value) {
     keys(value, {"id", "version"});
     return {text(value.at("id")), static_cast<uint32_t>(integer(value.at("version"), 1, UINT32_MAX))};
@@ -151,9 +161,10 @@ struct Reader {
     }
 
     AppearanceModelDefinition model(const Json &value) {
-        keys(value, {"id", "version", "nativeTemplate", "canvas", "poses", "equipment"});
+        keys(value, {"id", "version", "nativeTemplate", "canvas", "poses", "equipment", "compatibleVersions"});
         AppearanceModelDefinition result;
         result.identity = {text(value.at("id")), static_cast<uint32_t>(integer(value.at("version"), 1, UINT32_MAX))};
+        result.compatibleVersions = compatibleVersions(value);
         if (!isValidAppearanceModelRef(result.identity))
             throw Exception("MM8 appearance model needs a stable non-native identity");
         const Pointi size = point(value.at("canvas"), 1, 512);
@@ -192,12 +203,13 @@ struct Reader {
     }
 
     AppearanceDefinition appearance(const Json &value) const {
-        keys(value, {"id", "version", "nativeShadow", "name", "model", "portraits", "innBust", "creationBackground"});
+        keys(value, {"id", "version", "nativeShadow", "name", "model", "portraits", "innBust", "creationBackground", "compatibleVersions"});
         AppearanceDefinition result;
         result.identity = {static_cast<int>(integer(value.at("nativeShadow"), 0, 29)),
             AppearanceRef{text(value.at("id")), static_cast<uint32_t>(integer(value.at("version"), 1, UINT32_MAX))}};
         result.name = text(value.at("name"));
         result.model = modelRef(value.at("model"));
+        result.compatibleVersions = compatibleVersions(value);
         array(value.at("portraits"), result.portraits.size(), result.portraits.size());
         for (size_t i = 0; i < result.portraits.size(); ++i)
             result.portraits[i] = binding(value.at("portraits")[i]);

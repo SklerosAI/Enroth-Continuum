@@ -258,7 +258,7 @@ struct ExtendedSessionFixture {
     }
 };
 
-static mm8::ClassFormCatalog sessionClasses(bool registered = true, uint32_t version = 7, int shadow = 4);
+static mm8::ClassFormCatalog sessionClasses(bool registered = true, uint32_t version = 7, int shadow = 4, std::vector<uint32_t> compatible = {});
 
 UNIT_TEST(MM8ExtendedSession, NativeTextShorteningRetainsOpaqueTailsWithoutAdmittingOtherUnownedBytes) {
     ExtendedSessionFixture fixture(false);
@@ -500,7 +500,7 @@ UNIT_TEST(MM8ExtendedSession, FeeSettlementIsIndependentOfStartingOrScriptedMemb
     EXPECT_FALSE(loaded.party().pCharacters.mm8FirstHirePaid(50));
 }
 
-static mm8::ClassFormCatalog sessionClasses(bool registered, uint32_t version, int shadow) {
+static mm8::ClassFormCatalog sessionClasses(bool registered, uint32_t version, int shadow, std::vector<uint32_t> compatible) {
     const auto native = classRulesContext();
     const mm8::ClassFormCatalog nativeOnly(GameTitle::MM8, native, {});
     if (!registered)
@@ -511,6 +511,7 @@ static mm8::ClassFormCatalog sessionClasses(bool registered, uint32_t version, i
     first.rules.name = "Synthetic Dragoon";
     first.rules.hpBase = 97;
     first.rules.effectiveRankCaps[12] = 0; // Historical learned state must survive a form which masks it.
+    first.compatibleVersions = std::move(compatible);
     auto second = first;
     second.identity.nativeShadow = shadow + 1;
     second.identity.form->id = "test:elder-dragoon";
@@ -636,6 +637,60 @@ UNIT_TEST(MM8ExtendedSession, ClassResourceFailuresDifferFromMalformedBodyBindin
     } catch (const mm8::SessionCompatibilityError &) {
         FAIL() << "Actual saved row-to-body mismatch is corruption before provider compatibility";
     } catch (const Exception &) {}
+}
+
+UNIT_TEST(MM8ExtendedSession, CompatibleClassFormVersionLoadsSavedBodiesAsTheLoadedVersion) {
+    // A save made with an earlier class form version loads when the loaded form lists that version as compatible.
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    assignSessionForms(&fixture);
+    const auto saved = packetBytes(captureMM8FreshSession(fixture.source(), resources));
+    const auto upgraded = sessionClasses(true, 8, 4, {7});
+    auto selected = resources;
+    selected.classForms = &upgraded;
+    const MM8StagedSession loaded(Blob::fromString(saved), selected);
+    const MM8StagedSession original(Blob::fromString(saved), resources);
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(0).mm8ClassForm, (mm8::ClassFormRef{"test:dragoon", 8}));
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(51).mm8ClassForm, (mm8::ClassFormRef{"test:elder-dragoon", 8}));
+    for (int index : {0, 1, 50, 51}) {
+        const auto &migrated = loaded.party().pCharacters.rosterAt(index);
+        const auto &kept = original.party().pCharacters.rosterAt(index);
+        EXPECT_EQ(migrated.classType, kept.classType);
+        EXPECT_EQ(migrated.name, kept.name);
+        EXPECT_EQ(migrated.health, kept.health);
+        EXPECT_EQ(migrated.pActiveSkills, kept.pActiveSkills);
+    }
+    EXPECT_FALSE(loaded.party().pCharacters.rosterAt(1).mm8ClassForm);
+    MM8ClassFormState state;
+    decodeMM8ClassFormState(loaded.originalPacket().read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &state);
+    for (std::string_view id : {"mm8:roster-0", "test:alpha"}) {
+        const auto row = std::ranges::find(state.characters, id, &MM8ClassFormBinding::instanceId);
+        ASSERT_NE(row, state.characters.end());
+        ASSERT_TRUE(row->form);
+        EXPECT_EQ(row->form->version, 8u);
+    }
+    const auto migrated = packetBytes(loaded.originalPacket());
+    EXPECT_NE(migrated, saved);
+    EXPECT_EQ(packetBytes(MM8StagedSession(Blob::fromString(saved), selected).originalPacket()), migrated);
+    EXPECT_EQ(packetBytes(MM8StagedSession(Blob::fromString(migrated), selected).originalPacket()), migrated);
+    const auto skipped = sessionClasses(true, 9, 4, {8});
+    selected.classForms = &skipped;
+    EXPECT_EQ(stagingRefusal(saved, selected), "MM8 save needs class form 'test:dragoon' version 7 for 'mm8:roster-0'. "
+        "The loaded class pack has version 9, which does not accept saves made with version 7");
+    EXPECT_EQ(stagingRefusal(migrated, selected), "");
+    const auto moved = sessionClasses(true, 8, 6, {7});
+    selected.classForms = &moved;
+    EXPECT_EQ(stagingRefusal(saved, selected), "MM8 save needs class form 'test:dragoon' version 7 for 'mm8:roster-0' on native class 4, "
+        "and the loaded class pack defines it on native class 6");
+    const auto nativeOnly = sessionClasses(false);
+    selected.classForms = &nativeOnly;
+    EXPECT_EQ(stagingRefusal(saved, selected),
+        "MM8 save needs class form 'test:dragoon' version 7 for 'mm8:roster-0', and no loaded class pack defines it");
+    selected.classForms = nullptr;
+    EXPECT_EQ(stagingRefusal(saved, selected),
+        "MM8 save needs class form 'test:dragoon' version 7 for 'mm8:roster-0', and no class definition provider is loaded");
 }
 
 #ifndef _WIN32
@@ -945,6 +1000,58 @@ UNIT_TEST(MM8ExtendedSession, MissingOrChangedAppearanceAndModelProvidersRefuseB
     EXPECT_NO_THROW(retainMM8NewSessionBacking(*fixture.party));
 }
 
+UNIT_TEST(MM8ExtendedSession, CompatibleAppearanceAndModelVersionsLoadSavedChoicesAsTheLoadedVersions) {
+    // A save made with earlier appearance and model versions loads when the loaded ones list those versions as compatible.
+    ExtendedSessionFixture fixture;
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.appearances = &appearances;
+    assignSessionAppearances(&fixture);
+    const auto saved = packetBytes(captureMM8FreshSession(fixture.source(), resources));
+    const auto upgraded = mm8test::appearances(3, 4, {2}, {3});
+    auto selected = resources;
+    selected.appearances = &upgraded;
+    const MM8StagedSession loaded(Blob::fromString(saved), selected);
+    for (auto [index, second] : {std::pair{0, true}, std::pair{51, false}}) {
+        const auto &character = loaded.party().pCharacters.rosterAt(index);
+        const auto &original = fixture.party->pCharacters.rosterAt(index);
+        EXPECT_EQ(character.mm8Appearance, mm8test::appearanceChoice(second, 3, 4));
+        EXPECT_EQ(character.mm8PreviousAppearance, mm8test::appearanceChoice(!second, 3, 4));
+        EXPECT_EQ(character.uCurrentFace, original.uCurrentFace);
+        EXPECT_EQ(character.uPrevFace, original.uPrevFace);
+        EXPECT_EQ(character.name, original.name);
+        EXPECT_EQ(character.health, original.health);
+    }
+    EXPECT_FALSE(loaded.party().pCharacters.rosterAt(1).mm8Appearance);
+    MM8AppearanceState state;
+    decodeMM8AppearanceState(loaded.originalPacket().read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &state);
+    const auto row = std::ranges::find(state.characters, "test:alpha", &MM8AppearanceBinding::instanceId);
+    ASSERT_NE(row, state.characters.end());
+    EXPECT_EQ(row->current.selection, mm8test::appearanceChoice(false, 3, 4));
+    EXPECT_EQ(row->previous.selection, mm8test::appearanceChoice(true, 3, 4));
+    const auto migrated = packetBytes(loaded.originalPacket());
+    EXPECT_NE(migrated, saved);
+    EXPECT_EQ(packetBytes(MM8StagedSession(Blob::fromString(saved), selected).originalPacket()), migrated);
+    EXPECT_EQ(packetBytes(MM8StagedSession(Blob::fromString(migrated), selected).originalPacket()), migrated);
+    const auto skippedAppearance = mm8test::appearances(4, 4, {3}, {3});
+    selected.appearances = &skippedAppearance;
+    EXPECT_EQ(stagingRefusal(saved, selected), "MM8 save needs appearance 'test:face-b' version 2 for 'mm8:roster-0'. "
+        "The loaded appearance pack has version 4, which does not accept saves made with version 2");
+    const auto skippedModel = mm8test::appearances(3, 5, {2}, {4});
+    selected.appearances = &skippedModel;
+    EXPECT_EQ(stagingRefusal(saved, selected), "MM8 save needs appearance model 'test:rig' version 3 for 'mm8:roster-0'. "
+        "The loaded appearance pack has version 5, which does not accept saves made with version 3");
+    EXPECT_EQ(stagingRefusal(migrated, selected), "MM8 save needs appearance model 'test:rig' version 4 for 'mm8:roster-0'. "
+        "The loaded appearance pack has version 5, which does not accept saves made with version 4");
+    const mm8::AppearanceCatalog empty(GameTitle::MM8, {}, {}, {}, {});
+    selected.appearances = &empty;
+    EXPECT_EQ(stagingRefusal(saved, selected),
+        "MM8 save needs appearance 'test:face-b' version 2 for 'mm8:roster-0', and no loaded appearance pack defines it");
+    selected.appearances = nullptr;
+    EXPECT_EQ(stagingRefusal(saved, selected),
+        "MM8 save needs appearance 'test:face-b' version 2 for 'mm8:roster-0', and no appearance/model provider is loaded");
+}
+
 UNIT_TEST(MM8ExtendedSession, MalformedSavedAppearanceBodiesRefuseBeforeMissingProviderCompatibility) {
     ExtendedSessionFixture fixture;
     const auto appearances = mm8test::appearances();
@@ -1037,6 +1144,54 @@ UNIT_TEST(MM8ExtendedSession, OrdinaryAppearanceFilesRetainBothChoicesAndNeverDo
     EXPECT_EQ(retained->session->party().pCharacters.rosterAt(0).mm8Appearance, mm8test::appearanceChoice(true));
     EXPECT_EQ(retained->session->party().pCharacters.rosterAt(51).mm8PreviousAppearance, mm8test::appearanceChoice(true));
     EXPECT_EQ(classSessionFileBytes(backup), requiredBytes);
+}
+
+UNIT_TEST(MM8ExtendedSession, CompatibleClassAndAppearanceVersionsRewriteTheSlotOnlyOnSaveAndNeverSubstituteTheBackup) {
+    // A save made with earlier class and appearance versions keeps its bytes until the next save, which keeps them as the backup.
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    resources.appearances = &appearances;
+    assignSessionForms(&fixture);
+    assignSessionAppearances(&fixture);
+    const auto saved = packetBytes(captureMM8FreshSession(fixture.source(), resources));
+    ClassSessionTestProfile profile;
+    const auto write = [&](const std::string &bytes, const MM8SessionResources &selected) {
+        mm8::writeSessionFile(GameTitle::MM8, profile.root, "save000.mm8",
+            std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), selected);
+    };
+    write(saved, resources);
+    const auto primary = profile.root / "saves/save000.mm8";
+    const auto backup = profile.root / "saves/save000.mm8.bak";
+    const auto upgradedClasses = sessionClasses(true, 8, 4, {7});
+    const auto upgradedAppearances = mm8test::appearances(3, 4, {2}, {3});
+    auto upgraded = resources;
+    upgraded.classForms = &upgradedClasses;
+    upgraded.appearances = &upgradedAppearances;
+    const auto loaded = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", upgraded);
+    ASSERT_TRUE(loaded);
+    EXPECT_FALSE(loaded->fromBackup);
+    EXPECT_EQ(loaded->session->party().pCharacters.rosterAt(51).mm8ClassForm, (mm8::ClassFormRef{"test:elder-dragoon", 8}));
+    EXPECT_EQ(loaded->session->party().pCharacters.rosterAt(51).mm8Appearance, mm8test::appearanceChoice(false, 3, 4));
+    EXPECT_EQ(classSessionFileBytes(primary), saved);
+    EXPECT_FALSE(std::filesystem::exists(backup));
+    const auto resaved = packetBytes(loaded->session->originalPacket());
+    write(resaved, upgraded);
+    EXPECT_EQ(classSessionFileBytes(primary), resaved);
+    EXPECT_EQ(classSessionFileBytes(backup), saved);
+    const auto onlyFirstClasses = sessionClasses(true, 9, 4, {7}); // Accepts the backup's version but not the primary's.
+    const auto onlyFirstAppearances = mm8test::appearances(4, 5, {2}, {3});
+    for (const auto &[classForms, looks] : {std::pair{&onlyFirstClasses, &upgradedAppearances}, std::pair{&upgradedClasses, &onlyFirstAppearances}}) {
+        auto selected = resources;
+        selected.classForms = classForms;
+        selected.appearances = looks;
+        EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", selected), mm8::SessionCompatibilityError);
+        EXPECT_THROW(write(saved, selected), mm8::SessionCompatibilityError);
+        EXPECT_EQ(classSessionFileBytes(primary), resaved);
+        EXPECT_EQ(classSessionFileBytes(backup), saved);
+    }
 }
 #endif
 

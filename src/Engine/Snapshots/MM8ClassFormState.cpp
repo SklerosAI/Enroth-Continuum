@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8Roster.h"
@@ -183,10 +184,44 @@ void validateMM8ClassFormBodyBindings(const MM8ClassFormState &state, const MM8F
     }
 }
 
+bool migrateMM8ClassFormVersions(const mm8::ClassFormCatalog &catalog, MM8ClassFormState *state) {
+    bool changed = false;
+    for (auto &row : state->characters) {
+        if (!row.form)
+            continue;
+        const auto *loaded = catalog.findRegistered(row.form->id);
+        if (!loaded || loaded->identity.nativeShadow != row.nativeShadow || loaded->identity.form == row.form ||
+            !mm8::acceptsSavedClassFormVersion(*loaded, row.form->version))
+            continue;
+        row.form = loaded->identity.form;
+        changed = true;
+    }
+    return changed;
+}
+
 void requireMM8ClassFormResources(const MM8ClassFormState &state, const mm8::ClassFormCatalog *catalog) {
-    if (!catalog)
+    if (!catalog) {
+        const auto custom = std::ranges::find_if(state.characters, [](const auto &row) { return row.form.has_value(); });
+        if (custom != state.characters.end())
+            throw mm8::SessionCompatibilityError("MM8 save needs class form '{}' version {} for '{}', and no class definition provider is loaded",
+                                                 custom->form->id, custom->form->version, custom->instanceId);
         throw mm8::SessionCompatibilityError("MM8 saved class owner requires its copied class definition provider");
+    }
     for (const auto &row : state.characters) {
+        if (row.form) {
+            const auto *loaded = catalog->findRegistered(row.form->id);
+            if (!loaded)
+                throw mm8::SessionCompatibilityError("MM8 save needs class form '{}' version {} for '{}', and no loaded class pack defines it",
+                                                     row.form->id, row.form->version, row.instanceId);
+            if (loaded->identity.nativeShadow != row.nativeShadow)
+                throw mm8::SessionCompatibilityError("MM8 save needs class form '{}' version {} for '{}' on native class {}, and the loaded "
+                                                     "class pack defines it on native class {}", row.form->id, row.form->version,
+                                                     row.instanceId, row.nativeShadow, loaded->identity.nativeShadow);
+            if (!mm8::acceptsSavedClassFormVersion(*loaded, row.form->version))
+                throw mm8::SessionCompatibilityError("MM8 save needs class form '{}' version {} for '{}'. The loaded class pack has version {}, "
+                                                     "which does not accept saves made with version {}", row.form->id, row.form->version,
+                                                     row.instanceId, loaded->identity.form->version, row.form->version);
+        }
         try {
             (void)catalog->resolve(row.nativeShadow, row.form);
         } catch (const Exception &) {

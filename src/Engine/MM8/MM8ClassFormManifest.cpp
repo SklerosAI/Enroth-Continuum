@@ -239,7 +239,8 @@ ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, co
         const ClassFormCatalog templates(title, native, {});
         std::vector<ClassFormDefinition> definitions(builtins.begin(), builtins.end());
         for (const Json &value : source.at("forms")) {
-            requireObjectKeys(value, {"id", "version", "nativeShadow", "name", "description", "nativeTemplate", "rules", "promotions", "playerCreation"});
+            requireObjectKeys(value, {"id", "version", "nativeShadow", "name", "description", "nativeTemplate", "rules", "promotions",
+                "playerCreation", "compatibleVersions"});
             ClassFormDefinition definition;
             definition.identity = {static_cast<int>(manifestNumber(value.at("nativeShadow"), 0, 15)),
                 ClassFormRef{manifestText(value.at("id")), manifestFormVersion(value.at("version"))}};
@@ -262,6 +263,11 @@ ClassFormCatalog parseClassFormCatalog(const Blob &manifest, GameTitle title, co
                 if (!value.at("playerCreation").is_boolean())
                     throw Exception("MM8 class form playerCreation must be a boolean");
                 definition.playerCreation = value.at("playerCreation").get<bool>();
+            }
+            if (value.contains("compatibleVersions")) {
+                requireArray(value.at("compatibleVersions"));
+                for (const Json &version : value.at("compatibleVersions"))
+                    definition.compatibleVersions.push_back(manifestFormVersion(version));
             }
             definitions.push_back(std::move(definition));
         }

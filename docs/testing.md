@@ -720,6 +720,25 @@ runs with the whole `mods` directory moved out, and the refusals name the missin
 the version 2 manifest back for `DISABLED_VerifyVersion2`, which loads the upgraded slot in a fresh process. The
 three refusing and verifying steps check that no save file changed.
 
+`MM8ClassVersionProfile` runs the same five-step shape on a class-pack profile. `mods/mm8/classes.json` holds one
+form, `test.version:form` on native class 4 with Knight rules, and `mods/mm8/recruits.json` holds the version 1
+definition `test.version:formknight`, "Form Knight", whose `classForm` names the current form version, and its
+instance `test.version:formalpha`. `DISABLED_WriteForm1` uses form version 1, hires the recruit at the Dagger Wound
+Inn and saves `save000.mm8` through the Save menu. `DISABLED_MigrateForm2` uses version 2 with
+`compatibleVersions: [1]`. It checks that staging changes no packet entry except the class owner, loads through the
+Load menu, saves over the slot and checks the new file records version 2 and the backup holds the old file.
+`DISABLED_RefuseForm3` uses version 3 with `compatibleVersions: [1]`. `DISABLED_RefuseRemovedPack` runs with `mods`
+moved out, and `DISABLED_VerifyForm2` loads the upgraded slot again.
+
+`MM8AppearanceVersionProfile` continues the `MM8AppearanceProfile` route after `DISABLED_ExportPack` and
+`DISABLED_WriteProfile`, which leave a hero saved with `test:render-face` version 2 on `test:render-model` version 3.
+The runner rewrites the exported `appearances.json` in the profile before each step. `DISABLED_MigrateVersion` uses
+appearance version 3 with `compatibleVersions: [2]` on model version 4 with `compatibleVersions: [3]`, loads and
+saves through the menus and checks the backup. `DISABLED_RefuseVersion` uses appearance version 4 and model version
+5 with the same lists, which accept the backup but not the primary. `DISABLED_RefuseRemovedPack` runs with `mods`
+moved out, and `DISABLED_VerifyVersion` puts the version 3 manifest back. Each refusal step checks the named message
+and that no save file changed. The exported pack is native-derived and stays in the private profile.
+
 The exact `MM8CustomProfile.DISABLED_CaptureRetainedInspection` filter admits hidden GL with its marked disposable
 profile and ordinary startup recruit manifest. `MM8_RELOADED_INSPECTION_CAPTURE_STEM` writes Stats, Inventory,
 Biography and spellbook frames. It uses the loaded retained record and does not replace resources or character

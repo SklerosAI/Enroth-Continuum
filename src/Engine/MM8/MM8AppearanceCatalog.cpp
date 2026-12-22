@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -48,6 +49,13 @@ auto fitKey(const AppearanceFitKey &key) {
 bool inside(const Recti &rect, Sizei canvas) {
     return rect.x >= 0 && rect.y >= 0 && rect.w > 0 && rect.h > 0 &&
         rect.w <= canvas.w && rect.h <= canvas.h && rect.x <= canvas.w - rect.w && rect.y <= canvas.h - rect.h;
+}
+
+void requireCompatibleVersions(std::string_view kind, std::string_view id, uint32_t version, std::span<const uint32_t> compatible) {
+    std::set<uint32_t> seen;
+    for (uint32_t earlier : compatible)
+        if (earlier == 0 || earlier >= version || !seen.insert(earlier).second)
+            throw Exception("MM8 {} '{}' compatible versions must be distinct and earlier than version {}", kind, id, version);
 }
 
 } // namespace
@@ -197,6 +205,7 @@ AppearanceCatalog::AppearanceCatalog(GameTitle title, std::span<const Appearance
                 layers(fit.layers, model.canvas);
             }
         }
+        requireCompatibleVersions("appearance model", model.identity.id, model.identity.version, model.compatibleVersions);
         if (!state->models.emplace(model.identity.id, model).second)
             throw Exception("MM8 appearance model repeats an ID, including another version");
     }
@@ -216,6 +225,8 @@ AppearanceCatalog::AppearanceCatalog(GameTitle title, std::span<const Appearance
         if (state->image(appearance.innBust).size() != Sizei(63, 73) ||
             state->image(appearance.creationBackground).size() != Sizei(172, 378))
             throw Exception("MM8 appearance requires its native-sized Inn bust and creation background");
+        requireCompatibleVersions("appearance", appearance.identity.appearance->id, appearance.identity.appearance->version,
+            appearance.compatibleVersions);
         if (!state->appearances.emplace(appearance.identity.appearance->id, appearance).second)
             throw Exception("MM8 appearance repeats an ID, including another version");
     }
@@ -281,6 +292,25 @@ std::vector<AppearanceIdentity> AppearanceCatalog::registeredAppearances() const
 
 size_t AppearanceCatalog::pixelBytes() const {
     return _state->bytes;
+}
+
+const AppearanceDefinition *AppearanceCatalog::findAppearance(std::string_view id) const & {
+    const auto found = _state->appearances.find(id);
+    return found == _state->appearances.end() ? nullptr : &found->second;
+}
+
+const AppearanceModelDefinition *AppearanceCatalog::findModel(std::string_view id) const & {
+    const auto found = _state->models.find(id);
+    return found == _state->models.end() ? nullptr : &found->second;
+}
+
+bool acceptsSavedAppearanceVersion(const AppearanceDefinition &definition, uint32_t savedVersion) {
+    return definition.identity.appearance &&
+        (savedVersion == definition.identity.appearance->version || std::ranges::contains(definition.compatibleVersions, savedVersion));
+}
+
+bool acceptsSavedAppearanceVersion(const AppearanceModelDefinition &definition, uint32_t savedVersion) {
+    return savedVersion == definition.identity.version || std::ranges::contains(definition.compatibleVersions, savedVersion);
 }
 
 } // namespace mm8

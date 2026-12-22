@@ -211,19 +211,62 @@ void validateMM8AppearanceBodyBindings(const MM8AppearanceState &state, const MM
     }
 }
 
+bool migrateMM8AppearanceVersions(const mm8::AppearanceCatalog &catalog, MM8AppearanceState *state) {
+    bool changed = false;
+    for (auto &row : state->characters)
+        for (auto *slot : {&row.current, &row.previous}) {
+            if (!slot->selection)
+                continue;
+            auto &selection = *slot->selection;
+            const auto *appearance = catalog.findAppearance(selection.appearance.id);
+            const auto *model = catalog.findModel(selection.model.id);
+            if (!appearance || !model || appearance->identity.nativeShadow != slot->nativeShadow || appearance->model != model->identity ||
+                !mm8::acceptsSavedAppearanceVersion(*appearance, selection.appearance.version) ||
+                !mm8::acceptsSavedAppearanceVersion(*model, selection.model.version))
+                continue;
+            const mm8::AppearanceSelection loaded = {*appearance->identity.appearance, model->identity};
+            changed |= selection != loaded;
+            selection = loaded;
+        }
+    return changed;
+}
+
 void requireMM8AppearanceResources(const MM8AppearanceState &state, const mm8::AppearanceCatalog *catalog) {
     for (const auto &row : state.characters)
         for (const auto *slot : {&row.current, &row.previous}) {
             if (!slot->selection)
                 continue;
+            const auto &[look, shape] = *slot->selection;
             if (!catalog)
-                throw mm8::SessionCompatibilityError("MM8 saved appearance requires its copied appearance/model provider");
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}', and no appearance/model provider is loaded",
+                                                     look.id, look.version, row.instanceId);
+            const auto *appearance = catalog->findAppearance(look.id);
+            if (!appearance)
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}', and no loaded appearance pack defines it",
+                                                     look.id, look.version, row.instanceId);
+            if (appearance->identity.nativeShadow != slot->nativeShadow)
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}' on native face {}, and the loaded "
+                                                     "appearance pack defines it on native face {}", look.id, look.version, row.instanceId,
+                                                     slot->nativeShadow, appearance->identity.nativeShadow);
+            if (!mm8::acceptsSavedAppearanceVersion(*appearance, look.version))
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}'. The loaded appearance pack has version {}, "
+                                                     "which does not accept saves made with version {}", look.id, look.version, row.instanceId,
+                                                     appearance->identity.appearance->version, look.version);
+            const auto *model = catalog->findModel(shape.id);
+            if (!model)
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance model '{}' version {} for '{}', and no loaded appearance pack "
+                                                     "defines it", shape.id, shape.version, row.instanceId);
+            if (!mm8::acceptsSavedAppearanceVersion(*model, shape.version))
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance model '{}' version {} for '{}'. The loaded appearance pack has "
+                                                     "version {}, which does not accept saves made with version {}", shape.id, shape.version,
+                                                     row.instanceId, model->identity.version, shape.version);
+            if (appearance->model != model->identity)
+                throw mm8::SessionCompatibilityError("MM8 save needs appearance '{}' version {} for '{}' with model '{}' version {}, and the "
+                                                     "loaded appearance uses model '{}' version {}", look.id, look.version, row.instanceId,
+                                                     shape.id, shape.version, appearance->model.id, appearance->model.version);
             try {
-                const auto &selection = *slot->selection;
-                const auto *definition = catalog->resolve({slot->nativeShadow, selection.appearance});
-                if (!definition || definition->model != selection.model)
-                    throw Exception("MM8 saved appearance model differs from its selected definition");
-                (void)catalog->model(selection.model);
+                (void)catalog->resolve({slot->nativeShadow, look});
+                (void)catalog->model(shape);
             } catch (const Exception &) {
                 throw mm8::SessionCompatibilityError("MM8 saved appearance requires missing or incompatible appearance/model definitions");
             }

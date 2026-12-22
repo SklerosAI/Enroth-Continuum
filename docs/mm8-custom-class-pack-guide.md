@@ -53,9 +53,13 @@ instance does not renumber saved characters. The native fifty remain intact, and
 most five members.
 
 Keep every ID and version required by an existing campaign available. Treat a form ID/version as a compatibility
-promise. For a breaking variant, create a new ID and keep the old definition installed for old saves. Each catalog
-admits one version per ID, so adding two versions of the same ID is not a migration. There is no automatic migration
-of retained characters to new rules or replacement instances.
+promise. Each catalog admits one version per ID, so adding two versions of the same ID is not a migration. To raise a
+form's version without breaking old saves, list the earlier versions in `compatibleVersions`, for example
+`"version": 12, "compatibleVersions": [11]`. Saved characters then load with their saved stats, skills and vitals
+under the new rules, and the next save records version 12. Recruit definitions name the current version in their
+`classForm`. A version you don't list refuses with a message naming
+the form and both versions. For a breaking variant, create a new ID and keep the old definition installed for old
+saves. Nothing replaces retained characters or rewrites their bodies.
 
 ## Complete example pack
 

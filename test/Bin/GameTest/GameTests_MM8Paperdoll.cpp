@@ -54,7 +54,9 @@
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/MM8AppearanceState.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
@@ -2897,6 +2899,131 @@ GAME_TEST(MM8AppearanceProfile, DISABLED_CaptureLoadedProfile) {
     writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+namespace appearance_version {
+
+static constexpr std::string_view faceId = "test:render-face";
+static constexpr std::string_view modelId = "test:render-model";
+
+static mm8::AppearanceSelection choice(uint32_t appearance, uint32_t model) {
+    return {{std::string(faceId), appearance}, {std::string(modelId), model}};
+}
+
+static void assertProvider(uint32_t appearance, uint32_t model) {
+    ASSERT_TRUE(ufs->exists(mm8::appearanceManifestPath));
+    const auto *catalog = engine->_mm8SessionResources->view().appearances;
+    ASSERT_NE(catalog, nullptr);
+    const auto *look = catalog->findAppearance(faceId);
+    const auto *shape = catalog->findModel(modelId);
+    ASSERT_NE(look, nullptr);
+    ASSERT_NE(shape, nullptr);
+    EXPECT_EQ(look->identity.appearance, choice(appearance, model).appearance);
+    EXPECT_EQ(look->model, choice(appearance, model).model);
+    EXPECT_EQ(look->compatibleVersions, std::vector<uint32_t>{2});
+    EXPECT_EQ(shape->identity, choice(appearance, model).model);
+    EXPECT_EQ(shape->compatibleVersions, std::vector<uint32_t>{3});
+}
+
+static mm8::AppearanceSelection savedSelection(std::string_view file) {
+    // The file's own bytes, before staging moves compatible versions to the loaded ones.
+    MM8SaveEnvelope packet;
+    deserialize(ufs->read(fmt::format("saves/{}", file)), &packet);
+    MM8AppearanceState state;
+    decodeMM8AppearanceState(packet.read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &state);
+    const auto row = std::ranges::find(state.characters, "mm8:roster-0", &MM8AppearanceBinding::instanceId);
+    if (row == state.characters.end() || !row->current.selection)
+        throw Exception("Save '{}' has no registered appearance for its first hero", file);
+    return *row->current.selection;
+}
+
+static void assertHero(uint32_t appearance, uint32_t model) {
+    ASSERT_EQ(pParty->pCharacters.size(), 1);
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    EXPECT_EQ(hero.name, "a");
+    EXPECT_EQ(hero.classType, CLASS_MM8_KNIGHT);
+    EXPECT_EQ(hero.uCurrentFace, appearance_profile::face());
+    EXPECT_EQ(hero.health, 19);
+    EXPECT_EQ(hero.mm8Appearance, choice(appearance, model));
+}
+
+} // namespace appearance_version
+
+GAME_TEST(MM8AppearanceVersionProfile, DISABLED_MigrateVersion) {
+    // Raising an appearance's and its model's versions made every save with that look unloadable. A pack that lists the
+    // saved versions as compatible now loads the hero as saved, and only the next save rewrites the file.
+    appearance_profile::Environment environment(game);
+    appearance_version::assertProvider(3, 4);
+    const auto before = profileSaveFiles();
+    ASSERT_TRUE(before.contains("autosave.mm8"));
+    ASSERT_EQ(appearance_version::savedSelection("save000.mm8"), appearance_version::choice(2, 3));
+    loadClassProfile(game, "save000.mm8");
+    appearance_version::assertHero(3, 4);
+    EXPECT_EQ(profileSaveFiles(), before);
+    auto look = tapes.custom([] { return pParty->pCharacters.rosterAt(0).mm8Appearance; });
+    auto backup = tapes.custom([&before] { return ufs->read("saves/save000.mm8.bak").str() == before.at("save000.mm8"); });
+    test.startTaping();
+    game.tick();
+    saveClassProfile(game, false);
+    test.stopTaping();
+    EXPECT_EQ(look, tape(std::optional(appearance_version::choice(3, 4))));
+    EXPECT_EQ(backup, tape(false, true));
+    const auto after = profileSaveFiles();
+    EXPECT_EQ(after.at("save000.mm8.bak"), before.at("save000.mm8"));
+    EXPECT_EQ(after.at("autosave.mm8"), before.at("autosave.mm8"));
+    EXPECT_EQ(appearance_version::savedSelection("save000.mm8"), appearance_version::choice(3, 4));
+    EXPECT_EQ(appearance_version::savedSelection("save000.mm8.bak"), appearance_version::choice(2, 3));
+    appearance_version::assertHero(3, 4);
+}
+
+GAME_TEST(MM8AppearanceVersionProfile, DISABLED_RefuseVersion) {
+    // An appearance pack that accepts the backup's versions but not the primary's refuses the slot instead of loading
+    // the older backup.
+    appearance_profile::Environment environment(game);
+    appearance_version::assertProvider(4, 5);
+    const auto files = profileSaveFiles();
+    ASSERT_EQ(appearance_version::savedSelection("save000.mm8"), appearance_version::choice(3, 4));
+    const MM8StagedSession olderBackup(Blob::fromString(files.at("save000.mm8.bak")), engine->_mm8SessionResources->view());
+    ASSERT_EQ(olderBackup.party().pCharacters.rosterAt(0).mm8Appearance, appearance_version::choice(4, 5));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
+    EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs appearance 'test:render-face' version 3 for 'mm8:roster-0'. "
+        "The loaded appearance pack has version 4, which does not accept saves made with version 3");
+    game.goToMainMenu();
+    EXPECT_EQ(profileSaveFiles(), files);
+}
+
+GAME_TEST(MM8AppearanceVersionProfile, DISABLED_RefuseRemovedPack) {
+    // Saves whose appearance pack was removed are refused with the appearance they need, and keep their files.
+    appearance_profile::Environment environment(game);
+    ASSERT_FALSE(ufs->exists(mm8::appearanceManifestPath));
+    ASSERT_NE(engine->_mm8SessionResources->view().appearances, nullptr);
+    EXPECT_EQ(engine->_mm8SessionResources->view().appearances->findAppearance(appearance_version::faceId), nullptr);
+    const auto files = profileSaveFiles();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
+        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs appearance 'test:render-face' version 3 for 'mm8:roster-0', "
+        "and no loaded appearance pack defines it");
+    EXPECT_EQ(profileSlotRefusal("autosave.mm8"), "MM8 save needs appearance 'test:render-face' version 2 for 'mm8:roster-0', "
+        "and no loaded appearance pack defines it");
+    game.goToMainMenu();
+    EXPECT_EQ(profileSaveFiles(), files);
+}
+
+GAME_TEST(MM8AppearanceVersionProfile, DISABLED_VerifyVersion) {
+    // An upgraded save loads in a fresh process with the look it was saved with, and loading leaves its files alone.
+    appearance_profile::Environment environment(game);
+    appearance_version::assertProvider(3, 4);
+    const auto files = profileSaveFiles();
+    loadClassProfile(game, "save000.mm8");
+    appearance_version::assertHero(3, 4);
+    EXPECT_EQ(profileSaveFiles(), files);
 }
 
 GAME_TEST(MM8AppearanceRendering, RequiredPortraitProviderWinsOverOptionalArtAndStillRefusesMissingModels) {

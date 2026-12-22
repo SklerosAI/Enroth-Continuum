@@ -43,5 +43,18 @@ void decodeMM8AppearanceState(const Blob &bytes, GameTitle title, MM8AppearanceS
 /** Full retained domain and both native body shadows validate independently of selected provider availability. */
 void validateMM8AppearanceBodyBindings(const MM8AppearanceState &state, const MM8ForkContext &instances,
     std::span<const MM8AppearanceBodyBinding> bodies);
-/** After structural validation, missing or mismatched exact appearance/model providers refuse compatibility. */
+/**
+ * Moves each saved selection whose loaded appearance and model both list the saved versions in `compatibleVersions`
+ * to the loaded versions. Selections the loaded pack doesn't accept stay as saved, for
+ * `requireMM8AppearanceResources` to refuse.
+ *
+ * @param catalog                       Loaded appearances and models.
+ * @param state                         Decoded saved owner, changed in place.
+ * @return                              Whether any selection moved.
+ */
+bool migrateMM8AppearanceVersions(const mm8::AppearanceCatalog &catalog, MM8AppearanceState *state);
+/**
+ * After structural validation, missing or mismatched exact appearance/model providers refuse compatibility. The
+ * refusal names the appearance or model, the saved and loaded versions and the instance.
+ */
 void requireMM8AppearanceResources(const MM8AppearanceState &state, const mm8::AppearanceCatalog *catalog);

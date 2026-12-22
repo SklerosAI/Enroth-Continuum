@@ -108,9 +108,9 @@ version and keeps their saved bodies, as with any other changed default. The fil
 until the player saves, and that save keeps the previous file as the slot's `.bak`. A version that isn't listed
 refuses, and the refusal names the definition, the saved version and the loaded one. A slot whose primary is
 refused is never loaded from its backup, even when the backup's version is accepted. A removed recruit pack refuses
-the same way, naming the definition no loaded pack provides. Class forms, appearances and models keep exact
-version matching. Native-only sessions remain native-only when loaded with a provider
-that also contains custom definitions from `recruits.json`. The fresh factory is not a fallback for imported source bytes.
+the same way, naming the definition no loaded pack provides. Class forms, appearances and appearance models
+declare `compatibleVersions` the same way, see their authoring sections. Native-only sessions remain native-only
+when loaded with a provider that also contains custom definitions from `recruits.json`. The fresh factory is not a fallback for imported source bytes.
 
 Complete additional-character persistence uses the required versioned `ec8chars.bin` owner beside the unchanged
 native fifty-record bank. It retains bodies, stable bindings, first-hire receipts, occupied order, inline beacon
@@ -198,6 +198,12 @@ instance, including inactive bodies. A custom choice pins both the appearance an
 native face shadow. Complete body/domain validation precedes selected-provider compatibility. Validated choices
 attach after native body projection and before fork/map semantics. Raw native leaf capture refuses these choices.
 Only a fully checked serialization view clears copied references, keeping the live character intact.
+
+Appearances and models accept an optional `compatibleVersions` array of earlier versions, with the same rules as
+recruit definitions and class forms. A saved choice loads when both its appearance and its model accept their saved
+versions and the appearance still names that model. The choice then moves to the current versions in memory, and
+the file changes only on the next save, which keeps the old file as `.bak`. An unlisted version, a removed pack or a
+changed model refuses with the appearance or model ID, the saved and loaded versions and the character instance.
 
 Whole-session capture and resave publish the appearance owner with its producer capability. Retained native choices
 remain explicit, including after a deliberate conversion from registered art. Missing or changed required models
@@ -397,6 +403,14 @@ every offered skill. Their starting-stat bases must be at least two, and the nat
 an exact allocation of all 15 bonus points. Creation names reject control characters. Invalid opt-ins refuse the
 whole catalog before publication. Eligibility is a new-body default, so removing the opt-in does not invalidate a
 saved character whose exact class ID, version and shadow remain available.
+
+`compatibleVersions` is an optional array of earlier form versions whose saved characters load as the current
+version. Each entry is positive, smaller than `version` and listed once. Listing a version is the author's promise
+that characters saved with it stay valid under the new rules. Their bodies, stats, skills and vitals load as saved,
+and only the class reference moves to the current version. The file keeps the old version until the player saves,
+and that save keeps the previous file as the slot's `.bak`. An unlisted version, a changed `nativeShadow` or a
+removed form refuses before publication, and the refusal names the form, the saved and loaded versions and the
+character instance. A refused primary is never replaced by its backup, even when the backup's version is listed.
 
 With a template, `rules` contains checked sparse overrides. Without one, all rule groups are required. These cover
 HP/SP bases and growth, mana attribute, seven starting-stat exchanges, all 39 native skill starting/mastery/rank

@@ -55,6 +55,7 @@ struct AppearanceModelDefinition {
     Sizei canvas;
     std::vector<AppearancePose> poses;
     std::vector<AppearanceEquipmentFit> equipment;
+    std::vector<uint32_t> compatibleVersions; // Earlier versions whose saved selections load as this version.
 };
 struct AppearanceDefinition {
     AppearanceIdentity identity;
@@ -63,6 +64,7 @@ struct AppearanceDefinition {
     std::array<AppearanceImageBinding, 56> portraits; // Native table-driven frame slots, not an emotion numbering.
     AppearanceImageBinding innBust;
     AppearanceImageBinding creationBackground;
+    std::vector<uint32_t> compatibleVersions; // Earlier versions whose saved selections load as this version.
 };
 
 /** Selected renderer/eligibility contracts, supplied independently of the author's model and its native face shadow. */
@@ -102,11 +104,30 @@ class AppearanceCatalog {
     const RgbaImage &image(const AppearanceImageBinding &) const && = delete;
     bool usesFallback(const AppearanceImageBinding &binding) const;
     std::vector<AppearanceIdentity> registeredAppearances() const;
+    /** Registered appearance or model with this ID at whatever version is loaded, or null. */
+    const AppearanceDefinition *findAppearance(std::string_view id) const &;
+    const AppearanceDefinition *findAppearance(std::string_view) const && = delete;
+    const AppearanceModelDefinition *findModel(std::string_view id) const &;
+    const AppearanceModelDefinition *findModel(std::string_view) const && = delete;
     size_t pixelBytes() const;
 
  private:
     struct State;
     std::shared_ptr<const State> _state;
 };
+
+/**
+ * @param definition                    Loaded registered appearance.
+ * @param savedVersion                  Version recorded in a save for the same appearance ID.
+ * @return                              Whether the appearance is that version or lists it in `compatibleVersions`.
+ */
+bool acceptsSavedAppearanceVersion(const AppearanceDefinition &definition, uint32_t savedVersion);
+
+/**
+ * @param definition                    Loaded appearance model.
+ * @param savedVersion                  Version recorded in a save for the same model ID.
+ * @return                              Whether the model is that version or lists it in `compatibleVersions`.
+ */
+bool acceptsSavedAppearanceVersion(const AppearanceModelDefinition &definition, uint32_t savedVersion);
 
 } // namespace mm8

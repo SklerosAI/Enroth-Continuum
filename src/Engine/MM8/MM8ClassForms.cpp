@@ -7,6 +7,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -170,6 +171,11 @@ ClassFormCatalog::ClassFormCatalog(GameTitle title, const ClassFormNativeContext
                 if (rules.startingSkills[skill] && (!rules.masteryCaps[skill] || !rules.effectiveRankCaps[skill]))
                     throw Exception("MM8 starting form cannot offer a forbidden or ineffective skill");
         }
+        std::set<uint32_t> compatible;
+        for (uint32_t version : definition.compatibleVersions)
+            if (version == 0 || version >= definition.identity.form->version || !compatible.insert(version).second)
+                throw Exception("MM8 class form '{}' compatible versions must be distinct and earlier than version {}",
+                                definition.identity.form->id, definition.identity.form->version);
         if (!_registered.emplace(definition.identity.form->id, definition).second)
             throw Exception("MM8 class form batch repeats an identity, including another version of the same ID");
     }
@@ -240,6 +246,11 @@ std::vector<ClassFormRef> ClassFormCatalog::registeredForms() const {
     return result;
 }
 
+const ResolvedClassForm *ClassFormCatalog::findRegistered(std::string_view id) const & {
+    const auto found = _registered.find(id);
+    return found == _registered.end() ? nullptr : &found->second;
+}
+
 std::vector<ClassFormIdentity> ClassFormCatalog::playerCreationForms() const {
     std::vector<ClassFormIdentity> result;
     for (const auto &[id, definition] : _registered)
@@ -250,6 +261,10 @@ std::vector<ClassFormIdentity> ClassFormCatalog::playerCreationForms() const {
 
 const CombatRules &ClassFormCatalog::combatRules() const & {
     return _combat;
+}
+
+bool acceptsSavedClassFormVersion(const ClassFormDefinition &form, uint32_t savedVersion) {
+    return form.identity.form && (savedVersion == form.identity.form->version || std::ranges::contains(form.compatibleVersions, savedVersion));
 }
 
 bool classFormAllowsArtifact(const ResolvedClassForm &form, int nativeItem) {

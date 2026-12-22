@@ -37,6 +37,7 @@
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterSnapshot.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
+#include "Engine/Snapshots/MM8ClassFormState.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -602,13 +603,6 @@ static void assertRecruitVersionProvider(uint32_t version, const std::vector<uin
     EXPECT_EQ(knight->name, version == 1 ? "First Knight" : version == 2 ? "Second Knight" : "Third Knight");
 }
 
-static std::map<std::string, std::string> recruitVersionSaveFiles() {
-    std::map<std::string, std::string> result;
-    for (const auto &entry : ufs->ls("saves"))
-        result.emplace(entry.name, std::string(ufs->read(fmt::format("saves/{}", entry.name)).str()));
-    return result;
-}
-
 static std::pair<uint32_t, uint32_t> savedRecruitVersions(std::string_view file) {
     // The file's own bytes, before staging moves a compatible version to the current one.
     MM8SaveEnvelope packet;
@@ -624,15 +618,6 @@ static std::pair<uint32_t, uint32_t> savedRecruitVersions(std::string_view file)
     return {row->binding.definitionVersion, traits->definitionVersion};
 }
 
-static std::string recruitVersionRefusal(std::string_view slot) {
-    try {
-        (void)mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), slot, engine->_mm8SessionResources->view());
-    } catch (const mm8::SessionCompatibilityError &error) {
-        return error.what();
-    }
-    return {};
-}
-
 static void assertVersionRecruitInParty(uint32_t version) {
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 51u);
     ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(versionAlphaId), std::optional<size_t>(50));
@@ -644,6 +629,56 @@ static void assertVersionRecruitInParty(uint32_t version) {
     EXPECT_EQ(knight.name, "First Knight");
     EXPECT_EQ(knight.uLevel, 2);
     EXPECT_EQ(knight.classType, CLASS_MM8_KNIGHT);
+}
+
+static constexpr std::string_view formAlphaId = "test.version:formalpha";
+static constexpr std::string_view versionFormId = "test.version:form";
+
+static void assertClassVersionProvider(uint32_t version, const std::vector<uint32_t> &compatible) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_TRUE(ufs->exists("mods/mm8/classes.json"));
+    const auto &resources = engine->_mm8SessionResources->view();
+    ASSERT_NE(resources.classForms, nullptr);
+    const auto *form = resources.classForms->findRegistered(versionFormId);
+    ASSERT_NE(form, nullptr);
+    EXPECT_EQ(form->identity, (mm8::ClassFormIdentity{4, mm8::ClassFormRef{std::string(versionFormId), version}}));
+    EXPECT_EQ(form->compatibleVersions, compatible);
+    EXPECT_EQ(form->rules.name, version == 1 ? "First Form" : version == 2 ? "Second Form" : "Third Form");
+    ASSERT_NE(resources.customRecruits, nullptr);
+    ASSERT_EQ(resources.customRecruits->instances().size(), 1u);
+    EXPECT_EQ(resources.customRecruits->instances().front().instanceId, formAlphaId);
+    const auto knight = resources.customRecruits->findDefinition("test.version:formknight");
+    ASSERT_TRUE(knight);
+    EXPECT_EQ(knight->identity.definitionVersion, 1u);
+    EXPECT_EQ(knight->classForm, form->identity.form);
+}
+
+static MM8SaveEnvelope profileSavePacket(std::string_view file) {
+    MM8SaveEnvelope packet;
+    deserialize(ufs->read(fmt::format("saves/{}", file)), &packet);
+    return packet;
+}
+
+static uint32_t savedClassFormVersion(std::string_view file) {
+    // The file's own bytes, before staging moves a compatible version to the loaded one.
+    MM8ClassFormState state;
+    decodeMM8ClassFormState(profileSavePacket(file).read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &state);
+    const auto row = std::ranges::find(state.characters, formAlphaId, &MM8ClassFormBinding::instanceId);
+    if (row == state.characters.end() || !row->form || row->form->id != versionFormId)
+        throw Exception("Save '{}' has no '{}' form for '{}'", file, versionFormId, formAlphaId);
+    return row->form->version;
+}
+
+static void assertFormRecruitInParty(uint32_t version) {
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 51u);
+    ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(formAlphaId), std::optional<size_t>(50));
+    EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(50).definitionVersion, 1u);
+    EXPECT_EQ(customProfileOrder(), (std::vector<size_t>{0, 50}));
+    const Character &knight = pParty->pCharacters.rosterAt(50);
+    EXPECT_EQ(knight.name, "Form Knight");
+    EXPECT_EQ(knight.uLevel, 2);
+    EXPECT_EQ(knight.classType, CLASS_MM8_KNIGHT);
+    EXPECT_EQ(mm8::characterClassIdentity(knight), (mm8::ClassFormIdentity{4, mm8::ClassFormRef{std::string(versionFormId), version}}));
 }
 
 GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
@@ -895,12 +930,12 @@ GAME_TEST(MM8RecruitVersionProfile, DISABLED_MigrateVersion2) {
     // Raising a recruit definition's version made every save with that recruit unloadable. A definition that lists the
     // saved version as compatible now loads it, and only the next save rewrites the file, keeping the old one as backup.
     assertRecruitVersionProvider(2, {1});
-    const auto before = recruitVersionSaveFiles();
+    const auto before = profileSaveFiles();
     ASSERT_TRUE(before.contains("save000.mm8"));
     ASSERT_FALSE(before.contains("save000.mm8.bak"));
     loadCustomProfile(game, "save000.mm8");
     assertVersionRecruitInParty(2);
-    EXPECT_EQ(recruitVersionSaveFiles(), before);
+    EXPECT_EQ(profileSaveFiles(), before);
     auto version = tapes.custom([] { return pParty->pCharacters.mm8BindingForRoster(50).definitionVersion; });
     auto backup = tapes.custom([] { return ufs->exists("saves/save000.mm8.bak"); });
     test.startTaping();
@@ -909,7 +944,7 @@ GAME_TEST(MM8RecruitVersionProfile, DISABLED_MigrateVersion2) {
     test.stopTaping();
     EXPECT_EQ(version, tape(2u));
     EXPECT_EQ(backup, tape(false, true));
-    const auto after = recruitVersionSaveFiles();
+    const auto after = profileSaveFiles();
     EXPECT_EQ(after.at("save000.mm8.bak"), before.at("save000.mm8"));
     EXPECT_EQ(after.at("autosave.mm8"), before.at("autosave.mm8"));
     EXPECT_EQ(savedRecruitVersions("save000.mm8"), std::pair(2u, 2u));
@@ -921,7 +956,7 @@ GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseVersion3) {
     // A definition that accepts the backup's version but not the primary's refuses the slot instead of loading the
     // older backup.
     assertRecruitVersionProvider(3, {1});
-    const auto files = recruitVersionSaveFiles();
+    const auto files = profileSaveFiles();
     ASSERT_TRUE(files.contains("save000.mm8.bak"));
     ASSERT_EQ(savedRecruitVersions("save000.mm8"), std::pair(2u, 2u));
     const MM8StagedSession olderBackup(Blob::fromString(files.at("save000.mm8.bak")), engine->_mm8SessionResources->view());
@@ -931,35 +966,138 @@ GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseVersion3) {
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
     EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
-    EXPECT_EQ(recruitVersionRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
         "'test.version:alpha'. The loaded pack has version 3, which does not accept saves made with version 2");
     game.goToMainMenu();
-    EXPECT_EQ(recruitVersionSaveFiles(), files);
+    EXPECT_EQ(profileSaveFiles(), files);
 }
 
 GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseRemovedPack) {
     // Saves whose recruit pack was removed are refused with the definition they need, and keep their files.
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
-    const auto files = recruitVersionSaveFiles();
+    const auto files = profileSaveFiles();
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
         EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
-    EXPECT_EQ(recruitVersionRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
         "'test.version:alpha', and no loaded recruit pack defines it");
-    EXPECT_EQ(recruitVersionRefusal("autosave.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 1 for "
+    EXPECT_EQ(profileSlotRefusal("autosave.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 1 for "
         "'test.version:alpha', and no loaded recruit pack defines it");
     game.goToMainMenu();
-    EXPECT_EQ(recruitVersionSaveFiles(), files);
+    EXPECT_EQ(profileSaveFiles(), files);
 }
 
 GAME_TEST(MM8RecruitVersionProfile, DISABLED_VerifyVersion2) {
     // An upgraded save loads in a fresh process with the recruit it was saved with, and loading leaves its files alone.
     assertRecruitVersionProvider(2, {1});
-    const auto files = recruitVersionSaveFiles();
+    const auto files = profileSaveFiles();
     loadCustomProfile(game, "save000.mm8");
     assertVersionRecruitInParty(2);
-    EXPECT_EQ(recruitVersionSaveFiles(), files);
+    EXPECT_EQ(profileSaveFiles(), files);
+}
+
+GAME_TEST(MM8ClassVersionProfile, DISABLED_WriteForm1) {
+    // A recruit hired with the first version of a class form is saved with that version.
+    assertClassVersionProvider(1, {});
+    createCustomProfileHero(game);
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 51u);
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    auto order = tapes.custom(customProfileOrder);
+    test.startTaping();
+    game.tick();
+    pack_test::selectRetained(game, "Form Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 50}));
+    game.goToGame();
+    assertFormRecruitInParty(1);
+    saveCustomProfile(game, true);
+    EXPECT_EQ(savedClassFormVersion("save000.mm8"), 1u);
+    EXPECT_EQ(savedClassFormVersion("autosave.mm8"), 1u);
+    EXPECT_FALSE(ufs->exists("saves/save000.mm8.bak"));
+}
+
+GAME_TEST(MM8ClassVersionProfile, DISABLED_MigrateForm2) {
+    // Raising a class form's version made every save with a character of that form unloadable. A form that lists the
+    // saved version as compatible now loads it with the saved bodies, and only the next save rewrites the file.
+    assertClassVersionProvider(2, {1});
+    const auto before = profileSaveFiles();
+    ASSERT_TRUE(before.contains("save000.mm8"));
+    ASSERT_FALSE(before.contains("save000.mm8.bak"));
+    const auto saved = profileSavePacket("save000.mm8");
+    const MM8StagedSession staged(ufs->read("saves/save000.mm8"), engine->_mm8SessionResources->view());
+    for (const auto &entry : saved.entries())
+        if (entry.name != MM8_CLASS_FORM_STATE_ENTRY)
+            EXPECT_EQ(staged.originalPacket().read(entry.name).str(), saved.read(entry.name).str()) << entry.name;
+    loadCustomProfile(game, "save000.mm8");
+    assertFormRecruitInParty(2);
+    EXPECT_EQ(profileSaveFiles(), before);
+    auto form = tapes.custom([] { return pParty->pCharacters.rosterAt(50).mm8ClassForm; });
+    auto backup = tapes.custom([] { return ufs->exists("saves/save000.mm8.bak"); });
+    test.startTaping();
+    game.tick();
+    saveCustomProfile(game, false);
+    test.stopTaping();
+    EXPECT_EQ(form, tape(std::optional<mm8::ClassFormRef>(mm8::ClassFormRef{std::string(versionFormId), 2})));
+    EXPECT_EQ(backup, tape(false, true));
+    const auto after = profileSaveFiles();
+    EXPECT_EQ(after.at("save000.mm8.bak"), before.at("save000.mm8"));
+    EXPECT_EQ(after.at("autosave.mm8"), before.at("autosave.mm8"));
+    EXPECT_EQ(savedClassFormVersion("save000.mm8"), 2u);
+    EXPECT_EQ(savedClassFormVersion("save000.mm8.bak"), 1u);
+    assertFormRecruitInParty(2);
+}
+
+GAME_TEST(MM8ClassVersionProfile, DISABLED_RefuseForm3) {
+    // A class form that accepts the backup's version but not the primary's refuses the slot instead of loading the
+    // older backup.
+    assertClassVersionProvider(3, {1});
+    const auto files = profileSaveFiles();
+    ASSERT_TRUE(files.contains("save000.mm8.bak"));
+    ASSERT_EQ(savedClassFormVersion("save000.mm8"), 2u);
+    const MM8StagedSession olderBackup(Blob::fromString(files.at("save000.mm8.bak")), engine->_mm8SessionResources->view());
+    ASSERT_EQ(mm8::characterClassIdentity(olderBackup.party().pCharacters.rosterAt(50)).form,
+        (mm8::ClassFormRef{std::string(versionFormId), 3}));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
+    EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs class form 'test.version:form' version 2 for "
+        "'test.version:formalpha'. The loaded class pack has version 3, which does not accept saves made with version 2");
+    game.goToMainMenu();
+    EXPECT_EQ(profileSaveFiles(), files);
+}
+
+GAME_TEST(MM8ClassVersionProfile, DISABLED_RefuseRemovedPack) {
+    // Saves whose class pack was removed are refused with the form they need, and keep their files.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("mods/mm8/classes.json"));
+    ASSERT_NE(engine->_mm8SessionResources->view().classForms, nullptr);
+    EXPECT_EQ(engine->_mm8SessionResources->view().classForms->findRegistered(versionFormId), nullptr);
+    const auto files = profileSaveFiles();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
+        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs class form 'test.version:form' version 2 for "
+        "'test.version:formalpha', and no loaded class pack defines it");
+    EXPECT_EQ(profileSlotRefusal("autosave.mm8"), "MM8 save needs class form 'test.version:form' version 1 for "
+        "'test.version:formalpha', and no loaded class pack defines it");
+    game.goToMainMenu();
+    EXPECT_EQ(profileSaveFiles(), files);
+}
+
+GAME_TEST(MM8ClassVersionProfile, DISABLED_VerifyForm2) {
+    // An upgraded save loads in a fresh process with the form it was saved with, and loading leaves its files alone.
+    assertClassVersionProvider(2, {1});
+    const auto files = profileSaveFiles();
+    loadCustomProfile(game, "save000.mm8");
+    assertFormRecruitInParty(2);
+    EXPECT_EQ(profileSaveFiles(), files);
 }

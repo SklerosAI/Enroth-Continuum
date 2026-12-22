@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Engine/GameTitle.h"
@@ -78,6 +79,7 @@ struct ClassFormDefinition {
     ClassFormRules rules;
     std::vector<ClassFormPromotion> promotions; // Explicit native or registered targets; no custom pair arithmetic.
     bool playerCreation = false; // Explicit opt-in. Ordinary registered/promotion forms do not become starting choices.
+    std::vector<uint32_t> compatibleVersions; // Earlier versions whose saved characters load as this version.
 };
 using ResolvedClassForm = ClassFormDefinition;
 
@@ -104,6 +106,9 @@ class ClassFormCatalog {
     std::span<const ResolvedClassForm> nativeForms() const &;
     std::span<const ResolvedClassForm> nativeForms() const && = delete;
     std::vector<ClassFormRef> registeredForms() const;
+    /** Registered form with this ID at whatever version is loaded, or null. */
+    const ResolvedClassForm *findRegistered(std::string_view id) const &;
+    const ResolvedClassForm *findRegistered(std::string_view id) const && = delete;
     /** Stable copied identities in ID order, restricted to validated explicit starting-form opt-ins. */
     std::vector<ClassFormIdentity> playerCreationForms() const;
     const CombatRules &combatRules() const &;
@@ -114,6 +119,13 @@ class ClassFormCatalog {
     std::map<std::string, ResolvedClassForm, std::less<>> _registered;
     CombatRules _combat;
 };
+
+/**
+ * @param form                          Loaded registered form.
+ * @param savedVersion                  Version recorded in a save for the same form ID.
+ * @return                              Whether the form is that version or lists it in `compatibleVersions`.
+ */
+bool acceptsSavedClassFormVersion(const ClassFormDefinition &form, uint32_t savedVersion);
 
 /** Class restriction only: unrestricted native items return true; ordinary skill/slot/appearance checks still apply. */
 bool classFormAllowsArtifact(const ResolvedClassForm &form, int nativeItem);

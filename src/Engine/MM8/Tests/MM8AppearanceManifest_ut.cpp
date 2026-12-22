@@ -322,3 +322,30 @@ UNIT_TEST(MM8AppearanceManifest, AggregateEncodedImageBudgetIncludesEveryDeclare
     pack.source["assets"].push_back({{"id", "art:extra"}, {"path", "large0.png"}});
     EXPECT_THROW(pack.parse(), Exception);
 }
+
+UNIT_TEST(MM8AppearanceManifest, CompatibleVersionsAreDistinctAndEarlierForAppearancesAndModels) {
+    // Appearances and models list earlier versions whose saved selections load as the current version.
+    Pack pack;
+    pack.source["models"][0]["compatibleVersions"] = {1, 2};
+    pack.source["appearances"][0]["compatibleVersions"] = {1};
+    const auto catalog = pack.parse();
+    const auto *appearance = catalog.findAppearance("test:hero");
+    const auto *model = catalog.findModel("test:rig");
+    ASSERT_NE(appearance, nullptr);
+    ASSERT_NE(model, nullptr);
+    EXPECT_TRUE(mm8::acceptsSavedAppearanceVersion(*appearance, 1));
+    EXPECT_TRUE(mm8::acceptsSavedAppearanceVersion(*appearance, 2));
+    EXPECT_FALSE(mm8::acceptsSavedAppearanceVersion(*appearance, 3));
+    for (uint32_t version : {1u, 2u, 3u})
+        EXPECT_TRUE(mm8::acceptsSavedAppearanceVersion(*model, version));
+    EXPECT_FALSE(mm8::acceptsSavedAppearanceVersion(*model, 4));
+    EXPECT_EQ(catalog.findAppearance("test:rig"), nullptr);
+    EXPECT_EQ(catalog.findModel("test:hero"), nullptr);
+    for (const char *owner : {"models", "appearances"}) {
+        for (const Json &bad : {Json(1), Json::array({3}), Json::array({0}), Json::array({1, 1}), Json::array({true})}) {
+            Pack broken;
+            broken.source[owner][0]["compatibleVersions"] = bad;
+            EXPECT_THROW(broken.parse(), Exception) << owner << " " << bad.dump();
+        }
+    }
+}

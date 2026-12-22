@@ -44,6 +44,12 @@ static constexpr std::array<std::string_view, 5> mm8RecruitVersionProfileFilters
     "MM8RecruitVersionProfile.DISABLED_RefuseVersion3", mm8RecruitVersionProfileRemovedFilter,
     "MM8RecruitVersionProfile.DISABLED_VerifyVersion2",
 };
+static constexpr std::string_view mm8ClassVersionProfileWriteFilter = "MM8ClassVersionProfile.DISABLED_WriteForm1";
+static constexpr std::string_view mm8ClassVersionProfileRemovedFilter = "MM8ClassVersionProfile.DISABLED_RefuseRemovedPack";
+static constexpr std::array<std::string_view, 5> mm8ClassVersionProfileFilters = {
+    mm8ClassVersionProfileWriteFilter, "MM8ClassVersionProfile.DISABLED_MigrateForm2", "MM8ClassVersionProfile.DISABLED_RefuseForm3",
+    mm8ClassVersionProfileRemovedFilter, "MM8ClassVersionProfile.DISABLED_VerifyForm2",
+};
 static constexpr std::string_view mm8ClassProfileWriteFilter = "MM8ClassProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 7> mm8ClassProfileFilters = {
     mm8ClassProfileWriteFilter, "MM8ClassProfile.DISABLED_ReloadProfile", "MM8ClassProfile.DISABLED_VerifyRetainedProfile",
@@ -109,6 +115,11 @@ static constexpr std::string_view mm8AppearanceProfileCaptureFilter = "MM8Appear
 static constexpr std::array<std::string_view, 6> mm8AppearanceProfileFilters = {
     mm8AppearanceProfileWriteFilter, "MM8AppearanceProfile.DISABLED_ContinueProfile", "MM8AppearanceProfile.DISABLED_VerifyRetainedProfile",
     "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider", "MM8AppearanceProfile.DISABLED_RefuseRenderedFit", mm8AppearanceProfileCaptureFilter,
+};
+static constexpr std::string_view mm8AppearanceVersionProfileRemovedFilter = "MM8AppearanceVersionProfile.DISABLED_RefuseRemovedPack";
+static constexpr std::array<std::string_view, 4> mm8AppearanceVersionProfileFilters = {
+    "MM8AppearanceVersionProfile.DISABLED_MigrateVersion", "MM8AppearanceVersionProfile.DISABLED_RefuseVersion",
+    mm8AppearanceVersionProfileRemovedFilter, "MM8AppearanceVersionProfile.DISABLED_VerifyVersion",
 };
 static constexpr std::string_view mm8QuestionProfileWriteFilter = "MM8NativeQuestions.DISABLED_WriteQuestionProfile";
 static constexpr std::array<std::string_view, 3> mm8QuestionProfileFilters = {
@@ -1118,12 +1129,14 @@ int platformMain(int argc, char **argv) {
             std::ranges::find(mm8DragonProfileFilters, filter) != mm8DragonProfileFilters.end() ||
             std::ranges::find(mm8LichPackProfileFilters, filter) != mm8LichPackProfileFilters.end() ||
             std::ranges::find(mm8StartingClassProfileFilters, filter) != mm8StartingClassProfileFilters.end() ||
-            std::ranges::find(mm8DarkElfProfileFilters, filter) != mm8DarkElfProfileFilters.end();
+            std::ranges::find(mm8DarkElfProfileFilters, filter) != mm8DarkElfProfileFilters.end() ||
+            (std::ranges::contains(mm8ClassVersionProfileFilters, filter) && filter != mm8ClassVersionProfileRemovedFilter);
         const bool cannonMm8Profile = std::ranges::find(mm8CannonProfileFilters, filter) != mm8CannonProfileFilters.end();
         const bool bountyMm8Profile = filter == mm8BountyProfileWriteFilter || filter == mm8BountyProfileReadFilter ||
             filter == mm8BountyAutosaveReadFilter || filter == mm8BountyProfileVerifyFilter;
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
-        const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
+        const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end() ||
+            std::ranges::contains(mm8AppearanceVersionProfileFilters, filter);
         const bool profileCapture = std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
             filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" || filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
             filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
@@ -1167,7 +1180,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8TravelRollbackProfileWriteFilter || filter == mm8WalkingSaveProfileWriteFilter || filter == mm8DungeonPassageProfileWriteFilter ||
             filter == mm8DungeonReturnProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
-            filter == mm8RecruitVersionProfileWriteFilter ||
+            filter == mm8RecruitVersionProfileWriteFilter || filter == mm8ClassVersionProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
             filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
@@ -1225,7 +1238,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter || filter == mm8CustomProfileRefuseFilter ||
-            std::ranges::contains(mm8RecruitVersionProfileFilters, filter) ||
+            std::ranges::contains(mm8RecruitVersionProfileFilters, filter) || std::ranges::contains(mm8ClassVersionProfileFilters, filter) ||
             filter == mm8TransportProfileReadFilter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
             customMm8Profile || questionMm8Profile || cannonMm8Profile || bountyMm8Profile || filter == mm8LichProfileReadFilter;
@@ -1236,7 +1249,8 @@ int platformMain(int argc, char **argv) {
                 throw Exception("MM8 disposable profile requires its exact isolated disabled native save/reload filter.");
             opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter, customMm8Profile,
                 classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back(),
-                appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider",
+                appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider" ||
+                    filter == mm8AppearanceVersionProfileRemovedFilter,
                 std::ranges::contains(mm8SaveBoundariesFilters, filter)).string());
         }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {

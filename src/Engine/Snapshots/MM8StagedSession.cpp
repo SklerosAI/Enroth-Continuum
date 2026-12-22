@@ -133,6 +133,11 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         classState.emplace();
         decodeMM8ClassFormState(staged->packet.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &*classState);
         validateMM8ClassFormBodyBindings(*classState, domain, bodies);
+        if (resources.classForms && migrateMM8ClassFormVersions(*resources.classForms, &*classState)) {
+            Blob forms;
+            encodeMM8ClassFormState(*classState, GameTitle::MM8, &forms);
+            staged->packet.replace(MM8_CLASS_FORM_STATE_ENTRY, std::move(forms), MM8SaveOutputPolicy::PORT_SESSION);
+        }
     }
     std::optional<MM8AppearanceState> appearanceState;
     if (features.requiresAppearances) {
@@ -154,6 +159,11 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         appearanceState.emplace();
         decodeMM8AppearanceState(staged->packet.read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &*appearanceState);
         validateMM8AppearanceBodyBindings(*appearanceState, domain, bodies);
+        if (resources.appearances && migrateMM8AppearanceVersions(*resources.appearances, &*appearanceState)) {
+            Blob looks;
+            encodeMM8AppearanceState(*appearanceState, GameTitle::MM8, &looks);
+            staged->packet.replace(MM8_APPEARANCE_STATE_ENTRY, std::move(looks), MM8SaveOutputPolicy::PORT_SESSION);
+        }
     }
     if (classState)
         requireMM8ClassFormResources(*classState, resources.classForms);

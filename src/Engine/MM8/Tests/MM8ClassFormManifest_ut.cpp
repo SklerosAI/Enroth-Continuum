@@ -400,3 +400,24 @@ UNIT_TEST(MM8ClassFormManifest, BuiltinDragoonNamesStayReservedWithProviderDisab
         EXPECT_THROW(mm8::parseClassFormCatalog(manifest, GameTitle::MM8, context, definitions), Exception);
     }
 }
+
+UNIT_TEST(MM8ClassFormManifest, CompatibleVersionsAreDistinctAndEarlier) {
+    // A form lists earlier versions whose saved characters load as the current version. Malformed lists refuse the whole pack.
+    auto source = templateManifest();
+    source["forms"][0]["compatibleVersions"] = {5, 6};
+    const auto catalog = parseForms(source);
+    const auto *form = catalog.findRegistered("example:dragoon");
+    ASSERT_NE(form, nullptr);
+    EXPECT_EQ(form->compatibleVersions, (std::vector<uint32_t>{5, 6}));
+    for (uint32_t version : {5u, 6u, 7u})
+        EXPECT_TRUE(mm8::acceptsSavedClassFormVersion(*form, version));
+    for (uint32_t version : {4u, 8u})
+        EXPECT_FALSE(mm8::acceptsSavedClassFormVersion(*form, version));
+    EXPECT_EQ(catalog.findRegistered("example:other"), nullptr);
+    const auto exact = parseForms(templateManifest());
+    EXPECT_TRUE(exact.findRegistered("example:dragoon")->compatibleVersions.empty());
+    for (const Json &bad : {Json(5), Json::array({7}), Json::array({8}), Json::array({0}), Json::array({5, 5}), Json::array({"5"})}) {
+        source["forms"][0]["compatibleVersions"] = bad;
+        EXPECT_THROW(parseForms(source), Exception) << bad.dump();
+    }
+}

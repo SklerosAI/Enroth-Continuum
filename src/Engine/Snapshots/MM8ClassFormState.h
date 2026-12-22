@@ -62,7 +62,16 @@ void decodeMM8ClassFormState(const Blob &bytes, GameTitle title, MM8ClassFormSta
 /** Pure structural coverage and row-to-body shadow check, before consulting any selected definition provider. */
 void validateMM8ClassFormBodyBindings(const MM8ClassFormState &state, const MM8ForkContext &instances,
                                      std::span<const MM8ClassFormBodyBinding> bodies);
-/** Required saved content compatibility. Only called after structural body validation. */
+/**
+ * Moves each saved form whose loaded form lists the saved version in `compatibleVersions` to the loaded version.
+ * Rows the loaded pack doesn't accept stay as saved, for `requireMM8ClassFormResources` to refuse.
+ *
+ * @param catalog                       Loaded class forms.
+ * @param state                         Decoded saved owner, changed in place.
+ * @return                              Whether any row moved.
+ */
+bool migrateMM8ClassFormVersions(const mm8::ClassFormCatalog &catalog, MM8ClassFormState *state);
+/** Required saved content compatibility, naming the form, versions and instance it refuses. Only called after structural body validation. */
 void requireMM8ClassFormResources(const MM8ClassFormState &state, const mm8::ClassFormCatalog *catalog);
 
 /** Checks every retained identity exactly once, both body shadows, and exact definition/version compatibility. */

@@ -581,9 +581,9 @@ GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
         game.tick();
         test.stopTaping();
         EXPECT_EQ(pirates, tape(!fixed));
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "out01.odm")); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107))); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
+        game.goToGame();
         qr::isolate();
-        game.tick(); // The party lands, and the rest key refuses an airborne party.
         ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
         auto laterInvaded = tapes.questBit(static_cast<QuestBit>(57));
         test.startTaping();

@@ -316,7 +316,8 @@ void GameStarter::initialize() {
     _application->installComponent(std::make_unique<EngineRandomComponent>());
     _application->installComponent(std::make_unique<KeyboardController>());
     _application->installComponent(std::make_unique<GameWindowHandler>());
-    _application->installComponent(std::make_unique<GameTraceHandler>());
+    if (_options.gameTitle == GameTitle::MM7)
+        _application->installComponent(std::make_unique<GameTraceHandler>()); // A trace starts from an MM7 save.
     // Filters run in reverse installation order: record all normalized input before any consumer.
     if (_pendingDiagnostics)
         _application->installComponent(std::move(_pendingDiagnostics));

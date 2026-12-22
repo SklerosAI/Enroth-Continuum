@@ -249,11 +249,21 @@ GAME_TEST(MM8HeartDeparture, EarthAndWaterPlanesPayTheHeartRewardOnceOnLeaving) 
     MM_AT_SCOPE_EXIT(qr::policies(true, true, true));
     struct Plane {
         std::string_view map;
+        Vec3f arrival; // Where the shipped entrance event puts the party.
         int heart;
         int claimed;
         int complete;
     };
-    for (const Plane &plane : {Plane{"eleme.odm", 609, 244, 208}, Plane{"elemw.odm", 607, 241, 206}}) {
+    const std::array<Plane, 2> planes = {{
+        {"eleme.blv", Vec3f(0, 0, 49), 609, 244, 208}, // out01.evt event 505.
+        {"elemw.odm", Vec3f(-6144, -20528, 1), 607, 241, 206}, // out08.evt event 508.
+    }};
+    const auto enterPlane = [&game](const Plane &plane) {
+        game.teleportTo(pMapTable->GetMapInfo(plane.map), plane.arrival, 0);
+        game.goToGame();
+        qr::isolate();
+    };
+    for (const Plane &plane : planes) {
         SCOPED_TRACE(plane.map);
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(qr::begin(game));
@@ -265,15 +275,12 @@ GAME_TEST(MM8HeartDeparture, EarthAndWaterPlanesPayTheHeartRewardOnceOnLeaving) 
         test.startTaping();
         game.tick();
 
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, plane.map));
-        qr::isolate();
+        enterPlane(plane);
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, plane.map));
-        qr::isolate();
+        enterPlane(plane);
         ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.rosterAt(0).inventory, static_cast<ItemId>(plane.heart)));
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, plane.map));
-        qr::isolate();
+        enterPlane(plane);
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         test.stopTaping();
 

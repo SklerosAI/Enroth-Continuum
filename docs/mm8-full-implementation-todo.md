@@ -511,7 +511,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-03** Verify native tile-table selection, terrain, textures, frames, palettes, sky and weather.
 - [x] **WORLD-04** Verify arrival placement, facing, height, sector and fall-start state for each travel mechanism.
 - [ ] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
-- [ ] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
+- [x] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
 - [x] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.
 - [ ] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
 - [ ] **WORLD-09** Verify foot borders, dungeon transitions, boats, stables, portals, Town Portal and Lloyd's Beacon.

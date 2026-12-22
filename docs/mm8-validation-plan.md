@@ -582,3 +582,5 @@ Recruit offers. The round reaches one hundred and thirty one of two hundred.
 Event continuations. The round reaches one hundred and thirty two of two hundred.
 
 Object targeting. The round reaches one hundred and thirty three of two hundred.
+
+Environmental hazards. The round reaches one hundred and thirty four of two hundred.

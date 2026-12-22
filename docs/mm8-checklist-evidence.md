@@ -4370,6 +4370,10 @@ MM8 questions, map messages and paused events answer, show and resume as authore
 
 MM8 Space and clicks reach doors, chests, levers and NPCs within reach, label them on hover, and stop at a wall in between.
 
+### WORLD-06
+
+MM8 water, lava, tar, flight, levitation and the underwater Plane of Water behave as the native game.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

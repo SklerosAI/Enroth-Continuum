@@ -191,8 +191,8 @@ Ours says where our engine stands today and what MM8 needs:
 | M27 | Decorations with an ID counted as interactive | interface | bounded accepted | Actual MM8 keyboard targeting retains wells and barrels, skips ID-only fixtures. |
 | M28 | Grandmaster Axe didn't halve armor class | engine | bounded accepted | One-game actual Axe proc, next-hit armor class and natural expiry matrix passes. |
 | M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | bounded accepted | Actual severity contacts pass; current source matches retained proof. |
-| M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |
-| M31 | Cosmetic icon fixes | data | port | see D20 |
+| M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | mm8 | `fix_mm8_pick_ray` casts the mouse ray through the exact pixel. A d07 barrel's bottom off the view's center now takes the hover and the click |
+| M31 | Cosmetic icon fixes | data | mm8 | `fix_mm8_score_background` makes 15 pale `scoreBG` pixels transparent in the recognized original icon. The `topbar` shadow needs no change in our HUD |
 | M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | n/a | No patch needed. There is no Direct3D, animated fluid faces use the frame table like any face |
 | M33 | Rare crash on a facet without a vertex | crash | unchecked | |
 | M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | No patch needed. There is no Direct3D renderer, only OpenGL and the test null renderer |
@@ -216,7 +216,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | bounded accepted | Three-process beacon image, save, rehire, recall and reload journey passes |
 | E4 | Vampires weren't immune to Mind | engine | mm8 | `fix_mm8_vampire_mind_immunity`, native-family 48-row input controls |
 | E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | bounded accepted | See R9 acceptance note below. |
-| E6 | `voltylX` bitmap had a black border | data | port | see D19 |
+| E6 | `voltylX` bitmap had a black border | data | mm8 | `fix_mm8_voltyl_border` gives each black edge pixel of the recognized original bitmap the colour one step inward, so it tiles without seams |
 | E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | `fix_mm8_turn_based_hiring`, actual turn-mode Inn, event and street hires, native-off controls |
 | E8 | Buildings weren't drawn at the sides of the view | interface | n/a | No patch needed. Culling planes come from the same field of view and viewport as the projection |
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
@@ -257,7 +257,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | bounded accepted | Native and corrected MM8 artifact damage bounds pass typed and actual-hit controls. |
 | O18 | Elderaxe dealt Fire instead of Water | engine | bounded accepted | Actual native504 hits use Water by default and native Fire when disabled. |
 | O19 | Herald's Boots swiftness didn't work | engine | bounded accepted | Actual native518 equip/attack shares the nonstacking Swift bucket. |
-| O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | gated | MM6 only, `Chest.cpp:64` |
+| O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | mm8 | `fix_chest_overflow` puts items an MM8 chest's grid can't hold on later pages, reached with a Page button above Fortune's Turn Reroll |
 | O21 | DirectDraw error reports | interface | n/a | |
 | O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |
 | O23 | Credits scrolled too fast | interface | unchecked | |

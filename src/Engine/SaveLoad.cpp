@@ -502,7 +502,7 @@ void autoSave() {
         return;
     }
     if (engine->gameTitle() == GameTitle::MM8) {
-        if (false && isCurrentMapArena()) {
+        if (isCurrentMapArena()) {
             // MM8 writes no autosave when the party leaves the Arena and says nothing about it (0x45E447).
         } else if (mm8::startupSessionProfile()) {
             mm8::saveSession("autosave.mm8", localization->str(LSTR_AUTOSAVE), mm8::SessionSaveBoundary::BeforeTransition);

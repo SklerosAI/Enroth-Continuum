@@ -539,7 +539,7 @@ void Engine::onGameViewportClick() {
     auto pidAndDepth = engine->PickMouseForTargeting();
     Pid pid = pidAndDepth.pid;
     int distance = pidAndDepth.depth;
-    bool in_range = distance < clickable_distance + 64;
+    bool in_range = distance < clickable_distance;
 
     if (pid.type() == OBJECT_Sprite) {
         int item_id = pid.id();
@@ -921,8 +921,7 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     }
     if (!bLoading && engine->gameTitle() == GameTitle::MM8)
         mm8::compactLiveFortuneOffers();
-    if (!bLoading || engine->gameTitle() != GameTitle::MM8)
-        onMapLoad();
+    onMapLoad();
 
     // OE fix - onMapLoad() above runs the reload event of d11.evt, which zeroes the inserted key count in map var 18
     // on a save load too. The used pedestal flags in map vars 15 to 17 stay set, and a used pedestal exits its event

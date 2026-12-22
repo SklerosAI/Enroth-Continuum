@@ -1568,6 +1568,34 @@ The [ordinary-profile controls](../test/Bin/GameTest/GameTests_MM8PartyDeathProf
 continuation from that earlier combat boundary. Current verification results belong in [MM8 status](mm8-status.md).
 Full campaign and long-lived save acceptance remain separate gates.
 
+## Native save policy
+
+Every MM8 save goes through one routine at `0x45E3D2`. The Arena check is its only early return. When the current map
+is `d42.blv` it returns at `0x45E447` before writing the world, parking the map or copying an autosave or quick save,
+and it says nothing. The routine reads neither the turn-based flag at `0xB21728` nor the hostile-monster scan. Its
+first argument picks the copy: 1 writes the autosave and 2 the quick save, 0 neither. The Save menu slot writer
+(`0x45F078`) and the defeat respawn (`0x462A2D`) pass 0, the map-change routine (`0x448066`, when the destination
+differs) and the internal-error prompt (`0x4664B9`) pass 1, and the quick save handler (`0x42FE0C`) passes 2.
+
+The quick save key is F11 (`0x4633F4`). The window procedure posts message 154 only when the screen type at
+`0x4F57D0` is 0, the game screen, and neither text entry nor another key consumer holds the keyboard. Any other screen
+ignores the key without a message, among them the game menu (screen 1, `0x4CBD7E`), the rest screen (screen 5,
+`0x41F438`) and the Select Target cursor of a pending spell (screen 20, `0x4D0D6A`). The handler at `0x42FDD3` plays
+the error sound in the Arena and shows nothing. Elsewhere it shows "Saving Game", saves and shows "Game Saved!".
+Turn-based mode keeps the game screen, so the original quick saves in turn-based mode.
+
+The game menu's Save button (message 126, `0x4CBEB4`) opens the Save window without any check. The Save action
+(message 83, `0x42FD82`) calls the slot writer at `0x45F014`, which in the Arena plays the error sound and shows
+"No saving in the Arena" (`0x45F173`) and otherwise shows "Game Saved!".
+
+The hostile-monster scan at `0x42E9D7` has one caller, the rest handler (`0x4322EA`). Rest refuses in turn-based mode
+(`0x432343`) and, when the scan finds a hostile monster, with "There are hostile enemies near!" (`0x432362`).
+
+This port refuses more than the original, by project decision. Turn-based mode, a pending or targeted spell,
+enchanting, a rest in progress, queued turn actions and pending interface messages refuse with a status line, and the
+Save menu refuses in the Arena and in turn-based mode before it opens. The Arena quick save shows "No saving in the
+Arena" with the error sound. Leaving the Arena writes no autosave and shows nothing, as in the original.
+
 ## Open data questions
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.

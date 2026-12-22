@@ -636,6 +636,10 @@ the forward key while pressing F5 and expects an ordinary quick save.
 presses F5 and opens Save from the game menu, once in real time and once in turn-based mode. Turn-based mode refuses
 both with a status line that names it, and the Save menu never opens.
 
+`MM8Arena.DISABLED_LeavingSaysNothingAboutSaving` is an exact writer filter for the same disposable profile. It rides
+into the Arena and leaves by the Arena's exit. The status line never says the Arena refuses saving, and the autosave
+from the ride in stays as it was.
+
 `MM8WalkingSaveProfile.DISABLED_WriteProfile`, `MM8WalkingSaveProfile.DISABLED_ContinueProfile` and
 `MM8WalkingSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order
 in three processes. The writer starts with an empty saves folder. It holds the forward key and presses F5, then checks

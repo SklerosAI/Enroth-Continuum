@@ -965,7 +965,8 @@ a configuration file that doesn't parse. Save, load and the configuration write 
 again. An endpoint removed, replaced or made unreadable during a session refuses saving and loading with a status
 line naming it, or a Main Menu refusal for Load, and leaves the configuration unsaved. No refusal deletes, moves or
 rewrites the player's files. Save/Load uses the native ten-row layout. A save requires a settled
-action boundary and refuses the native MM8 Arena in every mode, including autosave. RAM map parking remains
+action boundary and refuses the native MM8 Arena in every mode, including autosave. Leaving the Arena writes no
+autosave and shows no message, as `0x45E447` in the original returns before writing anything. RAM map parking remains
 independent of durable-save success.
 
 A save allocates its staged packet and next instance-bound receipt before atomic IO. Receipt publication performs

@@ -502,7 +502,9 @@ void autoSave() {
         return;
     }
     if (engine->gameTitle() == GameTitle::MM8) {
-        if (mm8::startupSessionProfile()) {
+        if (isCurrentMapArena()) {
+            // MM8 writes no autosave when the party leaves the Arena and says nothing about it (0x45E447).
+        } else if (mm8::startupSessionProfile()) {
             mm8::saveSession("autosave.mm8", localization->str(LSTR_AUTOSAVE), mm8::SessionSaveBoundary::BeforeTransition);
         } else if (const std::string refusal = mm8::startupSessionProfileRefusal(); !refusal.empty()) {
             engine->_statusBar->setEvent(refusal);

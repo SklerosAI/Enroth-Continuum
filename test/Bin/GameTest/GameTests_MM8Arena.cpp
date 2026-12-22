@@ -5,8 +5,10 @@
 #include <cmath>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <numbers>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -17,6 +19,7 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8Arena.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -491,4 +494,19 @@ GAME_TEST(MM8Arena, DISABLED_NativeProfileRefusal) {
     requireMM8ImportedSessionPacket(*pParty, *receipt);
     EXPECT_TRUE(isCurrentMapArena());
     EXPECT_EQ(pParty->arenaState, ARENA_STATE_INITIAL);
+}
+
+GAME_TEST(MM8Arena, DISABLED_LeavingSaysNothingAboutSaving) {
+    // Leaving the Arena by its exit said "No saving in the Arena", though the player never asked to save.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    createArenaHero(game);
+    enterArenaByNativeTransport(game);
+    auto map = tapes.map();
+    auto status = tapes.statusBar();
+    auto autosave = tapes.custom([] { return std::hash<std::string_view>{}(ufs->read("saves/autosave.mm8").str()); });
+    test.startTaping();
+    exitArena(game);
+    EXPECT_EQ(map, tape(pMapTable->GetMapInfo("d42.blv"), pMapTable->GetMapInfo("out02.odm")));
+    EXPECT_MISSES(status, localization->str(LSTR_NO_SAVING_IN_THE_ARENA));
+    EXPECT_EQ(autosave.size(), 1); // The autosave from the ride in stays as it was.
 }

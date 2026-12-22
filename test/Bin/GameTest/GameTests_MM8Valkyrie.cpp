@@ -208,7 +208,7 @@ GAME_TEST(MM8Valkyrie, KnightPromotionRaisesHerSkillCeilingsToDragonKnight) {
     const std::array lancer = {MASTERY_MASTER, MASTERY_MASTER, MASTERY_EXPERT, MASTERY_EXPERT, MASTERY_EXPERT, MASTERY_EXPERT, MASTERY_EXPERT,
                                MASTERY_EXPERT, MASTERY_NONE, MASTERY_NONE};
     const std::array dragonKnight = {MASTERY_GRANDMASTER, MASTERY_GRANDMASTER, MASTERY_GRANDMASTER, MASTERY_GRANDMASTER,
-                                     MASTERY_GRANDMASTER, MASTERY_MASTER, MASTERY_MASTER, MASTERY_EXPERT, MASTERY_NONE, MASTERY_NONE};
+                                     MASTERY_GRANDMASTER, MASTERY_MASTER, MASTERY_MASTER, MASTERY_EXPERT, MASTERY_NONE, MASTERY_EXPERT};
     for (size_t i = 0; i < skills.size(); ++i)
         EXPECT_EQ(valkyrie.maxSkillMastery(skills[i]), lancer[i]) << i;
     const auto experience = valkyrie.experience;

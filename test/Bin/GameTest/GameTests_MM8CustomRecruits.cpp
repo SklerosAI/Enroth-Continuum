@@ -28,6 +28,7 @@
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
@@ -342,11 +343,15 @@ GAME_TEST(MM8CustomRecruits, LoaderOwnsDefinitionsAndRejectsMalformedBatchBefore
     EXPECT_EQ(engine->_mm8SessionResources.get(), original);
 }
 
+static size_t freshRosterSize() {
+    return mm8::mods::dragoonClassEnabled(GameTitle::MM8) ? 51u : 50u; // The Dragoon option adds Valkyrie to every fresh game.
+}
+
 static void checkConfiguredPreview(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
                                    const char *capturePath) {
     game.goToMainMenu();
     createClassProfileHero(game); // Ordinary native creation; the authored arrival finishes before Inn input.
-    ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), freshRosterSize());
     const auto &native = engine->_mm8SessionResources->view();
     ASSERT_NE(native.classForms, nullptr);
     const auto nativeName = native.classForms->resolve(4).rules.name;
@@ -439,7 +444,7 @@ static void checkConfiguredPreview(EngineController &game, TestController &test,
     EXPECT_TRUE(std::ranges::any_of(std::span(allText).subspan(registeredText.size()), [&](const DrawnText &line) {
         return line.position == Pointi(200, 168) && line.text == nativeName;
     }));
-    EXPECT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    EXPECT_EQ(pParty->pCharacters.rosterSize(), freshRosterSize());
     EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.preview:alpha"));
     EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.preview:beta"));
     EXPECT_EQ(pParty->GetGold(), gold);

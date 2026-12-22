@@ -23,7 +23,6 @@
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
-#include "Engine/Tables/ItemTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
@@ -113,18 +112,6 @@ static std::vector<int> chestLayout(int chestId) {
     for (InventoryEntry entry : vChests[chestId].inventory.entries())
         result.insert(result.end(), {std::to_underlying(entry->itemId), entry.geometry().x, entry.geometry().y});
     return result;
-}
-
-static int gridItemsNeedingIdentification(int chestId, bool identified) {
-    // The items on the chest's grid that need identification and are, or aren't, identified.
-    return static_cast<int>(std::ranges::count_if(vChests[chestId].inventory.entries(), [=](InventoryEntry entry) {
-        return entry.zone() == INVENTORY_ZONE_GRID && pItemTable->items[entry->itemId].identifyAndRepairDifficulty > 0 &&
-            entry->IsIdentified() == identified;
-    }));
-}
-
-static int gridItemsNeedingIdentification(int chestId) {
-    return gridItemsNeedingIdentification(chestId, false) + gridItemsNeedingIdentification(chestId, true);
 }
 
 static ItemId chestArtifact(int chestId) {

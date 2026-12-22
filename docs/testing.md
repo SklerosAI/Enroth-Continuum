@@ -754,6 +754,16 @@ Ravenshore fountain once, starts the d10 crystal puzzle, leaves d10 and saves in
 that save, takes the fountain's last payout, moves the puzzle on and quicksaves. The third loads the quicksave, finds
 the fountain refusing and the puzzle where it was left, and rewrites no save.
 
+`MM8FortuneChests.*` rerolls MM8 chests with Fortune's Turn on. The exact disabled
+`MM8FortuneProfile.DISABLED_WriteProfile`, `MM8FortuneProfile.DISABLED_VerifyDisabledProfile`,
+`MM8FortuneProfile.DISABLED_ContinueProfile` and `MM8FortuneProfile.DISABLED_VerifyRetainedProfile` run in four separate
+processes, in that order, through the same native disposable-profile guards. `ENROTH_MM8_CHEST_REROLL` is `1` for every
+process but the disabled one, which gets `0`, and `ENROTH_MM8_MONSTER_LOOT_REROLL` stays unset. The writer rerolls the
+first Dagger Wound chest once and saves it unclaimed. The disabled process finds no Reroll button and rewrites no save.
+The continuing process rerolls the chest until it shows an item that needs identification and checks that all of them
+are identified, because that chest ships with the flag that identifies its loot. It then takes the authored item and
+quicksaves. The last process finds the chest closed to rerolls and rewrites no save.
+
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
 chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
 vanilla turn-mode and quit cues.

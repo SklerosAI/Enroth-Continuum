@@ -16,6 +16,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/ChestTable.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -34,6 +35,18 @@ inline void clickChestCell(EngineController &game, int chestId, Pointi cell) {
 
 inline int chestWindow() {
     return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->chestId() : -1;
+}
+
+inline int gridItemsNeedingIdentification(int chestId, bool identified) {
+    // The items on the chest's grid that need identification and are, or aren't, identified.
+    return static_cast<int>(std::ranges::count_if(vChests[chestId].inventory.entries(), [=](InventoryEntry entry) {
+        return entry.zone() == INVENTORY_ZONE_GRID && pItemTable->items[entry->itemId].identifyAndRepairDifficulty > 0 &&
+            entry->IsIdentified() == identified;
+    }));
+}
+
+inline int gridItemsNeedingIdentification(int chestId) {
+    return gridItemsNeedingIdentification(chestId, false) + gridItemsNeedingIdentification(chestId, true);
 }
 
 inline int trapSprites() {

@@ -197,6 +197,10 @@ GAME_TEST(MM8FortuneProfile, DISABLED_ContinueProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto session = saved("save000.mm8");
     ASSERT_NO_FATAL_FAILURE(loadFortuneProfile(game, "save000.mm8", *session));
+    auto needingTape = tapes.custom([] { return gridItemsNeedingIdentification(0); });
+    auto unidentifiedTape = tapes.custom([] { return gridItemsNeedingIdentification(0, false); });
+    test.startTaping();
+    game.tick();
     ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
     ASSERT_TRUE(Chest::canReroll(0));
     const auto fork = forkOf(*pParty);
@@ -204,6 +208,13 @@ GAME_TEST(MM8FortuneProfile, DISABLED_ContinueProfile) {
     game.pressGuiButton("Chest_Reroll");
     game.tick();
     EXPECT_NE(application->component<EngineRandomComponent>()->captureGameplayState(), beforeReroll);
+    // The chest's shipped flag that identifies its loot is gone after the first layout. Only its saved receipt has it.
+    for (int i = 0; i < 20 && gridItemsNeedingIdentification(0) == 0; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+    ASSERT_GT(needingTape.back(), 0);
+    EXPECT_EQ(unidentifiedTape, tape(0));
     EXPECT_EQ(forkOf(*pParty), fork);
     const auto item = vChests[0].inventory.find(fortuneAuthoredItem);
     ASSERT_TRUE(item);

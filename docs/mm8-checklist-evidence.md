@@ -4183,6 +4183,12 @@ scripts.
 A rerolled chest keeps where each slot came from, its fixed items, flags, traps and eligibility. A chest that
 identifies its loot still does so after the game is saved and loaded in a new session.
 
+### EVT-17
+
+Every shipped MM8 bookshelf is accounted for, from the random book and scroll shelves to the fixed books,
+the lore-only and empty shelves and the two door shelves. Each one gives only what its original script allows and
+keeps its count through the dungeon door, a reload and a new session until the dungeon refills.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

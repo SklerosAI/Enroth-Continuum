@@ -582,7 +582,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [x] **EVT-15** Verify native light groups, map notes, encounter/summon state and every used special opcode.
 - [ ] **EVT-16** Give every unreachable or unsupported operation an evidence-backed disposition instead of a silent
   skip.
-- [ ] **EVT-17** Give bookshelves an explicit native interaction census covering random rewards, fixed books,
+- [x] **EVT-17** Give bookshelves an explicit native interaction census covering random rewards, fixed books,
   quest/lore-only shelves, empty shelves, prerequisites and once-only behavior.
 - [ ] **EVT-18** Verify wells, fountains, barrels, shrines, altars, pedestals, containers and other authored clickable
   objects against the finite content ledger, including costs, limits, traps and refusal paths where present.

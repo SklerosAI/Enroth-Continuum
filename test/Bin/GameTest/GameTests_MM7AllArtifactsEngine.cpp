@@ -823,6 +823,8 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         game.startNewGame();
         game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
         ScopedRollback refill(&pMapTable->pInfos[MAP_DRAGONS_LAIR].respawnIntervalDays, 0u); // The lair refills on every visit.
+        for (ItemId item : {ITEM_ARTIFACT_PUCK, ITEM_RELIC_OLD_NICK})
+            pParty->isArtifactGenerated[item] = true; // Declared fixture: rolls made both.
         auto corpseTape = tapes.custom([] {
             return std::ranges::count_if(pActors, [](const Actor &actor) {
                 return actor.aiState == Dead && actor.carriedItemId == ITEM_ARTIFACT_PUCK;
@@ -852,7 +854,7 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         EXPECT_EQ(mapTape, tape(MAP_DRAGONS_LAIR, MAP_EMERALD_ISLAND, MAP_DRAGONS_LAIR));
         EXPECT_EQ(corpseTape, tape(0, 1, 0));
         EXPECT_EQ(puckTape, allArtifacts ? tape(0, 1) : tape(0));
-        EXPECT_EQ(nickTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+        EXPECT_EQ(nickTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
     }
 }
 
@@ -896,6 +898,7 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsTheP
             break;
         }
         ASSERT_TRUE(facing);
+        game.tick(); // Wromthrax faces the party, alive with his sandals.
         for (int frame = 0; frame < 300 && pActors[0].aiState != Dead; frame++) { // Blows can miss, then Wromthrax falls.
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
@@ -930,6 +933,8 @@ GAME_TEST(MM7AllArtifactsEngine, WizardEyeShowsArtifactsInPurple) {
         game.tick();
         const int chestId = chestNearestTheParty();
         ASSERT_GE(chestId, 0);
+        game.teleportTo(MAP_EMERALD_ISLAND, pParty->pos, pParty->_viewYaw * 360 / 2048 + 180); // Back to the chest, so a click throws.
+        pParty->isArtifactGenerated[ITEM_ARTIFACT_PUCK] = true; // Declared fixture: a roll made the dragon's artifact.
         pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
         auto segments = tapes.lineSegments();
         auto purple = [&] { // Purple lines in each distinct frame.

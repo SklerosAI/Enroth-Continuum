@@ -346,7 +346,7 @@ GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmC
         EXPECT_EQ(mapTape, tape(lair, pMapTable->GetMapInfo("outc3.odm"), lair));
         EXPECT_EQ(corpseTape, tape(0, 1, 0));
         EXPECT_EQ(artifactTape, modOn ? tape(0, 1) : tape(0));
-        EXPECT_EQ(relicTape, modOn ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+        EXPECT_EQ(relicTape, modOn ? tape(1, 0, 1) : tape(1, 0));
     }
 }
 
@@ -360,7 +360,9 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
         ScopedAllArtifacts mod(modOn);
         startNewGameThroughInput(game);
         engine->config->debug.NoDamage.setValue(true); // The hive's monsters attack the party.
-        game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20); // West of chest 4.
+        const MapId hive = pMapTable->GetMapInfo("hive.blv");
+        const Vec3f nextToChest(-3000, 4182, -1777); // West of chest 4.
+        game.teleportTo(hive, nextToChest, 180); // Back to the chest, so a click throws.
         pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
         auto segments = tapes.lineSegments();
         auto purple = [&] { // Purple lines in each distinct frame.
@@ -378,6 +380,7 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
         openHiveChest4(game);
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaves artifact 415 in the chest.
         game.tick();
+        game.teleportTo(hive, nextToChest, 180);
         pParty->setHoldingItem(Item(static_cast<ItemId>(420))); // Declared fixture: the party holds a relic.
         game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
         game.tick();

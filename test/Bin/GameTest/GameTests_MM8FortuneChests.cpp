@@ -770,7 +770,9 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         MM8AllArtifactsFlag mod(allArtifacts);
         engine->config->debug.NoDamage.setValue(true); // Garrote Gorge's dragons may attack the party.
         createClassProfileHero(game);
-        game.teleportTo(cave, Vec3f(223, -8, 170), 0); // Where the Garrote Gorge door puts the party.
+        game.teleportTo(cave, Vec3f(223, -8, 170), 191); // Where the Garrote Gorge door puts the party, facing into the cave.
+        for (ItemId item : {artifact, relic})
+            pParty->mm8GeneratedArtifacts[mm8::artifactCollectionIndex(item)] = true; // Declared fixture: rolls made both.
         ScopedRollback refill(&pMapTable->pInfos[cave].respawnIntervalDays, 0u); // The cave refills on every visit.
         auto corpseTape = tapes.custom([=] {
             return std::ranges::count_if(pActors, [=](const Actor &actor) {
@@ -799,7 +801,7 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
         EXPECT_EQ(corpseTape, tape(0, 1, 0));
         EXPECT_EQ(artifactTape, allArtifacts ? tape(0, 1) : tape(0));
-        EXPECT_EQ(relicTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+        EXPECT_EQ(relicTape, allArtifacts ? tape(1, 0, 1) : tape(1, 0));
     }
 }
 
@@ -813,6 +815,8 @@ GAME_TEST(MM8FortuneChests, WizardEyeShowsArtifactsInPurple) {
         MM8AllArtifactsFlag mod(allArtifacts);
         engine->config->debug.NoDamage.setValue(true); // The temple's monsters attack the party.
         enterAbandonedTemple(game);
+        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, pParty->_viewYaw * 360 / 2048 + 180); // Back to the chest, so a click throws.
+        pParty->mm8GeneratedArtifacts[mm8::artifactCollectionIndex(ITEM_ARTIFACT_PUCK)] = true; // Declared fixture: a roll made the monster's artifact.
         pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
         auto segments = tapes.lineSegments();
         auto purple = [&] { // Purple lines in each distinct frame.

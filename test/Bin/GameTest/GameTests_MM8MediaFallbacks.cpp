@@ -164,7 +164,6 @@ GAME_TEST(MM8Media, MissingUndecodableOrTruncatedRoomMovieLeavesTheHouseUsable) 
 
 GAME_TEST(MM8Media, MissingOrUndecodableMapMusicLeavesTheMusicOff) {
     // Entering a map whose music track is missing or undecodable stops the music, and the game goes on.
-    createClassProfileHero(game);
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     const MapId palace = pMapTable->GetMapInfo("d35.blv");
     const MusicId palaceTrack = pMapTable->pInfos[palace].musicId;
@@ -172,6 +171,8 @@ GAME_TEST(MM8Media, MissingOrUndecodableMapMusicLeavesTheMusicOff) {
     ASSERT_FALSE(dfs->exists(trackPath)); // Escaton's Palace names a track that MM8 doesn't ship.
     for (bool undecodable : {false, true}) {
         SCOPED_TRACE(undecodable);
+        test.prepareForNextTest();
+        createClassProfileHero(game);
         game.teleportTo(island, Vec3f(9316, 9386, 1792), 0);
         game.goToGame();
         ASSERT_EQ(pAudioPlayer->playingMusicTrack(), pMapTable->pInfos[island].musicId);

@@ -1564,7 +1564,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
         fall_start = pParty->uFallStartZ;
     }
 
-    if (fall_start - pParty->pos.z > 1024 && !bFeatherFall && pParty->pos.z <= floorZ + 1) {  // fall damage
+    if (fall_start - pParty->pos.z > 512 && !bFeatherFall && pParty->pos.z <= floorZ + 1) {  // fall damage
         if (pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING)) {
             // flying was previously used to prevent fall damage from jump spell
             pParty->uFlags &= ~(PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);

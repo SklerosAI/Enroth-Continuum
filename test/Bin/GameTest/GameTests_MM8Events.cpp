@@ -121,7 +121,7 @@ GAME_TEST(MM8Events, DecorationRaisesAStatOnce) {
 GAME_TEST(MM8Events, PalmTreeDropsReagent) {
     // MM8's SummonItem threw, so the palm tree next to the starting point dropped nothing.
     createHero(game);
-    pParty->pCharacters[0].setSkillValue(SKILL_REPAIR, CombinedSkillValue(3, MASTERY_NOVICE)); // The palm tree checks MM8 skill 26.
+    pParty->pCharacters[0].setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(3, MASTERY_NOVICE)); // The palm tree asks for rank 3.
     const Vec3f palmPos(3896, 8080, 544);
     const int palm = decorationAt(palmPos);
     game.teleportTo(engine->_currentLoadedMapId, palmPos - Vec3f(300, 0, 0), 0);

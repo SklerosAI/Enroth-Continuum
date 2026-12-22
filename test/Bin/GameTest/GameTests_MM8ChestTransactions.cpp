@@ -164,7 +164,7 @@ static void packChestPastItsPowerStone(int chestId) {
     ASSERT_TRUE(inventory.find(kPowerStone));
     const Item stone = *inventory.find(kPowerStone);
     Item amber;
-    amber.itemId = kAmber;
+    mm8::setItemIdIntoNull(&amber, kAmber);
     inventory.clear();
     for (int cell = 0; cell < grid.w * grid.h; cell++)
         inventory.stash(amber);

@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -40,6 +42,7 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/TownHall.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
 
@@ -89,6 +92,15 @@ int chestNearestTheParty() {
         }
     }
     return result;
+}
+
+void faceActorFrom(EngineController &game, int actorId, Vec3f offset) {
+    // Stands the party at the offset from the actor and turns its eye toward the actor's center.
+    game.teleportTo(engine->_currentLoadedMapId, pActors[actorId].pos + offset, 0);
+    const Vec3f delta = pActors[actorId].pos + Vec3f(0, 0, pActors[actorId].height / 2.0f) - pParty->pos - Vec3f(0, 0, pParty->eyeLevel);
+    const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(delta.z, delta.xy().length()) * 180 / std::numbers::pi), -40, 40);
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, yaw, pitch);
 }
 
 std::vector<ItemId> chestArtifacts(int chestId) {
@@ -887,11 +899,21 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
             actor.aiState = Removed; // Declared fixture: the party already cleared the random dragons.
         pActors[0].hp = 1;
         pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: the red dragon is hostile, one blow from death.
-        game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos + Vec3f(0, -250, 0), 90); // South of the red dragon, facing it.
-        game.pointMouseAtActor(0);
+        std::optional<Vec3f> side;
+        for (Vec3f offset : {Vec3f(0, -250, 0), Vec3f(-250, 0, 0), Vec3f(0, 250, 0), Vec3f(250, 0, 0)}) {
+            faceActorFrom(game, 0, offset);
+            try {
+                game.pointMouseAtActor(0);
+                side = offset;
+                break;
+            } catch (const Exception &) {
+                // The cave walls can hide the dragon from this side.
+            }
+        }
+        ASSERT_TRUE(side);
         for (int attack = 0; attack < 400 && !pActors[0].IsNotAlive(); ++attack) { // Blows can miss.
             if (attack && attack % 10 == 0) // The dragon flies around, the party follows it.
-                game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos + Vec3f(0, -250, 0), 90);
+                faceActorFrom(game, 0, *side);
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick(5);
         }

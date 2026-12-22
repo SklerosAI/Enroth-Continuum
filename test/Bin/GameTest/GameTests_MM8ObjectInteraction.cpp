@@ -100,17 +100,17 @@ static void pointAt(EngineController &game, Pid target) {
     }
 }
 
-static bool spriteLiesAt(Vec3f position) {
+static bool spriteLiesAt(Vec2f position) {
     return std::ranges::any_of(pSpriteObjects, [=](const SpriteObject &object) {
-        return object.uObjectDescID && object.vPosition == position;
+        return object.uObjectDescID && object.vPosition.xy() == position;
     });
 }
 
-static int spriteAt(Vec3f position) {
+static int spriteAt(Vec2f position) {
     for (int i = 0; i < std::ssize(pSpriteObjects); i++)
-        if (pSpriteObjects[i].uObjectDescID && pSpriteObjects[i].vPosition == position)
+        if (pSpriteObjects[i].uObjectDescID && pSpriteObjects[i].vPosition.xy() == position)
             return i;
-    throw Exception("No sprite at ({}, {}, {})", position.x, position.y, position.z);
+    throw Exception("No sprite at ({}, {})", position.x, position.y);
 }
 
 static std::function<std::vector<int>()> doorStates(MapId map, std::vector<int> doorIds) {
@@ -137,7 +137,7 @@ static std::vector<Usable> usables() {
     // A door, a shelf, a button, an item and a friendly actor in the Mad Necromancer's Lab, and a chest in the
     // Abandoned Pirate Keep. Nothing else that Space or a click would pick lies within reach of their stands.
     const MapId lab = pMapTable->GetMapInfo("d20.blv");
-    const Vec3f bottle(-1818, 294, 64);
+    const Vec2f bottle(-1818, 294); // On a shelf. A resting item is lifted one unit above what it lies on.
     return {
         {"d20.blv", Vec2f(-1688, 640), 0, 0, existing(Pid::face(65)), "", "Door",
             doorStates(lab, {51, 52}), states({DOOR_CLOSED, DOOR_CLOSED}), states({DOOR_OPENING, DOOR_OPENING})},

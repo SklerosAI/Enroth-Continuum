@@ -19,6 +19,7 @@
 
 #include "GUI/GUIFont.h"
 #include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
 #include "GUI/UI/UIPartyCreation.h"
 
 static GUIButton *creationStatControl(std::string_view name, int stat) {
@@ -188,4 +189,13 @@ GAME_TEST(MM7CreationStatBonuses, DISABLED_OffscreenCapture) {
 
 GAME_TEST(MM8CreationStatBonuses, DISABLED_OffscreenCapture) {
     creationBonusCapture(game);
+}
+
+GAME_TEST(MM7PartyCreation, DefaultClericIsAddressedAsLady) {
+    // Serena in the default party took her sex from the sorcerer slot's cleared voice and was addressed as sir.
+    game.startNewGame();
+    ASSERT_EQ(pParty->pCharacters[2].name, localization->str(LSTR_NAME_SERENA));
+    EXPECT_EQ(pParty->pCharacters[2].uSex, SEX_FEMALE);
+    EXPECT_EQ(BuildDialogueString("%07", 2, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr),
+              localization->str(LSTR_LADY_CAPITALIZED));
 }

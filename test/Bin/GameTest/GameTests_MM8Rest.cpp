@@ -392,7 +392,7 @@ GAME_TEST(MM8Rest, NoEncounterWithoutAnEligibleMapActor) {
     }
 }
 
-GAME_TEST(MM8Rest, CtrlShiftROpensTheRestScreen) {
+GAME_TEST(MM8Rest, CtrlShiftRLeavesTheGameRunning) {
     // Ctrl+Shift+R started an MM7 trace recording, which threw out of the game loop because MM8 can't encode that save.
     game.goToMainMenu();
     createClassProfileHero(game);
@@ -409,7 +409,7 @@ GAME_TEST(MM8Rest, CtrlShiftROpensTheRestScreen) {
         game.postEvent(std::move(event));
     }
     game.tick();
-    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_REST));
+    EXPECT_EQ(screen, tape(SCREEN_GAME)); // A modified R isn't the rest key.
 }
 
 GAME_TEST(MM8Rest, NoEncounterWhenEveryPlacementCandidateIsBlocked) {

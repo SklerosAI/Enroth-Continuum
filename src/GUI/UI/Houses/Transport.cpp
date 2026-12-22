@@ -223,7 +223,7 @@ void GUIWindow_Transport::transportDialogue() {
     }
     const TransportInfo route = transportRoute(routeId);
 
-    if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) { // TEMP red: the departure ignores the route's quest bit again.
+    if (isRouteOffered(route)) {
         const bool crossMap = engine->_currentLoadedMapId != route.uMapInfoID;
         if (engine->gameTitle() != GameTitle::MM8 && crossMap)
             autoSave();

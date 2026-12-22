@@ -4,15 +4,20 @@
 #include <cstdlib>
 #include <numbers>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8BankTempleTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
@@ -22,15 +27,24 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Tables/HouseTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UITransition.h"
 #include "Io/Mouse.h"
 #include "Media/MediaPlayer.h"
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
 #include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 
@@ -808,6 +822,395 @@ GAME_TEST(MM8DungeonTravel, PassagesBetweenTwoDungeonsKeepBothAcrossRepeatedEntr
     ASSERT_EQ(secondRespawns.size(), 6u);
     EXPECT_EQ(secondRespawns[3], secondRespawns[1]);
     EXPECT_EQ(secondRespawns[5], secondRespawns[1]);
+}
+
+static constexpr size_t passageCanaryVariable = 74; // No script of d06, d31, d32, d33 or d34 touches it, and their shipped maps hold 0.
+
+struct PassageHop {
+    MapId source;
+    int event;
+    MapId target;
+    DungeonRoute route = DUNGEON_ROUTE_DIALOG;
+};
+
+struct PassageDoor {
+    DungeonFaceInput input;
+    EvtInstruction move;
+};
+
+struct PassageCanary {
+    int actor = -1;
+    unsigned char mapVar = 0;
+};
+
+static std::map<std::pair<MapId, int>, PassageDoor> findPassageDoors(EngineController &game, std::span<const PassageHop> hops,
+                                                                     const std::map<MapId, PartyPlacement> &arrivals) {
+    // Finds each door's input on a teleported map, which parks nothing, and cancels its dialog. An immediate door
+    // can't be cancelled, so finding it takes the party through.
+    std::map<std::pair<MapId, int>, PassageDoor> result;
+    for (const PassageHop &hop : hops) {
+        const auto key = std::pair(hop.source, hop.event);
+        if (result.contains(key))
+            continue;
+        loadDungeonSource(game, hop.source, arrivals);
+        const EvtInstruction move = dungeonMove(hop.event);
+        const DungeonFaceInput input = useDungeonFace(game, hop.event, hop.route);
+        if (hop.route == DUNGEON_ROUTE_DIALOG) {
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+            game.tick();
+        } else {
+            finishDungeonTransition(game, hop.target);
+        }
+        result.emplace(key, PassageDoor{input, move});
+    }
+    return result;
+}
+
+static void crossPassage(EngineController &game, const PassageHop &hop, const PassageDoor &door) {
+    // Repeats the door's input, confirms its dialog and checks the scripted arrival.
+    repeatDungeonFaceInput(game, door.input);
+    if (hop.route == DUNGEON_ROUTE_DIALOG) {
+        ASSERT_TRUE(offersDungeonDialog(hop.event));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    }
+    finishDungeonTransition(game, hop.target);
+    const auto &d = door.move.data.move_map_descr;
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(d.x, d.y));
+    EXPECT_EQ(pParty->_viewYaw, d.yaw & 2047);
+}
+
+static void plantPassageCanary(std::map<MapId, PassageCanary> *canaries, MapId dungeon, unsigned char mapVar) {
+    // Clears an actor and sets the canary map variable on the dungeon's first visit only.
+    if (canaries->contains(dungeon))
+        return;
+    const int actor = removableDungeonActor();
+    pActors[actor].aiState = Removed; // Declared cleared-room canary.
+    engine->_persistentVariables.mapVars[passageCanaryVariable] = mapVar;
+    canaries->emplace(dungeon, PassageCanary{actor, mapVar});
+}
+
+static bool passageCanaryRemoved(const PassageCanary &canary) {
+    return static_cast<size_t>(canary.actor) < pActors.size() && pActors[canary.actor].aiState == Removed;
+}
+
+static TestTape<std::optional<bool>> keptCanaryTape(CommonTapeRecorder &tapes, const std::map<MapId, PassageCanary> &canaries,
+                                                    MapId dungeon) {
+    // Whether the dungeon's canary is intact, on the frames its scene is up after the canary was planted.
+    return tapes.custom([&canaries, dungeon]() -> std::optional<bool> {
+        const auto found = canaries.find(dungeon);
+        if (found == canaries.end() || !dungeonSceneReady(dungeon))
+            return std::nullopt;
+        return passageCanaryRemoved(found->second) && engine->_persistentVariables.mapVars[passageCanaryVariable] == found->second.mapVar;
+    });
+}
+
+static TestTape<std::optional<int>> respawnCountTape(CommonTapeRecorder &tapes, MapId dungeon) {
+    return tapes.custom([dungeon]() -> std::optional<int> {
+        return dungeonSceneReady(dungeon) ? std::optional(pIndoor->dlv.respawnCount) : std::nullopt;
+    });
+}
+
+template<class T>
+static AccessibleVector<std::optional<T>> visitTape(const std::vector<MapId> &maps, MapId dungeon, T value) {
+    // The tape of a value seen on every visit to the dungeon and on no other map, for the maps in the order they load.
+    AccessibleVector<std::optional<T>> result;
+    for (MapId map : maps) {
+        const std::optional<T> seen = map == dungeon ? std::optional<T>(value) : std::nullopt;
+        if (result.empty() || result.back() != seen)
+            result.push_back(seen);
+    }
+    return result;
+}
+
+static void sleepAtDaggerWoundUntil(EngineController &game, int day) {
+    // Rents a room at the Dagger Wound tavern night after night until the morning of the given day.
+    pParty->SetGold(10000); // Enough for every room.
+    while (pParty->GetPlayingTime().toDays() < day) {
+        SCOPED_TRACE(pParty->GetPlayingTime().toDays());
+        const auto night = pParty->GetPlayingTime().toDays();
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out01.odm", static_cast<HouseId>(107)));
+        game.pressGuiButton("HouseDialogue_Option0"); // Rent a room.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the night.
+        game.tick();
+        game.goToGame();
+        ASSERT_EQ(pParty->GetPlayingTime().toDays(), night + 1);
+    }
+}
+
+GAME_TEST(MM8DungeonTravel, OtherPassagesBetweenDungeonsKeepBothAcrossRepeatedEntry) {
+    // Going back and forth through the two other dungeon-to-dungeon passages keeps what the party changed in each
+    // dungeon. The Small Sub Pen is entered from Regna and the Pirate Outpost is left onto Dagger Wound.
+    const MapId regna = pMapTable->GetMapInfo("out13.odm");
+    const MapId daggerWound = pMapTable->GetMapInfo("out01.odm");
+    const MapId keep = pMapTable->GetMapInfo("d32.blv");
+    const MapId passage = pMapTable->GetMapInfo("d33.blv");
+    const MapId outpost = pMapTable->GetMapInfo("d06.blv");
+    const MapId subPen = pMapTable->GetMapInfo("d34.blv");
+    constexpr ItemId subPenKey = static_cast<ItemId>(619); // The doors between the outpost and the sub pen open only for a party carrying it.
+    const std::array<std::vector<PassageHop>, 2> chains = {{
+        {
+            {regna, 502, keep},
+            {keep, 502, passage},
+            {passage, 502, keep},
+            {keep, 502, passage},
+            {passage, 502, keep},
+            {keep, 501, regna},
+        },
+        {
+            {regna, 504, subPen},
+            {subPen, 451, outpost},
+            {outpost, 451, subPen, DUNGEON_ROUTE_IMMEDIATE},
+            {subPen, 451, outpost},
+            {outpost, 501, daggerWound},
+        },
+    }};
+    for (const auto &chain : chains) {
+        SCOPED_TRACE(pMapTable->pInfos[chain.front().target].fileName);
+        test.prepareForNextTest(); // Tape callbacks stay registered until the controller resets.
+        createDungeonParty(game);
+        const bool keyed = std::ranges::contains(chain, outpost, &PassageHop::target);
+        if (keyed)
+            for (Character &member : pParty->pCharacters)
+                ASSERT_TRUE(member.inventory.add(effect_test::nativeItem(subPenKey)));
+        const auto arrivals = nativeDungeonArrivals();
+        const auto doors = findPassageDoors(game, chain, arrivals);
+        loadDungeonSource(game, chain.front().source, arrivals);
+
+        std::vector<MapId> maps = {chain.front().source};
+        std::map<MapId, PassageCanary> canaries;
+        std::map<MapId, TestTape<std::optional<bool>>> kept;
+        std::map<MapId, TestTape<std::optional<int>>> respawns;
+        for (const PassageHop &hop : chain) {
+            maps.push_back(hop.target);
+            if (pMapTable->pInfos[hop.target].fileName.ends_with(".blv") && !kept.contains(hop.target)) {
+                kept.emplace(hop.target, keptCanaryTape(tapes, canaries, hop.target));
+                respawns.emplace(hop.target, respawnCountTape(tapes, hop.target));
+            }
+        }
+        auto map = tapes.map();
+        auto key = tapes.totalItemCount(subPenKey);
+        test.startTaping();
+        game.tick();
+        for (const PassageHop &hop : chain) {
+            SCOPED_TRACE(fmt::format("{} event {}", pMapTable->pInfos[hop.source].fileName, hop.event));
+            ASSERT_NO_FATAL_FAILURE(crossPassage(game, hop, doors.at(std::pair(hop.source, hop.event))));
+            if (kept.contains(hop.target))
+                plantPassageCanary(&canaries, hop.target, static_cast<unsigned char>(canaries.empty() ? 0x5A : 0xA5));
+        }
+        test.stopTaping();
+        EXPECT_EQ(map, AccessibleVector<MapId>(maps.begin(), maps.end()));
+        EXPECT_EQ(key, tape(keyed ? static_cast<int>(pParty->pCharacters.size()) : 0));
+        for (const auto &[dungeon, intact] : kept) {
+            SCOPED_TRACE(pMapTable->pInfos[dungeon].fileName);
+            EXPECT_EQ(intact, visitTape(maps, dungeon, true));
+            EXPECT_EQ(respawns.at(dungeon), visitTape(maps, dungeon, 0));
+        }
+    }
+}
+
+GAME_TEST(MM8DungeonTravel, LinkedDungeonsRefillOnlyOnceTheirRefillIntervalRunsOut) {
+    // Two linked dungeons keep a cleared actor and a map variable on the last day of their refill interval, and refill
+    // on the visit one night later. The quest bit that the second dungeon's island door sets survives the refill.
+    const MapId island = pMapTable->GetMapInfo("out13.odm");
+    const MapId daggerWound = pMapTable->GetMapInfo("out01.odm");
+    const MapId first = pMapTable->GetMapInfo("d31.blv");
+    const MapId second = pMapTable->GetMapInfo("d33.blv");
+    const int interval = pMapTable->pInfos[first].respawnIntervalDays;
+    ASSERT_EQ(pMapTable->pInfos[second].respawnIntervalDays, interval);
+    ASSERT_GT(interval, 1);
+    const std::array<PassageHop, 3> hops = {{
+        {island, 501, first},
+        {first, 502, second},
+        {second, 503, island},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const auto doors = findPassageDoors(game, hops, arrivals);
+    pParty->_questBits.reset(static_cast<QuestBit>(197)); // Finding the second dungeon's island door ran its script once.
+    loadDungeonSource(game, island, arrivals);
+
+    std::map<MapId, PassageCanary> canaries;
+    std::map<MapId, int> refillDays; // The day count a load must reach to refill each dungeon. A load counts the day number plus one.
+    const auto removed = [&](MapId dungeon) {
+        return tapes.custom([&canaries, dungeon]() -> std::optional<bool> {
+            const auto found = canaries.find(dungeon);
+            if (found == canaries.end() || !dungeonSceneReady(dungeon))
+                return std::nullopt;
+            return passageCanaryRemoved(found->second);
+        });
+    };
+    const auto variable = [&](MapId dungeon) {
+        return tapes.custom([&canaries, dungeon]() -> std::optional<int> {
+            if (!canaries.contains(dungeon) || !dungeonSceneReady(dungeon))
+                return std::nullopt;
+            return engine->_persistentVariables.mapVars[passageCanaryVariable];
+        });
+    };
+    const auto walk = [&] {
+        for (const PassageHop &hop : hops) {
+            SCOPED_TRACE(fmt::format("{} event {}", pMapTable->pInfos[hop.source].fileName, hop.event));
+            ASSERT_NO_FATAL_FAILURE(crossPassage(game, hop, doors.at(std::pair(hop.source, hop.event))));
+            if (hop.target == island || canaries.contains(hop.target))
+                continue;
+            plantPassageCanary(&canaries, hop.target, static_cast<unsigned char>(hop.target == first ? 0x5A : 0xA5));
+            refillDays[hop.target] = pIndoor->dlv.lastRespawnDay + interval;
+        }
+    };
+    auto map = tapes.map();
+    auto backDoor = tapes.questBit(static_cast<QuestBit>(197));
+    auto firstRemoved = removed(first);
+    auto secondRemoved = removed(second);
+    auto firstVariable = variable(first);
+    auto secondVariable = variable(second);
+    auto firstRespawns = respawnCountTape(tapes, first);
+    auto secondRespawns = respawnCountTape(tapes, second);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walk());
+    ASSERT_EQ(refillDays.at(second), refillDays.at(first));
+    const int refillDay = refillDays.at(first);
+
+    ASSERT_NO_FATAL_FAILURE(sleepAtDaggerWoundUntil(game, refillDay - 2)); // The last day before the refill.
+    loadDungeonSource(game, island, arrivals);
+    ASSERT_NO_FATAL_FAILURE(walk());
+    ASSERT_NO_FATAL_FAILURE(sleepAtDaggerWoundUntil(game, refillDay - 1));
+    loadDungeonSource(game, island, arrivals);
+    ASSERT_NO_FATAL_FAILURE(walk());
+    test.stopTaping();
+
+    EXPECT_EQ(map, tape(island, first, second, island, daggerWound, island, first, second, island, daggerWound, island, first, second, island));
+    EXPECT_EQ(backDoor, tape(false, true));
+    EXPECT_EQ(firstRemoved, tape<std::optional<bool>>(std::nullopt, true, std::nullopt, true, std::nullopt, false, std::nullopt));
+    EXPECT_EQ(secondRemoved, tape<std::optional<bool>>(std::nullopt, true, std::nullopt, true, std::nullopt, false, std::nullopt));
+    EXPECT_EQ(firstVariable, tape<std::optional<int>>(std::nullopt, 0x5A, std::nullopt, 0x5A, std::nullopt, 0, std::nullopt));
+    EXPECT_EQ(secondVariable, tape<std::optional<int>>(std::nullopt, 0xA5, std::nullopt, 0xA5, std::nullopt, 0, std::nullopt));
+    EXPECT_EQ(firstRespawns, tape<std::optional<int>>(std::nullopt, 0, std::nullopt, 0, std::nullopt, 1, std::nullopt));
+    EXPECT_EQ(secondRespawns, tape<std::optional<int>>(std::nullopt, 0, std::nullopt, 0, std::nullopt, 1, std::nullopt));
+}
+
+struct SavedPassage {
+    std::set<int> removed; // Actors the save holds as removed.
+    int mapVar = 0;
+    int respawnCount = 0;
+    int lastRespawnDay = 0;
+};
+
+static SavedPassage savedPassage(std::string_view dungeon) {
+    // The dungeon's parked map in save000.mm8, which this profile saves on Regna.
+    const auto &resources = engine->_mm8SessionResources->view();
+    auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources);
+    if (!candidate || candidate->fromBackup)
+        throw Exception("Passage proof requires its valid primary slot, not backup fallback");
+    auto base = std::make_unique<IndoorLocation_MM8>();
+    auto delta = std::make_unique<IndoorDelta_MM8>();
+    decodeMM8IndoorBase(resources.originalGames.read(fmt::format("{}.blv", dungeon)), base.get());
+    decodeMM8IndoorDelta(candidate->session->mapDeltas().at(fmt::format("{}.dlv", dungeon)), *base, delta.get());
+    SavedPassage result;
+    for (size_t i = 0; i < delta->actors.size(); ++i)
+        if (delta->actors[i].aiState == std::to_underlying(Removed))
+            result.removed.insert(static_cast<int>(i));
+    result.mapVar = delta->eventVariables.mapVars[passageCanaryVariable];
+    result.respawnCount = delta->header.info.respawnCount;
+    result.lastRespawnDay = delta->header.info.lastRespawnDay;
+    return result;
+}
+
+GAME_TEST(MM8DungeonPassageProfile, DISABLED_WriteProfile) {
+    // A cleared actor and a map variable left in two linked dungeons, and the quest bit the second one's island door
+    // sets, must reach an ordinary Save menu save made on Regna.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    const MapId island = pMapTable->GetMapInfo("out13.odm");
+    const MapId first = pMapTable->GetMapInfo("d31.blv");
+    const MapId second = pMapTable->GetMapInfo("d33.blv");
+    const std::array<PassageHop, 3> hops = {{
+        {island, 501, first},
+        {first, 502, second},
+        {second, 503, island},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    loadDungeonSource(game, island, arrivals);
+    std::map<MapId, PassageCanary> canaries;
+    auto map = tapes.map();
+    auto backDoor = tapes.questBit(static_cast<QuestBit>(197));
+    test.startTaping();
+    game.tick();
+    for (const PassageHop &hop : hops) {
+        SCOPED_TRACE(fmt::format("{} event {}", pMapTable->pInfos[hop.source].fileName, hop.event));
+        useDungeonFace(game, hop.event);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, hop.target);
+        if (hop.target != island)
+            plantPassageCanary(&canaries, hop.target, static_cast<unsigned char>(hop.target == first ? 0x5A : 0xA5));
+    }
+    test.stopTaping();
+    EXPECT_EQ(map, tape(island, first, second, island));
+    EXPECT_EQ(backDoor, tape(false, true));
+    saveClassProfile(game, true);
+    for (const auto &[dungeon, canary] : canaries) {
+        SCOPED_TRACE(pMapTable->pInfos[dungeon].fileName);
+        const std::string &file = pMapTable->pInfos[dungeon].fileName;
+        const SavedPassage saved = savedPassage(file.substr(0, file.size() - 4));
+        EXPECT_CONTAINS(saved.removed, canary.actor);
+        EXPECT_EQ(saved.mapVar, canary.mapVar);
+    }
+}
+
+GAME_TEST(MM8DungeonPassageProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the Regna save, walks in through the door the saved quest bit opens, crosses to the first
+    // dungeon and leaves through its own island door. Both dungeons hold what the save holds and neither refills.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const MapId island = pMapTable->GetMapInfo("out13.odm");
+    const MapId first = pMapTable->GetMapInfo("d31.blv");
+    const MapId second = pMapTable->GetMapInfo("d33.blv");
+    const std::map<MapId, SavedPassage> saved = {{first, savedPassage("d31")}, {second, savedPassage("d33")}};
+    for (const auto &[dungeon, passage] : saved)
+        ASSERT_FALSE(passage.removed.empty());
+    const std::array<PassageHop, 3> hops = {{
+        {island, 503, second},
+        {second, 501, first},
+        {first, 501, island},
+    }};
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    const auto held = [&](MapId dungeon) {
+        return tapes.custom([&saved, dungeon]() -> std::optional<bool> {
+            if (!dungeonSceneReady(dungeon))
+                return std::nullopt;
+            const SavedPassage &passage = saved.at(dungeon);
+            return std::ranges::all_of(passage.removed, [](int actor) {
+                       return static_cast<size_t>(actor) < pActors.size() && pActors[actor].aiState == Removed;
+                   }) &&
+                engine->_persistentVariables.mapVars[passageCanaryVariable] == passage.mapVar &&
+                pIndoor->dlv.respawnCount == passage.respawnCount && pIndoor->dlv.lastRespawnDay == passage.lastRespawnDay;
+        });
+    };
+    auto map = tapes.map();
+    auto backDoor = tapes.questBit(static_cast<QuestBit>(197));
+    auto firstHeld = held(first);
+    auto secondHeld = held(second);
+    test.startTaping();
+    game.tick();
+    for (const PassageHop &hop : hops) {
+        SCOPED_TRACE(fmt::format("{} event {}", pMapTable->pInfos[hop.source].fileName, hop.event));
+        const EvtInstruction move = dungeonMove(hop.event);
+        useDungeonFace(game, hop.event);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, hop.target);
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+    }
+    test.stopTaping();
+    EXPECT_EQ(map, tape(island, second, first, island));
+    EXPECT_EQ(backDoor, tape(true));
+    EXPECT_CONTAINS(firstHeld, true);
+    EXPECT_MISSES(firstHeld, false);
+    EXPECT_CONTAINS(secondHeld, true);
+    EXPECT_MISSES(secondHeld, false);
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }
 
 GAME_TEST(MM8DungeonTravel, DISABLED_CaptureOgreFortArrival) {

@@ -474,6 +474,47 @@ GAME_TEST(MM8FortuneChests, SprungTrapStaysGoneThroughRerollsAndATripAway) {
     EXPECT_EQ(receiptTape[2], receiptTape[0]);
 }
 
+GAME_TEST(MM8FortuneChests, TheHudChestSwitchHidesRerollsWithoutEndingThem) {
+    // Switching the HUD chest switch off should hide a chest's reroll and switching it on should bring it back. Taking
+    // an item while the switch is off should still end the chest's rerolls.
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    auto receiptTape = tapes.custom([] { return chestReceipt(0).has_value(); });
+    auto switchTape = tapes.config(engine->config->gameplay.MM8OtherLootRerollInGame);
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    test.startTaping();
+    game.tick();
+
+    auto toggleAndOpen = [&] {
+        game.pressGuiButton("OtherLoot_InGameToggle");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    };
+    auto close = [&] {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    };
+    ASSERT_NO_FATAL_FAILURE(toggleAndOpen()); // Off.
+    ASSERT_NO_FATAL_FAILURE(close());
+    ASSERT_NO_FATAL_FAILURE(toggleAndOpen()); // On.
+    ASSERT_NO_FATAL_FAILURE(close());
+    ASSERT_NO_FATAL_FAILURE(toggleAndOpen()); // Off.
+    clickChestCell(game, 0, firstItemCell(0));
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_NO_FATAL_FAILURE(close());
+    ASSERT_NO_FATAL_FAILURE(toggleAndOpen()); // On.
+
+    EXPECT_EQ(switchTape, tape(true, false, true, false, true));
+    EXPECT_EQ(windowTape, tape(-1, 0, -1, 0, -1, 0, -1, 0));
+    EXPECT_EQ(rerollTape, tape(false, true, false));
+    EXPECT_EQ(receiptTape, tape(true, false));
+}
+
 GAME_TEST(MM8FortuneChests, PuttingAnItemIntoTheChestClosesEligibility) {
     // A reroll replaces everything but the authored items. Putting the party's own item into a Fortune chest should
     // end its rerolls, as taking an item out does, so the item can never be rerolled away.

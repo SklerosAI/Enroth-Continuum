@@ -21,7 +21,9 @@
 #include "MM8MissileDataTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Localization.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Timer.h"
 #include "Engine/Graphics/Indoor.h"
@@ -50,6 +52,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM8FortunesTurn.h"
@@ -100,8 +103,9 @@ class ChestOnlyLaunchOff {
 
 class FortuneLaunchFlags {
  public:
-    explicit FortuneLaunchFlags(bool on) {
-        for (const char *name : {"ENROTH_MM8_CHEST_REROLL", "ENROTH_MM8_MONSTER_LOOT_REROLL"}) {
+    explicit FortuneLaunchFlags(bool on) : FortuneLaunchFlags(on, on) {}
+    FortuneLaunchFlags(bool chests, bool monsters) {
+        for (auto [name, on] : {std::pair("ENROTH_MM8_CHEST_REROLL", chests), std::pair("ENROTH_MM8_MONSTER_LOOT_REROLL", monsters)}) {
             const char *old = std::getenv(name);
             _old.emplace_back(name, old ? std::optional<std::string>(old) : std::nullopt);
             ::setenv(name, on ? "1" : "0", 1); // Atlas always passes both, "1" or "0".
@@ -1892,6 +1896,73 @@ GAME_TEST(MM8FortunesTurn, CorpseLootsAtOnceWhileFortunesTurnIsOffAtLaunch) {
             EXPECT_GT(gold.delta(), 0);
         }
     }
+}
+
+GAME_TEST(MM8FortunesTurn, ChestOnlyLaunchShowsOnlyTheChestSwitchAndLeavesTheTrashHeapNative) {
+    // The chest switch's tooltip left out the ore and Topaz trades it rerolls. A full launch should show both switches,
+    // name every reward the chest switch rerolls, and open an offer at the Ravenshore trash heap. A launch with only the
+    // legacy chest reroll on should show only the chest switch, name chests alone, and run the heap at once.
+    for (bool monsters : {true, false}) {
+        SCOPED_TRACE(fmt::format("monsters={}", monsters));
+        test.prepareForNextTest();
+        FortuneLaunchFlags flags(true, monsters);
+        ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+        engine->config->debug.NoActors.setValue(true);
+        ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+        auto switches = tapes.custom([] {
+            return std::pair(hudSwitchShown("MonsterLoot_InGameToggle"), hudSwitchShown("OtherLoot_InGameToggle"));
+        });
+        auto status = tapes.statusBar();
+        auto offers = tapes.custom([] { return popup() != nullptr; });
+        auto heap = tapes.custom([] { return heapEvent(); });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId != ITEM_NULL; });
+        test.startTaping();
+        game.tick();
+
+        game.hoverGuiButton("OtherLoot_InGameToggle");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+        test.stopTaping();
+
+        EXPECT_EQ(switches, tape(std::pair(monsters, true)));
+        EXPECT_CONTAINS(status, monsters ?
+            "Fortune's Turn: reroll chests, native random rewards, bookshelves, bounties, ore and Topaz trades and "
+            "successful weapon enchantments. Monster loot unchanged." :
+            "Fortune's Turn: reroll chests. Monster loot unchanged.");
+        EXPECT_EQ(offers, monsters ? tape(false, true) : tape(false));
+        EXPECT_EQ(held, monsters ? tape(false) : tape(false, true)); // The native heap hands its reward over at once.
+        EXPECT_EQ(heap, tape<std::optional<int>>(282, 284));
+    }
+}
+
+GAME_TEST(MM8FortunesTurn, CorpsePreviewShowsTheNameStatsAndDescriptionOfTheWeapon) {
+    // A corpse's weapon offer should show the weapon's identified name, its attack and damage line and its description.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const int actor = makeCorpse(game);
+    pActors[actor].monsterInfo.treasureType = RANDOM_ITEM_WEAPON;
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
+    ASSERT_NE(popup(), nullptr);
+    game.tick(); // The popup is drawn.
+    test.stopTaping();
+
+    const Item item = popup()->offer().item;
+    ASSERT_EQ(item.type(), ITEM_TYPE_SINGLE_HANDED);
+    const std::string &description = pItemTable->items[item.itemId].description;
+    ASSERT_FALSE(description.empty());
+    const auto drawn = texts.flatten();
+    auto shows = [&](const std::string &text) {
+        return std::ranges::any_of(drawn, [&](const DrawnText &line) { return line.text == text; });
+    };
+    EXPECT_TRUE(shows(item.GetIdentifiedName()));
+    EXPECT_TRUE(shows(assets->pFontSmallnum->WrapText(description, 424, 0)));
+    EXPECT_TRUE(std::ranges::any_of(drawn, [](const DrawnText &line) {
+        return line.text.starts_with(fmt::format("{}: +", localization->str(LSTR_ATTACK))) &&
+               line.text.find(fmt::format("   {}: ", localization->str(LSTR_DAMAGE))) != std::string::npos;
+    }));
 }
 
 GAME_TEST(MM8FortunesTurn, PreviewRerollAndTakeLeaveAnItemThatNeedsIdentificationUnidentified) {

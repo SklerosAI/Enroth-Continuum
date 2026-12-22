@@ -2,6 +2,8 @@
 
 #include <cstdlib>
 #include <algorithm>
+#include <optional>
+#include <span>
 #include <vector>
 #include <utility>
 
@@ -34,6 +36,83 @@ Vis_SelectionFilter vis_door_filter = {
 Vis_SelectionFilter vis_decoration_noevent_filter = {
     VisObjectType_Sprite, OBJECT_Decoration, -1, 0, ExclusionIfNoEvent};  // 00F93E6C
 
+static constexpr float kTerrainPickStep = 16.0f;
+static constexpr float kTerrainPickSlack = 16.0f; // Keeps a face that stands on the ground usable along its bottom edge.
+
+/**
+ * @param origin                        Start of the segment.
+ * @param target                        End of the segment.
+ * @return                              Whether the outdoor terrain rises above the segment anywhere before its last
+ *                                      `kTerrainPickSlack` units.
+ */
+static bool isTerrainBetween(const Vec3f &origin, const Vec3f &target) {
+    const Vec3f segment = target - origin;
+    const float length = segment.length();
+    for (float distance = kTerrainPickStep; distance < length - kTerrainPickSlack; distance += kTerrainPickStep) {
+        const Vec3f point = origin + segment * (distance / length);
+        if (pOutdoor->pTerrain.heightByPos(point) > point.z)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * @param face                          Outdoor face.
+ * @return                              Whether the terrain hides the middle of the face and every one of its corners
+ *                                      from the camera.
+ */
+static bool isFaceBehindTerrain(const BLVFace &face) {
+    Vec3f center;
+    for (int vertexId : face.vertexIds)
+        center += pOutdoor->vertices[vertexId];
+    center /= static_cast<float>(face.vertexIds.size());
+
+    const Vec3f camera(pCamera3D->vCameraPos.x, pCamera3D->vCameraPos.y, pCamera3D->vCameraPos.z);
+    if (!isTerrainBetween(camera, center))
+        return false;
+    for (int vertexId : face.vertexIds) {
+        const Vec3f &corner = pOutdoor->vertices[vertexId];
+        if (!isTerrainBetween(camera, corner + (center - corner) * 0.1f)) // A tenth inside, off the ground the face stands on.
+            return false;
+    }
+    return true;
+}
+
+/**
+ * Cuts the hits of an outdoor pick ray off at the nearest face that the terrain hides, so that neither that face nor
+ * anything behind it is picked.
+ *
+ * @param rayOrigin                     Start of the pick ray.
+ * @param rayStep                       The pick ray, as long as the pick depth.
+ * @param list                          What the ray hit.
+ */
+static void removeHitsBehindTerrain(const Vec3f &rayOrigin, const Vec3f &rayStep, Vis_SelectionList *list) {
+    const auto hits = std::span(list->object_pool).first(list->uSize);
+    const auto isFace = [](const Vis_ObjectInfo &info) { return info.object_type == VisObjectType_Face; };
+    if (std::ranges::none_of(hits, isFace))
+        return;
+
+    const float length = rayStep.length();
+    std::optional<float> terrainDepth;
+    for (float distance = kTerrainPickStep; distance <= length && !terrainDepth; distance += kTerrainPickStep) {
+        const Vec3f point = rayOrigin + rayStep * (distance / length);
+        if (pOutdoor->pTerrain.heightByPos(point) > point.z)
+            terrainDepth = pCamera3D->ViewTransform(&point).x;
+    }
+    if (!terrainDepth)
+        return;
+
+    std::optional<int> hiddenDepth;
+    for (const Vis_ObjectInfo &info : hits)
+        if (isFace(info) && info.depth > *terrainDepth + kTerrainPickSlack)
+            hiddenDepth = std::min<int>(hiddenDepth.value_or(info.depth), info.depth);
+    if (!hiddenDepth)
+        return;
+
+    const auto kept = std::ranges::remove_if(hits, [&](const Vis_ObjectInfo &info) { return info.depth >= *hiddenDepth; });
+    list->uSize -= kept.size();
+}
+
 //----- (004C1026) --------------------------------------------------------
 Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pick_depth) {
     //  char *v4; // eax@4
@@ -62,6 +141,8 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
             }
         }
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+        if (isFaceBehindTerrain(*face))
+            return nullptr;
         for (unsigned i = 0; i < face->vertexIds.size(); ++i)
             static_DetermineFacetIntersection_array_F8F200[i].vWorldPosition = pOutdoor->vertices[face->vertexIds[i]];
     } else {
@@ -733,6 +814,7 @@ Vis_PIDAndDepth Vis::PickMouse(float fDepth, float fMouseX, float fMouseY,
         PickIndoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter);
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
         PickOutdoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter, false);
+        removeHitsBehindTerrain(rayOrigin, rayStep, &_selectionList);
     } else {
         MM_WARNING("Picking mouse in undefined level");  // picking in main menu is
                                                   // default (buggy) game

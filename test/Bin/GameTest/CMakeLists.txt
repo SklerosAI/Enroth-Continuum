@@ -337,6 +337,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7ArcherPathPromotions.cpp
         GameTests_MM7HaldarsRemains.cpp
         GameTests_MM7GiantsWishWell.cpp
+        GameTests_MM7FaceReach.cpp
         GameTests_MM7DeyjaGuards.cpp
         GameTests_MM7CastleFlags.cpp
         GameTests_MM7AvleeRock.cpp

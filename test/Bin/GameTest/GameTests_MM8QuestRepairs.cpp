@@ -63,9 +63,10 @@ static void clickDecorationEvent(EngineController &game, int eventId) {
     FAIL() << "Cannot point at the decoration with event " << eventId;
 }
 
-static void beginSecretPerception(EngineController &game, AnyConfigEntry *secret, bool fixed) {
+static void beginSecretPerception(EngineController &game, AnyConfigEntry *secret, bool fixed, bool skills = true) {
     if (secret)
         secret->setString(fixed ? "true" : "false");
+    engine->config->gameplay.FixMM8EventSkills.setValue(skills);
     MM7_LoadLods(); // Map scripts are patched as each map loads.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
@@ -481,14 +482,22 @@ GAME_TEST(MM8SecretPerception, IslandStashChecksPerceptionRatherThanRepair) {
     MM_AT_SCOPE_EXIT({
         if (secret)
             secret->setString(initial);
+        engine->config->gameplay.FixMM8EventSkills.setValue(true);
         MM7_LoadLods();
     });
-    for (bool fixed : {true, false}) {
+    struct Policy {
+        bool secret;
+        bool skills;
+        bool checksPerception;
+    };
+    // Without the event skill fix a Perception check always fails, so the stash fix leaves the stashes on Repair.
+    for (const Policy &policy : {Policy{true, true, true}, Policy{false, true, false}, Policy{true, false, false}}) {
         for (const auto &[skill, other] : {std::pair{SKILL_PERCEPTION, SKILL_REPAIR}, std::pair{SKILL_REPAIR, SKILL_PERCEPTION}}) {
-            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(policy.secret);
+            SCOPED_TRACE(policy.skills);
             SCOPED_TRACE(skill == SKILL_PERCEPTION);
             test.prepareForNextTest();
-            ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, secret, fixed));
+            ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, secret, policy.secret, policy.skills));
             ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
             auto &hero = pParty->pCharacters.rosterAt(0);
             hero.setSkillValue(skill, CombinedSkillValue(3, MASTERY_NOVICE)); // The stash asks for rank 3.
@@ -499,7 +508,7 @@ GAME_TEST(MM8SecretPerception, IslandStashChecksPerceptionRatherThanRepair) {
             game.tick(); // Record the initial state.
             ASSERT_NO_FATAL_FAILURE(clickDecorationEvent(game, 494));
             test.stopTaping();
-            const bool expected = fixed ? skill == SKILL_PERCEPTION : skill == SKILL_REPAIR;
+            const bool expected = policy.checksPerception ? skill == SKILL_PERCEPTION : skill == SKILL_REPAIR;
             EXPECT_EQ(items.size(), expected ? 2 : 1);
             EXPECT_EQ(found, expected ? tape(false, true) : tape(false));
         }

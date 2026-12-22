@@ -58,6 +58,8 @@ class ResourceManager {
      * @param mm8ScoreBackground        Remove the pale fringe from the recognized original `scoreBG` icon.
      * @param mm8MonsterPalettes        Recolour the MM8 monster variants whose original palettes are recognized, see
      *                                  `mm8::monsterPalettes()`.
+     * @param mm8EventSkills            Whether MM8 event scripts can check Perception. The trash-heap and secret stash
+     *                                  corrections apply only when they can.
      */
     void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
               bool mm8JuggernautRadius = true, bool mm8TrashPerception = true,
@@ -66,7 +68,7 @@ class ResourceManager {
               bool mm8SecretPerception = true, bool mm8BlackmailWererats = true, bool mm8GuardCalm = true,
               bool mm8RavenshoreEvents = true, bool mm8SilverDustCargo = true, bool mm8CargoRefusal = true,
               bool mm8TempleProphecies = true, bool mm8TrollHomeClearing = true, bool mm8VoltylBorder = true,
-              bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true);
+              bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true, bool mm8EventSkills = true);
 
     Blob eventsData(std::string_view filename);
 

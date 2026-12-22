@@ -167,21 +167,21 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8GuardCalm,
                            bool mm8RavenshoreEvents, bool mm8SilverDustCargo, bool mm8CargoRefusal,
                            bool mm8TempleProphecies, bool mm8TrollHomeClearing, bool mm8VoltylBorder,
-                           bool mm8ScoreBackground, bool mm8MonsterPalettes) {
+                           bool mm8ScoreBackground, bool mm8MonsterPalettes, bool mm8EventSkills) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
     _gameTitle = gameTitle;
     _mm6DataFixes = mm6DataFixes;
     _mm8JuggernautRadius = mm8JuggernautRadius;
-    _mm8TrashPerception = mm8TrashPerception;
+    _mm8TrashPerception = mm8TrashPerception && mm8EventSkills; // Without S30 MM8 fails every Perception check.
     _mm8HeartDepartureRewards = mm8HeartDepartureRewards;
     _mm8GuardReload = mm8GuardReload;
     _mm8DragonTopic = mm8DragonTopic;
     _mm8CauriRescue = mm8CauriRescue;
     _mm8DysonRecruitment = mm8DysonRecruitment;
     _mm8EntranceFacing = mm8EntranceFacing;
-    _mm8SecretPerception = mm8SecretPerception;
+    _mm8SecretPerception = mm8SecretPerception && mm8EventSkills;
     _mm8BlackmailWererats = mm8BlackmailWererats;
     _mm8GuardCalm = mm8GuardCalm;
     _mm8RavenshoreEvents = mm8RavenshoreEvents;

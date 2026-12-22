@@ -1371,6 +1371,13 @@ The skill check determines disease and failure feedback, not reward eligibility.
 The bounded actual route covers that heap and its feedback branches. Other audited operands have exact data
 controls, without a claim of every authored map route. Unknown, modified and already-patched files remain as
 supplied. The flags are captured when resources open. No original script or message text is redistributed.
+The correction takes effect only while `gameplay.fix_mm8_event_skills` is on. MM8-Rel.exe's compare routine
+`0x4483D3` fails every check of selectors `0x61..0x66`, so with S30 off a Perception heap could never pass. With the
+skill fix off the heaps keep the native Repair check and its two messages.
+
+`gameplay.fix_mm8_secret_perception` follows the same rule. Its outdoor secret stash Perception checks, and the out03
+stash that marks itself found, take effect only while `gameplay.fix_mm8_event_skills` is on. With the skill fix off
+the stashes stay as shipped and check Repair.
 
 Default-on `gameplay.fix_mm8_monster_palettes` is our answer to GrayFace D18, not his palettes. Tiers A, B and C of
 20 monster families turn green, blue and purple, and Wimpy Dragons and Dragons form one six-step ladder. When

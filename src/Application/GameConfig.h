@@ -631,8 +631,9 @@ class GameConfig : public Config {
             "GrayFace patch does. Modified scripts remain as supplied. Read at resource initialization."};
         Bool FixMM8SecretPerception = {this, "fix_mm8_secret_perception", true,
             "MM8 only. Recognized original outdoor secret stashes check Perception rather than Repair, and the stash "
-            "that marked another one as found marks itself, as the GrayFace patch does. Modified scripts remain as "
-            "supplied. Read at resource initialization."};
+            "that marked another one as found marks itself, as the GrayFace patch does. Takes effect only with "
+            "fix_mm8_event_skills on, otherwise the stashes stay as shipped. Modified scripts remain as supplied. Read "
+            "at resource initialization."};
         Bool FixMM8BlackmailWererats = {this, "fix_mm8_blackmail_wererats", true,
             "MM8 only. Handing the Blackmail letter to Arion Hunter in a recognized original script forgives the guards "
             "of Smuggler's Cove, as the GrayFace patch does. In vanilla, a grudge from an earlier visit kept them "
@@ -665,7 +666,8 @@ class GameConfig : public Config {
             "Modified data remains as supplied. Read at resource initialization."};
         Bool FixMM8TrashPerception = {this, "fix_mm8_trash_perception", true,
             "MM8 only. Recognized original trash heaps check Perception and share the existing failure message. "
-            "Modified event data remains as supplied. Read at resource initialization."};
+            "Takes effect only with fix_mm8_event_skills on, otherwise the heaps keep checking Repair. Modified event "
+            "data remains as supplied. Read at resource initialization."};
         Bool FixMM8VoltylBorder = {this, "fix_mm8_voltyl_border", true,
             "MM8 only. Remove the black frame around the recognized original voltylX terrain bitmap, which drew a grid "
             "over every tile of it, as the GrayFace patch does. Modified bitmaps remain as supplied. Read at resource "

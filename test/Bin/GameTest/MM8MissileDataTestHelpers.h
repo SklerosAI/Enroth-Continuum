@@ -36,19 +36,21 @@ inline constexpr Vec3f doorwayTarget = {504, -1280, 1};
 inline constexpr float doorwayCrossingY = -1800;
 
 // Explicit startup-resource comparison fixture. Uses the production loader, never a replacement event provider.
-inline void policies(bool radius, bool trash) {
+inline void policies(bool radius, bool trash, bool skills = true) {
     // Native persistence requires the complete original actor material; isolate combat by state after loading it.
     engine->config->debug.NoActors.setValue(false);
     engine->config->debug.NoDamage.setValue(true); // Actual arrow receiving explicitly enables damage at its boundary.
     engine->config->gameplay.FixMM8JuggernautRadius.setValue(radius);
     engine->config->gameplay.FixMM8TrashPerception.setValue(trash);
+    engine->config->gameplay.FixMM8EventSkills.setValue(skills);
     engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
-                              GameTitle::MM8, true, radius, trash);
+                              GameTitle::MM8, true, radius, trash, true, true, true, true, true, true, true, true, true,
+                              true, true, true, true, true, true, true, true, skills);
     deserialize(engine->resources()->eventsData("dmonlist.bin"), pMonsterList, GameTitle::MM8);
     engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
 }
-inline void begin(EngineController &game, bool radius = true, bool trash = true) {
-    policies(radius, trash);
+inline void begin(EngineController &game, bool radius = true, bool trash = true, bool skills = true) {
+    policies(radius, trash, skills);
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
     engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);

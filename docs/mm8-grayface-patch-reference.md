@@ -419,6 +419,8 @@ skill selector of the 11 audited stash checks in the exact recognized original o
 scripts, and the quest bit that out03's event 496 stash sets. Modified scripts remain as supplied. An out01 stash
 yields to Perception and refuses Repair by default, and the reverse when disabled. The out03 stash marks itself
 found and refuses a second loot, where the native script marked its neighbour. Only those two stashes are played.
+D14 and D13 take effect only while `gameplay.fix_mm8_event_skills` is on, because the native compare fails every
+Perception check.
 See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
 [data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
 [stash input](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).

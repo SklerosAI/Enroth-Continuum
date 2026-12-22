@@ -47,13 +47,20 @@ GAME_TEST(MM8JuggernautRadius, NativeDruidCirclePortalAdmitsTheCorrectedActorAnd
 
 GAME_TEST(MM8TrashPerception, NativeHeapChecksTheSelectedSkillForDiseaseButGrantsOneRewardInEitherPolicy) {
     MM_AT_SCOPE_EXIT(md::policies(true, true));
-    for (bool fixed : {false, true}) {
+    struct Policy {
+        bool trash;
+        bool skills;
+        bool checksPerception;
+    };
+    // Without the event skill fix a Perception check always fails, so the trash fix leaves the heaps on Repair.
+    for (const Policy &policy : {Policy{false, true, false}, Policy{true, true, true}, Policy{true, false, false}}) {
         for (const auto &[perception, repair] : {std::pair{true, false}, std::pair{false, true}}) {
-            SCOPED_TRACE(fixed);
+            SCOPED_TRACE(policy.trash);
+            SCOPED_TRACE(policy.skills);
             SCOPED_TRACE(perception);
             test.prepareForNextTest();
-            ASSERT_NO_FATAL_FAILURE(md::begin(game, true, fixed));
-            ASSERT_NO_FATAL_FAILURE(md::collectTrash(game, fixed, perception, repair));
+            ASSERT_NO_FATAL_FAILURE(md::begin(game, true, policy.trash, policy.skills));
+            ASSERT_NO_FATAL_FAILURE(md::collectTrash(game, policy.checksPerception, perception, repair));
         }
     }
     // The two corrected message operands need their real branch feedback, not only a parsed-byte check.

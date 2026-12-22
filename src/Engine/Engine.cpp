@@ -962,7 +962,7 @@ void MM7_LoadLods() {
                               engine->config->gameplay.FixMM8SilverDustCargo.value(), engine->config->gameplay.FixMM8CargoRefusal.value(),
                               engine->config->gameplay.FixMM8TempleProphecies.value(), engine->config->gameplay.FixMM8TrollHomeClearing.value(),
                               engine->config->gameplay.FixMM8VoltylBorder.value(), engine->config->gameplay.FixMM8ScoreBackground.value(),
-                              engine->config->gameplay.FixMM8MonsterPalettes.value());
+                              engine->config->gameplay.FixMM8MonsterPalettes.value(), engine->config->gameplay.FixMM8EventSkills.value());
 
     // TODO(captainurist):
     // on error in `open` we had this:

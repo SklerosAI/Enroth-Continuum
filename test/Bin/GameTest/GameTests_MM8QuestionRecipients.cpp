@@ -449,41 +449,48 @@ GAME_TEST(MM8QuestionRecipients, NativeOffReceiveDamageActiveZeroReturnsWithoutB
 }
 
 GAME_TEST(MM8QuestionRecipients, PortraitClickDuringAQuestionPicksTheMemberTheAnswerResumesOn) {
-    // A question resumes on the member who is active when it is answered. A portrait click while it waits picks that
-    // member, and a digit key only types into the answer.
+    // A portrait click while a question waited made a sleeping member active, and the answer acted on them. A click picks
+    // only a member who can act, and a digit key only types into the answer.
     const bool oldActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
     ASSERT_NO_FATAL_FAILURE(prepareSelectedPartyFixture(game));
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
-    game.tick();
-    ASSERT_EQ(pParty->activeCharacterIndex(), 1);
     QuestionStringsFixture strings;
-    resetRecipientStats();
-    owner::LocalProgram program(game, questionRecipientProgram(std::nullopt, strings.firstAnswer));
+    for (bool asleep : {false, true}) {
+        SCOPED_TRACE(asleep);
+        if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1) {
+            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+            game.tick();
+        } // Selecting the already-active portrait opens inspection.
+        ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+        if (asleep)
+            pParty->pCharacters[3].conditions.set(CONDITION_SLEEP, pParty->GetPlayingTime()); // Condition fixture, the test is about the click.
+        resetRecipientStats();
+        owner::LocalProgram program(game, questionRecipientProgram(std::nullopt, strings.firstAnswer));
 
-    auto activeTape = tapes.activeCharacterIndex();
-    auto answerTape = tapes.custom([] { return pGUIWindow_BranchlessDialogue ? keyboardInputHandler->GetTextInput() : std::string(); });
-    auto mightTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_MIGHT]; });
-    auto intellectTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_INTELLIGENCE]; });
-    auto markerTape = tapes.custom([] { return static_cast<int>(engine->_persistentVariables.mapVars[74]); });
-    test.startTaping();
-    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, 501));
-    ASSERT_NO_FATAL_FAILURE(expectPendingFixtureQuestion(game));
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4);
-    game.tick();
-    game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
-    game.tick();
-    game.pressGuiButton("Game_Character4");
-    game.tick();
-    ASSERT_NO_FATAL_FAILURE(typeAnswer(game, "alpha"));
-    ASSERT_NO_FATAL_FAILURE(finishQuestion(game, PlatformKey::KEY_RETURN));
-    test.stopTaping();
+        auto activeTape = tapes.activeCharacterIndex();
+        auto answerTape = tapes.custom([] { return pGUIWindow_BranchlessDialogue ? keyboardInputHandler->GetTextInput() : std::string(); });
+        auto mightTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_MIGHT]; });
+        auto intellectTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_INTELLIGENCE]; });
+        auto markerTape = tapes.custom([] { return static_cast<int>(engine->_persistentVariables.mapVars[74]); });
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(clickEventFace(game, 501));
+        ASSERT_NO_FATAL_FAILURE(expectPendingFixtureQuestion(game));
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
+        game.tick();
+        game.pressGuiButton("Game_Character4");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(typeAnswer(game, "alpha"));
+        ASSERT_NO_FATAL_FAILURE(finishQuestion(game, PlatformKey::KEY_RETURN));
+        test.stopTaping();
 
-    EXPECT_EQ(activeTape, tape(1, 3));
-    EXPECT_EQ(answerTape, tape<std::string>("", "4", "", "alpha", ""));
-    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 21, 20, 20, 20}));
-    EXPECT_EQ(intellectTape, tape({20, 20, 20, 20, 20}, {20, 20, 20, 22, 20}));
-    EXPECT_EQ(markerTape, tape(0, successMarker));
+        EXPECT_EQ(activeTape, asleep ? tape(1) : tape(1, 3));
+        EXPECT_EQ(answerTape, tape<std::string>("", "4", "", "alpha", ""));
+        EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 21, 20, 20, 20}));
+        EXPECT_EQ(intellectTape, asleep ? tape({20, 20, 20, 20, 20}, {20, 22, 20, 20, 20}) : tape({20, 20, 20, 20, 20}, {20, 20, 20, 22, 20}));
+        EXPECT_EQ(markerTape, tape(0, successMarker));
+    }
 }

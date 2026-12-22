@@ -545,6 +545,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
     pParty->pCharacters[0].health = 1000; // Outlasts the bolt.
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("d05.blv"), hall, 90);
+    game.goToGame(); // Entering d05 opens a screen that holds game time.
     engine->config->debug.NoActors.setValue(false);
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);

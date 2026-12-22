@@ -147,7 +147,7 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
         (pArcomageGame && pArcomageGame->_gameInProgress))
         throw SessionSaveRefusal(mm8::unfinishedActionSaveRefusal);
     if (boundary == mm8::SessionSaveBoundary::QuickInput) {
-        if (gameTimer->isPaused() || pDialogueWindow || pGUIWindow_CurrentChest || pGUIWindow_CurrentMenu)
+        if (gameTimer->isPaused() || current_screen_type != SCREEN_GAME || pDialogueWindow || pGUIWindow_CurrentChest || pGUIWindow_CurrentMenu)
             throw Exception("MM8 quick save requires settled game input");
     } else if (boundary == mm8::SessionSaveBoundary::PausedSaveMenu) {
         if (!gameTimer->isPaused() || current_screen_type != SCREEN_SAVEGAME || !pGUIWindow_CurrentMenu ||

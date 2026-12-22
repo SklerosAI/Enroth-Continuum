@@ -1,0 +1,56 @@
+import Darwin
+import Foundation
+
+/** A retained local file, with no upload or repair capability. */
+struct SaveQuarantineNotice {
+    let transaction: URL
+    let file: URL
+    let originalName: String
+    let byteCount: UInt64
+
+    func acknowledge() throws {
+        let marker = transaction.appendingPathComponent("acknowledged")
+        try Data("acknowledged locally\n".utf8).write(to: marker, options: .withoutOverwriting)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: marker.path)
+    }
+}
+
+enum SaveQuarantine {
+    private static func metadata(_ url: URL, directory: Bool) -> stat? {
+        var value = stat()
+        guard lstat(url.path, &value) == 0, value.st_uid == geteuid(),
+              (value.st_mode & S_IFMT) == (directory ? S_IFDIR : S_IFREG),
+              (value.st_mode & 0o077) == 0 else { return nil }
+        return value
+    }
+
+    /** Scans only complete local quarantine transactions. Prepared notices without retained files are ignored. */
+    static func pending(in profile: URL) -> [SaveQuarantineNotice] {
+        let root = profile.appendingPathComponent("quarantined-saves", isDirectory: true)
+        guard metadata(root, directory: true) != nil,
+              let children = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return [] }
+        return children.sorted { $0.lastPathComponent < $1.lastPathComponent }.prefix(10_000).compactMap { transaction in
+            let name = transaction.lastPathComponent
+            guard name.count == 9, name.hasPrefix("save-"), name.dropFirst(5).allSatisfy({ $0.isASCII && $0.isNumber }),
+                  metadata(transaction, directory: true) != nil else { return nil }
+            let acknowledgement = transaction.appendingPathComponent("acknowledged")
+            var marker = stat()
+            guard lstat(acknowledgement.path, &marker) != 0, errno == ENOENT else { return nil }
+            let notice = transaction.appendingPathComponent("notice.json")
+            guard let info = metadata(notice, directory: false), info.st_size > 0, info.st_size <= 4096,
+                  let bytes = try? Data(contentsOf: notice), bytes.count == Int(info.st_size),
+                  let value = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                  value["formatVersion"] as? Int == 1, value["game"] as? String == "mm8",
+                  let original = value["file"] as? String, original.utf8.count <= 255,
+                  original.hasSuffix(".mm8") || original.hasSuffix(".mm8.bak"),
+                  !original.contains("/"), !original.contains("\\"), !original.contains("\0"),
+                  let count = value["byteCount"] as? NSNumber,
+                  count.doubleValue >= 0, count.doubleValue <= 64 * 1024 * 1024,
+                  count.doubleValue == Double(count.uint64Value) else { return nil }
+            let file = transaction.appendingPathComponent(original)
+            guard let retained = metadata(file, directory: false), retained.st_size >= 0,
+                  UInt64(retained.st_size) == count.uint64Value else { return nil }
+            return SaveQuarantineNotice(transaction: transaction, file: file, originalName: original, byteCount: count.uint64Value)
+        }
+    }
+}

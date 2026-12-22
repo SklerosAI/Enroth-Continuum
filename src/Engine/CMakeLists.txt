@@ -15,6 +15,7 @@ set(ENGINE_SOURCES
         MapEnums.cpp
         MM7/MM7AtomicSaveFile.cpp
         MM7/MM7SaveValidation.cpp
+        MM8/MM8SaveQuarantine.cpp
         MM8/MM8SessionFile.cpp
         MM8/MM8FortuneState.cpp
         MM8/MM8Storage.cpp
@@ -61,6 +62,7 @@ set(ENGINE_SOURCES
 
 set(ENGINE_HEADERS
         AtomicSaveFile.h
+        MM8/MM8SaveQuarantine.h
         MM8/MM8SessionFile.h
         MM8/MM8FortuneState.h
         MM8/MM8SessionCompatibility.h

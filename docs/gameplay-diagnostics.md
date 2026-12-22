@@ -72,6 +72,16 @@ Trace playback and ordinary game tests do not arm fatal crash saves. Exact dispo
 explicitly. Existing platform exclusions, including Rosetta's abort-handler exclusion and Android's lack of these
 handlers, still apply.
 
+## Retained malformed MM8 saves
+
+Opening MM8's Load menu moves fully read files with a malformed native envelope or header out of the active saves
+folder, when `gameplay.fix_mm8_quarantine_damaged_saves` is enabled (the default). Each file is moved into its own
+owner-only `quarantined-saves/save-NNNN` directory in the same profile, with a small local notice. The bytes are
+checked before and after the move. A valid backup stays usable. Files are never deleted by this process.
+
+Compatibility refusals, missing runtime resources, unreadable files and unclassified semantic failures are not
+quarantined. The Save menu does not initiate quarantine. Atlas reports retained files when it starts or returns
+from MM8 and offers Show File. Acknowledging that notice retains the save. No save is uploaded or repaired.
 
 ## Source
 

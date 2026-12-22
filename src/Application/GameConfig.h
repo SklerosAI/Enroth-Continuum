@@ -501,6 +501,8 @@ class GameConfig : public Config {
             "MM6 and MM7 only. Continue to the next step when a running event reaches a trigger header, as the original games do. "
             "Disable to restore the port's early stop at that header."};
 
+        Bool FixMM8QuarantineDamagedSaves = {this, "fix_mm8_quarantine_damaged_saves", true,
+            "Move malformed native save containers aside without deleting them when the Load menu opens."};
         Bool FixCrashAutosaveOnAbort = {this, "fix_crash_autosave_on_abort", true,
             "Attempt the dedicated crash autosave on fatal exits, with a five-second process deadline."};
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,

@@ -11,12 +11,15 @@
 #include <utility>
 #include <vector>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/CrashAutosave.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SaveQuarantine.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -66,7 +69,18 @@ static std::optional<MM8SessionHeader> refusedSlotHeader(const std::filesystem::
     return std::nullopt;
 }
 
-std::vector<SavegameSlot> mm8LoadMenuSlots() {
+static void retainMalformedSlot(const std::filesystem::path &profile, std::string_view name) {
+    for (const std::string &file : {std::string(name), fmt::format("{}.bak", name)}) {
+        try {
+            if (auto retained = mm8::quarantineMalformedSave(profile, file))
+                MM_WARNING("Retained malformed save at '{}'", retained->string());
+        } catch (const std::exception &error) {
+            MM_WARNING("Could not move save aside without confirmation: {}", error.what());
+        }
+    }
+}
+
+std::vector<SavegameSlot> mm8LoadMenuSlots(bool quarantineDamaged) {
     std::vector<SavegameSlot> slots;
     const auto profile = mm8::startupSessionProfile();
     if (!profile || !engine->_mm8SessionResources)
@@ -97,6 +111,8 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
             const auto candidate = mm8::readSessionSlot(*profile, name);
             if (!candidate)
                 continue;
+            if (quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value() && candidate->file.fromBackup)
+                retainMalformedSlot(*profile, name);
             const auto &header = candidate->file.session->header();
             if (pMapTable->GetMapInfo(header.mapName()) == MAP_INVALID)
                 continue; // A raw archived map without a current runtime definition cannot be shown or loaded.
@@ -119,6 +135,8 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
             slot.refusal = error.what();
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
+            if (quarantineDamaged && engine->config->gameplay.FixMM8QuarantineDamagedSaves.value())
+                retainMalformedSlot(*profile, name);
             continue;
         }
         if (ascii::noCaseEquals(name, "autosave.mm8"))

@@ -192,6 +192,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+        DispatchQueue.main.async { [weak self] in self?.presentQuarantinedSaves() }
     }
 
     private var lifecyclePolicy: AtlasLifecyclePolicy {
@@ -678,6 +679,23 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         return session
     }
 
+    private func presentQuarantinedSaves() {
+        guard game == nil, !recordingFinalizing,
+              let profile = GameBuild.mm8.profilePath(environment: ProcessInfo.processInfo.environment, supportPath: supportPath),
+              let notice = SaveQuarantine.pending(in: profile).first else { return }
+        let alert = NSAlert()
+        alert.messageText = "An unreadable MM8 save was moved aside"
+        alert.informativeText = "\(notice.originalName) was removed from the Load list. Its original bytes are retained locally. Your other saves were kept."
+        alert.addButton(withTitle: "Show File")
+        alert.addButton(withTitle: "OK")
+        let result = alert.runModal()
+        if result == .alertFirstButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting([notice.file])
+        }
+        do { try notice.acknowledge() }
+        catch { sendState(message: "The retained save notice could not be acknowledged. Its file remains in \(notice.transaction.path).") }
+    }
+
     private func reportFinishedGame(_ finished: Process, build: GameBuild, session: URL?, warningText: String) {
         let normalExit = finished.terminationReason == .exit && finished.terminationStatus == 0
         var message = normalExit ? "Returned from \(build.displayName). Your saves remain on this Mac."
@@ -692,6 +710,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             }
         }
         sendState(message: message + warningText)
+        if build == .mm8 { presentQuarantinedSaves() }
     }
 
     private func checkRecordingHealth() {

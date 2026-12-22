@@ -670,6 +670,14 @@ runs `DISABLED_Verify` to load the new crash slot. `DISABLED_AbortWithoutCrashFi
 reentry, forced-stall timeout and normal watcher cleanup. `MM7CrashAutosave.LoadMenuUsesTheCurrentLanguageForItsCrashSlot`
 replaces the Autosave translation in an explicit in-memory localization fixture, then opens the actual Load menu.
 
+`MM8SaveQuarantine.DISABLED_LoadMenuRetainsMalformedFilesAndUsesAValidBackup` is an exact disposable-profile
+writer. One ordinary hero creates a real manual save, from which explicit truncated collision fixtures are derived.
+The actual Load menu first leaves those files in place with the fix off, then moves them aside with the fix on,
+retaining their exact bytes and the healthy primary. The logical backup slot remains visible and is actually loaded.
+This does not establish semantic corruption classification or a repair service. The Foundation-only Atlas fixture
+in `launcher/tests/quarantine/main.swift` checks acknowledgement, missing payloads, path traversal and symlink
+refusal using caller-owned SSD scratch data. No private game assets or owner saves are used by that fixture.
+
 `MM8WalkingSaveProfile.DISABLED_WriteProfile`, `MM8WalkingSaveProfile.DISABLED_ContinueProfile` and
 `MM8WalkingSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order
 in three processes. The writer starts with an empty saves folder. It holds the forward key and presses F5, then checks

@@ -66,13 +66,13 @@ static void drawMM8SaveLoadPanel(bool saving) {
  * @return                          Slots to show in the load menu - all saves from the saves folder, sorted by
  *                                  display name with file name as a tie-breaker.
  */
-static std::vector<SavegameSlot> loadMenuSlots() {
+static std::vector<SavegameSlot> loadMenuSlots(bool quarantineDamaged = false) {
     std::vector<SavegameSlot> result;
 
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6LoadMenuSlots();
     if (engine->gameTitle() == GameTitle::MM8)
-        return mm8LoadMenuSlots();
+        return mm8LoadMenuSlots(quarantineDamaged);
 
     if (!ufs->exists("saves"))
         return result;
@@ -415,7 +415,7 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     current_screen_type = SCREEN_LOADGAME;
     if (engine->gameTitle() == GameTitle::MM8) {
         frameRect = Recti(0, 0, 640, 480);
-        _slots = loadMenuSlots();
+        _slots = loadMenuSlots(true);
         preselectSlot(engine->_lastLoadedSaveFileName);
         createMM8Buttons("LoadMenu", "LoadMenu_Load", false);
         return;
@@ -447,7 +447,7 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
     DrawText(assets->pFontSmallnum.get(), {25, 199}, colorTable.White, localization->str(LSTR_READING), this->frameRect);
     render->Present();
 
-    _slots = loadMenuSlots();
+    _slots = loadMenuSlots(true);
 
     // Pre-select the last loaded save.
     preselectSlot(engine->_lastLoadedSaveFileName);

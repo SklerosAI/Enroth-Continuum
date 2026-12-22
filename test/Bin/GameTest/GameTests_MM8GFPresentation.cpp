@@ -324,6 +324,40 @@ GAME_TEST(MM8GFPresentation, DecorationBottomTakesTheMouseOffCenter) {
     }
 }
 
+GAME_TEST(MM8GFPresentation, MonsterAtTheSideOfTheIndoorViewCanBePointedAt) {
+    // Indoors the view was narrower than GrayFace's, so a monster 36 degrees to the side was out of sight.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT(config.FixMM8IndoorFov.setValue(true));
+    const Vec3f hall(-3200, -2816, 944); // The Abandoned Temple's great hall, level and open for 1400 to the north.
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8IndoorFov.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(gt::create(game));
+        const MapId temple = pMapTable->GetMapInfo("d05.blv");
+        game.teleportTo(temple, hall, 90);
+        game.goToGame();
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        const int monster = game.spawnMonster(hall + Vec3f(0, 600, 0), static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+        game.teleportTo(temple, hall, 90 - 36);
+        const std::string name = pActors[monster].GetDisplayName();
+        auto status = tapes.statusBar();
+        test.startTaping();
+        if (fixed) {
+            game.pointMouseAtActor(monster);
+            game.tick();
+        } else {
+            EXPECT_ANY_THROW(game.pointMouseAtActor(monster));
+        }
+        test.stopTaping();
+        if (fixed)
+            EXPECT_CONTAINS(status, name);
+        else
+            EXPECT_MISSES(status, name);
+    }
+}
+
 GAME_TEST(MM8GFPresentation, DISABLED_StatsConditionCapture) {
     const char *capture = std::getenv("ENROTH_MM8_GF_STATS_CAPTURE");
     ASSERT_NE(capture, nullptr);

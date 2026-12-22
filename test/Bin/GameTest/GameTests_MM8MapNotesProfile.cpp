@@ -100,6 +100,21 @@ void loadNotesProfile(EngineController &game, std::string_view name, bool indoor
     EXPECT_TRUE(observed);
 }
 
+constexpr Pointi notePoint = {300, 230}; // A spot on the island's widest map page.
+
+void rightClick(EngineController &game, Pointi point) {
+    game.pressButton(BUTTON_RIGHT, point);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT, point);
+    game.tick();
+}
+
+bool drawsPinAt(const TestMultiTape<DrawnQuad> &quads, Pointi point) {
+    return quads.flatten().contains([point](const DrawnQuad &quad) {
+        return quad.texture == "map-pin" && Recti(quad.position, Sizei(10, 10)).contains(point);
+    });
+}
+
 void expectNote(std::span<const uint8_t> bytes, std::string_view text) {
     const mm8::MapNotes notes(bytes);
     EXPECT_EQ(notes.count(), 1);
@@ -196,4 +211,64 @@ GAME_TEST(MM8MapNotesProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+GAME_TEST(MM8MapNoteEditProfile, DISABLED_WriteProfile) {
+    // A note written on the island's map shows its pin and, on a right click, its text. An ordinary save keeps it.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    createClassProfileHero(game);
+    auto boxes = tapes.messageBoxes();
+    auto quads = tapes.hudQuads();
+    map_note_test::open(game);
+    map_note_test::begin(game, notePoint);
+    map_note_test::text(game, "Camp");
+    map_note_test::save(game);
+    test.startTaping();
+    rightClick(game, notePoint);
+    test.stopTaping();
+    map_note_test::close(game);
+    saveClassProfile(game, true);
+    EXPECT_EQ(boxes.flatten(), tape("Camp"));
+    EXPECT_TRUE(drawsPinAt(quads, notePoint));
+}
+
+GAME_TEST(MM8MapNoteEditProfile, DISABLED_EditProfile) {
+    // A fresh process loads the save. The map book shows the note's pin and text, its editor opens with the text, and
+    // the edited note goes into a quick save.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    auto boxes = tapes.messageBoxes();
+    auto quads = tapes.hudQuads();
+    auto texts = tapes.drawnTexts();
+    loadClassProfile(game, "save000.mm8");
+    test.startTaping();
+    map_note_test::open(game);
+    rightClick(game, notePoint);
+    map_note_test::begin(game, notePoint);
+    map_note_test::text(game, "Camp by the well");
+    map_note_test::save(game);
+    map_note_test::close(game);
+    test.stopTaping();
+    EXPECT_EQ(boxes.flatten(), tape("Camp"));
+    EXPECT_TRUE(drawsPinAt(quads, notePoint));
+    EXPECT_TRUE(texts.flatten().contains([](const DrawnText &text) { return text.text == "Camp" && text.position == Pointi(107, 410); })); // The editor's text field.
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    for (int i = 0; i < 32 && !ufs->exists("saves/quicksave0.mm8"); ++i)
+        game.tick(); // The game writes the quick save.
+    ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
+}
+
+GAME_TEST(MM8MapNoteEditProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the quick save, and the map book shows the edited note where the first one was.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    auto boxes = tapes.messageBoxes();
+    auto quads = tapes.hudQuads();
+    loadClassProfile(game, "quicksave0.mm8");
+    test.startTaping();
+    map_note_test::open(game);
+    rightClick(game, notePoint);
+    map_note_test::close(game);
+    test.stopTaping();
+    EXPECT_EQ(boxes.flatten(), tape("Camp by the well"));
+    EXPECT_TRUE(drawsPinAt(quads, notePoint));
 }

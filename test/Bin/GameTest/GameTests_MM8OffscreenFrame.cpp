@@ -222,6 +222,25 @@ GAME_TEST(MM8Menus, NativePauseButtonsDrawAndRouteAtTheirVisiblePositions) {
     EXPECT_FALSE(gameTimer->isPaused());
 }
 
+GAME_TEST(MM8Menus, NativePauseHotkeysRouteLikeTheirButtons) {
+    // The MM8 pause menu answers S, L, C and R like its buttons, and Escape backs out of the options screen.
+    createProtagonistThroughCreationScreen(game);
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    auto paused = tapes.custom([] { return gameTimer->isPaused(); });
+    test.startTaping();
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_ESCAPE, PlatformKey::KEY_S, PlatformKey::KEY_L, PlatformKey::KEY_C,
+                            PlatformKey::KEY_ESCAPE, PlatformKey::KEY_R}) {
+        game.pressAndReleaseKey(key);
+        game.tick(2); // Pause-menu messages are handled after their first draw.
+    }
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU, SCREEN_OPTIONS, SCREEN_MENU, SCREEN_GAME));
+    EXPECT_CONTAINS(status, std::string("Saving is unavailable in the MM8 session preview."));
+    EXPECT_CONTAINS(status, std::string("Loading is unavailable in the MM8 session preview."));
+    EXPECT_EQ(paused, tape(false, true, false));
+}
+
 GAME_TEST(MM8OffscreenFrame, DISABLED_MenusCapture) {
     assertHiddenOffscreenWindow();
     const char *capturePath = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");

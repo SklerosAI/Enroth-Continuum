@@ -24,6 +24,7 @@
 #include "Io/InputEnumFunctions.h"
 #include "Io/KeyboardActionMapping.h"
 #include "Library/FileSystem/Interface/FileSystem.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/Streams/BlobInputStream.h"
 #include "Utility/Streams/BlobOutputStream.h"
 
@@ -249,6 +250,35 @@ GAME_TEST(MM7KeyBindings, LookAndFlightCanBeReboundAndReloaded) {
 
 GAME_TEST(MM8KeyBindings, LookAndFlightCanBeReboundAndReloaded) {
     rebindLookAndFlight(game, test, tapes);
+}
+
+GAME_TEST(MM8KeyBindings, ReboundRestKeyOpensRestInTheWorld) {
+    // A key rebound on the MM8 Controls page opens its screen in the world, and the old key no longer does.
+    MM_AT_SCOPE_EXIT(engine->config->keybindings.Rest.setValue(PlatformKey::KEY_R));
+    createControlsParty(game);
+    openControls(game);
+    auto screen = tapes.screen();
+    auto key = tapes.config(engine->config->keybindings.Rest);
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("KeyBinding_Page2");
+    game.tick(2);
+    game.pressGuiButton("KeyBinding_Row1"); // Rest.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F13);
+    game.tick(2);
+    game.pressGuiButton("KeyBinding_Resume");
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F13);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(key, tape(PlatformKey::KEY_R, PlatformKey::KEY_F13));
+    EXPECT_EQ(screen, tape(SCREEN_KEYBOARD_OPTIONS, SCREEN_MENU, SCREEN_GAME, SCREEN_REST, SCREEN_GAME));
 }
 
 static void captureLookAndFlightControls(EngineController &game) {

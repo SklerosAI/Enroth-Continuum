@@ -19,6 +19,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
@@ -296,6 +297,26 @@ GAME_TEST(MM8CharacterUI, QueuedTargetAfterCancellationLeavesStateUnchanged) {
     EXPECT_EQ(pParty->pCharacters[0].mana, mana);
     EXPECT_EQ(pParty->activeCharacterIndex(), selected);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8CharacterUI, RecordTabKeysSwitchTabsAndEscapeReturnsToTheWorld) {
+    // I opens the MM8 character record, C, S, A and I switch its tabs, and Escape returns to the world.
+    createHero(game);
+    auto screen = tapes.screen();
+    auto tab = tapes.custom([] { return current_screen_type == SCREEN_CHARACTERS ? current_character_screen_window : WINDOW_NULL; });
+    auto paused = tapes.custom([] { return gameTimer->isPaused(); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The world key queues the inventory message for the next frame.
+    for (PlatformKey key : {PlatformKey::KEY_C, PlatformKey::KEY_S, PlatformKey::KEY_A, PlatformKey::KEY_I, PlatformKey::KEY_ESCAPE}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME));
+    EXPECT_EQ(tab, tape(WINDOW_NULL, WINDOW_CHARACTER_INVENTORY, WINDOW_CHARACTER_STATS, WINDOW_CHARACTER_SKILLS,
+                        WINDOW_CHARACTER_AWARDS, WINDOW_CHARACTER_INVENTORY, WINDOW_NULL));
+    EXPECT_EQ(paused, tape(false, true, false));
 }
 
 GAME_TEST(MM8OffscreenFrame, DISABLED_QuickReferenceCapture) {

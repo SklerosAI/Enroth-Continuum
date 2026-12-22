@@ -14,6 +14,8 @@
 #include "GUI/UI/UIDialogue.h"
 #include "Utility/Memory/Blob.h"
 
+constexpr int kTemplePriest = 452; // The Abandoned Temple priest, whom d05 reload event 1 has speak unless quest bit 403 is set.
+
 static int speaker() {
     // The NPC whose dialogue is open, 0 for none.
     return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : 0;
@@ -46,7 +48,7 @@ GAME_TEST(MM8MapEventsProfile, DISABLED_WriteProfile) {
     travel(game, 501); // The temple entrance on the island.
     test.stopTaping();
     EXPECT_EQ(entryMap, tape(island, temple));
-    EXPECT_EQ(entrySpeaker, tape(0, 196, 0));
+    EXPECT_EQ(entrySpeaker, tape(0, kTemplePriest, 0));
 
     quicksave(game);
     auto loadSpeaker = tapes.custom(speaker);
@@ -57,7 +59,7 @@ GAME_TEST(MM8MapEventsProfile, DISABLED_WriteProfile) {
     test.stopTaping();
     ASSERT_EQ(engine->_lastLoadedSaveFileName, "quicksave0.mm8");
     ASSERT_EQ(engine->_currentLoadedMapId, temple);
-    EXPECT_EQ(loadSpeaker, tape(0, 196, 0));
+    EXPECT_EQ(loadSpeaker, tape(0, kTemplePriest, 0));
     EXPECT_EQ(loadBit, tape(false));
 
     auto exitMap = tapes.map();
@@ -85,7 +87,7 @@ GAME_TEST(MM8MapEventsProfile, DISABLED_VerifyProfile) {
     loadClassProfile(game, "quicksave0.mm8");
     test.stopTaping();
     ASSERT_EQ(engine->_currentLoadedMapId, temple);
-    EXPECT_EQ(loadSpeaker, tape(0, 196, 0));
+    EXPECT_EQ(loadSpeaker, tape(0, kTemplePriest, 0));
     EXPECT_EQ(loadBit, tape(false));
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
 

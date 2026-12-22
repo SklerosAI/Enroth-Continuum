@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <iterator>
 #include <string>
@@ -232,6 +233,47 @@ GAME_TEST(MM8HeartDeparture, ActualNativeHeartPickupAndPortalExitGrantTheSameOnc
             ASSERT_NO_FATAL_FAILURE(qr::expectHeart(heart, true));
             EXPECT_EQ(pParty->pCharacters.rosterAt(3).experience, inactiveXp);
         }
+    }
+}
+
+GAME_TEST(MM8HeartDeparture, EarthAndWaterPlanesPayTheHeartRewardOnceOnLeaving) {
+    // Leaving the Plane of Earth or Water carrying its Heart pays every member once. Leaving without the Heart, or
+    // leaving again after the reward, pays nothing.
+    MM_AT_SCOPE_EXIT(qr::policies(true, true, true));
+    struct Plane {
+        std::string_view map;
+        int heart;
+        int claimed;
+        int complete;
+    };
+    for (const Plane &plane : {Plane{"eleme.odm", 609, 244, 208}, Plane{"elemw.odm", 607, 241, 206}}) {
+        SCOPED_TRACE(plane.map);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game));
+        ASSERT_NO_FATAL_FAILURE(qr::recipientFixture());
+        auto experience = tapes.totalExperience();
+        auto claimed = tapes.questBit(static_cast<QuestBit>(plane.claimed));
+        auto complete = tapes.questBit(static_cast<QuestBit>(plane.complete));
+        auto hearts = tapes.custom([&plane] { return ore_test::countItem(*pParty, static_cast<ItemId>(plane.heart)); });
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, plane.map));
+        qr::isolate();
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, plane.map));
+        qr::isolate();
+        ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.rosterAt(0).inventory, static_cast<ItemId>(plane.heart)));
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, plane.map));
+        qr::isolate();
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        test.stopTaping();
+
+        EXPECT_EQ(experience.adjacentDeltas(), tape(int64_t{500000})); // 100000 for each of the five members.
+        EXPECT_EQ(claimed, tape(false, true));
+        EXPECT_EQ(complete, tape(false, true));
+        EXPECT_EQ(hearts, tape(0, 1));
     }
 }
 

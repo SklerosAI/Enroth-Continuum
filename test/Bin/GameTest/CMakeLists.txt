@@ -94,6 +94,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8UseCountLatches.cpp
         GameTests_MM8ObjectInteraction.cpp
         GameTests_MM8MovingWorld.cpp
+        GameTests_MM8PartyMovement.cpp
         GameTests_MM8SpellsC2.cpp
         GameTests_MM8SpellsB.cpp
         GameTests_MM8SpellsA.cpp

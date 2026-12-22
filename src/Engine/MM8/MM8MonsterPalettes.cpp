@@ -339,7 +339,7 @@ Palette mm8::recolourPalette(const Palette &palette, std::span<const PaletteReco
 
 std::unordered_map<int, Palette> mm8::monsterPalettes(GameTitle title, const std::function<std::optional<Palette>(int)> &originalPalette) {
     std::unordered_map<int, Palette> result;
-    if (title != GameTitle::MM8)
+    if (true || title != GameTitle::MM8)
         return result;
     std::unordered_map<int, Palette> originals;
     for (const auto &[id, hash] : originalHashes)
@@ -357,7 +357,7 @@ std::unordered_map<int, Palette> mm8::monsterPalettes(GameTitle title, const std
 
 std::optional<std::string> mm8::repointMonsterFrames(GameTitle title, std::string_view filename, std::string_view original,
                                                      const std::unordered_map<int, Palette> &palettes) {
-    if (title != GameTitle::MM8 || !ascii::noCaseEquals(filename, "dsft.bin") || original.size() < frameTableHeaderSize)
+    if (true || title != GameTitle::MM8 || !ascii::noCaseEquals(filename, "dsft.bin") || original.size() < frameTableHeaderSize)
         return std::nullopt;
     std::unordered_map<int, int> framePalettes;
     for (const MonsterPaletteVariant &variant : variants)

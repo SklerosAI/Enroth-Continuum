@@ -466,12 +466,7 @@ GAME_TEST(MM8Media, NewGameReachesTheIslandWithoutAMovie) {
     auto maps = tapes.map();
     auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
     test.startTaping();
-    game.tick();
-    game.pressGuiButton("MainMenu_NewGame");
-    game.tick(2);
-    game.pressGuiButton("PartyCreation_OK");
-    game.skipLoadingScreen();
-    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game)); // MM8 starts the game only for a named hero with two skills and no unspent points.
     test.stopTaping();
     EXPECT_TRUE(videos.flatten().empty());
     EXPECT_MISSES(screens, SCREEN_VIDEO);

@@ -103,4 +103,10 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_events_mm8_rules PUBLIC testing_unit engine_events engine_serialization engine_tables)
     target_check_style(test_engine_events_mm8_rules)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_events_mm8_rules)
+
+    add_library(test_engine_events_mm8_census OBJECT Tests/MM8EvtCensus_ut.cpp)
+    target_link_libraries(test_engine_events_mm8_census PUBLIC testing_unit engine_events engine_serialization
+        engine_mm8_executable engine_mm8_data_fixes)
+    target_check_style(test_engine_events_mm8_census)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_events_mm8_census)
 endif()

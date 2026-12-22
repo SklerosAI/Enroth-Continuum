@@ -1260,8 +1260,9 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             ir.data.npc_groups_descr.group = fromStream<uint32_t>(stream);
             break;
         case EVENT_SetActorGroup:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
-            break;
+        case EVENT_ChangeGroup:  // TODO(yoctozepto): not present in used MM7 data
+        case EVENT_ChangeGroupAlly:  // TODO(yoctozepto): not present in used MM7 data
+            throw Exception("Unsupported evt opcode {}", std::to_underlying(ir.opcode));
         case EVENT_NPCSetItem:
         case EVENT_SetActorItem:
             requireSize(14);
@@ -1299,12 +1300,6 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_OnMapLeave:
             requireSize(6);
             fromStream<uint8_t>(stream);  // TODO(yoctozepto): always 0 in MM7 data, check MM6&8
-            break;
-        case EVENT_ChangeGroup:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
-            break;
-        case EVENT_ChangeGroupAlly:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
             break;
         case EVENT_CheckSeason:
             requireSize(7);

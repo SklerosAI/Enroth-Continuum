@@ -2349,8 +2349,13 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 throw Exception("MM6-only evt opcode {} in another title", std::to_underlying(ir.opcode));
             mm6::refundActiveChestArtifacts(ir.data.chest_id);
             break;
+        case EVENT_OnCanShowDialogItemCmp:
+        case EVENT_EndCanShowDialogItem:
+        case EVENT_SetCanShowDialogItem:
+        case EVENT_CanShowTopic_IsActorKilled:
+            break; // Topic checks act only in canShowTopic. MM8.exe's dispatcher sends them to its next-step default too.
         default:
-            break;
+            throw Exception("Unhandled evt opcode {}", std::to_underlying(ir.opcode));
     }
 
     return {EVT_FLOW_NEXT};

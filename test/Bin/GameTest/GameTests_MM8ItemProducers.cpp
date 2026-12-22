@@ -90,6 +90,14 @@ static void enterProducerHouse(EngineController &game, Vec3f doorstep) {
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
 }
 
+static std::string producerTopicMessage(int eventId) {
+    // Text of the global event's ShowMessage step.
+    for (const EvtInstruction &instruction : engine->_globalEventMap.function(eventId))
+        if (instruction.opcode == EVENT_ShowMessage)
+            return pNPCTopics[instruction.data.text_id - 1].pText;
+    throw Exception("Global event {} shows no message", eventId);
+}
+
 GAME_TEST(MM8ItemProducers, AuthoredRosterItemsAndGeneratedEventOverridesRetainTheirNativeOwners) {
     createProducerHero(game);
     const auto context = mm8::liveInventoryContext();
@@ -469,6 +477,65 @@ GAME_TEST(MM8RewardCursorConflicts, EveryNativeEventPublicationOpcodeKeepsHeldOw
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_reward_opcode_capacity_cursor_rows", rows);
     testing::Test::RecordProperty("actual_ui", false); // Kernel matrix composes with original NPC-input witnesses.
+}
+
+GAME_TEST(MM8RewardCursorConflicts, DantillionScrollPerMemberKeepsEveryScrollAndTheHeldItemWithFullPacks) {
+    // Dantillion gives each of five members a scroll. With every pack full and an item already held, each scroll
+    // and the held item must end up on the cursor or the ground, and asking again must only show the follow-up reply.
+    ASSERT_NO_FATAL_FAILURE(createProducerHero(game));
+    const std::array<size_t, 5> roster = {0, 7, 11, 28, 49};
+    pack_test::setOrder(roster, 0);
+    Item filler;
+    for (int native = 2; native < 500; ++native) {
+        Item candidate;
+        mm8::setItemIdIntoNull(&candidate, static_cast<ItemId>(native), 1);
+        if (candidate.type() != ITEM_TYPE_GOLD && candidate.inventorySize() == Sizei(1, 1)) {
+            filler = candidate;
+            break;
+        }
+    }
+    ASSERT_NE(filler.itemId, ITEM_NULL);
+    for (Character &body : pParty->pCharacters) {
+        while (body.inventory.tryAdd(filler)) {}
+        ASSERT_FALSE(body.inventory.findSpace(filler));
+    }
+    pack_test::enterOutdoorHouse(game, "out07.odm", static_cast<HouseId>(391));
+    NPCData *dantillion = &pNPCStats->pNPCData.at(54);
+    ASSERT_EQ(dantillion->house, static_cast<HouseId>(391));
+    ASSERT_EQ(dantillion->dialogue_1_evt_id, 27u);
+    const auto resident = std::ranges::find(houseNpcs, dantillion, &HouseNpcDesc::npc);
+    ASSERT_NE(resident, houseNpcs.end());
+    if (currentHouseNpc == -1) {
+        game.pressGuiButton(fmt::format("House_Npc{}", resident - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_GE(currentHouseNpc, 0);
+    ASSERT_EQ(houseNpcs[currentHouseNpc].npc, dantillion);
+    Item held;
+    mm8::setItemIdIntoNull(&held, static_cast<ItemId>(1));
+    game.runGameRoutine([&] { pParty->setHoldingItem(held); });
+    const ItemId scroll = static_cast<ItemId>(339);
+    auto cursorTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto packsTape = tapes.custom([] { return ore_test::ownedItems(*pParty); });
+    auto groundScrollsTape = tapes.mapItemCount(scroll);
+    auto groundHeldTape = tapes.mapItemCount(held.itemId);
+    auto goldTape = tapes.gold();
+    auto topicTape = tapes.custom([dantillion] { return static_cast<int>(dantillion->dialogue_1_evt_id); });
+    auto replyTape = tapes.custom([] { return current_npc_text; });
+    test.startTaping();
+    game.tick();
+
+    pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_1);
+    pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_1);
+
+    EXPECT_EQ(cursorTape, tape(held.itemId, scroll));
+    EXPECT_EQ(groundHeldTape.adjacentDeltas(), tape(1));
+    EXPECT_EQ(groundScrollsTape.adjacentDeltas(), tape(4)); // The fifth scroll stays on the cursor.
+    EXPECT_EQ(packsTape.size(), 1u);
+    EXPECT_EQ(goldTape.size(), 1u);
+    EXPECT_EQ(topicTape, tape(27, 26));
+    EXPECT_CONTAINS(replyTape, producerTopicMessage(27));
+    EXPECT_EQ(replyTape.back(), producerTopicMessage(26));
 }
 
 namespace provenance_test {

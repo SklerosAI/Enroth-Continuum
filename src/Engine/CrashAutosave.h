@@ -54,6 +54,7 @@ auto callWithCrashAutosave(Body &&body) {
     try {
         return body();
     } catch (...) {
+        writeCrashAutosave();
         throw;
     }
 }

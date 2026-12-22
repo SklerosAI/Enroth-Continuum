@@ -1408,9 +1408,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         case EVENT_Compare:
-            if (engine->gameTitle() == GameTitle::MM8 && uCurrentlyLoadedLevelType == LEVEL_INDOOR &&
-                engine->_indoor->filename == "d24.blv" && _context.eventId >= 464 && _context.eventId <= 470)
-                return {EVT_FLOW_JUMP, ir.target_step};
             if (isOriginalTidewaterMapEvent(_context, _events) && ir.step == 0) {
                 int chestId = -1;
                 if (engine->_persistentVariables.mapVars[tidewaterMapVariable] >= 1) {

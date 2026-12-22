@@ -749,6 +749,8 @@ std::string GetMapBookHintText(int mouse_x, int mouse_y) {
                         }
                     }
                 }
+                if (engine->gameTitle() == GameTitle::MM8 && !result.empty())
+                    return result; // MM8-Rel.exe 0x4424C8 stops at the first model with a hint, the last of its faces' hints wins.
             }
         }
     }

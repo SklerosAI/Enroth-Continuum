@@ -202,8 +202,6 @@ void BspRenderer::Clear() {
 //----- (0043F953) --------------------------------------------------------
 void BspRenderer::Render() {
     Clear();
-    for (BLVFace &face : pIndoor->faces)
-        face.attributes |= FACE_SeenByParty;
 
     if (pBLVRenderParams->uPartySectorID) {
         // set to current sector - using eye sector here because feet can be in other sector on horizontal portal

@@ -992,7 +992,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, M
         openMM8BountyRerollPopup(0, true);
         return DIALOGUE_83_bounty_hunting;
     }
-    if (false && engine->gameTitle() == GameTitle::MM8 && eventId == mm8::seerRules().topic) {
+    if (engine->gameTitle() == GameTitle::MM8 && eventId == mm8::seerRules().topic) {
         if (!npcContext || !isCurrentMM8NpcTopicContext(*npcContext))
             return DIALOGUE_MAIN;
         current_npc_text = pNPCTopics[mm8::answerSeer(pParty)].pText;

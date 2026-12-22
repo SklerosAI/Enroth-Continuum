@@ -948,7 +948,7 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
         return;
     }
     if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG &&
-        (!pParty->pCharacters[uPlayerID].CanAct() || pParty->pCharacters[uPlayerID].timeToRecovery > 0_ticks))
+        !pParty->pCharacters[uPlayerID].CanAct())
         return; // A waiting question or prompt resumes its event on the active member.
     if (current_screen_type != SCREEN_HOUSE) {
         if (current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_CHEST_INVENTORY) {

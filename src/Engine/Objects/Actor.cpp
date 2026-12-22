@@ -5059,7 +5059,7 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
  *                                      position.
  */
 static Vec3f aoeSightPoint(const AttackDescription &attack) {
-    if (engine->gameTitle() != GameTitle::MM8 || attack.pid.type() != OBJECT_Sprite)
+    if (attack.pid.type() != OBJECT_Sprite)
         return attack.pos;
     const SpriteObject &sprite = pSpriteObjects[attack.pid.id()];
     if (sprite.uObjectDescID == 0)

@@ -4386,6 +4386,62 @@ MM8's wells, fountains, barrels, campfires, buoys, beacons, pedestals, levers, b
 
 MM8 plays each map's track on every arrival and keeps a shared track running, and Murmurwoods' forest sounds follow their native timers.
 
+### WORLD-05
+
+MM8 walking, running, strafing, turning, jumping, falling, walls, steep ground and pressure plates follow the native
+rules indoors and outdoors.
+
+### WORLD-20
+
+A failed walk home from the Arena or a failed door destination keeps the party's wounds, buffs, food and days, and a
+pursuer stays on its own map and is back at its post when the party returns.
+
+### SERVICE-06
+
+Every MM8 weapon, armor, magic and alchemy venue sells, buys back, identifies and repairs only what its merchant
+takes, and a control-click buys at the full price because no MM8 character can steal.
+
+### CUSTOM-07
+
+Custom Inn recruits appear only when their quest bit, option and fee conditions hold, pay once at their own Inn, and
+keep one retained body across hire, dismissal, rehire and reload.
+
+### CUSTOM-04
+
+A recruits file whose spell needs a school the recruit lacks at that mastery, or whose name holds control characters,
+is refused before any recruit is offered.
+
+### MEDIA-05
+
+After a fullscreen MM8 script movie the game resumes with its time and music running, and a new game reaches the
+island without a movie.
+
+### UI-06
+
+MM8's HUD buttons, portraits, backpack, paper doll, shop quotes, spellbook, dialog lists and creation screen answer
+hover, click, right click, double click, drag and keys as a player expects, and a portrait hint clears once the mouse
+is over an empty slot.
+
+### MOD-14
+
+With every MM8 mod switched off, chests, corpses, Inns and creation behave natively, and MM8 launch flags change
+nothing in MM6 or MM7.
+
+### SERVICE-11
+
+Every MM8 inn refuses a room one gold short and rents it for the exact quote, packs filled at a tavern last five
+rests, and every race rests on the same meal and wakes fully healed.
+
+### WORLD-10
+
+Each MM8 stable and boat offers each route only on the days it runs, refuses a gated route it doesn't offer, sends
+every shared route to its own arrival for its own fare, and the way back brings the party to where it left.
+
+### EVT-05
+
+MM8 rank awards, rumor gates, autonote compares, reagent and price refusals and the pirate bank wipe behave as their
+scripts say, and a mod script's class Subtract changes nothing and the script goes on.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

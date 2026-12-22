@@ -588,3 +588,6 @@ Environmental hazards. The round reaches one hundred and thirty four of two hund
 Party portraits and clickable objects. The round reaches one hundred and thirty six of two hundred.
 
 Map music and ambient sounds. The round reaches one hundred and thirty seven of two hundred.
+
+Movement, boundaries, shops, recruits, media, input, mod controls, rest, transport and event effects. The round
+reaches one hundred and forty eight of two hundred.

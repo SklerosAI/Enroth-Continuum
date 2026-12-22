@@ -510,7 +510,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   chests.
 - [ ] **WORLD-03** Verify native tile-table selection, terrain, textures, frames, palettes, sky and weather.
 - [x] **WORLD-04** Verify arrival placement, facing, height, sector and fall-start state for each travel mechanism.
-- [ ] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
+- [x] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
 - [x] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
 - [x] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.
 - [ ] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
@@ -518,7 +518,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   All 28 declared native foot connections pass actual edge walking, pixel-position cancel/confirm input, native
   day/food accounting and arrival fields. First-marker height and cleared-origin fallback have focused controls.
   Placed dry edges and damage protection leave natural travel chains and other mechanisms open.
-- [ ] **WORLD-10** Verify transport schedules, payment, elapsed time and return destinations.
+- [x] **WORLD-10** Verify transport schedules, payment, elapsed time and return destinations.
   Actual door/dialogue input covers all 22 scheduled original route records, insufficient-gold refusal, exact
   payment, elapsed days and native arrival fields. The two unscheduled referenced records stay unavailable.
   Calendar, permission and placement fixtures leave walked acquisition, return chains and every house-choice
@@ -541,7 +541,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   script and still-image policy. Other conditional doors, changed-world states and walked acquisition remain open.
 - [x] **WORLD-19** Exercise dungeon-to-dungeon passages, alternate entrances/exits and repeated entry/exit without
   resetting cleared rooms, rewards, doors or quest state outside native refill rules.
-- [ ] **WORLD-20** Verify travel time, rest/recovery, buffs, pursuers and autosave ordering at indoor/outdoor
+- [x] **WORLD-20** Verify travel time, rest/recovery, buffs, pursuers and autosave ordering at indoor/outdoor
   boundaries, including a failed save or destination load.
 - [ ] **WORLD-21** Verify indoor/outdoor exploration reveal, line of sight, lighting, secrets and automap continuity
   through dungeon return and fresh reload.
@@ -560,7 +560,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [ ] **EVT-02** Verify framing, operands, native ID conversion and original execution order.
 - [x] **EVT-03** Verify implicit, explicit, random, active, party-wide and retained-character recipient semantics.
 - [x] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
-- [ ] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
+- [x] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
   semantics. Resolve class-subtraction behavior against its reachable native consumers independently.
 - [x] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.
 - [x] **EVT-07** Resolve the skipped native cannon event with its dedicated identity. The selected script census has
@@ -619,7 +619,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 - [x] **SERVICE-04** Resolve additional/generated NPC namespaces and reject only genuinely unsupported or foreign
   shapes.
 - [x] **SERVICE-05** Verify dialogue entry, greetings, inspection, exit, house animation and re-entry behavior.
-- [ ] **SERVICE-06** Exercise weapon, armor, magic and alchemy buy/sell/identify/repair/steal services.
+- [x] **SERVICE-06** Exercise weapon, armor, magic and alchemy buy/sell/identify/repair/steal services.
   Representative weapon/armor/magic/alchemy buy and sell-back input, artifact identification/repair/sale, native
   cutoff and corrected-default controls pass. Wrong-shop, stolen-item, recipe-action and insufficient-payment
   refusals conserve items and gold. Port-produced ordinary-file continuation preserves repaired artifacts, one sale
@@ -645,7 +645,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   cues match native. Wounds, onset and funds remain explicit fixtures in those controls. A separate ordinary-input
   regional journey now retains donation/reputation, bank deposit/withdrawal, paid rest and stock/deadline state through
   three fresh processes without gameplay-state injection. Indoor venues and complete service combinations remain open.
-- [ ] **SERVICE-11** Verify resting, rooms, food/drink, transport, council, jail and authored special service
+- [x] **SERVICE-11** Verify resting, rooms, food/drink, transport, council, jail and authored special service
   behavior. Three paid starting-map tavern stays advance three days through input before the temple age checks.
   All eleven authored inn doors now charge their displayed quote, restore HP/SP and use the native room clock,
   without MM7's venue shifts. Native rest artwork, frame names, calendar text and an Exit pixel pass hidden/input
@@ -824,7 +824,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   The 28 supplied bodies pass. Two extra slots lack both portrait and body art and exercise fallback panels.
   Complete mood, per-item fitting, equipment combinations and platform scales remain open.
 - [x] **UI-05** Verify all five portraits, empty positions, HP/SP bars, selection, conditions and recovery indicators.
-- [ ] **UI-06** Verify left/right click, keyboard selection, drag/drop, double click, tooltips and popups on each
+- [x] **UI-06** Verify left/right click, keyboard selection, drag/drop, double click, tooltips and popups on each
   surface.
 - [ ] **UI-07** Verify native rectangles, pressed/hover states, scrollbars, row counts, focus and text-entry limits.
   MM8 border and indoor-entry dialogs select native stacked localized controls. Border pixel input and inspected
@@ -854,7 +854,7 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
   meanings remain intact. Broader trigger/provider coverage and actual heard playback remain open.
 - [x] **MEDIA-03** Verify ambient and map music selection, loops, transitions and day/region changes where applicable.
 - [ ] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
-- [ ] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.
+- [x] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.
 - [ ] **MEDIA-06** Verify volume, mute, focus loss/return, device behavior and repeated playback.
 - [x] **MEDIA-07** Verify missing/invalid optional media produces the intended fallback rather than blocking gameplay.
 - [ ] **MEDIA-08** Perform actual heard playback and visible movie acceptance on the installed Mac build.
@@ -920,12 +920,12 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [x] **CUSTOM-01** Provide an external local MM8 definition/asset directory and a documented minimal recruit example.
 - [x] **CUSTOM-02** Validate a whole definition pack atomically before publishing any class or offer.
 - [x] **CUSTOM-03** Keep stable namespaced instance IDs, definition IDs and positive definition versions separate.
-- [ ] **CUSTOM-04** Validate names, descriptions, class references, level, attributes, skills, spells and legal
+- [x] **CUSTOM-04** Validate names, descriptions, class references, level, attributes, skills, spells and legal
   starting equipment.
 - [x] **CUSTOM-05** Register new classes through ordinary catalog/rule queries instead of per-recruit interpreter
   branches.
 - [ ] **CUSTOM-06** Validate portrait/mood sequences, voice, body/paperdoll bindings and native fallback behavior.
-- [ ] **CUSTOM-07** Validate availability predicates, quest conditions, fees, one-time offers and required
+- [x] **CUSTOM-07** Validate availability predicates, quest conditions, fees, one-time offers and required
   capabilities.
 - [x] **CUSTOM-08** Extend the existing title-owned retained roster beyond fifty native records without stealing any
   vanilla slot.
@@ -1179,7 +1179,7 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
   together.
 - [x] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
   failed writes.
-- [ ] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
+- [x] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
 - [x] **MOD-15** Port the default-enabled horseshoe reward popup for 2–10 skill points, with body/portrait use,
   retained recipient identity, cancel preservation, once-only consumption, native 2-point disabled behavior and
   ordinary save/reload. Requested 2026-12-06. See the [horseshoe plan](mm8-mods-and-custom-characters.md#planned-horseshoe-skill-point-choice).

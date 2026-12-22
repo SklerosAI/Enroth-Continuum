@@ -49,6 +49,7 @@
 #include "Library/Json/Json.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 
 static void createHeroOfClass(EngineController &game, Class clazz) {
@@ -300,9 +301,17 @@ static void walkNativeScreens(EngineController &game, const ScreenVisitor &visit
     game.goToGame();
     enterProprietor(game, "out01.odm", static_cast<HouseId>(1));
     visit("weapon-shop");
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_BUY_STANDARD);
+    visit("weapon-shop-shelf");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
     game.pressGuiButton("HouseDialogue_Option2");
     game.tick();
-    visit("weapon-shop-shelf");
+    ASSERT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_SHOP_DISPLAY_EQUIPMENT);
+    visit("weapon-shop-inventory");
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107));
     game.goToGame();
     pressActionKey(game, INPUT_ACTION_REST);
     ASSERT_EQ(current_screen_type, SCREEN_REST);
@@ -591,6 +600,9 @@ GAME_TEST(MM8Round52UI, DISABLED_ScreenMatrixCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const bool noVideo = engine->config->debug.NoVideo.value();
+    ScopeGuard restoreVideo([&] { engine->config->debug.NoVideo.setValue(noVideo); });
+    engine->config->debug.NoVideo.setValue(false); // Houses draw their room movies.
     Json ledger = Json::array();
     walkNativeScreens(game, [&](std::string_view screen) {
         const std::string path = mm8PaperdollAuditPath(fmt::format("ui-{}.png", screen));

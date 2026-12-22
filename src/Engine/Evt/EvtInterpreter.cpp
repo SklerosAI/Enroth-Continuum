@@ -1221,8 +1221,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         case EVENT_PlaySound:
             // TODO(captainurist): ir.data.sound_descr.x, ir.data.sound_descr.y used to be passed in.
-            if (engine->gameTitle() != GameTitle::MM8)
-                pAudioPlayer->playSound(ir.data.sound_descr.sound_id, SOUND_MODE_UI);
+            pAudioPlayer->playSound(ir.data.sound_descr.sound_id, SOUND_MODE_UI);
             break;
         case EVENT_MouseOver:
         case EVENT_LocationName:

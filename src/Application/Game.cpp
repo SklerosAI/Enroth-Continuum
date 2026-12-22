@@ -1907,6 +1907,7 @@ void Game::gameLoop() {
                 if (engine->gameTitle() == GameTitle::MM6 && mm6::loseOnLeavingHive())
                     continue;
                 pAudioPlayer->stopSounds();
+                const MapId departureMap = engine->_currentLoadedMapId;
                 try {
                     PrepareWorld(0);
                 } catch (const mm6::testing::PreEventCheckpointAbortForTest &) {
@@ -1915,6 +1916,14 @@ void Game::gameLoop() {
                     uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
                     game_finished = true;
                     continue;
+                } catch (const std::exception &e) {
+                    if (engine->gameTitle() != GameTitle::MM8)
+                        throw;
+                    MM_WARNING("Travel from {} failed to load its destination: {}", pMapTable->pInfos[departureMap].fileName, e.what());
+                    if (!mm8::recoverFromFailedTravel(departureMap)) {
+                        game_finished = true;
+                        continue;
+                    }
                 }
                 uGameState = GAME_STATE_PLAYING;
                 continue;
@@ -1946,7 +1955,13 @@ void Game::gameLoop() {
                 continue;
             }
             if (engine->gameTitle() == GameTitle::MM8) {
-                mm8::respawnDeadParty();
+                try {
+                    mm8::respawnDeadParty();
+                } catch (const std::exception &e) {
+                    MM_WARNING("The party could not be revived: {}", e.what());
+                    mm8::abandonFailedTravel();
+                    game_finished = true;
+                }
                 continue;
             }
             if (uGameState == GAME_STATE_PARTY_DIED) {

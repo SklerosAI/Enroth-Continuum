@@ -1114,7 +1114,8 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
     // Native confirmations, including declining and a full-party refusal, register the recruit at the Inn.
     // MM8-Rel.exe 0x4B2CE0 and 0x4B2D73, and the equivalent house route at 0x4BCC8E.
     npcData->flags |= NPC_HIRED;
-    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+    if (topic == DIALOGUE_MM8_RECRUIT_JOIN)
+        pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
     cancelMM8RecruitmentOffer();
     topicEventId = 0;
     if (current_screen_type == SCREEN_NPC_DIALOGUE)

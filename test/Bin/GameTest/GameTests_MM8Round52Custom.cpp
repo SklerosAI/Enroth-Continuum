@@ -1,0 +1,587 @@
+#include <algorithm>
+#include <array>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
+#include "Engine/Graphics/Overlays.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8AppearanceCatalog.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8ItemRecord.h"
+#include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/MM8Paperdoll.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UISpell.h"
+#include "Io/KeyboardActionMapping.h"
+#include "Io/Mouse.h"
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Image/Image.h"
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/Math/TrigLut.h"
+#include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
+
+static constexpr HouseId recruitInn = static_cast<HouseId>(185); // MM8 opens this Inn from both Dagger Wound and Ravenshore.
+static constexpr std::string_view recruitInstance = "test.round52:recruit";
+static constexpr std::string_view recruitName = "Round Recruit";
+static constexpr std::string_view lookId = "test:round52-look";
+static constexpr std::string_view modelId = "test:round52-model";
+static const Color portraitColor(180, 40, 200);
+
+static int recruitFace(Class cls) {
+    // The first native face of the class's family.
+    const auto &rules = mm8::portraitRules();
+    const int native = *mm8::nativeClass(cls);
+    for (int face = 0; face < static_cast<int>(rules.nativeClasses.size()); ++face)
+        if (rules.nativeClasses[face] / 2 == native / 2)
+            return face;
+    throw Exception("MM8 has no native face for the test recruit's class");
+}
+
+static int otherSexVoice(int face) {
+    // The first voice of the other sex, inside the 25 voices the speech table covers.
+    const auto &sexes = mm8::portraitRules().sexes;
+    for (int voice = 0; voice < 25; ++voice)
+        if (sexes[voice] != sexes[face] && (sexes[voice] == SEX_MALE || sexes[voice] == SEX_FEMALE))
+            return voice;
+    throw Exception("MM8 has no voice of the other sex");
+}
+
+static Color frameColor(int frame) {
+    return Color(8 + 4 * frame, 200, 60);
+}
+
+static mm8::AppearanceCatalog recruitLook(int face, bool framesDiffer) {
+    // A registered look on native face `face`. With `framesDiffer` every portrait frame slot has its own colour.
+    const mm8::AppearanceModelRef modelRef{std::string(modelId), 1};
+    const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, modelRef, face, *pItemTable);
+    std::vector<RgbaImage> images;
+    std::vector<std::string> ids;
+    images.push_back(RgbaImage::solid(Color(90, 90, 160), 40, 120));
+    ids.push_back("test:round52-body");
+    images.push_back(RgbaImage::solid(Color(60, 70, 80), 63, 73));
+    ids.push_back("test:round52-bust");
+    images.push_back(RgbaImage::solid(Color(10, 20, 30), 172, 378));
+    ids.push_back("test:round52-background");
+    mm8::AppearanceModelDefinition model{modelRef, {173, 378}, {}, {}};
+    for (const auto &pose : contract.poses)
+        model.poses.push_back({pose, {{{"test:round52-body", std::nullopt}, {60, 100}}}});
+    for (const auto &key : contract.equipment) {
+        if (std::ranges::contains(contract.mayHide, key))
+            model.equipment.push_back({key, {}, std::nullopt, true});
+        else
+            model.equipment.push_back({key, {}, Recti(12, 40, 24, 24)});
+    }
+    mm8::AppearanceDefinition definition;
+    definition.identity = {face, mm8::AppearanceRef{std::string(lookId), 1}};
+    definition.name = "Round 52 look";
+    definition.model = modelRef;
+    for (int frame = 0; frame < 56; ++frame) {
+        const std::string id = framesDiffer ? fmt::format("test:round52-portrait-{}", frame) : "test:round52-portrait";
+        definition.portraits[frame] = {id, std::nullopt};
+        if (framesDiffer || frame == 0) {
+            images.push_back(RgbaImage::solid(framesDiffer ? frameColor(frame) : portraitColor, 59, 79));
+            ids.push_back(id);
+        }
+    }
+    definition.innBust = {"test:round52-bust", std::nullopt};
+    definition.creationBackground = {"test:round52-background", std::nullopt};
+    std::vector<mm8::AppearanceAssetInput> assets;
+    for (size_t i = 0; i < images.size(); ++i)
+        assets.push_back({ids[i], images[i]});
+    return {GameTitle::MM8, std::array{definition}, std::array{model}, std::array{contract}, assets};
+}
+
+static std::string recruitManifest(Class cls, int face, int voice, bool namesLook) {
+    // A recruits.json with one recruit, which may name the registered look.
+    const std::string appearance = namesLook ? fmt::format(R"(,"appearance":{{"id":"{}","version":1}})", lookId) : "";
+    return fmt::format(R"({{"version":1,"game":"mm8","definitions":[{{"id":"test.round52:definition","version":1,"name":"{}",)"
+        R"("nativeClass":{},"portrait":{},"voice":{},"equipment":"none"{}}}],)"
+        R"("instances":[{{"id":"{}","definition":"test.round52:definition","version":1}}]}})",
+        recruitName, *mm8::nativeClass(cls), face, voice, appearance, recruitInstance);
+}
+
+static std::unique_ptr<MM8SessionResourceBundle> recruitProvider(const std::string &manifest, const mm8::AppearanceCatalog *look) {
+    // Startup resources reading `manifest` as recruits.json, with `look` as the selected appearance pack.
+    const auto &base = engine->_mm8SessionResources->view();
+    mm8::CustomRecruitRules rules;
+    rules.classForms = *base.classForms;
+    if (look)
+        rules.appearances = *look;
+    MemoryFileSystem files("round52-custom-recruits");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(manifest));
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, base.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = base.additionalNpcDomains;
+    inputs.classForms = base.classForms;
+    inputs.appearances = look ? look : base.appearances;
+    return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules, {});
+}
+
+static std::optional<size_t> recruitRoster() {
+    return pParty->pCharacters.mm8RosterForInstance(recruitInstance);
+}
+
+static std::vector<size_t> partyOrder() {
+    std::vector<size_t> result;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        result.push_back(pParty->pCharacters.rosterIdAt(slot));
+    return result;
+}
+
+static void startOnTheIsland(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+}
+
+static void enterRecruitInn(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", recruitInn));
+}
+
+static void hire(EngineController &game, std::string_view name) {
+    ASSERT_NO_FATAL_FAILURE(pack_test::selectRetained(game, name));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+}
+
+static void dismissSelected(EngineController &game) {
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+}
+
+static std::string portraitStem(int face) {
+    return ascii::toLower(mm8::portraitRules().stems.at(face));
+}
+
+static std::string portraitPicture(int face, int picture) {
+    return fmt::format("{}{:02}", portraitStem(face), picture);
+}
+
+static std::optional<std::string> slotPortrait(const std::vector<DrawnQuad> &frame, int slot) {
+    // Texture the HUD drew at a party slot's portrait. Registered art draws without a texture name.
+    const auto quad = std::ranges::find(frame, mm8HudPortraitPosition(slot), &DrawnQuad::position);
+    if (quad == frame.end())
+        return std::nullopt;
+    return quad->texture;
+}
+
+static std::map<PortraitId, std::set<int>> portraitMoods() {
+    // Every expression the portrait frame table animates, with the picture numbers each of its frames shows.
+    std::map<PortraitId, std::set<int>> result;
+    const auto &frames = pPortraitFrameTable->pFrames;
+    for (size_t i = 0; i < frames.size(); ++i) {
+        const PortraitId portrait = frames[i].portrait;
+        if (portrait == PORTRAIT_INVALID || result.contains(portrait))
+            continue;
+        std::set<int> pictures = {frames[i].textureIndex};
+        for (size_t j = i; j + 1 < frames.size() && (frames[j].flags & FRAME_HAS_MORE); ++j)
+            pictures.insert(frames[j + 1].textureIndex);
+        result.emplace(portrait, std::move(pictures));
+    }
+    return result;
+}
+
+static int speechVoice(SoundId sound) {
+    // Voice of a character speech sound, which the engine numbers 4998 + 2 * (variant + 50 * voice) + subvariant.
+    const int id = std::to_underlying(sound);
+    return id >= 4998 && id < 4998 + 100 * mm8::kClassFaceCount ? (id - 4998) / 100 : -1;
+}
+
+static void reloadCapturedSession(EngineController &game) {
+    // Encodes the running session as a save does, then restores those bytes as loading that save does.
+    Blob bytes;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+        const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+        const auto dates = snapshotMM8DateSchedule();
+        const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+            engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Reload", dates};
+        serialize(captureMM8FreshSession(source, engine->_mm8SessionResources->view()), &bytes);
+    });
+    ASSERT_FALSE(bytes.empty());
+    bool completed = false;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        mm8::beginSessionRestore(bytes, engine->_mm8SessionResources->view());
+        GameUI_LoadPlayerPortraitsAndVoices();
+        DoPrepareWorld(true, 1);
+        mm8::completeSessionRestore();
+        completed = true;
+    });
+    for (int tick = 0; tick < 256 && !completed; ++tick)
+        game.tick(); // The loading screen hands control back on every frame it draws.
+    ASSERT_TRUE(completed);
+}
+
+static void clickInnDoor(EngineController &game) {
+    // Clicks the Dagger Wound Inn door the party stands in front of, without leaving the map.
+    for (size_t face = 0; face < pOutdoor->faces.size(); ++face) {
+        const auto &surface = pOutdoor->faces[face];
+        if (!surface.Clickable() || !engine->_localEventMap.isInteractive(surface.eventId) ||
+            !std::ranges::any_of(engine->_localEventMap.function(surface.eventId), [](const EvtInstruction &instruction) {
+                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == recruitInn;
+            }))
+            continue;
+        try {
+            game.pointMouseAtFace(face);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+        } catch (const Exception &) {
+            continue;
+        }
+        if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == recruitInn)
+            return;
+    }
+    FAIL() << "No visible Inn door accepts the click";
+}
+
+static void recover(EngineController &game, size_t roster) {
+    for (int frame = 0; frame < 1000 && pParty->pCharacters.rosterAt(roster).timeToRecovery; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterAt(roster).timeToRecovery, 0_ticks);
+}
+
+GAME_TEST(MM8Round52Custom, RecruitFileLookDrawsOnItsFaceAndOtherwiseKeepsTheNativeBody) {
+    // A recruits.json recruit that names a registered look draws it when hired and again after a reload. When the
+    // pack lacks the look, or registers it on another face, the recruit keeps her native face's portraits and doll.
+    const int face = recruitFace(CLASS_MM8_KNIGHT);
+    const int otherFace = face == 0 ? 2 : 0;
+    const auto onFace = recruitLook(face, false);
+    const auto onOtherFace = recruitLook(otherFace, false);
+    const std::array<const mm8::AppearanceCatalog *, 3> packs = {&onFace, nullptr, &onOtherFace};
+    auto quads = tapes.hudQuads();
+    for (const auto *pack : packs) {
+        const bool drawn = pack == &onFace;
+        SCOPED_TRACE(pack == &onFace ? "look on her face" : pack ? "look on another face" : "no pack");
+        game.goToMainMenu();
+        auto previous = std::exchange(engine->_mm8SessionResources,
+            recruitProvider(recruitManifest(CLASS_MM8_KNIGHT, face, face, true), pack));
+        ScopeGuard swap([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+        ASSERT_NO_FATAL_FAILURE(startOnTheIsland(game));
+        ASSERT_NO_FATAL_FAILURE(enterRecruitInn(game));
+        ASSERT_NO_FATAL_FAILURE(hire(game, recruitName));
+        game.goToGame();
+        ASSERT_EQ(pParty->pCharacters.size(), 2u);
+        ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), recruitRoster());
+        for (bool reloaded : {false, true}) {
+            SCOPED_TRACE(reloaded ? "after a reload" : "after the hire");
+            if (reloaded)
+                ASSERT_NO_FATAL_FAILURE(reloadCapturedSession(game));
+            test.startTaping();
+            game.tick();
+            test.stopTaping();
+            const Character &recruit = pParty->pCharacters[1];
+            EXPECT_EQ(recruit.uCurrentFace, face);
+            EXPECT_FALSE(recruit.mm8Appearance); // The look is derived from the providers and never saved.
+            GraphicsImage *portrait = registeredMM8Portrait(recruit, 0);
+            EXPECT_EQ(portrait != nullptr, drawn);
+            if (portrait)
+                EXPECT_EQ(portrait->rgba()[40][30], portraitColor);
+            EXPECT_EQ(prepareMM8AppearancePaperdoll(recruit, false) != nullptr, drawn);
+            const auto hud = slotPortrait(quads.back(), 1);
+            ASSERT_TRUE(hud);
+            if (drawn)
+                EXPECT_EQ(*hud, "");
+            else
+                EXPECT_TRUE(hud->starts_with(portraitStem(face))) << *hud;
+        }
+    }
+}
+
+GAME_TEST(MM8Round52Custom, RecruitMoodsVoiceAndBodyFollowHerDefinition) {
+    // A recruits.json recruit wears her portrait face's moods and body and speaks with her own voice, which here belongs
+    // to the other sex. With a registered look every mood frame draws the look's own picture for that frame.
+    const int face = recruitFace(CLASS_MM8_CLERIC);
+    const int voice = otherSexVoice(face);
+    const auto look = recruitLook(face, true);
+    const auto moods = portraitMoods();
+    ASSERT_FALSE(moods.empty());
+    auto quads = tapes.hudQuads();
+    auto speeches = tapes.speeches();
+    auto sounds = tapes.sounds();
+    for (bool registered : {false, true}) {
+        SCOPED_TRACE(registered ? "registered look" : "native art");
+        game.goToMainMenu();
+        auto previous = std::exchange(engine->_mm8SessionResources,
+            recruitProvider(recruitManifest(CLASS_MM8_CLERIC, face, voice, registered), registered ? &look : nullptr));
+        ScopeGuard swap([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+        ASSERT_NO_FATAL_FAILURE(startOnTheIsland(game));
+        ASSERT_NO_FATAL_FAILURE(enterRecruitInn(game));
+        ASSERT_NO_FATAL_FAILURE(hire(game, recruitName));
+        game.goToGame();
+        ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), recruitRoster());
+        Character &recruit = pParty->pCharacters[1];
+        EXPECT_EQ(recruit.uCurrentFace, face);
+        EXPECT_EQ(recruit.uVoiceID, voice);
+        EXPECT_EQ(recruit.uPrevVoiceID, voice);
+        EXPECT_EQ(recruit.uSex, mm8::portraitRules().sexes[face]); // Native GetSex follows the face, not the voice.
+        if (registered) {
+            EXPECT_NE(prepareMM8AppearancePaperdoll(recruit, false), nullptr);
+        } else {
+            const auto layers = makeMM8PaperdollLayers(recruit, false);
+            EXPECT_TRUE(std::ranges::contains(layers, mm8PaperdollFaces()[face].body, &MM8PaperdollLayer::image));
+        }
+        for (const auto &[mood, pictures] : moods) {
+            if (mood == PORTRAIT_TALK)
+                continue; // Talking draws the frames its own talk animation picks.
+            SCOPED_TRACE(std::to_underlying(mood));
+            recruit.portrait = PORTRAIT_NORMAL; // Condition and stone moods refuse to give way to the next mood.
+            recruit.playEmotion(mood, Duration::fromRealtimeSeconds(60));
+            test.startTaping();
+            game.tick();
+            test.stopTaping();
+            const auto hud = slotPortrait(quads.back(), 1);
+            ASSERT_TRUE(hud);
+            if (!registered) {
+                std::set<std::string> expected;
+                for (int picture : pictures)
+                    expected.insert(portraitPicture(face, picture));
+                EXPECT_TRUE(expected.contains(*hud)) << *hud;
+                continue;
+            }
+            EXPECT_EQ(*hud, "");
+            const int frame = recruit.portraitImageIndex;
+            EXPECT_TRUE(pictures.contains(frame + 1)) << frame;
+            GraphicsImage *portrait = registeredMM8Portrait(recruit, frame);
+            ASSERT_NE(portrait, nullptr);
+            EXPECT_EQ(portrait->rgba()[40][30], frameColor(frame));
+        }
+        recruit.portrait = PORTRAIT_NORMAL;
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+        ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+        game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+        Item artifact;
+        mm8::setItemIdIntoNull(&artifact, static_cast<ItemId>(515), std::to_underlying(ITEM_IDENTIFIED)); // A Knight-only artifact.
+        artifact.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 197);
+        if (mm8::nativeSkill(artifact.skill()))
+            recruit.setSkillValue(artifact.skill(), CombinedSkillValue(10, MASTERY_GRANDMASTER)); // Only the class gate refuses.
+        pParty->alignment = PartyAlignment_Neutral;
+        pParty->setHoldingItem(artifact);
+        const size_t speechMark = speeches.flatten().size();
+        const size_t soundMark = sounds.flatten().size();
+        test.startTaping();
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(540, 180));
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(pParty->pPickedItem.itemId, artifact.itemId); // A Cleric can't wear it.
+        const auto spoken = speeches.flatten();
+        EXPECT_EQ(std::vector(spoken.begin() + speechMark, spoken.end()), std::vector{SPEECH_CANT_EQUIP});
+        std::vector<int> voices;
+        const auto played = sounds.flatten();
+        for (auto sound = played.begin() + soundMark; sound != played.end(); ++sound)
+            if (speechVoice(*sound) >= 0)
+                voices.push_back(speechVoice(*sound));
+        EXPECT_EQ(voices, std::vector{voice});
+        pParty->takeHoldingItem();
+        game.goToGame();
+    }
+}
+
+GAME_TEST(MM8Round52Custom, RecruitSourcesKeepTheirIdentityAsThePartyClosesUpAndSheRejoins) {
+    // A custom recruit's summon, fire bolts, beacon, Water Walk, queued First Aid and HUD portrait stay hers when a
+    // member ahead of her leaves and the party closes up, and when she herself leaves and rejoins at the end.
+    // Water Walk ends with its departing caster, as natively.
+    const int face = recruitFace(CLASS_MM8_LICH);
+    const auto look = recruitLook(face, false);
+    game.goToMainMenu();
+    auto previous = std::exchange(engine->_mm8SessionResources,
+        recruitProvider(recruitManifest(CLASS_MM8_LICH, face, face, true), &look));
+    ScopeGuard swap([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    ASSERT_NO_FATAL_FAILURE(startOnTheIsland(game));
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(enterRecruitInn(game));
+    const Vec3f door = pParty->pos;
+    const int doorYaw = pParty->_viewYaw * 360 / 2048;
+    const int doorPitch = pParty->_viewPitch * 360 / 2048;
+    const std::string ahead = pParty->pCharacters.rosterAt(1).name; // The first Dagger Wound load registers roster 1 and 7 here.
+    const std::string behind = pParty->pCharacters.rosterAt(7).name;
+    ASSERT_NO_FATAL_FAILURE(hire(game, ahead));
+    ASSERT_NO_FATAL_FAILURE(hire(game, recruitName));
+    ASSERT_NO_FATAL_FAILURE(hire(game, behind));
+    const auto roster = recruitRoster();
+    ASSERT_TRUE(roster);
+    ASSERT_EQ(partyOrder(), (std::vector<size_t>{0, 1, *roster, 7}));
+    game.goToGame();
+    for (auto &actor : pActors)
+        actor.aiState = Disabled;
+    Character &source = pParty->pCharacters.rosterAt(*roster);
+    source.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    source.setSkillValue(SKILL_FIRE, CombinedSkillValue(5, MASTERY_NOVICE));
+    source.setSkillValue(SKILL_BODY, CombinedSkillValue(5, MASTERY_NOVICE));
+    source.setSpellKnown(SPELL_WATER_LLOYDS_BEACON);
+    source.setSpellKnown(SPELL_WATER_WATER_WALK);
+    source.setSpellKnown(SPELL_FIRE_FIRE_BOLT);
+    source.setSpellKnown(SPELL_BODY_FIRST_AID);
+    source.mana = 1000; // Explicit spell/skill prerequisite, not acquisition or resource progression.
+    const Pid sourcePid = mm8::worldCharacterSource(pParty->pCharacters, 2);
+    ASSERT_EQ(sourcePid, Pid(OBJECT_Character, *roster));
+    Item scroll;
+    mm8::setItemIdIntoNull(&scroll, static_cast<ItemId>(381));
+    pParty->setHoldingItem(scroll);
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(2) + Pointi(31, 40));
+    game.tick(2);
+    int summon = -1;
+    for (const auto &actor : pActors)
+        if (actor.summonerId == sourcePid)
+            summon = actor.id;
+    ASSERT_GE(summon, 0);
+    ASSERT_NO_FATAL_FAILURE(recover(game, *roster));
+    game.castSpell(2, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(2);
+    ASSERT_TRUE(pGUIWindow_CurrentMenu);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+    game.pressGuiButton("LloydsBook_SetTab");
+    game.tick();
+    game.pressGuiButton("LloydsBook_Slot4");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(source.vBeacons[4]);
+    const LloydBeacon beacon = *source.vBeacons[4];
+    ASSERT_NO_FATAL_FAILURE(recover(game, *roster));
+    source.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_MASTER));
+    game.castSpell(2, SPELL_WATER_WATER_WALK);
+    game.tick();
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Active());
+    ASSERT_EQ(pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].caster, static_cast<int>(*roster));
+    ASSERT_NO_FATAL_FAILURE(recover(game, *roster));
+    game.teleportTo(engine->_currentLoadedMapId, door, doorYaw + 180, 0);
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + forward * 1000, static_cast<MonsterId>(4), SPAWN_DUMMY)->id;
+    game.tick();
+    game.castSpell(2, SPELL_FIRE_FIRE_BOLT);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    const auto flightsNow = [sourcePid] {
+        std::vector<int> result;
+        for (size_t index = 0; index < pSpriteObjects.size(); ++index) {
+            const auto &sprite = pSpriteObjects[index];
+            if (sprite.uObjectDescID && sprite.uSpellID == SPELL_FIRE_FIRE_BOLT && sprite.spell_caster_pid == sourcePid)
+                result.push_back(index);
+        }
+        return result;
+    };
+    const auto flights = flightsNow();
+    ASSERT_FALSE(flights.empty());
+    game.teleportTo(engine->_currentLoadedMapId, door, doorYaw, doorPitch);
+    ASSERT_NO_FATAL_FAILURE(clickInnDoor(game));
+    ASSERT_EQ(flightsNow(), flights);
+    source.timeToRecovery = 0_ticks; // Recovery fixture for the queued First Aid below.
+    Character &patient = pParty->pCharacters.rosterAt(7);
+    patient.health = 1;
+    auto order = tapes.custom(&partyOrder);
+    auto actorOwner = tapes.custom([summon] { return pActors[summon].summonerId; });
+    auto projectileOwners = tapes.custom([flights] {
+        std::vector<Pid> result;
+        for (int index : flights)
+            result.push_back(pSpriteObjects[index].spell_caster_pid);
+        return result;
+    });
+    auto beacons = tapes.custom([&source] { return source.vBeacons[4] ? source.vBeacons[4]->uBeaconTime : Time(); });
+    auto water = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Active(); });
+    auto health = tapes.custom([&patient] { return patient.health; });
+    auto quads = tapes.hudQuads();
+    const auto registeredSlot = [&quads] {
+        // Party slot whose HUD portrait drew registered art on the last frame, or -1.
+        for (int slot = 0; slot < static_cast<int>(pParty->pCharacters.size()); ++slot)
+            if (slotPortrait(quads.back(), slot) == std::optional<std::string>(""))
+                return slot;
+        return -1;
+    };
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(registeredSlot(), 2);
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    // Already-confirmed queue fields are a component fixture, separate from target-picker input.
+    ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_BODY_FIRST_AID, 2, {}, {}));
+    ASSERT_TRUE(pGUIWindow_CastTargetedSpell);
+    auto *queued = pGUIWindow_CastTargetedSpell->spellInfo();
+    queued->flags &= ~ON_CAST_CastingInProgress;
+    queued->targetPid = Pid();
+    queued->targetCharacterIndex = 3;
+    pGUIWindow_CastTargetedSpell = nullptr;
+    mouse->SetCursorImage("MICON1");
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    EXPECT_EQ(partyOrder(), (std::vector<size_t>{0, *roster, 7}));
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(registeredSlot(), 1);
+    EXPECT_TRUE(slotPortrait(quads.back(), 2).value_or("").starts_with(portraitStem(pParty->pCharacters[2].uCurrentFace)));
+    EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, sourcePid), &source);
+    EXPECT_EQ(mm8::activeSlotForWorldCharacterSource(pParty->pCharacters, sourcePid), std::optional<size_t>(1));
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()), *roster);
+    ASSERT_NO_FATAL_FAILURE(dismissSelected(game));
+    EXPECT_EQ(partyOrder(), (std::vector<size_t>{0, 7}));
+    EXPECT_EQ(registeredSlot(), -1);
+    EXPECT_EQ(&mm8::resolveWorldCharacterSource(pParty->pCharacters, sourcePid), &source);
+    EXPECT_FALSE(mm8::activeSlotForWorldCharacterSource(pParty->pCharacters, sourcePid));
+    ASSERT_NO_FATAL_FAILURE(hire(game, recruitName));
+    EXPECT_EQ(registeredSlot(), 2);
+    test.stopTaping();
+    EXPECT_EQ(partyOrder(), (std::vector<size_t>{0, 7, *roster}));
+    EXPECT_EQ(mm8::activeSlotForWorldCharacterSource(pParty->pCharacters, sourcePid), std::optional<size_t>(2));
+    EXPECT_EQ(order, tape(std::vector<size_t>{0, 1, *roster, 7}, std::vector<size_t>{0, *roster, 7},
+        std::vector<size_t>{0, 7}, std::vector<size_t>{0, 7, *roster}));
+    EXPECT_EQ(actorOwner, tape(sourcePid));
+    EXPECT_EQ(projectileOwners, tape(std::vector<Pid>(flights.size(), sourcePid)));
+    EXPECT_EQ(beacons, tape(beacon.uBeaconTime));
+    EXPECT_EQ(water, tape(true, false));
+    EXPECT_EQ(health, tape(1, 16)); // Novice First Aid at rank 5 heals 15.
+    EXPECT_EQ(source.vBeacons[4]->image, beacon.image);
+}

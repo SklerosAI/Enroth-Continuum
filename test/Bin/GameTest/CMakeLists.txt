@@ -176,6 +176,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CannonProfile.cpp
         GameTests_MM8ClassProfile.cpp
         GameTests_MM8CustomProfile.cpp
+        GameTests_MM8Round52Custom.cpp
         GameTests_MM8RosterAdmissionProfile.cpp
         GameTests_KeyBindings.cpp
         GameTests_LegacyTextInput.cpp

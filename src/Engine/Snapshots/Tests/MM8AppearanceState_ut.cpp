@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -9,6 +10,7 @@
 
 #include "Engine/MM8/MM8AppearanceCatalog.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Snapshots/MM8AppearanceState.h"
 
@@ -172,6 +174,74 @@ UNIT_TEST(MM8AppearanceState, NativeChoicesNeedNoProviderAndPreviousCustomChoice
     EXPECT_THROW(requireMM8AppearanceResources(domain.state, nullptr), mm8::SessionCompatibilityError);
     const mm8::AppearanceCatalog nativeOnly(GameTitle::MM8, {}, {}, {}, {});
     EXPECT_THROW(requireMM8AppearanceResources(domain.state, &nativeOnly), mm8::SessionCompatibilityError);
+}
+
+static mm8::AppearanceCatalog appearancesWithSpareModel() {
+    // The synthetic pack plus a second model that no appearance uses.
+    const auto native = mm8test::appearances();
+    const mm8::AppearanceModelRef spare{"test:rig2", 1};
+    const auto body = RgbaImage::solid(Color(200, 100, 50), 4, 6);
+    const auto portrait = RgbaImage::solid(Color(20, 40, 60), 59, 79);
+    const auto bust = RgbaImage::solid(Color(70, 80, 90), 63, 73);
+    const auto background = RgbaImage::solid(Color(10, 20, 30), 172, 378);
+    const mm8::AppearanceImageLayer layer{{"art:body", std::nullopt}, {2, 3}};
+    const std::array models = {native.model(mm8test::appearanceChoice().model),
+        mm8::AppearanceModelDefinition{spare, {20, 30}, {{"body", {layer}}}, {}, {}}};
+    const std::array contracts = {native.requirements(mm8test::appearanceChoice().model),
+        mm8::AppearanceModelRequirements{spare, {"body"}, {}}};
+    const std::array definitions = {*native.resolve({4, mm8test::appearanceChoice().appearance})};
+    const std::array<mm8::AppearanceAssetInput, 4> assets = {{{"art:portrait", portrait}, {"art:bust", bust},
+        {"art:background", background}, {"art:body", body}}};
+    return {GameTitle::MM8, definitions, models, contracts, assets};
+}
+
+static std::string providerRefusal(const MM8AppearanceState &state, const mm8::AppearanceCatalog *catalog) {
+    try {
+        requireMM8AppearanceResources(state, catalog);
+    } catch (const mm8::SessionCompatibilityError &error) {
+        return error.what();
+    }
+    return {};
+}
+
+UNIT_TEST(MM8AppearanceState, EveryUnsupportedProviderCaseRefusesAsCompatibilityWithItsOwnMessage) {
+    // Each way the loaded pack can fail a saved look refuses as missing content, so no older backup replaces the save.
+    const auto catalog = appearancesWithSpareModel();
+    const auto saved = mm8test::appearanceChoice();
+    struct Case {
+        int face;
+        mm8::AppearanceSelection selection;
+        bool provider;
+        std::string message;
+    };
+    const std::array<Case, 7> cases = {{
+        {4, saved, false, "MM8 save needs appearance 'test:face-a' version 2 for 'test:inactive', and no appearance/model "
+            "provider is loaded"},
+        {4, {{"test:absent", 2}, saved.model}, true, "MM8 save needs appearance 'test:absent' version 2 for 'test:inactive', "
+            "and no loaded appearance pack defines it"},
+        {8, saved, true, "MM8 save needs appearance 'test:face-a' version 2 for 'test:inactive' on native face 8, and the "
+            "loaded appearance pack defines it on native face 4"},
+        {4, {{"test:face-a", 1}, saved.model}, true, "MM8 save needs appearance 'test:face-a' version 1 for 'test:inactive'. "
+            "The loaded appearance pack has version 2, which does not accept saves made with version 1"},
+        {4, {saved.appearance, {"test:absent-rig", 3}}, true, "MM8 save needs appearance model 'test:absent-rig' version 3 "
+            "for 'test:inactive', and no loaded appearance pack defines it"},
+        {4, {saved.appearance, {"test:rig", 2}}, true, "MM8 save needs appearance model 'test:rig' version 2 for "
+            "'test:inactive'. The loaded appearance pack has version 3, which does not accept saves made with version 2"},
+        {4, {saved.appearance, {"test:rig2", 1}}, true, "MM8 save needs appearance 'test:face-a' version 2 for "
+            "'test:inactive' with model 'test:rig2' version 1, and the loaded appearance uses model 'test:rig' version 3"},
+    }};
+    Domain domain;
+    domain.state.characters.back().current = {4, saved};
+    EXPECT_NO_THROW(requireMM8AppearanceResources(domain.state, &catalog));
+    for (bool previous : {false, true}) {
+        for (const Case &entry : cases) {
+            SCOPED_TRACE(entry.message);
+            Domain refused;
+            auto &slot = previous ? refused.state.characters.back().previous : refused.state.characters.back().current;
+            slot = {entry.face, entry.selection};
+            EXPECT_EQ(providerRefusal(refused.state, entry.provider ? &catalog : nullptr), entry.message);
+        }
+    }
 }
 
 UNIT_TEST(MM8AppearanceState, CharacterCopiesOwnBothChoicesAndZeroClearsThem) {

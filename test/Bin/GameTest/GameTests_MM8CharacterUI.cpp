@@ -153,9 +153,9 @@ static bool isReadinessGem(const DrawnQuad &quad) {
 }
 
 static bool isPortraitQuad(const DrawnQuad &quad) {
-    // A face or an effect drawn over it, but not the selection ring drawn at the same place.
-    const auto slot = std::ranges::find_if(nativeSlotX, [&](int x) { return quad.position.x >= x && quad.position.x < x + 62; });
-    return slot != nativeSlotX.end() && quad.position.y >= 389 && quad.position.y < 389 + 80 && quad.texture != "selring";
+    // A face or an effect tiled down over it, but not the selection ring drawn at the same place or the cursor over the face.
+    return std::ranges::contains(nativeSlotX, quad.position.x) && quad.position.y >= 389 && quad.position.y < 389 + 80 &&
+        quad.texture != "selring";
 }
 
 static std::vector<DrawnQuad> portraitQuads(const AccessibleVector<DrawnQuad> &frame) {
@@ -482,7 +482,7 @@ GAME_TEST(MM8PartyPanel, EveryPartySizeShowsItsMembersAndCoversTheEmptySlots) {
     createHero(game);
     removeMonsters();
     auto quads = tapes.hudQuads();
-    auto selected = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    auto selected = tapes.activeCharacterIndex();
     test.startTaping();
     game.tick();
     recruitFixture(2);
@@ -558,7 +558,7 @@ GAME_TEST(MM8PartyPanel, RecoveringMemberHasNoGemAndHandsOnTheSelection) {
         hero.inventory.take(bow); // With nothing in reach and no bow, an attack is a swing at the air.
     const PlatformKey attack = engine->config->keybindings.Attack.value();
     auto quads = tapes.hudQuads();
-    auto selected = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    auto selected = tapes.activeCharacterIndex();
     auto recovering = charTapes.isRecovering(0);
     test.startTaping();
     game.tick();
@@ -592,24 +592,25 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
     fillFiveSlots();
     removeMonsters();
     auto quads = tapes.hudQuads();
-    auto selected = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    auto selected = tapes.activeCharacterIndex();
     test.startTaping();
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
     game.tick();
     const Time later = pParty->GetPlayingTime() + Duration::fromHours(1);
     pParty->pCharacters[0].SetCondition(CONDITION_WEAK, 0);
-    pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(later, MASTERY_MASTER, 0, 0, 0);
     pParty->pCharacters[1].SetCondition(CONDITION_SLEEP, 0);
+    pParty->pCharacters[1].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(later, MASTERY_MASTER, 0, 0, 0);
     pParty->pCharacters[2].SetCondition(CONDITION_PETRIFIED, 0);
     pParty->pCharacters[3].SetCondition(CONDITION_DEAD, 0);
     pParty->pCharacters[4].SetCondition(CONDITION_ERADICATED, 0);
     game.tick(2); // The first frame still draws the old expressions, then the condition expressions take over.
     const std::array<std::string, 5> faces = {nativeFace(0, 3), nativeFace(1, 4), nativeFace(2, 12), "dead", "eradcate"};
-    const std::vector<DrawnQuad> mistformHero = {{faces[0], {19, 389}}, {"sptext01", {19, 389}}, {"sptext01", {19, 453}},
-                                                 {"facemask", {19, 389}}}; // The shimmer tiles 64 pixels high over the face.
-    std::vector<DrawnQuad> expected = mistformHero;
-    for (int slot = 1; slot < 5; ++slot)
+    const std::vector<DrawnQuad> mistformSleeper = {{faces[1], {118, 389}}, {"sptext01", {118, 389}}, {"sptext01", {118, 453}},
+                                                    {"facemask", {118, 389}}}; // The shimmer tiles 64 pixels high over the face.
+    std::vector<DrawnQuad> expected = {{faces[0], {19, 389}}};
+    expected.insert(expected.end(), mistformSleeper.begin(), mistformSleeper.end());
+    for (int slot = 2; slot < 5; ++slot)
         expected.push_back({faces[slot], {nativeSlotX[slot], 389}});
     EXPECT_EQ(portraitQuads(quads.back()), expected);
     EXPECT_EQ(ringAndGems(quads.back()), expectedRingAndGems(0, {0}));
@@ -626,12 +627,16 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
     EXPECT_EQ(selected, tape(0, 4, 0));
     pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Apply(later, MASTERY_MASTER, 0, 0, -1);
     game.tick();
-    expected = mistformHero; // Mistform wins over party invisibility.
-    for (int slot = 1; slot < 5; ++slot) {
+    expected.clear();
+    for (int slot = 0; slot < 5; ++slot) {
         const Pointi position(nativeSlotX[slot], 389);
-        expected.insert(expected.end(), {{faces[slot], position}, {faces[slot], position}, {"facemask", position}}); // Drawn, darkened, masked.
+        if (slot == 1)
+            expected.insert(expected.end(), mistformSleeper.begin(), mistformSleeper.end()); // Mistform wins over party invisibility.
+        else
+            expected.insert(expected.end(), {{faces[slot], position}, {faces[slot], position}, {"facemask", position}}); // Drawn, darkened, masked.
     }
     EXPECT_EQ(portraitQuads(quads.back()), expected);
+    EXPECT_EQ(ringAndGems(quads.back()), expectedRingAndGems(0, {0}));
 }
 
 GAME_TEST(MM8PartyPanel, DISABLED_CaptureConditionFaces) {

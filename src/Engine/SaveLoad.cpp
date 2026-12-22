@@ -624,7 +624,7 @@ void quickSaveGame() {
         auto &index = engine->config->gameplay.QuickSavesCount;
         const int previous = index.value();
         index.cycleIncrement();
-        if (!mm8::saveSession(getCurrentQuickSave(), localization->str(LSTR_QUICKSAVE), mm8::SessionSaveBoundary::QuickInput)) {
+        if (!mm8::saveSession(getCurrentQuickSave(), localization->str(LSTR_QUICKSAVE), mm8::SessionSaveBoundary::BeforeTransition)) {
             index.setValue(previous);
             return;
         }

@@ -215,23 +215,46 @@ std::vector<int> standingMatches(std::span<const KillCheck> checks) {
 }
 
 std::vector<Vec3f> standsAround(const Actor &actor) {
-    // Floor spots around the monster in its own sector indoors, or on the ground below it outdoors.
+    // Floor spots around the monster with a clear view of it. A flyer is seen from far enough out to aim up at it.
     std::vector<Vec3f> result;
     const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
-    for (float distance : {220.0f, 150.0f, 320.0f}) {
+    const Vec3f center = actor.pos + Vec3f(0, 0, actor.height / 2);
+    std::vector<float> distances;
+    for (float reach : {120.0f, 200.0f, 60.0f, 300.0f})
+        distances.push_back(actor.radius + reach);
+    if (actor.monsterInfo.flying && !indoor) {
+        const float above = actor.pos.z - pOutdoor->pTerrain.heightByPos(actor.pos);
+        for (float scale : {2.0f, 3.0f})
+            distances.push_back(std::max<float>(actor.radius + 300, above * scale));
+    }
+    for (float distance : distances) {
         for (int step = 0; step < 8; ++step) {
             const float angle = step * std::numbers::pi_v<float> / 4;
             Vec3f stand = actor.pos + Vec3f(std::cos(angle), std::sin(angle), 0) * distance;
             if (indoor) {
-                int sector = 0;
-                int face = -1;
-                const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector, &face);
-                if (floor == -30000 || face == -1 || sector != actor.sectorId)
-                    continue; // A wall or another room, the party could stand nowhere there.
-                stand.z = floor + 1;
+                std::optional<float> found;
+                for (float probe : {40.0f, 200.0f, 400.0f}) {
+                    int sector = 0;
+                    int face = -1;
+                    const float floor = GetIndoorFloorZ(Vec3f(stand.x, stand.y, actor.pos.z + probe), &sector, &face);
+                    if (floor != -30000 && face != -1 && sector && (actor.monsterInfo.flying || std::abs(floor - actor.pos.z) <= 200)) {
+                        found = floor;
+                        break;
+                    }
+                }
+                if (!found)
+                    continue; // A wall or a drop, the party could stand nowhere there.
+                stand.z = *found + 1;
+                if (Check_LOS_Obscurred_Indoors(center, stand + Vec3f(0, 0, pParty->eyeLevel)))
+                    continue;
             } else {
-                const float ground = pOutdoor->pTerrain.heightByPos(stand);
-                stand.z = actor.monsterInfo.flying ? ground + 1 : std::max(ground, actor.pos.z) + 1;
+                if (pOutdoor->pTerrain.isWaterByPos(stand))
+                    continue;
+                stand.z = pOutdoor->pTerrain.heightByPos(stand) + 1;
+                if (!actor.monsterInfo.flying && std::abs(stand.z - actor.pos.z) > 200)
+                    continue;
+                if (Check_LOS_Obscurred_Outdoors_Bmodels(center, stand + Vec3f(0, 0, pParty->eyeLevel)))
+                    continue;
             }
             result.push_back(stand);
         }
@@ -239,14 +262,29 @@ std::vector<Vec3f> standsAround(const Actor &actor) {
     return result;
 }
 
+std::string actorState(int id) {
+    const Actor &actor = pActors[id];
+    return fmt::format("actor {} at ({}, {}, {}) state {} hp {} radius {} flying {}, party at ({}, {}, {})", id, actor.pos.x,
+        actor.pos.y, actor.pos.z, std::to_underlying(actor.aiState), actor.hp, actor.radius, actor.monsterInfo.flying,
+        pParty->pos.x, pParty->pos.y, pParty->pos.z);
+}
+
 void strikeDown(EngineController &game, int id) {
-    // The party steps up to the monster and the hero attacks until it falls.
-    for (int approach = 0; approach < 24 && standing(pActors[id]); ++approach) {
+    // The party steps up to the monster and the hero attacks until it falls. A walker is fought in melee reach, so no
+    // arrow flies past it into a monster the test spares. A flyer is shot down.
+    int spots = 0;
+    int unseen = 0;
+    int mispicked = 0;
+    int unreached = 0;
+    int swings = 0;
+    std::string last;
+    for (int approach = 0; approach < 32 && standing(pActors[id]); ++approach) {
         pActors[id].hp = 1; // Combat fixture, a blow or an arrow that lands fells the monster.
         pActors[id].monsterInfo.ac = 0;
         const std::vector<Vec3f> stands = standsAround(pActors[id]);
         if (stands.empty())
-            throw Exception("No floor around actor {} at ({}, {}, {})", id, pActors[id].pos.x, pActors[id].pos.y, pActors[id].pos.z);
+            throw Exception("No floor with a view around {}", actorState(id));
+        spots = stands.size();
         const Vec3f stand = stands[approach % stands.size()];
         const Vec3f aim = pActors[id].pos + Vec3f(0, 0, pActors[id].height / 2);
         const Vec2f delta = aim.xy() - stand.xy();
@@ -257,21 +295,37 @@ void strikeDown(EngineController &game, int id) {
         game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
         pParty->velocity = Vec3f();
         game.tick();
-        for (int frame = 0; frame < 60 && standing(pActors[id]); ++frame) {
+        for (int frame = 0; frame < 80 && standing(pActors[id]); ++frame) {
             try {
                 journey_test::aimAtActor(game, id);
-            } catch (const Exception &) {
+            } catch (const Exception &error) {
+                ++unseen;
+                last = error.what();
                 break; // Out of sight from here, the next approach comes from another side.
             }
-            if (engine->PickMouseForTargeting().pid != Pid::actor(id))
+            const Pid picked = engine->PickMouseForTargeting().pid;
+            if (picked != Pid::actor(id)) {
+                ++mispicked;
+                last = fmt::format("picked {} {}", std::to_underlying(picked.type()), picked.id());
                 break;
-            if (pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery)
-                game.pressAndReleaseKey(PlatformKey::KEY_A);
-            game.tick();
+            }
+            const float reach = (pActors[id].pos - pParty->pos).length() - pActors[id].radius;
+            if (!pActors[id].monsterInfo.flying && reach > 380) {
+                ++unreached;
+                last = fmt::format("{} out of reach", reach);
+                break; // The monster walked off, the next approach steps up to it again.
+            }
+            if (pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery) {
+                ++swings;
+                journey_test::tap(game, PlatformKey::KEY_A);
+            } else {
+                game.tick();
+            }
         }
     }
     if (standing(pActors[id]))
-        throw Exception("Actor {} still stands at ({}, {}, {})", id, pActors[id].pos.x, pActors[id].pos.y, pActors[id].pos.z);
+        throw Exception("Still standing after {} approaches over {} spots: {}. {} out of sight, {} picked something else, {} out "
+            "of reach, {} swings, last {}", 32, spots, actorState(id), unseen, mispicked, unreached, swings, last);
     for (int frame = 0; frame < 100 && pActors[id].aiState != Dead; ++frame)
         game.tick(); // The monster falls.
 }
@@ -312,18 +366,32 @@ int exitEvent() {
 }
 
 void walkOut(EngineController &game, int exit, std::optional<DungeonFaceInput> &input) {
-    // Uses the dungeon's way out and confirms the trip.
+    // Uses the dungeon's way out, confirms the trip and waits until the party can play on the map outside.
     const MapId source = engine->_currentLoadedMapId;
-    const auto &function = engine->_localEventMap.function(exit);
-    const auto move = std::ranges::find(function, EVENT_MoveToMap, &EvtInstruction::opcode);
-    const MapId target = pMapTable->GetMapInfo(move->str);
     if (input)
         repeatDungeonFaceInput(game, *input);
     else
-        input = useEventFace(game, exit, [&] { return offersDungeonDialog(exit) || leavesMap(source); });
-    if (offersDungeonDialog(exit))
-        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
-    finishDungeonTransition(game, target);
+        input = useEventFace(game, exit, [&] { return offersDungeonDialog(exit); });
+    auto *transition = dynamic_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get());
+    if (!offersDungeonDialog(exit) || !transition)
+        throw Exception("The way out of {} offers no trip, screen {}", pMapTable->pInfos[source].fileName,
+            std::to_underlying(current_screen_type));
+    const MapId target = transition->destination().map();
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    for (int frame = 0; frame < 300; ++frame) {
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        if (engine->_currentLoadedMapId == target && current_screen_type == SCREEN_NPC_DIALOGUE)
+            ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game)); // A greeting on arrival.
+        if (engine->_currentLoadedMapId == target && current_screen_type == SCREEN_GAME &&
+            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT) && !bDialogueUI_InitializeActor_NPC_ID)
+            return;
+        game.tick();
+    }
+    throw Exception("Walking out of {} did not settle at {}: map {}, screen {}, game state {}", pMapTable->pInfos[source].fileName,
+        pMapTable->pInfos[target].fileName, pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
+        std::to_underlying(current_screen_type), std::to_underlying(uGameState));
 }
 
 int timerFrames(std::span<const EvtInstruction> function) {
@@ -421,18 +489,23 @@ void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
 }
 
-void lootCorpse(EngineController &game, int id) {
-    // Clicks the corpse from beside it and drops whatever came onto the cursor into the hero's pack.
+void lootCorpse(EngineController &game, int id, ItemId item) {
+    // Clicks the corpse from beside it until the item it carried is in the party's packs.
+    std::string last = "no spot";
     for (const Vec3f &stand : standsAround(pActors[id])) {
-        const Vec2f delta = pActors[id].pos.xy() - stand.xy();
+        const Vec3f center = pActors[id].pos + Vec3f(0, 0, pActors[id].height / 2);
+        const Vec2f delta = center.xy() - stand.xy();
         const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+        const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+            180 / std::numbers::pi), -40, 40);
         pParty->velocity = Vec3f();
-        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, -30);
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
         pParty->velocity = Vec3f();
         game.tick();
         try {
             game.pointMouseAtActor(id);
-        } catch (const Exception &) {
+        } catch (const Exception &error) {
+            last = error.what();
             continue;
         }
         game.pressAndReleaseButton(BUTTON_LEFT);
@@ -441,9 +514,11 @@ void lootCorpse(EngineController &game, int id) {
             game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
             game.tick();
         }
-        return;
+        if (pParty->hasItem(item))
+            return;
+        last = "the click took nothing";
     }
-    throw Exception("Corpse {} can't be clicked from anywhere around it", id);
+    throw Exception("Corpse {} gave up no item {}: {}", actorState(id), std::to_underlying(item), last);
 }
 
 } // namespace bosses_test
@@ -655,6 +730,7 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
     const std::array<bt::KillCheck, 1> family = {{{KILL_CHECK_GROUPID, 5}}};
     ASSERT_FALSE(bt::standingMatches(family).empty());
     ASSERT_EQ(pActors[jailer].carriedItemId, prisonKey);
+    ASSERT_TRUE(bt::standing(pActors[jailer]));
     const auto door = [=] { return std::ranges::find(pIndoor->doors, cellDoorId, &BLVDoor::doorId)->state; };
 
     auto rescuedTape = tapes.questBit(rescued);
@@ -667,8 +743,10 @@ GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
     game.tick();
     const DungeonFaceInput input = useEventFace(game, cellDoor, [] { return pParty->pCharacters[0].portrait == PORTRAIT_NO; });
     ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, jailer));
-    ASSERT_NO_FATAL_FAILURE(bt::lootCorpse(game, jailer));
+    ASSERT_NO_FATAL_FAILURE(bt::lootCorpse(game, jailer, prisonKey));
     repeatDungeonFaceInput(game, input);
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
+        game.tick(); // The family speaks once the cell opens.
     ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
     ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
     for (int frame = 0; frame < 100 && door() != DOOR_OPEN; ++frame)
@@ -720,7 +798,7 @@ GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
         SCOPED_TRACE(temple);
         ASSERT_NO_FATAL_FAILURE(bt::arrive(game, temple));
         ASSERT_NO_FATAL_FAILURE(bt::takeFromChest(game, templeChestEvent, templeChest, cheese));
-        if (cheese != cheeses.back().second)
+        if (cheese != cheeses[1].second)
             continue;
         ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic)); // Two of three.
         ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(179)]);

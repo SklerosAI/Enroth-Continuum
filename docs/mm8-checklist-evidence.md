@@ -4016,6 +4016,12 @@ Every school an enhanced Minotaur can touch is tested before and after promotion
 school train each legal rank through real teachers, Grandmaster refuses with the Lord's name until promotion,
 and the other of Light and Dark refuses every step on both forms.
 
+### GF-O30
+
+A boat or stable trip to another map takes its fare after the departure autosave, as GrayFace does. The
+out01 boat autosave keeps the 200 gold the party held, and reloading it leaves the fare in hand. The frozen tests
+and the profile went red on the unfixed source, and the option off keeps the native order.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

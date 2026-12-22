@@ -501,3 +501,6 @@ face and sky restore rows close. The round reaches fifty-seven of two hundred wh
 
 Enhanced Minotaur training agrees across trainers, guilds, books, casting and the skill screen. The round
 reaches fifty-nine of two hundred whole requirements.
+
+Travel fares leave after the departure autosave, so reloading it no longer loses the fare. The round
+reaches sixty of two hundred whole requirements.

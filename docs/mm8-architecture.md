@@ -959,7 +959,12 @@ frozen copied context, and unbound names, portraits, professions and unsupported
 
 The source helper enables disk persistence only with explicit `--user-path`. Startup validates the MM8 title marker,
 configuration/log paths and save directory before configuration writes, rejects foreign-title state and requires
-profile and game-data directories to be disjoint. Save/Load uses the native ten-row layout. A save requires a settled
+profile and game-data directories to be disjoint. A missing, unreadable or wrong-type profile folder, configuration
+file, logs folder or saves folder refuses startup with a message naming the path and the platform error, and so does
+a configuration file that doesn't parse. Save, load and the configuration write at exit check the same endpoints
+again. An endpoint removed, replaced or made unreadable during a session refuses saving and loading with a status
+line naming it, or a Main Menu refusal for Load, and leaves the configuration unsaved. No refusal deletes, moves or
+rewrites the player's files. Save/Load uses the native ten-row layout. A save requires a settled
 action boundary and refuses the native MM8 Arena in every mode, including autosave. RAM map parking remains
 independent of durable-save success.
 

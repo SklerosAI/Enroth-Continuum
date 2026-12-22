@@ -610,6 +610,12 @@ when corrupt autosave refuses. The second process checks GUI load, loaded-sessio
 failed-write menu/receipt preservation and read-only backup recovery. The third process loads the retained resave
 through Main Menu and checks the preserved unknown entry. See [MM8 status](mm8-status.md) for verified gate results.
 
+`MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseQuickSave`, `MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseSaveMenu`
+and `MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseLoadMenu` are exact writer filters for the same disposable
+profile, one process each. Each one saves a hero through the Save menu, makes the profile's saves folder unreadable,
+then presses F5 or opens Save or Load from the game menu. The status line must name the saves folder, the game keeps
+running and `save000.mm8` stays unchanged. The tests restore the folder's permissions and skip when run as root.
+
 `MM8RegisteredCreation.NativeStatAndSkillPixelsChangeOnlyTheirDisplayedOwners` clicks the native stat and skill
 slots by screen coordinates. `VoiceControlsKeepTheSelectedFaceClassAndAttributes` checks independent voice input,
 Default and complete bounded voice cycles for both native sexes. The existing exact creation capture filters

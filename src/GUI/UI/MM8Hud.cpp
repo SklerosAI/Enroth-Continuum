@@ -252,9 +252,7 @@ static bool showsBuffMarker(const Character &character) {
  */
 static void drawVitalBar(GraphicsImage *image, Pointi position, double ratio) {
     const int skip = static_cast<int>((1.0 - std::min(ratio, 1.0)) * image->height()); // MM8-Rel.exe truncates.
-    render->SetUIClipRect(Recti(position.x, position.y + skip, image->width(), image->height() - skip));
-    render->DrawQuad2D(image, position);
-    render->ResetUIClipRect();
+    render->DrawQuad2D(image, Recti(0, skip, image->width(), image->height() - skip), position + Pointi(0, skip));
 }
 
 static void drawVitalBars() {
@@ -276,7 +274,7 @@ static void drawPartyPanel() {
     const bool invisible = pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active();
     for (int i = 0; i < pParty->pCharacters.size(); i++) {
         render->DrawQuad2D(portraitImage(i), mm8HudPortraitPosition(i));
-        if (invisible || pParty->pCharacters[i].IsPetrified())
+        if (invisible || pParty->pCharacters[i].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active())
             render->DrawQuad2D(assets->getIcon(mm8HudPortraitMask), mm8HudPortraitPosition(i));
     }
     if (pParty->hasActiveCharacter())

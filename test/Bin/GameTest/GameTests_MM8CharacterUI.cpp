@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <exception>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -15,6 +16,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
@@ -125,6 +127,98 @@ static void learnFirstAid() {
     caster.setSkillValue(SKILL_BODY, CombinedSkillValue(5, MASTERY_NOVICE));
     caster.setSpellKnown(SPELL_BODY_FIRST_AID, true);
     caster.mana = 100;
+}
+
+static constexpr std::array<int, 5> nativeSlotX = {{19, 118, 213, 308, 405}}; // MM8-Rel.exe 0x4FF9E0.
+static constexpr std::array<int, 5> nativeVitalFrameX = {{84, 181, 277, 373, 468}}; // MM8-Rel.exe 0x4F59A4.
+static constexpr std::array<int, 4> nativeEmptySlotCoverX = {{110, 208, 305, 403}}; // MM8-Rel.exe 0x4CA5DE to 0x4CA647.
+
+static void removeMonsters() {
+    // Takes the monsters off the map, so that none raises the alert that recolors the readiness gems.
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+}
+
+static Pointi portraitCenter(int slot) {
+    return {nativeSlotX[slot] + 31, 389 + 40};
+}
+
+static std::string nativeFace(int slot, int frame) {
+    // Face set and frame both count from 1 in the icon name.
+    return fmt::format("pc{:02}-{:02}", static_cast<int>(pParty->pCharacters[slot].uCurrentFace) + 1, frame);
+}
+
+static bool isReadinessGem(const DrawnQuad &quad) {
+    return quad.texture == "statg" || quad.texture == "staty" || quad.texture == "statr";
+}
+
+static bool isPortraitQuad(const DrawnQuad &quad) {
+    // A face or a mask, but not the selection ring drawn at the same place.
+    return quad.position.y == 389 && std::ranges::find(nativeSlotX, quad.position.x) != nativeSlotX.end() && quad.texture != "selring";
+}
+
+static std::vector<DrawnQuad> portraitQuads(const AccessibleVector<DrawnQuad> &frame) {
+    return frame.filter(&isPortraitQuad);
+}
+
+static std::vector<DrawnQuad> panelLayout(const AccessibleVector<DrawnQuad> &frame) {
+    // The party panel with the animated faces reduced to where they are drawn.
+    std::vector<DrawnQuad> result;
+    for (const DrawnQuad &quad : frame) {
+        if (isPortraitQuad(quad))
+            result.push_back({"portrait", quad.position});
+        else if (quad.texture == "selring" || isReadinessGem(quad) || quad.texture == "manafrm" || quad.texture.starts_with("ibshield"))
+            result.push_back(quad);
+    }
+    return result;
+}
+
+static std::vector<DrawnQuad> expectedPanel(int size, int selected) {
+    // MM8-Rel.exe 0x4CA371 draws the faces, the ring, the gems, the bar frames and then the covers of the empty slots.
+    std::vector<DrawnQuad> result;
+    for (int slot = 0; slot < size; ++slot)
+        result.push_back({"portrait", {nativeSlotX[slot], 389}});
+    result.push_back({"selring", {nativeSlotX[selected], 389}});
+    for (int slot = 0; slot < size; ++slot)
+        result.push_back({"statg", {nativeSlotX[slot] - 8, 458}});
+    for (int slot = 0; slot < size; ++slot)
+        result.push_back({"manafrm", {nativeVitalFrameX[slot], 429}});
+    for (int slot = size; slot < 5; ++slot)
+        result.push_back({fmt::format("ibshield{:02}", slot), {nativeEmptySlotCoverX[slot - 1], 388}});
+    return result;
+}
+
+static std::vector<DrawnQuad> ringAndGems(const AccessibleVector<DrawnQuad> &frame) {
+    return frame.filter([](const DrawnQuad &quad) { return quad.texture == "selring" || isReadinessGem(quad); });
+}
+
+static std::vector<DrawnQuad> expectedRingAndGems(int selected, std::initializer_list<int> ready) {
+    // Pass -1 for a party with nobody selected.
+    std::vector<DrawnQuad> result;
+    if (selected >= 0)
+        result.push_back({"selring", {nativeSlotX[selected], 389}});
+    for (int slot : ready)
+        result.push_back({"statg", {nativeSlotX[slot] - 8, 458}});
+    return result;
+}
+
+static std::vector<DrawnQuad> vitalBarsAt(const AccessibleVector<DrawnQuad> &frame, int x) {
+    return frame.filter([x](const DrawnQuad &quad) {
+        return quad.position.x == x && (quad.texture == "manag" || quad.texture == "many" || quad.texture == "manar" || quad.texture == "manab");
+    });
+}
+
+static std::vector<DrawnQuad> expectedVitalBar(std::string_view texture, int x, int points, int maxPoints) {
+    // MM8-Rel.exe 0x41B67A starts the 49 pixel bar at y 430 and cuts the missing part off its top, truncated.
+    const double ratio = std::min(1.0, static_cast<double>(points) / maxPoints);
+    return {{std::string(texture), {x, 430 + static_cast<int>((1.0 - ratio) * 49)}}};
+}
+
+static void waitForRecovery(EngineController &game, int slot) {
+    for (int frame = 0; pParty->pCharacters[slot].timeToRecovery > 0_ticks; ++frame) {
+        ASSERT_LT(frame, 200);
+        game.tick();
+    }
 }
 
 GAME_TEST(MM8CharacterUI, FifthKeySelectsAndCanBeRebound) {
@@ -380,4 +474,156 @@ GAME_TEST(MM7CharacterKeys, FifthDigitKeepsTheFirstHirelingAction) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8PartyPanel, EveryPartySizeShowsItsMembersAndCoversTheEmptySlots) {
+    // Each member has a face, a gem and a bar frame in its slot, each empty slot has its cover, and only members can be selected.
+    createHero(game);
+    removeMonsters();
+    auto quads = tapes.hudQuads();
+    auto selected = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    test.startTaping();
+    game.tick();
+    recruitFixture(2);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, portraitCenter(2));
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, portraitCenter(0));
+    game.tick();
+    for (int roster : {3, 4, 5}) {
+        recruitFixture(roster);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, portraitCenter(3));
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(selected, tape(0, 1, 0, 4, 3));
+    EXPECT_EQ(quads.map(panelLayout).unique(), tape(expectedPanel(1, 0), expectedPanel(2, 0), expectedPanel(2, 1), expectedPanel(2, 0),
+                                                     expectedPanel(3, 0), expectedPanel(4, 0), expectedPanel(5, 0), expectedPanel(5, 4),
+                                                     expectedPanel(5, 3)));
+}
+
+GAME_TEST(MM8PartyPanel, VitalBarsShrinkAndRecolorWithTheirPoints) {
+    // The health bar is green above half, yellow above a quarter and red down to one point, both bars lose their top as points go, and no
+    // points means no bar.
+    createHero(game);
+    recruitFixture(2);
+    removeMonsters();
+    Character &hero = pParty->pCharacters[0];
+    Character &cleric = pParty->pCharacters[1];
+    const int maxHealth = hero.GetMaxHealth();
+    const int maxMana = cleric.GetMaxMana();
+    ASSERT_GE(maxHealth, 8);
+    ASSERT_GE(maxMana, 4);
+    hero.health = maxHealth;
+    cleric.mana = maxMana;
+    auto quads = tapes.hudQuads();
+    auto health = charTapes.hp(0);
+    auto mana = charTapes.mp(1);
+    test.startTaping();
+    game.tick();
+    for (int points : {maxHealth + 5, maxHealth / 2 + 1, maxHealth / 2, maxHealth / 4 + 1, maxHealth / 4, 1, 0}) {
+        hero.health = points;
+        game.tick();
+    }
+    for (int points : {maxMana / 2, 1, 0}) {
+        cleric.mana = points;
+        game.tick();
+    }
+    EXPECT_EQ(health, tape(maxHealth, maxHealth + 5, maxHealth / 2 + 1, maxHealth / 2, maxHealth / 4 + 1, maxHealth / 4, 1, 0));
+    EXPECT_EQ(mana, tape(maxMana, maxMana / 2, 1, 0));
+    EXPECT_EQ(quads.map([](const AccessibleVector<DrawnQuad> &frame) { return vitalBarsAt(frame, 85); }).unique(),
+              tape(expectedVitalBar("manag", 85, maxHealth, maxHealth), expectedVitalBar("manag", 85, maxHealth / 2 + 1, maxHealth),
+                   expectedVitalBar("many", 85, maxHealth / 2, maxHealth), expectedVitalBar("many", 85, maxHealth / 4 + 1, maxHealth),
+                   expectedVitalBar("manar", 85, maxHealth / 4, maxHealth), expectedVitalBar("manar", 85, 1, maxHealth),
+                   std::vector<DrawnQuad>()));
+    EXPECT_EQ(quads.map([](const AccessibleVector<DrawnQuad> &frame) { return vitalBarsAt(frame, 186); }).unique(),
+              tape(expectedVitalBar("manab", 186, maxMana, maxMana), expectedVitalBar("manab", 186, maxMana / 2, maxMana),
+                   expectedVitalBar("manab", 186, 1, maxMana), std::vector<DrawnQuad>()));
+}
+
+GAME_TEST(MM8PartyPanel, RecoveringMemberHasNoGemAndHandsOnTheSelection) {
+    // A recovering member has no gem and passes the selection to a ready member, and its gem comes back once it recovers.
+    createHero(game);
+    removeMonsters();
+    Character &hero = pParty->pCharacters[0];
+    if (InventoryEntry bow = hero.inventory.entry(ITEM_SLOT_BOW))
+        hero.inventory.take(bow); // With nothing in reach and no bow, an attack is a swing at the air.
+    const PlatformKey attack = engine->config->keybindings.Attack.value();
+    auto quads = tapes.hudQuads();
+    auto selected = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    auto recovering = charTapes.isRecovering(0);
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(attack);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(waitForRecovery(game, 0));
+    recruitFixture(2);
+    game.tick();
+    game.pressAndReleaseKey(attack);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(waitForRecovery(game, 0));
+    engine->config->gameplay.FixMM8InactivePlayersActing.setValue(false);
+    game.pressAndReleaseKey(attack);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(waitForRecovery(game, 0));
+    EXPECT_EQ(recovering, tape(false, true, false, true, false, true, false));
+    EXPECT_EQ(selected, tape(0, -1, 0, 1, 0, 1));
+    EXPECT_EQ(quads.map(ringAndGems).unique(), tape(expectedRingAndGems(0, {0}), expectedRingAndGems(-1, {}), expectedRingAndGems(0, {0}),
+                                                     expectedRingAndGems(0, {0, 1}), expectedRingAndGems(1, {1}), expectedRingAndGems(0, {1}),
+                                                     expectedRingAndGems(0, {0, 1}), expectedRingAndGems(1, {1}), expectedRingAndGems(1, {0, 1})));
+}
+
+GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
+    // A stoned face was drawn under the invisibility mask and a Mistform face without it. A condition shows its expression or the dead or
+    // eradicated face, and a member who can't act can't be selected.
+    createHero(game);
+    fillFiveSlots();
+    removeMonsters();
+    auto quads = tapes.hudQuads();
+    auto selected = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    const Time later = pParty->GetPlayingTime() + Duration::fromHours(1);
+    pParty->pCharacters[0].SetCondition(CONDITION_WEAK, 0);
+    pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(later, MASTERY_MASTER, 0, 0, 0);
+    pParty->pCharacters[1].SetCondition(CONDITION_SLEEP, 0);
+    pParty->pCharacters[2].SetCondition(CONDITION_PETRIFIED, 0);
+    pParty->pCharacters[3].SetCondition(CONDITION_DEAD, 0);
+    pParty->pCharacters[4].SetCondition(CONDITION_ERADICATED, 0);
+    game.tick(2); // The first frame still draws the old expressions, then the condition expressions take over.
+    EXPECT_EQ(portraitQuads(quads.back()), std::vector<DrawnQuad>({{nativeFace(0, 3), {19, 389}}, {"facemask", {19, 389}},
+                                                                    {nativeFace(1, 4), {118, 389}}, {nativeFace(2, 12), {213, 389}},
+                                                                    {"dead", {308, 389}}, {"eradcate", {405, 389}}}));
+    EXPECT_EQ(ringAndGems(quads.back()), expectedRingAndGems(0, {0}));
+    const auto healthBars = quads.back().filter([](const DrawnQuad &quad) {
+        return quad.texture == "manag" || quad.texture == "many" || quad.texture == "manar";
+    });
+    EXPECT_EQ(healthBars.map([](const DrawnQuad &quad) { return quad.position.x; }), tape(85, 182, 278));
+    for (PlatformKey key : {PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3, PlatformKey::KEY_DIGIT_4, PlatformKey::KEY_DIGIT_5}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseButton(BUTTON_LEFT, portraitCenter(2));
+    game.tick();
+    EXPECT_EQ(selected, tape(0, 4, 0));
+    pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Apply(later, MASTERY_MASTER, 0, 0, -1);
+    game.tick();
+    EXPECT_EQ(portraitQuads(quads.back()), std::vector<DrawnQuad>({{nativeFace(0, 3), {19, 389}}, {"facemask", {19, 389}},
+                                                                    {nativeFace(1, 4), {118, 389}}, {"facemask", {118, 389}},
+                                                                    {nativeFace(2, 12), {213, 389}}, {"facemask", {213, 389}},
+                                                                    {"dead", {308, 389}}, {"facemask", {308, 389}},
+                                                                    {"eradcate", {405, 389}}, {"facemask", {405, 389}}}));
 }

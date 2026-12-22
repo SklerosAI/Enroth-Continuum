@@ -792,7 +792,8 @@ face, native sex and independent voice. These assets and saves stay private.
 
 The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
-behavior. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.
+behavior. `MM8PartyPanel.*` checks the party panel's faces, covers, bars, gems, ring and condition masks
+through its drawn quads. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.
 
 `MM8Paperdoll.*` and `MM8CharacterSkills.*` cover the native character-record equipment layers, fifth member,
 portrait-only fallbacks, jewelry targets, native skill groups, rank purchases and stale-message refusal. The exact

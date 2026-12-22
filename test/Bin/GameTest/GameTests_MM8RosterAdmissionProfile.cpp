@@ -1,4 +1,3 @@
-#include <cstdio>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -463,44 +462,4 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_ReloadProfile) {
     game.pressAndReleaseKey(PlatformKey::KEY_F9);
     finishAdmissionProfileLoad(game);
     expectAdmittedBank();
-}
-
-GAME_TEST(MM8RosterAdmissionProbe, InnDoor) {
-    game.startNewGame();
-    constexpr HouseId inn = static_cast<HouseId>(185);
-    for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
-        const BLVFace &face = pOutdoor->faces[faceId];
-        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
-            continue;
-        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [](const EvtInstruction &instruction) {
-                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == inn;
-            }))
-            continue;
-        const Vec3f center = face.boundingBox.center();
-        Vec3f approach = center + face.facePlane.normal * 220;
-        approach.z -= pParty->eyeLevel;
-        const Vec2f delta = center.xy() - approach.xy();
-        game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
-        printf("PROBE inn face %zu center %.0f %.0f %.0f normal %.2f %.2f %.2f party %.0f %.0f %.0f ground %.0f eye %d\n", faceId,
-               center.x, center.y, center.z, face.facePlane.normal.x, face.facePlane.normal.y, face.facePlane.normal.z,
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, pOutdoor->pTerrain.heightByPos(pParty->pos), pParty->eyeLevel);
-        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-        game.tick();
-        printf("PROBE inn face %zu after-space screen %d party z %.0f\n", faceId, static_cast<int>(current_screen_type), pParty->pos.z);
-        if (current_screen_type == SCREEN_GAME) {
-            try {
-                game.pointMouseAtFace(faceId);
-                game.pressAndReleaseButton(BUTTON_LEFT);
-                game.tick();
-                printf("PROBE inn face %zu after-click screen %d\n", faceId, static_cast<int>(current_screen_type));
-                game.tick();
-                printf("PROBE inn face %zu after-click2 screen %d\n", faceId, static_cast<int>(current_screen_type));
-            } catch (const std::exception &e) {
-                printf("PROBE inn face %zu point-threw %s\n", faceId, e.what());
-            }
-        }
-        fflush(stdout);
-        if (current_screen_type != SCREEN_GAME)
-            game.goToGame();
-    }
 }

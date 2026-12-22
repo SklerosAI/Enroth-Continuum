@@ -82,7 +82,7 @@ UNIT_TEST(MM8FortuneState, MalformedOrDuplicateProvenanceRefusesWithoutReplacing
 
 UNIT_TEST(MM8FortuneState, AChestThatIdentifiesItsLootNeedsVersionTwoAndVersionOneReceiptsStillLoad) {
     // A chest receipt records whether the shipped chest identifies its loot. Receipts written before that decode as
-    // chests that don't, and a version2 packet must carry at least one chest that does.
+    // chests that don't, and a version 2 packet must carry at least one chest that does.
     auto state = sampleFortuneState();
     const auto legacy = mm8::encodeFortuneState(state);
     ASSERT_EQ(legacy.str()[4], 1);

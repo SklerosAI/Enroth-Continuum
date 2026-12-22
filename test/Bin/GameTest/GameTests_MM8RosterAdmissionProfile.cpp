@@ -31,6 +31,7 @@
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIMainMenu.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -315,6 +316,10 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_AdmitProfile) {
     // Explicit later-calendar fixture: admission must instantiate at1266, never the catalog's1172 sample epoch.
     pParty->playing_time = Time::fromYears(94) + Duration::fromHours(9);
     pParty->last_regenerated = pParty->playing_time;
+    game.tick(); // The later calendar makes the island's daily 10:00 greeting due, and the timer poll opens it.
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    EXPECT_EQ(speakingNpcId, 31); // S'ton.
+    game.goToGame();
     enterAdmissionInn(game);
     game.pressGuiButton("MM8Inn_ConfiguredRecruits");
     game.tick();

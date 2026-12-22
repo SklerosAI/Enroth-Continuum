@@ -150,8 +150,8 @@ UNIT_TEST(MM8ResourceCensus, LanguagePayloadsDecode) {
 }
 
 UNIT_TEST(MM8ResourceCensus, LanguageArchiveRefusesNamesThatDifferOnlyInCase) {
-    // A language archive whose long names differ only in case opens only when duplicates are allowed, and then reads
-    // the first of them.
+    // A language archive with two entries whose names differ only in case is refused. When duplicates are allowed,
+    // the first entry in directory order is the one read.
     LodInfo info;
     info.version = LOD_VERSION_MM8;
     info.description = "Language LOD";
@@ -159,15 +159,22 @@ UNIT_TEST(MM8ResourceCensus, LanguageArchiveRefusesNamesThatDifferOnlyInCase) {
     Blob lod;
     BlobOutputStream stream(&lod, "language.lod");
     LodWriter writer(&stream, info);
-    writer.write("Long_Sample_Name_Of_A_Voice.wav", Blob::fromString("first"));
-    writer.write("long_sample_name_of_a_voice.wav", Blob::fromString("second"));
+    writer.write("a.wav", Blob::fromString("first"));
+    writer.write("b.wav", Blob::fromString("second"));
     writer.close();
     stream.close();
+    std::string bytes(lod.str());
+    const size_t second = bytes.find("b.wav");
+    ASSERT_NE(second, std::string::npos);
+    bytes[second] = 'A'; // LodWriter folds names to lower case, so the duplicate is made in the written directory.
+    const Blob duplicated = Blob::fromString(std::move(bytes));
 
-    EXPECT_THROW(LodReader(Blob::copy(lod)), Exception);
-    LodReader reader(Blob::copy(lod), LOD_ALLOW_DUPLICATES);
-    EXPECT_EQ(reader.ls().size(), 2);
-    EXPECT_EQ(reader.read("LONG_SAMPLE_NAME_OF_A_VOICE.WAV").str(), "first");
+    EXPECT_THROW(LodReader(Blob::copy(duplicated)), Exception);
+    LodReader reader(Blob::copy(duplicated), LOD_ALLOW_DUPLICATES);
+    EXPECT_EQ(reader.directoryEntryCount(), 2u);
+    EXPECT_EQ(reader.entryNameAtDirectoryIndex(2), "A.wav");
+    EXPECT_EQ(reader.ls(), std::vector<std::string>({"a.wav"}));
+    EXPECT_EQ(reader.read("A.WAV").str(), "first");
 }
 
 UNIT_TEST(MM8ResourceCensus, BinaryTablesRejectTrailingAndMissingBytes) {

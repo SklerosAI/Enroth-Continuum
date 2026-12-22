@@ -348,6 +348,35 @@ UNIT_TEST(MM8QuestDataFixes, SilverDustCargoSetsItsOwnQuestBits) {
     }
 }
 
+UNIT_TEST(MM8QuestDataFixes, CargoRefusalChecksThePriceBeforeAnyQuestBit) {
+    // A trade cargo seller who refused a party short of gold had already cleared a cargo quest bit.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("global.evt").str());
+    const std::initializer_list<int> topics = {250, 252, 254, 256, 258, 260, 262, 264, 266};
+    for (const auto &[dust, hash] : {
+            std::tuple{false, "df0cc0a46087f11958b86b26de6b3174c903b35254b663316af14eec9289a60a"},
+            std::tuple{true, "bc8ecb82c1aca4459689da0ddf27e925de6c680c6e1dc324c47b36692d50d5c8"}}) {
+        SCOPED_TRACE(dust);
+        const auto patch = [dust](GameTitle title, std::string_view bytes) {
+            return mm8::patchedQuestDataFile(title, "global.evt", bytes, false, false, false, false, false, false, false,
+                                             false, false, false, false, dust, true);
+        };
+        const auto fixed = patch(GameTitle::MM8, original);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        EXPECT_EQ(original.size(), fixed->size());
+        EXPECT_EQ(outside(original, topics), outside(*fixed, topics));
+        EXPECT_FALSE(patch(GameTitle::MM8, *fixed));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(patch(title, original));
+        std::string modified(original);
+        modified.back() ^= 1;
+        EXPECT_FALSE(patch(GameTitle::MM8, modified));
+    }
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)

@@ -633,6 +633,10 @@ class GameConfig : public Config {
             "bought and withdraws the offer, as every other trade cargo does. In vanilla it marked Heartwood of Jadame "
             "instead, so Journey kept selling the dust at full price. Modified scripts remain as supplied. Read at resource "
             "initialization."};
+        Bool FixMM8CargoRefusal = {this, "fix_mm8_cargo_refusal", true,
+            "MM8 only. A trade cargo seller in a recognized original global script who refuses a party short of gold "
+            "leaves every quest bit as it was. In vanilla the topic cleared a cargo quest bit before it checked the gold, "
+            "so a refusal could withdraw the offer. Modified scripts remain as supplied. Read at resource initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

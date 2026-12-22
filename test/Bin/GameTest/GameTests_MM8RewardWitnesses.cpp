@@ -26,6 +26,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -38,6 +39,9 @@
 #include "GUI/UI/UIHouses.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
 
 static constexpr std::array<size_t, 5> rewardWitnessParty = {0, 7, 11, 28, 49};
 static constexpr ItemId heldLongsword = static_cast<ItemId>(1);
@@ -104,6 +108,11 @@ static int itemsHeld(int lowest, int highest) {
 static int itemsEverywhere(int lowest, int highest) {
     // Items with native numbers in the range on the cursor, in every active member's inventory and in the loaded map.
     return itemsOnGround(lowest, highest) + itemsHeld(lowest, highest);
+}
+
+static void reloadGlobalEvents() {
+    MM7_LoadLods();
+    engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
 }
 
 static void enterAtStartPoint(EngineController &game, std::string_view map) {
@@ -552,5 +561,69 @@ GAME_TEST(MM8RewardWitnesses, TopicItemRewardsRefuseOneReagentOrOneGoldShort) {
         EXPECT_EQ(latch, tape(false));
         if (quest)
             EXPECT_EQ(*quest, tape(true));
+    }
+}
+
+GAME_TEST(MM8RewardWitnesses, CargoTopicOneGoldShortKeepsEveryQuestBit) {
+    // A trade cargo seller who refused a party one gold short had already cleared a cargo quest bit, and when that bit
+    // was the one that offered the cargo again the refusal withdrew the offer.
+    namespace rw = reward_witness_test;
+    struct CargoBits {
+        int event;
+        int cleared; // Quest bit the topic clears when pressed.
+        int offered; // Quest bit that offers the topic even after a purchase withdrew it.
+    };
+    static constexpr std::array<CargoBits, 9> cargoBits = {{
+        {250, 251, 252}, {252, 250, 250}, {254, 251, 251}, {256, 255, 255}, {258, 253, 253},
+        {260, 254, 254}, {262, 267, 258}, {264, 265, 256}, {266, 266, 257},
+    }};
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8CargoRefusal.setValue(true);
+        reloadGlobalEvents();
+    });
+    for (bool fixed : {true, false}) {
+        for (const rw::TopicReward &row : rw::topicRewards) {
+            if (!row.price)
+                continue;
+            SCOPED_TRACE(fmt::format("fixed {} event {}", fixed, row.event));
+            const auto bits = std::ranges::find(cargoBits, row.event, &CargoBits::event);
+            ASSERT_NE(bits, cargoBits.end());
+            test.prepareForNextTest();
+            config.FixMM8CargoRefusal.setValue(fixed);
+            reloadGlobalEvents();
+            ASSERT_NO_FATAL_FAILURE(beginRewardWitness(game));
+            NPCData &npc = pNPCStats->pNPCData[row.npc];
+            topicSlot(npc, row.slot) = row.event;
+            for (int bit : {bits->cleared, bits->offered, row.latch})
+                pParty->_questBits.set(static_cast<QuestBit>(bit)); // Bought before, withdrawn and offered again.
+            pParty->SetGold(row.price - 1, true);
+            ASSERT_NO_FATAL_FAILURE(rw::meetTopicNpc(game, row));
+            ASSERT_NE(topicButton(row.slot), nullptr);
+            const EvtInstruction &refusal = engine->_globalEventMap.instruction(row.event, 15);
+            ASSERT_EQ(refusal.opcode, EVENT_ShowMessage);
+            const std::string refusalText = pNPCTopics.at(refusal.data.text_id - 1).pText;
+            auto gold = tapes.gold();
+            auto cargo = tapes.custom([&row] { return itemsEverywhere(row.reward, row.reward); });
+            auto cleared = tapes.questBit(static_cast<QuestBit>(bits->cleared));
+            auto offered = tapes.questBit(static_cast<QuestBit>(bits->offered));
+            auto withdrawn = tapes.questBit(static_cast<QuestBit>(row.latch));
+            auto shown = tapes.custom([&row] { return topicButton(row.slot) != nullptr; });
+            auto reply = tapes.custom([] { return current_npc_text; });
+            test.startTaping();
+            game.tick();
+
+            ASSERT_NO_FATAL_FAILURE(pressTopic(game, row.slot));
+            test.stopTaping();
+
+            EXPECT_EQ(gold, tape(row.price - 1));
+            EXPECT_EQ(cargo, tape(0));
+            EXPECT_EQ(reply.back(), refusalText);
+            EXPECT_EQ(withdrawn, tape(true));
+            EXPECT_EQ(cleared, fixed ? tape(true) : tape(true, false));
+            const bool keepsOffer = fixed || bits->offered != bits->cleared;
+            EXPECT_EQ(offered, keepsOffer ? tape(true) : tape(true, false));
+            EXPECT_EQ(shown, keepsOffer ? tape(true) : tape(true, false));
+        }
     }
 }

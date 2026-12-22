@@ -50,6 +50,8 @@ class ResourceManager {
      *                                  after two months.
      * @param mm8RavenshoreEvents       Apply the recognized Ravenshore pirate invasion delay and Vault of Time repair.
      * @param mm8SilverDustCargo        Make the recognized Silver Dust of the Sea purchase set its own cargo quest bits.
+     * @param mm8CargoRefusal           Make a recognized trade cargo topic that refuses a party short of gold leave its
+     *                                  quest bits alone.
      * @param mm8VoltylBorder           Remove the black frame around the recognized original `voltylX` bitmap.
      * @param mm8ScoreBackground        Remove the pale fringe from the recognized original `scoreBG` icon.
      * @param mm8MonsterPalettes        Recolour the MM8 monster variants whose original palettes are recognized, see
@@ -60,8 +62,8 @@ class ResourceManager {
               bool mm8HeartDepartureRewards = true, bool mm8GuardReload = true, bool mm8DragonTopic = true,
               bool mm8CauriRescue = true, bool mm8DysonRecruitment = true, bool mm8EntranceFacing = true,
               bool mm8SecretPerception = true, bool mm8BlackmailWererats = true, bool mm8GuardCalm = true,
-              bool mm8RavenshoreEvents = true, bool mm8SilverDustCargo = true, bool mm8VoltylBorder = true,
-              bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true);
+              bool mm8RavenshoreEvents = true, bool mm8SilverDustCargo = true, bool mm8CargoRefusal = true,
+              bool mm8VoltylBorder = true, bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -201,6 +203,7 @@ class ResourceManager {
     bool _mm8GuardCalm = true;
     bool _mm8RavenshoreEvents = true;
     bool _mm8SilverDustCargo = true;
+    bool _mm8CargoRefusal = true;
     bool _mm8VoltylBorder = true;
     bool _mm8ScoreBackground = true;
     std::unordered_map<int, Palette> _mm8MonsterPalettes;

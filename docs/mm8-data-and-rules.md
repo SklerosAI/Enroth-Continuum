@@ -1674,6 +1674,17 @@ after one sale, as the other cargo sellers do. See [the correction](../src/Engin
 [data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
 [the purchase](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
 
+Each of those nine topics clears a cargo quest bit at step 7, before step 8 compares the party's gold with the price,
+so a party one gold short still loses that bit. In events 252 to 260 the cleared bit is the one whose CanShow step
+offers the topic again after a purchase withdrew it, and the refusal then withdraws the offer. Quest bits 250 to 267
+are read and written only by global events 250 to 267 in the 62 MM8 scripts. The patched `global.evt` in
+[the GrayFace patch reference](mm8-grayface-patch-reference.md) changes none of these events. Default-on
+`gameplay.fix_mm8_cargo_refusal` reorders steps 7 to 9 of each topic in the recognized original `global.evt` so the
+price check comes first and the clear runs only on a purchase, still before the purchase's own quest bit writes. A
+refusal then changes no quest bit. See
+[the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp) and
+[the refusal](../test/Bin/GameTest/GameTests_MM8RewardWitnesses.cpp).
+
 ## Native body and class equipment admission
 
 Original MM8 wear admission at `0x49326F` checks appearance separately from class. Native Minotaur faces reject

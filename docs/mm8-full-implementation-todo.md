@@ -1102,7 +1102,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 
 - [x] **FORTUNE-01** Port unified chest and non-chest reroll behavior through verified MM8 providers.
 - [x] **FORTUNE-02** Keep launch enablement, session dice checkbox and chest-only compatibility distinct.
-- [ ] **FORTUNE-03** Preserve random chest-slot provenance, fixed items, flags, traps and eligibility.
+- [x] **FORTUNE-03** Preserve random chest-slot provenance, fixed items, flags, traps and eligibility.
 - [x] **FORTUNE-04** Implement monster gold/drop/item rerolls and once-only corpse/source retirement.
 - [x] **FORTUNE-05** Implement clicked random-event item rerolls without replaying unrelated event effects.
 - [x] **FORTUNE-06** Implement MM8 bounty rerolls using eligible pools and current completion/period state.
@@ -1496,7 +1496,7 @@ file-level aliases accounted for without counting them as additional fixes.
 ### Data and script fixes
 
 - [x] **GF-D1** Close [D1](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D2** Close [D2](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D2** Close [D2](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D3** Close [D3](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D4** Close [D4](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D5** Close [D5](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
@@ -1505,11 +1505,11 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-D8** Close [D8](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D9** Close [D9](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D10** Close [D10](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D11** Close [D11](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D11** Close [D11](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D12** Close [D12](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D13** Close [D13](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D14** Close [D14](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D15** Close [D15](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D15** Close [D15](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D16** Close [D16](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D17** Close [D17](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D18** Close [D18](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.

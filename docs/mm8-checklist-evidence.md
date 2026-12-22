@@ -4161,6 +4161,28 @@ A broken MM8 profile folder, marker, settings file, logs or saves folder now get
 and at every save and load entry, instead of a crash or the preview message. Nothing in the profile is deleted or
 rewritten.
 
+### GF-D2
+
+The clerics of the Temple of the Sun and the Necromancers' Guild calm down two months after the party angered them,
+as in the GrayFace patch. The fix_mm8_guard_calm_down option restores the vanilla grudge that never lapses.
+
+### GF-D11
+
+Guards the party angered in the Temple of the Sun, the Necromancers' Guild and the other guarded dungeons stay
+hostile through a save and reload, as in the GrayFace patch. The fix_mm8_guard_hostility_reload option restores the
+vanilla reload that calmed them.
+
+### GF-D15
+
+Pirates invade Ravenshore two months after the Pirate Outpost falls instead of at once, and the Vault of Time stays
+open after its key is used, as in the GrayFace patch. The fix_mm8_ravenshore_events option restores both vanilla
+scripts.
+
+### FORTUNE-03
+
+A rerolled chest keeps where each slot came from, its fixed items, flags, traps and eligibility. A chest that
+identifies its loot still does so after the game is saved and loaded in a new session.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

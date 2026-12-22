@@ -522,3 +522,7 @@ reaches eighty of two hundred whole requirements.
 
 The GrayFace chest, ledge and Unicorn King fixes reach MM8, the Murmurwoods Topaz trade survives a refill and
 broken profile folders are refused by name. The round reaches eighty-eight of two hundred whole requirements.
+
+The guards of the Temple of the Sun and the Necromancers' Guild calm down after two months and stay angry
+through a reload, Ravenshore's pirates wait for their two months and chests that identify their loot keep doing so
+across sessions. The round reaches ninety-two of two hundred whole requirements.

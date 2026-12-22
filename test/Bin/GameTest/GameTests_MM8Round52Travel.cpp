@@ -458,6 +458,7 @@ GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCa
             wc::openBorder(game, source, direction);
             expectMap(source);
             pParty->SetFood(route.travelDays); // Food fixture for the road out.
+            game.tick(); // The open border dialog waits while the tapes sample the fixture.
             expectFood(route.travelDays);
             game.pressAndReleaseButton(BUTTON_LEFT, wc::confirmTravel);
             wc::finishBorder(game, destination);

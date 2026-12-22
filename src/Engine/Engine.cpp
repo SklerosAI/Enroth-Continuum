@@ -1981,8 +1981,6 @@ void startMapTransition(const MapDestination &destination) {
         mm6::leaveMap(destination.map());
     if (engine->_currentLoadedMapId != destination.map())
         autoSave();
-    if (engine->gameTitle() == GameTitle::MM8 && isCurrentMapArena())
-        travelOnFoot(5); // MM8-Rel.exe 0x447FC4 walks the party home from the Arena.
 
     uGameState = GAME_STATE_CHANGE_LOCATION;
     engine->_pendingTransition = destination;

@@ -155,7 +155,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool cauri = cauriRescue && (script->name == "global.evt" || script->name == "out07.evt");
     const bool dyson = dysonRecruitment && script->name == "d19.evt";
     const bool blackmail = blackmailWererats && script->name == "global.evt";
-    const bool twoMonths = guardCalm && (script->name == "d19.evt" || script->name == "d22.evt");
+    const bool twoMonths = false && guardCalm && (script->name == "d19.evt" || script->name == "d22.evt");
     const bool ravenshore = ravenshoreEvents && script->name == "out02.evt";
     const bool cargo = silverDustCargo && script->name == "global.evt";
     const Entrance *entrance = nullptr;

@@ -466,9 +466,9 @@ static bool pollFixedMM8PeriodicTimers() {
             continue; // Native due comparison is unsigned, including a borrowed negative signed alarm carrier.
         auto tail = mm8CurrentTimerTail();
         if (timer.spec.alternateHalfMinutes) {
-            timer.alarmTicks = INT64_MAX;
+            timer.alarmTicks = (pParty->GetPlayingTime() + Duration::fromSeconds(timer.spec.alternateHalfMinutes * 30)).ticks();
         } else {
-            timer.alarmTicks = INT64_MAX;
+            timer.alarmTicks = mm8::fixedMapTimerNextAlarm(timer.spec, timer.alarmTicks, now);
             if (timer.spec.onLongTimer)
                 tail = mm8::withMapTimerFiring(tail, timer.spec, now);
         }

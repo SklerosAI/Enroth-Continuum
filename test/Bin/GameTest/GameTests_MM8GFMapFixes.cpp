@@ -17,8 +17,16 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Resources/LOD.h"
 
-#include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
+
+static constexpr Vec3f kPrisonArrival(2303, -2629, 1); // On a floor of sector 11 of the Prison of the Lord of Water.
+static constexpr Vec3f kNorthEastChestFront(5036, 1464, 353); // On the floor west of the Plane of Earth chest in sector 11.
+static constexpr Vec3f kSouthWestChestFront(-1196, 4944, -2438); // On the floor west of the Plane of Earth chest in sector 23.
+static constexpr Vec3f kFloorBesideChestView(5250, 1750, 353); // On the floor north of the Plane of Earth chest in sector 11.
+static constexpr Vec3f kSouthChestFront(-1943, -3623, 65); // On the floor west of the Pirate Keep chest in sector 4.
+static constexpr Vec3f kWestChestFront(-2697, 389, -191); // On the floor east of the raised Pirate Keep chest in sector 20.
+static constexpr Vec3f kEepChestFront(-744, -768, -511); // On the floor west of the raised Church of Eep chest.
+static constexpr Vec3f kEepChestSide(-512, -1016, -383); // On the raised floor south of the Church of Eep chest.
 
 static void startWithMapFix(EngineController &game, TestController &test, ConfigEntry<bool> *fix, bool fixed) {
     // Opens games.lod with the fix on or off and starts a new game from it.
@@ -32,37 +40,26 @@ static void learnToDisarmEveryTrap() {
     pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_GRANDMASTER)); // These chests are trapped.
 }
 
-static void enterMap(EngineController &game, MapId map) {
-    // Teleports into the map with no monsters.
+static void enterMap(EngineController &game, MapId map, Vec3f arrival) {
+    // Teleports into the map with no monsters and closes the arrival screen.
     engine->config->debug.NoActors.setValue(true);
-    game.teleportTo(map, Vec3f(0, 0, 1000), 0);
+    game.teleportTo(map, arrival, 0);
     engine->config->debug.NoActors.setValue(false);
+    game.goToGame();
 }
 
-static void clickChestFace(EngineController &game, int first, int last) {
-    // Stands before the first side face among the chest's faces that has floor in front of it, points the mouse at it
-    // and clicks.
-    for (int id = first; id <= last; ++id) {
-        const BLVFace &face = pIndoor->faces[id];
-        if (face.facePlane.normal.xy().length() < 0.5f)
-            continue;
-        const Vec3f center = face.boundingBox.center();
-        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        float floor = center.z;
-        for (int vertex : face.vertexIds)
-            floor = std::min(floor, pIndoor->vertices[vertex].z);
-        const Vec3f stand(center.x + normal.x * 200, center.y + normal.y * 200, floor + 1);
-        if (pIndoor->GetSector(stand) == 0)
-            continue;
-        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
-        pParty->velocity = Vec3f();
-        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, -20); // Looking down at the chest.
-        game.pointMouseAtFace(id);
-        game.pressAndReleaseButton(BUTTON_LEFT);
-        game.tick();
-        return;
-    }
-    throw Exception("No face from {} to {} has floor in front of it", first, last);
+static void clickChestFace(EngineController &game, int faceId, Vec3f stand) {
+    // Stands at the point facing the face, points the mouse at it and clicks.
+    const Vec3f center = pIndoor->faces[faceId].boundingBox.center();
+    const Vec3f toFace = center - stand;
+    const float degrees = 180 / std::numbers::pi;
+    const int yaw = std::lround(std::atan2(toFace.y, toFace.x) * degrees);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(toFace.z - pParty->eyeLevel, toFace.xy().length()) * degrees), -20, 20);
+    pParty->velocity = Vec3f();
+    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+    game.pointMouseAtFace(faceId);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
 }
 
 static void closeChest(EngineController &game) {
@@ -111,7 +108,7 @@ GAME_TEST(MM8GFMapFixes, PrisonOfTheLordOfWaterRollsNoArtifactIntoTheChestNothin
         test.startTaping();
         game.tick();
 
-        enterMap(game, prison); // The map rolls its chests' random items as it loads.
+        enterMap(game, prison, kPrisonArrival); // The map rolls its chests' random items as it loads.
         game.tick();
         test.stopTaping();
 
@@ -133,15 +130,15 @@ GAME_TEST(MM8GFMapFixes, PlaneOfEarthChestsOpenTheirOwnContents) {
         SCOPED_TRACE(fixed);
         ASSERT_NO_FATAL_FAILURE(startWithMapFix(game, test, &config.FixMM8DuplicateChests, fixed));
         learnToDisarmEveryTrap();
-        enterMap(game, pMapTable->GetMapInfo("eleme.blv"));
+        enterMap(game, pMapTable->GetMapInfo("eleme.blv"), kNorthEastChestFront);
         auto windowTape = tapes.custom([] { return chestWindow(); });
         auto contentsTape = tapes.custom([] { return shownChestItems(); });
         test.startTaping();
         game.tick();
 
-        clickChestFace(game, 3006, 3024); // The chest in the north-east.
+        clickChestFace(game, 3010, kNorthEastChestFront);
         closeChest(game);
-        clickChestFace(game, 3030, 3048); // The chest in the south-west.
+        clickChestFace(game, 3034, kSouthWestChestFront);
 
         EXPECT_EQ(windowTape, tape(-1, 6, -1, fixed ? 8 : 6));
         ASSERT_EQ(contentsTape.size(), 4);
@@ -161,8 +158,8 @@ GAME_TEST(MM8GFMapFixes, PlaneOfEarthFloorBesideTheChestOpensNothing) {
         SCOPED_TRACE(fixed);
         ASSERT_NO_FATAL_FAILURE(startWithMapFix(game, test, &config.FixMM8DuplicateChests, fixed));
         learnToDisarmEveryTrap();
-        enterMap(game, pMapTable->GetMapInfo("eleme.blv"));
-        game.teleportTo(engine->_currentLoadedMapId, Vec3f(5250, 1750, 353), 284, -20); // North of the chest, facing the floor beside it.
+        enterMap(game, pMapTable->GetMapInfo("eleme.blv"), kFloorBesideChestView);
+        game.teleportTo(engine->_currentLoadedMapId, kFloorBesideChestView, 284, -20); // Facing the floor beside the chest.
         auto windowTape = tapes.custom([] { return chestWindow(); });
         test.startTaping();
         game.tick();
@@ -183,15 +180,15 @@ GAME_TEST(MM8GFMapFixes, AbandonedPirateKeepChestsOpenTheirOwnContents) {
         SCOPED_TRACE(fixed);
         ASSERT_NO_FATAL_FAILURE(startWithMapFix(game, test, &config.FixMM8DuplicateChests, fixed));
         learnToDisarmEveryTrap();
-        enterMap(game, pMapTable->GetMapInfo("d32.blv"));
+        enterMap(game, pMapTable->GetMapInfo("d32.blv"), kSouthChestFront);
         auto windowTape = tapes.custom([] { return chestWindow(); });
         auto contentsTape = tapes.custom([] { return shownChestItems(); });
         test.startTaping();
         game.tick();
 
-        clickChestFace(game, 2133, 2148); // The chest in the south.
+        clickChestFace(game, 2137, kSouthChestFront);
         closeChest(game);
-        clickChestFace(game, 1915, 1930); // The chest in the west.
+        clickChestFace(game, 1919, kWestChestFront);
 
         EXPECT_EQ(windowTape, tape(-1, 3, -1, fixed ? 14 : 3));
         ASSERT_EQ(contentsTape.size(), 4);
@@ -211,16 +208,18 @@ GAME_TEST(MM8GFMapFixes, ChurchOfEepChestFrontOpensTheChest) {
         SCOPED_TRACE(fixed);
         ASSERT_NO_FATAL_FAILURE(startWithMapFix(game, test, &config.FixMM8ChestFrontClick, fixed));
         learnToDisarmEveryTrap();
-        enterMap(game, pMapTable->GetMapInfo("d46.blv"));
+        enterMap(game, pMapTable->GetMapInfo("d46.blv"), kEepChestFront);
         auto windowTape = tapes.custom([] { return chestWindow(); });
         test.startTaping();
         game.tick();
 
-        for (int face : {330, 331, 332, 312}) { // The three faces of the chest's front, then its side.
-            clickChestFace(game, face, face);
+        for (int face : {330, 331, 332}) { // The three faces of the chest's front.
+            clickChestFace(game, face, kEepChestFront);
             if (chestWindow() >= 0)
                 closeChest(game);
         }
+        clickChestFace(game, 312, kEepChestSide);
+        closeChest(game);
 
         EXPECT_EQ(windowTape, fixed ? tape(-1, 1, -1, 1, -1, 1, -1, 1, -1) : tape(-1, 1, -1));
     }

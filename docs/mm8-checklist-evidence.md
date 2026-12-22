@@ -4047,6 +4047,52 @@ for corpses, clicked events, bookshelves, ore, enchanting, bounties and chests.
 Bookshelf prerequisites and their unrelated effects run once across rerolls, escapes and reopening. Pending
 and consumed state survive repeated clicks, cancel, exit and a refused delivery.
 
+### GF-M30
+
+The mouse ray passes through the exact pointed pixel, as GrayFace's FixCastRay does, so the bottoms of sprites
+away from the middle of the view take hover and clicks. Default on.
+
+### GF-O20
+
+Items an MM8 chest's grid can't hold go onto later pages, which a Page button above Fortune's Turn Reroll turns.
+fix_chest_overflow now covers MM6 and MM8.
+
+### GF-E6
+
+The voltylX texture's black frame takes the colour one pixel inward, so it tiles without seams. Only the exact
+original bitmap changes.
+
+### GF-M31
+
+Fifteen pale scoreBG pixels along the food basket become transparent, matching GrayFace's on-screen result while
+keeping the original icon's transparency flag.
+
+### GF-S3
+
+Our inventory clears the cells saved at placement, not the item's current picture size, so a picture change can't
+corrupt the grid.
+
+### GF-S19
+
+The item duration and ranged N/A strings are English literals equal to the patch's English defaults.
+
+### GF-S23
+
+Texture animation moves to the next frame once the elapsed time reaches the frame's length, the patch's boundary.
+
+### GF-S26
+
+Movement integrates in floats with no fixed-point step to round, and jumps use our own impulse.
+
+### GF-O37
+
+Walking, strafing and jumps run through our float movement, see S26.
+
+### FORTUNE-04
+
+Corpse gold and drops reroll from the monster's own dice and treasure, Take pays once, and the corpse and its
+offer retire. The HUD switch holds a pending offer and lets fresh corpses loot natively.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -507,3 +507,6 @@ reaches sixty of two hundred whole requirements.
 
 The Blackmail hand-in, save thumbnails, event skills and two Fortune's Turn rows close. The round reaches
 sixty-five of two hundred whole requirements.
+
+The pick ray, chest pages, the voltylX border, the score panel fringe, five shared closures and monster loot
+rerolls close. The round reaches seventy-five of two hundred whole requirements.

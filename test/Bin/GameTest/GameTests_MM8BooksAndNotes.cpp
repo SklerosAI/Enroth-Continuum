@@ -14,6 +14,7 @@
 #include "MM8ProfileTestHelpers.h"
 
 #include "Arcomage/Arcomage.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/Processor.h"
@@ -30,6 +31,8 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/QuestTable.h"
 
+#include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIGame.h"
@@ -949,4 +952,51 @@ GAME_TEST(MM8BooksAndNotes, CloseHoverDoesNotPaintTheWorldStatusOverThePage) {
     game.pressGuiButton("NotesBook_Close");
     game.tick(2);
     EXPECT_EQ(openBook(), WINDOW_NULL);
+}
+
+GAME_TEST(MM8BooksAndNotes, RightClickNamesTheNoteTabsAndTheCloseButtons) {
+    // A held right click on a notes category tab or on a book's close button showed nothing, where MM8 names the button
+    // in a box at the top of the page. The page tabs have no name and show nothing.
+    createClassProfileHero(game);
+    auto titles = tapes.titleLines();
+    auto boxes = tapes.messageBoxes();
+    auto book = tapes.custom(openBook);
+    test.startTaping();
+    const auto holdRightClick = [&](std::string_view id) {
+        const auto button = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, id, &GUIButton::id);
+        ASSERT_NE(button, pGUIWindow_CurrentMenu->vButtons.end()) << id;
+        const Pointi point = (*button)->rect.center();
+        game.pressButton(BUTTON_RIGHT, point);
+        game.tick();
+        game.releaseButton(BUTTON_RIGHT, point);
+        game.tick();
+    };
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick();
+    for (std::string_view tab : kNoteTabs)
+        holdRightClick(tab);
+    holdRightClick("NotesBook_NextPage");
+    holdRightClick("NotesBook_Close");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick();
+    holdRightClick("QuestBook_Close");
+
+    const int nameY = 52 + assets->pFontCreate->GetHeight(); // The box's top is at 40, its name 12 pixels and a create.fnt line below.
+    const auto named = titles.map([nameY](const AccessibleVector<DrawnLine> &frame) {
+        std::string name;
+        for (const DrawnLine &line : frame)
+            if (line.position.y == nameY && line.color == colorTable.White)
+                name += line.text;
+        return name;
+    }).unique();
+    AccessibleVector<std::string> expected = {""};
+    for (int i = 0; i < 6; ++i)
+        expected.insert(expected.end(), {localization->str(static_cast<LstrId>(741 + i)), ""}); // MM8's global.txt names the categories from 741.
+    for (int i = 0; i < 2; ++i)
+        expected.insert(expected.end(), {localization->str(LSTR_EXIT_DIALOGUE), ""});
+    EXPECT_EQ(named, expected);
+    EXPECT_EQ(boxes.flatten().count(""), 8u);
+    EXPECT_EQ(book, tape(WINDOW_AUTONOTES_BOOK, WINDOW_NULL, WINDOW_QUEST_BOOK));
 }

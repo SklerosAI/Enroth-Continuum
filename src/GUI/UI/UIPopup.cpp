@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Engine/Mods/MinotaurCleric.h"
@@ -54,9 +55,11 @@
 #include "Io/Mouse.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/Books/MapBook.h"
+#include "GUI/UI/UIBooks.h"
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/MM8Spellbook.h"
@@ -1881,6 +1884,41 @@ void GameUI_DrawNPCPopup(int _this) {  // PopupWindowForBenefitAndJoinText
     }
 }
 
+/**
+ * @param point                         Mouse position in an open MM8 book.
+ * @return                              Name MM8-Rel.exe 0x416C3B shows for the book button there, if that button has one.
+ */
+static std::optional<LstrId> mm8BookButtonName(Pointi point) {
+    GUIWindow *book = pGUIWindow_CurrentMenu.get();
+    const WindowType type = book->eWindowType;
+    if (type != WINDOW_QUEST_BOOK && type != WINDOW_AUTONOTES_BOOK && type != WINDOW_MAPS_BOOK && type != WINDOW_JOURNAL_BOOK)
+        return std::nullopt; // Lloyd's Beacon and Town Portal close through buttons of their own, which have no name.
+    for (GUIButton *button : book->vButtons) {
+        if (!button->Contains(point))
+            continue;
+        if (button->msg == UIMSG_Escape)
+            return LSTR_EXIT_DIALOGUE;
+        const int first = std::to_underlying(BOOK_NOTES_POTION);
+        if (type == WINDOW_AUTONOTES_BOOK && button->msg == UIMSG_ClickBooksBtn && button->msg_param >= first &&
+            button->msg_param <= std::to_underlying(BOOK_NOTES_INSTRUCTORS))
+            return static_cast<LstrId>(741 + button->msg_param - first); // MM8's global.txt names the six categories from 741.
+    }
+    return std::nullopt;
+}
+
+/**
+ * Draws MM8's right-click popup for a book button, its name centered in a box at the top of the page.
+ *
+ * @param name                          The button's name.
+ */
+static void drawMM8BookButtonPopup(std::string_view name) {
+    GUIFont *font = assets->pFontComic.get();
+    const int margin = assets->pFontCreate->GetHeight();
+    Recti popup(128, 40, 384, font->CalcTextHeight(name, 384, 24) + 2 * margin + 24); // MM8-Rel.exe 0x416CEA.
+    GUIWindow::DrawMessageBox(popup, "");
+    GUIWindow::DrawTitleText(font, 1, margin, colorTable.White, name, 3, Recti(popup.x + 12, popup.y + 12, popup.w - 24, popup.h - 12));
+}
+
 //----- (00416D62) --------------------------------------------------------
 void UI_OnMouseRightClick(Pointi mousePos) {
     if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()); record && record->isMM8Inspection()) {
@@ -1991,6 +2029,12 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             break;
         }
         case SCREEN_BOOKS: {
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (std::optional<LstrId> name = mm8BookButtonName(mousePos)) {
+                    drawMM8BookButtonPopup(localization->str(*name));
+                    break;
+                }
+            }
             if (pGUIWindow_CurrentMenu->eWindowType != WINDOW_MAPS_BOOK || !pViewport.contains(mousePos)) {
                 break;
             }

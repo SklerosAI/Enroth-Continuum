@@ -2200,10 +2200,8 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_ShowStatus_Player: {
-            if (param < 0 || param >= std::ssize(pParty->pCharacters)) {
-                engine->_statusBar->clearPermanent(); // An empty party slot, which only MM8 has, names nobody.
+            if (param < 0 || param >= std::ssize(pParty->pCharacters))
                 break;
-            }
             Character* character = &pParty->pCharacters[param];
             engine->_statusBar->setPermanent(fmt::format("{}: {}", NameAndTitle(*character),
                 localization->characterConditionName(character->GetMajorConditionIdx())));

@@ -4240,6 +4240,16 @@ them.
 Every MM8 dungeon door can be entered, cancelled and left at the scripted spot and facing. Locked doors open once
 the party has earned their key by playing, and a save made after a door return reloads in place.
 
+### FORTUNE-12
+
+Fortune's Turn keeps where each offer came from, which sources are used up and every pending offer in the save,
+and a save made from a loaded offer keeps it again.
+
+### FORTUNE-13
+
+Pending Fortune's Turn offers survive travel, saves and the on/off switch, follow the refill rules and are paid
+once. Trash heap offers reopen even after the heap changes its script.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

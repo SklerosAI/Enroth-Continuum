@@ -546,3 +546,6 @@ The session panel reflects the effective options and broken media never blocks p
 hundred and two of two hundred.
 
 Every MM8 dungeon door and its key are exercised through play. The round reaches one hundred and three of two hundred.
+
+Fortune's Turn offers persist and stay single-paid across every source, trip, save and switch. The round reaches one
+hundred and five of two hundred.

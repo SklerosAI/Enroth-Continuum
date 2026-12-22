@@ -1113,8 +1113,8 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 - [x] **FORTUNE-09** Provide ordinary item previews and correct Reroll/Take/cancel/exit behavior.
 - [ ] **FORTUNE-10** Prevent preview identification, artifact collection, duplicate payment and duplicate rewards.
 - [ ] **FORTUNE-11** Use native MM8 RNG, pools and generation semantics for accepted rolls.
-- [ ] **FORTUNE-12** Persist required chest provenance, consumed sources and pending-offer receipts explicitly.
-- [ ] **FORTUNE-13** Verify travel, refill, save/reload, disable/re-enable and source cancellation.
+- [x] **FORTUNE-12** Persist required chest provenance, consumed sources and pending-offer receipts explicitly.
+- [x] **FORTUNE-13** Verify travel, refill, save/reload, disable/re-enable and source cancellation.
 - [x] **FORTUNE-14** Verify combinations with All Artifacts and Storage.
 - [x] **FORTUNE-15** Include eligible random bookshelf rewards explicitly, including random books, using each
   shelf's native MM8 item type, treasure level, exclusions and eligibility.

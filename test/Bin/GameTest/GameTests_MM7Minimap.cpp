@@ -44,8 +44,8 @@ GAME_TEST(MM7MapBook, WorldMapMarksEmeraldIsland) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
 
-    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
-    EXPECT_EQ(mapBookPages(quads, "sbmap"), "-lwl-");
+    EXPECT_EQ(screen, tape(SCREEN_BOOKS, SCREEN_GAME));
+    EXPECT_EQ(mapBookPages(quads, "sbmap"), "lwl-");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {8, 8}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tab-an-3a", {416, 84}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {35, 138}}));
@@ -64,7 +64,7 @@ GAME_TEST(MM7MapBook, WorldMapMarksTheRegionCastleHarmondaleOpensOnto) {
     game.pressGuiButton("MapBook_WorldMap");
     game.tick();
 
-    EXPECT_EQ(mapBookPages(quads, "sbmap"), "-lw");
+    EXPECT_EQ(mapBookPages(quads, "sbmap"), "lw");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tpharmndy", {260, 206}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {297, 230}}));
 }

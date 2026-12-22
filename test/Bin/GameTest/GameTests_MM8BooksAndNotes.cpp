@@ -640,8 +640,8 @@ GAME_TEST(MM8BooksAndNotes, WorldMapMarksThePartysIsland) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
 
-    EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_MAPS_BOOK, WINDOW_NULL));
-    EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "-lwlw-");
+    EXPECT_EQ(book, tape(WINDOW_MAPS_BOOK, WINDOW_NULL));
+    EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "lwlw-");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {0, 0}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tphell", {460, 303}})); // Dagger Wound Island's town.
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {487, 324}})); // The arrow at the center of the town's art.
@@ -662,7 +662,7 @@ GAME_TEST(MM8BooksAndNotes, WorldMapMarksTheIslandADungeonOpensOnto) {
     game.pressGuiButton("MapBook_WorldMap");
     game.tick();
 
-    EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "-lw");
+    EXPECT_EQ(mapBookPages(quads, "irbgrnd"), "lw");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tpelf", {274, 174}})); // Ravenshore's town.
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"mapdir8", {302, 192}}));
     EXPECT_FALSE(quads.flatten().contains([](const DrawnQuad &quad) { return quad.texture.starts_with("tp") && quad.texture != "tpelf"; }));

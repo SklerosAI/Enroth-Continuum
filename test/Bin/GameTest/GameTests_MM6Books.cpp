@@ -223,8 +223,8 @@ GAME_TEST(MM6BooksHeadless, WorldMapPlacesThePartyOnItsMap) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
 
-    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
-    EXPECT_EQ(mapBookPages(quads, "mapbordr"), "-lwlw-");
+    EXPECT_EQ(screen, tape(SCREEN_BOOKS, SCREEN_GAME));
+    EXPECT_EQ(mapBookPages(quads, "mapbordr"), "lwlw-");
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"townport", {8, 8}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"tabexit", {360, 332}}));
     EXPECT_TRUE(everyWorldMapFrameDraws(quads, {"anot3on", {415, 258}}));

@@ -1055,8 +1055,8 @@ static void snapshotOutdoorDelta(const OutdoorLocation &src, OutdoorDelta_MM7 *d
 
 static void reconstructOutdoorDelta(const OutdoorDelta_MM7 &src, OutdoorLocation *dst, MM8StagedMapEntities *staged) {
     reconstruct(src.header.info, &dst->ddm);
-    dst->uFullyRevealedCellOnMap.fill({});
-    dst->uPartiallyRevealedCellOnMap.fill({});
+    reconstruct(src.fullyRevealedCells, &dst->uFullyRevealedCellOnMap);
+    reconstruct(src.partiallyRevealedCells, &dst->uPartiallyRevealedCellOnMap);
 
     // Not all of the attributes need to be restored.
     for (size_t i = 0; i < dst->faces.size(); ++i) {

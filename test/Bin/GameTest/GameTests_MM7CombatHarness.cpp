@@ -6,6 +6,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "Engine/Graphics/Indoor.h"
+#include "GUI/GUIWindow.h"
 
 #include "Engine/MapEnums.h"
 #include "Engine/Objects/Actor.h"
@@ -175,6 +176,20 @@ GAME_TEST(MM7CombatHarness, WineCellarProbe) {
     for (size_t i = 0; i < std::min<size_t>(pActors.size(), 6); i++)
         fmt::println("PROBE actor{} m{} u{} st{} pos=({}, {}, {}) sector={}", i, std::to_underlying(pActors[i].monsterInfo.id), pActors[i].uniqueNameIndex,
                      std::to_underlying(pActors[i].aiState), pActors[i].pos.x, pActors[i].pos.y, pActors[i].pos.z, pActors[i].sectorId);
-    game.tick();
-    fmt::println("PROBE after tick actor0 pos=({}, {}, {})", pActors[0].pos.x, pActors[0].pos.y, pActors[0].pos.z);
+    toughenPartyForMelee();
+    auto dump = [](const char *what, int n) {
+        fmt::println("PROBE {} {} map={} level={} screen={} party=({:.0f}, {:.0f}, {:.0f}) a0=({:.0f}, {:.0f}, {:.0f}) hp={} st={}", what, n,
+                     std::to_underlying(engine->_currentLoadedMapId), std::to_underlying(uCurrentlyLoadedLevelType), std::to_underlying(current_screen_type),
+                     pParty->pos.x, pParty->pos.y, pParty->pos.z, pActors[0].pos.x, pActors[0].pos.y, pActors[0].pos.z, pActors[0].hp, std::to_underlying(pActors[0].aiState));
+    };
+    for (int attack = 0; attack < 60 && !pActors[0].IsNotAlive(); attack++) {
+        if (attack % 5 == 0) {
+            dump("before-approach", attack);
+            bool ok = approachActorForMelee(game, MAP_WINE_CELLAR, 0);
+            dump(ok ? "approached" : "approach-failed", attack);
+        }
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(5);
+        dump("attacked", attack);
+    }
 }

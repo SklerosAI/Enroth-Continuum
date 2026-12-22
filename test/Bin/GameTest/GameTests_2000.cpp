@@ -508,7 +508,6 @@ GAME_TEST(Issues, Issue2116Probe) {
                      pParty->pCharacters[2].timeToRecovery.ticks(), pParty->pCharacters[3].timeToRecovery.ticks(), queue);
     };
 
-    engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
     fmt::println("PROBE sex=[{} {} {} {}]", std::to_underlying(pParty->pCharacters[0].uSex), std::to_underlying(pParty->pCharacters[1].uSex),
                  std::to_underlying(pParty->pCharacters[2].uSex), std::to_underlying(pParty->pCharacters[3].uSex));

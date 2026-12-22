@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8WaterCasterTestHelpers.h"
@@ -168,6 +169,9 @@ GAME_TEST(MM8TravelSpells, TownPortalOffersOnlyTheNativeTownsWhoseFountainsWereD
     EXPECT_EQ(yawTape.back(), ravenshore.yaw);
     EXPECT_EQ(mpTape, tape(100, 80));
     EXPECT_CONTAINS(statusTape, localization->format(LSTR_TOWN_PORTAL_TO_S, pMapTable->pInfos[destination].name));
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    settleOnArrivalFloor(game);
+    expectOnFloor(0, -1, 0);
 }
 
 GAME_TEST(MM8TravelSpells, TownPortalPlacesThePartyAtTheTownOnItsOwnMap) {
@@ -184,17 +188,22 @@ GAME_TEST(MM8TravelSpells, TownPortalPlacesThePartyAtTheTownOnItsOwnMap) {
     auto positionTape = tapes.custom([] { return pParty->pos.xy(); });
     auto yawTape = tapes.custom([] { return pParty->_viewYaw; });
     auto mpTape = charTapes.mp(0);
+    auto hpTape = charTapes.hp(0);
     test.startTaping();
     game.tick(); // Record the initial state before the input changes it.
 
     openTownPortalBook(game);
     clickTown(game, daggerWound);
+    settleOnArrivalFloor(game);
 
     EXPECT_EQ(windows, tape(WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL, WINDOW_TOWN_PORTAL, WINDOW_NULL));
     EXPECT_EQ(mapTape, tape(start));
     EXPECT_EQ(positionTape.back(), daggerWound.pos.toFloat().xy());
     EXPECT_EQ(yawTape.back(), daggerWound.yaw);
+    EXPECT_EQ(pParty->_viewPitch, 0);
     EXPECT_EQ(mpTape, tape(100, 80));
+    expectOnFloor(0, -1, 635.5f); // The town point is authored a hundred units above the sloped ground.
+    EXPECT_EQ(hpTape.size(), 1);
 }
 
 GAME_TEST(MM8TravelSpells, LloydsBeaconBookAnswersAtItsNativeTabsAndSlots) {
@@ -433,6 +442,43 @@ GAME_TEST(MM8TravelSpells, LloydBookPurgesExpiredOwnersAtTheNativeBoundary) {
 
 GAME_TEST(MM8TravelSpells, LloydBookKeepsItsRetainedOwnerAcrossPartyCompaction) {
     ASSERT_NO_FATAL_FAILURE(checkNativeBeaconRetainedOwner(game));
+}
+
+GAME_TEST(MM8TravelSpells, LloydsBeaconRecalledFromAnotherMapStandsThePartyOnTheFloorItWasSetOn) {
+    // A beacon set on the Abandoned Temple's upper floor and recalled from Dagger Wound puts the party back on that
+    // floor, facing the way it faced, with no fall.
+    engine->config->debug.NoActors.setValue(true); // Only a fall may change the party's hit points.
+    createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON);
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(island, pMapTable->GetMapInfo("out01.odm"));
+    game.teleportTo(temple, Vec3f(-3008, -1696, 2464), 90); // Where the temple door puts the party.
+    auto mapTape = tapes.map();
+    auto hpTape = charTapes.hp(0);
+    auto beaconTape = charTapes.hasBeacon(0, 0);
+    test.startTaping();
+
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+    game.pressGuiButton("LloydsBook_Slot0");
+    game.tick();
+    game.tick(); // The book closes on the frame after the beacon is set.
+    for (int frame = 0; frame < 600 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick(); // The caster recovers from setting the beacon.
+    game.teleportTo(island, Vec3f(3560, 7696, 544), 0);
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+    game.pressGuiButton("LloydsBook_RecallTab");
+    game.tick();
+    game.pressGuiButton("LloydsBook_Slot0");
+    game.skipLoadingScreen();
+    game.tick(); // The party's first frame in the temple stands it on the floor.
+
+    EXPECT_EQ(mapTape, tape(temple, island, temple));
+    EXPECT_EQ(beaconTape, tape(false, true));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(-3008, -1696));
+    EXPECT_EQ(pParty->_viewYaw, 512);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    expectOnFloor(15, 1718, 2464);
+    EXPECT_EQ(hpTape.size(), 1);
 }
 
 GAME_TEST(MM8TravelSpells, DISABLED_CaptureNativeTravel) {

@@ -386,6 +386,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM8OreTestHelpers.h
         MM8VendorTestHelpers.h
         MM8HorseshoeTestHelpers.h
+        MM8ArrivalTestHelpers.h
         GameTestCommon.h
         GameTestOptions.h
         MM6CampaignChain.h

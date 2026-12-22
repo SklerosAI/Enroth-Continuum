@@ -60,12 +60,19 @@ std::optional<PartyPlacement> MapDestination::resolvePlacement() const {
 }
 
 void placeParty(const PartyPlacement &placement) {
-    const Vec3f &pos = placement.pos;
+    Vec3f pos = placement.pos;
 
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         if (!pIndoor->GetSector(pos)) {
             MM_ERROR("placeParty - Cannot GetSector for target position ({}, {}, {}), skipping teleport", pos.x, pos.y, pos.z);
             return;
+        }
+        if (engine->gameTitle() == GameTitle::MM8) {
+            int sectorId = 0;
+            int floorFaceId = -1;
+            const float floorZ = GetIndoorFloorZ(pos + Vec3f(0, 0, pParty->radius), &sectorId, &floorFaceId); // Sampled as BLV_ProcessPartyActions samples it.
+            if (floorFaceId != -1 && floorZ > pos.z)
+                pos.z = floorZ; // Some shipped MM8 doors, the Dragon Cave's among them, point under the floor.
         }
     } else {
         bool partyIsOnWater = false;

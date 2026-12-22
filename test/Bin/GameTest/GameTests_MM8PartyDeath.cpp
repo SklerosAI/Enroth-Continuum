@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 #include "MM8PartyDeathTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 
@@ -60,6 +61,8 @@ GAME_TEST(MM8PartyDeath, SoloDefeatOnIslandUsesNativePlacementAndFullVitalsWitho
     EXPECT_EQ(pParty->pos.xy(), Vec2f(3766, 7649));
     EXPECT_EQ(pParty->_viewYaw, 1248);
     EXPECT_EQ(pParty->_viewPitch, 0);
+    settleOnArrivalFloor(game);
+    expectOnFloor(0, -1, 544);
     ASSERT_TRUE(pMapDeltas.contains("out01.ddm"));
     const auto initial = pParty->pos.xy();
     game.pressKey(PlatformKey::KEY_UP);
@@ -85,6 +88,9 @@ GAME_TEST(MM8PartyDeath, DungeonDefeatParksBeforeWeekAndUsesRavenshoreQuest93) {
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out02.odm"));
     EXPECT_EQ(pParty->pos.xy(), Vec2f(8315, -15562));
     EXPECT_EQ(pParty->_viewYaw, 0);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    settleOnArrivalFloor(game);
+    expectOnFloor(0, 4602, 264); // A model floor 13 units under the authored point.
     const auto parked = pMapDeltas.find("d05.dlv");
     ASSERT_NE(parked, pMapDeltas.end());
     const Blob baseBlob = lod::decodeMaybeCompressed(pGames_LOD->read("d05.blv"));

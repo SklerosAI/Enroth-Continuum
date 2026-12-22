@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -205,6 +206,8 @@ GAME_TEST(MM8Transport, EveryScheduledAuthoredRouteChargesOnceRefusesInsufficien
         EXPECT_EQ(pParty->_viewYaw, route.yaw);
         EXPECT_EQ(pParty->_viewPitch, 0);
         EXPECT_EQ(pParty->uFallStartZ, route.pos.z);
+        settleOnArrivalFloor(game);
+        expectStandingOnFloor();
         ++completed;
     }
     EXPECT_EQ(dormant, 2);

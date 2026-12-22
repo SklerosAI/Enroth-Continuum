@@ -5,6 +5,7 @@
 #include <string>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -217,6 +218,8 @@ GAME_TEST(MM8BorderTravel, WalkAllDefinedBordersCancelThenConfirmAndArriveAtNati
                 EXPECT_FALSE(member.conditions.has(CONDITION_WEAK));
             }
             expectNativeBorderArrival(route);
+            settleOnArrivalFloor(game);
+            expectStandingOnFloor();
             ++completed;
         }
     }

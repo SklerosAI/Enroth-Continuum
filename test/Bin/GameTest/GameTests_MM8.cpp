@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 
 #include "Application/Startup/GameStarterOptions.h"
 
@@ -235,6 +236,10 @@ GAME_TEST(MM8Headless, CreationWalksAndOpensHouse) {
             EXPECT_TRUE(pParty->hasItem(static_cast<ItemId>(mm8::creationItems()[native].item)));
     }
     EXPECT_FALSE(ufs->exists("saves/autosave.mm7"));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(3560, 7696)); // The island's Party Start marker.
+    EXPECT_EQ(pParty->_viewYaw, 0);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    expectOnFloor(0, -1, 544);
 
     const auto start = pParty->pos;
     game.pressKey(PlatformKey::KEY_UP);

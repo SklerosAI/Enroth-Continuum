@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 #include "MM8BankTempleTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
@@ -362,6 +363,8 @@ GAME_TEST(MM8DungeonTravel, EveryVisibleFaceBoundSimpleDungeonDialogKeepsNativeT
             EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
             EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
             EXPECT_EQ(pParty->_viewPitch, move.data.move_map_descr.pitch);
+            settleOnArrivalFloor(game);
+            expectStandingOnFloor();
             EXPECT_EQ(pParty->GetFood(), food);
             EXPECT_EQ(pParty->GetGold(), gold);
             EXPECT_LT(pParty->GetPlayingTime() - departure, Duration::fromMinutes(1));
@@ -376,6 +379,85 @@ GAME_TEST(MM8DungeonTravel, EveryVisibleFaceBoundSimpleDungeonDialogKeepsNativeT
     EXPECT_EQ(checked, expectedDoors);
     ::testing::Test::RecordProperty("native_visible_vertical_dialogs", checked);
     ::testing::Test::RecordProperty("native_special_dialogs", special);
+}
+
+GAME_TEST(MM8DungeonTravel, DragonCaveAndCastleOfFireDoorsStandThePartyOnTheFloor) {
+    // The doors into the Dragon Cave and the Castle of Fire put the party under the floor.
+    struct Door {
+        const char *source;
+        int event;
+        const char *target;
+        Vec2f arrival;
+        int yaw;
+        int sector;
+        int face;
+        float floor;
+    };
+    const std::array<Door, 2> doors = {{
+        {"out05.odm", 502, "d17.blv", {223, -8}, 1088, 1, 363, 348.68f}, // A gentle slope, authored 178 under it.
+        {"elemf.odm", 501, "d29.blv", {1, 1}, 256, 1, 0, 64}, // Authored 63 under the floor.
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId start = engine->_currentLoadedMapId;
+    ASSERT_EQ(start, pMapTable->GetMapInfo("out01.odm"));
+    auto mapTape = tapes.map();
+    auto hpTape = charTapes.hps();
+    test.startTaping();
+
+    for (const Door &door : doors) {
+        SCOPED_TRACE(door.target);
+        loadDungeonSource(game, pMapTable->GetMapInfo(door.source), arrivals);
+        useDungeonFace(game, door.event);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, pMapTable->GetMapInfo(door.target));
+        settleOnArrivalFloor(game);
+        EXPECT_EQ(pParty->pos.xy(), door.arrival);
+        EXPECT_EQ(pParty->_viewYaw, door.yaw);
+        EXPECT_EQ(pParty->_viewPitch, 0);
+        expectOnFloor(door.sector, door.face, door.floor);
+    }
+
+    EXPECT_EQ(mapTape, tape(start, pMapTable->GetMapInfo("out05.odm"), pMapTable->GetMapInfo("d17.blv"),
+                            pMapTable->GetMapInfo("elemf.odm"), pMapTable->GetMapInfo("d29.blv")));
+    EXPECT_EQ(hpTape.size(), 1);
+}
+
+GAME_TEST(MM8DungeonTravel, AbandonedTempleDoorsStandThePartyOnTheirAuthoredFloorsBothWays) {
+    // Walking into the Abandoned Temple and back out lands the party on the floor each door names, the temple's upper
+    // floor over its lower one and the island's model floor over the ground, with no fall damage either way.
+    engine->config->debug.NoActors.setValue(true); // Only a fall may change the party's hit points.
+    createDungeonParty(game);
+    engine->config->debug.NoDamage.setValue(false);
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(island, pMapTable->GetMapInfo("out01.odm"));
+    auto mapTape = tapes.map();
+    auto hpTape = charTapes.hps();
+    auto recoveringTape = charTapes.areRecovering();
+    test.startTaping();
+
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, temple);
+    settleOnArrivalFloor(game);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(-3008, -1696));
+    EXPECT_EQ(pParty->_viewYaw, 512);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    expectOnFloor(15, 1718, 2464);
+
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, island);
+    settleOnArrivalFloor(game);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(-12789, 18734));
+    EXPECT_EQ(pParty->_viewYaw, 1536);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+    expectOnFloor(0, 752, 1856);
+
+    EXPECT_EQ(mapTape, tape(island, temple, island));
+    EXPECT_EQ(hpTape.size(), 1);
+    EXPECT_EQ(recoveringTape, tape({false, false}));
 }
 
 GAME_TEST(MM8DungeonTravel, DrainedLairUsesNativeStillImageWithoutOpeningMovie) {

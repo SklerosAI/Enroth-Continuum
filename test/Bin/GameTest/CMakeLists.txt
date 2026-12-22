@@ -172,6 +172,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8NpcOwnershipProfile.cpp
         GameTests_MM8InventoryOwnership.cpp
         GameTests_MM8VendorAdmission.cpp
+        GameTests_MM8ServicePolicy.cpp
         GameTests_MM8MembershipTransactions.cpp
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp

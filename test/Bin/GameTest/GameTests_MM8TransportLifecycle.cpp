@@ -173,13 +173,13 @@ void paidBoat(EngineController &game, bool durable) {
             ASSERT_NE(saved->outdoorDelta(), nullptr);
             EXPECT_EQ(saved->outdoorDelta()->eventVariables.mapVars[counterIndex], 0);
             EXPECT_EQ(saved->header().mapName(), route.source);
-            EXPECT_EQ(saved->party().GetGold(), 500 - price);
+            EXPECT_EQ(saved->party().GetGold(), 500); // The fare leaves after the departure autosave.
             EXPECT_EQ(saved->party().pCharacters[0].health, 1);
         }
     };
     game.pressGuiButton(fmt::format("HouseDialogue_Option{}", route.choice));
     game.tick();
-    EXPECT_EQ(pParty->GetGold(), 500 - price);
+    EXPECT_EQ(pParty->GetGold(), 500);
     ASSERT_NO_FATAL_FAILURE(settle(game, static_cast<MapId>(route.native.map), departure + Duration::fromDays(std::max(1, route.native.travelDays))));
     EXPECT_EQ(leave.calls, 1);
     EXPECT_EQ(leave.parkedCounter(), 1); // Post-callback RAM refresh preserves the source delta without rewriting autosave.

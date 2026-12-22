@@ -638,6 +638,10 @@ observation, complete source-family/continuation coverage and combined-mod accep
 Atlas stores an independent MM8 Fortune choice and passes only MM8 reroll flags to its helper. Chest generation
 retains explicit original random-marker provenance; rerolls use MM8's native generator and preserve authored owners.
 The first successful chest transfer or deposit ends eligibility. Session switches can leave retained receipts inert.
+A chest that ships with MM8's identify flag (0x4) lays out its rerolled loot identified, as it did its first loot.
+Every other chest leaves rerolled items that need identification unidentified. The chest receipt records the shipped
+flag. Receipts holding such a chest use version2 of the receipt codec, and version1 receipts still load as chests
+without it. A chest artifact that a reroll replaces returns to the artifact pool, and only taking it collects it.
 The authored Arcomage championship reward chest is excluded, preserving its separately inserted unique quest reward.
 
 | Reward source | Port requirement |

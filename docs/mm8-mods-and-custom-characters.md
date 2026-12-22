@@ -671,8 +671,10 @@ Bookshelves are an explicit required source, even when their implementation shar
 Audit native shelf prerequisites, reward type, treasure level, exclusions, costs, traps and consumption/reset rules.
 Use the shared preview/Reroll/Take flow under Chests & other loot. Reroll only the eligible random reward, with other
 event effects executed once. Preserve consumed-source and required pending-offer receipts across repeated clicks,
-cancel/exit, failed delivery, dungeon exit/re-entry, refill, fresh reload and mod toggles. Full inventory or an
-occupied cursor cannot duplicate or silently discard the reward. Previews neither identify nor collect the item.
+cancel/exit, failed delivery, dungeon exit/re-entry, fresh reload and mod toggles. A refill restocks the shelf and
+clears its pending offer, as it clears a pending corpse offer. Receipts that nothing can claim again are pruned when
+their map loads, so saves stay bounded. Full inventory or an occupied cursor cannot duplicate or silently discard the
+reward. Previews neither identify nor collect the item.
 
 Keep the launch switch distinct from the per-session non-chest dice checkbox, including chest-only compatibility
 where the existing UI exposes it. Previewing does not collect an artifact or consume eligibility. Accepted rolls

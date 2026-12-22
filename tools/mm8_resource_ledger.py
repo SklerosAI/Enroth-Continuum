@@ -1,0 +1,1034 @@
+#!/usr/bin/env python3
+"""Write a private ledger of an owned MM8 installation: its archives, the tables the engine reads from them, every
+media reference those tables, the maps, the event scripts and the executable make, and a disposition for every
+archive entry nothing references.
+
+The ledger is decoded game data. It is an inventory in the sense of docs/source-and-privacy.md and stays outside Git:
+the tool refuses an output path inside a Git work tree unless it is under local-game-data/.
+
+The decoders here are written from the record layouts, independently of the engine's C++ readers, so that
+the MM8ResourceCensus and MM8ResourceProviders tests can compare the two. Usage:
+
+    tools/mm8_resource_ledger.py --data <MM8 folder> --out <private.json> [--summary <private.md>]
+"""
+
+import argparse
+import collections
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import zlib
+
+MM8_LOD_VERSION = 'MMVIII'
+LANGUAGE_NAME_SIZE = 64
+LOD_IMAGE_HEADER_SIZE = 48
+LANGUAGE_HEADER_SIZE = LANGUAGE_NAME_SIZE + LOD_IMAGE_HEADER_SIZE - 16
+PALETTE_SIZE = 0x300
+HOUSE_MOVIES_VA = 0x4F86A0  # mm8::decodeHouseMovies, 161 records of 16 bytes.
+HOUSE_MOVIE_COUNT = 161
+
+# Flag bits each engine enum names. A bit outside the mask in shipped data is reported.
+KNOWN_FLAGS = {
+    'dsft.bin': 0x7FF7F,  # SpriteFrameFlag, src/Engine/Graphics/SpriteEnums.h. 0x80 is the runtime "loaded" bit.
+    'dtft.bin': 0x5,  # FrameFlag, src/Engine/Data/FrameEnums.h.
+    'dift.bin': 0x5,
+    'dpft.bin': 0x5,
+    'ddeclist.bin': 0x7FF,  # DecorationDataFlag, src/Engine/Data/DecorationEnums.h.
+    'dobjlist.bin': 0x7FF,  # ObjectDescFlag, src/Engine/Data/ObjectEnums.h.
+    'dsounds.bin': 0x3,  # SoundFlag, src/Engine/Data/SoundEnums.h.
+    'dtile.bin': 0x7F7F,  # TileFlag, src/Engine/Data/TileEnums.h. 0x4000 is generated at runtime.
+}
+
+# Binary tables: record layout (struct format after the count), record size, field names, which fields are signed in
+# the engine struct (src/Engine/Snapshots/EntitySnapshots.h), the flag field and the engine reader.
+BINARY_TABLES = {
+    'dchest.bin': ('<32sBBh', 36, ['name', 'width', 'height', 'textureId'], 'flagsNone',
+                   'src/Engine/Objects/Chest.cpp, MM6 chest layouts only. MM8 uses src/Engine/Tables/ChestTable.cpp'),
+    'ddeclist.bin': ('<32s32shHhhHHhhBBBB', 84,
+                     ['internalName', 'hint', 'type', 'height', 'radius', 'lightRadius', 'spriteId', 'flags',
+                      'soundId', 'pad', 'lightR', 'lightG', 'lightB', 'pad2'], 'flags',
+                     'src/Engine/Snapshots/TableSerialization.cpp deserialize(DecorationTable)'),
+    'dift.bin': ('<12s12shhhH', 32, ['animationName', 'textureName', 'frameLength', 'animationLength', 'flags',
+                                     'textureId'], 'flags',
+                 'src/Engine/Snapshots/TableSerialization.cpp deserialize(IconFrameTable)'),
+    'dmonlist.bin': ('<HHHhI4H64s' + '10s' * 10, 184,
+                     ['height', 'radius', 'speed', 'toHitRadius', 'tint', 'sound0', 'sound1', 'sound2', 'sound3',
+                      'internalName'] + ['sprite%d' % i for i in range(8)] + ['unusedSprite0', 'unusedSprite1'],
+                     'flagsNone', 'src/Engine/Snapshots/TableSerialization.cpp deserialize(MonsterList, MM8)'),
+    'dobjlist.bin': ('<32shhhHHhIhBBB3s', 56,
+                     ['name', 'objectId', 'radius', 'height', 'flags', 'spriteId', 'lifetime', 'trailColor32',
+                      'speed', 'trailR', 'trailG', 'trailB', 'pad'], 'flags',
+                     'src/Engine/Snapshots/TableSerialization.cpp deserialize(ObjectTable)'),
+    'doverlay.bin': ('<HHHh', 8, ['overlayId', 'overlayType', 'spriteFramesetId', 'field6'], 'flagsNone',
+                     'src/Engine/Snapshots/TableSerialization.cpp deserialize(OverlayTable)'),
+    'dpft.bin': ('<HHhhh', 10, ['portrait', 'textureIndex', 'frameLength', 'animationLength', 'flags'], 'flags',
+                 'src/Engine/Snapshots/TableSerialization.cpp deserialize(PortraitFrameTable)'),
+    'dsounds.bin': ('<64sIII17III', 152, ['name', 'soundId', 'type', 'flags'] + ['data%d' % i for i in range(17)] +
+                    ['sound3dId', 'decompressed'], 'flags',
+                    'src/Engine/Snapshots/TableSerialization.cpp deserialize(SoundList, MM8)'),
+    'dtft.bin': ('<12shhhh', 20, ['textureName', 'textureId', 'frameLength', 'animationLength', 'flags'], 'flags',
+                 'src/Engine/Snapshots/TableSerialization.cpp deserialize(TextureFrameTable)'),
+    'dtile.bin': ('<16sHHHHH', 26, ['textureName', 'tileId', 'bitmapId', 'tileset', 'variant', 'flags'], 'flags',
+                  'src/Engine/Snapshots/TableSerialization.cpp deserialize(TileTable), dtile2/3 via '
+                  'mm8::outdoorTileTable'),
+}
+BINARY_TABLES['dtile2.bin'] = BINARY_TABLES['dtile.bin']
+BINARY_TABLES['dtile3.bin'] = BINARY_TABLES['dtile.bin']
+SIGNED_FORMATS = set('bhiq')
+
+# EnglishT.lod text tables and the engine reader of each. Header rows are the lines the reader drops before data.
+TEXT_TABLES = {
+    '2devents.txt': ('src/Engine/Tables/HouseTable.cpp initializeHouses', 2),
+    'autonote.txt': ('src/Engine/Tables/AutonoteTable.cpp initializeAutonotes', 1),
+    'awards.txt': ('src/Engine/Tables/AwardTable.cpp initializeAwards', 1),
+    'class.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
+    'credits.txt': ('src/GUI/UI/UICredits.cpp', 0),
+    'global.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
+    'history.txt': ('src/Engine/Tables/HistoryTable.cpp', 1),
+    'hostile.txt': ('src/Engine/Tables/HostilityTable.cpp', 1),
+    'items.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 3),
+    'mapstats.txt': ('src/Engine/Tables/MapTable.cpp MapTable::Initialize', 3),
+    'merchant.txt': ('src/Engine/Tables/MerchantTable.cpp initializeMerchants', 1),
+    'monsters.txt': ('src/Engine/Tables/MonsterStats.cpp MonsterStats::Initialize', 4),
+    'npcdata.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCData', 1),
+    'npcdist.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCDist', 1),
+    'npcgreet.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCGreets', 1),
+    'npcgroup.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCGroups', 1),
+    'npcnames.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCNames', 1),
+    'npcnews.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCNews', 1),
+    'npcprof.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCProfs', 1),
+    'npctext.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCText', 1),
+    'npctopic.txt': ('src/Engine/Tables/NPCTable.cpp InitializeNPCTopics', 1),
+    'placemon.txt': ('src/Engine/Tables/MonsterStats.cpp InitializePlacements', 1),
+    'potion.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 1),
+    'potnotes.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 1),
+    'quests.txt': ('src/Engine/Tables/QuestTable.cpp initializeQuests', 1),
+    'rnditems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
+    'roster.txt': ('src/Engine/MM8/MM8Roster.cpp mm8::parseRoster', 1),
+    'scroll.txt': ('src/Engine/Tables/MessageScrollTable.cpp initializeMessageScrolls', 1),
+    'skilldes.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
+    'spcitems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
+    'spells.txt': ('src/Engine/Tables/SpellStats.cpp SpellStats::Initialize', 3),
+    'stats.txt': ('src/Engine/Localization.cpp Localization::initialize', 1),
+    'stditems.txt': ('src/Engine/Tables/ItemTable.cpp ItemTable::loadTables', 4),
+    'trans.txt': ('src/Engine/Tables/TransitionTable.cpp initializeTransitions', 1),
+}
+
+# Names MM8 code asks for. Movies: src/Engine/MM8/MM8PartyDeath.cpp. Sprite groups: src/Engine/Engine.cpp,
+# SpellFxRenderer.cpp. Icon animations: src/GUI/UI/MM8Hud.cpp, UIGame.cpp, src/Engine/Spells/CastSpellInfo.cpp,
+# Graphics/TurnBasedOverlay.cpp. Textures: the skies in src/Engine/Graphics/Outdoor.cpp.
+CODE_MOVIES = ['losegame']
+CODE_SPRITE_GROUPS = ['spell11', 'spell84']
+CODE_ICON_ANIMATIONS = ['spell21', 'spell27', 'sp109', 'spell96', 'turnhour', 'turnstart', 'turnstop']
+CODE_TEXTURES = ['plansky1', 'plansky3', 'sky043', 'sky19']
+# loadAndPrepareODMInternal clears the snow flag before OutdoorLocation::Load picks the sky, and no MM8 script sets
+# snow, so the snow sky is never asked for. sky043 is the name Release() leaves behind and nothing loads it.
+UNREACHABLE_CODE_TEXTURES = ['sky19', 'sky043']
+
+# Reachable references the shipped MM8 data leaves unresolved, by kind and lower-case name or source prefix. Each says
+# what the native game and the engine do with it. A reachable unresolved reference with no entry here is a finding.
+KNOWN_GAPS = {
+    ('decoration', 'on'): 'out07.evt SetSprite names a decoration ddeclist.bin lacks. MM8-Rel.exe 0x446C17 and '
+                          'setDecorationSprite both look it up as decoration 0 ("null") and the hide byte 0 hides it.',
+    ('decoration', 'torch01'): 'd42.blv places decorations ddeclist.bin lacks. MM8-Rel.exe 0x446C9E and '
+                               'DecorationTable::decorationId both give decoration 0 ("null"), which draws nothing.',
+    ('movie', 'rav_nest'): 'House movie of house 215 that neither VID holds. MPlayer::tryOpenHouseMovie fails and the '
+                           'house opens without a movie.',
+    ('movie', 'null'): 'House movie placeholder of house 499. MPlayer::tryOpenHouseMovie fails and the house opens '
+                       'without a movie.',
+    ('music', 'music/1.mp3'): 'mapstats.txt gives d35 track 1, which the install does not ship. '
+                              'AudioPlayer::MusicPlayTrack warns and plays nothing.',
+    ('soundId', 'dmonlist.bin'): 'Monster sound slots that dsounds.bin has no record for. AudioPlayer::playSound '
+                                 'warns "sound id not found" and plays nothing.',
+}
+
+
+def gap(item):
+    for (kind, key), text in KNOWN_GAPS.items():
+        if item['kind'] == kind and (item['name'].lower() == key or item['source'].startswith(key)):
+            return text
+    return None
+
+
+# Dispositions of catalog entries the reference census can't reach by name.
+ENTRY_NOTES = {
+    'englisht.lod pcnames.txt': 'mm8::parsePcNames reads it, but nothing at runtime calls the parser. MM8-Rel.exe '
+                                '0x492094 resets the creation hero and names it from this table at 0x48FC58.',
+    'englisht.lod declist.txt, ift.txt, monlist.txt, objlist.txt, sft.txt, sounds.txt': 'Text sources of the .bin '
+        'tables. Neither the engine nor MM8-Rel.exe reads them.',
+    'englisht.lod intro.txt, launcher.txt, quest.txt': 'Neither the engine nor MM8-Rel.exe names them.',
+    'englisht.lod out09.str, out10.str': 'Strings of maps games.lod does not hold.',
+    'englisht.lod legal.fnt, calig.fnt': 'Fonts no engine code and no MM8-Rel.exe string names.',
+    'dtft.bin flag 0x2': 'A bit FrameFlag does not name, on frames of texture animations no MM8 face or script uses.',
+    'dift.bin torchA-C, wizeyeA-C': 'MM7 HUD animations. The MM8 HUD never draws the torch or the wizard eye.',
+    'dsft.bin frames without images': 'Frames of sprite groups no decoration, object, overlay, monster or code '
+                                      'names.',
+    'items.txt rows with picture null': 'No rnditems.txt chance and no GiveItem, SummonItem or inventory Add/Set step '
+                                        'of the 62 scripts names them. Placed map items and chest contents were not '
+                                        'scanned.',
+}
+
+
+# Catalog dispositions kept apart: whether the wire format decodes, what the decoded fields mean, and what the runtime
+# does with them. Each runtime cell names the test that observes it.
+CATALOG_DISPOSITIONS = [
+    ('LOD archives (games, bitmaps, icons, sprites)', 'LodReader, 32-byte entries, MMVI/MMVII headers',
+     'entry name, offset, size. Duplicates, subdirectories and out-of-bounds entries rejected',
+     'ResourceManager opens each role. MM8ResourceCensus.ArchivesOpenStrictly'),
+    ('Language LODs (EnglishT, EnglishD)', 'LodReader, MMVIII 76-byte entries with 64-byte names',
+     'payload header: 64-byte name then the rest of the 48-byte image header, rebuilt by lod::convertLanguageEntry',
+     'GameResourceArchive converts every read. MM8ResourceCensus.LanguagePayloadsDecode'),
+    ('VID archives', 'VidSnapshots, name, offset, size', 'Smacker or Bink by payload magic',
+     'gameMovieArchivePaths(MM8) order, .bik before .smk. MM8ResourceCensus.MovieReferencesResolve'),
+    ('Binary tables (13 .bin)', 'Blob deserialize with leftover-data errors',
+     'record layouts in EntitySnapshots.h, flags against their enums',
+     'ResourceManager tables. MM8Tables.OwnedBinaryTablesLoad, MM8ResourceCensus.BinaryTablesRejectTrailingData'),
+    ('Text tables (34 consumed .txt)', 'tab-separated rows, header rows dropped per reader',
+     'column meanings per reader in TEXT_TABLES', 'MM8Tables.OwnedTextTablesSkipBlankRows and the table tests'),
+    ('Event scripts (.evt)', 'EvtProgram size-prefixed records', 'MM8 opcode layouts in EvtInstruction.cpp',
+     'EvtInterpreter. MM8ResourceCensus.ScriptReferencesResolve'),
+    ('Maps (.blv, .odm)', 'MM8 BLV/ODM layouts', 'face textures, decoration names, sky field',
+     'Indoor/Outdoor load. MM8ResourceCensus.MapReferencesResolve'),
+    ('Sprites', 'dsft.bin frames, octant naming in SpriteFrameTable::InitializeSprite',
+     'palette ids index bitmaps.lod palNNN', 'ResourceManager::sprite. MM8ResourceCensus.ReachableSpritesResolve'),
+    ('Icons and icon animations', 'dift.bin, icons.lod images', 'animation names MM8 code asks for',
+     'IconFrameTable::animationFrame. MM8ResourceCensus.ReachableIconsResolve'),
+    ('Fonts', 'FNT in icons.lod and EnglishT.lod', 'byte-identical copies',
+     'ResourceManager::font reads icons.lod. MM8ResourceCensus.FontsMatchTheLanguageCopies'),
+    ('Sounds', 'dsounds.bin names, EnglishD.lod WAV payloads', 'sound id to name',
+     'GameSoundArchive. MM8ResourceCensus.SoundReferencesResolve'),
+    ('Music', 'music/<id>.mp3 files', 'mapstats.txt music column', 'AudioPlayer::MusicPlayTrack. '
+     'MM8ResourceCensus.MusicReferencesResolve'),
+]
+
+# Fonts the engine loads (src/GUI/GUIWindow.cpp, UIBooks.cpp, UISpellbook.cpp, UIRest.cpp, UICredits.cpp,
+# UIPartyCreation.cpp, MM8PartyCreation.cpp, src/Application/GameOver.cpp).
+CODE_FONTS = ['arrus.fnt', 'autonote.fnt', 'book.fnt', 'book2.fnt', 'cchar.fnt', 'comic.fnt', 'create.fnt',
+              'endgame.fnt', 'lucida.fnt', 'quick.fnt', 'smallnum.fnt', 'spell.fnt']
+
+
+def cstr(raw):
+    return raw.split(b'\0', 1)[0].decode('latin-1')
+
+
+class Lod:
+    def __init__(self, path):
+        self.path = path
+        self.data = open(path, 'rb').read()
+        signature, version, description, self.headerSize, self.headerUnk, self.directories = \
+            struct.unpack_from('<4s80s80sIII', self.data, 0)
+        if signature != b'LOD\0' or self.directories != 1:
+            raise ValueError('%s is not a single-directory LOD' % path)
+        self.version = cstr(version)
+        self.description = cstr(description)
+        root, self.rootOffset, self.rootSize, _, count, _ = struct.unpack_from('<16sIIIHH', self.data, 256)
+        self.rootName = cstr(root)
+        self.entries = []
+        for i in range(count):
+            if self.version == MM8_LOD_VERSION:
+                raw, offset, size, unk = struct.unpack_from('<64sIII', self.data, self.rootOffset + i * 76)
+                items = 0
+            else:
+                raw, offset, size, unk, items, _ = struct.unpack_from('<16sIIIHH', self.data, self.rootOffset + i * 32)
+            self.entries.append({'name': cstr(raw), 'offset': self.rootOffset + offset, 'size': size, 'unk': unk,
+                                 'items': items, 'inBounds': offset + size <= len(self.data) - self.rootOffset})
+        self.byName = {}
+        for entry in self.entries:
+            self.byName.setdefault(entry['name'].lower(), entry)
+
+    def exists(self, name):
+        return name.lower() in self.byName
+
+    def raw(self, name):
+        entry = self.byName[name.lower()]
+        return self.data[entry['offset']:entry['offset'] + entry['size']]
+
+    def normalized(self, name):
+        """The entry with a language header cut back to the 48-byte form, as lod::convertLanguageEntry does."""
+        blob = self.raw(name)
+        if self.version == MM8_LOD_VERSION:
+            return blob[:16] + blob[LANGUAGE_NAME_SIZE:]
+        return blob
+
+    def payload(self, name):
+        return decode_maybe_compressed(self.normalized(name))
+
+
+def decode_maybe_compressed(blob):
+    if len(blob) >= 16 and blob[4:8] == b'mvii':
+        _, _, data_size, decompressed = struct.unpack_from('<I4sII', blob, 0)
+        body = blob[16:16 + data_size]
+        return zlib.decompress(body) if decompressed else body
+    if is_pseudo_image(blob):
+        size, data_size = struct.unpack_from('<II', blob, 16)
+        decompressed = struct.unpack_from('<I', blob, 40)[0]
+        body = blob[48:48 + data_size]
+        return zlib.decompress(body) if decompressed else body
+    return blob
+
+
+def image_header(blob):
+    if len(blob) < LOD_IMAGE_HEADER_SIZE:
+        return None
+    fields = struct.unpack_from('<16sIIHHhhhhhhII', blob, 0)
+    keys = ['name', 'size', 'dataSize', 'width', 'height', 'widthLn2', 'heightLn2', 'widthMinus1', 'heightMinus1',
+            'paletteId', 'anotherPaletteId', 'decompressedSize', 'flags']
+    return dict(zip(keys, fields))
+
+
+def is_pseudo_image(blob):
+    h = image_header(blob)
+    return bool(h and h['size'] == 0 and h['dataSize'] > 0 and h['width'] == 0 and h['height'] == 0 and
+                h['widthLn2'] == 0 and h['heightLn2'] == 0 and h['paletteId'] == 0 and h['anotherPaletteId'] == 0
+                and h['flags'] & 256 and len(blob) == LOD_IMAGE_HEADER_SIZE + h['dataSize'])
+
+
+def classify_payload(blob):
+    """Mirror of lod::detectImage, detectSprite, detectFont and detectCompressed* in src/Library/LodFormats."""
+    h = image_header(blob)
+    if h and h['size'] == 0 and h['dataSize'] == 0 and h['width'] == 0 and h['height'] == 0 and \
+            h['widthLn2'] == 0 and h['heightLn2'] == 0 and h['widthMinus1'] == 0 and h['heightMinus1'] == 0 and \
+            h['anotherPaletteId'] == 0 and h['decompressedSize'] == 0 and h['flags'] == 0 and \
+            len(blob) == LOD_IMAGE_HEADER_SIZE + PALETTE_SIZE:
+        return 'palette'
+    if h and h['size'] > 0 and h['dataSize'] > 0 and h['width'] > 0 and h['height'] > 0 and \
+            h['size'] == h['width'] * h['height'] and \
+            (h['decompressedSize'] == 0 and h['dataSize'] >= h['size'] or
+             h['decompressedSize'] > 0 and h['decompressedSize'] >= h['size']) and \
+            len(blob) == LOD_IMAGE_HEADER_SIZE + h['dataSize'] + PALETTE_SIZE:
+        return 'image'
+    if len(blob) >= 32:
+        _, data_size, width, height, palette, unk, empty_bottom, _, _ = struct.unpack_from('<12sIHHHHHHI', blob, 0)
+        if data_size > 0 and width > 0 and height > 0 and palette > 0 and unk == 0 and empty_bottom <= height and \
+                len(blob) == 32 + height * 8 + data_size:
+            return 'sprite'
+    if len(blob) >= 16 and blob[4:8] == b'mvii':
+        return 'compressed'
+    if is_pseudo_image(blob):
+        return 'compressed'
+    return 'raw'
+
+
+def content_kind(name, payload):
+    lower = name.lower()
+    if lower.endswith('.wav'):
+        return 'wav' if payload[:4] == b'RIFF' and payload[8:12] == b'WAVE' else 'wav-bad'
+    if lower.endswith('.pcx'):
+        return 'pcx' if payload[:1] == b'\x0a' else 'pcx-bad'
+    if lower.endswith('.fnt'):
+        return 'font' if len(payload) >= 32 and payload[1] == 255 and payload[2] == 8 else 'font-bad'
+    if lower.endswith(('.txt', '.str')):
+        return 'text'
+    if lower.endswith('.evt'):
+        return 'evt'
+    if lower.endswith('.bin'):
+        return 'table'
+    return 'other'
+
+
+def read_vid(path):
+    data = open(path, 'rb').read()
+    count = struct.unpack_from('<I', data, 0)[0]
+    entries = []
+    for i in range(count):
+        raw, offset = struct.unpack_from('<40sI', data, 4 + i * 44)
+        entries.append({'name': cstr(raw), 'offset': offset})
+    for i, entry in enumerate(entries):
+        end = entries[i + 1]['offset'] if i + 1 < len(entries) else len(data)
+        entry['size'] = end - entry['offset']
+        head = data[entry['offset']:entry['offset'] + 4]
+        entry['format'] = 'bink' if head[:3] == b'BIK' else 'smacker' if head[:3] == b'SMK' else 'unknown'
+    return entries, len(data)
+
+
+def decode_table(name, blob):
+    fmt, size, fields, flag_field, _ = BINARY_TABLES[name]
+    assert struct.calcsize(fmt) == size, name
+    count = struct.unpack_from('<I', blob, 0)[0]
+    records = []
+    for i in range(count):
+        if 4 + (i + 1) * size > len(blob):
+            break
+        values = struct.unpack_from(fmt, blob, 4 + i * size)
+        records.append({k: (cstr(v) if isinstance(v, bytes) else v) for k, v in zip(fields, values)})
+    return count, records
+
+
+def decode_sprite_frame_table(blob):
+    frames, eframes = struct.unpack_from('<II', blob, 0)
+    records = []
+    for i in range(frames):
+        values = struct.unpack_from('<12s12s8hiihhhhhh', blob, 8 + i * 60)
+        records.append({'spriteName': cstr(values[0]), 'textureName': cstr(values[1]), 'scale': values[10],
+                        'flags': values[11], 'glowRadius': values[12], 'paletteId': values[13],
+                        'paletteIndex': values[14], 'frameLength': values[15], 'animationLength': values[16]})
+    eframe_values = struct.unpack_from('<%dH' % eframes, blob, 8 + frames * 60)
+    trailing = len(blob) - (8 + frames * 60 + eframes * 2)
+    return frames, eframes, records, list(eframe_values), trailing
+
+
+def field_stats(fmt, fields, records):
+    codes = re.findall(r'(\d*)([a-zA-Z])', fmt[1:])
+    expanded = []
+    for repeat, code in codes:
+        if code == 's':
+            expanded.append('s')
+        else:
+            expanded.extend([code] * (int(repeat) if repeat else 1))
+    stats = {}
+    for field, code in zip(fields, expanded):
+        if code == 's':
+            lengths = [len(r[field]) for r in records]
+            stats[field] = {'type': 'char', 'maxLength': max(lengths) if lengths else 0}
+            continue
+        values = [r[field] for r in records]
+        signed = code in SIGNED_FORMATS
+        bits = struct.calcsize('<' + code) * 8
+        entry = {'type': ('int' if signed else 'uint') + str(bits), 'min': min(values) if values else 0,
+                 'max': max(values) if values else 0}
+        if signed:
+            entry['negativeCount'] = sum(1 for v in values if v < 0)
+        else:
+            entry['aboveSignedMaxCount'] = sum(1 for v in values if v >= 1 << (bits - 1))
+        stats[field] = entry
+    return stats
+
+
+def sprite_octant_names(frame, sprites):
+    """The sprites.lod names a frame draws, by SpriteFrameTable::InitializeSprite's rules for MM8."""
+    texture = frame['textureName']
+    flags = frame['flags']
+    if texture == 'null':
+        return []
+    if flags & 0x10:
+        return [texture]
+    if flags & 0x10000:
+        return [texture + '0', texture + '2', texture + '4']
+    if flags & 0x40:
+        stem = texture[:-3]
+        return [texture + '0', texture + '1', texture + '2', stem + 'stA3', stem + 'stA4']
+    names = set()
+    for octant in range(8):
+        if flags & (0x100 << octant):
+            names.add(texture + str((8 - octant) % 8 if octant else 0))
+        elif len(texture) < 7 or not sprites.exists(texture):
+            names.add(texture + str(octant))
+        else:
+            names.add(texture)
+    return sorted(names)
+
+
+def text_rows(blob, header_rows):
+    lines = blob.decode('latin-1').split('\r\n')
+    data = [line for line in lines[header_rows:] if line != '']
+    columns = [len(line.split('\t')) for line in data]
+    return lines, data, columns
+
+
+def parse_evt(blob):
+    """(event id, step, opcode, params) for every record. The framing matches src/Engine/Evt/EvtProgram.cpp."""
+    pos = 0
+    records = []
+    while pos < len(blob):
+        size = blob[pos] + 1
+        if size < 5 or pos + size > len(blob):
+            raise ValueError('corrupt evt record at %d' % pos)
+        event, step, opcode = struct.unpack_from('<HBB', blob, pos + 1)
+        records.append((event, step, opcode, blob[pos + 5:pos + size]))
+        pos += size
+    return records
+
+
+def blv_references(blob):
+    face_data_size, sector_data_size, sector_light_size, doors_size = struct.unpack_from('<iiii', blob, 104)
+    pos = 136
+    vertices = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + vertices * 6
+    faces = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + faces * 0x60 + face_data_size
+    textures = [cstr(blob[pos + i * 10:pos + i * 10 + 10]) for i in range(faces)]
+    pos += faces * 10
+    extras = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + extras * 36 + extras * 10
+    sectors = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + sectors * 0x78 + sector_data_size + sector_light_size
+    pos += 4  # Door count.
+    decorations = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + decorations * 32
+    names = [cstr(blob[pos + i * 32:pos + i * 32 + 32]) for i in range(decorations)]
+    return {'faceTextures': textures, 'decorations': names, 'sky': []}
+
+
+def odm_references(blob):
+    sky = cstr(blob[96:128])
+    tile_table = blob[95]  # Last byte of the description picks dtile.bin, dtile2.bin or dtile3.bin.
+    tile_types = [struct.unpack_from('<HH', blob, 160 + i * 4) for i in range(4)]
+    pos = 160 + 16 + 4  # Header, tile types and the MM8 field after them.
+    pos += 3 * 128 * 128
+    normals = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + 128 * 128 * 2 * 4 + 128 * 128 * 2 * 2 + normals * 12
+    models = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4
+    headers = []
+    for i in range(models):
+        num_vertices, = struct.unpack_from('<I', blob, pos + 68)
+        num_faces, = struct.unpack_from('<I', blob, pos + 76)
+        num_nodes, = struct.unpack_from('<I', blob, pos + 92)
+        headers.append((num_vertices, num_faces, num_nodes))
+        pos += 188
+    textures = []
+    for num_vertices, num_faces, num_nodes in headers:
+        pos += num_vertices * 12 + num_faces * 308 + num_faces * 2 + num_nodes * 8
+        textures += [cstr(blob[pos + i * 10:pos + i * 10 + 10]) for i in range(num_faces)]
+        pos += num_faces * 10
+    decorations = struct.unpack_from('<I', blob, pos)[0]
+    pos += 4 + decorations * 32
+    names = [cstr(blob[pos + i * 32:pos + i * 32 + 32]) for i in range(decorations)]
+    return {'faceTextures': textures, 'decorations': names, 'sky': [sky], 'tileTable': tile_table,
+            'tileTypes': tile_types}
+
+
+class Exe:
+    def __init__(self, path):
+        self.data = open(path, 'rb').read()
+        pe = struct.unpack_from('<I', self.data, 0x3C)[0]
+        sections = struct.unpack_from('<H', self.data, pe + 6)[0]
+        optional = struct.unpack_from('<H', self.data, pe + 20)[0]
+        self.base = struct.unpack_from('<I', self.data, pe + 24 + 28)[0]
+        self.sections = []
+        for i in range(sections):
+            _, _, va, raw_size, raw_offset = struct.unpack_from('<8sIIII', self.data, pe + 24 + optional + i * 40)
+            self.sections.append((va, raw_size, raw_offset))
+        self.lowerStrings = set(s.lower() for s in re.findall(rb'[\x20-\x7e]{3,}', self.data) for s in [s.decode()])
+
+    def offset(self, va):
+        for section_va, raw_size, raw_offset in self.sections:
+            if self.base + section_va <= va < self.base + section_va + raw_size:
+                return va - self.base - section_va + raw_offset
+        return None
+
+    def u32(self, va):
+        return struct.unpack_from('<I', self.data, self.offset(va))[0]
+
+    def string(self, va):
+        offset = self.offset(va)
+        return None if offset is None else cstr(self.data[offset:offset + 256])
+
+
+def engine_name_patterns(repo):
+    """Regular expressions for every string literal in src/, with fmt and printf fields widened to wildcards."""
+    literal = re.compile(r'"((?:[^"\\\n]|\\.){3,64})"')
+    field = re.compile(r'\{[^{}]*\}|%[-0-9]*[ds]')
+    patterns = set()
+    for folder, _, files in os.walk(os.path.join(repo, 'src')):
+        if os.sep + 'Tests' in folder:
+            continue
+        for file in files:
+            if not file.endswith(('.cpp', '.h')):
+                continue
+            with open(os.path.join(folder, file), encoding='utf-8', errors='replace') as f:
+                for text in literal.findall(f.read()):
+                    if ' ' in text or '/' in text:
+                        continue
+                    parts = field.split(text.lower())
+                    if sum(len(part) for part in parts) < 3:
+                        continue
+                    patterns.add('[a-z0-9_]*'.join(re.escape(part) for part in parts))
+    return re.compile('^(?:%s)(?:\\.[a-z0-9]{3})?$' % '|'.join(sorted(patterns)))
+
+
+def refuse_tracked_output(path):
+    folder = os.path.dirname(os.path.abspath(path)) or '.'
+    while not os.path.isdir(folder):
+        folder = os.path.dirname(folder)
+    try:
+        top = subprocess.run(['git', '-C', folder, 'rev-parse', '--show-toplevel'], capture_output=True, text=True,
+                             check=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return
+    relative = os.path.relpath(os.path.abspath(path), top)
+    if not relative.startswith('local-game-data' + os.sep):
+        sys.exit('Refusing to write a game-data ledger inside the Git work tree %s' % top)
+
+
+def build(root, repo):
+    def path(*parts):
+        wanted = os.path.join(*parts).lower()
+        for folder, _, files in os.walk(root):
+            for file in files:
+                full = os.path.join(folder, file)
+                if os.path.relpath(full, root).lower() == wanted:
+                    return full
+        return None
+
+    ledger = {'source': {'root': 'MM8 data folder given on the command line'}}
+    lods = {name: Lod(path('data', name)) for name in
+            ['englisht.lod', 'englishd.lod', 'icons.lod', 'bitmaps.lod', 'sprites.lod', 'games.lod']}
+    text, lang, icons, bitmaps, sprites, games = (lods[n] for n in
+                                                  ['englisht.lod', 'englishd.lod', 'icons.lod', 'bitmaps.lod',
+                                                   'sprites.lod', 'games.lod'])
+    exe = Exe(path('mm8-rel.exe'))
+
+    # Files of the installation and their runtime consumer.
+    consumers = {
+        'data/englisht.lod': 'tables, event scripts and map strings: GameResourceArchive TABLES_AND_EVENTS',
+        'data/englishd.lod': 'sounds (GameSoundArchive) and localized interface images (localizedIcon, MM8 HUD)',
+        'data/icons.lod': 'interface images, item pictures, portraits and fonts: GameResourceArchive ICONS',
+        'data/bitmaps.lod': 'textures and palettes: ResourceManager::bitmap, palette',
+        'data/sprites.lod': 'sprites: ResourceManager::sprite',
+        'data/games.lod': 'maps and their deltas: Engine.cpp, MM8MapDecode',
+        'anims/mightdod.vid': 'movies: gameMovieArchivePaths(MM8)[0]',
+        'anims/magicdod.vid': 'movies: gameMovieArchivePaths(MM8)[1]',
+        'mm8-rel.exe': 'rule tables: mm8::Executable',
+    }
+    files = []
+    for folder, _, names in os.walk(root):
+        for name in sorted(names):
+            full = os.path.join(folder, name)
+            relative = os.path.relpath(full, root).replace(os.sep, '/').lower()
+            if relative.startswith('music/') and relative.endswith('.mp3'):
+                consumer = 'music: AudioPlayer::MusicPlayTrack music/<id>.mp3'
+            else:
+                consumer = consumers.get(relative)
+            files.append({'path': relative, 'size': os.path.getsize(full), 'consumer': consumer,
+                          'disposition': 'consumed' if consumer else 'unused: not opened by the MM8 runtime'})
+    ledger['files'] = files
+
+    # Archive catalogs, wire format and payload headers.
+    archives = {}
+    for name, lod in lods.items():
+        lower = collections.Counter(e['name'].lower() for e in lod.entries)
+        truncated = collections.Counter(e['name'].lower()[:15] for e in lod.entries)
+        kinds = collections.Counter()
+        header_names = collections.Counter()
+        decode_errors = []
+        for entry in lod.entries:
+            raw = lod.raw(entry['name'])
+            if lod.version == MM8_LOD_VERSION:
+                header_name = cstr(raw[:LANGUAGE_NAME_SIZE])
+                if header_name == entry['name']:
+                    header_names['matches'] += 1
+                else:
+                    header_names['differs only in case' if header_name.lower() == entry['name'].lower() else
+                                 'differs'] += 1
+            normalized = lod.normalized(entry['name'])
+            kind = classify_payload(normalized)
+            try:
+                payload = decode_maybe_compressed(normalized) if kind == 'compressed' else normalized
+                content = content_kind(entry['name'], payload) if kind in ('compressed', 'raw') else kind
+            except zlib.error:
+                content = 'decompress-error'
+                decode_errors.append(entry['name'])
+            kinds[content] += 1
+        archives[name] = {
+            'version': lod.version, 'rootName': lod.rootName, 'headerSize': lod.headerSize,
+            'headerUnk': lod.headerUnk, 'entryCount': len(lod.entries),
+            'directoryEntrySize': 76 if lod.version == MM8_LOD_VERSION else 32,
+            'longestName': max(len(e['name']) for e in lod.entries),
+            'namesLongerThan15': sum(1 for e in lod.entries if len(e['name']) > 15),
+            'caseInsensitiveCollisions': sum(1 for v in lower.values() if v > 1),
+            'collisionsIfTruncatedTo15': sum(1 for v in truncated.values() if v > 1),
+            'nonZeroEntryUnk': sum(1 for e in lod.entries if e['unk']),
+            'subdirectories': sum(1 for e in lod.entries if e['items']),
+            'outOfBounds': sum(1 for e in lod.entries if not e['inBounds']),
+            'payloadKinds': dict(kinds), 'languageHeaderNames': dict(header_names),
+            'decodeErrors': decode_errors,
+        }
+    vids = {}
+    for name in ['anims/mightdod.vid', 'anims/magicdod.vid']:
+        entries, size = read_vid(path(*name.split('/')))
+        lower = collections.Counter(e['name'].lower() for e in entries)
+        vids[name] = {'entryCount': len(entries), 'formats': dict(collections.Counter(e['format'] for e in entries)),
+                      'caseInsensitiveCollisions': sum(1 for v in lower.values() if v > 1),
+                      'outOfBounds': sum(1 for e in entries if e['offset'] + e['size'] > size or e['size'] <= 0),
+                      'names': sorted(e['name'] for e in entries)}
+    both = set(n.lower() for n in vids['anims/mightdod.vid']['names']) & \
+        set(n.lower() for n in vids['anims/magicdod.vid']['names'])
+    ledger['archives'] = archives
+    ledger['vids'] = {k: {kk: vv for kk, vv in v.items() if kk != 'names'} for k, v in vids.items()}
+    ledger['vids']['nameInBothArchives'] = len(both)
+
+    # Binary tables: count, trailing data, field signedness and flags.
+    tables = {}
+    decoded = {}
+    for name in sorted(n for n in (e['name'].lower() for e in text.entries) if n.endswith('.bin')):
+        blob = text.payload(name)
+        if name == 'dsft.bin':
+            frames, eframes, records, eframe_values, trailing = decode_sprite_frame_table(blob)
+            decoded[name] = records
+            flags = 0
+            for r in records:
+                flags |= r['flags'] & 0xFFFFFFFF
+            tables[name] = {'reader': 'src/Engine/Snapshots/CompositeSnapshots.cpp deserialize(SpriteFrameTable_MM7)',
+                            'recordSize': 60, 'count': frames, 'eframeCount': eframes, 'trailingBytes': trailing,
+                            'flagsSeen': hex(flags), 'unknownFlags': hex(flags & ~KNOWN_FLAGS[name]),
+                            'eframeIndexOutOfRange': sum(1 for v in eframe_values if v >= frames),
+                            'negativePaletteIds': sum(1 for r in records if r['paletteId'] < 0)}
+            continue
+        if name not in BINARY_TABLES:
+            tables[name] = {'reader': None}
+            continue
+        fmt, size, fields, flag_field, reader = BINARY_TABLES[name]
+        count, records = decode_table(name, blob)
+        decoded[name] = records
+        entry = {'reader': reader, 'recordSize': size, 'count': count,
+                 'trailingBytes': len(blob) - 4 - count * size, 'fields': field_stats(fmt, fields, records)}
+        if flag_field == 'flags':
+            seen = 0
+            for r in records:
+                seen |= r['flags'] & 0xFFFF if fmt.count('h') or fmt.count('H') else r['flags']
+            known = KNOWN_FLAGS.get(name if not name.startswith('dtile') else 'dtile.bin', 0xFFFFFFFF)
+            entry['flagsSeen'] = hex(seen)
+            entry['unknownFlags'] = hex(seen & ~known)
+        tables[name] = entry
+    ledger['binaryTables'] = tables
+
+    # Text tables: rows and column counts.
+    text_tables = {}
+    for name in sorted(n for n in (e['name'].lower() for e in text.entries) if n.endswith('.txt')):
+        reader, header = TEXT_TABLES.get(name, (None, 0))
+        lines, data, columns = text_rows(text.payload(name), header)
+        text_tables[name] = {'reader': reader, 'headerRows': header, 'dataRows': len(data),
+                             'minColumns': min(columns) if columns else 0, 'maxColumns': max(columns) if columns else 0,
+                             'disposition': 'consumed' if reader else ENTRY_NOTES['englisht.lod pcnames.txt']
+                             if name == 'pcnames.txt' else
+                             ('unused: no MM8 reader. ' + ('The executable names it.' if name in exe.lowerStrings
+                                                           else 'The executable does not name it either.'))}
+    ledger['textTables'] = text_tables
+
+    # Maps, event scripts and map strings.
+    map_names = sorted(e['name'].lower() for e in games.entries if e['name'].lower().endswith(('.blv', '.odm')))
+    stats_lines, stats_rows, _ = text_rows(text.payload('mapstats.txt'), 3)
+    stats_maps = {}
+    for row in stats_rows:
+        cells = row.split('\t')
+        if len(cells) > 29 and cells[2].strip():
+            stats_maps[cells[2].strip().lower()] = int(cells[28]) if cells[28].strip().lstrip('-').isdigit() else 0
+    evts = sorted(e['name'].lower() for e in text.entries if e['name'].lower().endswith('.evt'))
+    strs = sorted(e['name'].lower() for e in text.entries if e['name'].lower().endswith('.str'))
+    stems = set(m.rsplit('.', 1)[0] for m in map_names)
+    ledger['maps'] = {
+        'mapFiles': len(map_names), 'deltaFiles': sum(1 for e in games.entries if e['name'].lower().endswith(
+            ('.dlv', '.ddm'))),
+        'inMapStats': sum(1 for m in map_names if m in stats_maps),
+        'mapStatsWithoutFile': sorted(m for m in stats_maps if m not in map_names),
+        'mapFilesWithoutMapStats': sorted(m for m in map_names if m not in stats_maps),
+        'evtWithoutMap': sorted(e for e in evts if e.rsplit('.', 1)[0] not in stems),
+        'strWithoutMap': sorted(s for s in strs if s.rsplit('.', 1)[0] not in stems),
+        'mapsWithoutEvt': sorted(m for m in stems if m + '.evt' not in evts),
+        'mapsWithoutStr': sorted(m for m in stems if m + '.str' not in strs),
+    }
+
+    # References and providers. A reference is reachable when an MM8 consumer can ask for it: a placed or scripted
+    # decoration, an object, an overlay, a monster, a house, a map face or a name in MM8 code.
+    refs = collections.defaultdict(list)
+
+    def ref(kind, source, name, provider, ok, reachable=True):
+        refs[kind].append({'kind': kind, 'source': source, 'name': name, 'provider': provider, 'resolved': bool(ok),
+                           'reachable': reachable})
+
+    frames = decoded['dsft.bin']
+    first_frame = {}
+    for i, frame in enumerate(frames):
+        first_frame.setdefault(frame['spriteName'].lower(), i)
+    reachable_frames = {}  # First frame of a reachable sprite group, and why.
+    declist = decoded['ddeclist.bin']
+    for i, dec in enumerate(declist):
+        reachable_frames.setdefault(dec['spriteId'], 'ddeclist.bin %d' % i)
+    for i, obj in enumerate(decoded['dobjlist.bin']):
+        if not obj['flags'] & 0x1:
+            reachable_frames.setdefault(obj['spriteId'], 'dobjlist.bin %d' % i)
+    for i, overlay in enumerate(decoded['doverlay.bin']):
+        reachable_frames.setdefault(overlay['spriteFramesetId'], 'doverlay.bin %d' % i)
+    for i, monster in enumerate(decoded['dmonlist.bin']):
+        for k in range(8):
+            group = monster['sprite%d' % k].lower()
+            ok = group in first_frame
+            ref('spriteGroup', 'dmonlist.bin %d' % (i + 1), group, 'dsft.bin', ok, bool(group))
+            if ok:
+                reachable_frames.setdefault(first_frame[group], 'dmonlist.bin %d' % (i + 1))
+    for name in CODE_SPRITE_GROUPS:
+        ok = name in first_frame
+        ref('spriteGroup', 'engine code', name, 'dsft.bin', ok)
+        if ok:
+            reachable_frames.setdefault(first_frame[name], 'engine code')
+    for start in sorted(reachable_frames):
+        ref('spriteFrame', reachable_frames[start], str(start), 'dsft.bin', start < len(frames))
+    reachable_frame_set = set()
+    for start in reachable_frames:
+        index = start
+        while index < len(frames):
+            reachable_frame_set.add(index)
+            if not frames[index]['flags'] & 0x1:
+                break
+            index += 1
+    reachable_images = set()
+    for i in reachable_frame_set:
+        reachable_images |= set(n.lower() for n in sprite_octant_names(frames[i], sprites))
+    pins = {'reachableSpriteFrames': len(reachable_frame_set), 'reachableSpriteImages': len(reachable_images)}
+    for i, frame in enumerate(frames):
+        for sprite in sprite_octant_names(frame, sprites):
+            ref('sprite', 'dsft.bin frame %d' % i, sprite, 'sprites.lod', sprites.exists(sprite),
+                i in reachable_frame_set)
+        if frame['paletteId']:
+            palette = 'pal%03d' % frame['paletteId']
+            ref('palette', 'dsft.bin frame %d' % i, palette, 'bitmaps.lod', bitmaps.exists(palette),
+                i in reachable_frame_set)
+
+    # Icon animations: MM8 asks for these by name, every other dift.bin animation is unreachable.
+    dift = decoded['dift.bin']
+    animation = None
+    for i, frame in enumerate(dift):
+        if frame['flags'] & 0x4 or animation is None:
+            animation = frame['animationName'].lower()
+        ref('icon', 'dift.bin %s frame %d' % (animation, i), frame['textureName'], 'icons.lod',
+            icons.exists(frame['textureName']), animation in CODE_ICON_ANIMATIONS)
+    dift_names = set(f['animationName'].lower() for f in dift)
+    for name in CODE_ICON_ANIMATIONS:
+        ref('iconAnimation', 'engine code', name, 'dift.bin', name in dift_names)
+
+    # Texture animations: a map face or a script names the first frame.
+    dtft = decoded['dtft.bin']
+    texture_animations = set()
+    for frame in dtft:
+        if frame['flags'] & 0x4:
+            texture_animations.add(frame['textureName'].lower())
+    used_texture_animations = set()
+
+    for table in ['dtile.bin', 'dtile2.bin', 'dtile3.bin']:
+        for i, tile in enumerate(decoded[table]):
+            if tile['textureName'] and tile['textureName'].lower() not in ('pending', 'null'):
+                ref('texture', '%s tile %d' % (table, i), tile['textureName'], 'bitmaps.lod',
+                    bitmaps.exists(tile['textureName']))
+    sound_ids = set(s['soundId'] for s in decoded['dsounds.bin'])
+    named_sounds = {}
+    for sound in decoded['dsounds.bin']:
+        named_sounds.setdefault(sound['soundId'], sound['name'])
+    pins['namedSoundIds'] = sum(1 for name in named_sounds.values() if name and name.lower() != 'null')
+    pins['soundIdRange'] = max(named_sounds) + 1
+    for i, sound in enumerate(decoded['dsounds.bin']):
+        if sound['name'] and sound['name'].lower() != 'null':
+            ref('sound', 'dsounds.bin %d' % i, sound['name'] + '.wav', 'englishd.lod',
+                lang.exists(sound['name'] + '.wav'))
+    for i, monster in enumerate(decoded['dmonlist.bin']):
+        for k in range(4):
+            if monster['sound%d' % k]:
+                ref('soundId', 'dmonlist.bin %d slot %d' % (i + 1, k), str(monster['sound%d' % k]), 'dsounds.bin',
+                    monster['sound%d' % k] in sound_ids)
+    for i, dec in enumerate(declist):
+        if dec['soundId'] > 0:
+            ref('soundId', 'ddeclist.bin %d' % i, str(dec['soundId']), 'dsounds.bin', dec['soundId'] in sound_ids)
+    _, item_rows, _ = text_rows(text.payload('items.txt'), 3)
+    for row in item_rows:
+        cells = row.split('\t')
+        if len(cells) > 1 and cells[0].strip().isdigit() and cells[1].strip():
+            picture = cells[1].strip().strip('"')
+            ref('icon', 'items.txt %s' % cells[0].strip(), picture, 'icons.lod', icons.exists(picture),
+                picture.lower() != 'null')
+    pins['itemPictures'] = sum(1 for i in refs['icon'] if i['source'].startswith('items.txt') and i['reachable'])
+    for name in CODE_FONTS:
+        identical = icons.exists(name) and text.exists(name) and icons.payload(name) == text.payload(name)
+        ref('font', 'engine code reads icons.lod, MM8-Rel.exe 0x4121C9 reads EnglishD.lod then EnglishT.lod', name,
+            'icons.lod', identical)
+    decorations = set(d['internalName'].lower() for d in declist)
+    for map_name in map_names:
+        blob = games.payload(map_name)
+        found = blv_references(blob) if map_name.endswith('.blv') else odm_references(blob)
+        for texture in sorted(set(found['faceTextures'])):
+            if texture:
+                if not bitmaps.exists(texture) and texture.lower() in texture_animations:
+                    used_texture_animations.add(texture.lower())
+                ok = bitmaps.exists(texture) or texture.lower() in texture_animations
+                ref('texture', map_name + ' faces', texture, 'bitmaps.lod or dtft.bin', ok)
+        for decoration in sorted(set(found['decorations'])):
+            ref('decoration', map_name, decoration, 'ddeclist.bin', decoration.lower() in decorations)
+        for sky in found['sky']:
+            ref('texture', map_name + ' sky field', sky, 'bitmaps.lod', bitmaps.exists(sky), bool(sky))
+        if map_name in stats_maps and stats_maps[map_name] > 0:
+            track = 'music/%d.mp3' % stats_maps[map_name]
+            ref('music', 'mapstats.txt ' + map_name, track, 'Music folder', path(*track.split('/')) is not None)
+    for name in CODE_TEXTURES:
+        ref('texture', 'engine code', name, 'bitmaps.lod', bitmaps.exists(name), name not in UNREACHABLE_CODE_TEXTURES)
+    movie_names = set()
+    for vid in vids.values():
+        movie_names |= set(n.lower() for n in vid['names'])
+
+    def movie_ok(name):
+        return any(name.lower() + ext in movie_names for ext in ('.bik', '.smk'))
+
+    _, house_rows, _ = text_rows(text.payload('2devents.txt'), 2)
+    house_movies = collections.defaultdict(list)
+    for row in house_rows:
+        cells = row.split('\t')
+        if len(cells) > 4 and cells[0].strip().isdigit() and cells[4].strip().isdigit():
+            house_movies[int(cells[4])].append(int(cells[0]))
+    for i in range(HOUSE_MOVIE_COUNT):
+        name = exe.string(exe.u32(HOUSE_MOVIES_VA + i * 16))
+        if name:
+            ref('movie', 'MM8-Rel.exe house movie %d, houses %s' % (i, house_movies.get(i, [])), name, 'VID',
+                movie_ok(name), i in house_movies)
+    for name in CODE_MOVIES:
+        ref('movie', 'engine code', name, 'VID', movie_ok(name))
+
+    def texture_or_animation(name):
+        if not bitmaps.exists(name) and name.lower() in texture_animations:
+            used_texture_animations.add(name.lower())
+        return bitmaps.exists(name) or name.lower() in texture_animations
+
+    for evt in evts:
+        for event, step, opcode, params in parse_evt(text.payload(evt)):
+            source = '%s:%d step %d' % (evt, event, step)
+            if opcode == 12 and len(params) >= 2:
+                name = cstr(params[2:]).strip().strip('"').strip()
+                ref('movie', source, name, 'VID', movie_ok(name))
+            elif opcode == 11 and len(params) >= 4:
+                name = cstr(params[4:])
+                ref('texture', source, name, 'bitmaps.lod or dtft.bin', texture_or_animation(name))
+            elif opcode == 13 and len(params) >= 5:
+                name = cstr(params[5:])
+                if name and name != '0':
+                    ref('decoration', source, name, 'ddeclist.bin', name.lower() in decorations)
+            elif opcode == 3 and len(params) >= 4:
+                sound = struct.unpack_from('<I', params, 0)[0]
+                ref('soundId', source, str(sound), 'dsounds.bin', sound in sound_ids)
+            elif opcode == 6 and len(params) >= 27:
+                name = cstr(params[27:])
+                if name and name != '0':
+                    ref('map', source, name, 'games.lod', games.exists(name))
+    animation = None
+    for i, frame in enumerate(dtft):
+        if frame['flags'] & 0x4 or animation is None:
+            animation = frame['textureName'].lower()
+        ref('texture', 'dtft.bin %s frame %d' % (animation, i), frame['textureName'], 'bitmaps.lod',
+            bitmaps.exists(frame['textureName']), animation in used_texture_animations)
+
+    referenced = {'icons.lod': set(), 'bitmaps.lod': set(), 'sprites.lod': set(), 'englishd.lod': set()}
+    for kind, items in refs.items():
+        for item in items:
+            provider = item['provider'].split(' ')[0]
+            if provider in referenced and item['resolved']:
+                referenced[provider].add(item['name'].lower())
+    for frame in frames:
+        referenced['sprites.lod'] |= set(n.lower() for n in sprite_octant_names(frame, sprites))
+
+    # Every archive entry nothing above references gets a disposition.
+    engine_names = engine_name_patterns(repo)
+    dispositions = {}
+    for archive, lod in (('icons.lod', icons), ('bitmaps.lod', bitmaps), ('sprites.lod', sprites),
+                         ('englishd.lod', lang)):
+        counts = collections.Counter()
+        unused = []
+        for entry in lod.entries:
+            name = entry['name'].lower()
+            stem = name.rsplit('.', 1)[0] if name.endswith(('.wav', '.pcx', '.fnt', '.txt')) else name
+            if name in referenced[archive]:
+                counts['referenced by a decoded table, map or script'] += 1
+            elif name.startswith('pal') and name[3:].isdigit():
+                counts['palette, reachable by palette id (dsft, dmonlist tint and monster palette fixes)'] += 1
+            elif name in exe.lowerStrings or stem in exe.lowerStrings:
+                counts['named literally by MM8-Rel.exe'] += 1
+            elif engine_names.match(name):
+                counts['named by an engine string literal or format pattern in src/'] += 1
+            else:
+                counts['unreferenced: no table, map, script or executable literal names it'] += 1
+                unused.append(entry['name'])
+        dispositions[archive] = {'counts': dict(counts), 'unreferenced': sorted(unused)}
+
+    for items in refs.values():
+        for item in items:
+            if item['reachable'] and not item['resolved']:
+                item['disposition'] = gap(item)
+    ledger['references'] = {kind: {'total': len(items), 'reachable': sum(1 for i in items if i['reachable']),
+                                   'distinctNames': len(set(i['name'].lower() for i in items)),
+                                   'reachableUnresolved': [i for i in items if i['reachable'] and not i['resolved']],
+                                   'undisposed': [i for i in items if i['reachable'] and not i['resolved'] and
+                                                  not i['disposition']],
+                                   'unreachableUnresolved': [i for i in items
+                                                             if not i['reachable'] and not i['resolved']]}
+                            for kind, items in sorted(refs.items())}
+    ledger['entryDispositions'] = dispositions
+    ledger['pins'] = pins
+    ledger['catalogDispositions'] = [{'catalog': c, 'sourceFormat': f, 'decodedMeaning': m, 'runtime': r}
+                                     for c, f, m, r in CATALOG_DISPOSITIONS]
+    return ledger
+
+
+def summary(ledger):
+    out = ['# Private MM8 resource ledger summary', '']
+    out.append('## Archives')
+    for name, a in ledger['archives'].items():
+        out.append('- %s: %s, %d entries, %d-byte directory entries, longest name %d, %d names over 15, '
+                   '%d case-insensitive collisions, %d collisions if cut to 15, payloads %s' %
+                   (name, a['version'], a['entryCount'], a['directoryEntrySize'], a['longestName'],
+                    a['namesLongerThan15'], a['caseInsensitiveCollisions'], a['collisionsIfTruncatedTo15'],
+                    a['payloadKinds']))
+    for name, v in ledger['vids'].items():
+        out.append('- %s: %s' % (name, v))
+    out.append('')
+    out.append('## Binary tables')
+    for name, t in ledger['binaryTables'].items():
+        out.append('- %s: count %s, record %s, trailing %s, unknown flags %s' %
+                   (name, t.get('count'), t.get('recordSize'), t.get('trailingBytes'), t.get('unknownFlags')))
+    out.append('')
+    out.append('## Text tables')
+    for name, t in ledger['textTables'].items():
+        out.append('- %s: %s rows, columns %s..%s, %s' % (name, t['dataRows'], t['minColumns'], t['maxColumns'],
+                                                         t['disposition']))
+    out.append('')
+    out.append('## Maps')
+    out.append('- %s' % ledger['maps'])
+    out.append('')
+    out.append('## References')
+    for kind, r in ledger['references'].items():
+        out.append('- %s: %d references (%d reachable), %d distinct, %d reachable unresolved (%d undisposed), %d '
+                   'unreachable unresolved' % (kind, r['total'], r['reachable'], r['distinctNames'],
+                                               len(r['reachableUnresolved']), len(r['undisposed']),
+                                               len(r['unreachableUnresolved'])))
+    out.append('')
+    out.append('## Pins the census tests hold')
+    out.append('- %s' % ledger['pins'])
+    out.append('')
+    out.append('## Entry notes')
+    for key, text in ENTRY_NOTES.items():
+        out.append('- %s: %s' % (key, text))
+    out.append('')
+    out.append('## Known gaps')
+    for (kind, key), text in KNOWN_GAPS.items():
+        out.append('- %s %s: %s' % (kind, key, text))
+    out.append('')
+    out.append('## Catalog dispositions')
+    out.append('| Catalog | Source format | Decoded meaning | Runtime |')
+    out.append('|---|---|---|---|')
+    for c in ledger['catalogDispositions']:
+        out.append('| %s | %s | %s | %s |' % (c['catalog'], c['sourceFormat'], c['decodedMeaning'], c['runtime']))
+    out.append('')
+    out.append('## Entry dispositions')
+    for archive, d in ledger['entryDispositions'].items():
+        out.append('- %s: %s' % (archive, d['counts']))
+    return '\n'.join(out) + '\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--data', default=os.environ.get('OPENENROTH_MM8_PATH'), help='MM8 data folder')
+    parser.add_argument('--out', required=True, help='private JSON ledger')
+    parser.add_argument('--summary', help='private Markdown summary')
+    args = parser.parse_args()
+    if not args.data:
+        sys.exit('Pass --data or set OPENENROTH_MM8_PATH')
+    refuse_tracked_output(args.out)
+    if args.summary:
+        refuse_tracked_output(args.summary)
+    ledger = build(args.data, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(args.out, 'w') as f:
+        json.dump(ledger, f, indent=1, sort_keys=True)
+    if args.summary:
+        with open(args.summary, 'w') as f:
+            f.write(summary(ledger))
+
+
+if __name__ == '__main__':
+    main()

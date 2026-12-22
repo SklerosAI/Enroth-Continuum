@@ -463,9 +463,9 @@ shows missing stable instance IDs. Select the instances, choose **Add to campaig
 ordinary Save menu. Canceling either surface leaves the saved bank unchanged. The RAM preview explains that a
 save-enabled MM8 profile and an initial saved checkpoint are required.
 
-The transaction validates the complete selected batch, creates only those bodies and appends them inactive and
-unpaid after the saved storage bank. Existing bodies, raw backing, occupied order, first-hire receipts and buff
-references remain unchanged. New vitals use the checked current campaign year and copied rules. No RNG is drawn
+The transaction validates the complete selected batch, creates only those bodies and appends them inactive, with no
+first-hire receipt, after the saved storage bank. Existing bodies, raw backing, occupied order, first-hire receipts
+and buff references remain unchanged. New vitals use the checked current campaign year and copied rules. No RNG is drawn
 and the synchronous admission itself advances no game time. Definitions are structurally validated separately from
 instantiation: a future-born definition can be available to an older campaign without being legal for a1172 new game.
 An incompatible full new-game batch refuses before reset, with an in-app explanation; loading existing saves remains

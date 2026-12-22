@@ -1000,7 +1000,7 @@ std::string GameUI_GetMinimapHintText() {
     Pointi mousePos = mouse->position();
     pX = mousePos.x;
     pY = mousePos.y;
-    const Pointi center = Pointi(557, 74); // MM8-Rel.exe 0x44218E.
+    const Pointi center = engine->gameTitle() == GameTitle::MM8 ? Pointi(564, 425) : Pointi(557, 74); // MM8-Rel.exe 0x44218E.
     v3 = 1.0 / (float)((signed int)viewparams->uMinimapZoom * 0.000015258789);
     global_coord_X =
         (int64_t)((double)(pX - center.x) * v3 + (double)pParty->pos.x);

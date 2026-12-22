@@ -2001,7 +2001,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             return {EVT_FLOW_STOP};
         case EVENT_ToggleIndoorLight:
             if (engine->gameTitle() == GameTitle::MM8) {
-                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR && false)
+                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
                     mm8ToggleIndoorLightGroup(pIndoor->lights, ir.data.light_descr.light_id, ir.data.light_descr.is_enable);
                 break;
             }

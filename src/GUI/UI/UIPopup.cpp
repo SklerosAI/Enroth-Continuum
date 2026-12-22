@@ -2029,7 +2029,7 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             break;
         }
         case SCREEN_BOOKS: {
-            if (engine->gameTitle() == GameTitle::MM8 && false) {
+            if (engine->gameTitle() == GameTitle::MM8) {
                 if (std::optional<LstrId> name = mm8BookButtonName(mousePos)) {
                     drawMM8BookButtonPopup(localization->str(*name));
                     break;

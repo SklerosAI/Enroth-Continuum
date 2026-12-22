@@ -36,7 +36,7 @@ struct Ledge {
     int topFace = 0;
     int bottomFace = 0;
     float bottomZ = 0;
-    bool hurts = false;
+    int hpLost = 0;
 };
 
 static void beginMovement(EngineController &game) {
@@ -160,12 +160,13 @@ GAME_TEST(MM8PartyMovement, JumpIndoorsRisesAndLandsWhereItLeft) {
 
 GAME_TEST(MM8PartyMovement, FallingFromAnOgreFortressPlatformIsSafeAndFromTheBridgeHurts) {
     // Walking off a platform in the Ogre Fortress drops the party less than the safe height and doesn't hurt it.
-    // Walking off the Plane of Earth's bridge drops it further than that and hurts it once on landing.
+    // Walking off the Plane of Earth's bridge drops it further than that and hurts it once on landing, by 7 of the
+    // hero's 35 hit points.
     ASSERT_NO_FATAL_FAILURE(beginMovement(game));
     engine->config->settings.AlwaysRun.setValue(false);
     const std::array<Ledge, 2> ledges = {{
-        {"d12.blv", Vec3f(-10992, 2008, -847), 656, 475, -1232, false},
-        {"eleme.blv", Vec3f(1280, 10624, -1343), 2399, 2284, -1984, true},
+        {"d12.blv", Vec3f(-10992, 2008, -847), 656, 475, -1232, 0},
+        {"eleme.blv", Vec3f(1280, 10624, -1343), 2399, 2284, -1984, 7},
     }};
     test.startTaping();
     for (const Ledge &ledge : ledges) {
@@ -179,7 +180,9 @@ GAME_TEST(MM8PartyMovement, FallingFromAnOgreFortressPlatformIsSafeAndFromTheBri
             game.tick();
         game.tick(); // Fall damage lands on the frame after the party touches the floor.
         EXPECT_EQ(floor.frontBack(), tape(ledge.topFace, ledge.bottomFace));
-        EXPECT_EQ(hp.adjacentDeltas().count([](int delta) { return delta < 0; }), ledge.hurts ? 1 : 0);
+        const auto drops = hp.adjacentDeltas().filter([](int delta) { return delta < 0; });
+        EXPECT_EQ(drops.size(), ledge.hpLost ? 1 : 0);
+        EXPECT_EQ(drops.count(-ledge.hpLost), drops.size());
     }
 }
 

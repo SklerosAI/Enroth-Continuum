@@ -770,13 +770,15 @@ the fountain refusing and the puzzle where it was left, and rewrites no save.
 
 `MM8FortuneChests.*` rerolls MM8 chests with Fortune's Turn on. The exact disabled
 `MM8FortuneProfile.DISABLED_WriteProfile`, `MM8FortuneProfile.DISABLED_VerifyDisabledProfile`,
-`MM8FortuneProfile.DISABLED_ContinueProfile` and `MM8FortuneProfile.DISABLED_VerifyRetainedProfile` run in four separate
-processes, in that order, through the same native disposable-profile guards. `ENROTH_MM8_CHEST_REROLL` is `1` for every
-process but the disabled one, which gets `0`, and `ENROTH_MM8_MONSTER_LOOT_REROLL` stays unset. The writer rerolls the
-first Dagger Wound chest once and saves it unclaimed. The disabled process finds no Reroll button and rewrites no save.
-The continuing process rerolls the chest until it shows an item that needs identification and checks that all of them
-are identified, because that chest ships with the flag that identifies its loot. It then takes the authored item and
-quicksaves. The last process finds the chest closed to rerolls and rewrites no save.
+`MM8FortuneProfile.DISABLED_ResaveProfile`, `MM8FortuneProfile.DISABLED_ContinueProfile` and
+`MM8FortuneProfile.DISABLED_VerifyRetainedProfile` run in five separate processes, in that order, through the same
+native disposable-profile guards. `ENROTH_MM8_CHEST_REROLL` is `1` for every process but the disabled one, which gets
+`0`, and `ENROTH_MM8_MONSTER_LOOT_REROLL` stays unset. The writer rerolls the first Dagger Wound chest once and saves it
+unclaimed. The disabled process finds no Reroll button and rewrites no save. The resaving process rerolls the chest
+until it shows an item that needs identification, checks that all of them are identified, because that chest ships with
+the flag that identifies its loot, and saves the chest unclaimed over the first save. The continuing process does the
+same rerolls from that second save, then takes the authored item and quicksaves. The last process finds the chest closed
+to rerolls and rewrites no save.
 
 Apart from the bookshelves, the trash heaps (global events 281 to 283) are the only clicked random rewards in the
 shipped MM8 scripts. `MM8FortunesTurn.*` checks a pending offer from the Ravenshore heap through a trip into d09, a

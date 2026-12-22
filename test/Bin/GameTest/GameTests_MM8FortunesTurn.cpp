@@ -1200,6 +1200,42 @@ GAME_TEST(MM8FortunesTurn, ChestsAndOtherLootSwitchDecidesWhetherASuccessfulEnch
     EXPECT_EQ(onTape.front(), ITEM_ENCHANTMENT_NULL);
 }
 
+GAME_TEST(MM8FortunesTurn, ClosedEnchantRerollStaysKeptAndPaidOnceWhileChestsAndOtherLootIsSwitchedOffAndOn) {
+    // Enchant Item puts its result on the weapon straight away, so its reroll popup leaves nothing pending. A click on
+    // Chests & other loot while the popup is open should leave the switch on, Close should keep the result, and turning
+    // the switch off and on again should neither reopen the popup nor change the weapon or the caster's mana.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game, CLASS_MM8_NECROMANCER));
+    const int record = fortune_test::prepareEnchantFixture(game);
+    const auto entry = pParty->pCharacters[0].inventory.entry(record);
+    const Item &weapon = *entry;
+    auto stateTape = tapes.custom([] { return std::pair(otherLootRerollSwitchedOn(), monsterLootPopupOpen()); });
+    auto enchantmentTape = tapes.custom([&weapon] { return weapon.specialEnchantment; });
+    auto manaTape = charTapes.mp(0);
+    auto receipts = tapes.custom([] { return receiptKeys(); });
+    test.startTaping();
+    game.tick();
+
+    enchantCell(game, entry.geometry().topLeft());
+    ASSERT_NE(popup(), nullptr);
+    ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Enchantment);
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+
+    EXPECT_EQ(stateTape, tape(std::pair(true, false), std::pair(true, true), std::pair(true, false), std::pair(false, false),
+                              std::pair(true, false)));
+    ASSERT_EQ(enchantmentTape.size(), 2); // Unenchanted, then the result it keeps.
+    EXPECT_EQ(enchantmentTape.front(), ITEM_ENCHANTMENT_NULL);
+    EXPECT_EQ(manaTape, tape(100, 100 - pSpellDatas[SPELL_WATER_ENCHANT_ITEM].mana_per_skill[MASTERY_MASTER]));
+    EXPECT_EQ(receipts, tape(std::vector<std::string>()));
+}
+
 GAME_TEST(MM8FortunesTurn, NativeAnyArtifactPreviewDefersReservationUntilItsFirstTake) {
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));

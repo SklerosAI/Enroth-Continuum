@@ -333,8 +333,8 @@ static constexpr std::array<std::string_view, 3> mm8ChestProfileFilters = {
     mm8ChestProfileWriteFilter, "MM8ChestProfile.DISABLED_ContinueProfile", "MM8ChestProfile.DISABLED_VerifyRetainedProfile",
 };
 static constexpr std::string_view mm8FortuneProfileWriteFilter = "MM8FortuneProfile.DISABLED_WriteProfile";
-static constexpr std::array<std::string_view, 4> mm8FortuneProfileFilters = {
-    mm8FortuneProfileWriteFilter, "MM8FortuneProfile.DISABLED_VerifyDisabledProfile",
+static constexpr std::array<std::string_view, 5> mm8FortuneProfileFilters = {
+    mm8FortuneProfileWriteFilter, "MM8FortuneProfile.DISABLED_VerifyDisabledProfile", "MM8FortuneProfile.DISABLED_ResaveProfile",
     "MM8FortuneProfile.DISABLED_ContinueProfile", "MM8FortuneProfile.DISABLED_VerifyRetainedProfile",
 };
 static constexpr std::array<std::string_view, 4> mm8InventoryOwnershipProfileFilters = {

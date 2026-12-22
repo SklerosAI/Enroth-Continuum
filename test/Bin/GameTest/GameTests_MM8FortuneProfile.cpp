@@ -191,6 +191,39 @@ GAME_TEST(MM8FortuneProfile, DISABLED_VerifyDisabledProfile) {
     EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
 }
 
+GAME_TEST(MM8FortuneProfile, DISABLED_ResaveProfile) {
+    // A chest receipt loaded from a save should still identify the loot it lays out, and save again with that flag.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_TRUE(mm8::mods::chestRerollEnabled(GameTitle::MM8));
+    const auto session = saved("save000.mm8");
+    ASSERT_TRUE(session->party().mm8Fortune.chests.at(std::string(fortuneChestKey)).identifiesLoot);
+    ASSERT_NO_FATAL_FAILURE(loadFortuneProfile(game, "save000.mm8", *session));
+    auto needingTape = tapes.custom([] { return gridItemsNeedingIdentification(0); });
+    auto unidentifiedTape = tapes.custom([] { return gridItemsNeedingIdentification(0, false); });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    ASSERT_TRUE(Chest::canReroll(0));
+    const auto fork = forkOf(*pParty);
+    game.pressGuiButton("Chest_Reroll");
+    game.tick();
+    for (int i = 0; i < 20 && gridItemsNeedingIdentification(0) == 0; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+    ASSERT_GT(needingTape.back(), 0);
+    EXPECT_EQ(unidentifiedTape, tape(0));
+    ASSERT_TRUE(Chest::canReroll(0));
+    const auto chest = liveChest();
+    game.pressGuiButton("Chest_Exit");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, false));
+    const auto resaved = saved("save000.mm8");
+    EXPECT_EQ(forkOf(resaved->party()), fork);
+    EXPECT_EQ(savedChest(*resaved), chest);
+    EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
+}
+
 GAME_TEST(MM8FortuneProfile, DISABLED_ContinueProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(mm8::mods::chestRerollEnabled(GameTitle::MM8));

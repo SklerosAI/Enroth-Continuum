@@ -705,9 +705,12 @@ World preparation now clears that list before replacing actors, and turn-based a
 
 MM7 native saves are written atomically: complete bytes are staged beside the slot and one valid previous primary is
 kept as `.bak`. Loading runs a bounded structural preflight over framing, decompression, map deltas, images, item,
-actor and door references. A corrupt primary falls back to a valid backup without rewriting either file. Serialization
-no longer mutates live state until the write succeeds. `src/Engine/MM7/MM7AtomicSaveFile.cpp`,
-`src/Engine/MM7/MM7SaveValidation.cpp`.
+actor and door references. A corrupt primary falls back to a valid backup without rewriting either file. A manual save
+or quicksave mutates no live state until the write succeeds. An autosave always parks the map being left and a New
+Game always resets the world, because later map loads read them from memory. When their file can't be written the
+status bar shows Error. The autosave and quicksave slots move an existing primary or backup that fails the preflight
+aside to `<file>.unreadable-N` and write the new save. A manual slot with such a file refuses the save and keeps both
+files. `src/Engine/MM7/MM7AtomicSaveFile.cpp`, `src/Engine/MM7/MM7SaveValidation.cpp`.
 
 ## Runtime paths and save migration
 

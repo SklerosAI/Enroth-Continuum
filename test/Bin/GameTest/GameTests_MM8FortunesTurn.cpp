@@ -2189,7 +2189,7 @@ GAME_TEST(MM8FortunesTurn, RepeatedRefillsKeepTheSavedReceiptsOfTakenAndAbandone
     auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto receipts = tapes.custom([] { return static_cast<int>(pParty->mm8Fortune.offers.size()); });
-    auto saved = tapes.custom([] { return mm8::encodeFortuneState(pParty->mm8Fortune).size(); });
+    auto saved = tapes.custom([] { return mm8::encodeFortuneState({.offers = pParty->mm8Fortune.offers}).size(); });
     test.startTaping();
     game.tick(); // Record the initial state.
     for (bool take : {false, true}) {
@@ -2235,7 +2235,7 @@ GAME_TEST(MM8FortunesTurn, TakenBookshelfOfferStaysTakenThroughAReceiptRoundTrip
     });
     auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
-    auto receipts = tapes.custom([] { return pParty->mm8Fortune; });
+    auto receipts = tapes.custom([] { return pParty->mm8Fortune.offers; });
     test.startTaping();
     game.tick(); // Record the initial state.
     {
@@ -2272,6 +2272,6 @@ GAME_TEST(MM8FortunesTurn, TakenBookshelfOfferStaysTakenThroughAReceiptRoundTrip
     EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, book, std::nullopt));
     EXPECT_EQ(held, tape(ITEM_NULL, book, ITEM_NULL));
     ASSERT_EQ(receipts.size(), 3); // None, the pending offer, the taken offer.
-    ASSERT_EQ(receipts[2].offers.size(), 1u);
-    EXPECT_TRUE(receipts[2].offers.begin()->second.consumed);
+    ASSERT_EQ(receipts[2].size(), 1u);
+    EXPECT_TRUE(receipts[2].begin()->second.consumed);
 }

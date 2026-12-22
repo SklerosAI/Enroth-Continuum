@@ -236,7 +236,7 @@ void applyMM8CharacterFlags(const MM8CharacterRecord &src, Character *dst) {
     Character staged = *dst;
     for (int id = 1; id <= 512; ++id) {
         staged._achievedAwardsBits.set(static_cast<AwardId>(id), src.awardBit(id));
-        staged._characterEventBits.set(id, id >= 45 && id <= 51 ? false : src.playerEventBit(id)); // TEMP red.
+        staged._characterEventBits.set(id, src.playerEventBit(id));
     }
     *dst = std::move(staged);
 }

@@ -1237,6 +1237,7 @@ GAME_TEST(MM8Saves, RestoredGameKeepsTheWornWarlordRingAndItsSkills) {
             GameUI_LoadPlayerPortraitsAndVoices();
             DoPrepareWorld(true, 1);
             mm8::completeSessionRestore();
+            gameTimer->setPaused(false); // Ends the pause this routine started, as the Load menu does after a load.
             completed = true;
         });
     });

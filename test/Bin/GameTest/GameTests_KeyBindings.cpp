@@ -368,7 +368,7 @@ GAME_TEST(MM8KeyBindings, RestWindowKeysWaitAndRestLikeTheirButtons) {
                             restEnd[3] + Duration::fromHours(8)));
     EXPECT_EQ(restEnd[3].toCivilTime().hour, 5);
     EXPECT_EQ(restEnd[3].toCivilTime().minute, 0);
-    EXPECT_EQ(food, tape(food.front(), food.front() - foodRequiredToRest));
+    EXPECT_EQ(food, tape(food.front(), food.front() - 1, food.front() - 1 - foodRequiredToRest)); // The dawn wait passes 3 am, where a party that hasn't slept eats.
     EXPECT_EQ(screen, tape(SCREEN_REST));
 }
 
@@ -395,7 +395,7 @@ GAME_TEST(MM8KeyBindings, TransitionKeysStayOrEnterAtADungeonDoor) {
     test.stopTaping();
     EXPECT_EQ(map, tape(island, pMapTable->GetMapInfo("d05.blv")));
     EXPECT_EQ(screen.count(SCREEN_INPUT_BLV), 2);
-    EXPECT_EQ(screen.back(), SCREEN_GAME);
+    EXPECT_EQ(screen.back(), SCREEN_NPC_DIALOGUE); // The Abandoned Temple's priest greets the party.
     EXPECT_MISSES(screen, SCREEN_BOOKS);
     EXPECT_MISSES(speeches.flatten(), SPEECH_YELL);
 }

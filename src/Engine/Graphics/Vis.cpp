@@ -48,8 +48,8 @@ static constexpr float kTerrainPickSlack = 16.0f; // Keeps a face that stands on
 static bool isTerrainBetween(const Vec3f &origin, const Vec3f &target) {
     const Vec3f segment = target - origin;
     const float length = segment.length();
-    for (float distance = kTerrainPickStep; distance < length - kTerrainPickSlack; distance += kTerrainPickStep) {
-        const Vec3f point = origin + segment * (distance / length);
+    for (int step = 1; step * kTerrainPickStep < length - kTerrainPickSlack; ++step) {
+        const Vec3f point = origin + segment * (step * kTerrainPickStep / length);
         if (pOutdoor->pTerrain.heightByPos(point) > point.z)
             return true;
     }
@@ -94,8 +94,8 @@ static void removeHitsBehindTerrain(const Vec3f &rayOrigin, const Vec3f &rayStep
 
     const float length = rayStep.length();
     std::optional<float> terrainDepth;
-    for (float distance = kTerrainPickStep; distance <= length && !terrainDepth; distance += kTerrainPickStep) {
-        const Vec3f point = rayOrigin + rayStep * (distance / length);
+    for (int step = 1; step * kTerrainPickStep <= length && !terrainDepth; ++step) {
+        const Vec3f point = rayOrigin + rayStep * (step * kTerrainPickStep / length);
         if (pOutdoor->pTerrain.heightByPos(point) > point.z)
             terrainDepth = pCamera3D->ViewTransform(&point).x;
     }

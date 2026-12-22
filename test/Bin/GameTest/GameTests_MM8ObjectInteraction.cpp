@@ -17,7 +17,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -29,6 +31,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Utility/Exception.h"
 
@@ -39,6 +42,7 @@ constexpr int kGuard = 40; // An NPC named Guard, with no profession.
 constexpr int kEmptyShelf = 5; // The shelf choice of d20 event 452 that gives nothing.
 constexpr int kBarrelRadius = 16; // Of dec03, the barrel by the Dagger Wound start.
 constexpr int kEmptyBarrel = 268; // The global event of an emptied barrel.
+constexpr int kFortressExit = 1494; // A d25 exit door, its event offers to leave for out08.
 
 /** Something the party uses in place, the line it walks up to it along, and what a use of it changes. */
 struct Usable {
@@ -98,6 +102,23 @@ static void pointAt(EngineController &game, Pid target) {
     case OBJECT_Sprite: game.pointMouseAtSprite(target.id()); return;
     default: game.pointMouseAtFace(target.id()); return;
     }
+}
+
+static void pointMouseAtHiddenFace(EngineController &game, int faceId) {
+    // Moves the mouse to where the middle of the face would show if nothing stood in front of it.
+    const Vec3f center = pIndoor->faces[faceId].boundingBox.center();
+    game.moveMouse(pCamera3D->Project(pCamera3D->ViewTransform(&center)).toInt());
+    game.tick();
+}
+
+static bool showsNothingHere() {
+    return engine->_statusBar->get() == localization->str(LSTR_NOTHING_HERE);
+}
+
+static void waitForNothingHereToFade(EngineController &game) {
+    // The status bar keeps an event line for two seconds, and a second "Nothing here" doesn't replace a showing one.
+    for (int frame = 0; frame < 40 && showsNothingHere(); ++frame)
+        game.tick();
 }
 
 static bool spriteLiesAt(Vec2f position) {
@@ -302,4 +323,36 @@ GAME_TEST(MM8ObjectInteraction, SpaceReachesADecorationByItsMiddle) {
         EXPECT_EQ(stats.delta(), inReach ? 2 : 0);
         EXPECT_EQ(empty, inReach ? tape(false, true) : tape(false));
     }
+}
+
+GAME_TEST(MM8ObjectInteraction, WallBetweenThePartyAndAnExitDoorBlocksSpaceAndClick) {
+    // A wall between the party and a door within reach keeps Space and a click from using the door. Both land on the
+    // wall, which says "Nothing here", and Space from the door's own room offers to leave.
+    ASSERT_NO_FATAL_FAILURE(beginInteraction(game));
+    const MapId fortress = pMapTable->GetMapInfo("d25.blv");
+    const Vec3f behindTheWall(-2596, -964, 1); // In the hall north of the exit's room, the door's middle behind the hall's east wall.
+    const Vec3f beforeTheDoor(-2515, -1216, 1);
+    game.teleportTo(fortress, behindTheWall, 306);
+    game.goToGame();
+    pParty->velocity = Vec3f();
+    game.teleportTo(fortress, behindTheWall, 306);
+    ASSERT_EQ(pParty->pos.xy(), behindTheWall.xy());
+    pointMouseAtHiddenFace(game, kFortressExit);
+    auto screen = tapes.screen();
+    auto nothingHere = tapes.custom(showsNothingHere);
+    test.startTaping();
+    game.tick();
+    pressSpace(game);
+    waitForNothingHereToFade(game);
+    use(game, INPUT_CLICK);
+    waitForNothingHereToFade(game);
+    test.stopTaping();
+    pParty->velocity = Vec3f();
+    game.teleportTo(fortress, beforeTheDoor, 0);
+    test.startTaping();
+    game.tick();
+    pressSpace(game);
+    test.stopTaping();
+    EXPECT_EQ(nothingHere, tape(false, true, false, true, false));
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_INPUT_BLV));
 }

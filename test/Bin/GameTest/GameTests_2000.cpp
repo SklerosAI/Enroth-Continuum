@@ -22,7 +22,6 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
-#include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
@@ -482,56 +481,6 @@ GAME_TEST(Issues, Issue2116) {
         } while (!pParty->hasActiveCharacter());
     }
     EXPECT_CONTAINS(activeCharacterTape, 3);
-}
-
-GAME_TEST(Issues, Issue2116Probe) {
-    // Throwaway: dumps the Issue2116 turn sequence frame by frame.
-    auto dump = [] {
-        std::string queue;
-        for (const TurnBased_QueueElem &e : pTurnEngine->pQueue) {
-            if (e.uPackedID.type() == OBJECT_Character) {
-                queue += fmt::format(" c{}:{}", e.uPackedID.id(), e.actor_initiative);
-            } else {
-                const Actor &a = pActors[e.uPackedID.id()];
-                queue += fmt::format(" a{}(m{} pref{:#x} st{} hostile{} tgt{}):{}", e.uPackedID.id(), std::to_underlying(a.monsterInfo.id),
-                                     static_cast<unsigned>(static_cast<MonsterAttackPreferences::underlying_type>(a.monsterInfo.attackPreferences)), std::to_underlying(a.aiState),
-                                     std::to_underlying(a.monsterInfo.hostilityType), ai_near_actors_targets_pid[e.uPackedID.id()].type() == OBJECT_Character,
-                                     e.actor_initiative);
-            }
-        }
-        fmt::println("PROBE active={} stage={} ti={} screen={} hp=[{} {} {} {}] act=[{}{}{}{}] rec=[{} {} {} {}] q={}",
-                     pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, std::to_underlying(pTurnEngine->turn_stage),
-                     pTurnEngine->turn_initiative, std::to_underlying(current_screen_type),
-                     pParty->pCharacters[0].health, pParty->pCharacters[1].health, pParty->pCharacters[2].health, pParty->pCharacters[3].health,
-                     pParty->pCharacters[0].CanAct(), pParty->pCharacters[1].CanAct(), pParty->pCharacters[2].CanAct(), pParty->pCharacters[3].CanAct(),
-                     pParty->pCharacters[0].timeToRecovery.ticks(), pParty->pCharacters[1].timeToRecovery.ticks(),
-                     pParty->pCharacters[2].timeToRecovery.ticks(), pParty->pCharacters[3].timeToRecovery.ticks(), queue);
-    };
-
-    game.startNewGame();
-    fmt::println("PROBE sex=[{} {} {} {}]", std::to_underlying(pParty->pCharacters[0].uSex), std::to_underlying(pParty->pCharacters[1].uSex),
-                 std::to_underlying(pParty->pCharacters[2].uSex), std::to_underlying(pParty->pCharacters[3].uSex));
-    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
-    game.tick();
-    dump();
-    pParty->pCharacters[3].SetCondDeadWithBlockCheck(false);
-    game.tick();
-    dump();
-    for (int i = 0; i < 30; i++) {
-        if (i == 10) {
-            pParty->pCharacters[3].conditions.reset(CONDITION_DEAD);
-            pParty->pCharacters[3].conditions.reset(CONDITION_UNCONSCIOUS);
-            pParty->pCharacters[3].health = 1;
-            game.tick();
-            dump();
-        }
-        fmt::println("PROBE press {}", i);
-        game.pressAndReleaseKey(PlatformKey::KEY_B);
-        do {
-            game.tick();
-            dump();
-        } while (!pParty->hasActiveCharacter());
-    }
 }
 
 GAME_TEST(Issues, Issue2117) {

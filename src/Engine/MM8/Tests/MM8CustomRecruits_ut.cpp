@@ -543,6 +543,30 @@ UNIT_TEST(MM8CustomRecruits, ManifestCannotUseTheBuiltinNamespaceOrCollideWithBu
     EXPECT_FALSE(mm8::isBuiltinRecruitId("test:hero"));
 }
 
+UNIT_TEST(MM8CustomRecruits, ManifestDragoonIsLeftOutWhileTheDragoonOptionIsOff) {
+    // A recruits.json Dragoon made startup refuse the whole recruit catalog while the Dragoon option was off.
+    const auto context = recruitContext();
+    const auto native = recruitNativeContext();
+    const auto forms = mm8::dragoonForms(native);
+    std::string dragoon = manifest();
+    dragoon.replace(dragoon.find("\"nativeClass\":4"), 15, R"("nativeClass":4,"classForm":{"id":"enroth:dragoon","version":1})");
+    MemoryFileSystem files("dragoon-manifest");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(dragoon));
+    for (bool option : {false, true}) {
+        SCOPED_TRACE(option);
+        mm8::CustomRecruitRules rules;
+        rules.classForms.emplace(GameTitle::MM8, native, option ? std::span<const mm8::ClassFormDefinition>(forms) : std::span<const mm8::ClassFormDefinition>());
+        const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
+        EXPECT_EQ(catalog.instances().size(), option ? 1u : 0u);
+        EXPECT_EQ(catalog.findDefinition("test:knight").has_value(), option);
+    }
+    mm8::CustomRecruitRules rules;
+    rules.classForms.emplace(GameTitle::MM8, native, forms);
+    dragoon.replace(dragoon.find("\"version\":1}"), 12, R"("version":2})");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(dragoon));
+    EXPECT_THROW(mm8::loadCustomRecruitCatalog(files, context, rules), Exception); // A form version the option doesn't provide still refuses.
+}
+
 UNIT_TEST(MM8CustomRecruits, RecruitLookComesFromTheSelectedPackAndFallsBackToItsNativeFace) {
     // A recruit's registered look is rebuilt from the providers, so missing art leaves the native face, never a refusal.
     const auto context = recruitContext();

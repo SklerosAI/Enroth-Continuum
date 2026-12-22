@@ -316,6 +316,7 @@ extern Color ui_game_minimap_actor_corpse_color;
 extern Color ui_game_minimap_decoration_color_1;
 extern Color ui_game_minimap_projectile_color;
 extern Color ui_game_minimap_treasure_color;
+extern Color ui_game_minimap_artifact_color;
 extern Color ui_gamemenu_video_gamma_title_color;
 extern Color ui_gamemenu_keys_action_name_color;
 extern Color ui_gamemenu_keys_key_selection_blink_color_1;

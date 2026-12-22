@@ -26,6 +26,7 @@
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 
+#include "GUI/GUIWindow.h"
 #include "GUI/UI/UIRest.h"
 #include "GUI/UI/UISaveLoad.h"
 
@@ -346,6 +347,52 @@ GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmC
         EXPECT_EQ(corpseTape, tape(0, 1, 0));
         EXPECT_EQ(artifactTape, modOn ? tape(0, 1) : tape(0));
         EXPECT_EQ(relicTape, modOn ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+    }
+}
+
+GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
+    // With the All Artifacts mod, Wizard Eye at Normal shows an artifact in a chest, a relic on the ground and an
+    // artifact on a corpse as purple dots on the minimap, and none for a monster that still carries its artifact.
+    // Without the mod the minimap shows no purple.
+    for (bool modOn : {false, true}) {
+        SCOPED_TRACE(fmt::format("modOn={}", modOn));
+        test.prepareForNextTest();
+        ScopedAllArtifacts mod(modOn);
+        startNewGameThroughInput(game);
+        engine->config->debug.NoDamage.setValue(true); // The hive's monsters attack the party.
+        game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20); // West of chest 4.
+        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
+        auto segments = tapes.lineSegments();
+        auto purple = [&] { // Purple lines in each distinct frame.
+            return segments.map([](const AccessibleVector<DrawnSegment> &frame) {
+                return static_cast<int>(frame.count([](const DrawnSegment &segment) { return segment.color == ui_game_minimap_artifact_color; }));
+            }).unique();
+        };
+        test.startTaping();
+
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *wyrm = game.spawnMonster(pParty->pos + ahead * 400, static_cast<MonsterId>(39), SPAWN_DUMMY);
+        wyrm->hp = 1;
+        wyrm->carriedItemId = static_cast<ItemId>(400); // Declared fixture: the wyrm carries an artifact.
+        game.tick();
+        openHiveChest4(game);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaves artifact 415 in the chest.
+        game.tick();
+        pParty->setHoldingItem(Item(static_cast<ItemId>(420))); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
+        for (int frame = 0; frame < 300 && wyrm->aiState != Dead; frame++) { // Blows can miss, then the wyrm falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+
+        if (modOn) {
+            ASSERT_EQ(purple().size(), 4); // The chest, then the ground item, then the corpse add a dot each.
+            EXPECT_EQ(purple().front(), 0);
+            EXPECT_TRUE(std::ranges::all_of(purple().adjacentDeltas(), [](int delta) { return delta > 0; }));
+        } else {
+            EXPECT_EQ(purple(), tape(0));
+        }
     }
 }
 

@@ -575,7 +575,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             Blob original = decodeMM6ArchiveEntry(pGames_LOD->read(ddm_filename));
             MM6OutdoorDeltaSnapshot fresh = decodeMM6OutdoorDelta(original);
             if (respawnTimed) {
-                if (refillKeepsArtifacts()) {
+                if (allArtifactsModEnabled()) {
                     if (!mm6::keepRespawnedChestItems(delta.wire.part(mm6::OutdoorDeltaPart::Chests), fresh.wire.part(mm6::OutdoorDeltaPart::Chests),
                                                       [](int id) { return isArtifactOrRelicItem(static_cast<ItemId>(id)); }))
                         throw Exception("The refilled MM6 map '{}' has no chest record left for an artifact", ddm_filename);
@@ -702,7 +702,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
-            if (refillKeepsArtifacts())
+            if (allArtifactsModEnabled())
                 keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
             else if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
                 mm8::refundUnseenChestArtifacts(delta.chests);

@@ -445,6 +445,10 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
 - A timed refill keeps every artifact and relic on the map (`RefillArtifacts.h`). One in a chest goes back into the
   refilled chest, one on the ground stays where it lay, and one on a corpse or carried by a monster lands on the ground
   where the body stood. Without the mod a refill throws them away and they stay generated, so they don't roll again.
+- Wizard Eye at any mastery shows every artifact and relic on the map as a purple dot on the minimap, on the ground, on
+  a corpse (instead of its yellow dot) and in a chest. A chest's dot sits at `Chest::position`, the center of the faces
+  that open it, or at the first decoration that opens it when no face does. A chest whose faces lie apart shows none.
+  Monsters that still carry an artifact show none. This minimap rule is the same in all three titles.
 
 The collected ledger is saved in 39 previously unused bytes of `Party_MM7::field_7d7` in
 `src/Engine/Snapshots/EntitySnapshots.{h,cpp}`, with a version marker, so `party.bin` keeps its native size and layout.
@@ -698,6 +702,7 @@ rolls. Either picker still skips every generated artifact. With the mod on:
 - A timed refill keeps every artifact and relic on the map, indoors and outdoors. One in a chest goes back into the
   refilled chest record (`mm6::keepRespawnedChestItems`), one on the ground stays where it lay, and one on a corpse
   lands on the ground where the corpse lay. Without the mod a refill throws them away.
+- Wizard Eye shows the artifacts and relics of the map as purple minimap dots, as in MM7.
 - The first time the mod is consulted in a game, the ledger starts with the artifacts the party carries, in backpacks,
   on paperdolls and on the cursor (`mm6::initializeArtifactCollection` in `MM6ArtifactCollection.h`).
 - Once all 30 are collected, rolls fall back to ordinary loot.

@@ -22,6 +22,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Party.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
@@ -30,6 +31,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8ChestLayout.h"
 
@@ -798,6 +800,54 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         EXPECT_EQ(corpseTape, tape(0, 1, 0));
         EXPECT_EQ(artifactTape, allArtifacts ? tape(0, 1) : tape(0));
         EXPECT_EQ(relicTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+    }
+}
+
+GAME_TEST(MM8FortuneChests, WizardEyeShowsArtifactsInPurple) {
+    // With All Artifacts on, Wizard Eye at Normal shows an artifact in a chest, a relic on the ground and an artifact on
+    // a corpse as purple dots on the minimap, and none for a monster that still carries its artifact. With the mod off
+    // the minimap shows no purple.
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        MM8AllArtifactsFlag mod(allArtifacts);
+        engine->config->debug.NoDamage.setValue(true); // The temple's monsters attack the party.
+        enterAbandonedTemple(game);
+        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
+        auto segments = tapes.lineSegments();
+        auto purple = [&] { // Purple lines in each distinct frame.
+            return segments.map([](const AccessibleVector<DrawnSegment> &frame) {
+                return static_cast<int>(frame.count([](const DrawnSegment &segment) { return segment.color == ui_game_minimap_artifact_color; }));
+            }).unique();
+        };
+        test.startTaping();
+
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *monster = game.spawnMonster(pParty->pos + ahead * 250, static_cast<MonsterId>(4), SPAWN_DUMMY);
+        monster->hp = 1;
+        monster->carriedItemId = ITEM_ARTIFACT_PUCK; // Declared fixture: the monster carries an artifact.
+        game.tick();
+        game.runGameRoutine([&] {
+            Item item; // Declared fixture: a roll put an artifact into the temple chest.
+            ASSERT_TRUE(item.GenerateArtifact());
+            ASSERT_TRUE(vChests[kTempleChest].inventory.tryStash(item));
+        });
+        game.tick();
+        pParty->setHoldingItem(Item(ITEM_RELIC_PHYNAXIAN_CROWN)); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
+        for (int frame = 0; frame < 300 && monster->aiState != Dead; frame++) { // Blows can miss, then the monster falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+
+        if (allArtifacts) {
+            ASSERT_EQ(purple().size(), 4); // The chest, then the ground item, then the corpse add a dot each.
+            EXPECT_EQ(purple().front(), 0);
+            EXPECT_TRUE(std::ranges::all_of(purple().adjacentDeltas(), [](int delta) { return delta > 0; }));
+        } else {
+            EXPECT_EQ(purple(), tape(0));
+        }
     }
 }
 

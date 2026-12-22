@@ -18,7 +18,7 @@
 
 #include "Utility/Exception.h"
 
-bool refillKeepsArtifacts() {
+bool allArtifactsModEnabled() {
     switch (engine->gameTitle()) {
     case GameTitle::MM6:
         return mm6::mods::allArtifactsEnabled(GameTitle::MM6);

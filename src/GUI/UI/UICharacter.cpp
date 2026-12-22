@@ -122,6 +122,7 @@ Color ui_game_minimap_actor_corpse_color;
 Color ui_game_minimap_decoration_color_1;
 Color ui_game_minimap_projectile_color;
 Color ui_game_minimap_treasure_color;
+Color ui_game_minimap_artifact_color;
 
 Color ui_gamemenu_video_gamma_title_color;
 Color ui_gamemenu_keys_action_name_color;
@@ -194,6 +195,7 @@ void set_default_ui_skin_colors() {
     ui_game_minimap_decoration_color_1 = colorTable.White;
     ui_game_minimap_projectile_color = colorTable.Red;
     ui_game_minimap_treasure_color = colorTable.Blue;
+    ui_game_minimap_artifact_color = colorTable.PurplePink;
 
     ui_gamemenu_video_gamma_title_color = colorTable.PaleCanary;
     ui_gamemenu_keys_action_name_color = colorTable.White;

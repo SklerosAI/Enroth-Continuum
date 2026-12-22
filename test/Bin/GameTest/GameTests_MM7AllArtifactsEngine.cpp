@@ -855,6 +855,57 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
     }
 }
 
+GAME_TEST(MM7AllArtifactsEngine, WizardEyeShowsArtifactsInPurple) {
+    // With All Artifacts on, Wizard Eye at Normal shows an artifact in a chest, a relic on the ground and an artifact on
+    // a corpse as purple dots on the minimap, and none for a monster that still carries its artifact. With the mod off
+    // the minimap shows no purple.
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
+        engine->config->debug.NoDamage.setValue(true); // The dragon breathes on the party.
+        game.startNewGame();
+        pParty->pos = Vec3f(8600, 5200, 1); // Next to an Emerald Island chest.
+        game.tick();
+        const int chestId = chestNearestTheParty();
+        ASSERT_GE(chestId, 0);
+        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
+        auto segments = tapes.lineSegments();
+        auto purple = [&] { // Purple lines in each distinct frame.
+            return segments.map([](const AccessibleVector<DrawnSegment> &frame) {
+                return static_cast<int>(frame.count([](const DrawnSegment &segment) { return segment.color == ui_game_minimap_artifact_color; }));
+            }).unique();
+        };
+        test.startTaping();
+
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *dragon = game.spawnMonster(pParty->pos + ahead * 300, MONSTER_DRAGON_C, SPAWN_DUMMY);
+        dragon->hp = 1;
+        dragon->carriedItemId = ITEM_ARTIFACT_PUCK; // Declared fixture: the dragon carries an artifact.
+        game.tick();
+        {
+            ScopedRollback level(&pMapTable->pInfos[MAP_EMERALD_ISLAND].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
+            stashArtifactMarker(chestId);
+        }
+        game.tick();
+        pParty->setHoldingItem(Item(ITEM_RELIC_OLD_NICK)); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
+        for (int frame = 0; frame < 300 && dragon->aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+
+        if (allArtifacts) {
+            ASSERT_EQ(purple().size(), 4); // The chest, then the ground item, then the corpse add a dot each.
+            EXPECT_EQ(purple().front(), 0);
+            EXPECT_TRUE(std::ranges::all_of(purple().adjacentDeltas(), [](int delta) { return delta > 0; }));
+        } else {
+            EXPECT_EQ(purple(), tape(0));
+        }
+    }
+}
+
 GAME_TEST(MM7AllArtifactsEngine, ChestGrabMarksDirectInventoryAcquisition) {
     if (!allArtifactsEnabled())
         GTEST_SKIP() << "Set ENROTH_MM7_ALL_ARTIFACTS_STORAGE=1";

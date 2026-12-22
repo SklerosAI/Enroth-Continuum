@@ -37,6 +37,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
@@ -1740,6 +1741,46 @@ void GameUI_DrawPortraits() {
     updateFortunesTurnToggles();
 }
 
+/**
+ * @return                              Whether a dead monster still holds an artifact or a relic.
+ */
+static bool corpseHoldsArtifact(const Actor &actor) {
+    if (actor.carriedItemId != ITEM_NULL && isArtifactOrRelicItem(actor.carriedItemId))
+        return true;
+    return std::ranges::any_of(actor.items, [](const Item &item) { return isArtifactOrRelicItem(item.itemId); });
+}
+
+/**
+ * @return                              Minimap positions of the loaded map's chests that hold an artifact or a relic.
+ *                                      A chest shows at `Chest::position`, or at the first decoration that opens it
+ *                                      when no face does. A chest whose faces lie apart shows nowhere.
+ */
+static std::vector<Vec3f> artifactChestPositions() {
+    std::vector<Vec3f> result;
+    for (int chestId = 0; chestId < static_cast<int>(vChests.size()); ++chestId) {
+        const Chest &chest = vChests[chestId];
+        auto isArtifact = [](auto entry) { return isArtifactOrRelicItem(entry->itemId); };
+        if (!std::ranges::any_of(chest.inventory.entries(), isArtifact))
+            continue;
+        if (chest.position) {
+            result.push_back(*chest.position);
+            continue;
+        }
+        for (const LevelDecoration &decoration : pLevelDecorations) {
+            if (!decoration.uEventID || !engine->_localEventMap.hasEvent(decoration.uEventID))
+                continue;
+            const auto &script = engine->_localEventMap.function(decoration.uEventID);
+            if (std::ranges::any_of(script, [=](const EvtInstruction &event) {
+                    return event.opcode == EVENT_OpenChest && event.data.chest_id == chestId;
+                })) {
+                result.push_back(decoration.vPosition);
+                break;
+            }
+        }
+    }
+    return result;
+}
+
 //----- (00441D38) --------------------------------------------------------
 void GameUI_DrawMinimap(const Recti &rect, int zoom) {
     // signed int pW;   // ebx@23
@@ -1877,41 +1918,49 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
 
     // draw objects on the minimap
     if (bWizardEyeActive) {
-        if (uWizardEyeSkillLevel >= MASTERY_EXPERT) {
-            for (unsigned i = 0; i < pSpriteObjects.size(); ++i) {
-                if (pSpriteObjects[i].spriteId == SPRITE_NULL || !pSpriteObjects[i].uObjectDescID)
-                    continue;
-                // if (uWizardEyeSkillLevel == 1
-                pPoint_X = center.x + (pSpriteObjects[i].vPosition.x - pParty->pos.x) * zoom / 65536.0f;
-                pPoint_Y = center.y - (pSpriteObjects[i].vPosition.y - pParty->pos.y) * zoom / 65536.0f;
-                // if ( pPoint_X >= render->raster_clip_x && pPoint_X <=
-                // render->raster_clip_z &&
-                //     pPoint_Y >= render->raster_clip_y && pPoint_Y <=
-                //     render->raster_clip_w)
-                {
-                    if (pObjectTable->pObjects[pSpriteObjects[i].uObjectDescID]
-                            .uFlags &
-                        OBJECT_DESC_UNPICKABLE) {
-                        render->RasterLine2D(Pointi(pPoint_X, pPoint_Y), Pointi(pPoint_X + 1, pPoint_Y + 1),
-                                             ui_game_minimap_projectile_color);
-                    } else if (zoom > 512) {
-                        render->RasterLine2D(Pointi(pPoint_X - 2, pPoint_Y), Pointi(pPoint_X - 2, pPoint_Y + 1 + lineadj),
-                                             ui_game_minimap_treasure_color);
-                        render->RasterLine2D(Pointi(pPoint_X - 1, pPoint_Y - 1), Pointi(pPoint_X - 1, pPoint_Y + 1 + lineadj),
-                                             ui_game_minimap_treasure_color);
-                        render->RasterLine2D(Pointi(pPoint_X, pPoint_Y - 2), Pointi(pPoint_X, pPoint_Y + 1 + lineadj),
-                                             ui_game_minimap_treasure_color);
-                        render->RasterLine2D(Pointi(pPoint_X + 1, pPoint_Y - 1), Pointi(pPoint_X + 1, pPoint_Y + 1 + lineadj),
-                                             ui_game_minimap_treasure_color);
-                        render->RasterLine2D(Pointi(pPoint_X + 2, pPoint_Y), Pointi(pPoint_X + 2, pPoint_Y + 1 + lineadj),
-                                             ui_game_minimap_treasure_color);
-                    } else {
-                        render->RasterLine2D(Pointi(pPoint_X - 1, pPoint_Y - 1), Pointi(pPoint_X - 1, pPoint_Y + lineadj),
-                                             ui_game_minimap_treasure_color);
-                        render->RasterLine2D(Pointi(pPoint_X, pPoint_Y - 1), Pointi(pPoint_X, pPoint_Y + lineadj),
-                                             ui_game_minimap_treasure_color);
-                    }
+        const bool showArtifacts = allArtifactsModEnabled();
+        auto drawTreasureDot = [&](Pointi point, Color color) {
+            if (zoom > 512) {
+                constexpr int tops[] = {0, -1, -2, -1, 0}; // A diamond five pixels wide.
+                for (int dx = -2; dx <= 2; ++dx)
+                    render->RasterLine2D(Pointi(point.x + dx, point.y + tops[dx + 2]), Pointi(point.x + dx, point.y + 1 + lineadj), color);
+            } else {
+                render->RasterLine2D(Pointi(point.x - 1, point.y - 1), Pointi(point.x - 1, point.y + lineadj), color);
+                render->RasterLine2D(Pointi(point.x, point.y - 1), Pointi(point.x, point.y + lineadj), color);
+            }
+        };
+        for (unsigned i = 0; i < pSpriteObjects.size(); ++i) {
+            if (pSpriteObjects[i].spriteId == SPRITE_NULL || !pSpriteObjects[i].uObjectDescID)
+                continue;
+            const bool artifact = showArtifacts && !(pSpriteObjects[i].uAttributes & SPRITE_MISSILE) &&
+                                  isArtifactOrRelicItem(pSpriteObjects[i].containing_item.itemId);
+            if (!artifact && uWizardEyeSkillLevel < MASTERY_EXPERT)
+                continue;
+            // if (uWizardEyeSkillLevel == 1
+            pPoint_X = center.x + (pSpriteObjects[i].vPosition.x - pParty->pos.x) * zoom / 65536.0f;
+            pPoint_Y = center.y - (pSpriteObjects[i].vPosition.y - pParty->pos.y) * zoom / 65536.0f;
+            // if ( pPoint_X >= render->raster_clip_x && pPoint_X <=
+            // render->raster_clip_z &&
+            //     pPoint_Y >= render->raster_clip_y && pPoint_Y <=
+            //     render->raster_clip_w)
+            {
+                if (artifact) {
+                    drawTreasureDot(Pointi(pPoint_X, pPoint_Y), ui_game_minimap_artifact_color);
+                } else if (pObjectTable->pObjects[pSpriteObjects[i].uObjectDescID]
+                        .uFlags &
+                    OBJECT_DESC_UNPICKABLE) {
+                    render->RasterLine2D(Pointi(pPoint_X, pPoint_Y), Pointi(pPoint_X + 1, pPoint_Y + 1),
+                                         ui_game_minimap_projectile_color);
+                } else {
+                    drawTreasureDot(Pointi(pPoint_X, pPoint_Y), ui_game_minimap_treasure_color);
                 }
+            }
+        }
+        if (showArtifacts) {
+            for (const Vec3f &position : artifactChestPositions()) {
+                pPoint_X = center.x + (position.x - pParty->pos.x) * zoom / 65536.0f;
+                pPoint_Y = center.y - (position.y - pParty->pos.y) * zoom / 65536.0f;
+                drawTreasureDot(Pointi(pPoint_X, pPoint_Y), ui_game_minimap_artifact_color);
             }
         }
         for (const Actor &actor : pActors) {
@@ -1929,7 +1978,7 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
                     if (actor.attributes & ACTOR_HOSTILE)
                         pColor = ui_game_minimap_actor_hostile_color;
                     if (actor.aiState == Dead)
-                        pColor = ui_game_minimap_actor_corpse_color;
+                        pColor = showArtifacts && corpseHoldsArtifact(actor) ? ui_game_minimap_artifact_color : ui_game_minimap_actor_corpse_color;
                     if (zoom > 1024) {
                         render->RasterLine2D(Pointi(pPoint_X - 2, pPoint_Y - 1), Pointi(pPoint_X - 2, pPoint_Y + 1 + lineadj),
                                              pColor);

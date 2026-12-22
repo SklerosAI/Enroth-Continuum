@@ -23,10 +23,11 @@ struct RefillArtifacts {
 };
 
 /**
- * @return                              Whether the running title's All Artifacts mod is on, so a timed refill keeps
- *                                      every artifact and relic of the map where it was.
+ * @return                              Whether the running title's All Artifacts mod is on. A timed refill then keeps
+ *                                      every artifact and relic of the map where it was, and Wizard Eye shows them on
+ *                                      the minimap.
  */
-bool refillKeepsArtifacts();
+bool allArtifactsModEnabled();
 
 /**
  * @param itemId                        Item.

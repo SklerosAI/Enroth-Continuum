@@ -355,6 +355,8 @@ GAME_TEST(MM7FortuneConfig, IndependentStatesRoundTripWithoutTouchingTheOtherTit
         before.gameplay.OtherLootRerollInGame.setValue(state & 2);
         before.gameplay.MM6MonsterLootRerollInGame.setValue(!(state & 1));
         before.gameplay.MM6OtherLootRerollInGame.setValue(!(state & 2));
+        before.gameplay.MM8MonsterLootRerollInGame.setValue(state & 2); // Swapped bits, so across the states no title's pair follows another's.
+        before.gameplay.MM8OtherLootRerollInGame.setValue(state & 1);
         Blob saved;
         BlobOutputStream output(&saved);
         before.save(&output);
@@ -366,6 +368,8 @@ GAME_TEST(MM7FortuneConfig, IndependentStatesRoundTripWithoutTouchingTheOtherTit
         EXPECT_EQ(after.gameplay.OtherLootRerollInGame.value(), static_cast<bool>(state & 2));
         EXPECT_EQ(after.gameplay.MM6MonsterLootRerollInGame.value(), !(state & 1));
         EXPECT_EQ(after.gameplay.MM6OtherLootRerollInGame.value(), !(state & 2));
+        EXPECT_EQ(after.gameplay.MM8MonsterLootRerollInGame.value(), static_cast<bool>(state & 2));
+        EXPECT_EQ(after.gameplay.MM8OtherLootRerollInGame.value(), static_cast<bool>(state & 1));
     }
 }
 

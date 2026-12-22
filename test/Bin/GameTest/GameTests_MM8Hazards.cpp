@@ -1,17 +1,116 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+#include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ArrivalTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 
+#include "Engine/Data/TileData.h"
+#include "Engine/Data/TileEnums.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/BSPModel.h"
 #include "Engine/Graphics/FaceEnums.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
+
+static bool isLiquidTile(Pointi gridPos, mm8::TerrainLiquid liquid, bool burning) {
+    // A tile of this liquid that does or doesn't carry the tile table's burning mark.
+    const TileData &tile = pOutdoor->pTerrain.tileDataByGrid(gridPos);
+    return (tile.flags & TILE_WATER) && mm8::terrainLiquid(pOutdoor->mm8TileTable, tile.sourceTileset) == liquid &&
+        static_cast<bool>(tile.flags & TILE_BURN) == burning;
+}
+
+static Vec3f tileCenter(Pointi gridPos) {
+    const Vec2i corner = gridToWorld(gridPos);
+    const Vec3f center(corner.x + 256, corner.y - 256, 0);
+    return Vec3f(center.x, center.y, pOutdoor->pTerrain.heightByPos(center));
+}
+
+static bool clearOfModels(const Vec3f &pos, int margin) {
+    return std::ranges::none_of(pOutdoor->pBModels, [&](const BSPModel &model) {
+        const BBoxi &box = model.boundingBox;
+        return box.x1 - margin <= pos.x && pos.x <= box.x2 + margin && box.y1 - margin <= pos.y && pos.y <= box.y2 + margin;
+    });
+}
+
+static bool clearOfDecorations(const Vec3f &pos, float margin) {
+    return std::ranges::none_of(pLevelDecorations, [&](const LevelDecoration &decoration) {
+        return std::abs(decoration.vPosition.x - pos.x) <= margin && std::abs(decoration.vPosition.y - pos.y) <= margin;
+    });
+}
+
+static Vec3f liquidPatch(mm8::TerrainLiquid liquid, bool burning) {
+    // The middle of a three by three patch of the liquid, away from the map's edges and buildings.
+    for (int y = 10; y < 117; ++y) {
+        for (int x = 10; x < 117; ++x) {
+            bool patch = true;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    patch = patch && isLiquidTile(Pointi(x + dx, y + dy), liquid, burning);
+            if (patch && clearOfModels(tileCenter(Pointi(x, y)), 512))
+                return tileCenter(Pointi(x, y));
+        }
+    }
+    throw Exception("No patch of liquid {} on {}", std::to_underlying(liquid), pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+}
+
+static Vec3f flatShoreFacingEast(mm8::TerrainLiquid liquid, bool burning) {
+    // The middle of a dry tile with three tiles of the liquid east of it, on three rows of flat ground with nothing in
+    // the way.
+    for (int y = 10; y < 117; ++y) {
+        for (int x = 10; x < 114; ++x) {
+            bool shore = true;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 0; ++dx)
+                    shore = shore && !pOutdoor->pTerrain.isWaterByGrid(Pointi(x + dx, y + dy));
+                for (int dx = 1; dx <= 3; ++dx)
+                    shore = shore && isLiquidTile(Pointi(x + dx, y + dy), liquid, burning);
+            }
+            const int height = pOutdoor->pTerrain.vertexByGridUnsafe(Pointi(x, y)).z;
+            for (int vy = y - 1; vy <= y + 2; ++vy)
+                for (int vx = x - 1; vx <= x + 4; ++vx)
+                    shore = shore && pOutdoor->pTerrain.vertexByGridUnsafe(Pointi(vx, vy)).z == height;
+            for (int dx = 0; dx <= 3; ++dx)
+                shore = shore && clearOfDecorations(tileCenter(Pointi(x + dx, y)), 512);
+            if (shore && clearOfModels(tileCenter(Pointi(x, y)), 2048))
+                return tileCenter(Pointi(x, y));
+        }
+    }
+    throw Exception("No flat shore of liquid {} on {}", std::to_underlying(liquid), pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+}
+
+static void arriveAtMapCenter(EngineController &game, std::string_view map) {
+    // The middle of every map these tests visit is dry ground.
+    game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(0, 0, 0), 0);
+    landOnArrivalFloor(game);
+}
+
+static void walkEast(EngineController &game, const Vec3f &shore) {
+    // The party walks east for up to six seconds, and stops once it is three tiles out.
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 60 && worldToGrid(pParty->pos).x < worldToGrid(shore).x + 3; ++frame)
+        game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick();
+}
 
 GAME_TEST(MM8Hazards, LavaBurnsOnlyAPartyStandingInIt) {
     // Lava burned a party that was in the air above it.
@@ -53,4 +152,215 @@ GAME_TEST(MM8Hazards, LavaBurnsOnlyAPartyStandingInIt) {
         EXPECT_FALSE(std::get<0>(frames.back()));
         EXPECT_LT(std::get<2>(frames.back()), health);
     }
+}
+
+GAME_TEST(MM8Hazards, ShoreStopsAWalkIntoTheSeaThatWaterWalkCarries) {
+    // A party walking into the sea stops at its edge, and walks out over it once Water Walk is cast from the spellbook.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
+    hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    arriveAtMapCenter(game, "out01.odm");
+    const Vec3f shore = flatShoreFacingEast(mm8::TERRAIN_LIQUID_WATER, false);
+    auto frames = tapes.custom([shore] {
+        return std::tuple(pParty->WaterWalkActive(), static_cast<int>(pParty->pos.x - shore.x),
+                          static_cast<bool>(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER),
+                          static_cast<bool>(pParty->uFlags & PARTY_FLAG_WATER_DAMAGE));
+    });
+    auto health = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+
+    for (bool waterWalk : {false, true}) {
+        game.teleportTo(engine->_currentLoadedMapId, shore, 0);
+        if (waterWalk)
+            game.castSpell(0, SPELL_WATER_WATER_WALK);
+        walkEast(game, shore);
+    }
+
+    const auto east = [](const auto &frame) { return std::get<1>(frame); };
+    const auto dry = frames.filter([](const auto &frame) { return !std::get<0>(frame); });
+    const auto walked = frames.filter([](const auto &frame) { return std::get<0>(frame); });
+    EXPECT_GT(dry.map(east).max(), 128); // The party walks up to the water.
+    EXPECT_LT(dry.map(east).max(), 256); // The sea starts a half tile east of the shore tile's middle.
+    EXPECT_FALSE(dry.contains([](const auto &frame) { return std::get<2>(frame); }));
+    EXPECT_GE(walked.map(east).max(), 2 * 512 + 256); // Into the third tile of the sea.
+    EXPECT_TRUE(std::get<2>(walked.back()));
+    EXPECT_FALSE(frames.contains([](const auto &frame) { return std::get<3>(frame); }));
+    EXPECT_EQ(health.size(), 1);
+}
+
+GAME_TEST(MM8Hazards, IronsandLavaBurnsAndOtherLiquidsDrown) {
+    // A party in Ironsand Desert's lava was drowning in it. The tile table marks that lava as burning, and it burns
+    // for a tenth of a member's health. The Plane of Fire's lava, Shadowspire's tar and the sea drown for as much.
+    struct Case {
+        std::string_view map;
+        mm8::TerrainLiquid liquid;
+        bool burning;
+    };
+    const std::array cases = {Case{"out01.odm", mm8::TERRAIN_LIQUID_WATER, false}, Case{"out04.odm", mm8::TERRAIN_LIQUID_LAVA, true},
+                              Case{"elemf.odm", mm8::TERRAIN_LIQUID_LAVA, false}, Case{"out06.odm", mm8::TERRAIN_LIQUID_TAR, false}};
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none()); // Regeneration would heal between the hits.
+    ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 0); // A resistance roll would halve some hits.
+    ASSERT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_WATER), 0);
+    const int tenth = hero.GetMaxHealth() / 10;
+    ASSERT_GT(tenth, 0);
+    int liquidIndex = -1; // The case whose liquid the party is in.
+    auto frames = tapes.custom([&] {
+        return std::tuple(liquidIndex, static_cast<bool>(pParty->uFlags & PARTY_FLAG_BURNING),
+                          static_cast<bool>(pParty->uFlags & PARTY_FLAG_WATER_DAMAGE), hero.health, engine->_statusBar->get());
+    });
+    const auto inCase = [&](int index) {
+        return frames.filter([index](const auto &frame) { return std::get<0>(frame) == index; });
+    };
+    const auto health = [](const auto &frame) { return std::get<3>(frame); };
+    test.startTaping();
+    game.tick();
+
+    for (int index = 0; index < std::ssize(cases); ++index) {
+        SCOPED_TRACE(cases[index].map);
+        liquidIndex = -1;
+        engine->config->debug.NoDamage.setValue(true); // The middle of the Plane of Fire is a cliff top.
+        arriveAtMapCenter(game, cases[index].map);
+        engine->config->debug.NoDamage.setValue(false);
+        const Vec3f liquid = liquidPatch(cases[index].liquid, cases[index].burning);
+        liquidIndex = index;
+        game.teleportTo(engine->_currentLoadedMapId, liquid, 0);
+        for (int frame = 0; frame < 40 && inCase(index).map(health).unique().size() < 3; ++frame)
+            game.tick(); // The liquid hurts the party twice.
+    }
+
+    for (int index = 0; index < std::ssize(cases); ++index) {
+        SCOPED_TRACE(cases[index].map);
+        const bool burning = cases[index].burning;
+        const auto frames = inCase(index);
+        EXPECT_EQ(frames.map([](const auto &frame) { return std::pair(std::get<1>(frame), std::get<2>(frame)); }).unique(),
+                  tape(std::pair(burning, !burning)));
+        EXPECT_EQ(frames.map(health).unique().adjacentDeltas(), tape(-tenth, -tenth));
+        EXPECT_TRUE(frames.contains([&](const auto &frame) {
+            return std::get<4>(frame) == (burning ? "You are burning!" : "You are drowning!");
+        }));
+    }
+}
+
+GAME_TEST(MM8Hazards, WaterWalkStopsAtTheEdgeOfIronsandLava) {
+    // Water Walk carried the party out over Ironsand Desert's lava. It carries the party over every liquid but one the
+    // tile table marks as burning.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
+    hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    arriveAtMapCenter(game, "out04.odm");
+    const Vec3f shore = flatShoreFacingEast(mm8::TERRAIN_LIQUID_LAVA, true);
+    game.teleportTo(engine->_currentLoadedMapId, shore, 0);
+    auto frames = tapes.custom([shore] {
+        return std::tuple(pParty->WaterWalkActive(), static_cast<int>(pParty->pos.x - shore.x),
+                          static_cast<bool>(pParty->uFlags & (PARTY_FLAG_BURNING | PARTY_FLAG_WATER_DAMAGE)));
+    });
+    auto health = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+
+    game.castSpell(0, SPELL_WATER_WATER_WALK);
+    walkEast(game, shore);
+
+    const auto east = frames.map([](const auto &frame) { return std::get<1>(frame); });
+    EXPECT_EQ(frames.map([](const auto &frame) { return std::get<0>(frame); }).unique(), tape(false, true));
+    EXPECT_GT(east.max(), 128); // The party walks up to the lava.
+    EXPECT_LT(east.max(), 256); // The lava starts a half tile east of the shore tile's middle.
+    EXPECT_FALSE(frames.contains([](const auto &frame) { return std::get<2>(frame); }));
+    EXPECT_EQ(health.size(), 1);
+}
+
+GAME_TEST(MM8Hazards, LevitationCarriesThePartyOverTheSeaAndIronsandLava) {
+    // A levitating party stopped at the edge of the sea and of Ironsand Desert's lava. Levitate carries the party over
+    // both, and neither hurts it.
+    struct Case {
+        std::string_view map;
+        mm8::TerrainLiquid liquid;
+        bool burning;
+    };
+    const std::array cases = {Case{"out01.odm", mm8::TERRAIN_LIQUID_WATER, false}, Case{"out04.odm", mm8::TERRAIN_LIQUID_LAVA, true}};
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_VAMPIRE));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT));
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE);
+    int walkIndex = -1; // The case whose shore the party walks from.
+    Vec3f shore;
+    auto frames = tapes.custom([&] {
+        return std::tuple(walkIndex, mm8::partyLevitates(), static_cast<int>(pParty->pos.x - shore.x),
+                          static_cast<bool>(pParty->uFlags & (PARTY_FLAG_BURNING | PARTY_FLAG_WATER_DAMAGE)));
+    });
+    auto health = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+
+    game.castSpell(0, SPELL_VAMPIRE_LEVITATE);
+    ASSERT_TRUE(mm8::partyLevitates());
+    for (int index = 0; index < std::ssize(cases); ++index) {
+        SCOPED_TRACE(cases[index].map);
+        walkIndex = -1;
+        arriveAtMapCenter(game, cases[index].map);
+        shore = flatShoreFacingEast(cases[index].liquid, cases[index].burning);
+        game.teleportTo(engine->_currentLoadedMapId, shore, 0);
+        walkIndex = index;
+        walkEast(game, shore);
+    }
+
+    for (int index = 0; index < std::ssize(cases); ++index) {
+        SCOPED_TRACE(cases[index].map);
+        const auto walk = frames.filter([index](const auto &frame) { return std::get<0>(frame) == index; });
+        EXPECT_EQ(walk.map([](const auto &frame) { return std::get<1>(frame); }).unique(), tape(true));
+        const auto east = walk.map([](const auto &frame) { return std::get<2>(frame); });
+        EXPECT_GE(east.max(), 2 * 512 + 256); // Into the third liquid tile.
+    }
+    EXPECT_FALSE(frames.contains([](const auto &frame) { return std::get<3>(frame); }));
+    EXPECT_EQ(health.size(), 1);
+}
+
+GAME_TEST(MM8Hazards, FlyLiftsThePartyAndSetsItDownWhenTheSpellRunsOut) {
+    // Fly cast from the spellbook lets the fly up key lift the party, and the party comes back down when the spell runs
+    // out.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    engine->config->debug.NoActors.setValue(true);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_AIR, CombinedSkillValue(1, MASTERY_GRANDMASTER)); // Grandmaster Fly drains no mana.
+    hero.setSpellKnown(SPELL_AIR_FLY);
+    arriveAtMapCenter(game, "out01.odm");
+    auto frames = tapes.custom([] {
+        return std::tuple(pParty->FlyActive(), static_cast<bool>(pParty->bFlying), static_cast<int>(pParty->pos.z - arrivalFloor().z));
+    });
+    auto time = tapes.time();
+    test.startTaping();
+    game.tick();
+
+    game.castSpell(0, SPELL_AIR_FLY);
+    ASSERT_TRUE(pParty->FlyActive());
+    ASSERT_GT(hero.mana, 0); // Lifting off needs a spell point to spare.
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10); // The party rises for a second.
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    for (int frame = 0; frame < 1300 && pParty->FlyActive(); ++frame)
+        game.tick(); // The party hovers for the hour that one skill point buys.
+    for (int frame = 0; frame < 100 && pParty->pos.z > arrivalFloor().z + 1; ++frame)
+        game.tick(); // The party falls.
+
+    const auto height = frames.map([](const auto &frame) { return std::get<2>(frame); });
+    EXPECT_EQ(frames.map([](const auto &frame) { return std::get<0>(frame); }).unique(), tape(false, true, false));
+    EXPECT_EQ(frames.map([](const auto &frame) { return std::get<1>(frame); }).unique(), tape(false, true, false));
+    EXPECT_GT(height.max(), 100);
+    const auto spellRanOutInTheAir = [](const auto &frame) { return !std::get<0>(frame) && std::get<2>(frame) > 100; };
+    EXPECT_TRUE(frames.contains(spellRanOutInTheAir));
+    EXPECT_EQ(frames.back(), std::tuple(false, false, 0));
+    EXPECT_GE(time.back() - time.front(), Duration::fromHours(1));
 }

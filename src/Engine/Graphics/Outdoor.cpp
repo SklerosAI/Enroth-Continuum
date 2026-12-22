@@ -12,6 +12,7 @@
 
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8TravelRules.h"
@@ -62,6 +63,7 @@
 #include "Engine/Snapshots/MM6OutdoorSnapshot.h"
 #include "Engine/Snapshots/MM6OutdoorDeltaSnapshot.h"
 #include "Engine/SpellFxRenderer.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/TileTable.h"
 #include "Engine/Timer.h"
@@ -1570,23 +1572,33 @@ void ODM_ProcessPartyActions() {
         // we are on/approaching water tile
         bool waterMoveX;
         bool waterMoveY;
-
-        if (pParty->bFlying || !partyCloseToGround || waterWalkActive || !partyCurrentOnLand)
-            waterMoveX = 1;
-        else
-            waterMoveX = partyNewXOnLand != 0;
-
         bool partyDrowningFlag = false;
 
-        if (!pParty->bFlying && partyCloseToGround && !waterWalkActive) {
-            if (partyCurrentOnLand) {
-                waterMoveY = partyNewYOnLand != 0;
+        if (engine->gameTitle() == GameTitle::MM8) {
+            const bool levitates = mm8::partyLevitates();
+            const auto burns = [](Pointi gridPos) {
+                return static_cast<bool>(pOutdoor->pTerrain.tileDataByGrid(gridPos).flags & TILE_BURN);
+            };
+            waterMoveX = mm8::outdoorLiquidStepAllowed(pParty->bFlying, partyCloseToGround, waterWalkActive, levitates,
+                burns({partyNewGridPos.x, partyOldGridPos.y}), partyCurrentOnLand, partyNewXOnLand, &partyDrowningFlag);
+            waterMoveY = mm8::outdoorLiquidStepAllowed(pParty->bFlying, partyCloseToGround, waterWalkActive, levitates,
+                burns({partyOldGridPos.x, partyNewGridPos.y}), partyCurrentOnLand, partyNewYOnLand, &partyDrowningFlag);
+        } else {
+            if (pParty->bFlying || !partyCloseToGround || waterWalkActive || !partyCurrentOnLand)
+                waterMoveX = 1;
+            else
+                waterMoveX = partyNewXOnLand != 0;
+
+            if (!pParty->bFlying && partyCloseToGround && !waterWalkActive) {
+                if (partyCurrentOnLand) {
+                    waterMoveY = partyNewYOnLand != 0;
+                } else {
+                    partyDrowningFlag = true;
+                    waterMoveY = true;
+                }
             } else {
-                partyDrowningFlag = true;
                 waterMoveY = true;
             }
-        } else {
-            waterMoveY = true;
         }
 
         if (waterMoveX) pParty->pos.x = partyNewPos.x;
@@ -1614,7 +1626,11 @@ void ODM_ProcessPartyActions() {
         if (partyDrowningFlag) {
             int pTerrainHeight = pOutdoor->pTerrain.heightByPos(pParty->pos);
             if (pParty->pos.z <= pTerrainHeight + 1) {
-                pParty->uFlags |= PARTY_FLAG_WATER_DAMAGE;
+                const TileData &tile = pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pParty->pos));
+                if (engine->gameTitle() == GameTitle::MM8 && (tile.flags & TILE_BURN))
+                    pParty->uFlags |= PARTY_FLAG_BURNING; // MM8-Rel.exe 0x475BBB.
+                else
+                    pParty->uFlags |= PARTY_FLAG_WATER_DAMAGE;
             }
         }
     }

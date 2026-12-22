@@ -13,4 +13,30 @@ inline Time nextHazardDamageDeadline(Time now, bool lava) {
     return Time::fromTicks(std::bit_cast<int32_t>(deadline));
 }
 
+/**
+ * @offset 0x476C22
+ *
+ * One axis of an outdoor step over liquid terrain. Water Walk carries the party over every liquid tile but a burning
+ * one, Levitate carries it over all of them.
+ *
+ * @param flying                        Whether the party flies.
+ * @param closeToGround                 Whether the party is within 32 units of the ground.
+ * @param waterWalk                     Whether an active, paid for Water Walk carries the party.
+ * @param levitates                     Whether a party member levitates.
+ * @param targetBurns                   Whether the tile the step reaches burns.
+ * @param currentOnLand                 Whether the party stands on a dry tile.
+ * @param targetOnLand                  Whether the tile the step reaches is dry.
+ * @param[out] inLiquid                 Set when the party stands in a liquid that hurts it, left alone otherwise.
+ * @return                              Whether the party may take the step.
+ */
+inline bool outdoorLiquidStepAllowed(bool flying, bool closeToGround, bool waterWalk, bool levitates, bool targetBurns,
+                                     bool currentOnLand, bool targetOnLand, bool *inLiquid) {
+    if (flying || !closeToGround || levitates || (waterWalk && !targetBurns))
+        return true;
+    if (currentOnLand)
+        return targetOnLand;
+    *inLiquid = true;
+    return true;
+}
+
 } // namespace mm8

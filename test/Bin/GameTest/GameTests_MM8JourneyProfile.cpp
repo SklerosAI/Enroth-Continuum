@@ -21,7 +21,7 @@ GAME_TEST(MM8JourneyProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(journey_test::sellStartingSpare(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::recruit(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::castClericSpell(game));
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true, journey_test::clericToPortal451));
     ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
     // Observe the original encounter while it is still live, then return to the market by normal streets.

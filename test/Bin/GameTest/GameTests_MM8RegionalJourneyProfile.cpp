@@ -469,7 +469,7 @@ GAME_TEST(MM8RegionalJourneyProfile, DISABLED_CaptureRegionalServices) {
     ASSERT_NO_FATAL_FAILURE(journey_test::sellStartingSpare(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::recruit(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::castClericSpell(game));
-    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true, journey_test::clericToPortal451));
     ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
     if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1)

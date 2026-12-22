@@ -104,9 +104,10 @@ inline void createJourneyHero(EngineController &game) {
 }
 
 inline void phase(std::string_view name) {
-    std::printf("MM8 journey phase: %.*s map=%d position=(%.0f,%.0f,%.0f) yaw=%d screen=%d\n",
+    std::printf("MM8 journey phase: %.*s map=%d position=(%.0f,%.0f,%.0f) yaw=%d screen=%d minutes=%lld\n",
         static_cast<int>(name.size()), name.data(), std::to_underlying(engine->_currentLoadedMapId),
-        pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, std::to_underlying(current_screen_type));
+        pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, std::to_underlying(current_screen_type),
+        static_cast<long long>(pParty->GetPlayingTime().toMinutes()));
     std::fflush(stdout);
 }
 
@@ -599,11 +600,15 @@ inline void sellStartingSpare(EngineController &game) {
     closeToGame(game);
 }
 
-inline void walkAcrossPad(EngineController &game, bool outbound) {
+inline const std::vector<Vec2f> clericToPortal451 = {{14912, 2432}, {13824, 2432}, {10688, 4032}}; // Around a hut and the armor shop.
+
+inline void walkAcrossPad(EngineController &game, bool outbound, const std::vector<Vec2f> &via = {}) {
     phase(outbound ? "walk-to-portal451" : "walk-to-portal452");
     const Vec2f approach = outbound ? Vec2f(10112, 4488) : Vec2f(-512, 5250);
     const Vec2f pad = outbound ? Vec2f(10112, 4864) : Vec2f(-512, 4896);
     const Vec2f arrival = outbound ? Vec2f(-480, 5432) : Vec2f(10123, 4488);
+    for (const Vec2f &waypoint : via)
+        ASSERT_NO_FATAL_FAILURE(walkTo(game, waypoint));
     walkTo(game, approach, 70);
     facePoint(game, pad);
     const MapId map = engine->_currentLoadedMapId;

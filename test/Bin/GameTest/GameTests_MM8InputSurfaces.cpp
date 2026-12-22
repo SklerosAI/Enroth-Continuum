@@ -1,0 +1,455 @@
+#include <algorithm>
+#include <cstdlib>
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+
+#include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/MM8RacialSpells.h"
+#include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/ItemTable.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/Houses/Shops.h"
+#include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIStatusBar.h"
+
+#include "Io/KeyboardActionMapping.h"
+
+static void createHeroOfClass(EngineController &game, Class clazz) {
+    // Creates the MM8 hero of the given class through the creation screen, and enters the first map.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 28 && pParty->pCharacters[0].classType != clazz; face++) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_H, PlatformKey::KEY_E, PlatformKey::KEY_R, PlatformKey::KEY_O}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+}
+
+static void enterWeaponShop(EngineController &game) {
+    // Walks into a weapon shop on the starting island and talks to its proprietor.
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(1));
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+}
+
+static void openInventory(EngineController &game) {
+    // Opens the active member's inventory with its key.
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
+    game.tick(2); // The key queues the inventory for the next frame.
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
+}
+
+static Pointi backpackPixel(InventoryEntry entry) {
+    return mapFromInventoryGrid(entry.geometry().topLeft(), characterInventoryGridOrigin(GameTitle::MM8)) + Pointi(16, 16);
+}
+
+static Pointi backpackCellPixel(Pointi cell) {
+    return mapFromInventoryGrid(cell, characterInventoryGridOrigin(GameTitle::MM8)) + Pointi(16, 16);
+}
+
+static Pointi dollPixel(int inventoryIndex) {
+    for (int y = 24; y < 345; ++y)
+        for (int x = 476; x < 640; ++x)
+            if (equipmentHitMap.query({x, y}, -1) == inventoryIndex)
+                return {x, y};
+    throw Exception("Equipped item {} has no paperdoll pixels", inventoryIndex);
+}
+
+static ItemId describedWeaponFor(const Character &character) {
+    // First ordinary one-handed weapon that the character has the skill for and that has a description to show.
+    for (ItemId id : pItemTable->items.indices()) {
+        const auto &data = pItemTable->items[id];
+        if (data.type == ITEM_TYPE_SINGLE_HANDED && data.rarity == RARITY_COMMON && !data.description.empty() &&
+            character.HasSkill(data.skill))
+            return id;
+    }
+    return ITEM_NULL;
+}
+
+static constexpr Pointi kDollBody = {540, 180}; // Left of the doll's middle, where a held weapon goes to the main hand.
+static constexpr Pointi kBackpackMiddle = {6, 4};
+
+static bool anyLineHas(const std::vector<std::string> &lines, std::initializer_list<std::string_view> parts) {
+    return std::ranges::any_of(lines, [&](const std::string &line) {
+        return std::ranges::all_of(parts, [&](std::string_view part) { return line.contains(part); });
+    });
+}
+
+GAME_TEST(MM8InputSurfaces, TopBarAndMapButtonsNameThemselvesUnderTheMouse) {
+    // The top bar and map zoom buttons put their names into the status bar while the mouse is over them.
+    createClassProfileHero(game);
+    auto status = tapes.statusBar();
+    engine->_statusBar->clearEvent();
+    test.startTaping();
+    for (std::string_view id : {"Game_MapBook", "Game_Rest", "Game_QuickReference", "Game_Options", "Game_ZoomIn", "Game_ZoomOut"}) {
+        game.hoverGuiButton(id);
+        game.tick();
+    }
+    EXPECT_EQ(status, tape(localization->str(LSTR_MAPS), localization->str(LSTR_REST), localization->str(LSTR_QUICK_REFERENCE),
+                           localization->str(LSTR_GAME_OPTIONS), localization->str(LSTR_ZOOM_IN), localization->str(LSTR_ZOOM_OUT)));
+}
+
+GAME_TEST(MM8InputSurfaces, PortraitHoverNamesTheMemberAndTheirCondition) {
+    // A portrait under the mouse names its member and their condition, and follows the condition when it changes.
+    createClassProfileHero(game);
+    Character &hero = pParty->pCharacters[0];
+    ASSERT_EQ(pParty->pCharacters.size(), 1);
+    auto status = tapes.statusBar();
+    auto condition = charTapes.custom(0, [](const Character &character) { return character.GetMajorConditionIdx(); });
+    engine->_statusBar->clearEvent();
+    game.moveMouse(mm8HudPortraitPosition(0) + Pointi(31, 40));
+    test.startTaping();
+    game.tick();
+    hero.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    game.tick();
+    game.moveMouse(mm8HudPortraitPosition(1) + Pointi(31, 40)); // The second slot is empty.
+    game.tick();
+    EXPECT_EQ(condition, tape(CONDITION_GOOD, CONDITION_WEAK));
+    EXPECT_EQ(status, tape(fmt::format("{}: {}", NameAndTitle(hero), localization->characterConditionName(CONDITION_GOOD)),
+                           fmt::format("{}: {}", NameAndTitle(hero), localization->characterConditionName(CONDITION_WEAK)),
+                           std::string()));
+}
+
+GAME_TEST(MM8InputSurfaces, BackpackItemHoverNamesItAndRightClickDescribesIt) {
+    // A backpack item under the mouse names itself in the status bar until the mouse leaves it, and holding the right
+    // button over it shows its name and description.
+    createClassProfileHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const ItemId weapon = describedWeaponFor(hero);
+    ASSERT_NE(weapon, ITEM_NULL);
+    const InventoryEntry carried = mm8::addItemById(&hero.inventory, weapon, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(carried);
+    ASSERT_FALSE(carried.geometry().contains(kBackpackMiddle));
+    const Pointi point = backpackPixel(carried);
+    const std::string name = carried->GetDisplayName();
+    const std::string title = carried->GetIdentifiedName();
+    ASSERT_NO_FATAL_FAILURE(openInventory(game));
+    auto status = tapes.statusBar();
+    auto text = tapes.allGUIWindowsText();
+    auto items = charTapes.custom(0, [](const Character &character) { return static_cast<int>(std::ranges::distance(character.inventory.entries())); });
+    engine->_statusBar->clearEvent();
+    test.startTaping();
+    game.moveMouse(point);
+    game.tick();
+    game.moveMouse(backpackCellPixel(kBackpackMiddle));
+    game.tick();
+    EXPECT_EQ(status, tape(name, std::string()));
+    game.pressButton(BUTTON_RIGHT, point);
+    game.tick();
+    EXPECT_CONTAINS(text.back(), title);
+    EXPECT_CONTAINS(text.back(), pItemTable->items[weapon].description);
+    game.releaseButton(BUTTON_RIGHT, point);
+    game.tick();
+    EXPECT_MISSES(text.back(), pItemTable->items[weapon].description);
+    EXPECT_EQ(items, tape(1));
+}
+
+GAME_TEST(MM8InputSurfaces, BackpackItemGoesOnTheDollAndBackByClicks) {
+    // A click picks a backpack item up, a click on the doll equips it, a click on it on the doll picks it up again and
+    // a click in the backpack puts it back.
+    createClassProfileHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const ItemId weapon = describedWeaponFor(hero);
+    ASSERT_NE(weapon, ITEM_NULL);
+    const InventoryEntry carried = mm8::addItemById(&hero.inventory, weapon, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(carried);
+    const Pointi cell = backpackPixel(carried);
+    ASSERT_NO_FATAL_FAILURE(openInventory(game));
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto mainHand = charTapes.custom(0, [](const Character &character) {
+        const InventoryConstEntry entry = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
+        return entry ? entry->itemId : ITEM_NULL;
+    });
+    auto backpack = charTapes.custom(0, [weapon](const Character &character) {
+        const InventoryConstEntry entry = character.inventory.find(weapon);
+        return entry && entry.zone() == INVENTORY_ZONE_GRID;
+    });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, cell);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, kDollBody);
+    game.tick();
+    const InventoryEntry equipped = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    ASSERT_TRUE(equipped);
+    game.pressAndReleaseButton(BUTTON_LEFT, dollPixel(equipped.index()));
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, backpackCellPixel(kBackpackMiddle));
+    game.tick();
+    EXPECT_EQ(held, tape(ITEM_NULL, weapon, ITEM_NULL, weapon, ITEM_NULL));
+    EXPECT_EQ(mainHand, tape(ITEM_NULL, weapon, ITEM_NULL));
+    EXPECT_EQ(backpack, tape(true, false, true));
+}
+
+GAME_TEST(MM8InputSurfaces, ReleasingADraggedItemOverTheDollKeepsItOnTheCursor) {
+    // MM8 carries items on the cursor, so a drag that lets go over the doll leaves the item held, and the next click
+    // equips it.
+    createClassProfileHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const ItemId weapon = describedWeaponFor(hero);
+    ASSERT_NE(weapon, ITEM_NULL);
+    const InventoryEntry carried = mm8::addItemById(&hero.inventory, weapon, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(carried);
+    const Pointi cell = backpackPixel(carried);
+    ASSERT_NO_FATAL_FAILURE(openInventory(game));
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto mainHand = charTapes.custom(0, [](const Character &character) {
+        const InventoryConstEntry entry = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
+        return entry ? entry->itemId : ITEM_NULL;
+    });
+    test.startTaping();
+    game.tick();
+    game.pressButton(BUTTON_LEFT, cell);
+    game.tick();
+    game.moveMouse(kDollBody);
+    game.releaseButton(BUTTON_LEFT, kDollBody);
+    game.tick();
+    EXPECT_EQ(held, tape(ITEM_NULL, weapon));
+    EXPECT_EQ(mainHand, tape(ITEM_NULL));
+    game.pressAndReleaseButton(BUTTON_LEFT, kDollBody);
+    game.tick();
+    EXPECT_EQ(held, tape(ITEM_NULL, weapon, ITEM_NULL));
+    EXPECT_EQ(mainHand, tape(ITEM_NULL, weapon));
+}
+
+GAME_TEST(MM8InputSurfaces, SpellHoverOffersTheSpellAndADoubleClickCastsIt) {
+    // A spell under the mouse offers to select it, then to cast it once selected, and a double click casts it.
+    createHeroOfClass(game, CLASS_MM8_VAMPIRE);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job.
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE, true);
+    hero.mana = 100;
+    const std::optional<int> native = mm8::nativeSpellNumber(SPELL_VAMPIRE_LEVITATE);
+    ASSERT_TRUE(native);
+    const std::string spellButton = fmt::format("SpellBook_Spell{}", (*native - 1) % 11);
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", (*native - 1) / 11));
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    auto status = tapes.statusBar();
+    auto screen = tapes.screen();
+    auto levitates = tapes.custom([] { return mm8::partyLevitates(); });
+    auto mp = charTapes.mp(0);
+    engine->_statusBar->clearEvent();
+    test.startTaping();
+    game.hoverGuiButton(spellButton);
+    game.tick();
+    game.doubleClickGuiButton(spellButton);
+    const std::string &name = pSpellStats->pInfos[SPELL_VAMPIRE_LEVITATE].name;
+    EXPECT_EQ(status, tape(localization->format(LSTR_SELECT_S, name), localization->format(LSTR_CAST_S, name)));
+    game.tick(2); // The second click closes the book, and the spell goes out on the next frame.
+    EXPECT_EQ(screen, tape(SCREEN_SPELL_BOOK, SCREEN_GAME));
+    EXPECT_EQ(levitates, tape(false, true));
+    EXPECT_EQ(mp, tape(100, 90));
+}
+
+GAME_TEST(MM8InputSurfaces, ShopQuotesUnderTheMouseNameThePriceTheClickPays) {
+    // A shelf item under the mouse gets a quote with its name and the price a click then takes, and a backpack item on
+    // the sell screen gets a quote with the price a click then pays, which goes away with the mouse.
+    createClassProfileHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    pParty->SetGold(100000);
+    enterWeaponShop(game);
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    const HouseId house = window_SpeakInHouse->houseId();
+    const Item shelved = pParty->standartItemsInShops[house][0];
+    ASSERT_NE(shelved.itemId, ITEM_NULL);
+    const std::string name = shelved.GetDisplayName();
+    const Pointi shelf = {60, weaponYPos[0] + 30 + shop_ui_items_in_store[0]->height() / 2};
+    auto text = tapes.allGUIWindowsText();
+    auto gold = tapes.gold();
+    auto bought = charTapes.custom(0, [id = shelved.itemId](const Character &character) {
+        return static_cast<bool>(character.inventory.find(id));
+    });
+    test.startTaping();
+    game.moveMouse(shelf);
+    game.tick();
+    const std::vector<std::string> quoted(text.back().begin(), text.back().end());
+    game.pressAndReleaseButton(BUTTON_LEFT, shelf);
+    game.tick();
+    ASSERT_EQ(gold.size(), 2);
+    const int price = gold.front() - gold.back();
+    EXPECT_GT(price, 0);
+    EXPECT_TRUE(anyLineHas(quoted, {name, std::to_string(price)}));
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    const InventoryEntry owned = hero.inventory.find(shelved.itemId);
+    ASSERT_TRUE(owned);
+    ASSERT_FALSE(owned.geometry().contains(kBackpackMiddle));
+    const Pointi pack = backpackPixel(owned);
+    game.moveMouse(pack);
+    game.tick();
+    const std::vector<std::string> hovered(text.back().begin(), text.back().end());
+    game.moveMouse(backpackCellPixel(kBackpackMiddle));
+    game.tick();
+    const std::vector<std::string> away(text.back().begin(), text.back().end());
+    game.pressAndReleaseButton(BUTTON_LEFT, pack);
+    game.tick();
+    ASSERT_EQ(gold.size(), 3);
+    const int sale = gold.back() - gold[1];
+    EXPECT_GT(sale, 0);
+    std::vector<std::string> quote;
+    for (const std::string &line : hovered)
+        if (!std::ranges::contains(away, line))
+            quote.push_back(line);
+    EXPECT_TRUE(anyLineHas(quote, {std::to_string(sale)}));
+    EXPECT_EQ(bought, tape(false, true, false));
+}
+
+GAME_TEST(MM8InputSurfaces, ArrowKeysAndReturnChooseShopOptions) {
+    // The arrow keys move through a proprietor's options, wrapping at the ends, and Return takes the chosen one.
+    createClassProfileHero(game);
+    enterWeaponShop(game);
+    game.moveMouse({100, 100}); // The shop picture, so that the mouse is over none of the options.
+    game.tick();
+    auto dialogue = tapes.dialogueType();
+    auto screen = tapes.screen();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_UP); // From the first option to the last one.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    EXPECT_EQ(dialogue, tape(DIALOGUE_MAIN, DIALOGUE_SHOP_DISPLAY_EQUIPMENT, DIALOGUE_SHOP_REPAIR));
+    EXPECT_EQ(screen, tape(SCREEN_HOUSE));
+}
+
+GAME_TEST(MM8InputSurfaces, CreationButtonsLightUpUnderTheMouse) {
+    // The party creation buttons draw their highlighted art while the mouse is over them.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    const auto art = [](std::string_view name) { return assets->getLocalizedIcon(name)->name(); };
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.hoverGuiButton("PartyCreation_OK");
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_ok_ht"), {546, 440}}));
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_clr_up"), {373, 440}}));
+    game.hoverGuiButton("PartyCreation_Clear");
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_ok_up"), {546, 440}}));
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{art("c_clr_ht"), {373, 440}}));
+    EXPECT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+}
+
+GAME_TEST(MM8InputSurfaces, DISABLED_CaptureHoverQuotesAndPopups) {
+    // Frames for review: a portrait hover, a backpack item hover and its held popup, a shop quote under the mouse and a
+    // proprietor option chosen with the arrow keys.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix, bool preserveScreen) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game, preserveScreen));
+    };
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const ItemId weapon = describedWeaponFor(hero);
+    ASSERT_NE(weapon, ITEM_NULL);
+    const InventoryEntry carried = mm8::addItemById(&hero.inventory, weapon, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(carried);
+    const Pointi point = backpackPixel(carried);
+    game.moveMouse(mm8HudPortraitPosition(0) + Pointi(31, 40));
+    game.tick();
+    capture("portrait-hover", false);
+    ASSERT_NO_FATAL_FAILURE(openInventory(game));
+    game.moveMouse(point);
+    game.tick();
+    capture("backpack-hover", true);
+    game.pressButton(BUTTON_RIGHT, point);
+    game.tick();
+    capture("backpack-popup", true);
+    game.releaseButton(BUTTON_RIGHT, point);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    pParty->SetGold(100000);
+    ASSERT_NO_FATAL_FAILURE(enterWeaponShop(game));
+    game.moveMouse({100, 100});
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+    game.tick();
+    capture("option-keys", true);
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    game.moveMouse({60, weaponYPos[0] + 30 + shop_ui_items_in_store[0]->height() / 2});
+    game.tick();
+    capture("shop-quote", true);
+}

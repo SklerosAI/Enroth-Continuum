@@ -796,6 +796,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Underwater.DISABLED_CapturePlaneOfWater" ||
                filter == "MM8ObjectInteraction.DISABLED_CaptureWallHidesTheExitDoor" ||
                filter == "MM8PartyPanel.DISABLED_CaptureConditionFaces" ||
+               filter == "MM8InputSurfaces.DISABLED_CaptureHoverQuotesAndPopups" ||
                filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" ||
                filter == "MM8InventoryOwnership.DISABLED_CaptureExtraRecordInventory" ||
                filter == "MM8SpecialOpcodeConsumers.DISABLED_CaptureTempleEventHost" ||

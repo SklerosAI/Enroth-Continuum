@@ -504,3 +504,6 @@ reaches fifty-nine of two hundred whole requirements.
 
 Travel fares leave after the departure autosave, so reloading it no longer loses the fare. The round
 reaches sixty of two hundred whole requirements.
+
+The Blackmail hand-in, save thumbnails, event skills and two Fortune's Turn rows close. The round reaches
+sixty-five of two hundred whole requirements.

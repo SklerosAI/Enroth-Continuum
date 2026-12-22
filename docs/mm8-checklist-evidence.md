@@ -4022,6 +4022,31 @@ A boat or stable trip to another map takes its fare after the departure autosave
 out01 boat autosave keeps the 200 gold the party held, and reloading it leaves the fare in hand. The frozen tests
 and the profile went red on the unfixed source, and the option off keeps the native order.
 
+### GF-D12
+
+Handing the Blackmail letter to Arion Hunter forgives Smuggler's Cove guards a grudge from an earlier
+hostile exit, as GrayFace's script does. The guards are calm on the next visit, and stay hostile with the option off.
+
+### GF-E12
+
+A save's thumbnail center-crops the view to the preview's proportions instead of squeezing it, as GrayFace does.
+Unit pixels verify the crop. A rendered-world capture still needs hidden GL.
+
+### GF-S30
+
+Event scripts reach the six MM8 skills GrayFace's jump-table widening exposes, behind fix_mm8_event_skills.
+Shipped scripts only compare Perception, and a real out01 stash yields to it.
+
+### FORTUNE-09
+
+Every Fortune popup previews the item without identifying it, and Reroll, Take, Escape, Close and Keep behave
+for corpses, clicked events, bookshelves, ore, enchanting, bounties and chests.
+
+### FORTUNE-17
+
+Bookshelf prerequisites and their unrelated effects run once across rerolls, escapes and reopening. Pending
+and consumed state survive repeated clicks, cancel, exit and a refused delivery.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

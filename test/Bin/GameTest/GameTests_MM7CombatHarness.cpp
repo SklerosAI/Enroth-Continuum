@@ -191,7 +191,14 @@ GAME_TEST(MM7CombatHarness, WineCellarProbe) {
         }
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(5);
-        if (attack % 10 == 9 || std::abs(pActors[0].pos.x) > 6000 || std::abs(pActors[0].pos.y) > 9000)
+        if (attack >= 40 && attack <= 70) {
             dump("attacked", attack);
+            for (int c = 0; c < 4; c++)
+                fmt::println("PROBE   c{} sex{} hp={}/{} cond={} ac={}", c, std::to_underlying(pParty->pCharacters[c].uSex), pParty->pCharacters[c].health,
+                             pParty->pCharacters[c].GetMaxHealth(), std::to_underlying(pParty->pCharacters[c].GetMajorConditionIdx()), pParty->pCharacters[c].GetActualAC());
+            for (size_t i = 0; i < pActors.size(); i++)
+                if (pActors[i].aiState == AttackingMelee || pActors[i].aiState == AttackingRanged1 || pActors[i].aiState == AttackingRanged2)
+                    fmt::println("PROBE   attacker{} m{}", i, std::to_underlying(pActors[i].monsterInfo.id));
+        }
     }
 }

@@ -213,8 +213,8 @@ std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const Cu
             !resolveOffer(party, RecruitOffer{binding}, custom))
             continue;
         const auto definition = custom->findDefinition(binding.definitionId);
-        if (!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && ((definition->requiredQuestBit &&
-            !party._questBits[static_cast<QuestBit>(*definition->requiredQuestBit)]) || !isRecruitOfferedAt(*definition, venue)))
+        if ((!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && definition->requiredQuestBit &&
+            !party._questBits[static_cast<QuestBit>(*definition->requiredQuestBit)]) || !isRecruitOfferedAt(*definition, venue)) // TEMP red: placement applies after the first hire.
             continue;
         extras.push_back({binding});
     }

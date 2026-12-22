@@ -34,7 +34,6 @@
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
 #include "GUI/UI/UIGame.h"
-#include "GUI/UI/UIStatusBar.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -101,26 +100,6 @@ static void enterAtStart(EngineController &game, std::string_view map) {
     ASSERT_TRUE(placement);
     game.teleportTo(id, placement->pos, 0);
     ASSERT_EQ(engine->_currentLoadedMapId, id);
-}
-
-static void waitTwoMonths(EngineController &game) {
-    // 57 dawns are at least 56 whole days, the 1344 hours that the guard and pirate counters wait for.
-    for (int dawn = 0; dawn < 57; ++dawn) {
-        const ScreenType screen = current_screen_type;
-        qr::isolate(); // Hostile monsters come back to a map within days, and the rest key refuses with them near.
-        game.pressAndReleaseKey(PlatformKey::KEY_R);
-        game.tick();
-        ASSERT_EQ(current_screen_type, SCREEN_REST) << "dawn " << dawn << ", screen before " << std::to_underlying(screen)
-            << ", airborne " << !!(pParty->uFlags & PARTY_FLAG_AIRBORNE) << ", on water " << !!(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER)
-            << ", turn based " << pParty->bTurnBasedModeOn << ", hostiles near " << CheckActors_proximity()
-            << ", status \"" << engine->_statusBar->get() << "\", map " << std::to_underlying(engine->_currentLoadedMapId)
-            << ", position " << pParty->pos.x << " " << pParty->pos.y << " " << pParty->pos.z;
-        game.pressGuiButton("Rest_WaitTillDawn");
-        game.tick();
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the planned wait.
-        game.tick(2);
-        ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    }
 }
 
 static void sleepTwoMonths(EngineController &game, std::string_view map, HouseId tavern) {
@@ -419,7 +398,7 @@ GAME_TEST(MM8GuardCalmDown, TempleOfTheSunForgivesThePartyTwoMonthsAfterTheBrazi
         EXPECT_EQ(hostile, tape(true));
         qr::isolate();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
-        ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
+        ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game, "out02.odm", static_cast<HouseId>(108)));
         auto laterGrudge = tapes.questBit(static_cast<QuestBit>(230));
         test.startTaping();
         game.tick();

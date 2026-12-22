@@ -368,6 +368,7 @@ GAME_TEST(MM8Taverns, FoodBoughtAtATavernPaysForTheNextOutdoorRest) {
     auto hp = charTapes.hp(0);
     auto hour = tapes.custom([] { return pParty->GetPlayingTime().toHours(); });
     test.startTaping();
+    game.tick(); // The tavern dialogue, before the packs are filled.
     game.pressGuiButton("HouseDialogue_Option1");
     game.tick();
     game.goToGame();

@@ -2,6 +2,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
@@ -77,6 +78,36 @@ UNIT_TEST(MM8FortuneState, MalformedOrDuplicateProvenanceRefusesWithoutReplacing
     invalid.chests.begin()->second.chest = 4;
     EXPECT_THROW(mm8::encodeFortuneState(invalid), Exception);
     EXPECT_EQ(output, baseline);
+}
+
+UNIT_TEST(MM8FortuneState, AChestThatIdentifiesItsLootNeedsVersionTwoAndVersionOneReceiptsStillLoad) {
+    // A chest receipt records whether the shipped chest identifies its loot. Receipts written before that decode as
+    // chests that don't, and a version2 packet must carry at least one chest that does.
+    auto state = sampleFortuneState();
+    const auto legacy = mm8::encodeFortuneState(state);
+    ASSERT_EQ(legacy.str()[4], 1);
+    state.chests.begin()->second.identifiesLoot = true;
+    const auto extended = mm8::encodeFortuneState(state);
+    ASSERT_EQ(extended.str()[4], 2);
+    EXPECT_EQ(extended.size(), legacy.size() + 4);
+    mm8::FortuneState restored;
+    mm8::decodeFortuneState(extended, &restored);
+    EXPECT_EQ(restored, state);
+    mm8::decodeFortuneState(legacy, &restored);
+    EXPECT_FALSE(restored.chests.begin()->second.identifiesLoot);
+    restored.chests.begin()->second.identifiesLoot = true;
+    EXPECT_EQ(restored, state);
+
+    const auto &[key, chest] = *state.chests.begin();
+    const size_t flagOffset = 16 + 4 + key.size() + 4 + chest.mapName.size() + 4; // Header and count, key, map name, chest number.
+    ASSERT_EQ(extended.str()[flagOffset], 1);
+    const auto baseline = restored;
+    for (char flag : {0, 2}) {
+        std::string bytes(extended.str());
+        bytes[flagOffset] = flag;
+        EXPECT_THROW(mm8::decodeFortuneState(Blob::fromString(std::move(bytes)), &restored), Exception);
+        EXPECT_EQ(restored, baseline);
+    }
 }
 
 UNIT_TEST(MM8ForkState, FortuneRequiresVersionTwoWhileExistingNeutralPacketsRemainVersionOne) {

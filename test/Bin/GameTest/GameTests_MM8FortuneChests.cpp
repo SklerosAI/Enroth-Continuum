@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
@@ -11,11 +13,14 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
+#include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
@@ -26,6 +31,7 @@
 #include "Utility/Memory/Blob.h"
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 struct MM8FortuneChestFlag {
     std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
@@ -34,12 +40,96 @@ struct MM8FortuneChestFlag {
     ~MM8FortuneChestFlag() { environment->setenv("ENROTH_MM8_CHEST_REROLL", previous); }
 };
 
+struct MM8AllArtifactsFlag {
+    std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
+    std::string previous = std::getenv("ENROTH_MM8_ALL_ARTIFACTS") ? std::getenv("ENROTH_MM8_ALL_ARTIFACTS") : "";
+    MM8AllArtifactsFlag() { environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", "1"); }
+    ~MM8AllArtifactsFlag() { environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", previous); }
+};
+
+static constexpr int kLibraryChest = 0; // The Uplifted Library chest with an artifact marker, which MM8 always rolls into an artifact.
+static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
+
 static void openFortuneChest(EngineController &game) {
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19212, 4872, 640), 180);
     game.pointMouseAtFace(3391);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     ASSERT_EQ(chestWindow(), 0);
+}
+
+static void enterUpliftedLibrary(EngineController &game) {
+    // Teleports into the Uplifted Library, with no monsters, in front of its artifact chest.
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_GRANDMASTER)); // Disarms every trap.
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("d40.blv"), Vec3f(0, 0, 1000), 0);
+    engine->config->debug.NoActors.setValue(false);
+    standAtEventFace(game, 81); // The chest's event.
+}
+
+static bool rerollShown() {
+    return pGUIWindow_CurrentChest &&
+        std::ranges::find(pGUIWindow_CurrentChest->vButtons, "Chest_Reroll", &GUIButton::id) != pGUIWindow_CurrentChest->vButtons.end();
+}
+
+static std::optional<mm8::FortuneChest> chestReceipt(int chestId) {
+    const std::string key = pMapTable->pInfos[engine->_currentLoadedMapId].fileName + ":chest:" + std::to_string(chestId);
+    const auto found = pParty->mm8Fortune.chests.find(key);
+    return found == pParty->mm8Fortune.chests.end() ? std::nullopt : std::optional(found->second);
+}
+
+static std::vector<int> chestLayout(int chestId) {
+    // Every item of the chest with its grid cell.
+    std::vector<int> result;
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        result.insert(result.end(), {std::to_underlying(entry->itemId), entry.geometry().x, entry.geometry().y});
+    return result;
+}
+
+static int gridItemsNeedingIdentification(int chestId, bool identified) {
+    // The items on the chest's grid that need identification and are, or aren't, identified.
+    return static_cast<int>(std::ranges::count_if(vChests[chestId].inventory.entries(), [=](InventoryEntry entry) {
+        return entry.zone() == INVENTORY_ZONE_GRID && pItemTable->items[entry->itemId].identifyAndRepairDifficulty > 0 &&
+            entry->IsIdentified() == identified;
+    }));
+}
+
+static int gridItemsNeedingIdentification(int chestId) {
+    return gridItemsNeedingIdentification(chestId, false) + gridItemsNeedingIdentification(chestId, true);
+}
+
+static ItemId chestArtifact(int chestId) {
+    // The artifact in the chest, or ITEM_NULL.
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (mm8::artifactCollectionIndex(entry->itemId) >= 0)
+            return entry->itemId;
+    return ITEM_NULL;
+}
+
+static Pointi artifactCell(int chestId) {
+    // The top left cell of the artifact on the chest's grid.
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && mm8::artifactCollectionIndex(entry->itemId) >= 0)
+            return entry.geometry().topLeft();
+    throw Exception("Chest {} shows no artifact", chestId);
+}
+
+static Pointi freeCell(int chestId) {
+    // The first empty cell of the chest's grid.
+    const Sizei size = vChests[chestId].inventory.gridSize();
+    for (int y = 0; y < size.h; ++y)
+        for (int x = 0; x < size.w; ++x)
+            if (vChests[chestId].inventory.canAdd(Pointi(x, y), Sizei(1, 1)))
+                return Pointi(x, y);
+    throw Exception("Chest {} has no empty cell", chestId);
+}
+
+static Pointi firstItemCell(int chestId) {
+    // The top left cell of the first item on the chest's grid that is not a gold pile.
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && !entry->isGold())
+            return entry.geometry().topLeft();
+    throw Exception("Chest {} shows no item", chestId);
 }
 
 GAME_TEST(MM8FortuneChests, RerollKeepsAuthoredItemsAndTakeClosesEligibility) {
@@ -223,4 +313,255 @@ GAME_TEST(MM8FortuneChests, FailedNativeGenerationRestoresChestArtifactLedgerAnd
     EXPECT_EQ(pParty->mm8GeneratedArtifacts, artifacts);
     EXPECT_EQ(random->captureGameplayState(), rng);
     EXPECT_TRUE(Chest::canReroll(0));
+}
+
+GAME_TEST(MM8FortuneChests, RerolledLootOfAChestThatIdentifiesItsLootIsIdentified) {
+    // Rerolling the first Dagger Wound chest, which ships with the flag that identifies its loot, left rerolled items
+    // that need identification unidentified. MM8 clears that flag once the chest's first loot is laid out.
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    auto flagsTape = tapes.custom([] { return static_cast<int>(std::to_underlying(vChests[0].flags)); });
+    auto needingTape = tapes.custom([] { return gridItemsNeedingIdentification(0); });
+    auto unidentifiedTape = tapes.custom([] { return gridItemsNeedingIdentification(0, false); });
+    auto layoutTape = tapes.custom([] { return chestLayout(0); });
+    auto receiptTape = tapes.custom([] { return chestReceipt(0); });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    game.pressGuiButton("Chest_Reroll");
+    game.tick();
+    for (int i = 0; i < 20 && gridItemsNeedingIdentification(0) == 0; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+
+    ASSERT_GT(needingTape.back(), 0);
+    EXPECT_EQ(flagsTape, tape(std::to_underlying(CHEST_OPENED), std::to_underlying(CHEST_ITEMS_PLACED)));
+    EXPECT_EQ(unidentifiedTape, tape(0));
+    EXPECT_GE(layoutTape.size(), 3u); // Shipped, laid out and rerolled at least once.
+    ASSERT_EQ(receiptTape.size(), 1);
+    EXPECT_NE(receiptTape.front(), std::nullopt);
+}
+
+GAME_TEST(MM8FortuneChests, RerolledLootOfAChestThatLeavesItsLootUnidentifiedStaysUnidentified) {
+    // The temple chest doesn't identify its loot. Rerolling it should leave every item that needs identification
+    // unidentified, as the first loot was.
+    MM8FortuneChestFlag flag;
+    enterAbandonedTemple(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(2, MASTERY_NOVICE)); // Twice the temple's lock.
+    auto flagsTape = tapes.custom([] { return static_cast<int>(std::to_underlying(vChests[kTempleChest].flags)); });
+    auto needingTape = tapes.custom([] { return gridItemsNeedingIdentification(kTempleChest); });
+    auto identifiedTape = tapes.custom([] { return gridItemsNeedingIdentification(kTempleChest, true); });
+    auto layoutTape = tapes.custom([] { return chestLayout(kTempleChest); });
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    ASSERT_EQ(chestWindow(), kTempleChest);
+    game.pressGuiButton("Chest_Reroll");
+    game.tick();
+    for (int i = 0; i < 20 && gridItemsNeedingIdentification(kTempleChest) == 0; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+
+    ASSERT_GT(needingTape.back(), 0);
+    EXPECT_EQ(windowTape, tape(-1, kTempleChest));
+    EXPECT_EQ(flagsTape, tape(std::to_underlying(CHEST_TRAPPED), std::to_underlying(CHEST_ITEMS_PLACED)));
+    EXPECT_EQ(identifiedTape, tape(0));
+    EXPECT_GE(layoutTape.size(), 3u); // Shipped, laid out and rerolled at least once.
+}
+
+GAME_TEST(MM8FortuneChests, SprungTrapStaysGoneThroughRerollsAndATripAway) {
+    // The temple chest's trap should go off once. Rerolling the chest and a trip out of the temple and back should
+    // neither arm the trap again nor take the chest's Reroll button away, and the rerolled loot should still be there.
+    MM8FortuneChestFlag flag;
+    enterAbandonedTemple(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_NOVICE)); // Below twice the temple's lock.
+    const MapId temple = engine->_currentLoadedMapId;
+    auto flagsTape = tapes.custom([=] {
+        return engine->_currentLoadedMapId == temple ? std::optional(static_cast<int>(std::to_underlying(vChests[kTempleChest].flags))) : std::nullopt;
+    });
+    auto layoutTape = tapes.custom([=] { return engine->_currentLoadedMapId == temple ? std::optional(chestLayout(kTempleChest)) : std::nullopt; });
+    auto receiptTape = tapes.custom([=] {
+        using Receipt = std::optional<mm8::FortuneChest>;
+        return engine->_currentLoadedMapId == temple ? std::optional<Receipt>(chestReceipt(kTempleChest)) : std::nullopt;
+    });
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    auto trapTape = tapes.custom([] { return trapSprites(); });
+    auto hpTape = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game); // The trap goes off.
+    ASSERT_GT(pParty->pCharacters[0].health, 0);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    waitForTrapEffect(game);
+    standAtEventFace(game, 85);
+    pressSpace(game);
+    ASSERT_EQ(chestWindow(), kTempleChest);
+    game.pressGuiButton("Chest_Reroll");
+    game.tick();
+    game.pressGuiButton("Chest_Reroll");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    travel(game, 501); // The temple's exit to the island.
+    travel(game, 501);
+    standAtEventFace(game, 85);
+    pressSpace(game);
+
+    EXPECT_EQ(windowTape, tape(-1, kTempleChest, -1, kTempleChest));
+    EXPECT_EQ(rerollTape, tape(false, true, false, true));
+    EXPECT_EQ(flagsTape, tape<std::optional<int>>(std::to_underlying(CHEST_TRAPPED), std::to_underlying(CHEST_ITEMS_PLACED),
+                                                  std::nullopt, std::to_underlying(CHEST_ITEMS_PLACED)));
+    EXPECT_EQ(trapTape.front(), 0);
+    EXPECT_EQ(trapTape.max(), 1);
+    EXPECT_EQ(trapTape.back(), 0);
+    EXPECT_LT(hpTape.min(), hpTape.front());
+    ASSERT_EQ(layoutTape.size(), 6); // Shipped, laid out, rerolled twice, away on the island, back.
+    EXPECT_EQ(layoutTape[5], layoutTape[3]);
+    ASSERT_EQ(receiptTape.size(), 3); // The temple's receipt, away on the island, the same receipt back.
+    EXPECT_NE(*receiptTape[0], std::nullopt);
+    EXPECT_EQ(receiptTape[2], receiptTape[0]);
+}
+
+GAME_TEST(MM8FortuneChests, PuttingAnItemIntoTheChestClosesEligibility) {
+    // A reroll replaces everything but the authored items. Putting the party's own item into a Fortune chest should
+    // end its rerolls, as taking an item out does, so the item can never be rerolled away.
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    auto receiptTape = tapes.custom([] { return chestReceipt(0).has_value(); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto amberTape = tapes.custom([] { return static_cast<int>(std::ranges::distance(vChests[0].inventory.entries(kAmber))); });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    game.runGameRoutine([] {
+        Item amber;
+        mm8::setItemIdIntoNull(&amber, kAmber);
+        pParty->setHoldingItem(amber); // The hero's own item on the cursor.
+    });
+    clickChestCell(game, 0, freeCell(0));
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kAmber, ITEM_NULL));
+    EXPECT_EQ(amberTape.size(), 2);
+    EXPECT_EQ(amberTape.delta(), 1);
+    EXPECT_EQ(receiptTape, tape(true, false));
+    EXPECT_EQ(rerollTape, tape(false, true, false));
+}
+
+GAME_TEST(MM8FortuneChests, RefillArmsTheTrapAndOffersRerollsAgain) {
+    // Taking an item out of the temple chest ends its rerolls. When the temple refills, the chest should be trapped
+    // again and its fresh loot should be rerollable again.
+    MM8FortuneChestFlag flag;
+    enterAbandonedTemple(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(2, MASTERY_NOVICE)); // Twice the temple's lock.
+    const MapId temple = engine->_currentLoadedMapId;
+    ScopedRollback refill(&pMapTable->pInfos[temple].respawnIntervalDays, 0u); // The temple refills on every visit.
+    auto trappedTape = tapes.custom([=] {
+        return engine->_currentLoadedMapId == temple ? std::optional(vChests[kTempleChest].Trapped()) : std::nullopt;
+    });
+    auto receiptTape = tapes.custom([=] { return engine->_currentLoadedMapId == temple ? std::optional(chestReceipt(kTempleChest).has_value()) : std::nullopt; });
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    ASSERT_EQ(chestWindow(), kTempleChest);
+    clickChestCell(game, kTempleChest, firstItemCell(kTempleChest));
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    travel(game, 501); // The temple's exit to the island.
+    travel(game, 501);
+    standAtEventFace(game, 85);
+    pressSpace(game);
+
+    EXPECT_EQ(windowTape, tape(-1, kTempleChest, -1, kTempleChest));
+    EXPECT_EQ(trappedTape, tape<std::optional<bool>>(true, false, std::nullopt, true, false));
+    EXPECT_EQ(receiptTape, tape<std::optional<bool>>(true, false, std::nullopt, true));
+    EXPECT_EQ(rerollTape, tape(false, true, false, true));
+}
+
+GAME_TEST(MM8FortuneChests, AnArtifactRerolledOutOfAChestGoesBackToThePool) {
+    // An artifact rolled into a Fortune chest is reserved, as MM8 reserves every chest artifact. Rerolling it away
+    // should release it, so only the artifact the chest shows stays reserved, and taking it should reserve nothing more.
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    enterUpliftedLibrary(game);
+    auto shownTape = tapes.custom([] { return chestArtifact(kLibraryChest); });
+    auto shownReservedTape = tapes.custom([] {
+        const int index = mm8::artifactCollectionIndex(chestArtifact(kLibraryChest));
+        return index < 0 || pParty->mm8GeneratedArtifacts[index];
+    });
+    auto reservedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8GeneratedArtifacts, true)); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    ASSERT_EQ(chestWindow(), kLibraryChest);
+    for (int i = 0; i < 20 && shownTape.size() < 3; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+    ASSERT_EQ(shownTape.size(), 3); // The first artifact and two different rerolled ones.
+    clickChestCell(game, kLibraryChest, artifactCell(kLibraryChest));
+
+    EXPECT_EQ(windowTape, tape(-1, kLibraryChest));
+    EXPECT_EQ(shownTape.size(), 4);
+    EXPECT_EQ(shownTape.back(), ITEM_NULL);
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, shownTape[2]));
+    EXPECT_EQ(shownReservedTape, tape(true));
+    EXPECT_EQ(reservedTape.size(), 1);
+    EXPECT_EQ(rerollTape, tape(false, true, false));
+}
+
+GAME_TEST(MM8FortuneChests, AnArtifactShownInAChestIsCollectedOnlyWhenTaken) {
+    // With All Artifacts on, laying out and rerolling a chest's artifact should collect nothing. Taking the artifact
+    // should collect it once and end the chest's rerolls.
+    MM8FortuneChestFlag flag;
+    MM8AllArtifactsFlag allArtifacts;
+    createClassProfileHero(game);
+    enterUpliftedLibrary(game);
+    auto shownTape = tapes.custom([] { return chestArtifact(kLibraryChest); });
+    auto collectedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8ArtifactCollection.collected, true)); });
+    auto heldCollectedTape = tapes.custom([] {
+        const int index = mm8::artifactCollectionIndex(pParty->pPickedItem.itemId);
+        return index >= 0 && pParty->mm8ArtifactCollection.collected[index];
+    });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receiptTape = tapes.custom([] { return chestReceipt(kLibraryChest).has_value(); });
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    ASSERT_EQ(chestWindow(), kLibraryChest);
+    for (int i = 0; i < 20 && shownTape.size() < 3; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+    ASSERT_EQ(shownTape.size(), 3); // The first artifact and two different rerolled ones.
+    clickChestCell(game, kLibraryChest, artifactCell(kLibraryChest));
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, shownTape[2]));
+    EXPECT_EQ(collectedTape.adjacentDeltas(), tape(1));
+    EXPECT_EQ(heldCollectedTape, tape(false, true));
+    EXPECT_EQ(receiptTape, tape(true, false));
+    EXPECT_EQ(rerollTape, tape(false, true, false));
 }

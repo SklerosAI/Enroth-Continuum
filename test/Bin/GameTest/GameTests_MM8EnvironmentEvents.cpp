@@ -9,6 +9,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8EnvironmentTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -16,6 +17,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -23,6 +25,7 @@
 #include "Engine/Objects/Item.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellBuff.h"
+#include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -105,6 +108,15 @@ static void travel(EngineController &game, int eventId) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
     }
+}
+
+static void arriveOutdoors(EngineController &game, std::string_view map, Vec3f position) {
+    // Teleports the party onto the outdoor map and takes its actors out, so no monster or townsperson walks between the
+    // party and what it uses.
+    game.teleportTo(pMapTable->GetMapInfo(map), position, 0);
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
 }
 
 static int unicornKing() {
@@ -242,6 +254,54 @@ GAME_TEST(MM8EnvironmentEvents, EmptiedBarrelIsGoneAfterTheMapIsLeftAndEnteredAg
     EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
 }
 
+GAME_TEST(MM8EnvironmentEvents, CampfireGivesOneToThreeFoodAndGoesOut) {
+    // The Dagger Wound campfire gives the party 1 to 3 food, says so on the status line and goes out, so there is
+    // nothing left to click.
+    createHero(game);
+    constexpr int campfireEvent = 285;
+    const int campfire = decorationOfType(static_cast<DecorationId>(193));
+    ASSERT_EQ(decorationEvent(campfire), campfireEvent);
+
+    auto foodTape = tapes.food();
+    auto goneTape = tapes.custom([=] { return static_cast<bool>(pLevelDecorations[campfire].uFlags & LEVEL_DECORATION_INVISIBLE); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, campfire);
+    EXPECT_THROW(clickDecoration(game, campfire), Exception);
+    test.stopTaping();
+
+    ASSERT_EQ(foodTape.size(), 2);
+    EXPECT_GE(foodTape.delta(), 1);
+    EXPECT_LE(foodTape.delta(), 3);
+    EXPECT_EQ(goneTape, tape(false, true));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FIND_LU_FOOD, foodTape.delta()));
+}
+
+GAME_TEST(MM8EnvironmentEvents, RavenshoreCampfireGivesTwoToFourFoodAndGoesOut) {
+    // Ravenshore's second kind of campfire gives the party 2 to 4 food, says so on the status line and goes out.
+    createHero(game);
+    arriveOutdoors(game, "out02.odm", Vec3f(4670, 16224, 544));
+    constexpr int campfireEvent = 286;
+    const int campfire = decorationAt(Vec3f(4920, 16224, 534));
+    ASSERT_EQ(decorationEvent(campfire), campfireEvent);
+
+    auto foodTape = tapes.food();
+    auto goneTape = tapes.custom([=] { return static_cast<bool>(pLevelDecorations[campfire].uFlags & LEVEL_DECORATION_INVISIBLE); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, campfire);
+    EXPECT_THROW(clickDecoration(game, campfire), Exception);
+    test.stopTaping();
+
+    ASSERT_EQ(foodTape.size(), 2);
+    EXPECT_GE(foodTape.delta(), 2);
+    EXPECT_LE(foodTape.delta(), 4);
+    EXPECT_EQ(goneTape, tape(false, true));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FIND_LU_FOOD, foodTape.delta()));
+}
+
 GAME_TEST(MM8EnvironmentEvents, LuckWellAddsTwoUntilBaseLuckReachesSixteen) {
     // The Dagger Wound well that adds 2 base luck works while the drinker's base luck is below 16, then only refreshes.
     createHero(game);
@@ -320,6 +380,61 @@ GAME_TEST(MM8EnvironmentEvents, FountainHealsTwentyFiveUntilHealthIsFull) {
     EXPECT_EQ(statusTape.back(), texts[1]);
 }
 
+GAME_TEST(MM8EnvironmentEvents, ManaFountainRestoresTwentyFiveUntilManaIsFull) {
+    // The Alvar fountain gives the drinker up to 25 spell points, notes it in the autonotes and sets its quest bit, and
+    // only refreshes once spell points are full.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    arriveOutdoors(game, "out03.odm", Vec3f(0, 15152, 448));
+    constexpr int fountain = 104;
+    constexpr int autonote = 253;
+    constexpr QuestBit bit = static_cast<QuestBit>(181);
+    Character &hero = pParty->pCharacters[0];
+    const int fullMana = hero.GetMaxMana();
+    ASSERT_GT(fullMana, 0);
+    hero.mana = std::max(0, fullMana - 25);
+
+    auto manaTape = charTapes.mp(0);
+    auto bitTape = tapes.questBit(bit);
+    auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, fountain);
+    clickEventFace(game, fountain);
+    test.stopTaping();
+
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, fountain);
+    ASSERT_EQ(texts.size(), 2); // The mana, then the refusal.
+    EXPECT_EQ(manaTape, tape(std::max(0, fullMana - 25), fullMana));
+    EXPECT_EQ(bitTape, tape(false, true));
+    EXPECT_EQ(autonoteTape, tape(false, true));
+    EXPECT_CONTAINS(statusTape, texts[0]);
+    EXPECT_EQ(statusTape.back(), texts[1]);
+}
+
+GAME_TEST(MM8EnvironmentEvents, PoisonedWellPoisonsTheDrinkerOnEveryDrink) {
+    // One Ravenshore well poisons whoever drinks from it. Nothing wears it out, a cured drinker is poisoned again on the
+    // next drink.
+    createHero(game);
+    arriveOutdoors(game, "out02.odm", Vec3f(8304, 2048, 160));
+    constexpr int poisonedWell = 102;
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, poisonedWell);
+    ASSERT_EQ(texts.size(), 1);
+
+    auto conditionTape = charTapes.condition(0);
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, poisonedWell);
+    pParty->pCharacters[0].conditions.reset(CONDITION_POISON_MEDIUM); // Cure fixture, the test is about the well.
+    engine->_statusBar->clearEvent();
+    clickEventFace(game, poisonedWell);
+    test.stopTaping();
+
+    EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM, CONDITION_GOOD, CONDITION_POISON_MEDIUM));
+    EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 2);
+}
+
 GAME_TEST(MM8EnvironmentEvents, BeaconContestRefusesBelowTwentyFiveAndPaysOnce) {
     // The beacon fire on Dagger Wound Island is a contest of 25 in one stat. A character one point short fails and
     // keeps everything, at 25 the character wins 3 skill points and a character bit, and a winner can't win again.
@@ -351,6 +466,91 @@ GAME_TEST(MM8EnvironmentEvents, BeaconContestRefusesBelowTwentyFiveAndPaysOnce) 
     EXPECT_CONTAINS(statusTape, texts[0]);
     EXPECT_CONTAINS(statusTape, texts[1]);
     EXPECT_EQ(statusTape.back(), texts[2]);
+}
+
+GAME_TEST(MM8EnvironmentEvents, RavenshoreBeaconsAskForFiftyAndTwoHundred) {
+    // The two Ravenshore beacon fires are contests of 50 and of 200 in one stat that pay 5 and 10 skill points. A
+    // character short of a beacon's mark fails it and keeps everything, and a winner can't win the same beacon again.
+    createHero(game);
+    arriveOutdoors(game, "out02.odm", Vec3f(8182, -7432, 128));
+    const int lowBeacon = decorationOfType(static_cast<DecorationId>(202));
+    const int highBeacon = decorationOfType(static_cast<DecorationId>(204));
+    const int lowContest = decorationEvent(lowBeacon);
+    const int highContest = decorationEvent(highBeacon);
+    ASSERT_GE(lowContest, 550); // 550 to 556 test one of the seven stats against 50 each.
+    ASSERT_LE(lowContest, 556);
+    ASSERT_GE(highContest, 564); // 564 to 570 test one of the seven stats against 200 each.
+    ASSERT_LE(highContest, 570);
+    const int lowWonBit = 38 + (lowContest - 550); // The two contests keep their wins in character bits 38 to 44 and 52 to 58.
+    const int highWonBit = 52 + (highContest - 564);
+    Character &hero = pParty->pCharacters[0];
+    setActualStats(hero, 49);
+
+    auto pointsTape = charTapes.custom(0, [](const Character &character) { return static_cast<int>(character.uSkillPoints); });
+    auto lowWonTape = charTapes.custom(0, [=](const Character &character) { return character._characterEventBits.test(lowWonBit); });
+    auto highWonTape = charTapes.custom(0, [=](const Character &character) { return character._characterEventBits.test(highWonBit); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, lowBeacon);
+    setActualStats(hero, 50);
+    clickDecoration(game, lowBeacon);
+    clickDecoration(game, highBeacon);
+    setActualStats(hero, 200);
+    clickDecoration(game, highBeacon);
+    clickDecoration(game, highBeacon);
+    clickDecoration(game, lowBeacon);
+    test.stopTaping();
+
+    const std::vector<std::string> lowTexts = statusTexts(EVT_SOURCE_GLOBAL, lowContest);
+    const std::vector<std::string> highTexts = statusTexts(EVT_SOURCE_GLOBAL, highContest);
+    ASSERT_EQ(lowTexts.size(), 3); // The failure, the win, then the refusal of a second win.
+    ASSERT_EQ(highTexts.size(), 3);
+    ASSERT_EQ(pointsTape.size(), 3);
+    EXPECT_EQ(pointsTape[1] - pointsTape[0], 5);
+    EXPECT_EQ(pointsTape[2] - pointsTape[1], 10);
+    EXPECT_EQ(lowWonTape, tape(false, true));
+    EXPECT_EQ(highWonTape, tape(false, true));
+    EXPECT_CONTAINS(statusTape, lowTexts[0]);
+    EXPECT_CONTAINS(statusTape, lowTexts[1]);
+    EXPECT_CONTAINS(statusTape, highTexts[0]);
+    EXPECT_CONTAINS(statusTape, highTexts[1]);
+    EXPECT_CONTAINS(statusTape, highTexts[2]);
+    EXPECT_EQ(statusTape.back(), lowTexts[2]);
+}
+
+GAME_TEST(MM8EnvironmentEvents, BuoyGivesTwoSkillPointsOnceToALuckyCharacter) {
+    // The Dagger Wound buoy out at sea gives 2 skill points to a character with 13 base luck and sets its quest bit,
+    // after which it pays nobody. A character one point short gets nothing and leaves the bit clear.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    constexpr int buoyEvent = 497;
+    constexpr QuestBit bit = static_cast<QuestBit>(268);
+    const auto found = std::ranges::find(pLevelDecorations, buoyEvent, &LevelDecoration::uEventID);
+    ASSERT_NE(found, pLevelDecorations.end());
+    const int buoy = found - pLevelDecorations.begin();
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
+    hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    hero.mana = 100; // Water Walk carries the party only while its caster has mana left.
+    hero._stats[ATTRIBUTE_LUCK] = 12;
+
+    auto waterWalkTape = tapes.custom([] { return pParty->WaterWalkActive(); });
+    auto pointsTape = charTapes.custom(0, [](const Character &character) { return static_cast<int>(character.uSkillPoints); });
+    auto bitTape = tapes.questBit(bit);
+    test.startTaping();
+    game.tick();
+    game.castSpell(0, SPELL_WATER_WATER_WALK);
+    game.tick(); // The cast lands.
+    clickDecoration(game, buoy);
+    hero._stats[ATTRIBUTE_LUCK] = 13;
+    clickDecoration(game, buoy);
+    clickDecoration(game, buoy);
+    test.stopTaping();
+
+    EXPECT_EQ(waterWalkTape, tape(false, true));
+    ASSERT_EQ(pointsTape.size(), 2);
+    EXPECT_EQ(pointsTape.delta(), 2);
+    EXPECT_EQ(bitTape, tape(false, true));
 }
 
 GAME_TEST(MM8EnvironmentEvents, PedestalCastsFireResistanceOnEveryClick) {

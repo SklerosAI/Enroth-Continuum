@@ -69,6 +69,11 @@ GAME_TEST(MM8SoftLocks, CorpseOnWaterKeepsItsItem) {
 
     killByInput(game, id);
     game.tick(); // A frame passes with the corpse on the water.
+    Vec3f toCorpse = pActors[id].pos - pParty->pos;
+    toCorpse.z = 0;
+    const int yawDegrees = TrigLUT.atan2(toCorpse.x, toCorpse.y) * 90 / 512;
+    toCorpse.normalize();
+    game.teleportTo(engine->_currentLoadedMapId, pActors[id].pos - toCorpse * 300, yawDegrees); // The corpse drifted out of reach.
     game.pointMouseAtActor(id);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();

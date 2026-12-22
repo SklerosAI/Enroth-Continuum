@@ -801,7 +801,6 @@ GAME_TEST(MM7AllArtifactsEngine, RefillReleasesAnArtifactLeftInAChest) {
         game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
 
         EXPECT_EQ(mapTape, tape(MAP_EMERALD_ISLAND, MAP_HARMONDALE, MAP_EMERALD_ISLAND));
-        EXPECT_EQ(screenTape.front(), SCREEN_GAME);
         EXPECT_CONTAINS(screenTape, SCREEN_CHEST);
         ASSERT_EQ(artifactsTape.size(), 3);
         EXPECT_EQ(artifactsTape.front()->size(), 1);

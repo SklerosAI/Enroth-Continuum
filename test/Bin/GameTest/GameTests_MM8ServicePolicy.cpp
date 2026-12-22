@@ -180,13 +180,13 @@ GAME_TEST(MM8ServicePolicy, ShopsGuildsTavernsAndBoatsServeOnlyMembersWhoCanAct)
     createClassProfileHero(game);
     pack_test::setOrder(std::array<size_t, 2>{0, 1}, 0);
     const Character &member = pParty->pCharacters[1];
+    auto text = tapes.allGUIWindowsText();
     for (Venue venue : {Venue{1, false}, Venue{15, false}, Venue{29, false}, Venue{42, false}, Venue{139, false},
                         Venue{63, true}, Venue{107, true}}) {
         SCOPED_TRACE(venue.house);
         enterVenue(game, "out01.odm", static_cast<HouseId>(venue.house));
         auto gold = tapes.gold();
         auto dialogue = tapes.custom([] { return window_SpeakInHouse ? window_SpeakInHouse->currentDialogue() : DIALOGUE_NULL; });
-        auto text = tapes.allGUIWindowsText();
         test.startTaping();
         for (Condition condition : incapacitatingConditions) {
             SCOPED_TRACE(std::to_underlying(condition));

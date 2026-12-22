@@ -1,7 +1,10 @@
 #include <cstdlib>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -59,13 +62,38 @@ static void openFortuneChest(EngineController &game) {
 }
 
 static void enterUpliftedLibrary(EngineController &game) {
-    // Teleports into the Uplifted Library, with no monsters, in front of its artifact chest.
+    // Teleports into the Uplifted Library, with no monsters, and points the mouse at a side of its artifact chest.
     pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_GRANDMASTER)); // Disarms every trap.
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("d40.blv"), Vec3f(0, 0, 1000), 0);
     game.goToGame();
     engine->config->debug.NoActors.setValue(false);
-    standAtEventFace(game, 81); // The chest's event.
+    const int event = 81 + kLibraryChest; // The chest's OpenChest event.
+    float floor = std::numeric_limits<float>::max();
+    for (const BLVFace &face : pIndoor->faces)
+        if (face.eventId == event)
+            for (int vertex : face.vertexIds)
+                floor = std::min(floor, pIndoor->vertices[vertex].z); // The chest stands on the gallery floor.
+    for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
+        const BLVFace &face = pIndoor->faces[i];
+        if (face.eventId != event || face.polygonType != POLYGON_VerticalWall)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, floor + 1);
+        if (pIndoor->GetSector(stand) == 0)
+            continue;
+        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
+        const int pitch = std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, 150.0f) * 180 / std::numbers::pi);
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+        try {
+            game.pointMouseAtFace(i);
+            return;
+        } catch (const Exception &) {
+            // Another side of the chest can cover this one from here.
+        }
+    }
+    throw Exception("No side of Uplifted Library chest {} can be pointed at", kLibraryChest);
 }
 
 static bool rerollShown() {
@@ -515,7 +543,9 @@ GAME_TEST(MM8FortuneChests, AnArtifactRerolledOutOfAChestGoesBackToThePool) {
     test.startTaping();
     game.tick();
 
-    pressSpace(game);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
     ASSERT_EQ(chestWindow(), kLibraryChest);
     for (int i = 0; i < 20 && shownTape.size() < 3; ++i) {
         game.pressGuiButton("Chest_Reroll");
@@ -552,7 +582,9 @@ GAME_TEST(MM8FortuneChests, AnArtifactShownInAChestIsCollectedOnlyWhenTaken) {
     test.startTaping();
     game.tick();
 
-    pressSpace(game);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
     ASSERT_EQ(chestWindow(), kLibraryChest);
     for (int i = 0; i < 20 && shownTape.size() < 3; ++i) {
         game.pressGuiButton("Chest_Reroll");

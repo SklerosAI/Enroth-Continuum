@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8BankTempleTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8JourneyTestHelpers.h"
 #include "MM8QuestRepairsTestHelpers.h"
@@ -119,6 +120,22 @@ static void waitTwoMonths(EngineController &game) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the planned wait.
         game.tick(2);
         ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    }
+}
+
+static void sleepTwoMonths(EngineController &game, std::string_view map, HouseId tavern) {
+    // 57 nights are at least 56 whole days, the 1344 hours that the guard and pirate counters wait for.
+    pParty->SetGold(1000); // Enough for 57 rooms.
+    for (int night = 0; night < 57; ++night) {
+        SCOPED_TRACE(night);
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, map, tavern));
+        const auto day = pParty->GetPlayingTime().toDays();
+        game.pressGuiButton("HouseDialogue_Option0"); // Rent a room.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the night.
+        game.tick();
+        game.goToGame();
+        ASSERT_EQ(pParty->GetPlayingTime().toDays(), day + 1);
     }
 }
 
@@ -588,10 +605,7 @@ GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
         game.tick();
         test.stopTaping();
         EXPECT_EQ(pirates, tape(!fixed));
-        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107))); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
-        game.goToGame();
-        qr::isolate();
-        ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
+        ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game, "out01.odm", static_cast<HouseId>(107))); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
         auto laterInvaded = tapes.questBit(static_cast<QuestBit>(57));
         test.startTaping();
         game.tick();

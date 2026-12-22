@@ -161,7 +161,12 @@ inline std::array<bool, 43> ownedArtifacts(const Party &party) {
     return result;
 }
 
-inline void expectState(const Party &party) {
+enum class CorpseSource {
+    Pending,
+    Retired,
+};
+
+inline void expectState(const Party &party, CorpseSource source) {
     ASSERT_EQ(party.mm8Storage.size(), 2u);
     const int artifact = party.mm8Storage[0].rawDword(MM8ItemDword::NUMBER);
     ASSERT_GE(artifact, 500);
@@ -192,6 +197,10 @@ inline void expectState(const Party &party) {
         }), 0); // Include every inactive retained body, not only the active party.
     EXPECT_EQ(party.pPickedItem.itemId, ITEM_NULL);
     const auto sources = artifact_test::sources(party);
+    if (source == CorpseSource::Retired) {
+        EXPECT_TRUE(sources.empty());
+        return;
+    }
     ASSERT_EQ(sources.size(), 1u);
     EXPECT_EQ(sources[0].second.currentOffer, party.mm8Storage[0]);
 }
@@ -217,7 +226,7 @@ inline void expectFiles(const FileReceipt &before) {
     }
 }
 
-inline std::unique_ptr<MM8StagedSession> saved(std::string_view name) {
+inline std::unique_ptr<MM8StagedSession> saved(std::string_view name, CorpseSource source) {
     // Inspect the required feature declaration before asking the semantic staged decoder to consume the owner.
     MM8SaveEnvelope packet;
     deserialize(ufs->read(fmt::format("saves/{}", name)), &packet);
@@ -227,7 +236,7 @@ inline std::unique_ptr<MM8StagedSession> saved(std::string_view name) {
         fork.str().substr(0, 8) != std::string_view("EC8F\x03\0\0\0", 8))
         throw Exception("Storage continuation requires both declared capabilities and the version3 fork owner");
     auto result = fortune_test::saved(name);
-    expectState(result->party());
+    expectState(result->party(), source);
     return result;
 }
 
@@ -254,16 +263,15 @@ inline void refusePending(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(artifact_test::closePreview(game));
 }
 
-inline void refusePriorGeneration() {
-    const auto sources = artifact_test::sources(*pParty);
-    ASSERT_EQ(sources.size(), 1u);
-    EXPECT_NE(mm8::corpseFortuneKey(artifact_test::actorFor(sources[0])), sources[0].first);
+inline void refusePriorGeneration(const artifact_test::Source &retired) {
+    EXPECT_TRUE(artifact_test::sources(*pParty).empty());
+    EXPECT_NE(mm8::corpseFortuneKey(artifact_test::actorFor(retired)), retired.first);
     const auto before = fortune_test::forkOf(*pParty);
     const auto items = ore_test::ownedItems(*pParty);
     const auto generated = pParty->mm8GeneratedArtifacts;
     const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
     // Specific negative API witness: refill removed the old corpse generation; there is no claimed UI entry now.
-    EXPECT_FALSE(mm8::takeFortuneOffer(sources[0].first));
+    EXPECT_FALSE(mm8::takeFortuneOffer(retired.first));
     EXPECT_EQ(fortune_test::forkOf(*pParty), before);
     EXPECT_EQ(ore_test::ownedItems(*pParty), items);
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
@@ -276,12 +284,14 @@ inline void visitParkedMap(EngineController &game) {
     const auto stash = pParty->mm8Storage;
     const auto collection = pParty->mm8ArtifactCollection;
     const auto sources = artifact_test::sources(*pParty);
+    ASSERT_EQ(sources.size(), 1u);
     const auto respawns = pOutdoor->ddm.respawnCount;
     ASSERT_GT(pOutdoor->ddm.lastRespawnDay, 0); // Require a real timed refill rather than an initial-map reset.
     travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv")); // Authored face input, not a house visit.
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
     EXPECT_EQ(pParty->mm8Storage, stash);
     EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
+    EXPECT_EQ(artifact_test::sources(*pParty), sources); // Entering another map leaves the island's offers alone.
     {
         // Declared refill eligibility fixture, not natural waiting. The actual exit and native loader perform refill.
         const auto island = pMapTable->GetMapInfo("out01.odm");
@@ -292,6 +302,6 @@ inline void visitParkedMap(EngineController &game) {
     }
     EXPECT_EQ(pParty->mm8Storage, stash);
     EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
-    EXPECT_EQ(artifact_test::sources(*pParty), sources);
+    EXPECT_TRUE(artifact_test::sources(*pParty).empty());
 }
 } // namespace storage_profile

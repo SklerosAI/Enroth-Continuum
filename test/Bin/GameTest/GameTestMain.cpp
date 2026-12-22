@@ -341,9 +341,10 @@ static constexpr std::array<std::string_view, 2> mm8SavePolicyFilters = {
 };
 static constexpr std::string_view mm8SavePreviewsWriteFilter = "MM8SavePreviews.DISABLED_WriteProfile";
 static constexpr std::string_view mm8SavePreviewsCaptureFilter = "MM8SavePreviews.DISABLED_CaptureNativeSavedMenus";
-static constexpr std::array<std::string_view, 4> mm8SavePreviewsFilters = {
+static constexpr std::string_view mm8SavePreviewsPanelFilter = "MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling";
+static constexpr std::array<std::string_view, 5> mm8SavePreviewsFilters = {
     mm8SavePreviewsWriteFilter, "MM8SavePreviews.DISABLED_ContinueProfile", "MM8SavePreviews.DISABLED_VerifyRetainedProfile",
-    mm8SavePreviewsCaptureFilter,
+    mm8SavePreviewsCaptureFilter, mm8SavePreviewsPanelFilter,
 };
 static constexpr std::string_view mm8FortuneOffersProfileWriteFilter = "MM8FortuneOffersProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneOffersProfileFilters = {
@@ -1086,7 +1087,7 @@ int platformMain(int argc, char **argv) {
         const bool mm8ProfileWriter = filter == mm8PetProfileWriteFilter || filter == mm8InventoryOwnershipProfileFilters.front() ||
             filter == mm8NpcOwnershipProfileFilters.front() || filter == mm8SaveBoundariesFilters.front() || std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
             std::ranges::contains(mm8UnreadableSavesFilters, filter) || std::ranges::contains(mm8SavePolicyFilters, filter) ||
-            filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
+            filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsPanelFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||

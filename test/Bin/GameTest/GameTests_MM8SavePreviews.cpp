@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <cstdint>
 #include <span>
@@ -16,6 +17,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -25,8 +27,11 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/MM8SaveLoadMenu.h"
+#include "GUI/UI/UISaveLoad.h"
+#include "Library/Color/ColorTable.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
 
@@ -198,7 +203,176 @@ void capturePreviewMenu(EngineController &game, const char *stem, bool saving) {
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
+constexpr std::array<int, 10> panelRowY = {207, 231, 254, 278, 301, 325, 349, 372, 396, 419};
+
+void pressPanelButton(EngineController &game, std::string_view id) {
+    game.pressGuiButton(id);
+    game.tick(2); // Menu dispatch occurs after Present, where the controller yields.
+}
+
+void openPanel(EngineController &game, bool saving) {
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressGuiButton(saving ? "GameMenu_SaveGame" : "GameMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, saving ? SCREEN_SAVEGAME : SCREEN_LOADGAME);
+}
+
+void closePanel(EngineController &game, bool saving) {
+    game.pressGuiButton(saving ? "SaveMenu_Cancel" : "LoadMenu_Cancel");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+void saveThroughPanel(EngineController &game, PlatformKey name) {
+    ASSERT_NO_FATAL_FAILURE(openPanel(game, true));
+    pressPanelButton(game, "SaveMenu_Slot0");
+    ASSERT_TRUE(saveLoadMenu()->selectedSlot().fileName.empty()); // The new save row.
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(3);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+    game.pressAndReleaseKey(name);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(8);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+AccessibleVector<DrawnText> rowsOf(const AccessibleVector<DrawnText> &frame) {
+    return frame.filter([](const DrawnText &text) { return text.position.x == 78 && std::ranges::contains(panelRowY, text.position.y); });
+}
+
+AccessibleVector<DrawnText> rows(std::initializer_list<std::string> names, int selected) {
+    AccessibleVector<DrawnText> result;
+    for (const std::string &name : names) {
+        const int row = static_cast<int>(result.size());
+        result.push_back(DrawnText{name, row == selected ? colorTable.LaserLemon : colorTable.White, {78, panelRowY[row]}});
+    }
+    return result;
+}
+
+AccessibleVector<AccessibleVector<DrawnText>> shownRows(const TestMultiTape<DrawnText> &drawn) {
+    return drawn.map(rowsOf).filter([](const AccessibleVector<DrawnText> &frame) { return !frame.empty(); }).unique();
+}
+
+AccessibleVector<int> thumbY(const TestMultiTape<DrawnQuad> &quads) {
+    return quads.map([](const AccessibleVector<DrawnQuad> &frame) {
+        const auto thumb = std::ranges::find(frame, "but_thum", &DrawnQuad::texture);
+        return thumb == frame.end() ? -1 : thumb->position.y;
+    }).filter([](int y) { return y != -1; }).unique();
+}
+
+void expectPanelImages(const TestMultiTape<DrawnQuad> &quads, bool saving) {
+    const auto drawn = quads.flatten();
+    for (const DrawnQuad &quad : {DrawnQuad{"lsave640", {0, 0}}, DrawnQuad{saving ? "bt_sageu" : "bt_loagu", {79, 142}},
+                                  DrawnQuad{saving ? "bt_saveu" : "bt_loadu", {345, 384}}, DrawnQuad{"bt_cnclu", {459, 384}},
+                                  DrawnQuad{"ar_up_up", {283, 208}}, DrawnQuad{"ar_dn_up", {283, 418}}})
+        EXPECT_TRUE(drawn.contains(quad)) << quad.texture;
+}
+
+void expectSlotHeader(const TestMultiTape<DrawnLine> &titles, const TestMultiTape<DrawnQuad> &quads) {
+    const std::string &island = pMapTable->pInfos[pMapTable->GetMapInfo("out01.odm")].name;
+    const auto lines = titles.flatten();
+    EXPECT_TRUE(lines.contains([&](const DrawnLine &line) { return line.text == island && line.position.y == 153; }));
+    EXPECT_TRUE(lines.contains([](const DrawnLine &line) { return !line.text.empty() && line.position.y == 310; })); // Weekday and time.
+    EXPECT_TRUE(lines.contains([](const DrawnLine &line) { return line.text.ends_with(" 1172") && line.position.y > 310; }));
+    EXPECT_TRUE(quads.flatten().contains(DrawnQuad{"", {324, 200}})); // The save's preview image.
+}
 } // namespace
+
+GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
+    // The native save and load panels list, label, scroll and preview every slot a player can make.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true);
+
+    {
+        // A load panel with no saves shows no rows and no header, and Load does nothing.
+        auto screens = tapes.screen();
+        auto drawn = tapes.drawnTexts();
+        auto titles = tapes.titleLines();
+        auto quads = tapes.hudQuads();
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(openPanel(game, false));
+        pressPanelButton(game, "LoadMenu_Load");
+        ASSERT_NO_FATAL_FAILURE(closePanel(game, false));
+        test.stopTaping();
+        EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME, SCREEN_MENU, SCREEN_GAME));
+        EXPECT_TRUE(shownRows(drawn).empty());
+        const std::string &island = pMapTable->pInfos[pMapTable->GetMapInfo("out01.odm")].name;
+        EXPECT_FALSE(titles.flatten().contains([&](const DrawnLine &line) { return line.text == island || line.text.ends_with(" 1172"); }));
+        EXPECT_FALSE(quads.flatten().contains(DrawnQuad{"", {324, 200}}));
+        expectPanelImages(quads, false);
+        EXPECT_EQ(thumbY(quads), tape(225));
+    }
+
+    for (PlatformKey name : {PlatformKey::KEY_B, PlatformKey::KEY_C, PlatformKey::KEY_D, PlatformKey::KEY_E, PlatformKey::KEY_F,
+                             PlatformKey::KEY_G, PlatformKey::KEY_H, PlatformKey::KEY_I, PlatformKey::KEY_J, PlatformKey::KEY_K})
+        ASSERT_NO_FATAL_FAILURE(saveThroughPanel(game, name));
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(8);
+    game.runGameRoutine([] { autoSave(); }); // The save that travel writes before the party leaves a map.
+    ASSERT_TRUE(ufs->exists("saves/autosave.mm8"));
+    const std::string newSave = localization->str(LSTR_NEW_SAVE);
+    const std::string autosave = localization->str(LSTR_AUTOSAVE);
+    const std::string quicksave = localization->str(LSTR_QUICKSAVE);
+
+    {
+        // The save panel leaves autosave and quicksave out and starts on its new save row.
+        auto drawn = tapes.drawnTexts();
+        auto titles = tapes.titleLines();
+        auto quads = tapes.hudQuads();
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(openPanel(game, true));
+        pressPanelButton(game, "SaveMenu_Down");
+        pressPanelButton(game, "SaveMenu_Down");
+        pressPanelButton(game, "SaveMenu_Up");
+        pressPanelButton(game, "SaveMenu_Slot1");
+        ASSERT_NO_FATAL_FAILURE(closePanel(game, true));
+        test.stopTaping();
+        EXPECT_EQ(shownRows(drawn), tape(rows({newSave, "b", "c", "d", "e", "f", "g", "h", "i", "j"}, 0),
+                                         rows({"b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}, -1),
+                                         rows({newSave, "b", "c", "d", "e", "f", "g", "h", "i", "j"}, 0),
+                                         rows({newSave, "b", "c", "d", "e", "f", "g", "h", "i", "j"}, 1)));
+        EXPECT_EQ(thumbY(quads), tape(225, 401, 225));
+        expectPanelImages(quads, true);
+        expectSlotHeader(titles, quads);
+    }
+
+    {
+        // The load panel opens on the quicksave just made, and its arrows and bar scroll the twelve slots.
+        auto drawn = tapes.drawnTexts();
+        auto titles = tapes.titleLines();
+        auto quads = tapes.hudQuads();
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(openPanel(game, false));
+        pressPanelButton(game, "LoadMenu_Up");
+        pressPanelButton(game, "LoadMenu_Up");
+        pressPanelButton(game, "LoadMenu_Up");
+        pressPanelButton(game, "LoadMenu_Slot0");
+        pressPanelButton(game, "LoadMenu_Scroll");
+        pressPanelButton(game, "LoadMenu_Down");
+        pressPanelButton(game, "LoadMenu_Down");
+        ASSERT_NO_FATAL_FAILURE(closePanel(game, false));
+        test.stopTaping();
+        EXPECT_EQ(shownRows(drawn), tape(rows({"c", "d", "e", "f", "g", "h", "i", "j", "k", quicksave}, 9),
+                                         rows({"b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}, -1),
+                                         rows({autosave, "b", "c", "d", "e", "f", "g", "h", "i", "j"}, -1),
+                                         rows({autosave, "b", "c", "d", "e", "f", "g", "h", "i", "j"}, 0),
+                                         rows({"b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}, -1),
+                                         rows({"c", "d", "e", "f", "g", "h", "i", "j", "k", quicksave}, -1)));
+        EXPECT_EQ(thumbY(quads), tape(401, 313, 225, 313, 401));
+        expectPanelImages(quads, false);
+        expectSlotHeader(titles, quads);
+    }
+}
 
 GAME_TEST(MM8SavePreviews, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(writePreviewProfile(game));

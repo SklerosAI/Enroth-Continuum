@@ -371,6 +371,11 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
                 return static_cast<int>(frame.count([](const DrawnSegment &segment) { return segment.color == ui_game_minimap_artifact_color; }));
             }).unique();
         };
+        auto chestTape = tapes.custom([] { return chestArtifacts(4); });
+        auto relicTape = tapes.mapItemCount(static_cast<ItemId>(420));
+        auto corpseTape = tapes.custom([] {
+            return std::ranges::count_if(pActors, [](const Actor &actor) { return actor.aiState == Dead && actor.carriedItemId == static_cast<ItemId>(400); });
+        });
         test.startTaping();
 
         game.pointMouseAtFace(2960);
@@ -391,6 +396,9 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
             game.tick();
         }
 
+        EXPECT_EQ(chestTape, tape(std::vector<int>(), std::vector{415}));
+        EXPECT_EQ(relicTape, tape(0, 1));
+        EXPECT_EQ(corpseTape, tape(0, 1));
         if (modOn) {
             ASSERT_EQ(purple().size(), 4); // The chest, then the ground item, then the corpse add a dot each.
             EXPECT_EQ(purple().front(), 0);

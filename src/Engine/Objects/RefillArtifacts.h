@@ -81,9 +81,9 @@ std::set<ItemId> carriedArtifacts(std::span<const Actor> actors);
 
 /**
  * Keeps one copy of every artifact or relic that the loaded map's monsters respawn carrying. After a timed refill a
- * monster keeps one only when a monster of the map carried it before the refill, so a Wromthrax the party looted comes
- * back without Hermes' Sandals. On a first visit a monster loses one that the title's generated list already holds,
- * and one it keeps goes onto that list.
+ * monster keeps one only when a monster of the map carried it before the refill, so MM7's Dragon Caves red dragon
+ * comes back without Hermes' Sandals once the party looted them. On a first visit a monster loses one that the title's
+ * generated list already holds, and one it keeps goes onto that list.
  *
  * @param carriedBefore                 What `carriedArtifacts` returned for the map's records before a timed refill,
  *                                      or `std::nullopt` on a first visit.

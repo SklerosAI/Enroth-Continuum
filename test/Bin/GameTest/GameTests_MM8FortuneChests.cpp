@@ -786,7 +786,9 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         auto mapTape = tapes.map();
         test.startTaping();
 
-        pParty->setHoldingItem(Item(relic)); // Declared fixture: the party holds a relic.
+        Item held;
+        mm8::setItemIdIntoNull(&held, relic); // A native relic record, which the cave's saved delta can store.
+        pParty->setHoldingItem(held); // Declared fixture: the party holds a relic.
         game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
         game.tick();
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);

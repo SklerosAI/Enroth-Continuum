@@ -29,7 +29,6 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
-#include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
@@ -44,8 +43,6 @@
 #include "Utility/ScopedRollback.h"
 
 namespace {
-
-constexpr int charlesQuixoteNpcId = 17;
 
 bool allArtifactsEnabled() {
     return mm7::mods::allArtifactsStorageEnabled(engine->gameTitle());
@@ -843,7 +840,7 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         Actor *dragon = game.spawnMonster(pParty->pos + ahead * 300, MONSTER_DRAGON_C, SPAWN_DUMMY);
         dragon->hp = 1;
-        dragon->carriedItemId = ITEM_ARTIFACT_PUCK; // Declared fixture: the dragon carries an artifact, as Wromthrax carries Hermes' Sandals.
+        dragon->carriedItemId = ITEM_ARTIFACT_PUCK; // Declared fixture: the dragon carries an artifact, as the Dragon Caves' red dragon carries Hermes' Sandals.
         for (int frame = 0; frame < 300 && dragon->aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
@@ -860,26 +857,23 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
     }
 }
 
-GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsThePartyTook) {
-    // A refill of Wromthrax's Cave brought Wromthrax back carrying Hermes' Sandals after the party had taken them from
-    // his corpse, a second pair. He should come back without them, with the mod on or off.
+GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsThePartyTook) {
+    // A refill of the Dragon Caves brought the red dragon back carrying Hermes' Sandals after the party had taken them
+    // from its corpse, a second pair. It should come back without them, with the mod on or off.
     for (bool allArtifacts : {false, true}) {
         SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
         test.prepareForNextTest();
         ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
-        engine->config->debug.NoDamage.setValue(true); // Wromthrax breathes on the party.
+        engine->config->debug.NoDamage.setValue(true); // The dragons breathe on the party.
         game.startNewGame();
-        // Declared fixture: Charles Quixote rides with the party, and the cave's load script wakes Wromthrax for him.
-        pNPCStats->pNPCData[charlesQuixoteNpcId].flags |= NPC_HIRED;
-        pParty->CountHirelings();
-        game.teleportTo(MAP_WROMTHRAXS_CAVE, Vec3f(), 0);
-        ASSERT_EQ(pActors.size(), 1); // Wromthrax.
-        ScopedRollback refill(&pMapTable->pInfos[MAP_WROMTHRAXS_CAVE].respawnIntervalDays, 0u); // The cave refills on every visit.
+        game.teleportTo(MAP_DRAGON_CAVES, Vec3f(), 0);
+        ASSERT_EQ(pActors[0].monsterInfo.id, MONSTER_DRAGON_C); // The cave's own red dragon, ahead of the dragons its spawn points add.
+        ScopedRollback refill(&pMapTable->pInfos[MAP_DRAGON_CAVES].respawnIntervalDays, 0u); // The cave refills on every visit.
         auto sandalsTape = tapes.custom([] {
-            return engine->_currentLoadedMapId == MAP_WROMTHRAXS_CAVE ? std::optional(pActors[0].carriedItemId == ITEM_ARTIFACT_HERMES_SANDALS) : std::nullopt;
+            return engine->_currentLoadedMapId == MAP_DRAGON_CAVES ? std::optional(pActors[0].carriedItemId == ITEM_ARTIFACT_HERMES_SANDALS) : std::nullopt;
         });
         auto aliveTape = tapes.custom([] {
-            return engine->_currentLoadedMapId == MAP_WROMTHRAXS_CAVE ? std::optional(!pActors[0].IsNotAlive()) : std::nullopt;
+            return engine->_currentLoadedMapId == MAP_DRAGON_CAVES ? std::optional(!pActors[0].IsNotAlive()) : std::nullopt;
         });
         auto takenTape = tapes.custom([] {
             return pParty->hasItem(ITEM_ARTIFACT_HERMES_SANDALS) || pParty->pPickedItem.itemId == ITEM_ARTIFACT_HERMES_SANDALS;
@@ -888,11 +882,12 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsTheP
         auto mapTape = tapes.map();
         test.startTaping();
 
+        for (Actor &actor : pActors | std::views::drop(1))
+            actor.aiState = Removed; // Declared fixture: the party already cleared the random dragons.
         pActors[0].hp = 1;
-        pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: Wromthrax is hostile, one blow from death.
-        game.teleportTo(MAP_WROMTHRAXS_CAVE, pActors[0].pos - Vec3f(0, 300, 0), 90); // South of Wromthrax, facing him.
-        game.tick(); // Wromthrax faces the party, alive with his sandals.
-        for (int frame = 0; frame < 300 && pActors[0].aiState != Dead; frame++) { // Blows can miss, then Wromthrax falls.
+        pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: the red dragon is hostile, one blow from death.
+        game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos - Vec3f(0, 300, 0), 90); // South of the red dragon, facing it.
+        for (int frame = 0; frame < 300 && pActors[0].aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
         }
@@ -902,9 +897,9 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsTheP
         game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the cave with the looted corpse.
         game.tick();
         game.teleportTo(MAP_HARMONDALE, Vec3f(-17331, 12547, 465), 0);
-        game.teleportTo(MAP_WROMTHRAXS_CAVE, Vec3f(), 0);
+        game.teleportTo(MAP_DRAGON_CAVES, Vec3f(), 0);
 
-        EXPECT_EQ(mapTape, tape(MAP_WROMTHRAXS_CAVE, MAP_HARMONDALE, MAP_WROMTHRAXS_CAVE));
+        EXPECT_EQ(mapTape, tape(MAP_DRAGON_CAVES, MAP_HARMONDALE, MAP_DRAGON_CAVES));
         EXPECT_EQ(aliveTape, tape<std::optional<bool>>(true, false, std::nullopt, true));
         EXPECT_EQ(sandalsTape, tape<std::optional<bool>>(true, false, std::nullopt, false));
         EXPECT_EQ(takenTape, tape(false, true));

@@ -297,7 +297,8 @@ GAME_TEST(MM8CampaignLedger, QuestBitRoutesMatchTheLedger) {
 }
 
 GAME_TEST(MM8CampaignLedger, AllianceSettersCheckTheRivalAlliance) {
-    // The dragon and hunter alliances refuse each other, and only the Necromancers refuse a party allied with the Temple of the Sun.
+    // The dragon and hunter alliances refuse each other. The Necromancers' Guild refuses an ally of the Temple of the Sun
+    // where it makes its own alliance, and the Temple refuses an ally of the Guild at Oskar's door, not in his topic.
     namespace cl = campaign_ledger_test;
     createClassProfileHero(game);
     struct Guard {
@@ -325,6 +326,11 @@ GAME_TEST(MM8CampaignLedger, AllianceSettersCheckTheRivalAlliance) {
         }
         EXPECT_EQ(setterEvents, 1);
     }
+    const auto temple = std::ranges::find(scripts, std::string("d22"), &cl::Script::name);
+    ASSERT_NE(temple, scripts.end());
+    EXPECT_TRUE(std::ranges::any_of(temple->authored.function(201), [](const EvtInstruction &ir) {
+        return cl::isQuestBitStep(ir, EVENT_Compare) && ir.data.variable_descr.value == 19;
+    })); // Oskar's door, the only way to his topics.
 }
 
 GAME_TEST(MM8CampaignLedger, OnlyRavenshoresArrivalEndsTheCampaign) {

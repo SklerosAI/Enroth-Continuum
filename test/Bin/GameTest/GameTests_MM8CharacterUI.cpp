@@ -204,7 +204,7 @@ static std::vector<DrawnQuad> expectedRingAndGems(int selected, std::initializer
 
 static std::vector<DrawnQuad> vitalBarsAt(const AccessibleVector<DrawnQuad> &frame, int x) {
     return frame.filter([x](const DrawnQuad &quad) {
-        return quad.position.x == x && (quad.texture == "manag" || quad.texture == "many" || quad.texture == "manar" || quad.texture == "manab");
+        return quad.position.x == x && (quad.texture == "manag" || quad.texture == "manay" || quad.texture == "manar" || quad.texture == "manab");
     });
 }
 
@@ -540,7 +540,7 @@ GAME_TEST(MM8PartyPanel, VitalBarsShrinkAndRecolorWithTheirPoints) {
     EXPECT_EQ(mana, tape(maxMana, maxMana / 2, 1, 0));
     EXPECT_EQ(quads.map([](const AccessibleVector<DrawnQuad> &frame) { return vitalBarsAt(frame, 85); }).unique(),
               tape(expectedVitalBar("manag", 85, maxHealth, maxHealth), expectedVitalBar("manag", 85, maxHealth / 2 + 1, maxHealth),
-                   expectedVitalBar("many", 85, maxHealth / 2, maxHealth), expectedVitalBar("many", 85, maxHealth / 4 + 1, maxHealth),
+                   expectedVitalBar("manay", 85, maxHealth / 2, maxHealth), expectedVitalBar("manay", 85, maxHealth / 4 + 1, maxHealth),
                    expectedVitalBar("manar", 85, maxHealth / 4, maxHealth), expectedVitalBar("manar", 85, 1, maxHealth),
                    std::vector<DrawnQuad>()));
     EXPECT_EQ(quads.map([](const AccessibleVector<DrawnQuad> &frame) { return vitalBarsAt(frame, 186); }).unique(),
@@ -609,7 +609,7 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
                                                                     {"dead", {308, 389}}, {"eradcate", {405, 389}}}));
     EXPECT_EQ(ringAndGems(quads.back()), expectedRingAndGems(0, {0}));
     const auto healthBars = quads.back().filter([](const DrawnQuad &quad) {
-        return quad.texture == "manag" || quad.texture == "many" || quad.texture == "manar";
+        return quad.texture == "manag" || quad.texture == "manay" || quad.texture == "manar";
     });
     EXPECT_EQ(healthBars.map([](const DrawnQuad &quad) { return quad.position.x; }), tape(85, 182, 278));
     for (PlatformKey key : {PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3, PlatformKey::KEY_DIGIT_4, PlatformKey::KEY_DIGIT_5}) {

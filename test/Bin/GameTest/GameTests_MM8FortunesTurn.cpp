@@ -2686,3 +2686,48 @@ GAME_TEST(MM8FortunesTurn, PendingTopazTradeWaitsWhileOtherLootIsOffAndLeavesASe
     EXPECT_EQ(consumed, tape(0, 1));
     EXPECT_CONTAINS(status, "Enable Fortune's Turn other loot to claim this pending reward.");
 }
+
+GAME_TEST(MM8FortunesTurn, TakenTrashHeapOfferIsTheItemTheHeapGivesWithOtherLootOff) {
+    // With Fortune's Turn other loot on, Take at the Ravenshore trash heap should hand over exactly the item the heap
+    // hands over with other loot off, when both clicks start from the same random state.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+    md::perception(true, true); // A hero without the heap's skill falls sick, and the second click would find a sick hero.
+    auto *random = application->component<EngineRandomComponent>();
+    unsigned char &heapState = engine->_persistentVariables.decorVars[pLevelDecorations[md::trashIndex].eventVarId];
+    const unsigned char stocked = heapState;
+    auto heap = tapes.custom([] { return heapEvent(); });
+    auto switched = tapes.custom([] { return otherLootRerollSwitchedOn(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return ore_test::nativeItem(pParty->pPickedItem); });
+    auto consumed = tapes.custom([] { return consumedReceipts(); });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    game.pointMouseAtDecoration(md::trashIndex);
+    const GameplayRandomState start = random->captureGameplayState();
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    heapState = stocked; // Restock the heap.
+    game.pointMouseAtDecoration(md::trashIndex);
+    random->restoreGameplayState(start);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+
+    EXPECT_EQ(heap, tape<std::optional<int>>(282, 284, 282, 284));
+    EXPECT_EQ(switched, tape(true, false, true));
+    ASSERT_EQ(held.size(), 4); // Empty, the heap's own item, stashed, the taken offer.
+    EXPECT_EQ(held[3], held[1]);
+    ASSERT_EQ(shown.size(), 3); // None, the offer, none.
+    EXPECT_EQ(shown[1], static_cast<ItemId>(held[1].rawDword(MM8ItemDword::NUMBER)));
+    EXPECT_EQ(consumed, tape(0, 1));
+}

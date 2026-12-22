@@ -17,11 +17,14 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
+#include "Engine/MM8/MM8FortuneState.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "GUI/GUIButton.h"
@@ -146,6 +149,14 @@ static Pointi firstItemCell(int chestId) {
         if (entry.zone() == INVENTORY_ZONE_GRID && !entry->isGold())
             return entry.geometry().topLeft();
     throw Exception("Chest {} shows no item", chestId);
+}
+
+static std::optional<Pointi> goldCell(int chestId) {
+    // The top left cell of the first gold pile on the chest's grid.
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && entry->isGold())
+            return entry.geometry().topLeft();
+    return std::nullopt;
 }
 
 GAME_TEST(MM8FortuneChests, RerollKeepsAuthoredItemsAndTakeClosesEligibility) {
@@ -583,6 +594,81 @@ GAME_TEST(MM8FortuneChests, AnArtifactShownInAChestIsCollectedOnlyWhenTaken) {
     EXPECT_EQ(heldTape, tape(ITEM_NULL, shownTape[2]));
     EXPECT_EQ(collectedTape.adjacentDeltas(), tape(1));
     EXPECT_EQ(heldCollectedTape, tape(false, true));
+    EXPECT_EQ(receiptTape, tape(true, false));
+    EXPECT_EQ(rerollTape, tape(false, true, false));
+}
+
+GAME_TEST(MM8FortuneChests, RerollLaysOutWhatMM8ChestGenerationMakesOfTheShippedRandomSlots) {
+    // A reroll of the first Dagger Wound chest should lay out exactly what MM8's own chest generation makes of the
+    // chest's shipped random slots from the same random state, and use up the same random numbers.
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    auto *random = application->component<EngineRandomComponent>();
+    auto layoutTape = tapes.custom([] { return chestLayout(0); });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    const std::optional<mm8::FortuneChest> receipt = chestReceipt(0);
+    ASSERT_TRUE(receipt);
+    std::vector<int> nativeLayout;
+    GameplayRandomState nativeRandom;
+    game.runGameRoutine([&] {
+        const Chest opened = vChests[0];
+        const mm8::FortuneState fortune = pParty->mm8Fortune;
+        const GameplayRandomState start = random->captureGameplayState();
+        MM_AT_SCOPE_EXIT(vChests[0] = opened; pParty->mm8Fortune = fortune; random->restoreGameplayState(start));
+        // The chest as Dagger Wound Island ships it, its authored Power Stone and its random slots.
+        std::vector<int> rolled;
+        for (InventoryConstEntry entry : vChests[0].inventory.entries())
+            if (std::ranges::find(receipt->fixedSlots, static_cast<uint32_t>(entry.index())) == receipt->fixedSlots.end())
+                rolled.push_back(entry.index());
+        for (int index : rolled)
+            vChests[0].inventory.take(vChests[0].inventory.entry(index));
+        for (const mm8::FortuneChestMarker &marker : receipt->markers) {
+            Item item;
+            applyMM8WorldItem(marker.original, MM8InventoryContext({}), &item);
+            ASSERT_TRUE(vChests[0].inventory.tryRestoreStashAt(marker.slot, item));
+        }
+        GenerateMM8ItemsInChest();
+        vChests[0].flags |= CHEST_OPENED; // Dagger Wound's chests ship with the flag that identifies their loot as it's laid out.
+        Chest::PlaceItems(0);
+        nativeLayout = chestLayout(0);
+        nativeRandom = random->captureGameplayState();
+    });
+    game.pressGuiButton("Chest_Reroll");
+    game.tick();
+
+    ASSERT_EQ(layoutTape.size(), 3); // Generated, laid out and rerolled.
+    EXPECT_EQ(layoutTape.back(), nativeLayout);
+    EXPECT_EQ(random->captureGameplayState(), nativeRandom);
+}
+
+GAME_TEST(MM8FortuneChests, PickingUpAGoldPileEndsTheChestsRerolls) {
+    // Picking up a gold pile from a Fortune chest should pay its gold once and end the chest's rerolls, as taking an
+    // item does, so a reroll can't lay out another pile to pick up.
+    MM8FortuneChestFlag flag;
+    createClassProfileHero(game);
+    auto goldTape = tapes.gold();
+    auto pilesTape = tapes.custom([] {
+        return static_cast<int>(std::ranges::count_if(vChests[0].inventory.entries(), [](InventoryEntry entry) { return entry->isGold(); }));
+    });
+    auto receiptTape = tapes.custom([] { return chestReceipt(0).has_value(); });
+    auto rerollTape = tapes.custom([] { return rerollShown(); });
+    test.startTaping();
+    game.tick();
+
+    ASSERT_NO_FATAL_FAILURE(openFortuneChest(game));
+    for (int i = 0; i < 20 && !goldCell(0); ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+    ASSERT_TRUE(goldCell(0));
+    clickChestCell(game, 0, *goldCell(0));
+
+    EXPECT_EQ(goldTape.size(), 2);
+    EXPECT_GT(goldTape.delta(), 0);
+    EXPECT_EQ(pilesTape.adjacentDeltas().back(), -1);
     EXPECT_EQ(receiptTape, tape(true, false));
     EXPECT_EQ(rerollTape, tape(false, true, false));
 }

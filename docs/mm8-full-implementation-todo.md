@@ -1318,7 +1318,7 @@ file-level aliases accounted for without counting them as additional fixes.
 ### Shared MM6–MM8 fixes
 
 - [x] **GF-S1** Close [S1](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [x] **GF-S2** Close [S2](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [ ] **GF-S2** Close [S2](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S3** Close [S3](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S4** Close [S4](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S5** Close [S5](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1343,7 +1343,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-S22** Close [S22](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S23** Close [S23](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S24** Close [S24](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [x] **GF-S25** Close [S25](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [ ] **GF-S25** Close [S25](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S26** Close [S26](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S27** Close [S27](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S28** Close [S28](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1425,7 +1425,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-E21** Shared default-on unimplemented-spell filtering excludes MM8 Paralyze. Actual-caster controls cover
   corrected selection and native completed lost turns without Dispel. Turn-based variant acceptance remains under
   COMBAT-07. See [E21](mm8-grayface-patch-reference.md#mm8-only).
-- [x] **GF-E22** Close [E22](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [ ] **GF-E22** Close [E22](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 
 ### Older MM8 and Mok fixes
 

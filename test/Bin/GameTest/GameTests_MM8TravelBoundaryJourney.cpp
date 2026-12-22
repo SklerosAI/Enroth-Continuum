@@ -286,6 +286,31 @@ static void finishBorder(EngineController &game, MapId destination) {
     }
     throw Exception("Border travel did not settle at {}", pMapTable->pInfos[destination].fileName);
 }
+
+static std::optional<Vec3f> pursuerPost() {
+    // The first spot, closest to straight behind the party, whose ground runs dry to the party in steps a monster
+    // walks up without help.
+    const Vec3f party = pParty->pos;
+    for (int distance : {1000, 800, 1200, 600}) {
+        for (int step = 0; step < 16; ++step) {
+            const int turn = 1024 + (step % 2 ? 1 : -1) * ((step + 1) / 2) * 128;
+            const int angle = ((pParty->_viewYaw + turn) % 2048 + 2048) % 2048;
+            const Vec2f direction(TrigLUT.cos(angle), TrigLUT.sin(angle));
+            float floor = party.z;
+            bool walkable = true;
+            for (int along = 64; along <= distance && walkable; along += 64) {
+                bool water = false;
+                int face = -1;
+                const float next = ODM_GetFloorLevel(Vec3f(party.x + direction.x * along, party.y + direction.y * along, floor + 128), &water, &face);
+                walkable = !water && std::abs(next - floor) < 64;
+                floor = next;
+            }
+            if (walkable)
+                return Vec3f(party.x + direction.x * distance, party.y + direction.y * distance, floor + 1);
+        }
+    }
+    return std::nullopt;
+}
 } // namespace travel_boundary_test
 
 GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnlyItsSourceBeforeBoundaryTimeAndRecovery) {
@@ -451,19 +476,9 @@ GAME_TEST(MM8TravelBoundaryJourney, PursuerStaysOnItsMapAndIsBackAtItsPostWhenTh
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 
-    std::optional<Vec3f> post;
-    for (int turn : {1024, 512, 1536}) { // Behind the party, then to either side.
-        const int angle = (pParty->_viewYaw + turn) % 2048;
-        Vec3f point = pParty->pos + Vec3f(TrigLUT.cos(angle), TrigLUT.sin(angle), 0) * 1000;
-        bool water = false;
-        int face = -1;
-        point.z = ODM_GetFloorLevel(point, &water, &face) + 1;
-        if (!water && face == -1 && std::abs(point.z - pParty->pos.z) < 128) {
-            post = point;
-            break;
-        }
-    }
+    const std::optional<Vec3f> post = tb::pursuerPost();
     ASSERT_TRUE(post);
+    testing::Test::RecordProperty("pursuer_post", fmt::format("{} {} {}", post->x, post->y, post->z));
     constexpr MonsterId soldier = static_cast<MonsterId>(4); // A lizardman soldier, which comes at the party until it's badly hurt.
     const int pursuer = game.spawnMonster(*post, soldier)->id;
     const auto here = [island, pursuer] {

@@ -374,6 +374,10 @@ class GameConfig : public Config {
             "MM8 only. A decoration ID alone does not make it an interaction target, as the GrayFace patch does. "
             "Native events and interactive decorations still work. Disable to restore ID-only selection."};
 
+        Bool FixMM8IndoorFov = {this, "fix_mm8_indoor_fov", true,
+            "MM8 only. Indoors the view widens with the shape of the 3D view, as the GrayFace patch does, 76.2 degrees across "
+            "the classic 640x480 view. Disable for vanilla's narrower 60 degrees."};
+
         Bool FixMM8PickRay = {this, "fix_mm8_pick_ray", true,
             "MM8 only. The mouse picks along the exact ray through the pointed pixel, as the GrayFace patch does. "
             "In vanilla the ray tilted away from it off the center of the view, so the bottoms of sprites took no clicks."};

@@ -1,5 +1,6 @@
 #include "Engine/Graphics/Camera.h"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -102,6 +103,24 @@ void Camera3D::debug_outline_sw(RenderVertexSoft *a2,
     do_draw_debug_line_sw(&a2[uNumVertices - 1], uDiffuse32, a2, uDiffuse32, a5);
 }
 
+/**
+ * GrayFace's indoor focal length, 369 pixels for the 460x344 MM6/MM7 view, scaled by a compromise between keeping the
+ * horizontal and the vertical angle as the view's shape changes.
+ *
+ * @param width                         Width of the 3D view in pixels.
+ * @param height                        Height of the 3D view in pixels.
+ * @return                              Focal length in pixels.
+ */
+static float mm8IndoorFocalLength(float width, float height) {
+    auto scale = [](float x, float y) { return std::min(x, y) * std::pow(std::max(x, y) / std::min(x, y), 0.34f); };
+    return 369.0f * scale(width, height) / scale(460.0f, 344.0f);
+}
+
+static bool mm8WideIndoorView() {
+    return uCurrentlyLoadedLevelType == LEVEL_INDOOR && engine->gameTitle() == GameTitle::MM8 &&
+           engine->config->gameplay.FixMM8IndoorFov.value();
+}
+
 //----- (004376E7) --------------------------------------------------------
 void Camera3D::CreateViewMatrixAndProjectionScale() {
     // set up view transform matrix (NB orig game has y rotation direction reversed)
@@ -125,6 +144,8 @@ void Camera3D::CreateViewMatrixAndProjectionScale() {
         halfFovTan = std::tan(blv_fov_rad / 2.0);
 
     ViewPlaneDistPixels = (double)pViewport.w * 0.5 / halfFovTan;
+    if (mm8WideIndoorView())
+        ViewPlaneDistPixels = mm8IndoorFocalLength(pViewport.w, pViewport.h);
 
     // calculate vertical FOV in degrees for GL rendering
     fov_y_deg = (180.0 / M_PI) * 2.0 * std::atan((pViewport.h / 2.0) / pCamera3D->ViewPlaneDistPixels);
@@ -143,6 +164,8 @@ void Camera3D::BuildViewFrustum() {
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         HalfAngleX = (M_PI / 2.0) - (blv_fov_rad / 2.0);
     }
+    if (mm8WideIndoorView())
+        HalfAngleX = (M_PI / 2.0) - std::atan((pViewport.w / 2.0) / ViewPlaneDistPixels);
 
     glm::vec3 PlaneVec(0);
 

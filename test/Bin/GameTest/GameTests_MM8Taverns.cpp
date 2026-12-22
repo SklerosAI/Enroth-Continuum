@@ -479,7 +479,7 @@ GAME_TEST(MM8Taverns, EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheEx
             game.tick();
         ASSERT_EQ(remainingRestTime, 0_ticks);
         game.goToGame();
-        EXPECT_EQ(gold(), tape(price - 1, price, 0));
+        EXPECT_EQ(gold(), tape(price - 1, 0)); // The exact-quote purse is set and spent before a frame shows it.
         EXPECT_EQ(food().size(), 1); // A paid room supplies the meal.
         EXPECT_EQ(time().back().toCivilTime().hour, 6);
         EXPECT_CONTAINS(screen(), SCREEN_REST);

@@ -590,26 +590,22 @@ GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPoisonedWellNotesItselfOnlyOnTheFirst
     ASSERT_FALSE(pParty->hasAutonote(autonote));
     const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, poisonedWell);
     ASSERT_EQ(texts.size(), 1);
-    const auto rewardSounds = [](const TestMultiTape<SoundId> &sounds) {
-        return std::ranges::count(sounds.flatten(), mm8::kEventRewardSound);
-    };
-
     auto conditionTape = charTapes.condition(0);
     auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
     auto speeches = tapes.speeches();
-    auto firstSounds = tapes.sounds();
+    auto sounds = tapes.sounds();
     test.startTaping();
     game.tick();
     clickEventFace(game, poisonedWell);
     test.stopTaping();
+    const size_t firstSpeeches = speeches.size();
+    const size_t firstSounds = sounds.size();
     pParty->pCharacters[0].conditions.reset(CONDITION_POISON_MEDIUM); // Cure fixture, the test is about the well.
     engine->_statusBar->clearEvent();
     auto secondConditionTape = charTapes.condition(0);
     auto secondAutonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto secondStatusTape = tapes.statusBar();
-    auto secondSpeeches = tapes.speeches();
-    auto secondSounds = tapes.sounds();
     auto text = tapes.allGUIWindowsText();
     test.startTaping();
     game.tick();
@@ -624,9 +620,16 @@ GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPoisonedWellNotesItselfOnlyOnTheFirst
     EXPECT_EQ(secondAutonoteTape, tape(true));
     EXPECT_CONTAINS(statusTape, texts[0]);
     EXPECT_CONTAINS(secondStatusTape, texts[0]);
-    EXPECT_EQ(std::ranges::count(speeches.flatten(), SPEECH_AWARD_GOT), 1);
-    EXPECT_EQ(std::ranges::count(secondSpeeches.flatten(), SPEECH_AWARD_GOT), 0);
-    EXPECT_EQ(rewardSounds(firstSounds), rewardSounds(secondSounds) + 1);
+    const auto count = [](const auto &tape, size_t from, size_t to, auto value) {
+        size_t result = 0;
+        for (auto frame = std::next(tape.begin(), from); frame != std::next(tape.begin(), to); ++frame)
+            result += std::ranges::count(*frame, value);
+        return result;
+    };
+    EXPECT_EQ(count(speeches, 0, firstSpeeches, SPEECH_AWARD_GOT), 1);
+    EXPECT_EQ(count(speeches, firstSpeeches, speeches.size(), SPEECH_AWARD_GOT), 0);
+    EXPECT_EQ(count(sounds, 0, firstSounds, mm8::kEventRewardSound),
+              count(sounds, firstSounds, sounds.size(), mm8::kEventRewardSound) + 1);
     EXPECT_EQ(autonoteBookDisplayType, pAutonoteTxt[autonote].eType);
     EXPECT_TRUE(text.back().contains(pAutonoteTxt[autonote].pText));
 }

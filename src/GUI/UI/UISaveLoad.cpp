@@ -144,7 +144,7 @@ static std::vector<SavegameSlot> loadMenuSlots() {
 static std::vector<SavegameSlot> saveMenuSlots() {
     std::vector<SavegameSlot> result = loadMenuSlots();
     std::erase_if(result, [](const SavegameSlot &slot) {
-        return ascii::noCaseEquals(slot.fileName, autosaveFileName) || isCrashAutosaveSlot(slot.fileName) ||
+        return !slot.refusal.empty() || ascii::noCaseEquals(slot.fileName, autosaveFileName) || isCrashAutosaveSlot(slot.fileName) ||
                ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix) || isMM6AutoOrQuickSaveSlot(slot.fileName) ||
                (engine->gameTitle() == GameTitle::MM8 && isMM8AutoOrQuickSaveSlot(slot.fileName));
     });
@@ -207,26 +207,32 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
                         220, assets->pFontSmallnum->GetHeight());
         if (mm8)
             titleRect = Recti(339, 153, 229, 30);
-        if (slot.thumbnail)
+        if (!slot.refusal.empty()) {
+            GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, slot.refusal, 3,
+                                     Recti(frameRect.topLeft() + Pointi(324, 200), Sizei(260, 160))); // Where the preview goes.
+        } else if (slot.thumbnail) {
             render->DrawQuad2D(slot.thumbnail.get(), frameRect.topLeft() + (mm8 ? Pointi(324, 200) : mm6 ? Pointi(283, 160) : Pointi(276, 171)));
+        }
 
-        // Draw map name
-        GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White,
-                                 pMapTable->pInfos[pMapTable->GetMapInfo(slot.header.locationName)].name, 3, titleRect);
+        if (slot.refusal.empty() || !slot.header.locationName.empty()) { // A refused save may have no readable header.
+            // Draw map name
+            GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White,
+                                     pMapTable->pInfos[pMapTable->GetMapInfo(slot.header.locationName)].name, 3, titleRect);
 
-        // Draw date
-        CivilTime time = slot.header.playingTime.toCivilTime();
-        titleRect.y = frameRect.y + (mm8 ? 310 : mm6 ? 274 : 261);
-        std::string str = fmt::format(
-            "{} {}:{:02} {}\n{} {} {}",
-            localization->dayName(time.dayOfWeek - 1),
-            time.hourAmPm,
-            time.minute,
-            localization->amPm(time.isPm),
-            time.day,
-            localization->monthName(time.month - 1),
-            time.year);
-        GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, str, 3, titleRect);
+            // Draw date
+            CivilTime time = slot.header.playingTime.toCivilTime();
+            titleRect.y = frameRect.y + (mm8 ? 310 : mm6 ? 274 : 261);
+            std::string str = fmt::format(
+                "{} {}:{:02} {}\n{} {} {}",
+                localization->dayName(time.dayOfWeek - 1),
+                time.hourAmPm,
+                time.minute,
+                localization->amPm(time.isPm),
+                time.day,
+                localization->monthName(time.month - 1),
+                time.year);
+            GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White, str, 3, titleRect);
+        }
     }
 
     if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
@@ -270,7 +276,8 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
                 slot_Y = mm8SaveSlotRows[i - _scrollPosition];
             bool isNewSaveSlot = _slots[i].fileName.empty();
             if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS || i != _selectedSlot) {
-                DrawTextInRect(assets->pFontSmallnum.get(), {slotX, slot_Y}, i == _selectedSlot ? colorTable.LaserLemon : colorTable.White,
+                const Color color = i == _selectedSlot ? colorTable.LaserLemon : !_slots[i].refusal.empty() ? colorTable.Gray : colorTable.White;
+                DrawTextInRect(assets->pFontSmallnum.get(), {slotX, slot_Y}, color,
                                isNewSaveSlot ? localization->str(LSTR_NEW_SAVE) : _slots[i].header.name, 185, 0);
             } else {
                 GUIWindow::DrawFlashingInputCursor(DrawTextInRect(assets->pFontSmallnum.get(), {slotX, slot_Y},

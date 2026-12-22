@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -148,6 +149,15 @@ inline std::string profileSlotRefusal(std::string_view slot) {
         return error.what();
     }
     return {};
+}
+
+inline std::optional<std::string> loadMenuRefusal(std::string_view slot) {
+    // The refusal the open Load menu lists a slot with, empty for a loadable slot. Nothing when the menu doesn't list it.
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, slot, &SavegameSlot::fileName);
+    if (found == slots.end())
+        return std::nullopt;
+    return found->refusal;
 }
 
 inline mm8::ClassFormNativeContext copyProfileNativeClasses(const mm8::ClassFormCatalog &catalog) {

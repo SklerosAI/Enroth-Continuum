@@ -186,11 +186,15 @@ void Menu::EventLoop() {
                 saveLoadMenu()->slotClicked(param, param2);
                 continue;
             case UIMSG_LoadGame:
-                if (saveLoadMenu()->hasSelectedSlot()) {
-                    if (engine->gameTitle() == GameTitle::MM6 ? mm6LoadOverGame(saveLoadMenu()->selectedSlot().fileName) :
-                                                                 loadGame(saveLoadMenu()->selectedSlot().fileName))
-                        uGameState = GAME_STATE_LOADING_GAME;
+                if (!saveLoadMenu()->hasSelectedSlot())
+                    continue;
+                if (!saveLoadMenu()->hasLoadableSelectedSlot()) {
+                    pAudioPlayer->playUISound(SOUND_error);
+                    continue;
                 }
+                if (engine->gameTitle() == GameTitle::MM6 ? mm6LoadOverGame(saveLoadMenu()->selectedSlot().fileName) :
+                                                             loadGame(saveLoadMenu()->selectedSlot().fileName))
+                    uGameState = GAME_STATE_LOADING_GAME;
                 continue;
             case UIMSG_SaveGame: {
                 pAudioPlayer->playUISound(SOUND_StartMainChoice02);

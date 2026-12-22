@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -12,6 +14,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -25,10 +28,41 @@
 #include "Engine/Tables/MapTable.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Logger/Logger.h"
+#include "Utility/Memory/Blob.h"
 #include "Utility/String/Ascii.h"
 
 bool isMM8AutoOrQuickSaveSlot(std::string_view name) {
     return ascii::noCaseEquals(name, "autosave.mm8") || ascii::noCaseStartsWith(name, "quicksave");
+}
+
+static SaveGameHeader slotHeader(const MM8SessionHeader &header) {
+    return {std::string(header.title()), std::string(header.mapName()), Time::fromTicks(header.playingTimeTicks())};
+}
+
+/**
+ * @param directory                     The profile's save folder.
+ * @param name                          Slot file name.
+ * @return                              Header of the file a refused slot was read from, the primary or else its
+ *                                      backup. Nothing when neither has a readable header.
+ */
+static std::optional<MM8SessionHeader> refusedSlotHeader(const std::filesystem::path &directory, std::string_view name) {
+    for (const auto &path : {directory / name, directory / fmt::format("{}.bak", name)}) {
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path, error)))
+            continue;
+        try {
+            const Blob bytes = Blob::fromFile(path.string());
+            MM8SaveEnvelope envelope;
+            deserialize(bytes, &envelope);
+            MM8SessionHeader header;
+            deserialize(envelope.read("header.bin"), &header);
+            return header;
+        } catch (const std::exception &error) {
+            MM_DEBUG("MM8 save menu could not read the header of '{}': {}", path.string(), error.what());
+            return std::nullopt;
+        }
+    }
+    return std::nullopt;
 }
 
 std::vector<SavegameSlot> mm8LoadMenuSlots() {
@@ -56,6 +90,8 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
         return slots;
     }
     for (const auto &name : names) {
+        SavegameSlot slot;
+        slot.fileName = name;
         try {
             const auto candidate = mm8::readSessionSlot(*profile, name);
             if (!candidate)
@@ -63,15 +99,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
             const auto &header = candidate->file.session->header();
             if (pMapTable->GetMapInfo(header.mapName()) == MAP_INVALID)
                 continue; // A raw archived map without a current runtime definition cannot be shown or loaded.
-            SavegameSlot slot;
-            slot.fileName = name;
-            slot.header = {std::string(header.title()), std::string(header.mapName()), Time::fromTicks(header.playingTimeTicks())};
-            if (ascii::noCaseEquals(name, "autosave.mm8"))
-                slot.header.name = localization->str(LSTR_AUTOSAVE);
-            else if (ascii::noCaseStartsWith(name, "quicksave"))
-                slot.header.name = localization->str(LSTR_QUICKSAVE);
-            if (slot.header.name.empty())
-                slot.header.name = name.substr(0, name.size() - 4);
+            slot.header = slotHeader(header);
             const auto &packet = candidate->file.session->originalPacket();
             if (std::ranges::any_of(packet.entries(), [](const auto &entry) {
                     return ascii::noCaseEquals(entry.name, MM8_SAVE_THUMBNAIL_ENTRY);
@@ -83,10 +111,22 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
                     MM_DEBUG("MM8 save preview ignored for '{}': {}", name, error.what());
                 }
             }
-            slots.push_back(std::move(slot));
+        } catch (const mm8::SessionCompatibilityError &error) {
+            MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
+            if (const auto header = refusedSlotHeader(directory, name))
+                slot.header = slotHeader(*header);
+            slot.refusal = error.what();
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
+            continue;
         }
+        if (ascii::noCaseEquals(name, "autosave.mm8"))
+            slot.header.name = localization->str(LSTR_AUTOSAVE);
+        else if (ascii::noCaseStartsWith(name, "quicksave"))
+            slot.header.name = localization->str(LSTR_QUICKSAVE);
+        if (slot.header.name.empty())
+            slot.header.name = name.substr(0, name.size() - 4);
+        slots.push_back(std::move(slot));
     }
     std::ranges::sort(slots, [](const SavegameSlot &a, const SavegameSlot &b) {
         const int order = ascii::noCaseCompare(a.header.name, b.header.name);

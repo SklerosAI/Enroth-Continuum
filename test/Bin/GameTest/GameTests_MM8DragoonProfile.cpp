@@ -144,8 +144,10 @@ GAME_TEST(MM8DragoonProfile, DISABLED_RefuseDisabledProfile) {
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
-    for (std::string_view slot : {"save000.mm8", "quicksave0.mm8"})
-        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot; // Their recruit manifest is missing too.
+    for (std::string_view slot : {"save000.mm8", "quicksave0.mm8"}) {
+        EXPECT_FALSE(profileSlotRefusal(slot).empty()) << slot; // Their recruit manifest is missing too.
+        EXPECT_EQ(loadMenuRefusal(slot), profileSlotRefusal(slot)) << slot;
+    }
     EXPECT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
     game.goToMainMenu();
     const auto &resources = engine->_mm8SessionResources->view();

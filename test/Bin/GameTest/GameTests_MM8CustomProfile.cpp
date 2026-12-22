@@ -879,7 +879,7 @@ GAME_TEST(MM8CustomProfile, DISABLED_RefuseRemovedManifest) {
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     for (std::string_view slot : {"autosave.mm8", "quicksave0.mm8", "quicksave1.mm8", "save000.mm8"}) {
-        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+        EXPECT_EQ(loadMenuRefusal(slot), profileSlotRefusal(slot)) << slot;
         EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), slot, engine->_mm8SessionResources->view()),
             mm8::SessionCompatibilityError) << slot;
     }
@@ -954,20 +954,39 @@ GAME_TEST(MM8RecruitVersionProfile, DISABLED_MigrateVersion2) {
 
 GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseVersion3) {
     // A definition that accepts the backup's version but not the primary's refuses the slot instead of loading the
-    // older backup.
+    // older backup. The Load menu hid the refused slot. It lists it, shows why it is refused and doesn't load it.
     assertRecruitVersionProvider(3, {1});
     const auto files = profileSaveFiles();
     ASSERT_TRUE(files.contains("save000.mm8.bak"));
     ASSERT_EQ(savedRecruitVersions("save000.mm8"), std::pair(2u, 2u));
     const MM8StagedSession olderBackup(Blob::fromString(files.at("save000.mm8.bak")), engine->_mm8SessionResources->view());
     ASSERT_EQ(olderBackup.party().pCharacters.mm8BindingForRoster(50).definitionVersion, 3u);
+    const std::string refusal = "MM8 save needs recruit definition 'test.version:knight' version 2 for "
+        "'test.version:alpha'. The loaded pack has version 3, which does not accept saves made with version 2";
+    EXPECT_EQ(profileSlotRefusal("save000.mm8"), refusal);
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
-    EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
-    EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
-    EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
-        "'test.version:alpha'. The loaded pack has version 3, which does not accept saves made with version 2");
+    EXPECT_EQ(loadMenuRefusal("save000.mm8"), refusal);
+    EXPECT_EQ(loadMenuRefusal("autosave.mm8"), std::string());
+    const auto &slots = saveLoadMenu()->slots();
+    const auto row = std::ranges::find(slots, "save000.mm8", &SavegameSlot::fileName);
+    ASSERT_NE(row, slots.end());
+
+    auto texts = tapes.allGUIWindowsText();
+    auto screen = tapes.screen();
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    test.startTaping();
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", row - slots.begin()));
+    game.tick();
+    game.pressGuiButton("LoadMenu_Load");
+    game.tick(3); // The pressed button asks for the load on the next frame, and a started load says so on the one after.
+    test.stopTaping();
+    EXPECT_CONTAINS(texts.flatten(), refusal);
+    EXPECT_MISSES(texts.flatten(), localization->str(LSTR_LOADING));
+    EXPECT_EQ(screen, tape(SCREEN_LOADGAME));
+    EXPECT_EQ(menu, tape(MENU_SAVELOAD));
+    EXPECT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
     game.goToMainMenu();
     EXPECT_EQ(profileSaveFiles(), files);
 }
@@ -981,7 +1000,7 @@ GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseRemovedPack) {
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
-        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+        EXPECT_EQ(loadMenuRefusal(slot), profileSlotRefusal(slot)) << slot;
     EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
         "'test.version:alpha', and no loaded recruit pack defines it");
     EXPECT_EQ(profileSlotRefusal("autosave.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 1 for "
@@ -1065,8 +1084,8 @@ GAME_TEST(MM8ClassVersionProfile, DISABLED_RefuseForm3) {
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
-    EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
-    EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
+    EXPECT_EQ(loadMenuRefusal("save000.mm8"), profileSlotRefusal("save000.mm8"));
+    EXPECT_EQ(loadMenuRefusal("autosave.mm8"), std::string());
     EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs class form 'test.version:form' version 2 for "
         "'test.version:formalpha'. The loaded class pack has version 3, which does not accept saves made with version 2");
     game.goToMainMenu();
@@ -1084,7 +1103,7 @@ GAME_TEST(MM8ClassVersionProfile, DISABLED_RefuseRemovedPack) {
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
-        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+        EXPECT_EQ(loadMenuRefusal(slot), profileSlotRefusal(slot)) << slot;
     EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs class form 'test.version:form' version 2 for "
         "'test.version:formalpha', and no loaded class pack defines it");
     EXPECT_EQ(profileSlotRefusal("autosave.mm8"), "MM8 save needs class form 'test.version:form' version 1 for "

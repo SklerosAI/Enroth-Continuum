@@ -741,7 +741,8 @@ record before rehiring it. The ordinary `MM8CustomProfile` writer, reader and re
 a retained biography and opaque item backing. The reader inspects the inactive custom body after a fresh load,
 with changed definition defaults and an inserted instance, before saving the separate custom-only occupied order.
 `MM8CustomProfile.DISABLED_RefuseRemovedManifest` runs after `VerifyRetainedProfile` with the profile's whole
-`mods` directory moved out, which is how a player removes the recruit file. The Load menu hides every custom slot.
+`mods` directory moved out, which is how a player removes the recruit file. The Load menu lists every custom slot
+with its refusal.
 A new game and a trip into the Abandoned Temple try to write over the custom autosave. Both are refused, the trip's
 status line names the off mods, and every save file keeps its bytes. The runner then puts the same manifest back
 and runs `VerifyRetainedProfile` again, which loads the untouched custom save.
@@ -754,7 +755,8 @@ menu. `DISABLED_MigrateVersion2` uses version 2, "Second Knight" at level 7 with
 the slot through the Load menu, checks the recruit kept the saved body and the files kept their bytes, then saves
 over the slot and checks the new file records version 2 and `save000.mm8.bak` holds the old file.
 `DISABLED_RefuseVersion3` uses version 3, "Third Knight" with `compatibleVersions: [1]`, which accepts the backup
-but not the primary. The Load menu hides the slot and the refusal names both versions. `DISABLED_RefuseRemovedPack`
+but not the primary. The Load menu lists the slot with a refusal that names both versions. Selecting the slot shows
+the refusal where the preview goes, and pressing Load leaves the menu open. `DISABLED_RefuseRemovedPack`
 runs with the whole `mods` directory moved out, and the refusals name the missing definition. The runner then puts
 the version 2 manifest back for `DISABLED_VerifyVersion2`, which loads the upgraded slot in a fresh process. The
 three refusing and verifying steps check that no save file changed.

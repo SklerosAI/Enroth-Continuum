@@ -15,6 +15,7 @@ struct SavegameSlot {
     std::string fileName;
     SaveGameHeader header;
     std::unique_ptr<GraphicsImage> thumbnail;
+    std::string refusal; // Why the save can't be loaded, empty when it can. Only MM8 lists such saves.
 };
 
 class GUIWindow_SaveLoad : public GUIWindow {
@@ -34,6 +35,13 @@ class GUIWindow_SaveLoad : public GUIWindow {
      */
     [[nodiscard]] bool hasSelectedSlot() const {
         return _selectedSlot < std::ssize(_slots);
+    }
+
+    /**
+     * @return                          Whether a slot is selected and its save can be loaded.
+     */
+    [[nodiscard]] bool hasLoadableSelectedSlot() const {
+        return hasSelectedSlot() && _slots[_selectedSlot].refusal.empty();
     }
 
     [[nodiscard]] const SavegameSlot &selectedSlot() const {

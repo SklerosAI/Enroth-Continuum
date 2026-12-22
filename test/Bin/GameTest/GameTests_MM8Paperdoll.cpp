@@ -2988,8 +2988,8 @@ GAME_TEST(MM8AppearanceVersionProfile, DISABLED_RefuseVersion) {
     game.pressGuiButton("MainMenu_LoadGame");
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
-    EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
-    EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
+    EXPECT_EQ(loadMenuRefusal("save000.mm8"), profileSlotRefusal("save000.mm8"));
+    EXPECT_EQ(loadMenuRefusal("autosave.mm8"), std::string());
     EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs appearance 'test:render-face' version 3 for 'mm8:roster-0'. "
         "The loaded appearance pack has version 4, which does not accept saves made with version 3");
     game.goToMainMenu();
@@ -3007,7 +3007,7 @@ GAME_TEST(MM8AppearanceVersionProfile, DISABLED_RefuseRemovedPack) {
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
-        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+        EXPECT_EQ(loadMenuRefusal(slot), profileSlotRefusal(slot)) << slot;
     EXPECT_EQ(profileSlotRefusal("save000.mm8"), "MM8 save needs appearance 'test:render-face' version 3 for 'mm8:roster-0', "
         "and no loaded appearance pack defines it");
     EXPECT_EQ(profileSlotRefusal("autosave.mm8"), "MM8 save needs appearance 'test:render-face' version 2 for 'mm8:roster-0', "

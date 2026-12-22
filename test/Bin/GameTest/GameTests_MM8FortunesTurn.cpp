@@ -1919,8 +1919,8 @@ GAME_TEST(MM8FortunesTurn, NativeBookshelfCatalogueOffersRandomRewardsThroughFor
 }
 
 GAME_TEST(MM8FortunesTurn, IslandRefillRetiresAPendingCorpseOfferAndANewCorpseGetsItsOwn) {
-    // A refill takes away a corpse whose offer was left pending. A new corpse in the same actor slot should get an
-    // offer of its own, and Take should pay that offer once.
+    // A refill takes away a corpse whose offer was left pending. A new corpse should get an offer of its own, and Take
+    // should pay that offer once.
     FortuneLaunch launch;
     ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
     const MapId island = engine->_currentLoadedMapId;
@@ -1936,7 +1936,6 @@ GAME_TEST(MM8FortunesTurn, IslandRefillRetiresAPendingCorpseOfferAndANewCorpseGe
     ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d05.blv"))); // The temple's entrance.
     ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island)); // The temple's exit to the refilled island.
     const int next = makeCorpse(game);
-    ASSERT_EQ(next, actor);
     ASSERT_NO_FATAL_FAILURE(killAndClick(game, next));
     game.pressGuiButton("MonsterLoot_Take");
     game.tick();

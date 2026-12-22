@@ -575,10 +575,15 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
     constexpr MonsterId blockerId = static_cast<MonsterId>(109); // Another monster of the shooter's family.
     ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
     engine->config->debug.NoDamage.setValue(false);
-    engine->config->debug.NoActors.setValue(true);
-    game.teleportTo(pMapTable->GetMapInfo("d05.blv"), Vec3f(-3008, -1696, 2464), 90);
-    engine->config->debug.NoActors.setValue(false);
-    const std::optional<gf_combat::IndoorLane> lane = gf_combat::findIndoorLane(shooterDistance + 256, 128);
+    std::optional<gf_combat::IndoorLane> lane;
+    for (const char *map : {"d05.blv", "d07.blv", "d09.blv", "d16.blv", "d19.blv", "d27.blv", "d36.blv"}) {
+        engine->config->debug.NoActors.setValue(true);
+        game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(), 0);
+        engine->config->debug.NoActors.setValue(false);
+        lane = gf_combat::findIndoorLane(shooterDistance + 256, 128);
+        if (lane)
+            break;
+    }
     ASSERT_TRUE(lane);
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);

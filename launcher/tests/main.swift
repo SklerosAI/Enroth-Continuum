@@ -389,25 +389,21 @@ for build in [GameBuild.mm6, .fork, .upstream] {
 
 // Atlas writes its MM8 gameplay choices into the profile's ini and keeps everything else in the file.
 precondition(GameBuild.mm8ConfigName == "enroth-continuum-mm8.ini")
-for chestPages in [false, true] {
-    for monstersBlockingShots in [false, true] {
-        let values = GameBuild.mm8GameplayConfig(chestPages: chestPages, monstersBlockingShots: monstersBlockingShots)
-        precondition(values.first { $0.key == "fix_chest_overflow" }?.value == (chestPages ? "true" : "false"))
-        precondition(values.first { $0.key == "fix_mm8_monsters_blocking_shots" }?.value
-                     == (monstersBlockingShots ? "true" : "false"))
-    }
+for monstersBlockingShots in [false, true] {
+    precondition(GameBuild.mm8GameplayConfig(monstersBlockingShots: monstersBlockingShots).map(\.value)
+                 == [monstersBlockingShots ? "true" : "false"])
 }
-let chestPagesOff = [(key: "fix_chest_overflow", value: "false")]
-precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay", in: "")
-             == "[gameplay]\nfix_chest_overflow = false\n")
-precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay",
+let shotsOff = [(key: "fix_mm8_monsters_blocking_shots", value: "false")]
+precondition(GameBuild.settingConfigValues(shotsOff, section: "gameplay", in: "")
+             == "[gameplay]\nfix_mm8_monsters_blocking_shots = false\n")
+precondition(GameBuild.settingConfigValues(shotsOff, section: "gameplay",
                                            in: "[window]\nmode = windowed\n\n[gameplay]\n; Default is 'true'.\n"
-                                               + "fix_chest_overflow = true\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
+                                               + "fix_mm8_monsters_blocking_shots = true\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
              == "[window]\nmode = windowed\n\n[gameplay]\n; Default is 'true'.\n"
-                + "fix_chest_overflow = false\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
-precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay",
+                + "fix_mm8_monsters_blocking_shots = false\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
+precondition(GameBuild.settingConfigValues(shotsOff, section: "gameplay",
                                            in: "[gameplay]\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
-             == "[gameplay]\nfix_map_timers = true\nfix_chest_overflow = false\n\n[audio]\nmusic = 1\n")
-precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay", in: "[audio]\nmusic = 1")
-             == "[audio]\nmusic = 1\n\n[gameplay]\nfix_chest_overflow = false\n")
+             == "[gameplay]\nfix_map_timers = true\nfix_mm8_monsters_blocking_shots = false\n\n[audio]\nmusic = 1\n")
+precondition(GameBuild.settingConfigValues(shotsOff, section: "gameplay", in: "[audio]\nmusic = 1")
+             == "[audio]\nmusic = 1\n\n[gameplay]\nfix_mm8_monsters_blocking_shots = false\n")
 print("MM8 Atlas gameplay config checks passed")

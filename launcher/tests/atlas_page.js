@@ -249,20 +249,8 @@ window.Atlas.receive(state({mm8VendorRefreshOnEntry: false, vendorRefreshOnEntry
 document.getElementById('mm8-vendor-refresh-toggle').click();
 assert.strictEqual(sent.at(-1), 'mm8-vendor-refresh-on');
 
-// MM8 chest pages default on when no choice was saved, and the row sits right after Fortune's Turn.
-assert(html.indexOf('id="mm8-chest-pages-toggle"') > html.indexOf('id="mm8-fortunes-turn-toggle"'));
-window.Atlas.receive(state({}));
-assert.strictEqual(document.getElementById('mm8-chest-pages-toggle').textContent, 'Turn off');
-assert.match(document.getElementById('mm8-chest-pages-status').textContent, /^On/);
-document.getElementById('mm8-chest-pages-toggle').click();
-assert.strictEqual(sent.at(-1), 'mm8-chest-pages-off');
-window.Atlas.receive(state({mm8ChestPages: false}));
-assert.match(document.getElementById('mm8-chest-pages-status').textContent, /^Off/);
-document.getElementById('mm8-chest-pages-toggle').click();
-assert.strictEqual(sent.at(-1), 'mm8-chest-pages-on');
-
-// The indoor shot fix is off unless the player turns it on, and its row follows chest pages.
-assert(html.indexOf('id="mm8-monsters-blocking-shots-toggle"') > html.indexOf('id="mm8-chest-pages-toggle"'));
+// The indoor shot fix is off unless the player turns it on, and its row follows Fortune's Turn.
+assert(html.indexOf('id="mm8-monsters-blocking-shots-toggle"') > html.indexOf('id="mm8-fortunes-turn-toggle"'));
 window.Atlas.receive(state({}));
 assert.strictEqual(document.getElementById('mm8-monsters-blocking-shots-toggle').textContent, 'Turn on');
 assert.match(document.getElementById('mm8-monsters-blocking-shots-status').textContent, /^Off/);

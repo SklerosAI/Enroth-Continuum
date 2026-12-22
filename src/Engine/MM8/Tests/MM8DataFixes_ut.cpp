@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
@@ -146,5 +148,75 @@ UNIT_TEST(MM8DataFixes, VoltylBorderRecognizesTheOriginalBitmap) {
     std::string changedEntry(entry.str());
     changedEntry.back() ^= 1;
     EXPECT_FALSE(mm8::fixVoltylBorder(GameTitle::MM8, "voltylX", changedEntry, &untouched));
+    EXPECT_TRUE(std::ranges::equal(untouched.pixels(), original.image.pixels()));
+}
+
+UNIT_TEST(MM8DataFixes, ScoreBackgroundFringeBecomesIndexZero) {
+    // The scoreBG icon drew a pale fringe along the right edge of the food basket.
+    constexpr int width = 170;
+    constexpr int height = 23;
+    const std::array<std::pair<int, int>, 15> fringe = {{
+        {39, 11}, {38, 12}, {39, 12}, {37, 13}, {38, 13}, {36, 14}, {37, 14}, {35, 15},
+        {36, 15}, {34, 16}, {35, 16}, {33, 17}, {34, 17}, {32, 18}, {33, 18}
+    }};
+    GrayscaleImage before = GrayscaleImage::uninitialized(width, height);
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++)
+            before[y][x] = 1 + (x + y * width) % 255;
+    GrayscaleImage image = GrayscaleImage::copy(before);
+    mm8::removeScoreBackgroundFringe(&image);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            const bool cleared = std::ranges::contains(fringe, std::pair(x, y));
+            EXPECT_EQ(image[y][x], cleared ? 0 : before[y][x]) << "at " << x << ", " << y;
+        }
+    }
+}
+
+UNIT_TEST(MM8DataFixes, ScoreBackgroundLeavesUnrecognizedDataAlone) {
+    // Only the exact original scoreBG entry loses its fringe. Other bytes, names and titles stay as supplied.
+    const std::string unknown(2162, 'x');
+    const GrayscaleImage opaque = GrayscaleImage::solid(9, 170, 23);
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7, GameTitle::MM8}) {
+        GrayscaleImage image = GrayscaleImage::copy(opaque);
+        EXPECT_FALSE(mm8::fixScoreBackground(title, "scoreBG", unknown, &image));
+        EXPECT_TRUE(std::ranges::equal(image.pixels(), opaque.pixels()));
+    }
+}
+
+UNIT_TEST(MM8DataFixes, ScoreBackgroundRecognizesTheOriginalIcon) {
+    // The original scoreBG icon drew a pale fringe along the right edge of the food basket.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    LodReader icons;
+    icons.open(data->read("data/icons.lod"));
+    const Blob entry = icons.read("scorebg");
+    const LodImage original = lod::decodeImage(entry);
+    ASSERT_TRUE(original.zeroIsTransparent);
+
+    GrayscaleImage fixed = GrayscaleImage::copy(original.image);
+    ASSERT_TRUE(mm8::fixScoreBackground(GameTitle::MM8, "SCOREBG", entry.str(), &fixed));
+    size_t changed = 0;
+    size_t transparent = 0;
+    for (int y = 0; y < 23; y++) {
+        for (int x = 0; x < 170; x++) {
+            if (fixed[y][x] != original.image[y][x]) {
+                EXPECT_TRUE(x >= 32 && x <= 39 && y >= 11 && y <= 18) << "at " << x << ", " << y;
+                EXPECT_EQ(fixed[y][x], 0) << "at " << x << ", " << y;
+                changed++;
+            }
+            transparent += fixed[y][x] == 0;
+        }
+    }
+    EXPECT_EQ(changed, 15);
+    EXPECT_EQ(transparent, 2674);
+
+    GrayscaleImage untouched = GrayscaleImage::copy(original.image);
+    EXPECT_FALSE(mm8::fixScoreBackground(GameTitle::MM8, "topbar", entry.str(), &untouched));
+    EXPECT_FALSE(mm8::fixScoreBackground(GameTitle::MM7, "scoreBG", entry.str(), &untouched));
+    std::string changedEntry(entry.str());
+    changedEntry.back() ^= 1;
+    EXPECT_FALSE(mm8::fixScoreBackground(GameTitle::MM8, "scoreBG", changedEntry, &untouched));
     EXPECT_TRUE(std::ranges::equal(untouched.pixels(), original.image.pixels()));
 }

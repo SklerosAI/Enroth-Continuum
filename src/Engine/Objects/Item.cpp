@@ -328,7 +328,7 @@ bool Item::GenerateArtifact() {
         pParty->initializeCollectedArtifactsFromOwnedItems();
 
     for (ItemId i : allSpawnableArtifacts()) {
-        const bool unavailable = collectionMode ? pParty->isArtifactCollected[i] : pParty->isArtifactGenerated[i];
+        const bool unavailable = pParty->isArtifactGenerated[i] || (collectionMode && pParty->isArtifactCollected[i]);
         if (unavailable) {
             ++artifactsGenerated;
         } else {

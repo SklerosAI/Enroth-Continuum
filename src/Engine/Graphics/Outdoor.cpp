@@ -693,6 +693,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             architectRing = arcomage::storedArchitectRing(delta.chests);
             const std::vector<Chest_MM7> discardedChests = delta.chests;
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
+            releaseRefilledChestArtifacts(discardedChests, delta.chests);
             delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;
@@ -709,6 +710,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             reconstruct(static_cast<const OutdoorDelta_MM7 &>(delta), this);
         if (storedRing)
             mm8::restoreStoredWarlordRing(*storedRing);
+        if (architectRing)
+            arcomage::restoreStoredArchitectRing(*architectRing);
 
         if (respawnTimed || respawnInitial)
             ddm.lastRespawnDay = days_played;

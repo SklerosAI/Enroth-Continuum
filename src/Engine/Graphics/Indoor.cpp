@@ -424,6 +424,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         auto weather = delta.weather; // MM8 keeps the map's timer tail here.
         const std::vector<Chest_MM7> discardedChests = delta.chests;
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
+        releaseRefilledChestArtifacts(discardedChests, delta.chests);
         delta.header = header;
         delta.visibleOutlines = visibleOutlines;
         delta.lastVisitTime = lastVisitTime;

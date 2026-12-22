@@ -539,7 +539,7 @@ void takeMonsterLootPopup() {
     if (!lootPopup->mm8ReceiptKey().empty()) {
         if (!mm8::takeFortuneOffer(lootPopup->mm8ReceiptKey()))
             return;
-        auto remaining = std::move(clickedRewards);
+        auto remaining = std::exchange(clickedRewards, {});
         closeMonsterLootPopup();
         clickedRewards = std::move(remaining);
         openNextClickedReward();
@@ -552,7 +552,7 @@ void takeMonsterLootPopup() {
     MonsterLootOffer offer = lootPopup->offer();
     std::optional<int> recipient = lootPopup->bookshelfRecipient();
     auto remaining = kind == GUIWindow_MonsterLoot::Kind::Clicked ?
-                     std::move(clickedRewards) : std::vector<ClickedLootReward>();
+                     std::exchange(clickedRewards, {}) : std::vector<ClickedLootReward>();
     closeMonsterLootPopup();
     if (kind == GUIWindow_MonsterLoot::Kind::Ore || kind == GUIWindow_MonsterLoot::Kind::Bounty ||
         kind == GUIWindow_MonsterLoot::Kind::Enchantment)
@@ -620,8 +620,7 @@ void chooseMM8HorseshoeSkillPoints(int skillPoints) {
 }
 
 void closeMonsterLootPopup() {
-    if (lootPopup && lootPopup->isClickedLoot())
-        clickedRewards.clear();
+    const bool clicked = lootPopup && lootPopup->isClickedLoot();
     if (lootPopup && lootPopup->mm8ReceiptKey().empty() && lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Ore && engine->gameTitle() == GameTitle::MM6) {
         mm6::takeFortuneItem(lootPopup->offer().item);
     } else if (lootPopup && lootPopup->mm8ReceiptKey().empty() && lootPopup->kind() == GUIWindow_MonsterLoot::Kind::Ore) {
@@ -636,6 +635,14 @@ void closeMonsterLootPopup() {
         current_screen_type = previousScreen;
         gameTimer->setPaused(timerWasPaused);
     }
+    if (clicked)
+        openNextClickedReward();
+}
+
+void discardMonsterLootPopup() {
+    clickedRewards.clear();
+    pendingEnchant.reset();
+    lootPopup.reset();
 }
 
 bool monsterLootPopupOpen() {

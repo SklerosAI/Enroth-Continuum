@@ -74,6 +74,11 @@ void openMonsterLootPopup(int actorId);
 void rerollMonsterLootPopup();
 void takeMonsterLootPopup();
 void closeMonsterLootPopup();
+/**
+ * Drops the open loot popup, the clicked rewards queued behind it and a pending enchantment reroll without giving the
+ * party anything. The caller owns the screen type and the game timer.
+ */
+void discardMonsterLootPopup();
 bool monsterLootPopupOpen();
 
 // Scope random script rewards to a direct click on a decoration or face.

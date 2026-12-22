@@ -20,6 +20,7 @@
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ChestTable.h"
@@ -105,6 +106,41 @@ GAME_TEST(MM7MonsterLootReroll, ClickedRandomScriptItemUsesSamePopup) {
     DecorationInteraction(0, Pid::decoration(0));
     EXPECT_FALSE(monsterLootPopupOpen());
     EXPECT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+    pParty->takeHoldingItem();
+}
+
+GAME_TEST(MM7MonsterLootReroll, ClosingOneClickedRewardKeepsTheNext) {
+    // Closing the first of two clicked random rewards with Escape threw the second one away.
+    if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
+        GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
+    game.startNewGame();
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
+    ASSERT_FALSE(pLevelDecorations.empty());
+    constexpr int eventId = 32000;
+    pLevelDecorations[0].uEventID = eventId;
+    for (int step : {0, 1}) {
+        EvtInstruction give(EVENT_GiveItem);
+        give.step = step;
+        give.data.give_item_descr = {ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_ANY, ITEM_NULL};
+        engine->_localEventMap.add(eventId, give);
+    }
+    EvtInstruction exit(EVENT_Exit);
+    exit.step = 2;
+    engine->_localEventMap.add(eventId, exit);
+    pParty->takeHoldingItem();
+    DecorationInteraction(0, Pid::decoration(0));
+    ASSERT_TRUE(monsterLootPopupOpen());
+    auto popupTape = tapes.custom([] { return monsterLootPopupOpen(); });
+    auto holdingTape = tapes.custom([] { return pParty->pPickedItem.itemId != ITEM_NULL; });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+
+    EXPECT_EQ(popupTape, tape(true, false));
+    EXPECT_EQ(holdingTape, tape(false, true));
     pParty->takeHoldingItem();
 }
 
@@ -436,6 +472,73 @@ GAME_TEST(MM7FortunesTurn, WeaponEnchantRerollSpendsOneCastAndKeepsWeapon) {
     game.tick();
     EXPECT_FALSE(monsterLootPopupOpen());
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM7FortunesTurn, QuickLoadDropsTheOpenOreReward) {
+    // Quick loading with the ore smith's reward popup open put the reward on the loaded party's cursor.
+    if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
+        GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
+    game.startNewGame();
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave.
+    game.tick();
+    const std::string quickSave = getCurrentQuickSave();
+    ASSERT_TRUE(engine->_globalEventMap.hasEvent(501));
+    pParty->setHoldingItem(Item(ITEM_STALT_LACED_ORE));
+    current_screen_type = SCREEN_NPC_DIALOGUE;
+    runEvent(EvtContext(EVT_SOURCE_GLOBAL, 501), 8);
+    ASSERT_TRUE(monsterLootPopupOpen());
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    auto holdingTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto popupTape = tapes.custom([] { return monsterLootPopupOpen(); });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_F9); // Quickload.
+    game.skipLoadingScreen();
+
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, quickSave);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(popupTape, tape(true, false));
+    EXPECT_EQ(holdingTape, tape(ITEM_NULL));
+}
+
+GAME_TEST(MM7FortunesTurn, QuickLoadForgetsThePendingEnchantReroll) {
+    // Quick loading during an Enchant Item cast kept its reroll pending, and the next cancelled cast in the loaded game
+    // opened a free reroll of the weapon in that backpack slot.
+    if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
+        GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
+    game.startNewGame();
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
+    Character &caster = pParty->pCharacters[3];
+    caster.inventory.clear();
+    caster.inventory.add(Pointi(0, 0), Item(ITEM_CHAMPION_SWORD))->specialEnchantment = ITEM_ENCHANTMENT_OF_FLAME;
+    caster.pActiveSkills[SKILL_WATER] = CombinedSkillValue(10, MASTERY_GRANDMASTER);
+    caster.bHaveSpell[SPELL_WATER_ENCHANT_ITEM] = true;
+    game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave.
+    game.tick();
+    const std::string quickSave = getCurrentQuickSave();
+    caster.inventory.entry(Pointi(0, 0))->specialEnchantment = ITEM_ENCHANTMENT_NULL;
+    game.castSpell(3, SPELL_WATER_ENCHANT_ITEM);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.tick();
+    ASSERT_NE(caster.inventory.entry(Pointi(0, 0))->specialEnchantment, ITEM_ENCHANTMENT_NULL);
+    ASSERT_EQ(current_screen_type, SCREEN_CASTING);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9); // Quickload.
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, quickSave);
+    auto popupTape = tapes.custom([] { return monsterLootPopupOpen(); });
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    game.castSpell(3, SPELL_WATER_ENCHANT_ITEM);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+
+    EXPECT_CONTAINS(screenTape, SCREEN_CASTING);
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+    EXPECT_EQ(popupTape, tape(false));
 }
 
 GAME_TEST(MM7AllArtifactsEngine, CollectsAllTwentyNineAndIgnoresVanillaCap) {

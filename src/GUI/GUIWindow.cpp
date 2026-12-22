@@ -1228,7 +1228,7 @@ void WindowManager::DeleteAllVisibleWindows() {
     pGUIWindow_BranchlessDialogue = nullptr;
     window_SpeakInHouse = nullptr;
     pGUIWindow_CurrentChest = nullptr;
-    closeMonsterLootPopup();
+    discardMonsterLootPopup();
     pGUIWindow_CurrentMenu = nullptr;
 
     // Only primary window should be left now

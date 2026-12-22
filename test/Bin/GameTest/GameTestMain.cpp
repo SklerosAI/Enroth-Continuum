@@ -302,6 +302,11 @@ static constexpr std::array<std::string_view, 4> mm8FortunePaidProfileFilters = 
     mm8FortunePaidProfileWriteFilter, "MM8FortunePaidProfile.DISABLED_VerifyDisabledProfile",
     "MM8FortunePaidProfile.DISABLED_ContinueProfile", "MM8FortunePaidProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8FortuneHeapTreeProfileWriteFilter = "MM8FortuneHeapTreeProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 4> mm8FortuneHeapTreeProfileFilters = {
+    mm8FortuneHeapTreeProfileWriteFilter, "MM8FortuneHeapTreeProfile.DISABLED_VerifyDisabledProfile",
+    "MM8FortuneHeapTreeProfile.DISABLED_ContinueProfile", "MM8FortuneHeapTreeProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8PartyDeathProfileWriteFilter = "MM8PartyDeathProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8PartyDeathProfileCaptureFilter = "MM8PartyDeathProfile.DISABLED_CaptureRetainedProfile";
 static constexpr std::array<std::string_view, 4> mm8PartyDeathProfileFilters = {
@@ -1113,7 +1118,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsPanelFilter ||
             filter == mm8SavePreviewsProportionsFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
-            filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
+            filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneHeapTreeProfileWriteFilter ||
+            filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
             filter == mm8WriteFailureTravelProfileWriteFilter ||
@@ -1151,6 +1157,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8SavePreviewsFilters, filter) ||
             std::ranges::contains(mm8ShopProfileFilters, filter) || std::ranges::contains(mm8VendorProfileFilters, filter) ||
             std::ranges::contains(mm8HorseshoeProfileFilters, filter) || std::ranges::contains(mm8FortunePaidProfileFilters, filter) ||
+            std::ranges::contains(mm8FortuneHeapTreeProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneEnchantProfileFilters, filter) || std::ranges::contains(mm8FortuneBountyProfileFilters, filter) ||
             std::ranges::contains(mm8EnhancedMinotaurProfileFilters, filter) || std::ranges::contains(mm8DragoonProfileFilters, filter) ||
             std::ranges::contains(mm8MapNotesProfileFilters, filter) || std::ranges::contains(mm8TravelSpellProfileFilters, filter) ||

@@ -778,6 +778,19 @@ The continuing process rerolls the chest until it shows an item that needs ident
 are identified, because that chest ships with the flag that identifies its loot. It then takes the authored item and
 quicksaves. The last process finds the chest closed to rerolls and rewrites no save.
 
+Apart from the bookshelves, the trash heaps (global events 281 to 283) are the only clicked random rewards in the
+shipped MM8 scripts. `MM8FortunesTurn.*` checks a pending offer from the Ravenshore heap through a trip into d09, a
+refill of Ravenshore and the HUD other-loot switch, and a pending Topaz trade at the Murmurwoods tree through the
+switch. The exact disabled `MM8FortuneHeapTreeProfile.DISABLED_WriteProfile`,
+`MM8FortuneHeapTreeProfile.DISABLED_VerifyDisabledProfile`, `MM8FortuneHeapTreeProfile.DISABLED_ContinueProfile` and
+`MM8FortuneHeapTreeProfile.DISABLED_VerifyRetainedProfile` run in four separate processes, in that order, through the
+same native disposable-profile guards.
+`ENROTH_MM8_MONSTER_LOOT_REROLL` is `1` for every process but the disabled one, where it stays unset. The writer leaves
+a Topaz trade and a heap offer pending and saves in Ravenshore with the heap emptied. The disabled process finds both
+offers kept, gets the switch prompt from the heap and from the tree, keeps a second Topaz in hand and rewrites no save.
+The continuing process reopens both offers, takes each once and quicksaves. The last process finds nothing pending,
+gets nothing more from the heap and rewrites no save.
+
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
 chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
 vanilla turn-mode and quit cues.

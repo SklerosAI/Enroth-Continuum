@@ -17,6 +17,7 @@
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
+#include "MM8MissileDataTestHelpers.h"
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
@@ -57,6 +58,8 @@
 #include "Utility/ScopedRollback.h"
 #include "Utility/ScopeGuard.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+
+namespace md = missile_data_test;
 
 namespace {
 class FortuneLaunch {
@@ -232,6 +235,34 @@ void enchantCell(EngineController &game, Pointi cell) {
     game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + cell * 32 + Pointi(16, 16));
     for (int frame = 0; frame < 100 && current_screen_type == SCREEN_CASTING; ++frame)
         game.tick();
+}
+
+std::optional<int> heapEvent() {
+    // The global event the Ravenshore trash heap runs on its next click, while Ravenshore is loaded.
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out02.odm") || uCurrentlyLoadedLevelType != LEVEL_OUTDOOR ||
+        pLevelDecorations.size() <= md::trashIndex)
+        return std::nullopt;
+    return md::trashEvent();
+}
+
+std::vector<std::string> receiptKeys() {
+    std::vector<std::string> result;
+    for (const auto &[key, receipt] : pParty->mm8Fortune.offers)
+        result.push_back(key);
+    return result;
+}
+
+int consumedReceipts() {
+    return static_cast<int>(std::ranges::count(pParty->mm8Fortune.offers | std::views::values, true, &mm8::FortuneOffer::consumed));
+}
+
+int murmurwoodsTree(EngineController &game) {
+    // Stands where the Temple of the Sun's exit arrives in Murmurwoods and returns the tree that trades a Topaz.
+    game.teleportTo(pMapTable->GetMapInfo("out07.odm"), Vec3f(-9754, -10226, 1890), 0);
+    const auto found = std::ranges::find(pLevelDecorations, 455, &LevelDecoration::uEventID);
+    if (found == pLevelDecorations.end())
+        throw Exception("Murmurwoods has no Topaz tree");
+    return found - pLevelDecorations.begin();
 }
 
 } // namespace
@@ -2452,4 +2483,170 @@ GAME_TEST(MM8FortunesTurn, PendingTopazTradeAtTheMurmurwoodsTreeSurvivesARefillA
     EXPECT_EQ(topazes, tape(1, 0, 1));
     EXPECT_EQ(receipts, tape(0, 1, 0));
     EXPECT_EQ(gold.size(), 1);
+}
+
+GAME_TEST(MM8FortunesTurn, PendingTrashHeapOfferSurvivesATripIntoTheMerchantHouseAndBack) {
+    // A trash heap offer left pending should survive a trip from Ravenshore into the Merchant House of Alvar and back.
+    // The next click on the emptied heap should reopen that same offer, and Take should hand it over once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+    auto heap = tapes.custom([] { return heapEvent(); });
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receipts = tapes.custom([] { return receiptKeys(); });
+    auto consumed = tapes.custom([] { return consumedReceipts(); });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 503, pMapTable->GetMapInfo("d09.blv"))); // The out02 door into d09.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, ravenshore)); // d09's exit.
+    ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_EQ(heap, tape<std::optional<int>>(282, 284, std::nullopt, 284));
+    ASSERT_EQ(keys.size(), 5); // None, the offer, none, the same offer, none.
+    EXPECT_FALSE(keys[1].empty());
+    EXPECT_EQ(keys[3], keys[1]);
+    ASSERT_EQ(shown.size(), 5);
+    EXPECT_EQ(shown[3], shown[1]);
+    EXPECT_EQ(held, tape(ITEM_NULL, *shown[1]));
+    EXPECT_EQ(receipts, tape(std::vector<std::string>(), std::vector{keys[1]}));
+    EXPECT_EQ(consumed, tape(0, 1));
+}
+
+GAME_TEST(MM8FortunesTurn, RefillRetiresAPendingTrashHeapOfferAndTheRestockedHeapMakesAFreshOne) {
+    // A refill of Ravenshore restocks its trash heap. It should retire the offer left pending at the heap, and the next
+    // click should run the restocked heap for a fresh offer that Take hands over once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ScopedRollback refill(&pMapTable->pInfos[ravenshore].respawnIntervalDays, 0u); // Ravenshore refills on every visit.
+    ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+    auto heap = tapes.custom([] { return heapEvent(); });
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receipts = tapes.custom([] { return receiptKeys(); });
+    auto consumed = tapes.custom([] { return consumedReceipts(); });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 503, pMapTable->GetMapInfo("d09.blv"))); // The out02 door into d09.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, ravenshore)); // d09's exit to the refilled Ravenshore.
+    ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_EQ(heap, tape<std::optional<int>>(282, 284, std::nullopt, 282, 284));
+    ASSERT_EQ(keys.size(), 5); // None, the first offer, none, the fresh offer, none.
+    EXPECT_FALSE(keys[1].empty());
+    EXPECT_FALSE(keys[3].empty());
+    EXPECT_NE(keys[3], keys[1]);
+    ASSERT_EQ(shown.size(), 5);
+    EXPECT_EQ(held, tape(ITEM_NULL, *shown[3]));
+    EXPECT_EQ(receipts, tape(std::vector<std::string>(), std::vector{keys[1]}, std::vector<std::string>(), std::vector{keys[3]}));
+    EXPECT_EQ(consumed, tape(0, 1));
+}
+
+GAME_TEST(MM8FortunesTurn, PendingTrashHeapOfferWaitsWhileOtherLootIsOffAndReopensWhenItIsBackOn) {
+    // With Fortune's Turn other loot switched off, a click on the emptied trash heap should keep its pending offer and
+    // ask for the switch. Switching it back on should reopen that same offer, and Take should hand it over once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(md::trashMap(game));
+    auto heap = tapes.custom([] { return heapEvent(); });
+    auto switched = tapes.custom([] { return otherLootRerollSwitchedOn(); });
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receipts = tapes.custom([] { return receiptKeys(); });
+    auto consumed = tapes.custom([] { return consumedReceipts(); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(md::clickTrash(game));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_EQ(heap, tape<std::optional<int>>(282, 284));
+    EXPECT_EQ(switched, tape(true, false, true));
+    ASSERT_EQ(keys.size(), 5); // None, the offer, none while switched off, the same offer, none.
+    EXPECT_FALSE(keys[1].empty());
+    EXPECT_EQ(keys[3], keys[1]);
+    ASSERT_EQ(shown.size(), 5);
+    EXPECT_EQ(shown[3], shown[1]);
+    EXPECT_EQ(held, tape(ITEM_NULL, *shown[1]));
+    EXPECT_EQ(receipts, tape(std::vector<std::string>(), std::vector{keys[1]}));
+    EXPECT_EQ(consumed, tape(0, 1));
+    EXPECT_CONTAINS(status, "Enable Fortune's Turn other loot to claim this pending reward.");
+}
+
+GAME_TEST(MM8FortunesTurn, PendingTopazTradeWaitsWhileOtherLootIsOffAndLeavesASecondTopazInHand) {
+    // With Fortune's Turn other loot switched off, a click on the Murmurwoods tree with a pending Topaz trade should
+    // keep the offer, ask for the switch and leave a second Topaz in hand. Switching it back on should reopen that same
+    // offer, and Take should hand it over once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    const ItemId topaz = static_cast<ItemId>(182);
+    const int tree = murmurwoodsTree(game);
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, std::to_underlying(topaz)));
+    auto switched = tapes.custom([] { return otherLootRerollSwitchedOn(); });
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto topazes = tapes.custom([=] { return ore_test::countItem(*pParty, topaz); });
+    auto receipts = tapes.custom([] { return receiptKeys(); });
+    auto consumed = tapes.custom([] { return consumedReceipts(); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    ASSERT_NO_FATAL_FAILURE(clickDecoration(game, tree));
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, std::to_underlying(topaz))); // A second Topaz, which a repeated trade would take.
+    ASSERT_NO_FATAL_FAILURE(clickDecoration(game, tree));
+    ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(clickDecoration(game, tree));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_EQ(switched, tape(true, false, true));
+    ASSERT_EQ(keys.size(), 5); // None, the offer, none while switched off, the same offer, none.
+    EXPECT_FALSE(keys[1].empty());
+    EXPECT_EQ(keys[3], keys[1]);
+    ASSERT_EQ(shown.size(), 5);
+    EXPECT_EQ(shown[3], shown[1]);
+    EXPECT_EQ(held, tape(topaz, ITEM_NULL, topaz, ITEM_NULL, *shown[1]));
+    EXPECT_EQ(topazes, tape(1, 0, 1));
+    EXPECT_EQ(receipts, tape(std::vector<std::string>(), std::vector{keys[1]}));
+    EXPECT_EQ(consumed, tape(0, 1));
+    EXPECT_CONTAINS(status, "Enable Fortune's Turn other loot to claim this pending reward.");
 }

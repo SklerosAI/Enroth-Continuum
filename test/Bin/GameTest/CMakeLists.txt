@@ -179,6 +179,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8FortuneProfile.cpp
         GameTests_MM8FortuneOffersProfile.cpp
         GameTests_MM8FortunePaidProfile.cpp
+        GameTests_MM8FortuneHeapTreeProfile.cpp
         GameTests_MM8HorseshoeProfile.cpp
         GameTests_MM8VendorProfile.cpp
         GameTests_MM8FortuneEnchantProfile.cpp

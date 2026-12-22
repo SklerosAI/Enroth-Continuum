@@ -721,8 +721,6 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
 - [ ] **BOOK-09** Verify every reachable collectible buyer, trade, fountain, well, shrine, skill challenge and other
   special interaction.
 - [ ] **BOOK-10** Record actual absence for inherited MM6/MM7-only side systems instead of inventing MM8 equivalents.
-  The [inherited side-system ledger](mm8-data-and-rules.md#inherited-side-system-ledger) classifies each system.
-  The Seer's native lost-item topic stays open.
 
 Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellbook](../src/GUI/UI/MM8Spellbook.cpp),
 [beacon owners](../src/Engine/Snapshots/MM8BeaconResources.h), [Arcomage rules](../src/Engine/MM8/MM8ArcomageRules.h),

@@ -827,7 +827,7 @@ struct ShopVenue {
     int guardBit; // 0 = unguarded. Other values are original MM8 denial bits, not completion prerequisites.
     int admissionBit = 0; // The bit the door needs set, 0 = none.
 };
-static constexpr std::array<ShopVenue, 24> shopVenues = {{
+static constexpr std::array<ShopVenue, 28> shopVenues = {{
     {"out01.odm", 171, 1, HOUSE_TYPE_WEAPON_SHOP, 0},
     {"out01.odm", 173, 15, HOUSE_TYPE_ARMOR_SHOP, 0},
     {"out01.odm", 175, 29, HOUSE_TYPE_MAGIC_SHOP, 0},
@@ -852,26 +852,24 @@ static constexpr std::array<ShopVenue, 24> shopVenues = {{
     {"out13.odm", 173, 21, HOUSE_TYPE_ARMOR_SHOP, 0},
     {"out13.odm", 175, 35, HOUSE_TYPE_MAGIC_SHOP, 0},
     {"out13.odm", 177, 46, HOUSE_TYPE_ALCHEMY_SHOP, 0},
-}};
-
-// Balthazar Lair's shop doors open a wrecked house instead until the Minotaur quest bit is set.
-static constexpr std::array<ShopVenue, 4> lairShopVenues = {{
+    // Balthazar Lair's shop doors open the wrecked house below instead until the Minotaur quest bit is set.
     {"d24.blv", 464, 6, HOUSE_TYPE_WEAPON_SHOP, 0, 23},
     {"d24.blv", 466, 20, HOUSE_TYPE_ARMOR_SHOP, 0, 23},
     {"d24.blv", 468, 34, HOUSE_TYPE_MAGIC_SHOP, 0, 23},
     {"d24.blv", 470, 47, HOUSE_TYPE_ALCHEMY_SHOP, 0, 23},
 }};
+static constexpr int wreckedLairHouse = 405;
 
-static std::vector<ShopVenue> everyShopVenue() {
-    // Every door in MM8 that opens a weapon, armor, magic or alchemy shop.
-    std::vector<ShopVenue> result(shopVenues.begin(), shopVenues.end());
-    result.insert(result.end(), lairShopVenues.begin(), lairShopVenues.end());
-    return result;
+static void admitParty(const ShopVenue &venue) {
+    // Puts the door's quest bits where the door lets the party in.
+    if (venue.guardBit)
+        pParty->_questBits.reset(static_cast<QuestBit>(venue.guardBit));
+    if (venue.admissionBit)
+        pParty->_questBits.set(static_cast<QuestBit>(venue.admissionBit));
 }
 
-static void enterIndoorShopDoor(EngineController &game, const ShopVenue &venue) {
+static bool tryIndoorDoor(EngineController &game, const ShopVenue &venue, HouseId house) {
     // Stands in front of each face carrying the venue's event and presses Space, or clicks it, until the house opens.
-    const HouseId house = static_cast<HouseId>(venue.house);
     game.goToGame();
     if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(venue.map))
         game.teleportTo(pMapTable->GetMapInfo(venue.map), {-4458, -1472, -3007}, 180);
@@ -907,7 +905,7 @@ static void enterIndoorShopDoor(EngineController &game, const ShopVenue &venue) 
                 game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
                 game.tick();
                 if (opened())
-                    return;
+                    return true;
                 game.goToGame();
                 try {
                     game.pointMouseAtFace(index);
@@ -917,12 +915,17 @@ static void enterIndoorShopDoor(EngineController &game, const ShopVenue &venue) 
                     // The face is hidden from this spot, the next one may see it.
                 }
                 if (opened())
-                    return;
+                    return true;
                 game.goToGame();
             }
         }
     }
-    FAIL() << "No " << venue.map << " event " << venue.event << " door opened house " << venue.house;
+    return false;
+}
+
+static void enterIndoorShopDoor(EngineController &game, const ShopVenue &venue) {
+    if (!tryIndoorDoor(game, venue, static_cast<HouseId>(venue.house)))
+        FAIL() << "No " << venue.map << " event " << venue.event << " door opened house " << venue.house;
 }
 
 static int originalShopSlots(HouseType type) {
@@ -952,21 +955,52 @@ static void enterAuthoredShopVenue(EngineController &game, const ShopVenue &venu
     ASSERT_EQ(houseTable[static_cast<HouseId>(venue.house)].uType, venue.type);
 }
 
-GAME_TEST(MM8Shops, EveryAuthoredOutdoorVenueOpensBothNativeStockBanks) {
-    // Explicit door placement/open hours/clear denial bits are fixtures, not campaign acquisition claims.
+GAME_TEST(MM8Shops, EveryAuthoredVenueOpensBothNativeStockBanksAndTheLairShopsOnlyOnceTheLairIsDrained) {
+    // Every MM8 shop door opens both stock banks, and Balthazar Lair's shop doors open no shop until the Minotaur
+    // quest has drained the lair. Explicit door placement/open hours/clear denial bits are fixtures, not campaign
+    // acquisition claims.
     createClassProfileHero(game);
     const bool oldNoDamage = engine->config->debug.NoDamage.value();
-    ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(oldNoDamage); });
+    const bool oldNoActors = engine->config->debug.NoActors.value();
+    ScopeGuard restoreDebug([&] {
+        engine->config->debug.NoDamage.setValue(oldNoDamage);
+        engine->config->debug.NoActors.setValue(oldNoActors);
+    });
     engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    const auto lairDoorHouse = [](int house) {
+        return house == wreckedLairHouse || std::ranges::any_of(shopVenues, [house](const ShopVenue &venue) {
+            return venue.admissionBit && venue.house == house;
+        });
+    };
+    auto houseTape = tapes.custom([] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse ? std::to_underlying(window_SpeakInHouse->houseId()) : 0;
+    });
+
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(23)]);
+    int flooded = 0;
+    test.startTaping();
+    for (const ShopVenue &venue : shopVenues) {
+        if (!venue.admissionBit)
+            continue;
+        SCOPED_TRACE(fmt::format("flooded map={}, event={}, house={}", venue.map, venue.event, venue.house));
+        flooded += tryIndoorDoor(game, venue, static_cast<HouseId>(wreckedLairHouse));
+    }
+    game.goToGame();
+    test.stopTaping();
+    const size_t floodedFrames = houseTape.size();
+
     for (const ShopVenue &venue : shopVenues) {
         SCOPED_TRACE(fmt::format("map={}, event={}, house={}", venue.map, venue.event, venue.house));
         const HouseId house = static_cast<HouseId>(venue.house);
         const QuestBit bit = static_cast<QuestBit>(venue.guardBit);
         const bool previousBit = venue.guardBit && pParty->_questBits[bit];
         ScopeGuard restoreBit([&] { if (venue.guardBit) pParty->_questBits.set(bit, previousBit); });
-        if (venue.guardBit)
-            pParty->_questBits.reset(bit); // Preserve the authored conditional route; do not fabricate a completed quest.
+        admitParty(venue);
         pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) + Duration::fromHours(9);
+        if (venue.admissionBit)
+            test.startTaping();
+        ScopeGuard endTaping([&] { if (venue.admissionBit) test.stopTaping(); });
         for (bool special : {false, true}) {
             enterAuthoredShopVenue(game, venue);
             game.pressGuiButton(special ? "HouseDialogue_Option1" : "HouseDialogue_Option0");
@@ -997,14 +1031,13 @@ GAME_TEST(MM8Shops, EveryAuthoredOutdoorVenueOpensBothNativeStockBanks) {
             game.goToGame(); // Reentry through real input also exercises persistence before the special-bank selection.
         }
     }
-}
 
-static void admitParty(const ShopVenue &venue) {
-    // Puts the door's quest bits where the door lets the party in.
-    if (venue.guardBit)
-        pParty->_questBits.reset(static_cast<QuestBit>(venue.guardBit));
-    if (venue.admissionBit)
-        pParty->_questBits.set(static_cast<QuestBit>(venue.admissionBit));
+    const AccessibleVector<int> whileFlooded(houseTape.begin(), houseTape.begin() + floodedFrames);
+    const AccessibleVector<int> onceDrained(houseTape.begin() + floodedFrames, houseTape.end());
+    EXPECT_FALSE(whileFlooded.containsAny(6, 20, 34, 47));
+    EXPECT_EQ(whileFlooded.filter(lairDoorHouse), AccessibleVector<int>(flooded, wreckedLairHouse));
+    EXPECT_EQ(onceDrained.filter(lairDoorHouse), tape(6, 6, 20, 20, 34, 34, 47, 47));
+    testing::Test::RecordProperty("flooded_lair_doors_opening_the_wrecked_house", flooded);
 }
 
 static void venueService(EngineController &game, const ShopVenue &venue, DialogueId service) {
@@ -1028,7 +1061,7 @@ GAME_TEST(MM8Shops, ControlClickOnAShelfAtEveryVenueBuysAtTheFullPriceBecauseNoM
     });
     engine->config->debug.NoDamage.setValue(true);
     engine->config->debug.NoActors.setValue(true);
-    for (const ShopVenue &venue : everyShopVenue()) {
+    for (const ShopVenue &venue : shopVenues) {
         SCOPED_TRACE(fmt::format("map={}, event={}, house={}", venue.map, venue.event, venue.house));
         const HouseId house = static_cast<HouseId>(venue.house);
         hero.inventory.clear();
@@ -1084,7 +1117,7 @@ GAME_TEST(MM8Shops, EveryVenueSellsBuysBackIdentifiesAndRepairs) {
     });
     engine->config->debug.NoDamage.setValue(true);
     engine->config->debug.NoActors.setValue(true);
-    for (const ShopVenue &venue : everyShopVenue()) {
+    for (const ShopVenue &venue : shopVenues) {
         SCOPED_TRACE(fmt::format("map={}, event={}, house={}", venue.map, venue.event, venue.house));
         const HouseId house = static_cast<HouseId>(venue.house);
         const bool alchemist = venue.type == HOUSE_TYPE_ALCHEMY_SHOP;
@@ -1867,8 +1900,7 @@ GAME_TEST(MM8Shops, NativeVenueCallbacksUseOriginalConfigurationDrawsCountsAndWh
         const QuestBit bit = static_cast<QuestBit>(venue.guardBit);
         const bool previousBit = venue.guardBit && pParty->_questBits[bit];
         MM_AT_SCOPE_EXIT(if (venue.guardBit) pParty->_questBits.set(bit, previousBit));
-        if (venue.guardBit)
-            pParty->_questBits.reset(bit);
+        admitParty(venue);
         pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) + Duration::fromHours(9);
         ASSERT_NO_FATAL_FAILURE(enterAuthoredShopVenue(game, venue));
         auto *shop = dynamic_cast<GUIWindow_Shop *>(window_SpeakInHouse.get());
@@ -1959,12 +1991,12 @@ GAME_TEST(MM8Shops, NativeVenueCallbacksUseOriginalConfigurationDrawsCountsAndWh
     }
     EXPECT_EQ(metadataRows, 134);
     EXPECT_GT(clubReplacements, 0);
-    EXPECT_EQ(venues, 24);
-    EXPECT_EQ(banks, 48);
-    EXPECT_EQ(records, 456);
-    EXPECT_EQ(delegates, 396);
-    EXPECT_EQ(kindDraws, 168);
-    EXPECT_EQ(recipes, 30);
+    EXPECT_EQ(venues, 28);
+    EXPECT_EQ(banks, 56);
+    EXPECT_EQ(records, 532);
+    EXPECT_EQ(delegates, 460);
+    EXPECT_EQ(kindDraws, 196);
+    EXPECT_EQ(recipes, 36);
     testing::Test::RecordProperty("initialized_games", 1);
     testing::Test::RecordProperty("native_shop_configuration_rows", metadataRows);
     testing::Test::RecordProperty("native_standard_magic_club_replacements", clubReplacements);

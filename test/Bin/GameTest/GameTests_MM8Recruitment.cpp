@@ -329,6 +329,61 @@ GAME_TEST(MM8Recruitment, DialogueTurnBasedRefusalKeepsParty) {
     EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
 }
 
+GAME_TEST(MM8Recruitment, ConfirmationLeavesTheHeldItemAndFullPacksAlone) {
+    // Confirming a recruit, whether the recruit joins or a full party refuses, must leave the held item on the
+    // cursor and every pack as it was, and register the recruit at the Inn.
+    for (bool fullParty : {false, true}) {
+        SCOPED_TRACE(fullParty);
+        game.goToMainMenu();
+        createHero(game);
+        const std::vector<size_t> members = fullParty ? std::vector<size_t>{0, 3, 4, 5, 6} : std::vector<size_t>{0};
+        pParty->pCharacters.setActiveRosterIds(members);
+        for (size_t i = 1; i < members.size(); ++i)
+            GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
+        Item filler;
+        for (int native = 2; native < 500; ++native) {
+            Item candidate;
+            mm8::setItemIdIntoNull(&candidate, static_cast<ItemId>(native), 1);
+            if (candidate.type() != ITEM_TYPE_GOLD && candidate.inventorySize() == Sizei(1, 1)) {
+                filler = candidate;
+                break;
+            }
+        }
+        ASSERT_NE(filler.itemId, ITEM_NULL);
+        for (Character &body : pParty->pCharacters) {
+            while (body.inventory.tryAdd(filler)) {}
+            ASSERT_FALSE(body.inventory.findSpace(filler));
+        }
+        Item held;
+        mm8::setItemIdIntoNull(&held, static_cast<ItemId>(1));
+        game.runGameRoutine([&] { pParty->setHoldingItem(held); });
+        talkToRosterRecruit(game);
+        pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+        auto rosterTape = tapes.custom(&rosterIds);
+        auto cursorTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto packsTape = tapes.custom([members] {
+            std::vector<std::vector<int>> result;
+            for (size_t id : members)
+                result.push_back(backpack(pParty->pCharacters.rosterAt(id)));
+            result.push_back(backpack(pParty->pCharacters.rosterAt(2)));
+            return result;
+        });
+        auto groundTape = tapes.mapItemCount();
+        auto registeredTape = tapes.questBit(static_cast<QuestBit>(402));
+        test.startTaping();
+        game.tick();
+
+        pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+        test.stopTaping();
+
+        EXPECT_EQ(rosterTape, fullParty ? tape(members) : tape(members, std::vector<size_t>{0, 2}));
+        EXPECT_EQ(cursorTape, tape(held.itemId));
+        EXPECT_EQ(packsTape.size(), 1u);
+        EXPECT_EQ(groundTape.size(), 1u);
+        EXPECT_EQ(registeredTape, tape(false, true));
+    }
+}
+
 GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
     createHero(game);
     // Place the native recruit at the first-map alchemist to exercise the resident UI independently of street talk.

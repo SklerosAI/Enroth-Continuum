@@ -70,10 +70,10 @@ static ShelfCounts savedShelfCounts(std::string_view name) {
 }
 
 static void beginShelfProcess() {
-    // Fortune's Turn off, so both shelves run their own script, and no monsters in the library.
+    // Fortune's Turn off, so both shelves run their own script.
     engine->config->gameplay.MM8MonsterLootRerollInGame.setValue(false);
     engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
-    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoActors.setValue(false); // An MM8 save or load refuses a world without its actors.
 }
 
 static void clickLibraryShelf(EngineController &game, int eventId) {

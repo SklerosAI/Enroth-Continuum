@@ -1063,8 +1063,10 @@ GAME_TEST(MM8DungeonTravel, TempleFindsTheProphecyInAnyMembersPack) {
             pParty->_questBits.set(findThem); // Progression fixture, Pascella Tisk asked for the book.
             ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[carrier].inventory, prophecies));
             walkThroughTempleDoor(game, temple);
-            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-            game.tick();
+            if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+                game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+                game.tick();
+            } // Selecting the already-active portrait opens inspection.
             ASSERT_EQ(pParty->activeCharacterIndex(), 0);
 
             auto map = tapes.map();

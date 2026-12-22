@@ -425,6 +425,62 @@ GAME_TEST(MM8DungeonTravel, YaardrakesCaveDoorLandsThePartyOnARampItSlidesDown) 
     EXPECT_EQ(recoveringTape, tape({false, false}));
 }
 
+GAME_TEST(MM8DungeonTravel, WarCampSecretPlateStandsThePartyOnTheLedgeWhetherTheGateOfTheTilesBelowIsOpenOrNot) {
+    // The secret plate in the War Camp's north alcove sends the party to a point 89 units under the top of the ledge
+    // that rings the tile room. The party stands on the ledge, never on the tiles under it, so the gate those tiles
+    // open stays as it was, and it lands there the same way with that gate open.
+    engine->config->debug.NoActors.setValue(true); // Only a fall may change the party's hit points.
+    createDungeonParty(game);
+    engine->config->debug.NoDamage.setValue(false);
+    const MapId camp = pMapTable->GetMapInfo("d30.blv");
+    game.teleportTo(camp, Vec3f(-790, 384, 1), 0); // On the floor strip west of the tiles, facing east.
+    game.goToGame();
+    settleOnArrivalFloor(game);
+    const auto door = [](int id) { return std::ranges::find(pIndoor->doors, id, &BLVDoor::doorId)->state; };
+    const auto walk = [&](const auto &done) {
+        game.pressKey(PlatformKey::KEY_UP);
+        for (int frame = 0; frame < 30 && !done(); ++frame)
+            game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+    };
+    const auto waitOpen = [&](int id) {
+        for (int frame = 0; frame < 100 && door(id) != DOOR_OPEN; ++frame)
+            game.tick(); // The gate rises.
+    };
+    auto mapTape = tapes.map();
+    auto hpTape = charTapes.hps();
+    auto eastGateTape = tapes.doorState(5);
+    auto northGateTape = tapes.doorState(6);
+    auto alcoveGateTape = tapes.doorState(7);
+    test.startTaping();
+
+    walk([&] { return door(7) != DOOR_CLOSED; }); // East over two tiles, the second one opens the plate's alcove.
+    waitOpen(7);
+    for (bool northGateOpen : {false, true}) {
+        SCOPED_TRACE(northGateOpen);
+        if (northGateOpen) {
+            game.teleportTo(camp, Vec3f(0, 800, 1), 270); // On the north floor strip, facing the tiles.
+            walk([&] { return door(6) != DOOR_CLOSED; }); // South onto the row of tiles that opens the north gate.
+            waitOpen(6);
+        }
+        ASSERT_EQ(door(6), northGateOpen ? DOOR_OPEN : DOOR_CLOSED);
+        game.teleportTo(camp, Vec3f(0, 800, 1), 90); // On the north floor strip, facing the alcove.
+        walk([] { return pParty->pos.z > 600; }); // North through the alcove's gate onto the plate.
+        settleOnArrivalFloor(game);
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(0, 640));
+        EXPECT_EQ(pParty->_viewYaw, 1536);
+        expectOnFloor(1, 81, 768);
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(mapTape, tape(camp));
+    EXPECT_EQ(hpTape.size(), 1);
+    EXPECT_EQ(eastGateTape, tape(DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN)); // The first tile east of the strip opens it.
+    EXPECT_EQ(northGateTape, tape(DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN));
+    EXPECT_EQ(alcoveGateTape, tape(DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN));
+}
+
 GAME_TEST(MM8DungeonTravel, DrainedLairUsesNativeStillImageWithoutOpeningMovie) {
     createDungeonParty(game);
     const auto arrivals = nativeDungeonArrivals();

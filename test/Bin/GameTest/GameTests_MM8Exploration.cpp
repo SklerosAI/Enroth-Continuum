@@ -30,6 +30,7 @@ static constexpr int firstBrazier = 102; // Switches light group 1 and the brazi
 static constexpr int secretPanel = 13; // A secret wall panel of the temple, which opens door 3.
 static constexpr int secretDoor = 3;
 static constexpr int outpostSwitch = 14; // The Pirate Outpost's secret wall switch, which works doors 4 and 5.
+static constexpr QuestBit pirateLeaderKilled = static_cast<QuestBit>(6); // Dagger Wound shows the Pirate Outpost once its leader is dead or the council has sent the party after the Regnan fleet.
 
 static void createExplorationParty(EngineController &game) {
     createClassProfileHero(game);
@@ -172,6 +173,9 @@ GAME_TEST(MM8Exploration, PirateOutpostShowsItsSecretsOnlyToPerceptionTwoAndItsS
     // difficulty. Its hidden wall switch works its two doors whether the party sees it marked or not.
     engine->config->debug.NoActors.setValue(true); // The secrets are about the walls.
     createExplorationParty(game);
+    pParty->_questBits.set(pirateLeaderKilled); // Declared quest fixture.
+    walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));
+    walkThroughTempleDoor(game, pMapTable->GetMapInfo("out01.odm")); // Dagger Wound's load script puts the outpost up.
     useDungeonFace(game, 502);
     game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
     finishDungeonTransition(game, pMapTable->GetMapInfo("d06.blv"));

@@ -4195,6 +4195,16 @@ Hiring stays consistent at every party size: the last member can't leave, a full
 leaves and the recruit takes the fifth slot. Declined offers, dismissals and rehires keep each recruit's body, gear
 and Inn record, and a fifth-slot recruit travels like anyone else.
 
+### EVT-09
+
+Every MM8 event that gives an item pays once and keeps it, with full packs, an item on the cursor and any
+party size. Clicking again pays nothing more. The one scripted reward no player can reach is recorded as unreachable.
+
+### EVT-19
+
+Repeated clicks, dialogues closed or reopened halfway, full packs and a held item never replay an event or pay a
+reward twice. Silver Dust is no longer offered again once the party has bought it.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

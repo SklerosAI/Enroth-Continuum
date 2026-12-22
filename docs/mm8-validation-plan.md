@@ -533,3 +533,6 @@ hundred whole requirements.
 
 Recruiting covers empty and full parties, the fifth slot, declines, dismissals and rehires, inactive inventory
 and travel on the current roster code. The round reaches ninety-four of two hundred whole requirements.
+
+Event rewards pay once under every cursor, pack and party-size combination, and the round's only unreached
+reward script is shown to be unreachable. The round reaches ninety-six of two hundred whole requirements.

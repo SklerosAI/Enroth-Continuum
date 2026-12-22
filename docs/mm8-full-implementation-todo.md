@@ -568,7 +568,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [x] **EVT-08** Implement SpecialJump's authored launch, carried movement, collision/release and complete save/load
   ownership. The native script census contains seven instructions across three scripts. Authored-timer, explicitly
   synthetic Space-face, collision/input-release and fresh-profile continuation controls pass; campaign acceptance remains open.
-- [ ] **EVT-09** Verify event item/recruit rewards under full party, full inventory, occupied cursor and repeated
+- [x] **EVT-09** Verify event item/recruit rewards under full party, full inventory, occupied cursor and repeated
   execution.
 - [ ] **EVT-10** Verify on-load, on-leave, reload, periodic and date-trigger registration, evaluation and dispatch
   order.
@@ -586,7 +586,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   quest/lore-only shelves, empty shelves, prerequisites and once-only behavior.
 - [ ] **EVT-18** Verify wells, fountains, barrels, shrines, altars, pedestals, containers and other authored clickable
   objects against the finite content ledger, including costs, limits, traps and refusal paths where present.
-- [ ] **EVT-19** Verify repeated clicks, canceled interactions, full inventory and interrupted dialogue cannot replay
+- [x] **EVT-19** Verify repeated clicks, canceled interactions, full inventory and interrupted dialogue cannot replay
   unrelated event effects or grant an already-consumed reward.
 - [ ] **EVT-20** Verify each interactive object's consumed/use-count state across exit/re-entry, native reset rules
   and fresh-process save/load.

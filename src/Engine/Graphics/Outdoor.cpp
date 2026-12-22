@@ -300,7 +300,7 @@ bool OutdoorLocation::Initialize(std::string_view filename, int days_played,
 
         Load(filename, days_played, respawn_interval_days, outdoors_was_respawned);
 
-        if (engine->gameTitle() == GameTitle::MM7 && isMapUnderwater(engine->_currentLoadedMapId))
+        if (isMapUnderwater(engine->gameTitle(), engine->_currentLoadedMapId))
             SetUnderwaterFog();
 
         return true;
@@ -460,7 +460,7 @@ void OutdoorLocation::SetFog() {
         weather.flags &= ~MAP_WEATHER_FOGGY;
     }
 
-    if (isMapUnderwater(map_id))
+    if (isMapUnderwater(engine->gameTitle(), map_id))
         SetUnderwaterFog();
 }
 
@@ -1853,7 +1853,7 @@ int GetCeilingHeight(int Party_X, signed int Party_Y, int Party_ZHeight, int *pF
 //----- (00464851) --------------------------------------------------------
 void OutdoorLocation::SetUnderwaterFog() {
     weather.fogWeakDistance = 50;
-    weather.fogStrongDistance = 2000;
+    weather.fogStrongDistance = engine->gameTitle() == GameTitle::MM8 ? 5000 : 2000; // MM8-Rel.exe 0x464107.
     // day_fogrange_3 = 25000;
 }
 

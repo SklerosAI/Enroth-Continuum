@@ -1075,7 +1075,7 @@ void loadAndPrepareBLV(MapId mapid, bool bLoading) {
     pBLVRenderParams->uPartyEyeSectorID = 0;
     pBspRenderer->Clear();
 
-    engine->SetUnderwater(engine->gameTitle() == GameTitle::MM7 && isMapUnderwater(mapid));
+    engine->SetUnderwater(isMapUnderwater(engine->gameTitle(), mapid));
 
     pParty->_delayedReactionTimer = 0_ticks;
 

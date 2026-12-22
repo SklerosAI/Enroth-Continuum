@@ -278,7 +278,7 @@ void Io::KeyboardInputHandler::ProcessGameplayAction(InputAction action) {
 
         bool enoughMana = pParty->activeCharacter().mana >= uRequiredMana;
 
-        if (quickSpellNumber == SPELL_NONE || engine->IsUnderwater() || !enoughMana) {
+        if (quickSpellNumber == SPELL_NONE || engine->underwaterBlocksCasting() || !enoughMana) {
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Attack, 0, 0);
         } else {
             // TODO(Nik-RE-dev): why next frame?

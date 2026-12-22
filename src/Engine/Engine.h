@@ -138,6 +138,13 @@ class Engine {
 
     inline bool IsUnderwater() const { return is_underwater; }
     inline void SetUnderwater(bool is_underwater) { this->is_underwater = is_underwater; }
+
+    /**
+     * @return                          Whether being underwater keeps the party from casting spells and reading
+     *                                  scrolls. MM8-Rel.exe never shows that refusal, so the Plane of Water allows both.
+     */
+    inline bool underwaterBlocksCasting() const { return is_underwater && gameTitle() != GameTitle::MM8; }
+
     inline bool IsSaturateFaces() const { return is_saturate_faces; }
     inline void SetSaturateFaces(bool is_saturate_faces) { this->is_saturate_faces = is_saturate_faces; }
     inline bool IsFog() const { return is_fog; }

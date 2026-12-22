@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -798,6 +799,37 @@ GAME_TEST(MM8DungeonTravel, PlanePortalsAndAnUnaskedExitArriveAtTheirScriptedPoi
         EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
         EXPECT_EQ(pParty->_viewPitch, move.data.move_map_descr.pitch);
     }
+}
+
+GAME_TEST(MM8DungeonTravel, PlaneOfWaterPortalTakesThePartyUnderwaterAndThePortalBackBringsItOut) {
+    // The party never went underwater in the Plane of Water. Its portal from Ravage Roaming puts the party underwater,
+    // in the plane's thick sea fog, and the plane's portal back to Ravage Roaming brings it out again.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId ravage = pMapTable->GetMapInfo("out08.odm");
+    const MapId water = pMapTable->GetMapInfo("elemw.odm");
+    loadDungeonSource(game, ravage, arrivals);
+    auto frames = tapes.custom([] {
+        return std::tuple(engine->_currentLoadedMapId, engine->IsUnderwater(), pOutdoor->weather.fogWeakDistance,
+                          pOutdoor->weather.fogStrongDistance);
+    });
+    test.startTaping();
+    game.tick();
+
+    useDungeonFace(game, 508);
+    expectAuthoredDialog(dungeonMove(508));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, water);
+    useDungeonFace(game, 505);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, ravage);
+    test.stopTaping();
+
+    const auto places = frames.map([](const auto &frame) { return std::pair(std::get<0>(frame), std::get<1>(frame)); });
+    EXPECT_EQ(places.unique(), tape(std::pair(ravage, false), std::pair(water, true), std::pair(ravage, false)));
+    const auto underwater = frames.filter([water](const auto &frame) { return std::get<0>(frame) == water; });
+    const auto fog = underwater.map([](const auto &frame) { return std::pair(std::get<2>(frame), std::get<3>(frame)); });
+    EXPECT_EQ(fog.unique(), tape(std::pair(50, 5000)));
 }
 
 GAME_TEST(MM8DungeonTravel, CancelledDoorKeepsTheQuestBitItsScriptSetsBeforeTheDialog) {

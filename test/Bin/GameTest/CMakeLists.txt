@@ -85,6 +85,7 @@ set(GAME_TEST_MAIN_SOURCES
     GameTests_MM8GMAxeInput.cpp
     GameTests_MM8WaterWalkCadence.cpp
     GameTests_MM8Hazards.cpp
+    GameTests_MM8Underwater.cpp
     GameTests_MM8ClubGenerationInput.cpp
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp

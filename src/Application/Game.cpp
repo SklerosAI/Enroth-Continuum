@@ -1103,7 +1103,7 @@ void Game::processQueuedMessages() {
             }
             case UIMSG_CastQuickSpell:
             case UIMSG_CastQuickSpellAtActor: {
-                if (engine->IsUnderwater()) {
+                if (engine->underwaterBlocksCasting()) {
                     engine->_statusBar->setEvent(LSTR_YOU_CAN_NOT_DO_THAT_WHILE_YOU_ARE);
                     pAudioPlayer->playUISound(SOUND_error);
                     continue;
@@ -1482,7 +1482,7 @@ void Game::processQueuedMessages() {
                 if (pTurnEngine->turn_stage == TE_MOVEMENT) {
                     continue;
                 }
-                if (engine->IsUnderwater()) {
+                if (engine->underwaterBlocksCasting()) {
                     engine->_statusBar->setEvent(LSTR_YOU_CAN_NOT_DO_THAT_WHILE_YOU_ARE);
                     pAudioPlayer->playUISound(SOUND_error);
                 } else {

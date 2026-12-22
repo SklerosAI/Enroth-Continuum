@@ -773,7 +773,7 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     ai_near_actors_targets_pid.resize(configLimit, Pid());
     ai_near_actors_ids.resize(configLimit);
 
-    engine->SetUnderwater(engine->gameTitle() == GameTitle::MM7 && isMapUnderwater(transitionMapId));
+    engine->SetUnderwater(isMapUnderwater(engine->gameTitle(), transitionMapId));
 
     // Contact history is per-map, never a saved geometry reference. Native MM8 DoPrepareWorld4641FB
     // clears its word before either map loader, including file loads. Indoors that zero is the comparison
@@ -1331,7 +1331,10 @@ void InitializeTurnBasedAnimations(void *_this) {
 
 //----- (0046BDA8) --------------------------------------------------------
 int GetGravityStrength() {
-    return engine->config->gameplay.Gravity.value();
+    const int gravity = engine->config->gameplay.Gravity.value();
+    if (engine->gameTitle() == GameTitle::MM8 && engine->IsUnderwater())
+        return std::min(gravity, 1); // MM8-Rel.exe 0x46BAB0 pulls with 1 underwater and 5 elsewhere.
+    return gravity;
 }
 
 void sub_44861E_set_texture_indoor(unsigned int uFaceCog, std::string_view filename) {

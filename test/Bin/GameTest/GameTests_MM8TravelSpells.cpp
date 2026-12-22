@@ -1557,7 +1557,7 @@ void site(EngineController &game, MapId map, Vec3f position) {
     for (PartyBuff key : {PARTY_BUFF_FLY, PARTY_BUFF_WATER_WALK, PARTY_BUFF_FEATHER_FALL})
         pParty->pPartyBuffs[key].Reset();
     gameTimer->setPaused(true);
-    EXPECT_FALSE(engine->IsUnderwater()); // The native MM8 map loader never acquires MM7's underwater UI state.
+    EXPECT_FALSE(engine->IsUnderwater()); // No site here is the Plane of Water, the one map MM8 plays underwater.
 }
 
 void cast(EngineController &game, int caster, SpellId spell, bool held, Mastery learned, PartyFlags flags,

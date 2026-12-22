@@ -349,7 +349,7 @@ Current unresolved questions belong to the selected route and evidence class, ra
 schedule. The continuing MM8 validation plan and open questions retain the detailed native references.
 
 - **Rule and source contracts.** Preserve the accepted held-travel, Hour of Power and map-note contracts.
-  Extend remaining source/route/import domains. Exact S24 setup rounding remains a native precision question.
+  Extend remaining source/route/import domains. GF-S24 settles ordinary calendar setup rounding.
   Existing timer/date owners are not missing implementation.
 - **Membership and pending actions.** Preserve retained identities through inactive state, reorder, dismiss/rehire,
   registered forms and delayed transactions. Keep inactive-zero compatibility policy separate from native intent.

@@ -131,7 +131,7 @@ paid acquisition. Verify source-specific cost/refusal timing, full inventory, re
 and once-only benefit.
 
 R3 reuses the existing opening and regional service journeys. Native periodic timer owners and scheduling already
-exist. Exact S24 floating-point setup rounding remains a narrower reference question. Resolve only the unsupported
+exist, and GF-S24 settles their calendar setup rounding. Resolve only the unsupported
 state or timer boundary consumed by the chosen route before extending it. Preserve accepted Lloyd/Town Portal,
 map-note, guild/service and Hour of Power contracts while resolving their remaining domains. Include an authored indoor-item
 placement witness when the selected dungeon consumes that disputed path. Do not assume its native intent from a

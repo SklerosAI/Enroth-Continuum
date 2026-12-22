@@ -229,6 +229,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CampaignTopicRefresh.cpp
         GameTests_MM8EarlyQuestProfile.cpp
         GameTests_MM8Perception.cpp
+        GameTests_MM8MapEventsProfile.cpp
         GameTests_MM8MapTimersProfile.cpp
         GameTests_MM8RegionalJourneyProfile.cpp
         GameTests_MM8MapTimers.cpp

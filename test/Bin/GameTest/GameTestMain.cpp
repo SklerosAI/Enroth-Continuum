@@ -434,6 +434,10 @@ static constexpr std::string_view mm8MapTimersProfileWriteFilter = "MM8MapTimers
 static constexpr std::array<std::string_view, 3> mm8MapTimersProfileFilters = {
     mm8MapTimersProfileWriteFilter, "MM8MapTimersProfile.DISABLED_ContinueProfile", "MM8MapTimersProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8MapEventsProfileWriteFilter = "MM8MapEventsProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8MapEventsProfileFilters = {
+    mm8MapEventsProfileWriteFilter, "MM8MapEventsProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8JourneyProfileWriteFilter = "MM8JourneyProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8JourneyProfileFilters = {
     mm8JourneyProfileWriteFilter, "MM8JourneyProfile.DISABLED_ContinueProfile", "MM8JourneyProfile.DISABLED_VerifyRetainedProfile",
@@ -1226,7 +1230,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8PartyDeathProfileWriteFilter || filter == mm8PartyDeathLethalFrameFilter || filter == mm8MagicGuildProfileWriteFilter ||
             filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter ||
             filter == mm8BookshelfProfileWriteFilter || filter == mm8UseCountProfileWriteFilter || filter == mm8UseCountGateProfileWriteFilter ||
-            filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
+            filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
+            filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8PetProfileReadFilter ||
             std::ranges::contains(mm8FamilyProgressionFilters, filter) ||
             std::ranges::contains(mm8InventoryOwnershipProfileFilters, filter) ||
@@ -1262,6 +1267,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8MapTimersProfileFilters, filter) ||
+            std::ranges::contains(mm8MapEventsProfileFilters, filter) ||
             std::ranges::contains(mm8RegionalJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8EarlyQuestProfileFilters, filter) ||

@@ -915,6 +915,17 @@ selection, rebinding, both exit routes, conflict refusal and serialized configur
 isolated disabled hidden-OpenGL capture for the Controls screen and page two. These share the existing explicit
 single-filter capture admission and do not launch a visible game window.
 
+### Map event triggers
+
+`MM8MapTimers.*` runs synthetic periodic banks through registration, polling and callback transitions, and two
+shipped timers through real doors and rest input. Dagger Wound's 10:00 greeting is checked after a temple trip through
+10:00 with the timer fix on and off, and the Temple of the Sun's five-minute countdown on a second entry. The exact
+disabled `MM8MapEventsProfile.DISABLED_WriteProfile` and `MM8MapEventsProfile.DISABLED_VerifyProfile` run in that
+order through the disposable-profile guard, with monsters left in and no damage. The writer walks into the Abandoned
+Temple, quicksaves and quick-loads there, and leaves by the temple's door. The second process loads the quicksave and
+leaves the same way. Each load runs the temple's arrival script, whose priest greets the party, and no leave script.
+The door runs the leave script. The quicksave must not change.
+
 ### Date-bank runtime and persistence
 
 `MM8DateRuntime.*` and `MM8DateSchedule.*` cover native registration, retained raw bytes and calendar bounds.

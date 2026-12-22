@@ -509,9 +509,10 @@ date and reload operations in source order. It publishes a periodic alarm and fi
 uses a map lifecycle epoch to stop an old bank after a callback starts leaving or loading a map. No reference to a
 bank element survives the callback. The policy is selected when the map bank is registered.
 
-Ordinary year/month/week setup bypasses the daily hook and uses the unborrowed clock. It retains the integer-period
-approximation. Exact original floating-point calendar rounding remains an open S24 precision boundary. The opening
-map's authored daily greeting occurs at 10:00 after ordinary 09:00 creation.
+Ordinary year/month/week setup bypasses the daily hook and uses the unborrowed clock. Its first alarm and every
+non-daily rearm convert the period through whole seconds, as the original does, at the native C runtime's 53-bit
+precision rather than every ambient DirectX precision mode (GF-S24). Validation and the long first setup keep their
+integer periods. The opening map's authored daily greeting occurs at 10:00 after ordinary 09:00 creation.
 
 Alternate half-minute countdowns remain a rebuilt RAM bank rather than newly persisted pending alarms. The
 correction-disabled branch retains its previous scheduling and still conserves the raw native tail. The global

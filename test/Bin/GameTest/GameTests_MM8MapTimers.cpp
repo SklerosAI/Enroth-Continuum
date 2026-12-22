@@ -2,10 +2,12 @@
 #include <array>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ChestTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Application/GameConfig.h"
@@ -21,8 +23,12 @@
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8DateSchedule.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Tables/MapTable.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIRest.h"
 #include "Library/Lod/LodReader.h"
 #include "Utility/ScopeGuard.h"
 
@@ -173,6 +179,35 @@ static mm8::MapTimerTail parkedOutdoorTail(std::string_view name) {
     for (size_t index = 0; index < result.size(); ++index)
         result[index] = static_cast<uint8_t>(delta.weather.field_2F4[index]);
     return result;
+}
+
+static void waitInRestScreen(EngineController &game, std::initializer_list<Pointi> buttons) {
+    // Opens the rest screen, waits through each wait button in turn and closes the screen.
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    for (Pointi button : buttons) {
+        game.pressAndReleaseButton(BUTTON_LEFT, button);
+        game.tick();
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks);
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void answerIslandGreeting(EngineController &game) {
+    // Gives the island's timers a poll, and closes the greeting if one opened.
+    for (int frame = 0; frame < 20 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
+        game.tick(); // Timers are polled every thirty game seconds.
+    if (current_screen_type != SCREEN_NPC_DIALOGUE)
+        return;
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    for (int frame = 0; frame < 4 && current_screen_type != SCREEN_GAME; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 } // namespace map_timer_test
@@ -353,4 +388,84 @@ GAME_TEST(MM8MapTimers, OrdinaryLoopUsesNativeWeeklySetupAndConvertedAnnualRearm
     EXPECT_EQ(fixTape, tape(true));
     EXPECT_EQ(counterTape, tape(0, 1, 0, 1, 2));
     EXPECT_EQ(tailTape, tape(weeklyTail, annualTail, firstFiring, secondFiring)); // The ordinary weekly timer owns no word.
+}
+
+GAME_TEST(MM8MapTimers, IslandGreetingWaitsForTheNextTenOClockAfterATempleTrip) {
+    // Dagger Wound's greeting is a daily timer at 10:00. A party that spends 10:00 in the Abandoned Temple hears it at
+    // the next 10:00 on the island. With the timer fix off the island greets it as soon as it comes back.
+    const bool fix = engine->config->gameplay.FixMapTimers.value();
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] {
+        engine->config->gameplay.FixMapTimers.setValue(fix);
+        engine->config->debug.NoActors.setValue(noActors);
+    });
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    const QuestBit greeted = static_cast<QuestBit>(232);
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        game.goToMainMenu();
+        engine->config->gameplay.FixMapTimers.setValue(true);
+        createClassProfileHero(game);
+        engine->config->debug.NoActors.setValue(true);
+        engine->config->gameplay.FixMapTimers.setValue(fixed); // Read when a map registers its timers.
+        ASSERT_EQ(engine->_currentLoadedMapId, island);
+        ASSERT_FALSE(pParty->_questBits[greeted]);
+        auto map = tapes.map();
+        auto bit = tapes.questBit(greeted);
+        auto greeting = tapes.custom([] {
+            if (current_screen_type != SCREEN_NPC_DIALOGUE || speakingNpcId != 31)
+                return std::optional<int64_t>();
+            return std::optional<int64_t>(pParty->GetPlayingTime().toHours());
+        });
+        test.startTaping();
+        travel(game, 501); // The temple entrance on the island. The temple's priest greets the party.
+        ASSERT_EQ(engine->_currentLoadedMapId, temple);
+        map_timer_test::waitInRestScreen(game, {{190, 287}}); // Wait 1 hour, through 10:00.
+        travel(game, 501); // The temple's exit back to the island.
+        ASSERT_EQ(engine->_currentLoadedMapId, island);
+        map_timer_test::answerIslandGreeting(game);
+        // Wait until dawn, then five hours to 10:00 on the next day.
+        map_timer_test::waitInRestScreen(game, {{190, 255}, {190, 287}, {190, 287}, {190, 287}, {190, 287}, {190, 287}});
+        map_timer_test::answerIslandGreeting(game);
+        test.stopTaping();
+        EXPECT_EQ(map, tape(island, temple, island));
+        EXPECT_EQ(bit, tape(false, true));
+        EXPECT_EQ(greeting, tape<std::optional<int64_t>>(std::nullopt, fixed ? 34 : 10, std::nullopt));
+    }
+}
+
+GAME_TEST(MM8MapTimers, TempleOfTheSunCountsItsFiveMinutesFromEachEntry) {
+    // The Temple of the Sun turns on a party carrying the Nightshade Brazier five game minutes after the party walks
+    // in. Minutes counted on an earlier visit don't carry over to the next one.
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
+    createClassProfileHero(game);
+    engine->config->debug.NoActors.setValue(true);
+    const MapId murmurwoods = pMapTable->GetMapInfo("out07.odm");
+    const MapId temple = pMapTable->GetMapInfo("d22.blv");
+    const QuestBit hostile = static_cast<QuestBit>(230);
+    const QuestBit alarmed = static_cast<QuestBit>(203); // The temple's timer sets it along with the hostility.
+    game.teleportTo(murmurwoods, Vec3f(-9754, -10226, 1890), 0); // Where the temple's exit puts the party.
+    game.goToGame();
+    travel(game, 501); // The temple's door.
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    game.tick(80); // The party spends four of the countdown's five minutes inside.
+    travel(game, 501);
+    ASSERT_EQ(engine->_currentLoadedMapId, murmurwoods);
+    ASSERT_FALSE(pParty->_questBits[hostile]);
+    ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, static_cast<ItemId>(604))); // Declared Nightshade Brazier fixture.
+    travel(game, 501);
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    auto hostility = tapes.questBit(hostile);
+    auto alarm = tapes.questBit(alarmed);
+    auto time = tapes.time();
+    test.startTaping();
+    for (int frame = 0; frame < 200 && !pParty->_questBits[hostile]; ++frame)
+        game.tick(); // The temple looks for the brazier when its countdown runs out.
+    test.stopTaping();
+    EXPECT_EQ(hostility, tape(false, true));
+    EXPECT_EQ(alarm, tape(false, true));
+    EXPECT_GT(time.delta(), Duration::fromSeconds(270)); // The countdown runs from the entry, checked once per poll.
+    EXPECT_LE(time.delta(), Duration::fromSeconds(340));
 }

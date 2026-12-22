@@ -973,8 +973,8 @@ See [regional continuation](../test/Bin/GameTest/GameTests_MM8RegionalJourneyPro
 Indoor/outdoor owners retain the native MapExtra tail and firing markers. Default-on `fix_map_timers` selects
 MM8 scheduling, ordered registration and callback-safe publication. The persistent date bank remains separate.
 Synthetic live-input and fresh-process timer/date continuation have source evidence. A shipped-script census
-without date instructions does not prove natural campaign acquisition. Exact S24 calendar-setup floating-point
-rounding remains an unresolved native precision question. Do not recreate a timer owner from older foundation notes.
+without date instructions does not prove natural campaign acquisition. Ordinary calendar timers convert their periods
+through whole seconds, as the original does (GF-S24). Do not recreate a timer owner from older foundation notes.
 
 See [timer rules](../src/Engine/MM8/MM8MapTimerRules.cpp),
 [input controls](../test/Bin/GameTest/GameTests_MM8MapTimers.cpp) and [open questions](open-questions.md).

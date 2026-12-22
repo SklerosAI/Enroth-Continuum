@@ -287,8 +287,8 @@ Use natural prerequisites where claiming acquisition. Declared quest/item fixtur
 The [regional input continuation](mm8-status.md#regional-input-and-file-continuation) now supplies donation,
 bank deposit/withdrawal, paid overnight rest, buff expiry and stock/deadline retention through fresh files.
 The retained native timer words and scheduling now have their own source and fresh-process evidence.
-Keep exact S24 calendar-setup rounding as a separate unresolved native precision boundary, rather than scheduling
-the timer owner again. The existing date bank remains a separate owner. Extend naturally held delivery items through
+GF-S24 settles ordinary calendar-setup rounding. Do not schedule the timer owner again. The existing date bank
+remains a separate owner. Extend naturally held delivery items through
 their authored portal gates into actual dungeon entry/exit and current/parked-map return. No deep loot or progression claim follows
 from an entrance-only witness.
 

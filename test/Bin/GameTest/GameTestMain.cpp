@@ -551,6 +551,10 @@ static constexpr std::array<std::string_view, 4> mm8EnvironmentProfileFilters = 
     mm8EnvironmentProfileWriteFilter, "MM8EnvironmentEventsProfile.DISABLED_ContinueProfile", "MM8EnvironmentEventsProfile.DISABLED_VerifyRetainedProfile",
     mm8EnvironmentProfileCaptureFilter,
 };
+static constexpr std::string_view mm8EnvironmentObjectsProfileWriteFilter = "MM8EnvironmentObjectsProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8EnvironmentObjectsProfileFilters = {
+    mm8EnvironmentObjectsProfileWriteFilter, "MM8EnvironmentObjectsProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8PetProfileWriteFilter = "MM8PetProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8PetProfileReadFilter = "MM8PetProfile.DISABLED_LoadProfile";
 static constexpr std::string_view mm8BountyProfileWriteFilter = "MM8BountyProfile.DISABLED_WriteProfile";
@@ -1242,6 +1246,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter || filter == mm8AppearanceProfileWriteFilter ||
             filter == mm8PartyDeathProfileWriteFilter || filter == mm8PartyDeathLethalFrameFilter || filter == mm8MagicGuildProfileWriteFilter ||
             filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter ||
+            filter == mm8EnvironmentObjectsProfileWriteFilter ||
             filter == mm8BookshelfProfileWriteFilter || filter == mm8UseCountProfileWriteFilter || filter == mm8UseCountGateProfileWriteFilter ||
             filter == mm8RecruitOfferProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
@@ -1289,6 +1294,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8SystemsJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8PartyDeathProfileFilters, filter) || std::ranges::contains(mm8MagicGuildProfileFilters, filter) ||
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
+            std::ranges::contains(mm8EnvironmentObjectsProfileFilters, filter) ||
             std::ranges::contains(mm8BookshelfProfileFilters, filter) || std::ranges::contains(mm8UseCountProfileFilters, filter) ||
             std::ranges::contains(mm8UseCountGateProfileFilters, filter) ||
             std::ranges::contains(mm8RecruitOfferProfileFilters, filter) ||

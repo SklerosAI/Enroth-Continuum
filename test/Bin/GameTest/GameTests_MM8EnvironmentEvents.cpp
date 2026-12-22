@@ -122,6 +122,29 @@ static void arrive(EngineController &game, std::string_view map, Vec3f position)
         actor.aiState = Removed;
 }
 
+static bool clickIndoorFaceFrom(EngineController &game, int faceId, Vec3f stand) {
+    // Stands the party at the spot, points at the face and clicks it once. Returns false if the face can't be clicked
+    // from there.
+    const Vec3f center = pIndoor->faces[faceId].boundingBox.center();
+    const Vec2f delta = center.xy() - stand.xy();
+    const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+        180 / std::numbers::pi), -40, 40);
+    pParty->velocity = Vec3f();
+    game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+    pParty->velocity = Vec3f();
+    try {
+        game.pointMouseAtFace(faceId);
+    } catch (const Exception &) {
+        return false; // Something stands between the party and the face.
+    }
+    if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
+        return false; // The face is visible but out of reach.
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
+    return true;
+}
+
 static void clickIndoorEventFace(EngineController &game, int eventId, Vec2f approach) {
     // Stands the party on a plain floor in front of an indoor face that runs the event and faces the approach
     // direction, points at the face and clicks it once.
@@ -142,27 +165,24 @@ static void clickIndoorEventFace(EngineController &game, int eventId, Vec2f appr
                 (pIndoor->faces[floorFace].attributes & FACE_IsFluid))
                 continue; // The party would stand on another object, in water or in the air.
             stand.z = floor + 1;
-            const Vec2f delta = center.xy() - stand.xy();
-            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
-                180 / std::numbers::pi), -40, 40);
-            pParty->velocity = Vec3f();
-            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-            pParty->velocity = Vec3f();
-            try {
-                game.pointMouseAtFace(i);
-            } catch (const Exception &) {
-                continue; // Something stands between the party and the face.
-            }
-            if (engine->PickMouseForInteraction().pid != Pid::face(i))
-                continue; // The face is visible but out of reach.
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
+            if (!clickIndoorFaceFrom(game, i, stand))
+                continue;
             ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
             return;
         }
     }
     throw Exception("No face of event {} can be clicked", eventId);
+}
+
+static void clickIndoorEventFaceFrom(EngineController &game, int eventId, Vec3f stand) {
+    // Clicks a face that runs the event once, from where the party stands.
+    for (int i = 0; i < std::ssize(pIndoor->faces); i++) {
+        if (pIndoor->faces[i].eventId != eventId || !pIndoor->faces[i].Clickable() || !clickIndoorFaceFrom(game, i, stand))
+            continue;
+        ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+        return;
+    }
+    throw Exception("No face of event {} can be clicked from ({}, {}, {})", eventId, stand.x, stand.y, stand.z);
 }
 
 static int castSprites(SpellId spell) {
@@ -870,6 +890,8 @@ GAME_TEST(MM8EnvironmentEvents, OtherPedestalsCastTheirSpellsAtGrandmasterLevelF
         {"out07.odm", Vec3f(15632, -9312, 873), 212, 538, PARTY_BUFF_IMMOLATION, 5, Duration::fromMinutes(50)},
         {"out08.odm", Vec3f(760, 20200, 2880), 213, 539, PARTY_BUFF_RESIST_MIND, 20, Duration::fromHours(5)},
     }};
+    Character &hero = pParty->pCharacters[0];
+    hero._stats[ATTRIBUTE_SPEED] += 13 - hero.GetActualSpeed(); // Speed fixture. Low speed takes armor class away, and armor class stops at zero.
 
     auto powerTape = tapes.custom([&] {
         AccessibleVector<int> result;
@@ -1196,9 +1218,11 @@ GAME_TEST(MM8EnvironmentEvents, LeversShootSevenSparksAndMoveTheirDoors) {
 }
 
 GAME_TEST(MM8EnvironmentEvents, ButtonDropsFourFireballsAndOpensItsDoor) {
-    // A button in d18 sinks in, drops four fireballs around the party that pressed it and opens a door.
+    // A button in d18 sinks in, drops four fireballs from the ceiling around it and opens a door. A party that presses
+    // it from under one of the four fireballs is hit.
     createClassProfileHero(game);
     arrive(game, "d18.blv", Vec3f(1342, -1461, 761));
+    const Vec3f underFireball(1428, -1624, 761); // The last fireball falls here from the ceiling, within reach of the button.
     constexpr int buttonEvent = 76;
     constexpr int button = 77; // The button sinks in as a door of its own.
     constexpr int door = 76;
@@ -1211,7 +1235,7 @@ GAME_TEST(MM8EnvironmentEvents, ButtonDropsFourFireballsAndOpensItsDoor) {
     auto hpTape = charTapes.hp(0);
     test.startTaping();
     game.tick();
-    clickIndoorEventFace(game, buttonEvent, Vec2f(-1, 0));
+    clickIndoorEventFaceFrom(game, buttonEvent, underFireball);
     for (int frame = 0; frame < 200 && (doorState(door) != DOOR_OPEN || castSprites(SPELL_FIRE_FIREBALL) > 0); ++frame)
         game.tick(); // The fireballs fall and burst, and the door slides open.
     test.stopTaping();

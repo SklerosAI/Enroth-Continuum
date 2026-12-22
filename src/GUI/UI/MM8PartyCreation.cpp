@@ -297,7 +297,7 @@ void GUIWindow_MM8PartyCreation::Update() {
     }
     for (auto *button : vButtons)
         if (button->vTextures.size() == 3)
-            render->DrawQuad2D(button->vTextures[button->Contains(mouse->position()) ? 2 : 1], button->rect.topLeft());
+            render->DrawQuad2D(button->vTextures[1] /* TEMP red */, button->rect.topLeft());
     if (_showIncompatible) {
         Recti popup(203, 188, 245, 94);
         DrawMessageBox(popup, "That choice cannot display or use your current equipment.");

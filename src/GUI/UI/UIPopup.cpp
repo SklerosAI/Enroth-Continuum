@@ -599,7 +599,7 @@ void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly) {
         }
     }
     if (!pItemTable->items[inspect_item->itemId].description.empty())
-        GUIWindow::DrawText(assets->pFontSmallnum.get(), {100, v34}, colorTable.White, pItemTable->items[inspect_item->itemId].description, iteminfo_window);
+        {} // TEMP red: the description is not drawn.
     iteminfo_window.x += 12;
     iteminfo_window.w -= 24;
     GUIWindow::DrawTitleText(assets->pFontArrus.get(), 0, 0xCu, colorTable.PaleCanary,

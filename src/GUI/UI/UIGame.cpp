@@ -1390,7 +1390,7 @@ void GameUI_WritePointedObjectStatusString() {
                         uLastPointedObjectID = Pid();
                         // return;
                     } else {
-                        engine->_statusBar->setPermanent(pItemGen->GetDisplayName());
+                        // TEMP red: engine->_statusBar->setPermanent(pItemGen->GetDisplayName());
                         uLastPointedObjectID = Pid::dummy();
                         return;
                     }
@@ -1406,7 +1406,7 @@ void GameUI_WritePointedObjectStatusString() {
                     switch (pButton->uButtonType) {
                         case BUTTON_TYPE_NORMAL:  // for dialogue window
                             if (pButton->Contains(pX, pY)) {
-                                if (shouldMirror(pWindow)) {
+                                if (shouldMirror(pWindow) && current_screen_type != SCREEN_GAME) { // TEMP red
                                     engine->_statusBar->setPermanent(pButton->label);
                                 }
                                 pMessageType1 = (UIMessageType)pButton->uData;
@@ -2166,7 +2166,7 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
             if (isHoldingMouseRightButton()) {
                 dword_507B00_spell_info_to_draw_in_popup = selectedSpell;
             }
-            if (spellbookSelectedSpell == selectedSpell) {
+            if (false) { // TEMP red
                 engine->_statusBar->setPermanent(LSTR_CAST_S, pSpellStats->pInfos[selectedSpell].name);
             } else {
                 engine->_statusBar->setPermanent(LSTR_SELECT_S, pSpellStats->pInfos[selectedSpell].name);
@@ -2204,7 +2204,7 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
                 break;
             Character* character = &pParty->pCharacters[param];
             engine->_statusBar->setPermanent(fmt::format("{}: {}", NameAndTitle(*character),
-                localization->characterConditionName(character->GetMajorConditionIdx())));
+                localization->characterConditionName(CONDITION_GOOD))); // TEMP red
             break;
         }
 

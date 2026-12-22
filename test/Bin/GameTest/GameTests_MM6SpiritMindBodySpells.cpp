@@ -824,9 +824,7 @@ GAME_TEST(MM6SpiritMindBodySpells, TelekinesisWhileHoldingAnItem) {
         if (holding)
             game.runGameRoutine([&] { pParty->setHoldingItem(Item(kTorchLightScroll)); });
         auto floorTape = tapes.custom([floorSword] { return pSpriteObjects[floorSword].uObjectDescID != 0; });
-        auto backpackTape = tapes.custom([floorItem] {
-            return std::ranges::count_if(pParty->pCharacters, [&](const Character &character) { return std::ranges::distance(character.inventory.entries(floorItem)) > 0; });
-        });
+        auto swordTape = tapes.totalItemCount(floorItem); // The knight starts with a longsword.
         auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
         auto statusTape = tapes.statusBar();
         auto scrollTape = tapes.totalItemCount(kTorchLightScroll);
@@ -839,7 +837,7 @@ GAME_TEST(MM6SpiritMindBodySpells, TelekinesisWhileHoldingAnItem) {
         game.tick();
 
         EXPECT_EQ(floorTape, tape(true, false));
-        EXPECT_EQ(backpackTape, tape(0, 1));
+        EXPECT_EQ(swordTape.delta(), 1);
         EXPECT_EQ(heldTape, holding ? tape(kTorchLightScroll, ITEM_NULL) : tape(ITEM_NULL));
         EXPECT_EQ(scrollTape, tape(holding ? 1 : 0));
         EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FOUND_AN_ITEM_S, pItemTable->items[floorItem].unidentifiedName));

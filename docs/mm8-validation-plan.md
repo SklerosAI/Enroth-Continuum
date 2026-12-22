@@ -519,3 +519,6 @@ hundred whole requirements.
 
 The MM8 indoor view widens like the GrayFace patch and monster variants use the approved recolours. The round
 reaches eighty of two hundred whole requirements.
+
+The GrayFace chest, ledge and Unicorn King fixes reach MM8, the Murmurwoods Topaz trade survives a refill and
+broken profile folders are refused by name. The round reaches eighty-eight of two hundred whole requirements.

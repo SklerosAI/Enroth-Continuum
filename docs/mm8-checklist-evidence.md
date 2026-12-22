@@ -4119,6 +4119,48 @@ windows. The fix_mm8_indoor_fov option restores the vanilla 60 degrees.
 The monster colour variants use the owner-approved recolours, rebuilt at load from the shipped palettes and only when the
 palettes are the originals. The fix_mm8_monster_palettes option restores the vanilla colours.
 
+### GF-D1
+
+The Prison of the Lord of Water no longer rolls artifacts into the chest that no face or decoration opens, as in the
+GrayFace patch. The fix_mm8_lost_chest_artifact option restores the vanilla chest.
+
+### GF-D16
+
+Each of the look-alike chests in the Plane of Earth and the Abandoned Pirate Keep now opens its own contents, and the
+floor beside the Plane of Earth chest opens nothing, as in the GrayFace patch. The fix_mm8_duplicate_chests option
+restores the vanilla maps.
+
+### GF-D17
+
+The front of the Church of Eep chest now opens the chest like its side does, as in the GrayFace patch. The
+fix_mm8_chest_front_click option restores the vanilla map, where only the side reacts.
+
+### GF-S2
+
+An artifact rolled in an MM8 chest that nobody opened goes back into the pool when the map refills, as in the GrayFace
+patch. Opening the chest keeps it found. fix_unopened_chest_artifacts now covers MM6 and MM8.
+
+### GF-S25
+
+Indoors, a monster that doesn't fly stays on its ledge when a hit knocks it toward a drop of 500 or more, as GrayFace's
+MonsterJumpDownLimit does. The fix_mm8_monster_jump_down option restores the vanilla fall.
+
+### GF-E22
+
+The Unicorn King comes to Murmurwoods on midsummer day, which the port never showed before. The fix_mm8_obelisks
+option makes him wait for every obelisk and keeps him gone after his corpse was looted, as GrayFace's FixObelisks does.
+
+### FORTUNE-07
+
+Every reward trade and service that MM8 inherits from Fortune's Turn has an MM8 provider or a recorded absence. The
+Murmurwoods tree's Topaz trade is now a paid offer that survives a refill and takes the Topaz once.
+
+### BOOT-09
+
+A broken MM8 profile folder, marker, settings file, logs or saves folder now gets a refusal that names it, at startup
+and at every save and load entry, instead of a crash or the preview message. Nothing in the profile is deleted or
+rewritten.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

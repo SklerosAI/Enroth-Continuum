@@ -268,7 +268,7 @@ bundle](../src/Engine/MM8/MM8SessionResources.h).
   configuration.
 - [x] **BOOT-07** Keep the user filesystem and atomic writer on the same canonical native profile root.
 - [x] **BOOT-08** Reject unsafe root, saves, config, marker, log and slot endpoints without changing unrelated files.
-- [ ] **BOOT-09** Verify missing, unreadable, removed, changed and malformed profile endpoints produce a useful
+- [x] **BOOT-09** Verify missing, unreadable, removed, changed and malformed profile endpoints produce a useful
   refusal.
 - [x] **BOOT-10** Verify MM6/MM7 cannot adopt a marked MM8 profile and MM8 cannot adopt sibling-title profiles.
 - [x] **BOOT-11** Exercise foreign environment variables, explicit paths, defaults, portable settings and path
@@ -1106,7 +1106,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 - [x] **FORTUNE-04** Implement monster gold/drop/item rerolls and once-only corpse/source retirement.
 - [x] **FORTUNE-05** Implement clicked random-event item rerolls without replaying unrelated event effects.
 - [x] **FORTUNE-06** Implement MM8 bounty rerolls using eligible pools and current completion/period state.
-- [ ] **FORTUNE-07** Implement actual MM8 reward trades/services or record evidence-backed absence for each inherited
+- [x] **FORTUNE-07** Implement actual MM8 reward trades/services or record evidence-backed absence for each inherited
   source family.
 - [x] **FORTUNE-08** Implement successful eligible random weapon-enchantment rerolls with one original mana/recovery
   charge.
@@ -1318,7 +1318,7 @@ file-level aliases accounted for without counting them as additional fixes.
 ### Shared MM6–MM8 fixes
 
 - [x] **GF-S1** Close [S1](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S2** Close [S2](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S2** Close [S2](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S3** Close [S3](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S4** Close [S4](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S5** Close [S5](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1343,7 +1343,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-S22** Close [S22](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S23** Close [S23](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S24** Close [S24](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-S25** Close [S25](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-S25** Close [S25](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S26** Close [S26](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-S27** Close [S27](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-S28** Close [S28](mm8-grayface-patch-reference.md#shared-by-mm6-to-mm8) with a current MM8 disposition and evidence.
@@ -1425,7 +1425,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-E21** Shared default-on unimplemented-spell filtering excludes MM8 Paralyze. Actual-caster controls cover
   corrected selection and native completed lost turns without Dispel. Turn-based variant acceptance remains under
   COMBAT-07. See [E21](mm8-grayface-patch-reference.md#mm8-only).
-- [ ] **GF-E22** Close [E22](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E22** Close [E22](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 
 ### Older MM8 and Mok fixes
 
@@ -1495,7 +1495,7 @@ file-level aliases accounted for without counting them as additional fixes.
 
 ### Data and script fixes
 
-- [ ] **GF-D1** Close [D1](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D1** Close [D1](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D2** Close [D2](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D3** Close [D3](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D4** Close [D4](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
@@ -1510,8 +1510,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-D13** Close [D13](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D14** Close [D14](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [ ] **GF-D15** Close [D15](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D16** Close [D16](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
-- [ ] **GF-D17** Close [D17](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D16** Close [D16](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
+- [x] **GF-D17** Close [D17](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 - [x] **GF-D18** Close [D18](mm8-grayface-patch-reference.md#data-and-script-fixes) with a current MM8 disposition and evidence.
 
 ### Patch features

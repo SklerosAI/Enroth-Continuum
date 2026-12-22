@@ -265,7 +265,7 @@ void decodeMM8ExtendedRoster(const Blob &source, GameTitle title, MM8ExtendedRos
         const auto mask = takeWord(bytes, &offset);
         if (flags > 1 || (mask & ~31u) || instanceLength > 128 || definitionLength > 128)
             throw Exception("Invalid MM8 extended character flags or identity lengths");
-        character.firstHirePaid = false; // TEMP red: a reload forgets the first-hire receipt.
+        character.firstHirePaid = flags != 0;
         character.binding.instanceId = takeBytes(bytes, &offset, instanceLength);
         character.binding.definitionId = takeBytes(bytes, &offset, definitionLength);
         const auto body = takeBytes(bytes, &offset, MM8CharacterRecord::byteSize);

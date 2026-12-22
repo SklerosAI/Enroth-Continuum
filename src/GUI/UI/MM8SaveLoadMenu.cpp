@@ -5,7 +5,6 @@
 #include <filesystem>
 #include <set>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -37,23 +36,17 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
     if (!profile || !engine->_mm8SessionResources)
         return slots;
     const auto directory = *profile / "saves";
-    std::error_code error;
-    if (!std::filesystem::is_directory(std::filesystem::symlink_status(directory, error)))
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(directory)))
         return slots;
     std::set<std::string> names;
-    std::filesystem::directory_iterator entry(directory, error);
-    for (; !error && entry != std::filesystem::directory_iterator(); entry.increment(error)) {
-        if (!std::filesystem::is_regular_file(entry->symlink_status(error)))
+    for (const auto &entry : std::filesystem::directory_iterator(directory)) {
+        if (!std::filesystem::is_regular_file(entry.symlink_status()))
             continue;
-        std::string name = entry->path().filename().string();
+        std::string name = entry.path().filename().string();
         if (name.ends_with(".mm8.bak"))
             name.resize(name.size() - 4);
         if (name.ends_with(".mm8"))
             names.insert(std::move(name));
-    }
-    if (error) {
-        MM_WARNING("MM8 save menu could not list '{}': {}", directory.string(), error.message());
-        return slots;
     }
     for (const auto &name : names) {
         try {

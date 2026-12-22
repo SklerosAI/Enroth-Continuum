@@ -18,7 +18,6 @@
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
-#include "Engine/MM8/MM8TravelDeparture.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Interaction.h"
@@ -1898,7 +1897,6 @@ void Game::gameLoop() {
             turnBasedOverlay.update(animTimer->dt(), pTurnEngine->turn_stage);
 
             if (uGameState == GAME_STATE_PLAYING) {
-                mm8::forgetTravelDeparture(); // A frame that ends in play started no travel.
                 engine->Draw();
                 continue;
             }
@@ -1907,7 +1905,6 @@ void Game::gameLoop() {
                 if (engine->gameTitle() == GameTitle::MM6 && mm6::loseOnLeavingHive())
                     continue;
                 pAudioPlayer->stopSounds();
-                const MapId departureMap = engine->_currentLoadedMapId;
                 try {
                     PrepareWorld(0);
                 } catch (const mm6::testing::PreEventCheckpointAbortForTest &) {
@@ -1916,10 +1913,6 @@ void Game::gameLoop() {
                     uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
                     game_finished = true;
                     continue;
-                } catch (const std::exception &e) {
-                    if (!mm8::returnToTravelDeparture(departureMap))
-                        throw;
-                    MM_WARNING("Travel from {} failed, the party is back where it left: {}", pMapTable->pInfos[departureMap].fileName, e.what());
                 }
                 uGameState = GAME_STATE_PLAYING;
                 continue;

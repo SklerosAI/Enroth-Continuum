@@ -170,7 +170,7 @@ void GameStarter::initialize() {
         // The user filesystem and the atomic writer must keep the same resolved root, including parent aliases.
         const auto profile = mm8::startupSessionProfile();
         if (!profile)
-            throw Exception("MM8 native profile could not be confirmed before filesystem initialization: {}", mm8::startupSessionProfileRefusal());
+            throw Exception("MM8 native profile could not be confirmed before filesystem initialization");
         _options.userPath = Path::fromNative(profile->native());
     }
     _fsStarter.initUserFs(_options.ramFsUserData, _options.userPath);
@@ -201,11 +201,7 @@ void GameStarter::initialize() {
         _config->window.Title.setDefaultValue(_options.ramFsUserData ?
             "Enroth Continuum · MM8 Session Preview" : "Enroth Continuum · MM8 Playtest");
     if (ufs->exists(loadConfigName)) {
-        try {
-            _config->load(ufs->openForReading(loadConfigName).get());
-        } catch (const std::exception &e) {
-            throw Exception("Configuration file '{}' cannot be loaded: {}", ufs->displayPath(loadConfigName), e.what());
-        }
+        _config->load(ufs->openForReading(loadConfigName).get());
         MM_INFO("Configuration file '{}' loaded!", ufs->displayPath(loadConfigName));
     } else {
         _config->reset();
@@ -473,10 +469,8 @@ void GameStarter::run() {
 
         _application->component<GameWindowHandler>()->UpdateConfigFromWindow(_config.get());
         const std::string_view configName = gameTitleStartupInfo(_options.gameTitle).configName;
-        if (_options.gameTitle == GameTitle::MM8 && !_options.ramFsUserData && !mm8::startupSessionProfile()) {
-            MM_WARNING("Configuration file '{}' was not saved: {}", ufs->displayPath(configName), mm8::startupSessionProfileRefusal());
-            return;
-        }
+        if (_options.gameTitle == GameTitle::MM8 && !_options.ramFsUserData && !mm8::startupSessionProfile())
+            throw Exception("MM8 profile changed before configuration could be saved");
         if (_savedSpriteScale)
             _config->graphics.SpriteScale.setValue(*_savedSpriteScale);
         if (_savedWorldTextureScale)

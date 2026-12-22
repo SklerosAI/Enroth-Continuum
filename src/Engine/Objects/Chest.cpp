@@ -912,7 +912,6 @@ void GenerateMM8ItemsInChest() {
         mm8::FortuneChest receipt;
         receipt.mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
         receipt.chest = chestId;
-        receipt.identifiesLoot = chest.flags & CHEST_OPENED;
         for (InventoryConstEntry entry : chest.inventory.entries()) {
             if (isRandomItem(entry->itemId))
                 receipt.markers.push_back({static_cast<uint32_t>(entry.index()), captureMM8WorldItem(*entry, MM8InventoryContext({}))});
@@ -966,8 +965,6 @@ static bool rerollMM8Chest(int chestId) {
         }
         int lastLootChoice = grng->random(100);
         generateMM8ChestItems(chest, std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel), &lastLootChoice);
-        if (receipt.identifiesLoot)
-            chest.flags |= CHEST_OPENED; // PlaceItems identifies what it lays out and clears the flag again.
         Chest::PlaceItems(chestId);
         unmarkSeenMM8ChestArtifacts(chest);
     } catch (...) {

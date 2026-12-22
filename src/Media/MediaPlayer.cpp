@@ -746,19 +746,10 @@ class Movie : public IMovie {
     int _audioUpdateRate;
 };
 
-static void openMovieArchive(VidReader *archive, std::string_view path) {
-    archive->close();
-    try {
-        archive->open(dfs->read(path));
-    } catch (const std::exception &e) {
-        MM_WARNING("Movie archive '{}' is unreadable, its movies will be skipped: {}", path, e.what());
-    }
-}
-
 void MPlayer::Initialize() {
     const auto paths = gameMovieArchivePaths(engine->gameTitle());
-    openMovieArchive(&might_list, paths[0]);
-    openMovieArchive(&magic_list, paths[1]);
+    might_list.open(dfs->read(paths[0]));
+    magic_list.open(dfs->read(paths[1]));
 }
 
 std::optional<mm6::RoomMovieFrameProbe> mm6::probeRoomMovieFirstFrame(const Blob &movie) {

@@ -68,11 +68,7 @@ FsmAction MainMenuState::update() {
             break;
         case UIMSG_MainMenu_ShowLoadWindow:
             if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
-                if (const std::string refusal = mm8::startupSessionProfileRefusal(); !refusal.empty()) {
-                    _mainMenuUI->showRefusal(refusal);
-                } else {
-                    MM_INFO("Loading is unavailable in the MM8 session preview.");
-                }
+                MM_INFO("Loading is unavailable in the MM8 session preview.");
                 break;
             }
             SetCurrentMenuID(MENU_SAVELOAD);
@@ -94,11 +90,7 @@ FsmAction MainMenuState::update() {
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
-                if (const std::string refusal = mm8::startupSessionProfileRefusal(); !refusal.empty()) {
-                    _mainMenuUI->showRefusal(refusal);
-                } else {
-                    MM_INFO("Loading is unavailable in the MM8 session preview.");
-                }
+                MM_INFO("Loading is unavailable in the MM8 session preview.");
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM6) {

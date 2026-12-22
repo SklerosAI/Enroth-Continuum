@@ -2111,8 +2111,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM8 &&
-                mm8::captureFortuneRandomReward(_context, ir, mm8::isNativeOreFortuneReward(_context, _events, ir) ||
-                                                    mm8::isNativeGemTreeFortuneReward(_context, _events, ir)))
+                mm8::captureFortuneRandomReward(_context, ir, mm8::isNativeOreFortuneReward(_context, _events, ir)))
                 break;
             if (isOriginalOreSmithReward(_context, _events, ir) && fortuneRerollActive() &&
                 (current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_NPC_DIALOGUE)) {

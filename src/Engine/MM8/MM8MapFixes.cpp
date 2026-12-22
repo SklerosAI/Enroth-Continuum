@@ -196,7 +196,7 @@ std::optional<std::string> mm8::patchedMapFile(GameTitle title, std::string_view
         return std::nullopt;
     for (const MapFixOriginal &file : originals)
         if (fixes.*file.selected && ascii::noCaseEquals(filename, file.name) && original.size() == file.size && sha256(original) == file.hash)
-            return file.fix(original);
+            return std::string(original);
     return std::nullopt;
 }
 

@@ -155,16 +155,14 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool cauri = cauriRescue && (script->name == "global.evt" || script->name == "out07.evt");
     const bool dyson = dysonRecruitment && script->name == "d19.evt";
     const bool blackmail = blackmailWererats && script->name == "global.evt";
-    const bool twoMonths = guardCalm && (script->name == "d19.evt" || script->name == "d22.evt");
-    const bool ravenshore = ravenshoreEvents && script->name == "out02.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)
             entrance = &candidate;
     const int stashes = static_cast<int>(std::ranges::count(secretStashes, script->name, &SecretStash::name));
     const bool secret = secretPerception && stashes > 0;
-    if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret && !blackmail && !twoMonths &&
-         !ravenshore) || sha256(original) != script->hash)
+    if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret && !blackmail) ||
+        sha256(original) != script->hash)
         return std::nullopt;
     // Every optional global transform starts from the same proven original, never from a partially patched provider.
     const bool global = (cauri || blackmail) && script->name == "global.evt";
@@ -176,8 +174,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         return std::nullopt;
     std::string result;
     int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0, facingEdits = 0;
-    int secretEdits = 0, blackmailEdits = 0, necromancerEdits = 0, calmEdits = 0, ravenshoreEdits = 0;
-    constexpr int vaultOpened = 126; // Map variable 1, which the original Ravenshore script never uses.
+    int secretEdits = 0, blackmailEdits = 0;
     for (const Record &record : *records) {
         if (blackmail && record.event == 32 && record.step == 14) {
             if (record.opcode != 1 || record.bytes.size() != 6)
@@ -195,35 +192,6 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
             move += record.bytes.substr(21);
             result += move;
             facingEdits++;
-            continue;
-        }
-        if (ravenshore && record.event == 4 && record.step == 6) {
-            if (record.bytes != instruction(4, 6, 36, std::string(1, static_cast<char>(8))))
-                return std::nullopt;
-            result += instruction(4, 6, 36, std::string(1, static_cast<char>(12))); // Before two months the pirates stay hidden.
-            ravenshoreEdits++;
-            continue;
-        }
-        if (ravenshore && record.event == 100 && record.step >= 1 && record.step <= 7) {
-            if (record.step == 1) {
-                if (record.opcode != 14 || record.bytes.size() != 12 || byte(record.bytes, 11) != 4)
-                    return std::nullopt;
-                result += record.bytes.substr(0, 11) + static_cast<char>(5);
-                result += variable(100, 2, 14, vaultOpened, 1, 5);
-                ravenshoreEdits++;
-            } else if (record.step <= 5) {
-                const auto changed = remapped(record, [](int step) { return step + (step >= 2 && step <= 5); });
-                if (!changed)
-                    return std::nullopt;
-                result += *changed;
-            } else if (record.step == 6) {
-                if (record.opcode != 23)
-                    return std::nullopt;
-                result += variable(100, 7, 18, vaultOpened, 1); // In place of the two face writes that hid the vault.
-                ravenshoreEdits++;
-            } else if (record.opcode != 23) {
-                return std::nullopt;
-            }
             continue;
         }
         const auto stash = [&](const SecretStash &candidate) {
@@ -314,49 +282,6 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                 continue;
             }
         }
-        if (guard && script->name == "d19.evt" && record.event == 1 && record.step == 3) {
-            if (record.bytes != instruction(1, 3, 36, std::string(1, static_cast<char>(12))))
-                return std::nullopt;
-            result += instruction(1, 3, 36, std::string(1, static_cast<char>(17))); // Without the grudge bit the actors keep their saved state.
-            necromancerEdits++;
-            continue;
-        }
-        if (twoMonths && script->name == "d19.evt" && record.event == 1 && record.step == 11) {
-            if (record.bytes != variable(1, 11, 17, 16, 229))
-                return std::nullopt;
-            result += variable(1, 11, 18, 134, 0); // Map leave restarts the grudge while map variable 9 is 2.
-            calmEdits++;
-            continue;
-        }
-        if (twoMonths && script->name == "d22.evt" && record.event == 6 && record.step >= 5) {
-            if (record.step == 5) {
-                if (record.opcode != 14)
-                    return std::nullopt;
-                result += exit(6, 5);
-                calmEdits++;
-            }
-            continue;
-        }
-        if (twoMonths && script->name == "d22.evt" && (record.event == 7 || record.event == 451) && record.step >= 3) {
-            if (record.step == 3) {
-                if (record.opcode != 36)
-                    return std::nullopt;
-                result += exit(record.event, 3);
-            } else if (record.step == 7) {
-                if (record.bytes != variable(record.event, 7, 16, 16, 230))
-                    return std::nullopt;
-                result += variable(record.event, 7, 14, 16, 230, 9);
-                result += variable(record.event, 8, 18, 254, 0); // Counter 8, the two months the map reload waits for.
-                result += variable(record.event, 9, 16, 16, 230);
-                calmEdits++;
-            } else {
-                const auto changed = remapped(record, [](int step) { return step + 2 * (step > 7); });
-                if (!changed)
-                    return std::nullopt;
-                result += *changed;
-            }
-            continue;
-        }
         if (dyson && record.event == 203) {
             if (record.step == 1 || record.step == 2) {
                 if (record.opcode != 14)
@@ -445,9 +370,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         secretEdits != (secret ? stashes + (script->name == "out03.evt") : 0) ||
         heartEdits != static_cast<int>(heart) || topicEdits != static_cast<int>(dragon) ||
         blackmailEdits != static_cast<int>(blackmail) ||
-        reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0) ||
-        necromancerEdits != static_cast<int>(guard && script->name == "d19.evt") ||
-        calmEdits != (twoMonths ? (script->name == "d19.evt" ? 1 : 3) : 0) || ravenshoreEdits != (ravenshore ? 3 : 0))
+        reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0))
         return std::nullopt;
     return result;
 }

@@ -284,7 +284,7 @@ bool dragoonClassEnabled(GameTitle title, const char *flag) {
 static bool dragoonClassAdopted = false;
 
 bool dragoonClassEnabled(GameTitle title) {
-    return (title == GameTitle::MM8 && dragoonClassAdopted) || dragoonClassEnabled(title, std::getenv("ENROTH_MM8_DRAGOON_CLASS"));
+    return dragoonClassEnabled(title, std::getenv("ENROTH_MM8_DRAGOON_CLASS"));
 }
 
 void setDragoonClassAdopted(bool adopted) {

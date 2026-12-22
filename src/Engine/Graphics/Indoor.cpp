@@ -38,7 +38,6 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
-#include "Engine/Objects/Chest.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Tables/ItemTable.h"
@@ -406,8 +405,6 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         *indoor_was_respawned = true;
     } else if (respawnTimed) {
-        if (mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
-            mm8::refundUnseenChestArtifacts(delta.chests);
         auto header = delta.header;
         auto visibleOutlines = delta.visibleOutlines;
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));

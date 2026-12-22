@@ -1,8 +1,10 @@
 #include "MM8CustomRecruits.h"
 
 #include <algorithm>
+#include <cassert>
 #include <climits>
 #include <initializer_list>
+#include <iterator>
 #include <functional>
 #include <map>
 #include <memory>
@@ -24,6 +26,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Ascii.h"
 
 namespace mm8 {
 
@@ -131,9 +134,15 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     identities.registerCustom(keys);
     std::map<std::string, CustomRecruitDefinition, std::less<>> copied;
     std::map<std::string, MM8CharacterRecord, std::less<>> templates;
+    std::map<std::string, RecruitAppearance, std::less<>> appearances;
     for (const auto &definition : definitions) {
         if (definition.name.empty())
             throw Exception("MM8 custom recruit requires a nonempty display name");
+        if (definition.placement && (definition.placement->house < HOUSE_FIRST || definition.placement->house > HOUSE_LAST ||
+            definition.placement->map.empty() || definition.placement->map != ascii::toLower(definition.placement->map)))
+            throw Exception("MM8 custom recruit placement requires a house ID and a lowercase map file name");
+        if (definition.appearance && !isValidAppearanceRef(*definition.appearance))
+            throw Exception("MM8 custom recruit appearance requires a stable versioned ID");
         MM8ExtendedCharacter candidate;
         candidate.binding = {"validation:instance", definition.identity.id, definition.identity.definitionVersion, 50};
         if (definition.birthYear < 0 ||
@@ -147,6 +156,10 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
         applyMM8ExtendedCharacter(candidate, context, &checked);
         copied.emplace(definition.identity.id, definition);
         templates.emplace(definition.identity.id, std::move(candidate.body));
+        const AppearanceIdentity look{definition.portrait, definition.appearance};
+        if (definition.appearance && copiedRules.appearances && std::ranges::contains(copiedRules.appearances->registeredAppearances(), look))
+            appearances.emplace(definition.identity.id, RecruitAppearance{definition.portrait,
+                {*definition.appearance, copiedRules.appearances->resolve(look)->model}});
     }
     std::vector<CustomRecruitInstance> owned(instances.begin(), instances.end());
     if (owned.size() > size_t{Pid::ID_MAX} + 1 - 50)
@@ -167,8 +180,16 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     Blob checked;
     encodeMM8ExtendedRoster(initial, GameTitle::MM8, &checked); // Actual extension format, not a separate estimated roster cap.
     _definitions = std::move(copied);
+    _appearances = std::move(appearances);
     _rules = std::move(copiedRules);
     _instances = std::move(owned);
+}
+
+std::optional<RecruitAppearance> CustomRecruitCatalog::recruitAppearance(std::string_view definitionId) const {
+    const auto found = _appearances.find(definitionId);
+    if (found == _appearances.end())
+        return std::nullopt;
+    return found->second;
 }
 
 std::vector<CustomRecruitDefinition> CustomRecruitCatalog::definitions() const {
@@ -192,6 +213,10 @@ MM8CharacterRecord CustomRecruitCatalog::freshBodyAtYear(std::string_view defini
     if (found == _definitions.end())
         throw Exception("MM8 recruit factory references a missing definition");
     return makeFreshCustomBody(found->second, _rules, currentYear);
+}
+
+bool isRecruitOfferedAt(const CustomRecruitDefinition &definition, const RecruitVenue &venue) {
+    return !definition.placement || *definition.placement == venue;
 }
 
 StagedCustomRecruit::StagedCustomRecruit() = default;
@@ -218,6 +243,7 @@ StagedCustomRecruit makeCustomRecruitAtYear(const CustomRecruitCatalog &catalog,
     result.character = std::make_unique<Character>();
     applyMM8ExtendedCharacter(*result.backing, context, result.character.get());
     result.character->mm8ClassForm = definition->classForm;
+    result.character->mm8RecruitAppearance = catalog.recruitAppearance(binding.definitionId);
     return result;
 }
 
@@ -261,7 +287,11 @@ static uint32_t manifestVersion(const Json &value) {
     return static_cast<uint32_t>(version);
 }
 
-CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules) {
+bool isBuiltinRecruitId(std::string_view id) {
+    return id.starts_with("enroth:");
+}
+
+static CustomRecruitBuiltins parseCustomRecruitManifest(const Blob &manifest) {
     if (manifest.size() > 1024 * 1024)
         throw Exception("MM8 recruit manifest exceeds its 1MiB bounded input size");
     try {
@@ -286,11 +316,14 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
         std::vector<CustomRecruitDefinition> definitions;
         for (const Json &value : source.at("definitions")) {
             requireManifestKeys(value, {"id", "version", "name", "biography", "nativeClass", "portrait", "voice", "level",
-                "birthYear", "experience", "skillPoints", "stats", "skills", "spells", "equipment", "health", "mana", "hireCost", "requiredQuestBit", "classForm"});
+                "birthYear", "experience", "skillPoints", "stats", "skills", "spells", "equipment", "health", "mana", "hireCost", "requiredQuestBit", "classForm",
+                "placement", "appearance"});
             if (value.at("equipment").get<std::string>() != "none")
                 throw Exception("MM8 custom recruits currently support only explicit equipment:none; starter items need a validated factory policy");
             CustomRecruitDefinition definition;
             definition.identity.id = value.at("id").get<std::string>();
+            if (isBuiltinRecruitId(definition.identity.id))
+                throw Exception("MM8 recruit manifest cannot define '{}' in the reserved built-in namespace", definition.identity.id);
             definition.identity.definitionVersion = manifestVersion(value.at("version"));
             definition.name = value.at("name").get<std::string>();
             definition.biography = value.value("biography", std::string());
@@ -348,23 +381,49 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
             if (value.contains("mana")) definition.mana = manifestInt(value.at("mana"));
             if (value.contains("hireCost")) definition.hireCost = manifestInt(value.at("hireCost"));
             if (value.contains("requiredQuestBit")) definition.requiredQuestBit = manifestInt(value.at("requiredQuestBit"));
+            if (value.contains("placement")) {
+                const Json &placement = value.at("placement");
+                requireManifestKeys(placement, {"house", "map"});
+                definition.placement = RecruitVenue{static_cast<HouseId>(manifestInt(placement.at("house"))), placement.at("map").get<std::string>()};
+            }
+            if (value.contains("appearance")) {
+                const Json &appearance = value.at("appearance");
+                requireManifestKeys(appearance, {"id", "version"});
+                definition.appearance = AppearanceRef{appearance.at("id").get<std::string>(), manifestVersion(appearance.at("version"))};
+            }
             definitions.push_back(std::move(definition));
         }
         std::vector<CustomRecruitInstance> instances;
         for (const auto &value : source.at("instances")) {
             requireManifestKeys(value, {"id", "definition", "version"});
             instances.push_back({value.at("id").get<std::string>(), value.at("definition").get<std::string>(), manifestVersion(value.at("version"))});
+            if (isBuiltinRecruitId(instances.back().instanceId))
+                throw Exception("MM8 recruit manifest cannot add instance '{}' in the reserved built-in namespace", instances.back().instanceId);
         }
-        return CustomRecruitCatalog(definitions, instances, context, rules);
+        return {std::move(definitions), std::move(instances)};
     } catch (const Json::exception &error) {
         throw Exception("Invalid MM8 recruit manifest: {}", error.what());
     }
 }
 
-CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules) {
-    if (!files.exists(customRecruitManifestPath))
+CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules) {
+    const auto parsed = parseCustomRecruitManifest(manifest);
+    return CustomRecruitCatalog(parsed.definitions, parsed.instances, context, rules);
+}
+
+CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules,
+                                              const CustomRecruitBuiltins &builtins) {
+    assert(std::ranges::all_of(builtins.definitions, [](const auto &definition) { return isBuiltinRecruitId(definition.identity.id); }));
+    assert(std::ranges::all_of(builtins.instances, [](const auto &instance) { return isBuiltinRecruitId(instance.instanceId); }));
+    auto combined = builtins;
+    if (files.exists(customRecruitManifestPath)) {
+        auto parsed = parseCustomRecruitManifest(files.read(customRecruitManifestPath));
+        std::ranges::move(parsed.definitions, std::back_inserter(combined.definitions));
+        std::ranges::move(parsed.instances, std::back_inserter(combined.instances));
+    }
+    if (combined.definitions.empty() && combined.instances.empty())
         return {};
-    return parseCustomRecruitCatalog(files.read(customRecruitManifestPath), context, rules);
+    return CustomRecruitCatalog(combined.definitions, combined.instances, context, rules);
 }
 
 } // namespace mm8

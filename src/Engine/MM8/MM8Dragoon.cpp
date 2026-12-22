@@ -50,16 +50,17 @@ std::array<ClassFormDefinition, 2> dragoonForms(const ClassFormNativeContext &na
         for (Skill skill : {SKILL_BOW, SKILL_PLATE, SKILL_WATER, SKILL_REPAIR, SKILL_MEDITATION,
                            SKILL_PERCEPTION, SKILL_TRAP_DISARM, SKILL_ARMSMASTER, SKILL_LEARNING})
             form.rules.startingSkills[*nativeSkill(skill)] = 1;
-        // MM7's base/final rules are translated by semantic skill. Absent MM8 skills are omitted, not renumbered.
+        // MM7's Lancer/Dragon Knight rules are translated by semantic skill, because MM8 has no middle rank.
+        // Absent MM8 skills are omitted, not renumbered.
         // Species abilities and Regeneration are not acquired by becoming a Dragoon. Fire is deliberately excluded.
         form.rules.masteryCaps.fill(0);
         setCaps(form.rules, 1, {SKILL_STAFF, SKILL_MACE, SKILL_LEATHER, SKILL_ITEM_ID, SKILL_MERCHANT,
                                SKILL_TRAP_DISARM, SKILL_UNARMED, SKILL_ALCHEMY});
-        setCaps(form.rules, promoted ? 2 : 1, {SKILL_SWORD, SKILL_DAGGER, SKILL_BOW, SKILL_CHAIN,
-                                             SKILL_MONSTER_ID, SKILL_LEARNING, SKILL_MEDITATION, SKILL_PERCEPTION});
-        setCaps(form.rules, promoted ? 3 : 1, {SKILL_AXE, SKILL_SHIELD, SKILL_BODYBUILDING, SKILL_REPAIR});
-        setCaps(form.rules, promoted ? 4 : 1, {SKILL_PLATE, SKILL_ARMSMASTER, SKILL_AIR, SKILL_WATER});
-        setCaps(form.rules, promoted ? 4 : 2, {SKILL_SPEAR});
+        setCaps(form.rules, 2, {SKILL_SWORD, SKILL_DAGGER, SKILL_BOW, SKILL_CHAIN,
+                               SKILL_MONSTER_ID, SKILL_LEARNING, SKILL_MEDITATION, SKILL_PERCEPTION});
+        setCaps(form.rules, promoted ? 3 : 2, {SKILL_AXE, SKILL_SHIELD, SKILL_BODYBUILDING, SKILL_REPAIR});
+        setCaps(form.rules, promoted ? 4 : 2, {SKILL_PLATE, SKILL_AIR, SKILL_WATER});
+        setCaps(form.rules, promoted ? 4 : 3, {SKILL_SPEAR, SKILL_ARMSMASTER});
         if (promoted)
             setCaps(form.rules, 2, {SKILL_LIGHT});
         form.rules.masteryCaps[*nativeSkill(SKILL_BLASTER)] = baseline.resolve(promoted ? 5 : 4).rules.masteryCaps[*nativeSkill(SKILL_BLASTER)];

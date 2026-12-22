@@ -214,6 +214,11 @@ class Character {
     Mastery maxSkillMastery(Skill skill) const;
     bool CanAct() const;
     bool CanSteal() const;
+    /**
+     * @return                          The saved appearance choice, else the recruit definition's look while the
+     *                                  body keeps that look's native face.
+     */
+    std::optional<mm8::AppearanceSelection> mm8DisplayedAppearance() const;
     bool CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const;
 
     // TODO(captainurist): make `blockable` a bool, which is what callers already pass as 0 and 1. The
@@ -366,6 +371,7 @@ class Character {
     std::optional<mm8::ClassFormRef> mm8ClassForm = std::nullopt;
     std::optional<mm8::AppearanceSelection> mm8Appearance;
     std::optional<mm8::AppearanceSelection> mm8PreviousAppearance;
+    std::optional<mm8::RecruitAppearance> mm8RecruitAppearance;
     uint8_t uCurrentFace = 0;
     IndexedArray<int, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _stats;
     IndexedArray<int, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _statBonuses;

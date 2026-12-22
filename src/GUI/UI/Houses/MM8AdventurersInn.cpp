@@ -27,6 +27,7 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
 
@@ -40,11 +41,17 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/MM8InnLayout.h"
 
+#include "Utility/String/Ascii.h"
+
 std::string mm8NativeInnBustName(int face) {
     if (face < 0 || face >= mm8::kPortraitCount)
         throw Exception("MM8 Inn bust requires a valid native face");
     // MM8-Rel.exe 0x4CAC8B..0x4CAC99 increments the stored face before formatting npc29%02d.
     return fmt::format("npc29{:02}", face + 1);
+}
+
+mm8::RecruitVenue mm8InnVenue(HouseId house) {
+    return {house, ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName)};
 }
 
 static const mm8::CustomRecruitCatalog *customRecruits() {
@@ -174,12 +181,12 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     static uint32_t nextGeneration = 0;
     const uint32_t generation = (++nextGeneration & 0x3fffff) << 8;
     DeleteButtons();
-    _offers = mm8::availableInnRecruitOffers(*pParty, customRecruits());
+    _offers = mm8::availableInnRecruitOffers(*pParty, customRecruits(), mm8InnVenue(houseId()));
     _newOffers.clear();
     if (const auto *catalog = customRecruits())
         for (const auto &instance : catalog->instances())
-            if (!pParty->pCharacters.mm8RosterForInstance(instance.instanceId))
-                _newOffers.push_back(instance);
+            if (!mm8::isBuiltinRecruitId(instance.instanceId) && !pParty->pCharacters.mm8RosterForInstance(instance.instanceId))
+                _newOffers.push_back(instance); // Builtins join a loaded campaign without being asked for.
     std::erase_if(_selectedAdmissions, [&](const auto &id) {
         return std::ranges::find(_newOffers, id, &mm8::CustomRecruitInstance::instanceId) == _newOffers.end();
     });
@@ -283,7 +290,7 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
             rebuild();
             return;
         }
-        const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits());
+        const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits(), mm8InnVenue(houseId()));
         if (_scrollRow * mm8InnScrollStride + row < _offers.size()) {
             const auto selected = std::ranges::find(live, _offers[_scrollRow * mm8InnScrollStride + row]);
             if (selected != live.end()) {
@@ -324,7 +331,7 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
         }
         return; // The queued outer handler retires this window after this callback returns.
     } else if (option == DIALOGUE_MM8_INN_INSPECT && !_admissionMode && _selected) {
-        const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits());
+        const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits(), mm8InnVenue(houseId()));
         const auto found = std::ranges::find(live, *_selected);
         if (found != live.end()) {
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS, *found);
@@ -332,7 +339,8 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
         }
         return;
     } else if (option == DIALOGUE_MM8_INN_HIRE && !_admissionMode && _selected) {
-        const auto result = mm8::recruitRosterCharacter(*pParty, *_selected, mm8::RosterActionPolicy::ROSTER_ACTION_INN, customRecruits());
+        const auto result = mm8::recruitRosterCharacter(*pParty, *_selected, mm8::RosterActionPolicy::ROSTER_ACTION_INN, customRecruits(),
+            mm8InnVenue(houseId()));
         if (result == mm8::RosterActionResult::ROSTER_ACTION_JOINED) {
             reloadPortraits();
             _selected.reset();

@@ -27,6 +27,7 @@ class MM8ForkContext;
 namespace mm8 {
 struct PortraitRules;
 struct CustomRecruitRules;
+struct CustomRecruitBuiltins;
 class CustomRecruitCatalog;
 class ClassFormCatalog;
 class AppearanceCatalog;
@@ -86,12 +87,13 @@ class MM8SessionResourceBundle {
 
  private:
     friend std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle,
-        const MM8SessionResourceInputs &, const FileSystem &, const mm8::CustomRecruitRules &);
+        const MM8SessionResourceInputs &, const FileSystem &, const mm8::CustomRecruitRules &, const mm8::CustomRecruitBuiltins &);
     struct State;
     std::unique_ptr<State> _state;
     uint64_t _generation = 0;
 };
 
-/** Reads the optional local manifest against copied selected resources before publishing a complete provider. */
+/** Reads the optional local manifest and the enabled builtins against copied selected resources before publishing a complete provider. */
 std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle title,
-    const MM8SessionResourceInputs &inputs, const FileSystem &files, const mm8::CustomRecruitRules &rules);
+    const MM8SessionResourceInputs &inputs, const FileSystem &files, const mm8::CustomRecruitRules &rules,
+    const mm8::CustomRecruitBuiltins &builtins);

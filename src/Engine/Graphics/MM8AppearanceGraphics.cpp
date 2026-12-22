@@ -1,6 +1,7 @@
 #include "MM8AppearanceGraphics.h"
 
 #include <algorithm>
+#include <cassert>
 #include <functional>
 #include <map>
 #include <memory>
@@ -94,7 +95,7 @@ std::vector<mm8::AppearanceEquippedItem> equippedItems(const CharacterInventory 
 }
 
 FrameKey keyFor(const Character &character, bool jewelry) {
-    return {resourceGeneration(), character.uCurrentFace, character.mm8Appearance, jewelry, equippedItems(character.inventory)};
+    return {resourceGeneration(), character.uCurrentFace, character.mm8DisplayedAppearance(), jewelry, equippedItems(character.inventory)};
 }
 
 RgbaImageView inventoryIcon(int nativeItem) {
@@ -112,8 +113,10 @@ const mm8::AppearanceCatalog &selectedCatalog() {
 }
 
 const mm8::AppearanceDefinition &selectedDefinition(const Character &character, const mm8::AppearanceCatalog &catalog) {
-    const auto *definition = catalog.resolve({character.uCurrentFace, character.mm8Appearance->appearance});
-    if (!definition || definition->model != character.mm8Appearance->model)
+    const auto appearance = character.mm8DisplayedAppearance();
+    assert(appearance);
+    const auto *definition = catalog.resolve({character.uCurrentFace, appearance->appearance});
+    if (!definition || definition->model != appearance->model)
         throw Exception("Required MM8 appearance graphics model version is incompatible");
     return *definition;
 }
@@ -123,14 +126,15 @@ void validateEquipment(const Character &character, const CharacterInventory &inv
         throw Exception("Required MM8 appearance equipment provider is unavailable");
     const auto &catalog = *resources.appearances;
     (void)selectedDefinition(character, catalog);
+    const auto appearance = character.mm8DisplayedAppearance();
     const auto equipment = equippedItems(inventory, &resources.inventory);
     for (const auto &item : equipment)
         if (!pItemTable->items.indices().contains(static_cast<ItemId>(item.nativeItem)) ||
             pItemTable->items[static_cast<ItemId>(item.nativeItem)].type != item.type)
             throw Exception("MM8 appearance equipment differs from the selected native item meanings");
     for (bool jewelry : {false, true}) {
-        auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, character.mm8Appearance->appearance},
-            character.mm8Appearance->model, equipment, jewelry);
+        auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, appearance->appearance},
+            appearance->model, equipment, jewelry);
         (void)mm8::rasterizeAppearanceScene(scene, inventoryIcon);
     }
 }
@@ -156,7 +160,7 @@ const MM8AppearanceGraphicsFrame *prepareMM8AppearancePaperdoll(const Character 
     if (state.valid && state.stamp == key)
         return state.body ? &state.body->view : nullptr;
     state.valid = false;
-    if (!character.mm8Appearance) {
+    if (!key.appearance) {
         state.body.reset();
         state.stamp = key;
         state.valid = true;
@@ -178,7 +182,7 @@ const MM8AppearanceGraphicsFrame *prepareMM8AppearancePaperdoll(const Character 
 std::optional<int> queryMM8AppearancePaperdoll(const Character &character, bool jewelry, Pointi relativePoint) {
     if (!state.valid || !state.stamp || *state.stamp != keyFor(character, jewelry))
         return -1;
-    if (!character.mm8Appearance)
+    if (!character.mm8DisplayedAppearance())
         return std::nullopt;
     if (!state.body)
         return -1;
@@ -187,7 +191,7 @@ std::optional<int> queryMM8AppearancePaperdoll(const Character &character, bool 
 
 GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex) {
     syncGeneration(resourceGeneration());
-    if (!character.mm8Appearance)
+    if (!character.mm8DisplayedAppearance())
         return nullptr;
     if (frameIndex < 0 || frameIndex >= 56)
         throw Exception("MM8 appearance portrait requires a native frame slot");
@@ -198,14 +202,14 @@ GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex)
 
 GraphicsImage *registeredMM8InnBust(const Character &character) {
     syncGeneration(resourceGeneration());
-    if (!character.mm8Appearance)
+    if (!character.mm8DisplayedAppearance())
         return nullptr;
     const auto &catalog = selectedCatalog();
     return selectedImage(catalog, selectedDefinition(character, catalog).innBust);
 }
 
 void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory) {
-    if (!character.mm8Appearance)
+    if (!character.mm8DisplayedAppearance())
         return;
     (void)selectedCatalog();
     validateEquipment(character, inventory, engine->_mm8SessionResources->view());
@@ -228,7 +232,8 @@ void validateMM8AppearanceParty(const Party &party, const MM8SessionResources &r
 }
 
 ItemSlot registeredMM8RingSlotAt(const Character &character, const Item &heldRing, Pointi relativePoint) {
-    if (!character.mm8Appearance || heldRing.type() != ITEM_TYPE_RING)
+    const auto appearance = character.mm8DisplayedAppearance();
+    if (!appearance || heldRing.type() != ITEM_TYPE_RING)
         return ITEM_SLOT_INVALID;
     const auto owner = queryMM8AppearancePaperdoll(character, true, relativePoint);
     if (!owner)
@@ -248,8 +253,8 @@ ItemSlot registeredMM8RingSlotAt(const Character &character, const Item &heldRin
         if (!ring)
             continue;
         try {
-            auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, character.mm8Appearance->appearance},
-                character.mm8Appearance->model, equippedItems(*inventory), true);
+            auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, appearance->appearance},
+                appearance->model, equippedItems(*inventory), true);
             auto raster = mm8::rasterizeAppearanceScene(scene, inventoryIcon);
             std::vector<RgbaImageView> views;
             for (const auto &image : raster.images)

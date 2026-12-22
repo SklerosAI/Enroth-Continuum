@@ -10,6 +10,7 @@ struct Party;
 namespace mm8 {
 
 class CustomRecruitCatalog;
+struct RecruitVenue;
 
 /** Queued Inn identity; physical storage is re-resolved from instanceId before every transaction. */
 struct RecruitOffer {
@@ -49,11 +50,14 @@ RosterActionResult recruitRosterCharacter(Party &party, const RecruitIdentity &i
 /** Shared native dismissal transaction. Inn policy protects the first occupied slot and the last member. */
 RosterActionResult dismissRosterMember(Party &party, const RecruitIdentity &identity, RosterActionPolicy policy);
 
-/** Native offers plus validated additional instances, retaining one ordinary PartyCharacters body per instance. */
-std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const CustomRecruitCatalog *custom);
+/**
+ * Native offers plus validated additional instances placed at `venue`, retaining one ordinary PartyCharacters body per
+ * instance. Hiring resolves the offer against the same venue.
+ */
+std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const CustomRecruitCatalog *custom, const RecruitVenue &venue);
 std::optional<RecruitOffer> activeRecruitOffer(const Party &party, int slot, const CustomRecruitCatalog *custom);
 RosterActionResult recruitRosterCharacter(Party &party, const RecruitOffer &offer, RosterActionPolicy policy,
-                                         const CustomRecruitCatalog *custom);
+                                         const CustomRecruitCatalog *custom, const RecruitVenue &venue);
 RosterActionResult dismissRosterMember(Party &party, const RecruitOffer &offer, RosterActionPolicy policy,
                                       const CustomRecruitCatalog *custom);
 

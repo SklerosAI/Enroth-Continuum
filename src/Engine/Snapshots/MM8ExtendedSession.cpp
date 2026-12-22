@@ -165,6 +165,7 @@ void applyMM8AdditionalCharacters(const MM8ExtendedRoster &state, const mm8::Cus
     for (const auto *row : rows) {
         auto character = std::make_unique<Character>();
         applyMM8ExtendedCharacter(*row, context, character.get());
+        character->mm8RecruitAppearance = catalog.recruitAppearance(row->binding.definitionId);
         bodies.push_back(std::move(*character));
         bindings.push_back(row->binding);
         paid.push_back(row->firstHirePaid);

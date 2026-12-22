@@ -53,6 +53,7 @@
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/MM8Spellbook.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/Houses/MM8AdventurersInn.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/MM8CharacterLayout.h"
 #include "GUI/UI/UIInventory.h"
@@ -582,7 +583,8 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen, std::opt
         _inspectionInn = window_SpeakInHouse.get();
         _inspectionSession = mm8SessionBackingGeneration();
         _inspectionResources = engine->_mm8SessionResources->generation();
-        const auto offers = mm8::availableInnRecruitOffers(*pParty, engine->_mm8SessionResources->view().customRecruits);
+        const auto offers = mm8::availableInnRecruitOffers(*pParty, engine->_mm8SessionResources->view().customRecruits,
+            mm8InnVenue(window_SpeakInHouse->houseId()));
         const auto found = std::ranges::find(offers, *_inspection);
         if (found == offers.end() || found->binding.rosterIndex != _inspection->binding.rosterIndex)
             throw Exception("MM8 recruit inspection requires a current retained identity");
@@ -679,7 +681,7 @@ Character *GUIWindow_CharacterRecord::displayedCharacter() const {
         current_screen_type != SCREEN_CHARACTERS || mm8SessionBackingGeneration() != _inspectionSession ||
         !engine->_mm8SessionResources || engine->_mm8SessionResources->generation() != _inspectionResources)
         return nullptr;
-    const auto offers = mm8::availableInnRecruitOffers(*pParty, characterScreenCustomRecruits());
+    const auto offers = mm8::availableInnRecruitOffers(*pParty, characterScreenCustomRecruits(), mm8InnVenue(window_SpeakInHouse->houseId()));
     const auto found = std::ranges::find(offers, *_inspection);
     return found != offers.end() && found->binding.rosterIndex == _inspection->binding.rosterIndex ? _inspectionPreview.get() : nullptr;
 }
@@ -2576,7 +2578,7 @@ static Item takePaperdollSwapItem(CharacterInventory *inventory, InventoryEntry 
 
 static bool admitRegisteredPaperdollChange(ItemSlot target, ItemSlot displaced = ITEM_SLOT_INVALID) {
     Character &character = pParty->activeCharacter();
-    if (engine->gameTitle() != GameTitle::MM8 || !character.mm8Appearance)
+    if (engine->gameTitle() != GameTitle::MM8 || !character.mm8DisplayedAppearance())
         return true;
     try {
         auto candidate = std::make_unique<CharacterInventory>(character.inventory);
@@ -2771,7 +2773,7 @@ void OnPaperdollLeftClick() {
                     return;
 
                 } else {  // rings displayed if in ring area
-                    if (engine->gameTitle() == GameTitle::MM8 && pParty->activeCharacter().mm8Appearance) {
+                    if (engine->gameTitle() == GameTitle::MM8 && pParty->activeCharacter().mm8DisplayedAppearance()) {
                         try {
                             pos = registeredMM8RingSlotAt(pParty->activeCharacter(), pParty->pPickedItem,
                                 mouse->position() - mm8PaperdollViewport.topLeft());

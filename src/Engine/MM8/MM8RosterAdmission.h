@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -50,6 +51,18 @@ class MM8RosterAdmissionPlan {
 /** Selects stable missing instance IDs only; never manifest ordinals, old bodies or all configured instances. */
 MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &source, const MM8SessionResources &resources,
                                                 std::span<const std::string> requestedInstanceIds);
+
+/**
+ * Adds every built-in recruit instance that a campaign being loaded lacks, as a new game would have created them.
+ * Nothing is written. The next save of the restored campaign retains them. A campaign that cannot take them loads
+ * unchanged.
+ *
+ * @param bytes                         Complete session packet about to be restored.
+ * @param resources                     Selected resources the packet will be restored against.
+ * @return                              The packet with the missing builtins appended, or nothing to restore `bytes`
+ *                                      as it is.
+ */
+std::optional<Blob> admitMM8BuiltinRecruits(const Blob &bytes, const MM8SessionResources &resources);
 
 namespace mm8 {
 /** Selected live provider preflight for an explicit New Game request only; loading existing campaigns stays available. */

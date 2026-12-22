@@ -12,6 +12,9 @@
 /** Native stored faces are zero-based, while Inn bust resources start at one. */
 std::string mm8NativeInnBustName(int face);
 
+/** The Inn `house` on the currently loaded map. */
+mm8::RecruitVenue mm8InnVenue(HouseId house);
+
 /** Native Inn view; queued actions resolve copied stable identities again before changing membership. */
 class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
  public:

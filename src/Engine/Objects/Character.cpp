@@ -625,6 +625,14 @@ bool Character::CanSteal() const {
 }
 
 //----- (00492C4E) --------------------------------------------------------
+std::optional<mm8::AppearanceSelection> Character::mm8DisplayedAppearance() const {
+    if (mm8Appearance)
+        return mm8Appearance;
+    if (mm8RecruitAppearance && mm8RecruitAppearance->nativeShadow == uCurrentFace)
+        return mm8RecruitAppearance->selection;
+    return std::nullopt;
+}
+
 bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
     if (engine->gameTitle() == GameTitle::MM8) {
         if (!pItemTable->items.indices().contains(uItemID) || !mm8::nativeClass(classType))
@@ -635,7 +643,8 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
         const ItemType type = pItemTable->items[uItemID].type;
         if (!mm8::enhancedMinotaurAllowsItemType(form.identity, type))
             return false;
-        if (!mm8Appearance)
+        const auto appearance = mm8DisplayedAppearance();
+        if (!appearance)
             return mm8::canWearByAppearance(uCurrentFace, type);
         const auto slot = mm8::equipSlot(type);
         if (!slot)
@@ -645,7 +654,7 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
         try {
             const std::array equipment = {mm8::AppearanceEquippedItem{*slot, std::to_underlying(uItemID), 0, type}};
             (void)mm8::makeAppearanceScene(*engine->_mm8SessionResources->view().appearances,
-                {uCurrentFace, mm8Appearance->appearance}, mm8Appearance->model, equipment, true);
+                {uCurrentFace, appearance->appearance}, appearance->model, equipment, true);
             return true;
         } catch (const Exception &) {
             return false;
@@ -5679,6 +5688,7 @@ void Character::Zero() {
     mm8ClassForm.reset();
     mm8Appearance.reset();
     mm8PreviousAppearance.reset();
+    mm8RecruitAppearance.reset();
     uSex = SEX_MALE;
     classType = CLASS_KNIGHT;
     uCurrentFace = uPrevFace = 0;

@@ -59,7 +59,7 @@ class-compatible body templates and stable bindings. They do not borrow the mani
 Schema version 1 uses `game: "mm8"`, a `definitions` array and an `instances` array. Each definition supplies `id`,
 positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` and explicit `equipment: "none"`.
 Optional fields are `biography`, `level`, `birthYear`, `experience`, `skillPoints`, seven native-order `stats`,
-`skills`, `spells`, `health`, `mana`, `hireCost` and `requiredQuestBit`. Skill rows use native skill number, learned
+`skills`, `spells`, `health`, `mana`, `hireCost`, `requiredQuestBit`, `placement` and `appearance`. Skill rows use native skill number, learned
 level and mastery. Spell rows use native spell numbers. Unknown properties refuse rather than becoming ignored mod
 settings. The input is bounded to 1 MiB.
 The complete initial roster must also pass the actual durable extension encoder's size and identity checks before
@@ -87,17 +87,30 @@ one existing quest bit, and the first hire may charge a fee. Its independent fir
 rehire free and preserves availability even if that initial quest predicate later clears. Dismissal preserves the
 retained body, including inactive inventory and progression. Custom offers never write native roster quest receipts.
 
+A `placement` of `{"house": <id>, "map": "<lowercase map file>"}` limits the first hire to one Inn. The map is part
+of the key because MM8's Dagger Wound and Ravenshore scripts both open Inn house 185. Like the quest bit, the
+placement stops applying after the first hire, so a dismissed recruit can be rehired at any Inn.
+
+An `appearance` of `{"id": "<namespace:name>", "version": <n>}` names a look from `mods/mm8/appearances.json`
+registered on the recruit's `portrait` face. The look is rebuilt from the selected providers whenever the body is
+created or loaded, and it is never written to the save. When the appearance pack lacks that look, or registers it on
+another face, the recruit keeps the native face's portraits and paper doll, and the save still loads. A look the
+player chooses later always takes precedence. The derived look also stops applying if the body's face changes.
+
 Imported storage and current manifest order are separate. An explicit saved binding context retains its existing
 indexes and may omit newly registered instances. An absent or incompatible saved definition must refuse rather
 than recreate or delete a retained character. Native-only sessions remain native-only when loaded with a provider
-that also contains custom definitions. The fresh factory is not a fallback for imported source bytes.
+that also contains custom definitions from `recruits.json`. The fresh factory is not a fallback for imported source bytes.
 
 Complete additional-character persistence uses the required versioned `ec8chars.bin` owner beside the unchanged
 native fifty-record bank. It retains bodies, stable bindings, first-hire receipts, occupied order, inline beacon
 previews and audited party-buff source references. The producer schema requires this owner explicitly, so an older
 reader cannot silently discard additional characters. Native-only packets keep their existing bytes and behavior.
 Saved storage remains authoritative when the manifest reorders or adds instances. Newly configured instances do
-not enter an existing saved session automatically. Retained capture preserves original body backing and refuses
+not enter an existing saved session automatically. Builtins are the exception. Loading a campaign that lacks an
+enabled built-in recruit appends her after the retained bodies, as a new game would have created her, before the
+packet is staged. Nothing is written until the player saves, and a campaign that cannot take her loads unchanged.
+The Inn's configured-recruit admission list never offers builtins. Retained capture preserves original body backing and refuses
 missing or incompatible definitions before publication. Current runtime verification is tracked separately in
 [MM8 status](mm8-status.md) and the [full checklist](mm8-full-implementation-todo.md).
 
@@ -547,6 +560,11 @@ Creation grants only Spear and Air. Water is an optional learned choice. Fire an
 promoted form has Expert Light eligibility without granting it. Native Knight stat exchanges, species/artifact
 restrictions and native equipment rules remain in force.
 
+MM8 has no middle rank, so the base Dragoon takes MM7's Lancer ceilings. Spear and Armsmaster reach Master. Air,
+Water, Plate, Axe, Shield, Bodybuilding, Repair, Sword, Dagger, Bow, Chain, Monster ID, Learning, Meditation and
+Perception reach Expert. Dragon Knight keeps MM7's Dragon Knight ceilings, with Grandmaster Spear, Armsmaster, Air,
+Water and Plate.
+
 The two-tier mapping uses the established MM7 Dragoon base/final values: HP base40 with growth4/8, Intelligence SP
 base5 with growth2/5 and a five-point maximum-SP floor. This floor never refills a depleted saved current value.
 The typed rule applies consistently to live derived stats and fresh generic recruit bodies, including explicit
@@ -557,11 +575,17 @@ catalog validation. Exact compiled native Knight reward sites promote Dragoon to
 promotion families preserve honorary participation, with their original prerequisites, rewards and repeat behavior.
 Arbitrary SetClass operations acquire no new permission. Disabled or missing form providers refuse required saves.
 The generic recruit manifest may select either registered form, with the normal Inn identity/availability contract.
-No hard-coded story candidate, new native ID, guessed quest condition or automatic starter loadout is introduced.
+No new native ID, guessed quest condition or automatic starter loadout is introduced.
+
+The option also registers one built-in recruit, Valkyrie (`enroth:valkyrie`, instance `enroth:valkyrie-ravenshore`).
+She is a level 5 human Dragoon with Novice Spear, Air, Plate and Water, face and voice 3 and no starting items. The
+Ravenshore Adventurer's Inn offers her for free from the start of a new campaign. An appearance pack that registers
+`enroth:valkyrie` on face 3 gives her a custom paper doll. Without one she uses the native face 3 body. Built-in IDs use the reserved
+`enroth` namespace, which `recruits.json` may not use, and they validate together with the file's definitions.
 
 Atlas stores the MM8 preference independently and clears it from sibling-title environments. Ordinary input and
-fresh-process controls exercise the named source package. Story-specific Inn placement, natural campaign
-acquisition and installed delivery remain separate. Executed boundaries live on the [status page](mm8-status.md).
+fresh-process controls exercise the named source package. Natural campaign acquisition and installed delivery remain
+separate. Executed boundaries live on the [status page](mm8-status.md).
 
 ### MM8 vendor-on-entry refresh
 

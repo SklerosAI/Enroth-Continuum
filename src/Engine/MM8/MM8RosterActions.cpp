@@ -198,7 +198,7 @@ static std::optional<MM8ForkCharacterBinding> resolveOffer(const Party &party, c
     return binding;
 }
 
-std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const CustomRecruitCatalog *custom) {
+std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const CustomRecruitCatalog *custom, const RecruitVenue &venue) {
     std::vector<RecruitOffer> result;
     if (party.pCharacters.gameTitle() != GameTitle::MM8)
         return result;
@@ -213,8 +213,8 @@ std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const Cu
             !resolveOffer(party, RecruitOffer{binding}, custom))
             continue;
         const auto definition = custom->findDefinition(binding.definitionId);
-        if (!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && definition->requiredQuestBit &&
-            !party._questBits[static_cast<QuestBit>(*definition->requiredQuestBit)])
+        if (!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && ((definition->requiredQuestBit &&
+            !party._questBits[static_cast<QuestBit>(*definition->requiredQuestBit)]) || !isRecruitOfferedAt(*definition, venue)))
             continue;
         extras.push_back({binding});
     }
@@ -233,7 +233,7 @@ std::optional<RecruitOffer> activeRecruitOffer(const Party &party, int slot, con
 }
 
 RosterActionResult recruitRosterCharacter(Party &party, const RecruitOffer &offer, RosterActionPolicy policy,
-                                         const CustomRecruitCatalog *custom) {
+                                         const CustomRecruitCatalog *custom, const RecruitVenue &venue) {
     const auto binding = resolveOffer(party, offer, custom);
     if (!binding)
         return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
@@ -243,7 +243,7 @@ RosterActionResult recruitRosterCharacter(Party &party, const RecruitOffer &offe
         return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
     if (party.pCharacters.activeIndexForRoster(binding->rosterIndex))
         return RosterActionResult::ROSTER_ACTION_ALREADY_ACTIVE;
-    const auto available = availableInnRecruitOffers(party, custom);
+    const auto available = availableInnRecruitOffers(party, custom, venue);
     if (std::ranges::find(available, offer) == available.end())
         return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
     if (party.bTurnBasedModeOn)

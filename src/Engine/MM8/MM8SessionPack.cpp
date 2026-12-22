@@ -18,6 +18,7 @@
 #include "Engine/MM8/MM8EnhancedMinotaurSettings.h"
 #include "Engine/MM8/MM8PromotionManifest.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Valkyrie.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Snapshots/MM8NpcState.h"
 #include "Engine/Tables/NPCTable.h"
@@ -147,7 +148,11 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     inputs.promotionQuestProgram = bindings.empty() ? nullptr : &globalProgram;
     CustomRecruitRules rules;
     rules.classForms = classes; // Exactly the same loaded source; factory and live bundle cannot select different rules.
-    return loadMM8SessionResourceBundle(title, inputs, files, rules);
+    rules.appearances = appearances;
+    CustomRecruitBuiltins recruits;
+    if (dragoon)
+        recruits = valkyrieRecruit();
+    return loadMM8SessionResourceBundle(title, inputs, files, rules, recruits);
 }
 
 } // namespace mm8

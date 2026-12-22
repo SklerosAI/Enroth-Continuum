@@ -9,8 +9,12 @@
 
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Dragoon.h"
+#include "Engine/MM8/MM8Valkyrie.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
@@ -445,4 +449,145 @@ UNIT_TEST(MM8CustomRecruits, StrictClassFormManifestAndMissingRulesCannotFallBac
     EXPECT_TRUE(absent.instances().empty());
     MemoryFileSystem files("missing class/recruit provider");
     EXPECT_TRUE(mm8::loadCustomRecruitCatalog(files, context, {}).instances().empty());
+}
+
+UNIT_TEST(MM8CustomRecruits, PlacementOffersAnUnhiredRecruitAtOneInnOnOneMap) {
+    // MM8 opens Inn house 185 from both Dagger Wound and Ravenshore, so a placement names the map as well.
+    auto definition = recruitDefinition();
+    const mm8::RecruitVenue ravenshore{static_cast<HouseId>(185), "out02.odm"};
+    EXPECT_TRUE(mm8::isRecruitOfferedAt(definition, ravenshore));
+    EXPECT_TRUE(mm8::isRecruitOfferedAt(definition, {static_cast<HouseId>(185), "out01.odm"}));
+    definition.placement = ravenshore;
+    EXPECT_TRUE(mm8::isRecruitOfferedAt(definition, ravenshore));
+    EXPECT_FALSE(mm8::isRecruitOfferedAt(definition, {static_cast<HouseId>(185), "out01.odm"}));
+    EXPECT_FALSE(mm8::isRecruitOfferedAt(definition, {static_cast<HouseId>(186), "out02.odm"}));
+    EXPECT_FALSE(mm8::isRecruitOfferedAt(definition, {}));
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestPlacementNeedsAHouseAndALowercaseMap) {
+    // A recruits.json placement is copied into the definition, and an incomplete one refuses the whole file.
+    const auto context = recruitContext();
+    const auto rules = recruitRules();
+    Json source = Json::parse(manifest());
+    source["definitions"][0]["placement"] = {{"house", 185}, {"map", "out02.odm"}};
+    const auto catalog = mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, rules);
+    const auto definition = catalog.findDefinition("test:knight");
+    ASSERT_TRUE(definition);
+    EXPECT_EQ(definition->placement, (std::optional<mm8::RecruitVenue>(mm8::RecruitVenue{static_cast<HouseId>(185), "out02.odm"})));
+    for (const Json &bad : std::vector<Json>{{{"house", 185}}, {{"map", "out02.odm"}}, {{"house", 0}, {"map", "out02.odm"}},
+         {{"house", 185}, {"map", "Out02.odm"}}, {{"house", 185}, {"map", ""}}, {{"house", 185}, {"map", "out02.odm"}, {"floor", 1}}}) {
+        Json invalid = source;
+        invalid["definitions"][0]["placement"] = bad;
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << bad.dump();
+    }
+}
+
+UNIT_TEST(MM8CustomRecruits, ValkyrieIsAFreeLevelFiveDragoonPlacedAtRavenshore) {
+    // Valkyrie is a free level 5 Dragoon who is offered only at the Ravenshore Inn.
+    const auto context = recruitContext();
+    const auto native = recruitNativeContext();
+    mm8::CustomRecruitRules rules;
+    rules.classForms.emplace(GameTitle::MM8, native, mm8::dragoonForms(native));
+    const auto builtins = mm8::valkyrieRecruit();
+    ASSERT_EQ(builtins.definitions.size(), 1u);
+    ASSERT_EQ(builtins.instances.size(), 1u);
+    const auto &definition = builtins.definitions[0];
+    EXPECT_EQ(definition.identity.id, mm8::valkyrieDefinitionId);
+    EXPECT_EQ(builtins.instances[0].instanceId, mm8::valkyrieInstanceId);
+    EXPECT_EQ(definition.name, "Valkyrie");
+    EXPECT_EQ(definition.hireCost, 0);
+    EXPECT_FALSE(definition.requiredQuestBit);
+    EXPECT_EQ(definition.placement, (std::optional<mm8::RecruitVenue>(mm8::RecruitVenue{static_cast<HouseId>(185), "out02.odm"})));
+    MemoryFileSystem files("valkyrie");
+    const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules, builtins);
+    ASSERT_EQ(catalog.instances().size(), 1u);
+    const auto created = mm8::makeCustomRecruit(catalog, {std::string(mm8::valkyrieInstanceId), std::string(mm8::valkyrieDefinitionId), 1, 50}, context);
+    const Character &valkyrie = *created.character;
+    EXPECT_EQ(valkyrie.name, "Valkyrie");
+    EXPECT_EQ(valkyrie.classType, CLASS_MM8_KNIGHT);
+    EXPECT_EQ(valkyrie.mm8ClassForm, mm8::dragoonClass(false).form);
+    EXPECT_EQ(valkyrie.uLevel, 5);
+    EXPECT_EQ(valkyrie.uCurrentFace, 3);
+    EXPECT_EQ(valkyrie.uVoiceID, 3);
+    EXPECT_EQ(valkyrie.inventory.size(), 0);
+    for (Skill skill : allSkills()) {
+        const bool learned = skill == SKILL_SPEAR || skill == SKILL_AIR || skill == SKILL_PLATE || skill == SKILL_WATER;
+        EXPECT_EQ(valkyrie.getSkillValue(skill), learned ? CombinedSkillValue::novice() : CombinedSkillValue::none()) << std::to_underlying(skill);
+    }
+    EXPECT_FALSE(valkyrie.getSkillValue(SKILL_LIGHT));
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestCannotUseTheBuiltinNamespaceOrCollideWithBuiltins) {
+    // recruits.json may not define or instance an `enroth` recruit, so it can never shadow Valkyrie.
+    const auto context = recruitContext();
+    const auto native = recruitNativeContext();
+    mm8::CustomRecruitRules rules;
+    rules.classForms.emplace(GameTitle::MM8, native, mm8::dragoonForms(native));
+    std::string definition = manifest();
+    for (size_t at = definition.find("test:knight"); at != std::string::npos; at = definition.find("test:knight"))
+        definition.replace(at, 11, "enroth:knight");
+    std::string instance = manifest();
+    instance.replace(instance.find("test:hero"), 9, "enroth:hero");
+    for (const std::string &reserved : {definition, instance})
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(reserved), context, rules), Exception) << reserved;
+    MemoryFileSystem files("valkyrie-and-manifest");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(manifest()));
+    const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules, mm8::valkyrieRecruit());
+    ASSERT_EQ(catalog.instances().size(), 2u);
+    EXPECT_EQ(catalog.instances()[0].instanceId, mm8::valkyrieInstanceId); // `enroth:` sorts before `test:`.
+    EXPECT_EQ(catalog.instances()[1].instanceId, "test:hero");
+    EXPECT_TRUE(mm8::isBuiltinRecruitId(mm8::valkyrieInstanceId));
+    EXPECT_FALSE(mm8::isBuiltinRecruitId("test:hero"));
+}
+
+UNIT_TEST(MM8CustomRecruits, RecruitLookComesFromTheSelectedPackAndFallsBackToItsNativeFace) {
+    // A recruit's registered look is rebuilt from the providers, so missing art leaves the native face, never a refusal.
+    const auto context = recruitContext();
+    auto rules = recruitRules();
+    rules.appearances = mm8test::appearances();
+    const auto choice = mm8test::appearanceChoice();
+    auto present = recruitDefinition("test:present");
+    present.portrait = present.voice = 4; // The synthetic pack registers its first look on native face 4.
+    present.appearance = choice.appearance;
+    auto wrongFace = recruitDefinition("test:wrong-face");
+    wrongFace.appearance = choice.appearance;
+    auto missing = recruitDefinition("test:missing");
+    missing.portrait = missing.voice = 4;
+    missing.appearance = mm8::AppearanceRef{"test:absent", 1};
+    const std::array definitions = {present, wrongFace, missing};
+    const std::array instances = {mm8::CustomRecruitInstance{"test:a", "test:present", 3},
+        mm8::CustomRecruitInstance{"test:b", "test:wrong-face", 3}, mm8::CustomRecruitInstance{"test:c", "test:missing", 3}};
+    const mm8::CustomRecruitCatalog catalog(definitions, instances, context, rules);
+    EXPECT_EQ(catalog.recruitAppearance("test:present"), (std::optional<mm8::RecruitAppearance>(mm8::RecruitAppearance{4, choice})));
+    EXPECT_FALSE(catalog.recruitAppearance("test:wrong-face"));
+    EXPECT_FALSE(catalog.recruitAppearance("test:missing"));
+    auto created = mm8::makeCustomRecruit(catalog, {"test:a", "test:present", 3, 50}, context);
+    Character &recruit = *created.character;
+    EXPECT_FALSE(recruit.mm8Appearance); // The look is derived, so the saved appearance owner stays empty.
+    EXPECT_EQ(recruit.mm8DisplayedAppearance(), choice);
+    recruit.uCurrentFace = 5;
+    EXPECT_FALSE(recruit.mm8DisplayedAppearance());
+    recruit.uCurrentFace = 4;
+    recruit.mm8Appearance = mm8test::appearanceChoice(true);
+    EXPECT_EQ(recruit.mm8DisplayedAppearance(), mm8test::appearanceChoice(true));
+    EXPECT_FALSE(mm8::makeCustomRecruit(catalog, {"test:c", "test:missing", 3, 52}, context).character->mm8DisplayedAppearance());
+    const mm8::CustomRecruitCatalog noPack(definitions, instances, context, recruitRules());
+    EXPECT_FALSE(noPack.recruitAppearance("test:present"));
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestAppearanceNeedsAStableVersionedId) {
+    // recruits.json can name a registered look for its portrait face, with the usual strict keys.
+    const auto context = recruitContext();
+    const auto rules = recruitRules();
+    Json source = Json::parse(manifest());
+    source["definitions"][0]["appearance"] = {{"id", "test:look"}, {"version", 2}};
+    const auto definition = mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, rules).findDefinition("test:knight");
+    ASSERT_TRUE(definition);
+    EXPECT_EQ(definition->appearance, (std::optional<mm8::AppearanceRef>(mm8::AppearanceRef{"test:look", 2})));
+    for (const Json &bad : std::vector<Json>{{{"id", "test:look"}}, {{"id", "test:look"}, {"version", 0}}, {{"id", "Look"}, {"version", 1}},
+         {{"id", "test:look"}, {"version", 1}, {"model", "test:rig"}}}) {
+        Json invalid = source;
+        invalid["definitions"][0]["appearance"] = bad;
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << bad.dump();
+    }
 }

@@ -67,9 +67,11 @@ add_library(engine_mm8_roster STATIC
     MM8HazardRules.h
     MM8CharacterIdentity.h
     MM8CustomRecruits.cpp MM8CustomRecruits.h
+    MM8Valkyrie.cpp MM8Valkyrie.h
     MM8RecruitCatalog.cpp MM8RecruitCatalog.h
     MM8PcNames.cpp MM8PcNames.h)
-target_link_libraries(engine_mm8_roster PUBLIC engine_objects engine_serialization engine_mm8_combat_rules library_json library_filesystem_interface utility)
+target_link_libraries(engine_mm8_roster PUBLIC engine_objects engine_serialization engine_mm8_combat_rules engine_mm8_appearances library_json
+    library_filesystem_interface utility)
 target_check_style(engine_mm8_roster)
 
 add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h

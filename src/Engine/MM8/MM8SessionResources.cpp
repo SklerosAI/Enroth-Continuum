@@ -163,13 +163,14 @@ uint64_t MM8SessionResourceBundle::generation() const noexcept {
 }
 
 std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle title,
-    const MM8SessionResourceInputs &inputs, const FileSystem &files, const mm8::CustomRecruitRules &rules) {
+    const MM8SessionResourceInputs &inputs, const FileSystem &files, const mm8::CustomRecruitRules &rules,
+    const mm8::CustomRecruitBuiltins &builtins) {
     if (inputs.customRecruits)
         throw Exception("MM8 manifest loading requires one external definition source");
     auto native = std::make_unique<MM8SessionResourceBundle>(title, inputs);
     const auto &view = native->view();
     const MM8ExtendedCharacterContext context{view.portraits, view.inventory, view.presentation, view.beacons};
-    auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
+    auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules, builtins);
     if (catalog.instances().empty() && catalog.definitions().empty())
         return native;
     MM8SessionResourceInputs complete = inputs;

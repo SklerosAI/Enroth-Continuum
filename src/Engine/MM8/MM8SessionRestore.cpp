@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Tables/ObjectTable.h"
@@ -176,7 +177,8 @@ void mm8::SessionRestore::complete() {
 void mm8::beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName) {
     if (engine->_mm8SessionRestore)
         throw Exception("An MM8 restore is already pending");
-    auto staged = std::make_unique<SessionRestore>(bytes, resources, slotName);
+    const auto admitted = admitMM8BuiltinRecruits(bytes, resources);
+    auto staged = std::make_unique<SessionRestore>(admitted ? *admitted : bytes, resources, slotName);
     engine->_mm8SessionRestore = std::move(staged);
     engine->_mm8SessionRestore->publishParty();
 }

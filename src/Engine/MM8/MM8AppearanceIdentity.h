@@ -30,4 +30,11 @@ struct AppearanceSelection {
     bool operator==(const AppearanceSelection &) const = default;
 };
 
+/** A recruit definition's look, rebuilt from the selected providers and never saved. It applies only on its native face. */
+struct RecruitAppearance {
+    int nativeShadow = 0;
+    AppearanceSelection selection;
+    bool operator==(const RecruitAppearance &) const = default;
+};
+
 } // namespace mm8

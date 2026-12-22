@@ -1420,7 +1420,7 @@ void ODM_ProcessPartyActions() {
                     !(partyIsOnWater && partyNotOnModel && !waterWalkActive) &&
                     !(pParty->uFlags & PARTY_FLAG_BURNING)) {
                     partyNotTouchingFloor = true;
-                    partyInputSpeed.z += pParty->jump_strength * 96.0f;
+                    partyInputSpeed.z += pParty->jump_strength * 64.0f;
                     // boost party upwards slightly so we dont "land" straight away
                     pParty->pos.z += 1;
                 }

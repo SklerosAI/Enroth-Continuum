@@ -13,6 +13,7 @@
 #include "BookshelfForTest.h"
 #include "MM8BountyTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8EnvironmentTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
@@ -2342,6 +2343,56 @@ GAME_TEST(MM8FortunesTurn, PendingOreSmithOfferSurvivesARefillOfTheSmithsTownAnd
     EXPECT_EQ(shown[3], shown[1]);
     EXPECT_EQ(held, tape(static_cast<ItemId>(691), ITEM_NULL, *shown[1]));
     EXPECT_EQ(ore, tape(1, 0, 1));
+    EXPECT_EQ(receipts, tape(0, 1, 0));
+    EXPECT_EQ(gold.size(), 1);
+}
+
+GAME_TEST(MM8FortunesTurn, PendingTopazTradeAtTheMurmurwoodsTreeSurvivesARefillAndTakesTheTopazOnce) {
+    // A Topaz handed to the Murmurwoods tree was lost, along with its pending offer, when Murmurwoods refilled. The
+    // offer should survive the refill and reopen at the tree without taking another Topaz, and Take should hand it over
+    // once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    const MapId woods = pMapTable->GetMapInfo("out07.odm");
+    const ItemId topaz = static_cast<ItemId>(182);
+    ScopedRollback refill(&pMapTable->pInfos[woods].respawnIntervalDays, 0u); // Murmurwoods refills on every visit.
+    game.teleportTo(woods, Vec3f(-9754, -10226, 1890), 0); // Where the Temple of the Sun's exit arrives.
+    const auto found = std::ranges::find(pLevelDecorations, 455, &LevelDecoration::uEventID);
+    ASSERT_NE(found, pLevelDecorations.end());
+    const int tree = found - pLevelDecorations.begin();
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, std::to_underlying(topaz)));
+    auto generation = tapes.custom([=] {
+        return engine->_currentLoadedMapId == woods ? std::optional(pOutdoor->ddm.respawnCount) : std::nullopt;
+    });
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto topazes = tapes.custom([=] { return ore_test::countItem(*pParty, topaz); });
+    auto receipts = tapes.custom([] { return static_cast<int>(pParty->mm8Fortune.offers.size()); });
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    ASSERT_NO_FATAL_FAILURE(clickDecoration(game, tree));
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyBagOre(game, 0, std::to_underlying(topaz))); // A second Topaz, which a repeated payment would take.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("d22.blv"))); // The Temple of the Sun's door.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, woods)); // The temple's exit to the refilled Murmurwoods.
+    ASSERT_NO_FATAL_FAILURE(clickDecoration(game, tree));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_EQ(generation.size(), 3); // Murmurwoods, the temple, the refilled Murmurwoods.
+    EXPECT_EQ(generation[1], std::optional<int>());
+    EXPECT_EQ(generation[2], *generation[0] + 1);
+    ASSERT_EQ(keys.size(), 5); // None, the offer, none, the same offer, none.
+    EXPECT_FALSE(keys[1].empty());
+    EXPECT_EQ(keys[3], keys[1]);
+    ASSERT_EQ(shown.size(), 5);
+    EXPECT_EQ(shown[3], shown[1]);
+    EXPECT_EQ(held, tape(topaz, ITEM_NULL, *shown[1]));
+    EXPECT_EQ(topazes, tape(1, 0, 1));
     EXPECT_EQ(receipts, tape(0, 1, 0));
     EXPECT_EQ(gold.size(), 1);
 }

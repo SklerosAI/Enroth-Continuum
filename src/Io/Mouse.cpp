@@ -209,8 +209,6 @@ void Io::Mouse::DrawPickedItem() {
 }
 
 void Io::Mouse::UI_OnMouseLeftClick(bool isDoubleClick) {
-    if (isDoubleClick) // TEMP red
-        return;
     if (current_screen_type == SCREEN_VIDEO || isHoldingMouseRightButton())
         return;
 
@@ -412,7 +410,8 @@ bool UI_OnKeyDown(PlatformKey key) {
             int v22 = win->pCurrentPosActiveItem;
             int v23 = win->pStartingPosActiveItem;
             if (v22 <= v23) {
-                win->pCurrentPosActiveItem = v23; // TEMP red
+                win->pCurrentPosActiveItem =
+                    win->pNumPresenceButton + v23 - 1;
             } else {
                 win->pCurrentPosActiveItem = v22 - 1;
             }

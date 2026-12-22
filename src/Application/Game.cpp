@@ -1559,7 +1559,7 @@ void Game::processQueuedMessages() {
                 ((GUIWindow_CharacterRecord *)pGUIWindow_CurrentMenu.get())->ToggleRingsOverlay();
                 continue;
             case UIMSG_ClickPaperdoll:
-                // TEMP red: OnPaperdollLeftClick();
+                OnPaperdollLeftClick();
                 continue;
             case UIMSG_SkillUp:
             {

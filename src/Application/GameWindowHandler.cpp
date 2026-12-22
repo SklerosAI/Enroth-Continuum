@@ -265,8 +265,6 @@ void GameWindowHandler::OnMouseLeftUp() {
     if (pArcomageGame->_gameInProgress) {
         ArcomageGame::OnMouseClick(0, 0);
     } else if (!isHoldingMouseRightButton()) {
-        if (current_screen_type == SCREEN_CHARACTERS) // TEMP red
-            mouse->UI_OnMouseLeftClick(false);
         back_to_game();
     }
 }

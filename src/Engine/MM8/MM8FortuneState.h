@@ -41,6 +41,7 @@ struct FortuneChest {
     uint32_t chest = 0;
     std::vector<uint32_t> fixedSlots;
     std::vector<FortuneChestMarker> markers;
+    bool identifiesLoot = false; // The shipped chest had MM8's 0x4 flag, so the loot it lays out is identified.
     bool operator==(const FortuneChest &) const = default;
 };
 
@@ -52,7 +53,21 @@ struct FortuneState {
     bool operator==(const FortuneState &) const = default;
 };
 
+/**
+ * Encodes receipts as EC8T. Receipts with a chest that identifies its loot need version2, all others keep version1.
+ *
+ * @param state                         Receipts to encode.
+ * @return                              The encoded receipts.
+ */
 Blob encodeFortuneState(const FortuneState &state);
+
+/**
+ * Decodes EC8T version1 or version2 receipts. A version1 chest doesn't identify its loot. Malformed or
+ * non-canonical bytes throw and leave `state` unchanged.
+ *
+ * @param bytes                         Encoded receipts.
+ * @param[out] state                    Decoded receipts.
+ */
 void decodeFortuneState(const Blob &bytes, FortuneState *state);
 
 } // namespace mm8

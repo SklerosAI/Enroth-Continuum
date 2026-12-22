@@ -26,7 +26,7 @@ static std::optional<std::string> tunnelsToEeofolFix(std::string_view original) 
 std::optional<std::string> mm7::patchedDataFile(GameTitle gameTitle, std::string_view filename, std::string_view original) {
     if (gameTitle != GameTitle::MM7)
         return std::nullopt;
-    if (ascii::noCaseEquals(filename, "d36-unpatched.evt"))
+    if (ascii::noCaseEquals(filename, "d36.evt"))
         return tunnelsToEeofolFix(original);
     return std::nullopt;
 }

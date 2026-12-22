@@ -408,9 +408,13 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
     std::printf("Plate %d center=(%.0f,%.0f) height=(%.0f,%.0f) approach=(%.0f,%.0f,%.0f)\n",
         event, center.x, center.y, found->boundingBox.z1, found->boundingBox.z2,
         pParty->pos.x, pParty->pos.y, pParty->pos.z);
+    float best = (pParty->pos.xy() - center).length();
+    int stalled = 0;
     for (int frame = 0; frame < 180 && !arrived; ++frame) {
         if (frame == 20)
             journey_test::tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_JUMP));
+        if (std::abs(journey_test::headingError(center)) > 55)
+            ASSERT_NO_FATAL_FAILURE(journey_test::facePoint(game, center));
         journey_test::tap(game, PlatformKey::KEY_UP, 3);
         if (frame % 30 == 0)
             std::printf("Plate frame %d position=(%.0f,%.0f,%.0f) radius=%d jump=%d water=%d\n",
@@ -420,6 +424,22 @@ inline void crossPlate(EngineController &game, int event, Vec2f arrival) {
         if ((pParty->pos.xy() - arrival).length() < 180) {
             arrived = true;
             break;
+        }
+        const float distance = (pParty->pos.xy() - center).length();
+        if (distance + 8 < best) {
+            best = distance;
+            stalled = 0;
+        } else if (++stalled % 6 == 0) {
+            if (stalled == 6) {
+                for (const Actor &actor : pActors)
+                    if (actor.CanAct() && (actor.pos.xy() - pParty->pos.xy()).length() < 400)
+                        std::printf("Plate blocker actor=%d monster=%d position=(%.0f,%.0f,%.0f) ai=%d\n", actor.id,
+                            std::to_underlying(actor.monsterInfo.id), actor.pos.x, actor.pos.y, actor.pos.z,
+                            std::to_underlying(actor.aiState));
+            }
+            // Out01's lizardman peasants stand around the second gate's approach.
+            const InputAction side = (stalled / 6) % 2 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
+            journey_test::tap(game, keyboardActionMapping->keyFor(side), journey_test::sideStepFrames(8 + stalled / 3));
         }
     }
     if (!arrived) {

@@ -104,9 +104,12 @@ static void enterAtStart(EngineController &game, std::string_view map) {
 static void waitTwoMonths(EngineController &game) {
     // 57 dawns are at least 56 whole days, the 1344 hours that the guard and pirate counters wait for.
     for (int dawn = 0; dawn < 57; ++dawn) {
+        const ScreenType screen = current_screen_type;
         game.pressAndReleaseKey(PlatformKey::KEY_R);
         game.tick();
-        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        ASSERT_EQ(current_screen_type, SCREEN_REST) << "dawn " << dawn << ", screen before " << std::to_underlying(screen)
+            << ", airborne " << !!(pParty->uFlags & PARTY_FLAG_AIRBORNE) << ", on water " << !!(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER)
+            << ", turn based " << pParty->bTurnBasedModeOn << ", hostiles near " << CheckActors_proximity();
         game.pressGuiButton("Rest_WaitTillDawn");
         game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the planned wait.

@@ -1344,6 +1344,14 @@ The bounded actual route covers that heap and its feedback branches. Other audit
 controls, without a claim of every authored map route. Unknown, modified and already-patched files remain as
 supplied. The flags are captured when resources open. No original script or message text is redistributed.
 
+Default-on `gameplay.fix_mm8_monster_palettes` is our answer to GrayFace D18, not his palettes. Tiers A, B and C of
+20 monster families turn green, blue and purple, and Wimpy Dragons and Dragons form one six-step ladder. When
+resources open, each family whose original palettes match their recorded hashes gets its palettes computed from them
+with fixed HSV rules. A variant's palette id is its sprite number, as in GrayFace's `dsft.bin`. 31 ids are new, and
+503, 513 and 515 replace shipped palettes that no frame uses. 1230 frames of 34 variants move to their own id. Water
+Elementals A and B swap palettes, and 15 palettes are recoloured in place. Wimpy Plane Guardians share the Plane
+Guardian palettes and change with them. A modified palette leaves its family as supplied. No palette is shipped.
+
 MM8's `CheckItemsCount` retains its native first-ID comparison for equipment. Default-on
 `gameplay.fix_mm8_check_items_count` counts a matching occupied equipment slot even when broken. Off retains the
 native functional-item predicate. GrayFace's 1.1 hook at `0x449884` replaces the functional-item call with the slot's

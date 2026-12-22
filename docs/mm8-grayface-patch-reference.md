@@ -382,7 +382,7 @@ the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArti
 | D15 | out02: the pirate invasion came at once, the Vault of Time vanished | `out02.evt` | event 4 jump waits for the two-month counter, event 100 keeps the vault open with a map variable |
 | D16 | eleme, d32: duplicate chest | `eleme.blv`, `d32.blv`, `d32.dlv` | chest faces point at their own chest's event, two d32 chests' item lists change |
 | D17 | d46: the chest's front didn't react to the mouse | `d46.blv`, `d46.dlv` | three front faces get the chest's event and the event flag, one face record added |
-| D18 | Monster variants looked alike, thunderbirds and plane guardians drawn wrong | `dsft.bin`, palettes | see below |
+| D18 | Monster variants looked alike, thunderbirds and plane guardians drawn wrong | `dsft.bin`, palettes | see below. Ours, mm8: `fix_mm8_monster_palettes` derives our own green, blue and purple tiers from the recognized original palettes at load and points 1230 frames of 34 variants at palette ids of their own |
 | D19 | `voltylX` black border | `00 patch.bitmaps.lod` | `voltylX` replaced |
 | D20 | Cosmetic icons | `00 patch.icons.lod`, optional | `scoreBG` and `topbar` replaced |
 

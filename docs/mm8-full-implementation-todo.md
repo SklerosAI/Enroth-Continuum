@@ -1145,9 +1145,9 @@ Source and existing controls: [Fortune requirements](mm8-mods-and-custom-charact
 - [x] **REWARD-08** Implement ordinary deposit/withdraw, full inventory, held item and repeated-action refusal safely.
 - [x] **REWARD-09** Preserve raw item state and artifact collection receipts through storage transfers.
 - [x] **REWARD-10** Verify Storage and All Artifacts across fresh reload and combined Fortune's Turn transactions.
-- [ ] **REWARD-11** Complete MM8 native Arcomage championship reward access, full-chest retry and once-only claim
+- [x] **REWARD-11** Complete MM8 native Arcomage championship reward access, full-chest retry and once-only claim
   behavior.
-- [ ] **REWARD-12** Verify championship results, totals, quest effects and the Warlord reward remain canonical.
+- [x] **REWARD-12** Verify championship results, totals, quest effects and the Warlord reward remain canonical.
 - [x] **REWARD-13** Verify supported portable ring equipment effects, broken/removed state, stacking and temporary
   skill/mastery rules.
 - [x] **REWARD-14** Keep legacy Architect training traits preserved without silently introducing new training

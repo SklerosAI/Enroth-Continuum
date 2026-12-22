@@ -566,3 +566,5 @@ hundred.
 
 Event recipients, artifact ownership and the one Minotaur definition land. The round reaches one hundred and twenty of
 two hundred.
+
+The Arcomage championship reward lands. The round reaches one hundred and twenty two of two hundred.

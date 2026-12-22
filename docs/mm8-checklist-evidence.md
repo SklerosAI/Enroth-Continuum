@@ -4318,6 +4318,14 @@ Every Minotaur body, new, saved, recruited or inactive, uses the one active Mino
 
 Enhanced Minotaur holds for existing saves, native and custom recruits, inactivity, travel and fresh reloads.
 
+### REWARD-11
+
+The Arcomage championship reward opens only after the last inn win, waits in a full chest and is claimed once.
+
+### REWARD-12
+
+Championship totals, quest bits, awards and the Warlord's Ring stay the native ones.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

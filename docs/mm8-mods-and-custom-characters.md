@@ -590,7 +590,10 @@ carries Valkyrie does. When the live resources refuse a slot, the Load menu read
 add the Dragoon class, built the first time a slot needs them, and lists it if those accept it. Loading such a slot
 installs those resources before the restore begins, and a refusal before the restore publishes anything puts the
 previous resources and the option back. A save that the Dragoon class alone doesn't make loadable, for example one
-whose `recruits.json` is missing, stays refused and leaves the option off. The Atlas preference is not changed, so
+whose `recruits.json` is missing, stays refused and leaves the option off. A `recruits.json` definition whose class
+form belongs to the Dragoon or enhanced Minotaur option is left out, with a warning, while that option is off, so
+startup still succeeds and New Game doesn't offer it. The resources with the Dragoon class keep a Dragoon one, so a
+save holding that recruit turns the option on like any other Dragoon save. The Atlas preference is not changed, so
 the next launch starts with the option off again and the same save turns it back on. While the option is on, New
 Game offers the Dragoon and adds Valkyrie, as it does when Atlas turns the option on.
 

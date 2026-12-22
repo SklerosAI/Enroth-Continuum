@@ -42,6 +42,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UITransition.h"
+#include "Io/KeyboardActionMapping.h"
 #include "Io/Mouse.h"
 #include "Media/MediaPlayer.h"
 #include "Utility/Exception.h"
@@ -1140,7 +1141,7 @@ static void clickEventFace(EngineController &game, int event) {
 }
 
 struct PlateStep {
-    // Placement, facing and forward-key frames that walked the party onto a pressure plate.
+    // Placement, facing and strafe frames that walked the party onto a pressure plate.
     Vec3f stand;
     int yaw = 0;
     int frames = 0;
@@ -1154,57 +1155,66 @@ static bool onEventPlate(int event) {
 }
 
 static PlateStep findPlateStep(EngineController &game, int event) {
-    // Walks forward onto a pressure plate that runs the event, starting on the floor next to it. A plate can be
-    // narrower than one frame's step, so the start distance is searched.
+    // Strafes across the narrow side of a pressure plate that runs the event, from the floor beside it. A plate
+    // fires only for the floor face under the party at the start of a frame, so no frame may step over it.
+    const PlatformKey strafe = keyboardActionMapping->keyFor(INPUT_ACTION_STRAFE_RIGHT);
     for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
         const BLVFace &face = pIndoor->faces[i];
         if (face.eventId != event || !face.Pressure_Plate() || face.facePlane.normal.z < 0.9f)
             continue;
-        const auto &box = face.boundingBox;
-        const Vec3f center = box.center();
-        const float halfX = (box.x2 - box.x1) / 2;
-        const float halfY = (box.y2 - box.y1) / 2;
-        std::vector<Vec2f> directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        if (halfY < halfX)
-            std::ranges::rotate(directions, directions.begin() + 2); // Cross along the narrow side first.
-        for (const Vec2f &direction : directions) {
-            const float half = direction.x != 0 ? halfX : halfY;
-            for (int offset = 8; offset <= 96; offset += 8) {
-                const Vec3f stand(center.x - direction.x * (half + offset), center.y - direction.y * (half + offset), box.z1 + 1);
-                int sector = 0;
-                int floorFace = -1;
-                const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector, &floorFace);
-                if (sector == 0 || floorFace < 0 || floorFace == static_cast<int>(i) || std::abs(floor - box.z1) > 2)
-                    continue;
-                PlateStep step = {stand, static_cast<int>(std::lround(std::atan2(direction.y, direction.x) * 180 / std::numbers::pi)), 0};
-                pParty->velocity = Vec3f();
-                game.teleportTo(engine->_currentLoadedMapId, stand, step.yaw);
-                pParty->velocity = Vec3f();
-                bool reached = false;
-                game.pressKey(PlatformKey::KEY_UP);
-                while (step.frames < 8 && !reached) {
-                    game.tick();
-                    ++step.frames;
-                    reached = onEventPlate(event);
-                }
-                game.releaseKey(PlatformKey::KEY_UP);
+        Vec3f low = pIndoor->vertices[face.vertexIds[0]]; // Face bounds carry a margin, the vertices don't.
+        Vec3f high = low;
+        for (int vertex : face.vertexIds) {
+            const Vec3f &point = pIndoor->vertices[vertex];
+            low = Vec3f(std::min(low.x, point.x), std::min(low.y, point.y), std::min(low.z, point.z));
+            high = Vec3f(std::max(high.x, point.x), std::max(high.y, point.y), std::max(high.z, point.z));
+        }
+        const Vec2f center = (low.xy() + high.xy()) / 2;
+        const bool acrossY = high.y - low.y < high.x - low.x;
+        const float width = acrossY ? high.y - low.y : high.x - low.x;
+        for (float sign : {1.0f, -1.0f}) {
+            const Vec2f direction = acrossY ? Vec2f(0, sign) : Vec2f(sign, 0);
+            const Vec3f stand(center.x - direction.x * (width / 2 + 64), center.y - direction.y * (width / 2 + 64), low.z + 1);
+            int sector = 0;
+            int floorFace = -1;
+            const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector, &floorFace);
+            if (sector == 0 || floorFace < 0 || floorFace == static_cast<int>(i) || std::abs(floor - low.z) > 1)
+                continue;
+            // Strafing right moves the party a quarter turn clockwise from where it faces.
+            PlateStep step = {stand, static_cast<int>(std::lround(std::atan2(direction.x, -direction.y) * 180 / std::numbers::pi)), 0};
+            pParty->velocity = Vec3f();
+            game.teleportTo(engine->_currentLoadedMapId, stand, step.yaw);
+            pParty->velocity = Vec3f();
+            bool reached = false;
+            game.pressKey(strafe);
+            for (Vec2f last = pParty->pos.xy(); step.frames < 16 && !reached; last = pParty->pos.xy()) {
                 game.tick();
-                if (reached)
-                    return step;
+                ++step.frames;
+                if ((pParty->pos.xy() - last).length() >= width)
+                    throw Exception("A strafe frame on {} moved further than the plate for event {} is wide",
+                        pMapTable->pInfos[engine->_currentLoadedMapId].fileName, event);
+                reached = onEventPlate(event);
+                if (dot(pParty->pos.xy() - center, direction) > width)
+                    break; // Past the plate without standing on it.
             }
+            game.releaseKey(strafe);
+            game.tick();
+            if (reached)
+                return step;
         }
     }
-    throw Exception("No forward walk on {} reached a plate that runs event {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, event);
+    throw Exception("No strafe on {} reached a plate that runs event {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, event);
 }
 
 static void repeatPlateStep(EngineController &game, const PlateStep &step) {
-    // Repeats a walk found by findPlateStep, whether or not the plate's script lets the party through now.
+    // Repeats a strafe found by findPlateStep, whether or not the plate's script lets the party through now.
+    const PlatformKey strafe = keyboardActionMapping->keyFor(INPUT_ACTION_STRAFE_RIGHT);
     pParty->velocity = Vec3f();
     game.teleportTo(engine->_currentLoadedMapId, step.stand, step.yaw);
     pParty->velocity = Vec3f();
-    game.pressKey(PlatformKey::KEY_UP);
+    game.pressKey(strafe);
     game.tick(step.frames);
-    game.releaseKey(PlatformKey::KEY_UP);
+    game.releaseKey(strafe);
     game.tick();
 }
 

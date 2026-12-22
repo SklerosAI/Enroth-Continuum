@@ -104,6 +104,20 @@ std::string eventPrefix(const EvtContext &context, int generation) {
 }
 
 /**
+ * A decoration's ChangeEvent moves it on to another global event, as an emptied trash heap moves from 282 to 284. An
+ * offer left pending at such a decoration belongs to the decoration, whichever event it now runs.
+ *
+ * @param context                       Event a click is about to run.
+ * @param generation                    Refill count of the offers to match.
+ * @return                              Key prefix of the pending offers that click reopens.
+ */
+std::string resumePrefix(const EvtContext &context, int generation) {
+    if (context.source == EVT_SOURCE_GLOBAL && context.objectPid.type() == OBJECT_Decoration)
+        return fmt::format("{}:event:{}:{}:{}:", currentMap(), generation, std::to_underlying(context.source), context.objectPid.packed());
+    return eventPrefix(context, generation);
+}
+
+/**
  * A pending paid offer already holds the ore or gem the player handed in, so it stays claimable after its map refills.
  *
  * @param receipt                       Receipt to check.
@@ -354,12 +368,12 @@ bool resumeFortuneEvent(const EvtContext &context) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || pParty->mm8Fortune.offers.empty() || context.duringMapLoad ||
         (current_screen_type != SCREEN_GAME && current_screen_type != SCREEN_HOUSE && current_screen_type != SCREEN_NPC_DIALOGUE))
         return false;
-    const auto prefix = eventPrefix(context, loadedGeneration());
+    const auto prefix = resumePrefix(context, loadedGeneration());
     bool handled = false;
     for (const auto &[key, receipt] : pParty->mm8Fortune.offers) {
         const auto identity = offerIdentity(key, receipt);
         if (!identity || receipt.kind == FortuneSource::Corpse ||
-            !key.starts_with(survivesRefill(receipt) ? eventPrefix(context, identity->generation) : prefix))
+            !key.starts_with(survivesRefill(receipt) ? resumePrefix(context, identity->generation) : prefix))
             continue;
         // Consumed transactions return to the native prerequisites. Refill or an authored MapVar reset may
         // legitimately make a source available again; only a pending, already side-effected offer bypasses them.

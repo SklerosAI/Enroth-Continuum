@@ -748,7 +748,11 @@ class Movie : public IMovie {
 
 static void openMovieArchive(VidReader *archive, std::string_view path) {
     archive->close();
-    archive->open(dfs->read(path));
+    try {
+        archive->open(dfs->read(path));
+    } catch (const std::exception &e) {
+        MM_WARNING("Movie archive '{}' is unreadable, its movies will be skipped: {}", path, e.what());
+    }
 }
 
 void MPlayer::Initialize() {

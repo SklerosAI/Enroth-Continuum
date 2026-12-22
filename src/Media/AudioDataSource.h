@@ -41,3 +41,22 @@ inline Blob skipAudio(IAudioDataSource *source, float seconds) {
     }
     return Blob();
 }
+
+/**
+ * Reads the next buffer of a source that plays on a loop. A source that runs out is opened again and skipped to
+ * `startSeconds`, so its last buffer is followed by the audio at its start.
+ *
+ * @param source                        Opened 16-bit audio source.
+ * @param startSeconds                  Where each pass over the source starts.
+ * @return                              Next buffer, or empty if the source can't be opened again or holds no audio.
+ */
+inline Blob readLoopedAudio(IAudioDataSource *source, float startSeconds) {
+    if (Blob buffer = source->GetNextBuffer())
+        return buffer;
+    source->Close();
+    if (!source->Open())
+        return Blob();
+    if (Blob tail = skipAudio(source, startSeconds))
+        return tail;
+    return source->GetNextBuffer();
+}

@@ -793,8 +793,8 @@ void Game::processQueuedMessages() {
                 //    uCurrentHouse_Animation,
                 //    HouseSound_NotEnoughMoney);
 
-                if (pMovie_Track)
-                    pMediaPlayer->Unload();
+                if (pMovie_Track || engine->gameTitle() == GameTitle::MM8)
+                    pMediaPlayer->Unload(); // MM8 door dialogues pause time and music even when no movie opened.
                 DialogueEnding();
 
                 bool stayingPut = false;

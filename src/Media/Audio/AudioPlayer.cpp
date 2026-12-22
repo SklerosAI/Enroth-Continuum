@@ -67,6 +67,7 @@ void AudioPlayer::MusicPlayTrack(MusicId eTrack, float startSeconds) {
             pCurrentMusicTrack->Stop();
         }
         currentMusicTrack = MUSIC_INVALID;
+        _musicPaused = false;
 
         std::string file_path = fmt::format("{}{}.mp3", engine->gameTitle() == GameTitle::MM6 ? "sounds/" : "music/", std::to_underlying(eTrack));
         if (!dfs->exists(file_path)) {
@@ -82,6 +83,7 @@ void AudioPlayer::MusicPlayTrack(MusicId eTrack, float startSeconds) {
             pCurrentMusicTrack->Play();
             if (uMusicVolume == 0.0) {
                 pCurrentMusicTrack->Pause();
+                _musicPaused = true;
             }
         }
     }
@@ -97,6 +99,7 @@ void AudioPlayer::MusicStop() {
     pCurrentMusicTrack->Stop();
     pCurrentMusicTrack = nullptr;
     currentMusicTrack = MUSIC_INVALID;
+    _musicPaused = false;
 }
 
 void AudioPlayer::MusicPause() {
@@ -107,6 +110,7 @@ void AudioPlayer::MusicPause() {
     }
 
     pCurrentMusicTrack->Pause();
+    _musicPaused = true;
 }
 
 void AudioPlayer::MusicResume() {
@@ -114,6 +118,7 @@ void AudioPlayer::MusicResume() {
         return;
     }
 
+    _musicPaused = false;
     if (!pCurrentMusicTrack->Resume()) {
         MusicId playedMusicTrack = currentMusicTrack;
         if (currentMusicTrack != MUSIC_INVALID) {

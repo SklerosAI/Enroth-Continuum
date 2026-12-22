@@ -49,6 +49,7 @@
 #include "GUI/UI/UITransition.h"
 #include "Io/KeyboardActionMapping.h"
 #include "Io/Mouse.h"
+#include "Media/Audio/AudioPlayer.h"
 #include "Media/MediaPlayer.h"
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -1044,6 +1045,70 @@ GAME_TEST(MM8DungeonTravel, PassagesBetweenTwoDungeonsKeepBothAcrossRepeatedEntr
     EXPECT_EQ(secondRespawns[5], secondRespawns[1]);
 }
 
+GAME_TEST(MM8DungeonTravel, DoorsFromRegnaThroughItsPirateDungeonsPlayEachMapsTrack) {
+    // Walking from Regna into the Pirate Stronghold, on into the Passage Under Regna and back out to Regna plays the
+    // track each map names. The two dungeons name the same track, so it plays on between them.
+    constexpr MusicId regnaTrack = MusicId(10); // Mapstats' Redbook Track column.
+    constexpr MusicId pirateTrack = MusicId(12); // d31 and d33 both name it.
+    engine->config->debug.NoActors.setValue(true); // No pirate may stop the party between the doors.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId regna = pMapTable->GetMapInfo("out13.odm");
+    const MapId stronghold = pMapTable->GetMapInfo("d31.blv");
+    const MapId passage = pMapTable->GetMapInfo("d33.blv");
+    loadDungeonSource(game, regna, arrivals);
+    auto maps = tapes.map();
+    auto requests = tapes.music();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, stronghold);
+    useDungeonFace(game, 502);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, passage);
+    useDungeonFace(game, 503);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, regna);
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(regna, stronghold, passage, regna));
+    EXPECT_EQ(requests.flatten(), tape(pirateTrack, pirateTrack, regnaTrack));
+    EXPECT_EQ(playing, tape(regnaTrack, pirateTrack, regnaTrack));
+    EXPECT_EQ(paused, tape(false, true, false)); // Only the Regna door names a house, whose dialogue pauses the music.
+}
+
+GAME_TEST(MM8DungeonTravel, TempleOfTheSunDoorLeavesMurmurwoodsTrackPlaying) {
+    // Walking through a door into a map with the same track left that track paused when the door showed no movie.
+    // Murmurwoods and the Temple of the Sun name the same track. The temple door's dialogue pauses it, and it plays
+    // on inside the temple and back out again.
+    constexpr MusicId sharedTrack = MusicId(13); // Mapstats' Redbook Track column of out07 and d22.
+    engine->config->debug.NoActors.setValue(true); // No monster may stop the party between the doors.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId murmurwoods = pMapTable->GetMapInfo("out07.odm");
+    const MapId temple = pMapTable->GetMapInfo("d22.blv");
+    loadDungeonSource(game, murmurwoods, arrivals);
+    auto maps = tapes.map();
+    auto requests = tapes.music();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, temple);
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, murmurwoods);
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(murmurwoods, temple, murmurwoods));
+    EXPECT_EQ(requests.flatten(), tape(sharedTrack, sharedTrack));
+    EXPECT_EQ(playing, tape(sharedTrack));
+    EXPECT_EQ(paused, tape(false, true, false)); // Only the Murmurwoods door names a house, whose dialogue pauses the music.
+}
+
 static constexpr size_t passageCanaryVariable = 74; // No script of d06, d31, d32, d33 or d34 touches it, and their shipped maps hold 0.
 
 struct PassageHop {
@@ -1826,6 +1891,70 @@ GAME_TEST(MM8DungeonReturnProfile, DISABLED_VerifyProfile) {
     EXPECT_EQ(map, tape(ravenshore, tomb, ravenshore));
     EXPECT_EQ(pParty->pos.xy(), Vec2f(back.x, back.y));
     EXPECT_EQ(pParty->_viewYaw, back.yaw & 2047);
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+}
+
+GAME_TEST(MM8MapMusicProfile, DISABLED_WriteProfile) {
+    // A party that walked into the Abandoned Temple must reach an ordinary Save menu save inside it, with the
+    // temple's track playing.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    createDungeonParty(game);
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(island, pMapTable->GetMapInfo("out01.odm"));
+    auto maps = tapes.map();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, temple);
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(island, temple));
+    EXPECT_EQ(playing, tape(MusicId(4), MusicId(3))); // Mapstats' Redbook Track column.
+    EXPECT_EQ(paused, tape(false, true, false));
+    saveClassProfile(game, true);
+}
+
+GAME_TEST(MM8MapMusicProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the save made in the Abandoned Temple. The main menu track gives way to the temple's,
+    // walking out plays the island's, and loading the same save again from the game brings the temple's back.
+    constexpr MusicId islandTrack = MusicId(4); // Mapstats' Redbook Track column.
+    constexpr MusicId templeTrack = MusicId(3);
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+    game.goToMainMenu();
+    ASSERT_EQ(pAudioPlayer->playingMusicTrack(), MUSIC_MAIN_MENU);
+    auto requests = tapes.music();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    test.startTaping();
+    game.tick();
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, island);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto slot = std::ranges::find(slots, "save000.mm8", &SavegameSlot::fileName);
+    ASSERT_NE(slot, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", slot - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    finishClassProfileLoad(game);
+    test.stopTaping();
+    EXPECT_EQ(engine->_currentLoadedMapId, temple);
+    EXPECT_EQ(requests.flatten(), tape(templeTrack, islandTrack, templeTrack));
+    EXPECT_EQ(playing, tape(MUSIC_MAIN_MENU, templeTrack, islandTrack, templeTrack));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }
 

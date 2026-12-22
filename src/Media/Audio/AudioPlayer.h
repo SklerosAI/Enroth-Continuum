@@ -52,6 +52,13 @@ class AudioPlayer {
         return currentMusicTrack;
     }
 
+    /**
+     * @return                          Whether the music player has a track open and holds it paused.
+     */
+    [[nodiscard]] bool isMusicPaused() const {
+        return _musicPaused;
+    }
+
     void UpdateSounds();
     void pauseAllSounds();
     void pauseLooping();
@@ -164,6 +171,7 @@ class AudioPlayer {
  protected:
     bool bPlayerReady = false;
     MusicId currentMusicTrack = MUSIC_INVALID;
+    bool _musicPaused = false;
     float uMasterVolume = 0;
     float uMusicVolume = 0;
     float uVoiceVolume = 0;

@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 #include "MM8PartyDeathTestHelpers.h"
@@ -22,6 +23,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIRest.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/FileSystem/Merging/MergingFileSystem.h"
@@ -335,5 +337,58 @@ GAME_TEST(MM8Media, TruncatedMapMusicPlaysWhatIsLeft) {
     EXPECT_EQ(maps, tape(island, palace));
     EXPECT_CONTAINS(requests.flatten(), palaceTrack);
     EXPECT_EQ(playing, tape(islandTrack, palaceTrack));
+    EXPECT_EQ(screens.back(), SCREEN_GAME);
+}
+
+GAME_TEST(MM8Media, WaitingUntilDawnKeepsTheIslandTrackPlaying) {
+    // Night and a new day on the same map leave its music alone. The map's track plays on and nothing new is asked
+    // for.
+    engine->config->debug.NoActors.setValue(true); // No monster may wake the party.
+    createClassProfileHero(game);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    auto requests = tapes.music();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    auto days = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    game.pressGuiButton("Rest_WaitTillDawn");
+    game.tick();
+    for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
+        game.tick();
+    ASSERT_EQ(remainingRestTime, 0_ticks);
+    game.pressGuiButton("Rest_Exit");
+    game.tick(2); // ExitRest queues Escape for the following frame.
+    test.stopTaping();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->uCurrentHour, 5);
+    ASSERT_EQ(days.size(), 2);
+    EXPECT_EQ(days[1], days[0] + 1);
+    EXPECT_TRUE(requests.flatten().empty());
+    EXPECT_EQ(playing, tape(MusicId(4))); // Mapstats' Redbook Track column.
+    EXPECT_EQ(paused, tape(false));
+}
+
+GAME_TEST(MM8Media, TheIslandTrackPausesInATavernAndPlaysOnOutside) {
+    // A house pauses the map's track while it is open, and leaving the house lets the same track play on without
+    // asking for it again.
+    constexpr HouseId tavern = static_cast<HouseId>(107); // The Grog and Grub on Dagger Wound.
+    createClassProfileHero(game);
+    auto requests = tapes.music();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    auto screens = tapes.screen();
+    test.startTaping();
+    game.tick();
+    pack_test::enterOutdoorHouse(game, "out01.odm", tavern);
+    game.goToGame();
+    test.stopTaping();
+    EXPECT_TRUE(requests.flatten().empty());
+    EXPECT_EQ(playing, tape(MusicId(4))); // Mapstats' Redbook Track column.
+    EXPECT_EQ(paused, tape(false, true, false));
+    EXPECT_CONTAINS(screens, SCREEN_HOUSE);
     EXPECT_EQ(screens.back(), SCREEN_GAME);
 }

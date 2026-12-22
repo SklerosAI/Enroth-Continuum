@@ -197,19 +197,10 @@ bool OpenALTrack16::Update() {
     DrainBuffers();
 
     while (uiReservedData < uiReservedDataMinimum) {
-        Blob buffer = _pendingBuffer ? std::exchange(_pendingBuffer, Blob()) : pDataSource->GetNextBuffer();
-
-        if (!buffer) {
-            pDataSource->Close();
-            if (!pDataSource->Open())
-                return false;
-
-            buffer = skipAudio(pDataSource.get(), _startSeconds);
-            if (!buffer)
-                buffer = pDataSource->GetNextBuffer();
-            if (!buffer)
-                return false;
-        }
+        Blob buffer = _pendingBuffer ? std::exchange(_pendingBuffer, Blob())
+                                     : readLoopedAudio(pDataSource.get(), _startSeconds);
+        if (!buffer)
+            return false;
 
         ALuint al_buffer = -1;
         alGenBuffers(1, &al_buffer);

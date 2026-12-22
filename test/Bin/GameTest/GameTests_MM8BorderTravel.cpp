@@ -24,6 +24,7 @@
 #include "Engine/mm7_data.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/ItemGrid.h"
+#include "Media/Audio/AudioPlayer.h"
 #include "Utility/ScopeGuard.h"
 
 static constexpr std::array<Pointi, 4> outsideBorders = {{{0, 22529}, {0, -22529}, {22529, 0}, {-22529, 0}}};
@@ -224,6 +225,33 @@ GAME_TEST(MM8BorderTravel, WalkAllDefinedBordersCancelThenConfirmAndArriveAtNati
         }
     }
     EXPECT_EQ(completed, 28);
+}
+
+GAME_TEST(MM8BorderTravel, WalkingFromRavenshoreIntoAlvarPlaysAlvarsTrack) {
+    // Walking over Ravenshore's border into Alvar plays the track Alvar names once the days on the road have passed.
+    constexpr MusicId ravenshoreTrack = MusicId(9); // Mapstats' Redbook Track column.
+    constexpr MusicId alvarTrack = MusicId(3);
+    createBorderParty(game);
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const MapId alvar = pMapTable->GetMapInfo("out03.odm");
+    const auto &route = mm8::travelRules().borders[1][0];
+    ASSERT_EQ(route.map, 3);
+    ASSERT_EQ(route.travelDays, 5);
+    openBorder(game, ravenshore, 0);
+    auto maps = tapes.map();
+    auto requests = tapes.music();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    auto days = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+    finishBorder(game, alvar, route.arrival);
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(ravenshore, alvar));
+    EXPECT_EQ(requests.flatten(), tape(alvarTrack));
+    EXPECT_EQ(playing, tape(ravenshoreTrack, alvarTrack));
+    ASSERT_EQ(days.size(), 2);
+    EXPECT_EQ(days[1], days[0] + 5);
 }
 
 GAME_TEST(MM8BorderTravel, DISABLED_BorderOfferAndArrivalCapture) {

@@ -908,8 +908,15 @@ vanilla turn-mode and quit cues.
 The optional-media fallbacks in `MM8Media.*` and `MM8Sounds.UndecodableBookSoundLeavesTheQuestBookWorking` swap data
 files through an in-memory overlay of the data file system and restore it afterwards. They cover truncated movie
 archives, missing, undecodable and cut-short room movies, missing, undecodable and cut-short map music and an
-undecodable sound. The logo and intro movies are requested only once per process, at startup, after the instrumented
-harness has already turned video off. Their case builds the real startup state machine at the Main Menu with video on
+undecodable sound. `MM8Media.WaitingUntilDawnKeepsTheIslandTrackPlaying` and
+`MM8Media.TheIslandTrackPausesInATavernAndPlaysOnOutside` check that a night's wait leaves the map's track alone and
+that a house pauses it until the party leaves.
+`MM8DungeonTravel.DoorsFromRegnaThroughItsPirateDungeonsPlayEachMapsTrack` and
+`MM8BorderTravel.WalkingFromRavenshoreIntoAlvarPlaysAlvarsTrack` walk doors and a border and check each arrival's
+mapstats track. `MM8DungeonTravel.TempleOfTheSunDoorLeavesMurmurwoodsTrackPlaying` walks a door whose two maps share a
+track, with the harness's door movie off, and checks that the track plays on.
+The logo and intro movies are requested only once per process, at startup, after the instrumented harness has already
+turned video off. Their case builds the real startup state machine at the Main Menu with video on
 and checks that it passes every movie state. The script movie case pulls the Balthazar Lair lever, whose script shows
 a movie between two of its effects.
 Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
@@ -1091,6 +1098,11 @@ save holds without a refill, and `save000.mm8` must not change.
 order through the same guard. The writer enters Lord Brinne's tomb through its Ravenshore door, leaves through the
 tomb's own door and writes `save000.mm8` where that door put the party. The second process loads it and checks the
 scripted point and facing before it uses both doors again. `save000.mm8` must not change.
+
+`MM8MapMusicProfile.DISABLED_WriteProfile` and `MM8MapMusicProfile.DISABLED_VerifyProfile` run in that order through
+the same guard. The writer walks from Dagger Wound into the Abandoned Temple and writes `save000.mm8` there. The
+second process loads it from the main menu, walks out to the island and loads it again from the game menu. Each load
+must play the temple's mapstats track and the walk the island's. `save000.mm8` must not change.
 
 `MM8WorldReturnProfile.DISABLED_WriteProfile` and `MM8WorldReturnProfile.DISABLED_VerifyProfile` run in that order
 through the same guard, with no damage. The writer donates twice at Shadowspire's temple, takes an item from a

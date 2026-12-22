@@ -105,8 +105,7 @@ void mm8SaveFromMenu(std::string_view fileName, std::string_view title) {
                 break;
         }
     }
-    if (!mm8::saveSession(name, title, mm8::SessionSaveBoundary::PausedSaveMenu))
-        return;
+    mm8::saveSession(name, title, mm8::SessionSaveBoundary::PausedSaveMenu);
     GUI_UpdateWindows();
     pGUIWindow_CurrentMenu = nullptr;
     current_screen_type = SCREEN_GAME;

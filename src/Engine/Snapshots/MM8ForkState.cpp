@@ -40,7 +40,6 @@ static void requireForkIdentity(std::string_view id) {
 }
 
 static void validateForkState(const MM8ForkState &state) {
-    mm8::validateStorageItems(state.storage);
     const bool hasCollectedArtifact = std::ranges::any_of(state.collection.collected, [](bool value) { return value; });
     if (!state.collection.initialized && hasCollectedArtifact)
         throw Exception("MM8 collection bits require an initialized versioned ledger");

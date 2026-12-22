@@ -234,7 +234,7 @@ std::optional<Item> storedWarlordRing(std::span<const Chest_MM7> chests) {
         if (record.itemId != std::to_underlying(ITEM_MM8_WARLORDS_RING))
             continue;
         Item ring;
-        applyMM8WorldItem(std::bit_cast<MM8ItemRecord>(record), MM8InventoryContext({}), &ring);
+        applyMM8WorldItem(std::bit_cast<MM8ItemRecord>(record), liveInventoryContext(), &ring);
         return ring;
     }
     return std::nullopt;

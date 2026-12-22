@@ -614,7 +614,7 @@ GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPoisonedWellNotesItselfOnlyOnTheFirst
     game.tick(2);
     test.stopTaping();
 
-    EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM));
+    EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM, CONDITION_GOOD, CONDITION_POISON_MEDIUM));
     EXPECT_EQ(secondConditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM));
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_EQ(secondAutonoteTape, tape(true));

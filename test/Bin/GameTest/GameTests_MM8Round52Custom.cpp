@@ -12,6 +12,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8LichPromotionTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
@@ -626,4 +627,53 @@ GAME_TEST(MM8Round52Custom, LichVoicesRefuseToRestWithTheirOwnTake) {
                 spoken.push_back(sound);
         EXPECT_EQ(spoken, std::vector(16, take));
     }
+}
+
+GAME_TEST(MM8Round52Custom, NativeLichSetGivesARecruitWithALookTheLichFace) {
+    // A native transformation replaces a recruit's registered look. The Lich promotion gives her MM8's Lich face and
+    // voice for her sex, and her look, which belongs to her old face, stops drawing.
+    const int face = recruitFace(CLASS_MM8_NECROMANCER);
+    const int lichFace = mm8::portraitRules().sexes[face] == SEX_FEMALE ? 27 : 26;
+    const auto look = recruitLook(face, false);
+    game.goToMainMenu();
+    auto previous = std::exchange(engine->_mm8SessionResources,
+        recruitProvider(recruitManifest(CLASS_MM8_NECROMANCER, face, face, true), &look));
+    const bool emptyTargets = engine->config->gameplay.FixMM8EmptyEventTargets.value();
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] {
+        game.goToMainMenu();
+        engine->_mm8SessionResources = std::move(previous);
+        engine->config->gameplay.FixMM8EmptyEventTargets.setValue(emptyTargets);
+        engine->config->debug.NoDamage.setValue(noDamage);
+    });
+    ASSERT_NO_FATAL_FAILURE(startOnTheIsland(game));
+    ASSERT_NO_FATAL_FAILURE(enterRecruitInn(game));
+    ASSERT_NO_FATAL_FAILURE(hire(game, recruitName));
+    game.goToGame();
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), recruitRoster());
+    engine->config->gameplay.FixMM8EmptyEventTargets.setValue(true);
+    engine->config->debug.NoDamage.setValue(true); // The Lich promoter lives on a late map.
+    ASSERT_NO_FATAL_FAILURE(lich_test::giveItem(pParty->pCharacters.rosterIdAt(0)));
+    ASSERT_NO_FATAL_FAILURE(lich_test::openInitial(game));
+    game.runGameRoutine([] { mm8::setItemIdIntoNull(&pParty->pPickedItem, lich_test::jar); });
+    auto faces = tapes.custom([] { return pParty->pCharacters[1].uCurrentFace; });
+    auto voices = tapes.custom([] { return pParty->pCharacters[1].uVoiceID; });
+    auto drawn = tapes.custom([] { return registeredMM8Portrait(pParty->pCharacters[1], 0) != nullptr; });
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(lich_test::choose(game, lich_test::initialEvent));
+    game.goToGame();
+    game.tick();
+    test.stopTaping();
+    const Character &recruit = pParty->pCharacters[1];
+    EXPECT_EQ(recruit.classType, CLASS_MM8_LICH);
+    EXPECT_EQ(faces, tape(face, lichFace));
+    EXPECT_EQ(voices, tape(face, lichFace));
+    EXPECT_EQ(drawn, tape(true, false));
+    EXPECT_EQ(recruit.uPrevFace, face);
+    EXPECT_EQ(recruit.uPrevVoiceID, face);
+    EXPECT_TRUE(recruit.mm8RecruitAppearance); // Her definition still names the look, for her old face.
+    const auto hud = slotPortrait(quads.back(), 1);
+    ASSERT_TRUE(hud);
+    EXPECT_TRUE(hud->starts_with(portraitStem(lichFace))) << *hud;
 }

@@ -45,7 +45,11 @@ Each of these folders has a `Tests/` subfolder with `MM6*_ut.cpp` unit tests. Ga
   or writes MM7 saves. Paths are on [Build and Dev Setup](build-and-dev-setup.md).
 
 MM6 map IDs reuse the `MapId` type but not the MM7 enum values. Use the title-aware helpers in
-[MapEnumFunctions.h](../src/Engine/MapEnumFunctions.h), and look MM6 maps up by file name through the map table.
+[MapEnumFunctions.h](../src/Engine/MapEnumFunctions.h), and look MM6 maps up by file name through the map table. MM8
+map IDs are their own mapstats rows too. A shared per-map rule that compares with an MM7 `MAP_*` constant therefore
+checks `engine->gameTitle() == GameTitle::MM7` first, as the map-load hacks in `Engine.cpp` and the face exceptions in
+`Collisions.cpp` do. An event hack keyed on an indoor file name also checks `LEVEL_INDOOR`, because the indoor file
+name stays set after the party goes outdoors.
 
 ### Fail closed
 

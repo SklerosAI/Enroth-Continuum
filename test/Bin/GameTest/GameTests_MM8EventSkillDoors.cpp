@@ -54,18 +54,20 @@ GAME_TEST(MM8EventSkills, NativeSixSelectorModScriptsUseStoredOwnersOrExplicitUn
 }
 
 GAME_TEST(MM8EventClass, ModScriptClassSubtractChangesNothingAndTheScriptGoesOn) {
-    // An MM8 script that subtracted a class stopped the game with an exception. MM8.exe skips the step, while Add still
-    // changes the class.
+    // An MM8 script that subtracted a class stopped the game with an exception, and one that subtracted a number past
+    // MM8's classes could not be loaded. MM8.exe skips the step whatever the number, while Add still changes the class.
     ASSERT_NO_FATAL_FAILURE(event_fix_test::create(game));
     const auto host = event_fix_test::findHost(game);
     ScopedRollback<EvtProgram> restoreProgram(&engine->_localEventMap, engine->_localEventMap);
     constexpr int nativeCleric = 2;
-    for (EvtOpcode opcode : {EVENT_Subtract, EVENT_Add}) {
-        SCOPED_TRACE(std::to_underlying(opcode));
+    constexpr int pastLastClass = 16;
+    for (const auto &[opcode, operand] : {std::pair{EVENT_Subtract, nativeCleric}, std::pair{EVENT_Subtract, pastLastClass},
+                                          std::pair{EVENT_Add, nativeCleric}}) {
+        SCOPED_TRACE(fmt::format("opcode {} operand {}", std::to_underlying(opcode), operand));
         using event_fix_test::record;
         using event_fix_test::variable;
         const std::string script = record(host.event, 0, EVENT_ForPartyMember, std::string(1, '\0')) +
-            record(host.event, 1, opcode, variable(std::to_underlying(VAR_Class), nativeCleric)) +
+            record(host.event, 1, opcode, variable(std::to_underlying(VAR_Class), operand)) +
             record(host.event, 2, EVENT_Set, variable(125, 1)) + record(host.event, 3, EVENT_Exit);
         ASSERT_NO_FATAL_FAILURE(event_fix_test::bindEventScript(game, script));
         pParty->pCharacters[0].classType = CLASS_MM8_KNIGHT;

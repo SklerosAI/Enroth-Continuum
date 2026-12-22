@@ -93,6 +93,17 @@ UNIT_TEST(MM8EvtDialect, ClassOperandsTranslateOnlyForMm8) {
     EXPECT_THROW(loadMM8(record(1, EVENT_Set, bytes({2, 0, 16, 0, 0, 0}))), Exception);
 }
 
+UNIT_TEST(MM8EvtDialect, ClassSubtractLoadsWithAnyOperand) {
+    // An MM8 script that subtracted a class number outside MM8's sixteen classes failed to load, though MM8.exe skips
+    // a class Subtract whatever its operand.
+    const auto subtract = loadMM8(record(1, EVENT_Subtract, bytes({2, 0, 16, 0, 0, 0})));
+    EXPECT_EQ(subtract.instruction(1, 0).opcode, EVENT_Subtract);
+    EXPECT_EQ(subtract.instruction(1, 0).data.variable_descr.type, VAR_Class);
+    EXPECT_EQ(subtract.instruction(1, 0).data.variable_descr.value, 16);
+    for (EvtOpcode opcode : {EVENT_Add, EVENT_Set})
+        EXPECT_THROW(loadMM8(record(1, opcode, bytes({2, 0, 16, 0, 0, 0}))), Exception);
+}
+
 UNIT_TEST(MM8EvtDialect, OwnedScriptsParse) {
     // Every MM8 event script loads, with 16-bit MoveToMap houses and the fifth party member.
     const std::unique_ptr<MM8TestData> data = MM8TestData::open();

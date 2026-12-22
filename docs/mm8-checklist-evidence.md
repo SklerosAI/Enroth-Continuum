@@ -4338,6 +4338,10 @@ MM8 autosaves at every native boundary, and leaving the Arena walks the party ho
 
 MM8's save refusals follow the native policy for the Arena, combat, turn mode, rest, targeted spells, queued actions and modal windows.
 
+### WORLD-04
+
+Every MM8 travel mechanism places the party at its native point, facing, height, sector and fall start, and no indoor arrival starts under the floor.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

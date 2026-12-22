@@ -509,7 +509,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-02** Verify base/delta reconstruction, sectors, BSP/face/vertex links, doors, decorations, models and
   chests.
 - [ ] **WORLD-03** Verify native tile-table selection, terrain, textures, frames, palettes, sky and weather.
-- [ ] **WORLD-04** Verify arrival placement, facing, height, sector and fall-start state for each travel mechanism.
+- [x] **WORLD-04** Verify arrival placement, facing, height, sector and fall-start state for each travel mechanism.
 - [ ] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
 - [ ] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
 - [ ] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.

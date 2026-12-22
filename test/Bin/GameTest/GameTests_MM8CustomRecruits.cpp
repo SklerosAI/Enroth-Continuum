@@ -466,7 +466,7 @@ GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedB
     EXPECT_EQ(pParty->pCharacters.rosterAt(*cleric).inventory.size(), 0);
 }
 
-GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenRehireKeepsReceipt) {
+GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseThenRehireKeepsReceipt) {
     game.goToMainMenu();
     auto replacement = customRecruitProvider(false); // Constructor must deep-copy definitions whose local owner now dies.
     auto previous = std::move(engine->_mm8SessionResources);

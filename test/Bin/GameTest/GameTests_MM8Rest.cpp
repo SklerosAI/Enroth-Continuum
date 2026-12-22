@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdlib>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "Engine/Spells/MM8RacialSpells.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIRest.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Media/Audio/SoundList.h"
 #include "Utility/ScopeGuard.h"
 
@@ -388,6 +390,26 @@ GAME_TEST(MM8Rest, NoEncounterWithoutAnEligibleMapActor) {
         EXPECT_MISSES(sounds.flatten(), mm8::kRestEncounterSound);
         // Authored map timers may add actors during the eight-hour rest, independently of the encounter gate.
     }
+}
+
+GAME_TEST(MM8Rest, CtrlShiftROpensTheRestScreen) {
+    // Ctrl+Shift+R started an MM7 trace recording, which threw out of the game loop because MM8 can't encode that save.
+    game.goToMainMenu();
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    game.goToGame();
+    auto screen = tapes.screen();
+    test.startTaping();
+    for (PlatformEventType type : {EVENT_KEY_PRESS, EVENT_KEY_RELEASE}) {
+        auto event = std::make_unique<PlatformKeyEvent>();
+        event->type = type;
+        event->window = application->window();
+        event->key = PlatformKey::KEY_R;
+        event->mods = MOD_CTRL | MOD_SHIFT;
+        game.postEvent(std::move(event));
+    }
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_REST));
 }
 
 GAME_TEST(MM8Rest, NoEncounterWhenEveryPlacementCandidateIsBlocked) {

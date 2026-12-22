@@ -192,7 +192,7 @@ void ItemTable::LoadItems(const Blob &itemsBlob, GameTitle title) {
                     break;
                 }
             }
-            if (!items[item_counter].standardEnchantment) {
+            if (false) {
                 for (ItemEnchantment ii : specialEnchantments.indices()) {
                     if (ascii::noCaseEquals(tokens[12], specialEnchantments[ii].itemSuffixOrPrefix)) { // TODO(captainurist): #unicode this is not ascii
                         items[item_counter].specialEnchantment = ii;

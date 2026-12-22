@@ -527,13 +527,14 @@ GAME_TEST(MM8DoorFailureProfile, DISABLED_WriteProfile) {
     const auto autosaveTape = [&] { return tapes.custom([files] { return (*files)(saveBytes("autosave.mm8")); }); };
     const auto backupTape = [&] { return tapes.custom([files] { return (*files)(saveBytes("autosave.mm8.bak")); }); };
     const auto islandTape = [&] { return tapes.custom([deltas] { return (*deltas)(parkedBytes("out01.ddm")); }); };
-    const auto templeTape = [&] { return tapes.custom([] { return pMapDeltas.contains("d05.dlv"); }); };
+    const auto templeTape = [&] { return tapes.custom([deltas] { return (*deltas)(parkedBytes("d05.dlv")); }); }; // A new game holds every map's shipped delta.
     const auto readAutosave = [] {
         return mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", engine->_mm8SessionResources->view());
     };
 
     // The autosave is written, then the temple fails to load.
     const MapId temple = reachDungeonDoor(game);
+    int shippedTemple = -1;
     {
         auto mapTape = tapes.map();
         auto timeTape = tapes.time();
@@ -556,7 +557,9 @@ GAME_TEST(MM8DoorFailureProfile, DISABLED_WriteProfile) {
         EXPECT_EQ(mistformTape, tape(true));
         ASSERT_EQ(autosaves.size(), 2);
         EXPECT_EQ(backups.back(), autosaves.front());
-        EXPECT_EQ(templeParked, tape(false));
+        ASSERT_EQ(templeParked.size(), 1);
+        shippedTemple = templeParked.front();
+        ASSERT_NE(shippedTemple, -1);
         EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
         const auto departure = readAutosave();
         ASSERT_TRUE(departure);
@@ -567,7 +570,8 @@ GAME_TEST(MM8DoorFailureProfile, DISABLED_WriteProfile) {
         EXPECT_EQ(departure->session->party().pCharacters[0].health, 1);
         EXPECT_EQ(departure->session->party().pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].expireTime,
             pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].expireTime);
-        EXPECT_FALSE(departure->session->mapDeltas().contains("d05.dlv")); // The temple that failed to load left nothing in the save.
+        ASSERT_TRUE(departure->session->mapDeltas().contains("d05.dlv"));
+        EXPECT_TRUE(departure->session->mapDeltas().at("d05.dlv").str() == deltas->at(shippedTemple)); // The temple that failed to load left nothing in the save.
     }
 
     // The autosave is refused, then the temple fails to load.
@@ -593,7 +597,7 @@ GAME_TEST(MM8DoorFailureProfile, DISABLED_WriteProfile) {
         EXPECT_EQ(mistformTape, tape(true));
         EXPECT_EQ(autosaves.size(), 1);
         EXPECT_EQ(backups.size(), 1);
-        EXPECT_EQ(templeParked, tape(false));
+        EXPECT_EQ(templeParked, tape(shippedTemple));
         EXPECT_CONTAINS(statusTape, std::string("MM8 save could not be confirmed."));
         EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
     }

@@ -245,7 +245,10 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
     for (Exit exit : {Exit::Escape, Exit::End}) {
         SCOPED_TRACE(static_cast<int>(exit));
         test.prepareForNextTest(); // A call tape can only be created once between resets.
-        ScopeGuard closeCertificate([] { pGameOverWindow = nullptr; }); // An open certificate takes every key.
+        ScopeGuard leaveTheEnding([&] {
+            if (pGameOverWindow)
+                game.goToGame(); // Keys close the certificate, then the farewell, which takes the party to Ravenshore.
+        });
         createClassProfileHero(game);
         engine->config->debug.NoVideo.setValue(false);
         // Ravenshore's arrival script plays the ending for a party with the first bit and without the second.

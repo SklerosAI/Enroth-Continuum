@@ -758,17 +758,19 @@ GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAnd
         return key;
     };
     const std::string pendingOld = offer(6, 2, false);
+    const auto oldValue = state.offers.at(pendingOld);
     const std::string pendingCurrent = offer(7, 20000, false);
     const auto currentValue = state.offers.at(pendingCurrent);
     std::string latest;
     for (uint32_t serial = 0; serial < 12050; ++serial) {
         latest = offer(7, serial, true);
         mm8::compactFortuneOffers(&state, "out01.odm", 7, {});
-        ASSERT_LE(state.offers.size(), 2u) << serial; // More transactions than the codec's row limit, without growing history.
+        ASSERT_LE(state.offers.size(), 3u) << serial; // More transactions than the codec's row limit, without growing history.
     }
-    ASSERT_EQ(state.offers.size(), 2u);
+    ASSERT_EQ(state.offers.size(), 3u);
     EXPECT_EQ(state.offers.at(latest).transaction, 12049u); // Numeric ordering wins over lexicographic9999.
-    EXPECT_FALSE(state.offers.contains(pendingOld)); // Its source refilled, so nothing can claim it.
+    ASSERT_TRUE(state.offers.contains(pendingOld)); // Its ore is already paid, so it outlives the refill.
+    EXPECT_EQ(state.offers.at(pendingOld), oldValue);
     EXPECT_EQ(state.offers.at(pendingCurrent), currentValue);
     MM8ForkState fork = makeMM8NeutralForkState(makeMM8NativeForkContext());
     fork.fortune = state;
@@ -782,7 +784,7 @@ GAME_TEST(MM8FortunesTurn, LongRepeatedTransactionsKeepNumericSerialAuthorityAnd
     mm8::compactFortuneOffers(&state, "out01.odm", 7, {});
     EXPECT_TRUE(state.offers.contains(next));
     EXPECT_FALSE(state.offers.contains(latest));
-    EXPECT_EQ(state.offers.size(), 2u);
+    EXPECT_EQ(state.offers.size(), 3u);
 }
 
 GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireUnclaimableOwnersAndKeepUnknownOrClaimableRows) {
@@ -806,6 +808,22 @@ GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireUnclaimableOwnersAnd
     const auto foreign = corpse("out02.odm", 1, 3, true);
     const auto foreignPending = corpse("out02.odm", 1, 6, false);
     const auto future = corpse("out01.odm", 11, 7, true);
+    const auto event = [&](mm8::FortuneSource kind, int generation, uint32_t serial, bool consumed) {
+        mm8::FortuneOffer row;
+        row.kind = kind;
+        row.mapName = "out01.odm";
+        row.event = 594;
+        row.instruction = 9;
+        row.transaction = serial;
+        row.consumed = consumed;
+        const std::string key = fmt::format("out01.odm:event:{}:1:0:594:9:{}", generation, serial);
+        state.offers.emplace(key, row);
+        return key;
+    };
+    const auto paidPendingOld = event(mm8::FortuneSource::PaidService, 9, 0, false);
+    const auto paidConsumedOld = event(mm8::FortuneSource::PaidService, 9, 1, true);
+    const auto shelfPendingOld = event(mm8::FortuneSource::Bookshelf, 9, 2, false);
+    const auto clickedPendingOld = event(mm8::FortuneSource::ClickedRandom, 9, 3, false);
     mm8::FortuneOffer unknown = state.offers.at(removed);
     state.offers.emplace("custom-provider:opaque", unknown);
     const std::array<uint32_t, 2> proof = {Pid::actor(3).packed(), Pid::actor(9).packed()};
@@ -820,6 +838,10 @@ GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireUnclaimableOwnersAnd
     EXPECT_TRUE(state.offers.contains(foreignPending));
     EXPECT_TRUE(state.offers.contains(future));
     EXPECT_TRUE(state.offers.contains("custom-provider:opaque"));
+    EXPECT_TRUE(state.offers.contains(paidPendingOld)); // Its ore is already paid.
+    EXPECT_FALSE(state.offers.contains(paidConsumedOld));
+    EXPECT_FALSE(state.offers.contains(shelfPendingOld));
+    EXPECT_FALSE(state.offers.contains(clickedPendingOld));
     for (int generation = 12; generation < 112; ++generation) {
         corpse("out01.odm", generation - 1, 8, true);
         corpse("out01.odm", generation - 1, 10, false);
@@ -828,7 +850,8 @@ GAME_TEST(MM8FortunesTurn, NativeRefillAndRemovedProofRetireUnclaimableOwnersAnd
         EXPECT_TRUE(state.offers.contains(foreign));
         EXPECT_TRUE(state.offers.contains(foreignPending));
         EXPECT_TRUE(state.offers.contains("custom-provider:opaque"));
-        EXPECT_EQ(state.offers.size(), 3u); // Proven refills accumulate neither completed nor abandoned corpses.
+        EXPECT_TRUE(state.offers.contains(paidPendingOld));
+        EXPECT_EQ(state.offers.size(), 4u); // Proven refills accumulate neither completed nor abandoned corpses.
     }
     Blob encoded = mm8::encodeFortuneState(state);
     mm8::FortuneState fresh;
@@ -2274,4 +2297,51 @@ GAME_TEST(MM8FortunesTurn, TakenBookshelfOfferStaysTakenThroughAReceiptRoundTrip
     ASSERT_EQ(receipts.size(), 3); // None, the pending offer, the taken offer.
     ASSERT_EQ(receipts[2].size(), 1u);
     EXPECT_TRUE(receipts[2].begin()->second.consumed);
+}
+
+GAME_TEST(MM8FortunesTurn, PendingOreSmithOfferSurvivesARefillOfTheSmithsTownAndTakesTheOreOnce) {
+    // A pending ore smith offer was lost when the smith's town refilled, along with the ore handed in for it. The offer
+    // should survive the refill and reopen at the smith without taking more ore, and Take should hand it over once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    const MapId alvar = pMapTable->GetMapInfo(ore_test::providers[0].map);
+    ScopedRollback refill(&pMapTable->pInfos[alvar].respawnIntervalDays, 0u); // Alvar refills on every visit.
+    ASSERT_NO_FATAL_FAILURE(ore_test::enter(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, 691));
+    auto generation = tapes.custom([=] {
+        return engine->_currentLoadedMapId == alvar ? std::optional(pOutdoor->ddm.respawnCount) : std::nullopt;
+    });
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto ore = tapes.custom([] { return ore_test::countItem(*pParty, static_cast<ItemId>(691)); });
+    auto receipts = tapes.custom([] { return static_cast<int>(pParty->mm8Fortune.offers.size()); });
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
+    ASSERT_NE(popup(), nullptr);
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyBagOre(game, 0, 691)); // A second ore, which a repeated payment would take.
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, pMapTable->GetMapInfo("d12.blv"))); // Alvar's door into the Ogre Fortress.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, alvar)); // The fortress's exit to the refilled Alvar.
+    ASSERT_NO_FATAL_FAILURE(ore_test::enter(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_EQ(generation.size(), 3); // Alvar, the fortress, the refilled Alvar.
+    EXPECT_EQ(generation[1], std::optional<int>());
+    EXPECT_EQ(generation[2], *generation[0] + 1);
+    ASSERT_EQ(keys.size(), 5); // None, the offer, none, the same offer, none.
+    EXPECT_FALSE(keys[1].empty());
+    EXPECT_EQ(keys[3], keys[1]);
+    ASSERT_EQ(shown.size(), 5);
+    EXPECT_EQ(shown[3], shown[1]);
+    EXPECT_EQ(held, tape(static_cast<ItemId>(691), ITEM_NULL, *shown[1]));
+    EXPECT_EQ(ore, tape(1, 0, 1));
+    EXPECT_EQ(receipts, tape(0, 1, 0));
+    EXPECT_EQ(gold.size(), 1);
 }

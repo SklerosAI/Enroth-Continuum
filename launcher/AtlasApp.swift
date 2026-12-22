@@ -811,6 +811,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             if build == .mm6, dataReady("mm7"), let source = self.dataPath(for: "mm7") {
                 process.environment?["ENROTH_MM6_ARCOMAGE_MM7_DATA"] = source.path
             }
+            if build == .mm8, dataReady("mm7"), let source = self.dataPath(for: "mm7") {
+                process.environment?["ENROTH_MM8_MM7_DATA"] = source.path // The Arena's wall torches.
+            }
             let startedAt = Date()
             if shouldRecord, let expectedVolumeID, let script = recordingScript {
                 let session = try prepareRecordingSession(build: build, expectedVolumeID: expectedVolumeID)

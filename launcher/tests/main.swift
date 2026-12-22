@@ -196,6 +196,14 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(clean["ENROTH_MM6_ARCOMAGE_MM7_DATA"] == nil)
 }
 
+// The MM7 torch art for the MM8 Arena likewise comes only from the MM7 data root Atlas selects for this launch.
+for build in [GameBuild.mm8, .mm6, .fork, .upstream] {
+    let clean = build.environment(base: ["ENROTH_MM8_MM7_DATA": "/stale"], modRoot: nil,
+                                  vendorRefresh: false, allArtifactsStorage: false, chestReroll: false,
+                                  monsterLootReroll: false, dragoonClass: false)
+    precondition(clean["ENROTH_MM8_MM7_DATA"] == nil)
+}
+
 // MM8 uses its own persistent profile and ordinary menu, with title-isolated recording.
 precondition(GameBuild.mm8.rawValue == "mm8")
 precondition(GameBuild.mm8.helperName == "MM8")

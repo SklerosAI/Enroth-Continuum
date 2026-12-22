@@ -176,6 +176,7 @@ enum GameBuild: String {
         environment.removeValue(forKey: "ENROTH_MM8_ENHANCED_MINOTAUR")
         environment.removeValue(forKey: "ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY")
         environment.removeValue(forKey: "ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE")
+        environment.removeValue(forKey: "ENROTH_MM8_MM7_DATA")
         if self == .mm8 {
             for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
                 environment.removeValue(forKey: key)

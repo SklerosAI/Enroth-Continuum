@@ -3,7 +3,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <array>
+#include <memory>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -42,8 +44,12 @@
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIHouses.h"
 
-#include "Utility/ScopeGuard.h"
+#include "Library/Environment/Interface/Environment.h"
 
+#include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
+
+#include "MM8ChestTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 extern std::array<ArcomagePlayer, 2> am_Players;
@@ -1081,12 +1087,87 @@ static Pointi rewardChestPoint(const InventoryEntry &entry) {
         entry.geometry().topLeft() * 32 + Pointi(16, 16));
 }
 
-static void closeRewardChest(EngineController &game) {
+static void closeChest(EngineController &game) {
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(3);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
+
+static void askTonk(EngineController &game) {
+    // Walks into Tonk's house, picks his championship topic and leaves.
+    ASSERT_NO_FATAL_FAILURE(talkToTonk(game));
+    ASSERT_NO_FATAL_FAILURE(chooseTonkTopic(game));
+    game.goToGame();
+}
+
+static void takeRewardRing(EngineController &game) {
+    // Clicks the Warlord's Ring out of the open reward chest and stows it with the first portrait.
+    const InventoryEntry ring = vChests[kRewardChest].inventory.find(ITEM_MM8_WARLORDS_RING);
+    ASSERT_TRUE(ring);
+    game.pressAndReleaseButton(BUTTON_LEFT, rewardChestPoint(ring));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_MM8_WARLORDS_RING);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+}
+
+static void leaveAndReturnToRavenshore(EngineController &game) {
+    // Goes through the Ravenshore door into d09 and takes d09's exit back.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 503, pMapTable->GetMapInfo("d09.blv")));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, pMapTable->GetMapInfo("out02.odm")));
+}
+
+static std::optional<int> rewardChestRings() {
+    // Warlord's Rings in the reward chest, or nothing away from Ravenshore.
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out02.odm") || std::ssize(vChests) <= kRewardChest)
+        return std::nullopt;
+    return static_cast<int>(std::ranges::distance(vChests[kRewardChest].inventory.entries(ITEM_MM8_WARLORDS_RING)));
+}
+
+static std::optional<bool> rewardChestPlaced() {
+    // Whether the reward chest has laid out its items, or nothing away from Ravenshore.
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out02.odm") || std::ssize(vChests) <= kRewardChest)
+        return std::nullopt;
+    return vChests[kRewardChest].Initialized();
+}
+
+static std::vector<int> partyAutonotes() {
+    std::vector<int> result;
+    for (int note : pParty->autonoteIndices())
+        if (pParty->hasAutonote(note))
+            result.push_back(note);
+    return result;
+}
+
+static bool chestOffersReroll() {
+    return pGUIWindow_CurrentChest &&
+        std::ranges::find(pGUIWindow_CurrentChest->vButtons, "Chest_Reroll", &GUIButton::id) != pGUIWindow_CurrentChest->vButtons.end();
+}
+
+static void openDaggerWoundRerollChest(EngineController &game) {
+    // Opens the first Dagger Wound chest, whose random loot Fortune's Turn can reroll.
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19212, 4872, 640), 180);
+    game.pointMouseAtFace(3391);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(chestWindow(), 0);
+}
+
+struct RewardChestModsOn {
+    std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
+    std::string reroll = std::getenv("ENROTH_MM8_CHEST_REROLL") ? std::getenv("ENROTH_MM8_CHEST_REROLL") : "";
+    std::string artifacts = std::getenv("ENROTH_MM8_ALL_ARTIFACTS") ? std::getenv("ENROTH_MM8_ALL_ARTIFACTS") : "";
+    RewardChestModsOn() {
+        environment->setenv("ENROTH_MM8_CHEST_REROLL", "1");
+        environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", "1");
+    }
+    ~RewardChestModsOn() {
+        environment->setenv("ENROTH_MM8_CHEST_REROLL", reroll);
+        environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", artifacts);
+    }
+};
 
 GAME_TEST(MM8Arcomage, PlayedMatchesUpdateNativeVenueLedgerTotalsAndAwards) {
     // A played loss counts only as a loss. The first played win at an inn pays its fee and records the inn, and a
@@ -1148,7 +1229,7 @@ GAME_TEST(MM8Arcomage, RewardChestRefusesThenRetriesAFullChestAndClaimsTheRingOn
     ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(180));
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // The portrait takes the held amber.
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
     ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
     const InventoryEntry ring = vChests[kRewardChest].inventory.find(ITEM_MM8_WARLORDS_RING);
     ASSERT_TRUE(ring);
@@ -1157,9 +1238,9 @@ GAME_TEST(MM8Arcomage, RewardChestRefusesThenRetriesAFullChestAndClaimsTheRingOn
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_MM8_WARLORDS_RING);
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
-    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
     ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
-    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
     EXPECT_EQ(rings, tape(0, 1, 0));
     EXPECT_EQ(claimed, tape(false, true));
     EXPECT_EQ(carried, tape(false, true));
@@ -1198,4 +1279,130 @@ GAME_TEST(MM8Arcomage, WinsAfterTheHandInAddToTotalsButPayNoSecondReward) {
     goToRavenshore(game);
     ASSERT_NO_FATAL_FAILURE(talkToTonk(game));
     EXPECT_TRUE(tonkTopic().empty());
+}
+
+GAME_TEST(MM8Arcomage, TonkHandsInOnlyAfterThePlayedLastInnWin) {
+    // Tonk's hand-in and the reward chest wait for the eleventh inn. Before it Tonk only offers the championship and
+    // then says it isn't won, and the chest stays shut. A played win at the last inn raises the native champion bit,
+    // and the hand-in then sets the native quest bits, award and experience, adds no autonote and opens the chest.
+    createArcomageHero(game);
+    for (int house = mm8::kFirstArcomageTavern + 1; house <= mm8::kLastArcomageTavern; ++house)
+        recordArcomageGameResult(static_cast<HouseId>(house), true); // Declared fixture standing in for ten played inn wins.
+    auto wins = tapes.custom([] { return pParty->uNumArcomageWins; });
+    auto gold = tapes.gold();
+    auto experience = charTapes.experience(0);
+    auto active = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageActiveQuest));
+    auto champion = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageChampionQuest));
+    auto handedIn = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageRewardQuest));
+    auto award = charTapes.custom(0, [](const Character &character) {
+        return !!character._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)];
+    });
+    auto autonotes = tapes.custom([] { return partyAutonotes(); });
+    auto topic = tapes.custom([] { return pNPCStats->pNPCData[kTonk].dialogue_2_evt_id; });
+    auto owned = tapes.totalItemCount(ITEM_MM8_WARLORDS_RING);
+    auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+    test.startTaping();
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(useOutdoorFace(game, 99));
+    EXPECT_EQ(current_screen_type, SCREEN_GAME); // The chest's event wants the championship award.
+    ASSERT_NO_FATAL_FAILURE(askTonk(game)); // He offers the championship.
+    ASSERT_NO_FATAL_FAILURE(askTonk(game)); // He says it isn't won yet.
+    ASSERT_NO_FATAL_FAILURE(useOutdoorFace(game, 99));
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(playFirstTavernMatch(game, MatchOutcome::WIN));
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(askTonk(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(takeRewardRing(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    EXPECT_EQ(wins, tape(10, 11));
+    EXPECT_EQ(gold.size(), 2u);
+    EXPECT_EQ(gold.delta(), 600); // The first inn's native fee.
+    EXPECT_EQ(experience.size(), 2u);
+    EXPECT_EQ(experience.delta(), 50000);
+    EXPECT_EQ(active, tape(false, true, false));
+    EXPECT_EQ(champion, tape(false, true, false));
+    EXPECT_EQ(handedIn, tape(false, true));
+    EXPECT_EQ(award, tape(false, true));
+    EXPECT_EQ(autonotes.size(), 1u);
+    EXPECT_EQ(topic, tape(597u, 0u));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(claimed, tape(false, true));
+}
+
+GAME_TEST(MM8Arcomage, RavenshoreRefillPutsBackAnUntakenRingButNeverATakenOne) {
+    // A Ravenshore refill restocks the reward chest. A Warlord's Ring the party left in it is put back once, and one
+    // the party took never comes back.
+    for (bool taken : {false, true}) {
+        SCOPED_TRACE(taken);
+        test.prepareForNextTest();
+        createArcomageHero(game);
+        engine->config->debug.NoActors.setValue(true);
+        pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+        winEveryInnByDeclaration(); // Declared fixture standing in for eleven played inn wins.
+        goToRavenshore(game);
+        ASSERT_NO_FATAL_FAILURE(askTonk(game));
+        const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+        ScopedRollback refill(&pMapTable->pInfos[ravenshore].respawnIntervalDays, 0u); // Ravenshore refills on every visit.
+        auto map = tapes.map();
+        auto placed = tapes.custom([] { return rewardChestPlaced(); });
+        auto rings = tapes.custom([] { return rewardChestRings(); });
+        auto owned = tapes.totalItemCount(ITEM_MM8_WARLORDS_RING);
+        auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+        test.startTaping();
+        ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+        if (taken)
+            ASSERT_NO_FATAL_FAILURE(takeRewardRing(game));
+        ASSERT_NO_FATAL_FAILURE(closeChest(game));
+        ASSERT_NO_FATAL_FAILURE(leaveAndReturnToRavenshore(game));
+        ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+        ASSERT_NO_FATAL_FAILURE(closeChest(game));
+        test.stopTaping();
+        EXPECT_EQ(map, tape(ravenshore, pMapTable->GetMapInfo("d09.blv"), ravenshore));
+        EXPECT_EQ(placed, tape<std::optional<bool>>(false, true, std::nullopt, false, true));
+        if (taken) {
+            EXPECT_EQ(rings, tape<std::optional<int>>(0, 1, 0, std::nullopt, 0));
+            EXPECT_EQ(owned, tape(0, 1));
+            EXPECT_EQ(claimed, tape(false, true));
+        } else {
+            EXPECT_EQ(rings, tape<std::optional<int>>(0, 1, std::nullopt, 0, 1));
+            EXPECT_EQ(owned, tape(0));
+            EXPECT_EQ(claimed, tape(false));
+        }
+    }
+}
+
+GAME_TEST(MM8Arcomage, RewardChestKeepsOneRingWithFortunesTurnAndAllArtifactsOn) {
+    // With Fortune's Turn chest reroll and All Artifacts on, the reward chest offers no Reroll and holds one Warlord's
+    // Ring. Taking it leaves the artifact collection alone, and a Ravenshore refill brings no ring back.
+    RewardChestModsOn mods;
+    createArcomageHero(game);
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    auto window = tapes.custom([] { return chestWindow(); });
+    auto reroll = tapes.custom([] { return chestOffersReroll(); });
+    auto rings = tapes.custom([] { return rewardChestRings(); });
+    auto owned = tapes.totalItemCount(ITEM_MM8_WARLORDS_RING);
+    auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+    auto collected = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8ArtifactCollection.collected, true)); });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(openDaggerWoundRerollChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    winEveryInnByDeclaration(); // Declared fixture standing in for eleven played inn wins.
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(askTonk(game));
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ScopedRollback refill(&pMapTable->pInfos[ravenshore].respawnIntervalDays, 0u); // Ravenshore refills on every visit.
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(takeRewardRing(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    ASSERT_NO_FATAL_FAILURE(leaveAndReturnToRavenshore(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    EXPECT_EQ(window, tape(-1, 0, -1, kRewardChest, -1, kRewardChest, -1));
+    EXPECT_EQ(reroll, tape(false, true, false)); // Only the Dagger Wound chest offers it.
+    EXPECT_EQ(rings, tape<std::optional<int>>(std::nullopt, 0, 1, 0, std::nullopt, 0));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(claimed, tape(false, true));
+    EXPECT_EQ(collected, tape(0));
 }

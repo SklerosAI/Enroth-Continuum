@@ -598,6 +598,10 @@ The native-profile gates are `MM8SessionPersistence.DISABLED_WriteNativeProfile`
 `MM8SessionPersistence.DISABLED_VerifyRetainedNativeProfile`. Run each in a separate process with `--game mm8`,
 `--headless`, explicit `--data-path`, `--mm8-disposable-profile PATH`, `--gtest_also_run_disabled_tests` and its exact
 filter. Other filters, offscreen capture and another title's profile option are refused.
+With `MM8_ARCOMAGE_PROFILE_SCENARIO=champion-hand-in` set for all three processes, the same gates run the Arcomage
+championship instead. The writer saves partial and eligible results, the second process hands in to Tonk, saves the
+unclaimed ring in its chest and then claims it, and the third reloads both saves and checks that the chest never
+offers a second ring.
 
 The profile must be an ordinary canonical owner-only directory directly under the system temporary directory,
 named `mm8-session-profile-*`. Its `.codex-mm8-disposable-profile` marker must contain exactly

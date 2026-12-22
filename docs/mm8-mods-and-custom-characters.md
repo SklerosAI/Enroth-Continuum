@@ -653,6 +653,8 @@ books retain their authored identified initialization; viewing a preview changes
 Completed receipt metadata compacts only with native authority: current Removed corpses and proven retired map
 generations can retire consumed rows. Repeated world and paid sources keep their latest numeric consumed serial
 plus every pending offer. Unknown receipt keys remain intact but acquire no authority to resume a native event.
+A pending ore offer is exempt from generation retirement, because the smith already holds the ore. It survives a
+refill of the smith's map, the next topic click reopens it without a second payment, and Take hands it over once.
 
 The paid-ore input controls use the original house doors, residents and displayed topics. Ore acquisition and
 native roster/storage setup are explicit fixtures, not campaign claims. Regular controls distinguish six native

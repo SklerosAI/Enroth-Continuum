@@ -6,6 +6,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <ostream>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -42,13 +43,31 @@ static constexpr HouseId cathedralOfNight = static_cast<HouseId>(78); // Shadows
 static constexpr HouseId blackCompany = static_cast<HouseId>(112); // Shadowspire's tavern.
 static constexpr HouseId kesselsKantina = static_cast<HouseId>(108); // A Ravenshore tavern.
 static constexpr int chestEvent = 82;
-static constexpr int chest = 1; // The chest event 82 opens, with eight random items and a trap.
-static constexpr int chestItems = 8;
+static constexpr int chest = 1; // The chest event 82 opens, with random items and a trap.
 static constexpr int dungeonDoor = 501; // Shadowspire's door to d19.blv, and d19.blv's way out.
 static constexpr MonsterId necromancer = static_cast<MonsterId>(56);
 
 using Respawns = std::pair<int, int>; // How often a map refilled, and the day count of its last refill.
-using Loot = std::pair<int, bool>; // The chest's item count, and whether its trap is armed.
+
+struct Loot {
+    std::vector<int> items; // The IDs of the items in the chest, sorted.
+    bool trapped = false;
+    friend bool operator==(const Loot &, const Loot &) = default;
+};
+
+void PrintTo(const Loot &loot, std::ostream *stream) {
+    *stream << loot.items.size() << " items, " << (loot.trapped ? "trapped" : "untrapped") << ":";
+    for (int item : loot.items)
+        *stream << " " << item;
+}
+
+static Loot looted(const Loot &stocked, ItemId taken) {
+    // The chest's contents once its trap is gone and the item is taken.
+    Loot result = {stocked.items, false};
+    if (auto found = std::ranges::find(result.items, std::to_underlying(taken)); found != result.items.end())
+        result.items.erase(found);
+    return result;
+}
 
 static bool onMap(MapId map) {
     // Loading can publish the new map ID before the level is complete.
@@ -74,7 +93,11 @@ static TestTape<std::optional<Loot>> chestTape(CommonTapeRecorder &tapes, MapId 
     return tapes.custom([map]() -> std::optional<Loot> {
         if (!onMap(map) || chest >= std::ssize(vChests))
             return std::nullopt;
-        return Loot(static_cast<int>(std::ranges::distance(vChests[chest].inventory.entries())), vChests[chest].Trapped());
+        Loot result = {{}, vChests[chest].Trapped()};
+        for (InventoryEntry entry : vChests[chest].inventory.entries())
+            result.items.push_back(std::to_underlying(entry->itemId));
+        std::ranges::sort(result.items);
+        return result;
     });
 }
 
@@ -269,6 +292,7 @@ struct SavedShadowspire {
     Respawns respawns;
     int reputation = 0;
     std::vector<int> dead; // Actors the save holds as dead.
+    int chestItems = 0; // Items in the chest event 82 opens.
     int day = 0; // The party's day count.
 };
 
@@ -288,6 +312,7 @@ static SavedShadowspire savedShadowspire() {
     for (size_t i = 0; i < delta->actors.size(); ++i)
         if (delta->actors[i].aiState == std::to_underlying(Dead))
             result.dead.push_back(static_cast<int>(i));
+    result.chestItems = static_cast<int>(std::ranges::count_if(delta->chests[chest].items, [](const Item_MM7 &item) { return item.itemId != 0; }));
     result.day = candidate->session->party().playing_time.toDays();
     return result;
 }
@@ -318,6 +343,7 @@ GAME_TEST(MM8WorldReturn, ShadowspireKeepsAKillALootedChestAndDonationsUntilItsR
     auto respawns = respawnTape(tapes, shadowspire);
     auto alive = aliveTape(tapes, shadowspire, victim);
     auto loot = chestTape(tapes, shadowspire);
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto reputation = reputationTape(tapes);
     test.startTaping();
     game.tick();
@@ -342,8 +368,18 @@ GAME_TEST(MM8WorldReturn, ShadowspireKeepsAKillALootedChestAndDonationsUntilItsR
     EXPECT_EQ(respawns, tape<std::optional<Respawns>>(Respawns(0, firstRefill), std::nullopt, Respawns(0, firstRefill), std::nullopt,
         Respawns(1, refillDay + 1)));
     EXPECT_EQ(alive, tape<std::optional<bool>>(true, false, std::nullopt, false, std::nullopt, true));
-    EXPECT_EQ(loot, tape<std::optional<Loot>>(Loot(chestItems, true), Loot(chestItems, false), Loot(chestItems - 1, false), std::nullopt,
-        Loot(chestItems - 1, false), std::nullopt, Loot(chestItems, true)));
+    ASSERT_EQ(held.size(), 3);
+    ASSERT_EQ(loot.size(), 7);
+    ASSERT_TRUE(loot.front() && loot.back());
+    const Loot stocked = *loot.front();
+    const Loot left = looted(stocked, held[1]);
+    EXPECT_EQ(held, tape(ITEM_NULL, held[1], ITEM_NULL));
+    EXPECT_TRUE(stocked.trapped);
+    EXPECT_EQ(left.items.size() + 1, stocked.items.size());
+    EXPECT_EQ(loot, tape<std::optional<Loot>>(stocked, Loot{stocked.items, false}, left, std::nullopt, left, std::nullopt, *loot.back()));
+    EXPECT_TRUE(loot.back()->trapped);
+    EXPECT_NE(loot.back()->items, left.items);
+    EXPECT_NE(loot.back()->items, stocked.items); // The refill rolls the chest's items again.
     EXPECT_EQ(reputation, tape(0, -1, -2, 0, -2, 0, -2));
 }
 
@@ -364,6 +400,7 @@ GAME_TEST(MM8WorldReturnProfile, DISABLED_WriteProfile) {
     auto respawns = respawnTape(tapes, shadowspire);
     auto alive = aliveTape(tapes, shadowspire, victim);
     auto loot = chestTape(tapes, shadowspire);
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto reputation = reputationTape(tapes);
     test.startTaping();
     game.tick();
@@ -374,7 +411,15 @@ GAME_TEST(MM8WorldReturnProfile, DISABLED_WriteProfile) {
     ASSERT_EQ(respawns.size(), 2);
     ASSERT_TRUE(respawns.front());
     EXPECT_EQ(alive, tape<std::optional<bool>>(true, false, std::nullopt));
-    EXPECT_EQ(loot, tape<std::optional<Loot>>(Loot(chestItems, true), Loot(chestItems, false), Loot(chestItems - 1, false), std::nullopt));
+    ASSERT_EQ(held.size(), 3);
+    ASSERT_EQ(loot.size(), 4);
+    ASSERT_TRUE(loot.front());
+    const Loot stocked = *loot.front();
+    const Loot left = looted(stocked, held[1]);
+    EXPECT_EQ(held, tape(ITEM_NULL, held[1], ITEM_NULL));
+    EXPECT_TRUE(stocked.trapped);
+    EXPECT_EQ(left.items.size() + 1, stocked.items.size());
+    EXPECT_EQ(loot, tape<std::optional<Loot>>(stocked, Loot{stocked.items, false}, left, std::nullopt));
     EXPECT_EQ(reputation, tape(0, -1, -2, 0));
 
     saveClassProfile(game, true);
@@ -382,6 +427,7 @@ GAME_TEST(MM8WorldReturnProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(saved.respawns, *respawns.front());
     EXPECT_EQ(saved.reputation, -2);
     EXPECT_EQ(saved.dead, std::vector<int>{victim});
+    EXPECT_EQ(saved.chestItems, std::ssize(left.items));
     EXPECT_EQ(saved.day, pParty->GetPlayingTime().toDays());
 }
 
@@ -415,7 +461,10 @@ GAME_TEST(MM8WorldReturnProfile, DISABLED_VerifyProfile) {
     EXPECT_EQ(days, tape(saved.day, saved.day + back.travelDays));
     EXPECT_EQ(respawns, tape<std::optional<Respawns>>(std::nullopt, saved.respawns));
     EXPECT_EQ(alive, tape<std::optional<bool>>(std::nullopt, false));
-    EXPECT_EQ(loot, tape<std::optional<Loot>>(std::nullopt, Loot(chestItems - 1, false)));
+    ASSERT_EQ(loot.size(), 2);
+    ASSERT_TRUE(loot.back());
+    EXPECT_FALSE(loot.back()->trapped); // A refill would have rearmed it.
+    EXPECT_EQ(std::ssize(loot.back()->items), saved.chestItems);
     EXPECT_EQ(reputation, tape(0, saved.reputation));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }

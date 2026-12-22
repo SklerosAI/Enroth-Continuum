@@ -530,3 +530,6 @@ across sessions. The round reaches ninety-two of two hundred whole requirements.
 Every shipped MM8 bookshelf has a census and a test, from the random reward shelves to the empty and door
 shelves, and each keeps its count through doors, reloads and new sessions. The round reaches ninety-three of two
 hundred whole requirements.
+
+Recruiting covers empty and full parties, the fifth slot, declines, dismissals and rehires, inactive inventory
+and travel on the current roster code. The round reaches ninety-four of two hundred whole requirements.

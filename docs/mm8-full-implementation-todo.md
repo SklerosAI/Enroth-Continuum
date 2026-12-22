@@ -947,7 +947,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-18** Preserve compatible disabled state inertly where supported and refuse incompatible feature removal
   without deletion.
 - [x] **CUSTOM-19** Exercise at least two additional synthetic definitions through the actual Inn UI.
-- [ ] **CUSTOM-20** Cover empty/full parties, the fifth slot, repeated hire/decline, dismissal/rehire, inactive
+- [x] **CUSTOM-20** Cover empty/full parties, the fifth slot, repeated hire/decline, dismissal/rehire, inactive
   inventory and travel.
 - [x] **CUSTOM-21** Verify fresh save/load/resave/further-fresh-load with custom characters and inserted definitions.
 - [x] **CUSTOM-22** Verify malformed definitions, late validation failure, missing assets, duplicate IDs and

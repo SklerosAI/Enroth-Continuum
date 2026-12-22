@@ -4189,6 +4189,12 @@ Every shipped MM8 bookshelf is accounted for, from the random book and scroll sh
 the lore-only and empty shelves and the two door shelves. Each one gives only what its original script allows and
 keeps its count through the dungeon door, a reload and a new session until the dungeon refills.
 
+### CUSTOM-20
+
+Hiring stays consistent at every party size: the last member can't leave, a full party refuses until someone
+leaves and the recruit takes the fifth slot. Declined offers, dismissals and rehires keep each recruit's body, gear
+and Inn record, and a fifth-slot recruit travels like anyone else.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -938,6 +938,11 @@ Its modal picture check reads eight rendered frames per view against opaque nati
 portrait coordinates. It excludes the upper 16 image rows, which long native headings can overlap. The side
 camera is an explicit fixture for distinguishing a close entrance surface from a missing world. The selected
 profile is RAM-only. Ordinary-file durability uses the existing three-phase `MM8SessionPersistence` profile gate.
+`MM8DungeonPassageProfile.DISABLED_WriteProfile` and `MM8DungeonPassageProfile.DISABLED_VerifyProfile` run in that
+order through the same disposable-profile guard. The writer walks Regna, d31 and d33 through their real doors, clears
+an actor and sets a map variable in each dungeon, and writes `save000.mm8` on Regna. The second process loads it,
+enters d33 through the door its saved quest bit opens, crosses to d31 and leaves. Both dungeons must hold what the
+save holds without a refill, and `save000.mm8` must not change.
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,

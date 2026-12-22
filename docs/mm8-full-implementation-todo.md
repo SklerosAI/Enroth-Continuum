@@ -562,7 +562,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [x] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
 - [ ] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
   semantics. Resolve class-subtraction behavior against its reachable native consumers independently.
-- [ ] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.
+- [x] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.
 - [x] **EVT-07** Resolve the skipped native cannon event with its dedicated identity. The selected script census has
   no remaining unmapped CastSpell numbers. Full spell-effect and campaign sweeps remain separate requirements.
 - [x] **EVT-08** Implement SpecialJump's authored launch, carried movement, collision/release and complete save/load

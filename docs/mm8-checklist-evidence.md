@@ -4362,6 +4362,10 @@ MM8 maps keep their kills, loot and reputation across departure and return until
 
 Every MM8 recruit offer asks again until answered, registers at the Inn when declined and stays consumed across a fresh load.
 
+### EVT-06
+
+MM8 questions, map messages and paused events answer, show and resume as authored, through quick saves and loads.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

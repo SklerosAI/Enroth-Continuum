@@ -54,6 +54,7 @@
 #include "Engine/Tables/TextureFrameTable.h"
 #include "Engine/Tables/TileTable.h"
 
+#include "Library/Image/Palette.h"
 #include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
@@ -166,6 +167,15 @@ static void keepSweepPartyAlive() {
     engine->config->debug.NoDamage.setValue(true); // Hostile maps would otherwise end the sweep.
 }
 
+static bool hasPalette(int paletteId) {
+    // A palette id missing from both `bitmaps.lod` and the MM8 monster recolours comes back as a grey ramp.
+    const Palette palette = engine->resources()->palette(paletteId);
+    for (int i = 0; i < 256; ++i)
+        if (palette.colors[i] != Color(i, i, i, 255))
+            return true;
+    return false;
+}
+
 static bool archiveHasBitmap(GraphicsImage *image) {
     return image && !image->name().empty() && engine->resources()->bitmapSize(image->name()) != Sizei();
 }
@@ -178,7 +188,7 @@ static void checkSpriteSequence(int spriteId, std::string_view owner, std::vecto
             for (GraphicsImage *image : frame.sprites)
                 if (!image || !engine->resources()->hasSprite(image->name()))
                     missing->push_back(fmt::format("{} sprite frame {}", owner, id));
-        if (frame.paletteId && engine->resources()->bitmapSize(fmt::format("pal{:03}", frame.paletteId)) == Sizei())
+        if (frame.paletteId && !hasPalette(frame.paletteId))
             missing->push_back(fmt::format("{} palette {}", owner, frame.paletteId));
         if (!(frame.flags & SPRITE_FRAME_HAS_MORE))
             break;
@@ -311,8 +321,8 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
             for (size_t i = 0; i < bases.size(); ++i)
                 bases[i] = base->tileTypes[i].tileId;
             int foreignTiles = 0;
-            for (int y = 0; y < 128; ++y) {
-                for (int x = 0; x < 128; ++x) {
+            for (int y = 0; y < 127; ++y) { // The terrain is 127 squares a side, the map file stores 128.
+                for (int x = 0; x < 127; ++x) {
                     if (pOutdoor->pTerrain.tileIdByGrid({x, y}) != mm8::outdoorTileId(bases, base->tileMap[y * 128 + x], bank.tileCount()))
                         ++foreignTiles;
                     const TileData &tile = pOutdoor->pTerrain.tileDataByGrid({x, y});

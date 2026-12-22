@@ -16,6 +16,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8BankTempleTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8ItemEffectTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
@@ -1089,6 +1090,327 @@ GAME_TEST(MM8DungeonTravel, LinkedDungeonsRefillOnlyOnceTheirRefillIntervalRunsO
     EXPECT_EQ(secondRespawns, tape<std::optional<int>>(std::nullopt, 0, std::nullopt, 0, std::nullopt, 1, std::nullopt));
 }
 
+static void selectFirstMember(EngineController &game) {
+    // Pressing the digit of the member who is already active would open that member's screen instead.
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+}
+
+static void clickEventFace(EngineController &game, int event) {
+    // Placement and camera are fixtures. The click goes to a face that runs the event, from where the mouse picks it.
+    for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
+        const BLVFace &face = pIndoor->faces[i];
+        if (face.eventId != event || !face.Visible() || !face.Clickable())
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        std::vector<Vec2f> approaches = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        if (face.facePlane.normal.xy().length() >= 0.5f)
+            approaches.insert(approaches.begin(), face.facePlane.normal.xy() / face.facePlane.normal.xy().length());
+        for (const Vec2f &approach : approaches) {
+            for (int distance : {160, 240, 320}) {
+                Vec3f stand(center.x + approach.x * distance, center.y + approach.y * distance, center.z);
+                int sector = 0;
+                const float floor = GetIndoorFloorZ(stand, &sector);
+                if (sector == 0 || floor <= -29000 || floor > center.z)
+                    continue;
+                stand.z = floor + 1;
+                const Vec3f aim = center - stand - Vec3f(0, 0, pParty->eyeLevel);
+                const int yaw = std::lround(std::atan2(aim.y, aim.x) * 180 / std::numbers::pi);
+                const int pitch = std::clamp<int>(std::lround(std::atan2(aim.z, aim.xy().length()) * 180 / std::numbers::pi), -40, 40);
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                try {
+                    game.pointMouseAtFace(i);
+                } catch (const Exception &) {
+                    continue; // Another side or distance can show the same face.
+                }
+                if (engine->PickMouseForInteraction().pid != Pid::face(i))
+                    continue; // The face is in view but beyond the reach of a click.
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+                return;
+            }
+        }
+    }
+    throw Exception("No face on {} runs event {} under the mouse", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, event);
+}
+
+struct PlateStep {
+    // Placement, facing and forward-key frames that walked the party onto a pressure plate.
+    Vec3f stand;
+    int yaw = 0;
+    int frames = 0;
+};
+
+static bool onEventPlate(int event) {
+    if (pParty->floor_face_id < 0)
+        return false;
+    const BLVFace &face = pIndoor->faces[pParty->floor_face_id];
+    return face.eventId == event && face.Pressure_Plate();
+}
+
+static PlateStep findPlateStep(EngineController &game, int event) {
+    // Walks forward onto a pressure plate that runs the event, starting on the floor next to it. A plate can be
+    // narrower than one frame's step, so the start distance is searched.
+    for (size_t i = 0; i < pIndoor->faces.size(); ++i) {
+        const BLVFace &face = pIndoor->faces[i];
+        if (face.eventId != event || !face.Pressure_Plate() || face.facePlane.normal.z < 0.9f)
+            continue;
+        const auto &box = face.boundingBox;
+        const Vec3f center = box.center();
+        const float halfX = (box.x2 - box.x1) / 2;
+        const float halfY = (box.y2 - box.y1) / 2;
+        std::vector<Vec2f> directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        if (halfY < halfX)
+            std::ranges::rotate(directions, directions.begin() + 2); // Cross along the narrow side first.
+        for (const Vec2f &direction : directions) {
+            const float half = direction.x != 0 ? halfX : halfY;
+            for (int offset = 8; offset <= 96; offset += 8) {
+                const Vec3f stand(center.x - direction.x * (half + offset), center.y - direction.y * (half + offset), box.z1 + 1);
+                int sector = 0;
+                int floorFace = -1;
+                const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector, &floorFace);
+                if (sector == 0 || floorFace < 0 || floorFace == static_cast<int>(i) || std::abs(floor - box.z1) > 2)
+                    continue;
+                PlateStep step = {stand, static_cast<int>(std::lround(std::atan2(direction.y, direction.x) * 180 / std::numbers::pi)), 0};
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, step.yaw);
+                pParty->velocity = Vec3f();
+                bool reached = false;
+                game.pressKey(PlatformKey::KEY_UP);
+                while (step.frames < 8 && !reached) {
+                    game.tick();
+                    ++step.frames;
+                    reached = onEventPlate(event);
+                }
+                game.releaseKey(PlatformKey::KEY_UP);
+                game.tick();
+                if (reached)
+                    return step;
+            }
+        }
+    }
+    throw Exception("No forward walk on {} reached a plate that runs event {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, event);
+}
+
+static void repeatPlateStep(EngineController &game, const PlateStep &step) {
+    // Repeats a walk found by findPlateStep, whether or not the plate's script lets the party through now.
+    pParty->velocity = Vec3f();
+    game.teleportTo(engine->_currentLoadedMapId, step.stand, step.yaw);
+    pParty->velocity = Vec3f();
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(step.frames);
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick();
+}
+
+GAME_TEST(MM8DungeonTravel, EscatonsCrystalExitOpensOnlyOnceTheCrystalsAreLitInTheShownOrder) {
+    // The exit plate in Escaton's Crystal does nothing until the party lights the three crystals in the order the
+    // button shows. A wrong crystal starts the order over. Then the plate asks, and takes the party to the Plane
+    // Between Planes only when confirmed.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId crystal = pMapTable->GetMapInfo("d10.blv");
+    const MapId plane = pMapTable->GetMapInfo("pbp.odm");
+    loadDungeonSource(game, crystal, arrivals);
+    const EvtInstruction move = dungeonMove(502);
+    ASSERT_EQ(pMapTable->GetMapInfo(move.str), plane);
+
+    auto refusedMap = tapes.map();
+    auto refusedScreen = tapes.screen();
+    auto onPlate = tapes.custom([] { return onEventPlate(502); });
+    test.startTaping();
+    game.tick();
+    const PlateStep step = findPlateStep(game, 502);
+    test.stopTaping();
+    EXPECT_EQ(refusedMap, tape(crystal));
+    EXPECT_MISSES(refusedScreen, SCREEN_INPUT_BLV);
+    EXPECT_CONTAINS(onPlate, true);
+
+    auto lit = tapes.custom([] {
+        return static_cast<int>(engine->_persistentVariables.mapVars[10]); // The exit plate compares this variable.
+    });
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, 152);
+    for (int event : {153, 153, 153, 154, 155, 153, 155, 154, 153, 154, 153})
+        clickEventFace(game, event);
+    test.stopTaping();
+    EXPECT_EQ(lit, tape(0, 1, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10));
+
+    auto cancelledMap = tapes.map();
+    auto cancelledScreen = tapes.screen();
+    test.startTaping();
+    game.tick();
+    repeatPlateStep(game, step);
+    ASSERT_TRUE(offersDungeonDialog(502));
+    expectAuthoredDialog(move);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(cancelledMap, tape(crystal));
+    EXPECT_EQ(cancelledScreen, tape(SCREEN_GAME, SCREEN_INPUT_BLV, SCREEN_GAME));
+
+    auto map = tapes.map();
+    test.startTaping();
+    game.tick();
+    repeatPlateStep(game, step);
+    ASSERT_TRUE(offersDungeonDialog(502));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, plane);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(crystal, plane));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+}
+
+GAME_TEST(MM8DungeonTravel, LeavingThePassageUnderRegnaThroughItsSecondExitOpensTheRegnaDoorBackIn) {
+    // The Regna door back into the Passage Under Regna opens once the party has walked out of the passage through
+    // the exit that leads to it.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId island = pMapTable->GetMapInfo("out13.odm");
+    const MapId passage = pMapTable->GetMapInfo("d33.blv");
+    loadDungeonSource(game, passage, arrivals);
+    const EvtInstruction exit = dungeonMove(504);
+    auto map = tapes.map();
+    auto backDoor = tapes.questBit(static_cast<QuestBit>(198));
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 504);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, island);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(exit.data.move_map_descr.x, exit.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, exit.data.move_map_descr.yaw & 2047);
+    const EvtInstruction entry = dungeonMove(506);
+    useDungeonFace(game, 506);
+    expectAuthoredDialog(entry);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, passage);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(passage, island, passage));
+    EXPECT_EQ(backDoor, tape(false, true));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(entry.data.move_map_descr.x, entry.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, entry.data.move_map_descr.yaw & 2047);
+}
+
+GAME_TEST(MM8DungeonTravel, FluteTakenInLordBrinnesTombOpensItsPlaneBetweenPlanesDoor) {
+    // The flute the party takes from Lord Brinne's tomb opens the door in the Plane Between Planes that asks for it.
+    const ItemId flute = static_cast<ItemId>(634);
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const MapId tomb = pMapTable->GetMapInfo("d28.blv");
+    const MapId plane = pMapTable->GetMapInfo("pbp.odm");
+    const MapId target = pMapTable->GetMapInfo("d50.blv");
+    loadDungeonSource(game, ravenshore, arrivals);
+    auto map = tapes.map();
+    auto taken = tapes.questBit(static_cast<QuestBit>(237));
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto owned = tapes.totalItemCount(flute);
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 506);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, tomb);
+    selectFirstMember(game); // The door compares only the active member's items.
+    clickEventFace(game, 451);
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // A held item would be thrown by the door clicks below.
+    loadDungeonSource(game, plane, arrivals);
+    const EvtInstruction move = dungeonMove(507);
+    useDungeonFace(game, 507);
+    expectAuthoredDialog(move);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, target);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, tomb, plane, target));
+    EXPECT_EQ(taken, tape(false, true));
+    EXPECT_EQ(held, tape(ITEM_NULL, flute, ITEM_NULL));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_TRUE(pParty->pCharacters[0].inventory.find(flute));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+}
+
+GAME_TEST(MM8DungeonTravel, ConfluxKeyTradedForTheFourHeartsOpensEscatonsCrystal) {
+    // The Ravenshore door that trades the four elemental hearts for the Conflux Key gives the key, and the key opens
+    // the way into Escaton's Crystal.
+    const ItemId key = static_cast<ItemId>(610);
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const MapId crystal = pMapTable->GetMapInfo("d10.blv");
+    loadDungeonSource(game, ravenshore, arrivals);
+    selectFirstMember(game); // The door takes the hearts from the active member.
+    for (int heart : {606, 607, 608, 609}) // Declared fixture for the four elemental plane quests.
+        ASSERT_TRUE(pParty->pCharacters[0].inventory.add(effect_test::nativeItem(static_cast<ItemId>(heart))));
+    auto map = tapes.map();
+    auto hearts = tapes.custom([] {
+        int result = 0;
+        for (int heart : {606, 607, 608, 609})
+            for (const Character &member : pParty->pCharacters)
+                result += std::ranges::distance(member.inventory.entries(static_cast<ItemId>(heart)));
+        return result;
+    });
+    auto owned = tapes.totalItemCount(key);
+    auto screen = tapes.screen();
+    test.startTaping();
+    game.tick();
+    pack_test::enterOutdoorHouse(game, "out02.odm", static_cast<HouseId>(276), 75);
+    game.goToGame();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // Leaving a house puts the held item into a pack.
+    const EvtInstruction move = dungeonMove(504);
+    useDungeonFace(game, 504);
+    expectAuthoredDialog(move);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, crystal);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, crystal));
+    EXPECT_EQ(hearts, tape(4, 0));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_CONTAINS(screen, SCREEN_HOUSE);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+}
+
+GAME_TEST(MM8DungeonTravel, PirateLeadersKeyLootedInThePirateOutpostOpensItsSubPenPassage) {
+    // The key the pirate leader carries drops when the party loots the leader's body, opens the outpost's passage to
+    // the Small Sub Pen, and is noted by the outpost's leave script.
+    const ItemId key = static_cast<ItemId>(619);
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId outpost = pMapTable->GetMapInfo("d06.blv");
+    const MapId pen = pMapTable->GetMapInfo("d34.blv");
+    loadDungeonSource(game, outpost, arrivals);
+    const auto carrier = std::ranges::find(pActors, key, &Actor::carriedItemId);
+    ASSERT_NE(carrier, pActors.end());
+    const int leader = static_cast<int>(carrier - pActors.begin());
+    auto map = tapes.map();
+    auto owned = tapes.totalItemCount(key);
+    auto noted = tapes.questBit(static_cast<QuestBit>(214));
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, leader)); // Declared strength fixture, real attack input.
+    game.pointMouseAtActor(leader);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    const EvtInstruction move = dungeonMove(451);
+    useDungeonFace(game, 451, DUNGEON_ROUTE_IMMEDIATE);
+    finishDungeonTransition(game, pen);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(outpost, pen));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(noted, tape(false, true));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+}
+
 struct SavedPassage {
     std::set<int> removed; // Actors the save holds as removed.
     int mapVar = 0;
@@ -1210,6 +1532,72 @@ GAME_TEST(MM8DungeonPassageProfile, DISABLED_VerifyProfile) {
     EXPECT_MISSES(firstHeld, false);
     EXPECT_CONTAINS(secondHeld, true);
     EXPECT_MISSES(secondHeld, false);
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+}
+
+GAME_TEST(MM8DungeonReturnProfile, DISABLED_WriteProfile) {
+    // A party that walked out of Lord Brinne's tomb through its door must reach an ordinary Save menu save standing
+    // where the door put it.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const MapId tomb = pMapTable->GetMapInfo("d28.blv");
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    loadDungeonSource(game, ravenshore, arrivals);
+    auto map = tapes.map();
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 506);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, tomb);
+    const EvtInstruction exit = dungeonMove(501);
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, ravenshore);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, tomb, ravenshore));
+    ASSERT_EQ(pParty->pos.xy(), Vec2f(exit.data.move_map_descr.x, exit.data.move_map_descr.y));
+    ASSERT_EQ(pParty->_viewYaw, exit.data.move_map_descr.yaw & 2047);
+    saveClassProfile(game, true);
+}
+
+GAME_TEST(MM8DungeonReturnProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the save made after leaving Lord Brinne's tomb. The party stands on the tomb door's
+    // scripted point, facing the way that door turned it, and the Ravenshore door takes it back in and the tomb door
+    // out again.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const MapId tomb = pMapTable->GetMapInfo("d28.blv");
+    const auto tombProgram = EvtProgram::load(engine->resources()->eventsData("d28.evt"), GameTitle::MM8);
+    const EvtInstruction exit = *std::ranges::find(tombProgram.function(501), EVENT_MoveToMap, &EvtInstruction::opcode);
+    const auto &back = exit.data.move_map_descr;
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, ravenshore);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(back.x, back.y));
+    EXPECT_EQ(pParty->_viewYaw, back.yaw & 2047);
+    EXPECT_EQ(pParty->_viewPitch, back.pitch);
+
+    const EvtInstruction entry = dungeonMove(506);
+    auto map = tapes.map();
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 506);
+    expectAuthoredDialog(entry);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, tomb);
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(entry.data.move_map_descr.x, entry.data.move_map_descr.y));
+    EXPECT_EQ(pParty->_viewYaw, entry.data.move_map_descr.yaw & 2047);
+    useDungeonFace(game, 501);
+    expectAuthoredDialog(exit);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, ravenshore);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, tomb, ravenshore));
+    EXPECT_EQ(pParty->pos.xy(), Vec2f(back.x, back.y));
+    EXPECT_EQ(pParty->_viewYaw, back.yaw & 2047);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }
 

@@ -67,12 +67,11 @@ inline void recruitDeliveryCleric(EngineController &game) {
     game.goToGame();
 }
 
-inline void defeatTarget(EngineController &game, int actorId) {
+inline void defeatActor(EngineController &game, int actorId) {
     game.goToGame();
     ASSERT_GE(actorId, 0);
     ASSERT_LT(actorId, pActors.size());
     Actor &target = pActors[actorId];
-    ASSERT_EQ(target.monsterInfo.id, pParty->mm8BountyBoards[0].target);
     ASSERT_TRUE(target.CanAct());
     // Soften the original enemy and strengthen the hero. The receipt must still come from physical attack input.
     target.hp = 1;
@@ -107,6 +106,13 @@ inline void defeatTarget(EngineController &game, int actorId) {
         game.tick();
     ASSERT_LE(target.hp, 0);
     ASSERT_EQ(target.aiState, Dead);
+}
+
+inline void defeatTarget(EngineController &game, int actorId) {
+    ASSERT_GE(actorId, 0);
+    ASSERT_LT(actorId, pActors.size());
+    ASSERT_EQ(pActors[actorId].monsterInfo.id, pParty->mm8BountyBoards[0].target);
+    defeatActor(game, actorId);
 }
 
 } // namespace bounty_test

@@ -961,6 +961,11 @@ an actor and sets a map variable in each dungeon, and writes `save000.mm8` on Re
 enters d33 through the door its saved quest bit opens, crosses to d31 and leaves. Both dungeons must hold what the
 save holds without a refill, and `save000.mm8` must not change.
 
+`MM8DungeonReturnProfile.DISABLED_WriteProfile` and `MM8DungeonReturnProfile.DISABLED_VerifyProfile` run in that
+order through the same guard. The writer enters Lord Brinne's tomb through its Ravenshore door, leaves through the
+tomb's own door and writes `save000.mm8` where that door put the party. The second process loads it and checks the
+scripted point and facing before it uses both doors again. `save000.mm8` must not change.
+
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,
 `HousesCapture`, `QuestionCapture`, `TurnBasedCapture` and `MenusCapture`. The tests are spread over the area files

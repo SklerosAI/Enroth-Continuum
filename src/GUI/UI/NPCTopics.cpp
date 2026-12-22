@@ -1042,7 +1042,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, M
         return DIALOGUE_MAIN;
     }
 
-    if (eventId == 139) {
+    if (engine->gameTitle() == GameTitle::MM7 && eventId == 139) { // MM8-Rel.exe 0x4BCDEB runs MM8's global event 139.
         oracleDialogue();
     } else if (eventId == 399) {
         return arenaMainDialogue();

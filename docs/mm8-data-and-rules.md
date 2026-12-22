@@ -1560,6 +1560,7 @@ Full campaign and long-lived save acceptance remain separate gates.
 - Complete racial-ability and periodic-effect catalogues beyond the accepted Regeneration and equipment sources.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
 - Remaining original recruit equipment/appearance combinations, including authored gear outside current skill eligibility.
+- The Seer's native lost-item recovery behind topic 705, a 25-entry quest-bit and item table in `MM8-Rel.exe`.
 
 ## Cursor transparency
 
@@ -1701,8 +1702,79 @@ MM8 Acid weapon enchantment 15 deals twelve points. The default-on `gameplay.fix
 uses Body damage, following GrayFace FixOfAcid. Disabling it restores the original Water channel. Venom and
 other enchantments keep their independent damage types, amounts and source-activation rules.
 
+## Inherited side-system ledger
+
+The shared engine carries side systems from MM6 and MM7. This ledger lists each one found by reading the title
+gates in `src/` and the MM6/MM7 house, NPC and event data, and says whether MM8 data reaches it. Present means MM8
+data reaches a native MM8 version. Absent means no MM8 data reaches it, and no MM8 code path or interface shows it.
+Partial means MM8 data reaches it but the native behavior is not complete.
+
+Data scanned in place: MM8 `2devents.txt`, `npcdata.txt`, `npctext.txt`, `items.txt`, the text-table list of
+`EnglishT.lod`, all 62 event files including `global.evt`, `d09.blv` event faces and the NPC topic dispatch of
+`MM8-Rel.exe`. MM7 `2devents.txt`, `npcdata.txt`, `items.txt` and all 77 event files. MM6 `2devents.txt` house
+labels and the text-table list. MM6 event scripts were not decoded, so MM6-only rows rest on the MM6 engine modules
+and on the MM8 side of the comparison.
+
+Houses and services:
+
+| System | Origin | MM8 data | Status | Engine and controls |
+| --- | --- | --- | --- | --- |
+| Jail and prison terms | MM7 | No `Jail` house label, no house uses the MM7 jail animation, no script reads prison terms | Absent | The `enterHouse` jail diversion skips MM8. `MM8HouseFine.OriginalMovie20HouseKeepsItsNativeDestinationAndRetainedFineWithoutMM7PrisonDiversion` |
+| Fines | MM7 | No event variable for fines exists in any title. Peasant kills and theft are the engine producers | Absent | `ApplyFineForKillingPeasant` returns for MM8. The Town Hall shows a fine only when one is nonzero. `MM8ActorAI.KillingAPeasantCostsNoFine` |
+| Theft and shop bans | MM6, MM7 | No MM8 character reaches Stealing | Absent | `MM8StolenRecovery.OriginalStealingCeilingsAndNativeVisibleRowsKeepPlayerTheftUnavailableWithoutForgedSkills` |
+| Town Hall bounty hunt | MM7 | Topic 579 | Present, native rules | `mm8::bountyRules()`. `MM8Bounties.*`, `MM8NativeHunt.*` |
+| Arena | MM7 | Topic 704 on the arena NPC. MM7's arena topic number falls in MM8's teacher range | Present, native rules | `mm8ArenaMainDialogue()`. `MM8Arena.*` |
+| Arcomage | MM7 | Tavern venues | Present | [Three Rings](arcomage-three-rings.md). `MM8Arcomage.*` |
+| Circus | MM6 | No `Circus` label, no script uses circus prizes | Absent | MM6 house routing only |
+| General Store, Thieves Guild, Mercenary Guild, City Council | MM6 | No such labels | Absent | MM6 house routing only. Unknown MM8 labels parse as the generic house |
+| Seer | MM6 `The Seer`, MM7 `The Seer`, `Seer Good` and `Seer Evil` | One `Seer` house with one resident. Its topic 705 runs MM8's own lost-item recovery in `MM8-Rel.exe` at `0x4B2AC7` | Partial | The MM6 seer module is MM6-only. The native 705 recovery is not implemented, see [open questions](#open-data-questions) |
+| Oracle lost-item recovery | MM7, MM6 has its own `The Oracle` house | The `d09` council door gives a council leader topic 139, the MM7 Oracle's number. The `MM8-Rel.exe` dispatch at `0x4BCDEB` has no case for it and runs global event 139 | Absent | The Oracle branch in `NPCTopics.cpp` is MM7-only. `MM8InheritedAbsence.CouncilTopicNumberedLikeTheMM7OracleShowsItsOwnMessage` |
+| Throne room, Lord and Judge, Master Thief, Harmondale castle rooms | MM7 | No such labels. Houses 600 and 601 end the game through MM8's own end screen | Absent | MM8's house script opens `GUIWindow_MM8GameOver` before the shared throne-room path |
+| Harmondale repair, banners and golem, Colony Zod and other MM7 map script fixes | MM7 | MM7 content | Absent | The `isOriginal*` repairs in `EvtInterpreter.cpp` are MM7-only and match MM7 event signatures. `MM8Saves.NativeMapRowsDoNotInheritLegacyMapSpecificFixes`, `MM8DungeonTravel.AuthoredD20ExitDoesNotUseMm7HeightWorkaround` |
+| Guild membership | MM6, MM7 | MM8 guilds and teachers sell without membership | Absent | `MM8GuildJourney.RemainingNativeProviderGateShelvesPurchasesAndRefillWithoutMembership`, `MM8MagicGuilds.*`, `MM8MasteryTeachers.*` |
+| Temple donations | MM6, MM7 | All temples | Present, native rules | Hour of Power on counted weekdays. `MM8BankTemple.DonationsCastHourOfPowerOnTheWeekdaysTurnCountedPerVisit` |
+| Training | MM6, MM7 | Training halls | Present, native rules | `MM8NativeClassDomains.TrainingQuotesAndPaymentsUseNativeMerchantReputationAndMinimumFee` |
+| Tavern rooms and venue shifts | MM7 | All inns | Present, native room clock | `MM8Taverns.EveryAuthoredInnUsesNativeRoomClockWithoutMM7VenueShifts` |
+
+NPCs and the party:
+
+| System | Origin | MM8 data | Status | Engine and controls |
+| --- | --- | --- | --- | --- |
+| Hirelings and NPC professions | MM6, MM7 | No `npcprof.txt`, `npcnames.txt` or `npcdist.txt`. Every `npcdata.txt` row has profession 0 | Absent | `getNPCType()` is quest-only for MM8, `CheckHiredNPCSpeciality()` and `FlatHirelings::Prepare()` return early, the HUD has no hireling panel. `MM8BorderTravel.NativeTimeClampsWithoutMm7HirelingBranches`, `MM8Rest.MM7DragonFollowerFlagCannotIncreaseNativeRestFood`, `MM8Recruitment.DeclinedRegistrationIsNotALegacyFollowerWhenGroundGoldIsPickedUp` |
+| Street NPC generation, beg, threaten and bribe | MM6, MM7 | No street NPC tables. MM8 street NPCs are `npcdata.txt` rows | Absent | Street generation refuses MM8. `MM8NpcTopicContext.NativeStreetVisibilityMatchesTheUnscopedNativeControl` |
+| Street NPC map news and profession topic of the day | MM6 | No `proftext.txt`. MM8 `npcnews.txt` rows are reached through `npcgroup.txt` | Absent | Group news is present. `MM8OpusGroupNews.*` |
+| Password questions | MM6 | No `passwords.txt` | Present, native questions | MM8 questions come from its own event scripts. `MM8Questions.*`, `MM8NativeQuestions.*` |
+| Party fame | MM6, MM7 | No event variable reads fame in any title | Present | Quick Reference shows `Party::fame()`. The NPC records' fame column takes no part. Native formula parity is open |
+| Reputation | MM6, MM7 | No MM8 script reads or writes location reputation. MM7 scripts write it 53 times | Present, native rules | Quick Reference, merchant prices, training and temple donations read location reputation. MM7 hireling bonuses never apply. `MM8BankTemple.RefusedDonationKeepsPurseReputationBuffAndClock` |
+| Light and Dark alignment | MM7 | No MM8 movie is one of the two arbiter movies, the only script producers | Absent | Party alignment stays neutral. `isPartyGood()` and `isPartyEvil()` read MM7 quest bits. MM7 artifact alignment rules sit behind MM8's own equip rules |
+| Awards | MM6, MM7 | Native award counters | Present | `MM8CharacterTabs.AwardsUseNativeCountersAndReachTheLastRowThroughTheVisibleScrollTrack` |
+| Promotion quests | MM7 | Native promotions | Present, native rules | `MM8NativePromotions.*`, `MM8LichPromotions.*` |
+
+Calendar, world and items:
+
+| System | Origin | MM8 data | Status | Engine and controls |
+| --- | --- | --- | --- | --- |
+| Shrines of the month, season and day-of-year checks | MM6, MM7 | No MM8 script uses month, day-of-year or season checks. MM7 has 130 season checks. MM8 uses day-of-week 63 times | Absent | |
+| Calendar book | MM7 | The calendar key opens the history book | Absent | `MM8Hud.cpp`. `MM8BooksAndNotes.BookKeysAndTheMapButtonOpenTheirBooks` |
+| Wells, fountains, pedestals and obelisks | MM6, MM7 | MM8's own scripts | Present | `MM8EnvironmentEvents.*`, completeness under BOOK-09 |
+| Emerald Island start | MM7 | MM8 starts in `out01.odm` | Present, native start | `MM8Headless.CreationWalksAndOpensHouse` |
+| Wetsuit | MM7 | No MM8 item is a wetsuit | Absent | `WetsuitOn()` returns for MM8 |
+| MM7 item use ids, lich jar and horseshoe | MM7 | MM8 item ids | Present, native ids | `MM8ItemUse.MM7UseIdsNoLongerConsumeMM8QuestItems`, `MM8ItemUse.HorseshoeGivesTheClickedMemberTwoSkillPoints`, `MM8LichPromotions.*` |
+
+Event script surface:
+
+| System | Origin | MM8 data | Status | Engine and controls |
+| --- | --- | --- | --- | --- |
+| Alert status, bounty count, prison terms, arena wins, NPC-in-party, hired speciality, item equipped, circus prizes | MM7 | No MM8 script uses any of them. MM7 scripts use five | Absent | The decoders stay for MM7 |
+| Skill check opcode | MM7 | No MM8 script uses it. MM7 uses it 3 times | Absent | |
+| MM6 opcodes and variable dialect | MM6 | MM8 has its own event format | Absent | `src/Engine/MM6` decoders run only for MM6 |
+| MM6 and MM7 quest lines | MM6, MM7 | Script content only, no engine code names them | Not an engine system | |
+
+Trace replay is tooling, not a side system.
+
 ## Source
 
+- [Inherited side-system absence](../test/Bin/GameTest/GameTests_MM8InheritedAbsence.cpp)
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),
   [incoming monster impacts](../test/Bin/GameTest/GameTests_MM8MonsterImpacts.cpp)
 - [Travel source and cancellation controls](../test/Bin/GameTest/GameTests_MM8TravelSpells.cpp),

@@ -5,6 +5,7 @@
 #include <exception>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,27 +15,37 @@
 #include "Testing/Game/GameTest.h"
 
 #include "MM8ChestTestHelpers.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/mm7_data.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Localization.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Dragoon.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8ForkState.h"
@@ -47,20 +58,27 @@
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGame.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/String/Join.h"
+
+static constexpr HouseId customRecruitInn = static_cast<HouseId>(185); // MM8 opens this Inn from both Dagger Wound and Ravenshore.
+static constexpr int ravenshoreInnDoor = 209;
 
 static void createCustomRecruitHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -130,14 +148,13 @@ static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider(bool read
     return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
 }
 
-static void enterCustomRecruitInn(EngineController &game) {
-    constexpr HouseId inn = static_cast<HouseId>(185);
+static void enterFirstMapHouse(EngineController &game, HouseId house) {
     for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
         const BLVFace &face = pOutdoor->faces[faceId];
         if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
             continue;
-        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [](const EvtInstruction &instruction) {
-                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == inn;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
+                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
             }))
             continue;
         const Vec3f center = face.boundingBox.center();
@@ -157,11 +174,15 @@ static void enterCustomRecruitInn(EngineController &game) {
             }
         }
         if (current_screen_type == SCREEN_HOUSE) {
-            ASSERT_EQ(window_SpeakInHouse->houseId(), inn);
+            ASSERT_EQ(window_SpeakInHouse->houseId(), house);
             return;
         }
     }
-    FAIL() << "No original first-map Inn door accepted ordinary input";
+    FAIL() << "No original first-map door of house " << std::to_underlying(house) << " accepted ordinary input";
+}
+
+static void enterCustomRecruitInn(EngineController &game) {
+    enterFirstMapHouse(game, customRecruitInn);
 }
 
 static bool hasCustomOffer(std::string_view name) {
@@ -231,6 +252,130 @@ static void hireNativesAndKnight(EngineController &game, std::initializer_list<i
     expected.push_back(knight);
     ASSERT_EQ(customRecruitOrder(), expected);
     ASSERT_EQ(pParty->GetGold(), 150);
+}
+
+static constexpr QuestBit firstDeliveryDone = static_cast<QuestBit>(8); // Set only by global event 12, the first Dagger Wound delivery hand-in.
+
+struct TestRecruit {
+    std::string_view instance;
+    std::string_view definition;
+    std::string_view name;
+    Class cls;
+    std::string fields; // Further definition properties, each one led by a comma.
+};
+
+static std::string recruitManifest(const mm8::PortraitRules &portraits, std::initializer_list<TestRecruit> recruits) {
+    // A recruits.json with one instance of each definition, every recruit on a native face of its class.
+    std::vector<std::string> definitions;
+    std::vector<std::string> instances;
+    for (const TestRecruit &recruit : recruits) {
+        const int face = recruitFace(portraits, recruit.cls);
+        definitions.push_back(fmt::format(R"({{"id":"{}","version":1,"name":"{}","nativeClass":{},"portrait":{},"voice":{},"equipment":"none"{}}})",
+            recruit.definition, recruit.name, *mm8::nativeClass(recruit.cls), face, face, recruit.fields));
+        instances.push_back(fmt::format(R"({{"id":"{}","definition":"{}","version":1}})", recruit.instance, recruit.definition));
+    }
+    return fmt::format(R"({{"version":1,"game":"mm8","definitions":[{}],"instances":[{}]}})", join(definitions, ','), join(instances, ','));
+}
+
+static std::string classFormField(const mm8::ClassFormRef &form) {
+    return fmt::format(R"(,"classForm":{{"id":"{}","version":{}}})", form.id, form.version);
+}
+
+static std::unique_ptr<MM8SessionResourceBundle> manifestRecruitProvider(const MM8SessionResources &native, const std::string &manifest,
+                                                                         const mm8::ClassFormCatalog &classes) {
+    // Startup resources reading `manifest` as recruits.json against the class catalog `classes`.
+    mm8::CustomRecruitRules rules;
+    rules.classForms = classes;
+    MemoryFileSystem files("custom-recruit-manifest");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(manifest));
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = native.additionalNpcDomains;
+    inputs.classForms = &classes;
+    inputs.appearances = native.appearances;
+    return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules, {});
+}
+
+static std::vector<std::string> innOfferNames() {
+    // Names on the offer rows of the open Adventurer's Inn page, none outside the Inn.
+    std::vector<std::string> result;
+    if (current_screen_type != SCREEN_HOUSE || !window_SpeakInHouse)
+        return result;
+    for (const GUIButton *button : window_SpeakInHouse->vButtons)
+        if (button->id.starts_with("MM8Inn_Offer"))
+            result.push_back(button->label);
+    return result;
+}
+
+static bool innOffersConfiguredRecruits() {
+    return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse &&
+        std::ranges::any_of(window_SpeakInHouse->vButtons, [](const GUIButton *button) { return button->id == "MM8Inn_ConfiguredRecruits"; });
+}
+
+static std::vector<mm8::ClassFormIdentity> recruitedClasses() {
+    // Class identities of the party members after the hero.
+    std::vector<mm8::ClassFormIdentity> result;
+    for (size_t slot = 1; slot < pParty->pCharacters.size(); ++slot)
+        result.push_back(mm8::characterClassIdentity(pParty->pCharacters[slot]));
+    return result;
+}
+
+static void selectHouseResident(EngineController &game, int npc) {
+    const auto resident = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[npc], &HouseNpcDesc::npc);
+    ASSERT_NE(resident, houseNpcs.end());
+    if (currentHouseNpc == -1) {
+        game.pressGuiButton(fmt::format("House_Npc{}", resident - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].npc, &pNPCStats->pNPCData[npc]);
+}
+
+static void pressNpcTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(pDialogueWindow, nullptr);
+    std::string buttonId;
+    for (GUIButton *button : pDialogueWindow->vButtons)
+        if ((button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
+            button->msg_param == std::to_underlying(topic))
+            buttonId = button->id;
+    ASSERT_FALSE(buttonId.empty()) << std::to_underlying(topic);
+    game.pressGuiButton(buttonId);
+    game.tick();
+}
+
+static void leaveHouse(EngineController &game) {
+    for (int i = 0; i < 4 && current_screen_type == SCREEN_HOUSE; ++i) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void reloadCapturedSession(EngineController &game) {
+    // Encodes the running session as a save does, then restores those bytes as loading that save does.
+    Blob bytes;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+        const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+        const auto dates = snapshotMM8DateSchedule();
+        const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+            engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Reload", dates};
+        serialize(captureMM8FreshSession(source, engine->_mm8SessionResources->view()), &bytes);
+    });
+    ASSERT_FALSE(bytes.empty());
+    bool completed = false;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        mm8::beginSessionRestore(bytes, engine->_mm8SessionResources->view());
+        GameUI_LoadPlayerPortraitsAndVoices();
+        DoPrepareWorld(true, 1);
+        mm8::completeSessionRestore();
+        completed = true;
+    });
+    for (int tick = 0; tick < 256 && !completed; ++tick)
+        game.tick(); // The loading screen hands control back on every frame it draws.
+    ASSERT_TRUE(completed);
 }
 
 GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedBody) {
@@ -662,4 +807,193 @@ GAME_TEST(MM8CustomRecruits, FifthSlotRecruitKeepsHerBodyThroughATempleTripAndAF
     EXPECT_EQ(receipts, tape(std::vector<int>{1, 1}));
     EXPECT_EQ(maps, tape(island, temple, island));
     EXPECT_EQ(&pParty->pCharacters[4], &fifth);
+}
+
+GAME_TEST(MM8CustomRecruits, QuestRecruitIsOfferedOnlyOnceTheFirstDeliveryIsHandedIn) {
+    // A configured recruit who needs a quest bit isn't offered at the Inn until the party earns it. Handing in the first
+    // Dagger Wound delivery earns her bit, and she then joins for her fee.
+    game.goToMainMenu();
+    const auto &native = engine->_mm8SessionResources->view();
+    auto replacement = manifestRecruitProvider(native, recruitManifest(native.portraits, {
+        {"test.extra:alpha", "test.extra:knight", "Extra Knight", CLASS_MM8_KNIGHT, ""},
+        {"test.extra:courier", "test.extra:courier", "Extra Courier", CLASS_MM8_CLERIC,
+         fmt::format(R"(,"hireCost":30,"requiredQuestBit":{})", std::to_underlying(firstDeliveryDone))}}), *native.classForms);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    const auto courier = pParty->pCharacters.mm8RosterForInstance("test.extra:courier");
+    ASSERT_TRUE(courier);
+    pParty->SetGold(100); // Declared purse that covers her fee.
+    auto offers = tapes.custom(innOfferNames);
+    auto order = tapes.custom(customRecruitOrder);
+    auto gold = tapes.gold();
+    auto delivered = tapes.questBit(firstDeliveryDone);
+    auto paid = tapes.custom([courier = *courier] { return pParty->pCharacters.mm8FirstHirePaid(courier); });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+    game.pressGuiButton("MM8Inn_Exit");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(enterFirstMapHouse(game, static_cast<HouseId>(173)));
+    ASSERT_NO_FATAL_FAILURE(selectHouseResident(game, 1));
+    ASSERT_NO_FATAL_FAILURE(pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2)); // The resident tells of the delivery.
+    ASSERT_NO_FATAL_FAILURE(pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2)); // The resident hands over the item to deliver.
+    ASSERT_NO_FATAL_FAILURE(leaveHouse(game)); // Leaving puts the held item into the hero's pack.
+    ASSERT_NO_FATAL_FAILURE(enterFirstMapHouse(game, static_cast<HouseId>(237)));
+    ASSERT_NO_FATAL_FAILURE(selectHouseResident(game, 32));
+    ASSERT_NO_FATAL_FAILURE(pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3)); // The hand-in runs global event 12.
+    ASSERT_NO_FATAL_FAILURE(pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3));
+    ASSERT_NO_FATAL_FAILURE(pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN));
+    if (current_screen_type == SCREEN_HOUSE)
+        ASSERT_NO_FATAL_FAILURE(leaveHouse(game));
+    ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+    hireCustomOffer(game, "Extra Courier");
+    test.stopTaping();
+    const std::vector<std::string> none;
+    EXPECT_EQ(offers, tape(none, std::vector<std::string>{"Extra Knight"}, none,
+        std::vector<std::string>{"Extra Knight", "Extra Courier"}, std::vector<std::string>{"Extra Knight"}));
+    EXPECT_EQ(delivered, tape(false, true));
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}, std::vector<size_t>{0, 2, *courier}));
+    EXPECT_EQ(gold, tape(100, 70));
+    EXPECT_EQ(paid, tape(false, true));
+}
+
+GAME_TEST(MM8CustomRecruits, FeeThePartyCannotPayKeepsItsGoldAndLeavesTheRecruitAtTheInn) {
+    // A configured recruit stays at the Inn while the party is one gold short of her fee, and the party keeps its gold.
+    // A purse holding exactly the fee hires her and empties it.
+    game.goToMainMenu();
+    auto replacement = customRecruitProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    for (int purse : {49, 50}) {
+        SCOPED_TRACE(purse);
+        const bool affordable = purse == 50;
+        game.goToMainMenu();
+        createCustomRecruitHero(game);
+        const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
+        ASSERT_TRUE(knight);
+        pParty->SetGold(purse); // Declared purse beside the knight's 50 gold fee.
+        ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+        auto offers = tapes.custom(innOfferNames);
+        auto order = tapes.custom(customRecruitOrder);
+        auto gold = tapes.gold();
+        auto paid = tapes.custom([knight = *knight] { return pParty->pCharacters.mm8FirstHirePaid(knight); });
+        auto status = tapes.statusBar();
+        test.startTaping();
+        game.tick();
+        hireCustomOffer(game, "Extra Knight");
+        test.stopTaping();
+        const std::vector<std::string> offered = {"Extra Knight"};
+        EXPECT_EQ(offers, affordable ? tape(offered, std::vector<std::string>{}) : tape(offered));
+        EXPECT_EQ(order, affordable ? tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}) : tape(std::vector<size_t>{0}));
+        EXPECT_EQ(gold, affordable ? tape(50, 0) : tape(49));
+        EXPECT_EQ(paid, affordable ? tape(false, true) : tape(false));
+        if (affordable) {
+            EXPECT_MISSES(status, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+        } else {
+            EXPECT_CONTAINS(status, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+        }
+    }
+}
+
+GAME_TEST(MM8CustomRecruits, PlacedRecruitPaysOnceAtHerInnAndRejoinsAnotherInnForFreeAfterAReload) {
+    // A configured recruit placed at the Ravenshore Inn isn't offered at Dagger Wound before her first hire. She joins at
+    // Ravenshore for her fee and leaves the offers. A reload keeps her in the party with the fee settled, and once she is
+    // dismissed at Dagger Wound she is offered there and rejoins for free.
+    game.goToMainMenu();
+    const auto &native = engine->_mm8SessionResources->view();
+    auto replacement = manifestRecruitProvider(native, recruitManifest(native.portraits, {
+        {"test.extra:alpha", "test.extra:knight", "Extra Knight", CLASS_MM8_KNIGHT,
+         fmt::format(R"(,"hireCost":50,"placement":{{"house":{},"map":"out02.odm"}})", std::to_underlying(customRecruitInn))},
+        {"test.extra:beta", "test.extra:cleric", "Extra Cleric", CLASS_MM8_CLERIC, ""}}), *native.classForms);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
+    ASSERT_TRUE(knight);
+    pParty->SetGold(200); // Declared purse that covers her fee.
+    const MapId daggerWound = pMapTable->GetMapInfo("out01.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    auto offers = tapes.custom(innOfferNames);
+    auto order = tapes.custom(customRecruitOrder);
+    auto gold = tapes.gold();
+    auto paid = tapes.custom([knight = *knight] { return pParty->pCharacters.mm8FirstHirePaid(knight); });
+    auto maps = tapes.map();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+    pack_test::enterOutdoorHouse(game, "out02.odm", customRecruitInn, ravenshoreInnDoor);
+    hireCustomOffer(game, "Extra Knight");
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(reloadCapturedSession(game));
+    pack_test::enterOutdoorHouse(game, "out01.odm", customRecruitInn);
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    dismissCustomRecruit(game);
+    hireCustomOffer(game, "Extra Knight");
+    test.stopTaping();
+    const std::vector<std::string> none;
+    const std::vector<std::string> cleric = {"Extra Cleric"};
+    const std::vector<std::string> both = {"Extra Knight", "Extra Cleric"};
+    EXPECT_EQ(offers, tape(none, cleric, none, both, cleric, none, cleric, both, cleric));
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}, std::vector<size_t>{0}, std::vector<size_t>{0, *knight}));
+    EXPECT_EQ(gold, tape(200, 150));
+    EXPECT_EQ(paid, tape(false, true));
+    EXPECT_EQ(maps, tape(daggerWound, ravenshore, daggerWound));
+}
+
+GAME_TEST(MM8CustomRecruits, RecruitWhoseClassOptionIsOffIsNeverOffered) {
+    // A configured recruit whose class comes from the Dragoon or the Enhanced Minotaur option is left out while that
+    // option is off, at the Inn and among the recruits a campaign can add. With the option on she is offered and joins
+    // with that class.
+    game.goToMainMenu();
+    auto previous = std::move(engine->_mm8SessionResources);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    const auto &native = previous->view();
+    const auto nativeClasses = copyProfileNativeClasses(*native.classForms);
+    const auto bull = mm8::enhancedMinotaurClass(mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, false);
+    const std::string manifest = recruitManifest(native.portraits, {
+        {"test.extra:alpha", "test.extra:knight", "Extra Knight", CLASS_MM8_KNIGHT, ""},
+        {"test.extra:bull", "test.extra:bull", "Extra Bull", CLASS_MM8_MINOTAUR, classFormField(*bull.form)},
+        {"test.extra:lancer", "test.extra:lancer", "Extra Lancer", CLASS_MM8_KNIGHT, classFormField(*mm8::dragoonClass(false).form)}});
+    const auto dragoonForms = mm8::dragoonForms(nativeClasses);
+    const auto minotaurForms = mm8::enhancedMinotaurForms(nativeClasses);
+    struct OptionCase {
+        std::vector<mm8::ClassFormDefinition> forms; // Registered forms of the options that are on.
+        std::vector<std::string> offers;
+        std::string recruit;
+        mm8::ClassFormIdentity identity;
+    };
+    const std::array<OptionCase, 3> cases = {{
+        {{}, {"Extra Knight"}, "Extra Knight", {*mm8::nativeClass(CLASS_MM8_KNIGHT), std::nullopt}},
+        {std::vector<mm8::ClassFormDefinition>(dragoonForms.begin(), dragoonForms.end()), {"Extra Knight", "Extra Lancer"}, "Extra Lancer",
+         mm8::dragoonClass(false)},
+        {std::vector<mm8::ClassFormDefinition>(minotaurForms.begin(), minotaurForms.end()), {"Extra Knight", "Extra Bull"}, "Extra Bull", bull},
+    }};
+    for (const OptionCase &option : cases) {
+        SCOPED_TRACE(option.recruit);
+        const mm8::ClassFormCatalog classes(GameTitle::MM8, nativeClasses, option.forms);
+        engine->_mm8SessionResources = manifestRecruitProvider(native, manifest, classes);
+        createCustomRecruitHero(game);
+        ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+        auto offers = tapes.custom(innOfferNames);
+        auto configured = tapes.custom(innOffersConfiguredRecruits);
+        auto roster = tapes.custom([] { return pParty->pCharacters.rosterSize(); });
+        auto classesTape = tapes.custom(recruitedClasses);
+        test.startTaping();
+        game.tick();
+        hireCustomOffer(game, option.recruit);
+        test.stopTaping();
+        auto remaining = option.offers;
+        std::erase(remaining, option.recruit);
+        EXPECT_EQ(offers, tape(option.offers, remaining));
+        EXPECT_EQ(configured, tape(false));
+        EXPECT_EQ(roster, tape(option.forms.empty() ? size_t{51} : size_t{52}));
+        EXPECT_EQ(classesTape, tape(std::vector<mm8::ClassFormIdentity>{}, std::vector<mm8::ClassFormIdentity>{option.identity}));
+        game.goToMainMenu();
+    }
 }

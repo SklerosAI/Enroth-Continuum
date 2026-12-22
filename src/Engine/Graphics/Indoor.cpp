@@ -735,8 +735,6 @@ void BLV_UpdateDoors() {
             continue;
         }
 
-        if ((door->attributes & DOOR_PAUSED) && engine->gameTitle() == GameTitle::MM8)
-            continue;
 
         bool shouldPlaySound = !(door->attributes & DOOR_NOSOUND) && door->numVertices != 0;
 
@@ -847,9 +845,6 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
     }
 
     if (action == DOOR_ACTION_TRIGGER) {
-        if (door.state == DOOR_OPENING || door.state == DOOR_CLOSING)
-            return;
-
         door.timeSinceTriggered = 0_ticks;
 
         if (door.state == DOOR_CLOSED) {
@@ -1586,7 +1581,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     // not hovering & stepped onto a new face => activate potential pressure plate.
     if (!isAboveGround && pParty->floor_face_id != -1 && pParty->floor_face_id != faceId) {
         if (pIndoor->faces[faceId].attributes & FACE_PRESSURE_PLATE)
-            faceEvent = pIndoor->faces[faceId].eventId;
+            (void)faceId;
     }
 
     if (!isAboveGround)

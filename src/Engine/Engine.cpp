@@ -539,7 +539,7 @@ void Engine::onGameViewportClick() {
     auto pidAndDepth = engine->PickMouseForTargeting();
     Pid pid = pidAndDepth.pid;
     int distance = pidAndDepth.depth;
-    bool in_range = distance < clickable_distance;
+    bool in_range = distance < clickable_distance + 64;
 
     if (pid.type() == OBJECT_Sprite) {
         int item_id = pid.id();
@@ -593,7 +593,7 @@ void Engine::onGameViewportClick() {
         }
     } else if (pid.type() == OBJECT_Decoration) {
         int id = pid.id();
-        if (distance - pDecorationTable->decoration(pLevelDecorations[id].uDecorationDescID)->uRadius < clickable_distance) {
+        if (distance < clickable_distance) {
             if (canRunInteractionEvent()) {
                 DecorationInteraction(id, pid);
             } else {

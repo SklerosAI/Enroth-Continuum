@@ -6,6 +6,7 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -50,6 +51,8 @@
 #include "Utility/ScopedRollback.h"
 
 #include "MM8ChestTestHelpers.h"
+#include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -57,6 +60,16 @@ extern std::array<ArcomagePlayer, 2> am_Players;
 extern int current_player_num;
 extern int current_card_slot_index;
 extern int max_tower_height;
+extern int max_resources_amount;
+extern int opponent_mastery;
+extern int start_tower_height;
+extern int start_wall_height;
+extern int start_quarry_level;
+extern int start_magic_level;
+extern int start_zoo_level;
+extern int start_bricks_amount;
+extern int start_gems_amount;
+extern int start_beasts_amount;
 extern char drawn_card_anim_start;
 extern char playdiscard_anim_start;
 extern int played_card_id;
@@ -1329,6 +1342,110 @@ GAME_TEST(MM8Arcomage, TonkHandsInOnlyAfterThePlayedLastInnWin) {
     EXPECT_EQ(topic, tape(597u, 0u));
     EXPECT_EQ(owned, tape(0, 1));
     EXPECT_EQ(claimed, tape(false, true));
+}
+
+static void enterArcomageInn(EngineController &game, HouseId inn) {
+    // Walks up to the inn's door on its own map and turns to the barkeep.
+    constexpr std::array<std::string_view, 11> maps = {"out01.odm", "out02.odm", "out03.odm", "out04.odm", "out05.odm",
+        "out06.odm", "out07.odm", "out08.odm", "out13.odm", "out02.odm", "out03.odm"};
+    pack_test::enterOutdoorHouse(game, maps[std::to_underlying(inn) - mm8::kFirstArcomageTavern], inn);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    if (currentHouseNpc == -1 || houseNpcs[currentHouseNpc].type != HOUSE_PROPRIETOR) {
+        const auto barkeep = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(barkeep, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", barkeep - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+}
+
+static std::array<int, 11> liveArcomageRules() {
+    // Victory goals, opening position and opponent skill of the match in progress.
+    return {max_tower_height, max_resources_amount, start_tower_height, start_wall_height, start_quarry_level + 1,
+        start_magic_level + 1, start_zoo_level + 1, start_bricks_amount, start_gems_amount, start_beasts_amount,
+        opponent_mastery};
+}
+
+static std::array<int, 11> innArcomageRules(HouseId inn) {
+    const ArcomageStartConditions &rules = mm8::arcomageStartConditions(inn);
+    return {rules.max_tower, rules.max_resources, rules.tower_height, rules.wall_height, rules.quarry_level,
+        rules.magic_level, rules.zoo_level, rules.bricks_amount, rules.gems_amount, rules.beasts_amount, rules.mastery_lvl};
+}
+
+GAME_TEST(MM8Arcomage, EveryInnPlaysByItsOwnRulesPaysOnceAndLeadsToTheRing) {
+    // Each of the eleven inns deals a match under its own victory goals, opening position and opponent. A played loss
+    // there only counts as a loss, the first played win pays the inn's fee and award and a second win pays nothing.
+    // The first win at the last inn makes the party champion, and Tonk then hands over the Warlord's Ring.
+    createArcomageHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true); // Keeps monsters near the late inns from interrupting the walk-ups.
+    pParty->SetGold(0);
+    auto gold = tapes.gold();
+    auto wins = tapes.custom([] { return pParty->uNumArcomageWins; });
+    auto losses = tapes.custom([] { return pParty->uNumArcomageLoses; });
+    auto wonInns = tapes.custom([] {
+        std::vector<int> result;
+        for (int inn = mm8::kFirstArcomageTavern; inn <= mm8::kLastArcomageTavern; ++inn)
+            if (pParty->mm8ArcomageWins[inn - mm8::kFirstArcomageTavern])
+                result.push_back(inn);
+        return result;
+    });
+    auto innAwards = charTapes.custom(0, [](const Character &character) {
+        int result = 0;
+        for (int inn = mm8::kFirstArcomageTavern; inn <= mm8::kLastArcomageTavern; ++inn)
+            result += !!character._achievedAwardsBits[static_cast<AwardId>(inn - 43)];
+        return result;
+    });
+    auto champion = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageChampionQuest));
+    auto handedIn = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageRewardQuest));
+    auto experience = charTapes.experience(0);
+    auto ring = tapes.totalItemCount(ITEM_MM8_WARLORDS_RING);
+    std::set<std::array<int, 11>> rulesSeen;
+    test.startTaping();
+    for (int id = mm8::kFirstArcomageTavern; id <= mm8::kLastArcomageTavern; ++id) {
+        const HouseId inn = static_cast<HouseId>(id);
+        SCOPED_TRACE(id);
+        for (MatchOutcome outcome : {MatchOutcome::LOSS, MatchOutcome::WIN, MatchOutcome::WIN}) {
+            ASSERT_NO_FATAL_FAILURE(enterArcomageInn(game, inn));
+            ASSERT_NO_FATAL_FAILURE(startArcomageMatch(game));
+            EXPECT_EQ(liveArcomageRules(), innArcomageRules(inn));
+            rulesSeen.insert(liveArcomageRules());
+            ASSERT_NO_FATAL_FAILURE(finishArcomageMatch(game, outcome));
+            ASSERT_NO_FATAL_FAILURE(leaveArcomageTavern(game));
+        }
+    }
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(askTonk(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(takeRewardRing(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    EXPECT_EQ(rulesSeen.size(), 11u); // No two MM8 inns share their rules.
+    // The native fees of the inns in house order, added up.
+    EXPECT_EQ(gold, tape(0, 600, 1600, 3100, 4600, 7100, 12100, 15600, 19600, 25600, 27300, 29300));
+    AccessibleVector<int> expectedWins;
+    for (int count = 0; count <= 22; ++count)
+        expectedWins.push_back(count);
+    EXPECT_EQ(wins, expectedWins);
+    AccessibleVector<int> expectedLosses;
+    AccessibleVector<int> expectedAwards;
+    AccessibleVector<std::vector<int>> expectedInns;
+    expectedInns.push_back({});
+    for (int count = 0; count <= 11; ++count) {
+        expectedLosses.push_back(count);
+        expectedAwards.push_back(count);
+        if (count) {
+            std::vector<int> inns = expectedInns.back();
+            inns.push_back(mm8::kFirstArcomageTavern + count - 1);
+            expectedInns.push_back(std::move(inns));
+        }
+    }
+    EXPECT_EQ(losses, expectedLosses);
+    EXPECT_EQ(wonInns, expectedInns);
+    EXPECT_EQ(innAwards, expectedAwards);
+    EXPECT_EQ(champion, tape(false, true, false));
+    EXPECT_EQ(handedIn, tape(false, true));
+    EXPECT_EQ(experience.delta(), 50000);
+    EXPECT_EQ(ring, tape(0, 1));
 }
 
 GAME_TEST(MM8Arcomage, RavenshoreRefillPutsBackAnUntakenRingButNeverATakenOne) {

@@ -1710,7 +1710,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_Class)
-                throw Exception("TEMP red: MM8 evt class subtraction is not implemented");
+                break; // MM8.exe's character Subtract has no class case and skips the step without feedback.
             if (!validateVariableValue(ir))
                 break;
             if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_PlayerItemInHands) {

@@ -80,25 +80,24 @@ static void lookOnce(EngineController &game, TestController &test) {
     test.stopTaping();
 }
 
-GAME_TEST(MM8Exploration, IslandUncoversSevenCellsAroundThePartyAndGlimpsesTen) {
-    // Outdoors the map uncovers every cell within seven cells of the party and glimpses every cell within ten, going by
+GAME_TEST(MM8Exploration, IslandUncoversSevenCellsAroundThePartyAndGlimpsesNine) {
+    // Outdoors the map uncovers every cell within seven cells of the party and glimpses the cells out to nine, going by
     // distance alone.
     engine->config->debug.NoActors.setValue(true); // The map is about where the party stands.
     createClassProfileHero(game);
-    static constexpr std::array<Pointi, 12> offsets = {{
-        {7, 0}, {8, 0}, {11, 0}, {-7, 0}, {-8, 0}, {-11, 0}, {0, 7}, {0, 8}, {0, 11}, {0, -7}, {0, -8}, {0, -11},
-    }};
+    static constexpr std::array<Pointi, 4> directions = {{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+    static constexpr std::array<int, 4> distances = {7, 8, 9, 11};
     auto ring = tapes.custom([] {
         const Pointi party = worldToGrid(pParty->pos) - Pointi(20, 20); // The map's cells start 20 grid cells in.
-        std::array<int, offsets.size()> result = {};
-        for (size_t i = 0; i < offsets.size(); ++i)
-            result[i] = cellState(party + offsets[i]);
+        std::array<int, directions.size() * distances.size()> result = {};
+        for (size_t i = 0; i < result.size(); ++i)
+            result[i] = cellState(party + directions[i / distances.size()] * distances[i % distances.size()]);
         return result;
     });
     test.startTaping();
     game.tick();
     test.stopTaping();
-    EXPECT_EQ(ring, tape(std::array{2, 1, 0, 2, 1, 0, 2, 1, 0, 2, 1, 0}));
+    EXPECT_EQ(ring, tape(std::array{2, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 0}));
 }
 
 GAME_TEST(MM8Exploration, TempleMapsTheBrazierRoomOnlyOnceThePartyHasItInSight) {

@@ -841,6 +841,11 @@ and saves inside d24. The second process loads that save, swaps one gate for its
 exit and quicksaves outside. The third loads the quicksave, walks back in, finds the walls as they were left, resets
 them with the first gate, and rewrites no save.
 
+`MM8ObjectInteraction.*` stands the party in front of a d20 door, shelf, button, floor item and friendly actor and a d32
+chest, 24 units of view depth on either side of MM8's 512 reach. It checks the status bar while pointing, Space and a
+click at both depths, an actor in front of a shelf taking the Space, and the Dagger Wound barrel, whose click reach counts
+its radius and whose Space reach doesn't.
+
 `MM8FortuneChests.*` rerolls MM8 chests with Fortune's Turn on. The exact disabled
 `MM8FortuneProfile.DISABLED_WriteProfile`, `MM8FortuneProfile.DISABLED_VerifyDisabledProfile`,
 `MM8FortuneProfile.DISABLED_ResaveProfile`, `MM8FortuneProfile.DISABLED_ContinueProfile` and

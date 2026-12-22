@@ -107,7 +107,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         extra.emplace();
         decodeMM8ExtendedRoster(staged->packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &*extra);
         if (resources.customRecruits)
-            (void)extra;
+            migrateMM8ExtendedSessionDefinitions(*resources.customRecruits, &*extra, &staged->packet);
     }
     std::optional<MM8ClassFormState> classState;
     if (features.requiresClassForms) {
@@ -133,7 +133,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         classState.emplace();
         decodeMM8ClassFormState(staged->packet.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &*classState);
         validateMM8ClassFormBodyBindings(*classState, domain, bodies);
-        if (false && resources.classForms && migrateMM8ClassFormVersions(*resources.classForms, &*classState)) {
+        if (resources.classForms && migrateMM8ClassFormVersions(*resources.classForms, &*classState)) {
             Blob forms;
             encodeMM8ClassFormState(*classState, GameTitle::MM8, &forms);
             staged->packet.replace(MM8_CLASS_FORM_STATE_ENTRY, std::move(forms), MM8SaveOutputPolicy::PORT_SESSION);
@@ -159,7 +159,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         appearanceState.emplace();
         decodeMM8AppearanceState(staged->packet.read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &*appearanceState);
         validateMM8AppearanceBodyBindings(*appearanceState, domain, bodies);
-        if (false && resources.appearances && migrateMM8AppearanceVersions(*resources.appearances, &*appearanceState)) {
+        if (resources.appearances && migrateMM8AppearanceVersions(*resources.appearances, &*appearanceState)) {
             Blob looks;
             encodeMM8AppearanceState(*appearanceState, GameTitle::MM8, &looks);
             staged->packet.replace(MM8_APPEARANCE_STATE_ENTRY, std::move(looks), MM8SaveOutputPolicy::PORT_SESSION);

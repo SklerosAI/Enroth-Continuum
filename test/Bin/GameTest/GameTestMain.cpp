@@ -707,7 +707,8 @@ static void validateMm8AppearanceProfileManifest(const std::filesystem::path &ro
 }
 
 static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom,
-    bool classPack, bool retainedCertificate, bool appearancePack, bool missingAppearance, bool saveBoundaries) {
+    bool classPack, bool retainedCertificate, bool appearancePack, bool missingAppearance, bool saveBoundaries,
+    bool allQuickSaves) {
     namespace fs = std::filesystem;
     constexpr std::string_view prefix = "mm8-session-profile-";
     if (!supplied.is_absolute() || !fs::is_directory(fs::symlink_status(supplied)))
@@ -759,7 +760,11 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
                 for (std::string_view known : {"save000.mm8", "autosave.mm8", "quicksave0.mm8", "quicksave1.mm8"})
                     allowed |= slot == known || slot == std::string(known) + ".bak";
                 if (saveBoundaries) {
-                    for (std::string_view known : {"save001.mm8", "save002.mm8", "quicksave2.mm8", "quicksave3.mm8", "quicksave4.mm8"})
+                    for (std::string_view known : {"save001.mm8", "save002.mm8"})
+                        allowed |= slot == known || slot == std::string(known) + ".bak";
+                }
+                if (saveBoundaries || allQuickSaves) {
+                    for (std::string_view known : {"quicksave2.mm8", "quicksave3.mm8", "quicksave4.mm8"})
                         allowed |= slot == known || slot == std::string(known) + ".bak";
                 }
                 if (writer || !allowed || !fs::is_regular_file(save.symlink_status()))
@@ -1361,7 +1366,7 @@ int platformMain(int argc, char **argv) {
                 classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back(),
                 appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider" ||
                     filter == mm8AppearanceVersionProfileRemovedFilter,
-                std::ranges::contains(mm8SaveBoundariesFilters, filter)).string());
+                std::ranges::contains(mm8SaveBoundariesFilters, filter), std::ranges::contains(mm8SaveStateProfileFilters, filter)).string());
         }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {
             return filter == entry.filter;

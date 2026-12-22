@@ -21,6 +21,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/HudNpcArrowResources.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "MM6MapEntranceForTest.h"
 
@@ -114,6 +115,23 @@ TEST(MM6HudAuditResources, MM7KeepsAlignmentVariants) {
     EXPECT_EQ(good.right, "IB-NPCRD-B");
     EXPECT_EQ(evil.left, "IB-NPCLD-C");
     EXPECT_EQ(evil.right, "IB-NPCRD-C");
+}
+
+GAME_TEST(MM6Hud, CtrlShiftRLeavesTheGameRunning) {
+    // Ctrl+Shift+R started an MM7 trace recording, which threw out of the game loop because MM6 can't encode that save.
+    enterFirstMapFromNewGame(game);
+    auto screen = tapes.screen();
+    test.startTaping();
+    for (PlatformEventType type : {EVENT_KEY_PRESS, EVENT_KEY_RELEASE}) {
+        auto event = std::make_unique<PlatformKeyEvent>();
+        event->type = type;
+        event->window = application->window();
+        event->key = PlatformKey::KEY_R;
+        event->mods = MOD_CTRL | MOD_SHIFT;
+        game.postEvent(std::move(event));
+    }
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME)); // A modified R isn't the rest key.
 }
 
 GAME_TEST(MM6Hud, FoodAndGoldHover) {

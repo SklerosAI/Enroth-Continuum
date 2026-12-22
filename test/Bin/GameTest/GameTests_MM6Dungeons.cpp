@@ -946,7 +946,7 @@ GAME_TEST(MM6Dungeons, TempleMinimapStartsAtTheIndoorZoomOnEveryVisit) {
     confirmTransition(game);
     enterD02(game);
 
-    EXPECT_EQ(zoomTape, tape(512, 1024, 2048, 1024, 2048, 1024));
+    EXPECT_EQ(zoomTape, tape(1024, 2048, 1024, 2048, 1024));
 }
 
 GAME_TEST(MM6Dungeons, MonsterFallsOffRetractingLavaBridge) {

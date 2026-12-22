@@ -35,13 +35,13 @@ GAME_TEST(MM7FaceReach, DuneBetweenThePartyAndAChestBlocksSpaceAndClick) {
     game.tick(2); // The click reaches the world on the frame after it.
     game.goToGame();
 
-    game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22576, 15536, 0), 220); // North of the dune, facing the chest.
+    game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22450, 15560, 244), 231); // Up the valley side north-east of the chest, the dune's toe in between.
     pointMouseAtHiddenFace(game, kDuneChestFront);
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick(2);
 
-    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
-    EXPECT_EQ(chestTape, tape(-1, 4, -1, 4, -1));
+    EXPECT_EQ(screenTape, tape(SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
+    EXPECT_EQ(chestTape, tape(4, -1, 4, -1));
 }

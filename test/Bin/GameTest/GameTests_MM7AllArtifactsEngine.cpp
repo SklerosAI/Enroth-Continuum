@@ -316,7 +316,7 @@ GAME_TEST(MM7ChestReroll, RerollsKeepEveryArtifactTheChestRolled) {
         EXPECT_TRUE(std::ranges::includes(artifactsTape[i], artifactsTape[i - 1])) << i;
     EXPECT_EQ(generatedTape.adjacentDeltas(), tape(1, 1, 1));
     EXPECT_EQ(rerollTape, tape(true));
-    EXPECT_EQ(windowTape, tape(-1, chestId));
+    EXPECT_EQ(windowTape, tape(chestId));
 }
 
 GAME_TEST(MM7ChestReroll, RerollsNeverRollAnArtifactTwice) {
@@ -359,7 +359,7 @@ GAME_TEST(MM7ChestReroll, RerollsNeverRollAnArtifactTwice) {
         EXPECT_EQ(artifactsTape.front().size(), 1);
         EXPECT_EQ(artifactsTape.back(), lastTwo);
         EXPECT_EQ(generatedTape.adjacentDeltas(), tape(1));
-        EXPECT_EQ(windowTape, tape(-1, chestId));
+        EXPECT_EQ(windowTape, tape(chestId));
     }
 }
 

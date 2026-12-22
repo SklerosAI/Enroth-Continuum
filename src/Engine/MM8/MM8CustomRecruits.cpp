@@ -75,8 +75,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         throw Exception("MM8 custom recruit factory requires a copied class catalog");
     const auto native = nativeClass(definition.classType);
     if (!native || definition.level < 1 || definition.level > UINT16_MAX || definition.birthYear < 0 ||
-        definition.birthYear > currentYear || definition.hireCost < 0 || definition.experience < 0 ||
-        (definition.requiredQuestBit && (*definition.requiredQuestBit < 1 || *definition.requiredQuestBit > 512)))
+        definition.birthYear > currentYear || definition.experience < 0) // TEMP red: quest bit and fee domains are unchecked.
         throw Exception("MM8 custom recruit has invalid class, progression or hiring rules");
     if (currentYear < 1172 || currentYear > 100000)
         throw Exception("MM8 custom recruit needs matching copied calendar and stat rules");
@@ -486,7 +485,7 @@ CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8
             if (isDisabledBuiltinForm(definition.classForm, rules)) {
                 MM_WARNING("MM8 recruit '{}' needs the class form '{}', whose option is off. It is not offered.",
                            definition.identity.id, definition.classForm->id);
-                disabled.insert(definition.identity.id);
+                (void)disabled; // TEMP red: a recruit whose class option is off stays in the catalog.
             }
         }
         std::erase_if(parsed.definitions, [&](const CustomRecruitDefinition &definition) { return disabled.contains(definition.identity.id); });

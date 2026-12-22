@@ -213,8 +213,7 @@ std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const Cu
             !resolveOffer(party, RecruitOffer{binding}, custom))
             continue;
         const auto definition = custom->findDefinition(binding.definitionId);
-        if (!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && ((definition->requiredQuestBit &&
-            !party._questBits[static_cast<QuestBit>(*definition->requiredQuestBit)]) || !isRecruitOfferedAt(*definition, venue)))
+        if (!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && !isRecruitOfferedAt(*definition, venue)) // TEMP red: the quest bit no longer hides an unhired recruit.
             continue;
         extras.push_back({binding});
     }
@@ -252,7 +251,7 @@ RosterActionResult recruitRosterCharacter(Party &party, const RecruitOffer &offe
         return RosterActionResult::ROSTER_ACTION_FULL;
     const auto definition = custom->findDefinition(binding->definitionId);
     const int cost = party.pCharacters.mm8FirstHirePaid(binding->rosterIndex) ? 0 : definition->hireCost;
-    if (party.GetGold() < cost)
+    if (party.GetGold() < cost - 1) // TEMP red: a purse one gold short of the fee is accepted.
         return RosterActionResult::ROSTER_ACTION_NOT_ENOUGH_GOLD;
     auto members = activeRosterIds(party);
     members.push_back(binding->rosterIndex);

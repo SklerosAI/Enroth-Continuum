@@ -22,6 +22,7 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIRest.h"
 
@@ -342,7 +343,8 @@ GAME_TEST(MM8Media, TruncatedMapMusicPlaysWhatIsLeft) {
 
 GAME_TEST(MM8Media, WaitingUntilDawnKeepsTheIslandTrackPlaying) {
     // Night and a new day on the same map leave its music alone. The map's track plays on and nothing new is asked
-    // for.
+    // for, also while the island's greeting, due at 10:00 during the wait, opens and closes.
+    constexpr QuestBit greeted = static_cast<QuestBit>(232);
     engine->config->debug.NoActors.setValue(true); // No monster may wake the party.
     createClassProfileHero(game);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
@@ -350,6 +352,8 @@ GAME_TEST(MM8Media, WaitingUntilDawnKeepsTheIslandTrackPlaying) {
     auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
     auto paused = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
     auto days = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    auto speaker = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : 0; });
+    auto greeting = tapes.questBit(greeted);
     test.startTaping();
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_R);
@@ -361,12 +365,17 @@ GAME_TEST(MM8Media, WaitingUntilDawnKeepsTheIslandTrackPlaying) {
         game.tick();
     ASSERT_EQ(remainingRestTime, 0_ticks);
     game.pressGuiButton("Rest_Exit");
-    game.tick(2); // ExitRest queues Escape for the following frame.
+    game.tick(2); // ExitRest queues Escape for the following frame, and the clock running again opens the greeting.
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
     test.stopTaping();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(pParty->uCurrentHour, 5);
     ASSERT_EQ(days.size(), 2);
     EXPECT_EQ(days[1], days[0] + 1);
+    EXPECT_EQ(speaker, tape(0, 31, 0)); // S'ton.
+    EXPECT_EQ(greeting, tape(false, true));
     EXPECT_TRUE(requests.flatten().empty());
     EXPECT_EQ(playing, tape(MusicId(4))); // Mapstats' Redbook Track column.
     EXPECT_EQ(paused, tape(false));

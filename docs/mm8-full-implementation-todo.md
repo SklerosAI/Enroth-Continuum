@@ -547,7 +547,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   through dungeon return and fresh reload.
   The native temple falling room passes high-Perception ceiling marking and third-fall floor-hint checks, including
   reviewed hidden red/bright frames. Broader exploration, automap and cross-map continuity remain open.
-- [ ] **WORLD-22** Verify reachable object targeting, interaction distance, obstruction, hover labels and Use/click
+- [x] **WORLD-22** Verify reachable object targeting, interaction distance, obstruction, hover labels and Use/click
   dispatch for doors, chests, bookshelves, switches and decorations.
 
 Source and existing controls: [indoor](../src/Engine/Graphics/Indoor.cpp),

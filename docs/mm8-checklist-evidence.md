@@ -4366,6 +4366,10 @@ Every MM8 recruit offer asks again until answered, registers at the Inn when dec
 
 MM8 questions, map messages and paused events answer, show and resume as authored, through quick saves and loads.
 
+### WORLD-22
+
+MM8 Space and clicks reach doors, chests, levers and NPCs within reach, label them on hover, and stop at a wall in between.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

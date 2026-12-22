@@ -580,3 +580,5 @@ World return. The round reaches one hundred and thirty of two hundred.
 Recruit offers. The round reaches one hundred and thirty one of two hundred.
 
 Event continuations. The round reaches one hundred and thirty two of two hundred.
+
+Object targeting. The round reaches one hundred and thirty three of two hundred.

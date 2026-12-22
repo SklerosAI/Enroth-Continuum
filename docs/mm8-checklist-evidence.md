@@ -4382,6 +4382,10 @@ MM8's five party portraits, empty slots, health and mana bars, selection, condit
 
 MM8's wells, fountains, barrels, campfires, buoys, beacons, pedestals, levers, buttons, stashes and other clickable objects give their native effects, costs, limits and refusals.
 
+### MEDIA-03
+
+MM8 plays each map's track on every arrival and keeps a shared track running, and Murmurwoods' forest sounds follow their native timers.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -852,7 +852,7 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
 - [ ] **MEDIA-02** Verify UI, combat, spell, monster, portrait/voice and environmental audio events.
   Twelve typed interface cues and thirteen Arcomage cues pass native sample/routing checks while raw IDs and MM6/MM7
   meanings remain intact. Broader trigger/provider coverage and actual heard playback remain open.
-- [ ] **MEDIA-03** Verify ambient and map music selection, loops, transitions and day/region changes where applicable.
+- [x] **MEDIA-03** Verify ambient and map music selection, loops, transitions and day/region changes where applicable.
 - [ ] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
 - [ ] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.
 - [ ] **MEDIA-06** Verify volume, mute, focus loss/return, device behavior and repeated playback.

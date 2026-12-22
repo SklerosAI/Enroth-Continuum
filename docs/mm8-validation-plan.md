@@ -586,3 +586,5 @@ Object targeting. The round reaches one hundred and thirty three of two hundred.
 Environmental hazards. The round reaches one hundred and thirty four of two hundred.
 
 Party portraits and clickable objects. The round reaches one hundred and thirty six of two hundred.
+
+Map music and ambient sounds. The round reaches one hundred and thirty seven of two hundred.

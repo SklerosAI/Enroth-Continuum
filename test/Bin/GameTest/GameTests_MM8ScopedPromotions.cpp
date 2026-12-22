@@ -686,7 +686,7 @@ GAME_TEST(MM8ScopedPromotions, DISABLED_AuthoredPromotionReplyAndRegisteredSheet
     for (const auto [label, maximum] : {std::pair{LSTR_HIT_POINTS, promoted.GetMaxHealth()},
                                       std::pair{LSTR_SPELL_POINTS, promoted.GetMaxMana()}})
         EXPECT_TRUE(std::ranges::any_of(sheetText, [&](const DrawnText &line) {
-            return line.position.x == 26 && line.text.starts_with(localization->str(label)) &&
+            return line.position.x == 16 && line.text.starts_with(localization->str(label)) &&
                 line.text.find(fmt::format("\t185{}\n", maximum)) != std::string::npos;
         })) << std::to_underlying(label);
     EXPECT_EQ(promoted.health, before[promotionRosterOrder[2]].state.health);

@@ -459,7 +459,7 @@ GAME_TEST(MM8ClassPackProfile, DISABLED_WriteProfile) {
     }));
     for (const auto [label, maximum] : {std::pair{LSTR_HIT_POINTS, sheetMaxima.first}, std::pair{LSTR_SPELL_POINTS, sheetMaxima.second}})
         EXPECT_TRUE(std::ranges::any_of(serviceText, [&](const DrawnText &line) {
-            return line.position.x == 26 && line.text.starts_with(localization->str(label)) &&
+            return line.position.x == 16 && line.text.starts_with(localization->str(label)) &&
                 line.text.find(fmt::format("\t185{}\n", maximum)) != std::string::npos;
         }));
     game.runGameRoutine(prepareQuestItems);

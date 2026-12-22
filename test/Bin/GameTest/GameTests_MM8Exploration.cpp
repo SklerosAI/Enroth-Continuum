@@ -194,8 +194,8 @@ GAME_TEST(MM8Exploration, PirateOutpostShowsItsSecretsOnlyToPerceptionTwoAndItsS
     }
     test.stopTaping();
     EXPECT_EQ(marked, tape(false, true));
-    EXPECT_EQ(doors, tape({DOOR_CLOSED, DOOR_CLOSED}, {DOOR_OPENING, DOOR_OPENING}, {DOOR_OPEN, DOOR_OPEN},
-                          {DOOR_CLOSING, DOOR_CLOSING}, {DOOR_CLOSED, DOOR_CLOSED}));
+    EXPECT_EQ(doors, tape({DOOR_CLOSED, DOOR_CLOSED}, {DOOR_OPENING, DOOR_OPENING}, {DOOR_OPENING, DOOR_OPEN}, {DOOR_OPEN, DOOR_OPEN},
+                          {DOOR_CLOSING, DOOR_CLOSING}, {DOOR_CLOSING, DOOR_CLOSED}, {DOOR_CLOSED, DOOR_CLOSED})); // Door 5 settles a frame first.
 }
 
 GAME_TEST(MM8ExplorationProfile, DISABLED_WriteProfile) {

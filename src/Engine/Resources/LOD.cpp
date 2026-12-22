@@ -6,6 +6,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM6/MM6GameArchives.h"
+#include "Engine/MM8/MM8ArenaTorch.h"
+#include "Engine/Tables/DecorationTable.h"
 
 #include "EngineFileSystem.h"
 
@@ -20,5 +22,7 @@ bool Initialize_GamesLOD_NewLOD() {
 
 mm8::MapFixes configuredMM8MapFixes() {
     const auto &gameplay = engine->config->gameplay;
-    return {gameplay.FixMM8LostChestArtifact.value(), gameplay.FixMM8DuplicateChests.value(), gameplay.FixMM8ChestFrontClick.value()};
+    const bool torches = pDecorationTable && pDecorationTable->decorationId(mm8::arenaTorchName) != DECORATION_NULL;
+    return {gameplay.FixMM8LostChestArtifact.value(), gameplay.FixMM8DuplicateChests.value(), gameplay.FixMM8ChestFrontClick.value(),
+            gameplay.FixMM8ArenaTorches.value() && torches};
 }

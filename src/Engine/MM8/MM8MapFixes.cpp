@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "Engine/Graphics/FaceEnums.h"
+#include "Engine/Objects/Decoration.h"
 
 #include "Library/Lod/LodReader.h"
 #include "Library/LodFormats/LodFormats.h"
@@ -47,7 +48,7 @@ static void setFaceFlags(std::string *bytes, size_t offset, uint32_t flags, bool
 /**
  * Layout of a BLV, as `deserialize()` reads an `IndoorLocation_MM8`: a 136-byte header, counted 6-byte vertices,
  * counted 96-byte faces, face data, 10-byte face texture names, counted 36-byte face extras and their 10-byte texture
- * names.
+ * names, counted 120-byte sectors, sector data, sector light data, a door count, then counted 32-byte decorations.
  */
 class MapFixBlvLayout {
  public:
@@ -56,6 +57,11 @@ class MapFixBlvLayout {
         _faces = faceCountOffset + 4;
         _extraCountOffset = _faces + readUnsigned(bytes, faceCountOffset, 4) * (96 + 10) + readUnsigned(bytes, 104, 4); // Header's face data size.
         _extras = _extraCountOffset + 4;
+        const size_t sectorCountOffset = _extras + readUnsigned(bytes, _extraCountOffset, 4) * (36 + 10);
+        const size_t doorCountOffset = sectorCountOffset + 4 + readUnsigned(bytes, sectorCountOffset, 4) * 120 +
+                                       readUnsigned(bytes, 108, 4) + readUnsigned(bytes, 112, 4); // Header's sector and sector light data sizes.
+        const size_t decorationCountOffset = doorCountOffset + 4;
+        _decorations = decorationCountOffset + 4;
     }
 
     size_t faceAttributes(int face) const { return _faces + face * 96 + 44; }
@@ -63,11 +69,13 @@ class MapFixBlvLayout {
     size_t extraEvent(int extra) const { return _extras + extra * 36 + 26; }
     size_t extraCountOffset() const { return _extraCountOffset; }
     size_t extras() const { return _extras; }
+    size_t decorationFlags(int decoration) const { return _decorations + decoration * 32 + 2; }
 
  private:
     size_t _faces = 0;
     size_t _extraCountOffset = 0;
     size_t _extras = 0;
+    size_t _decorations = 0;
 };
 
 /**
@@ -91,6 +99,10 @@ static size_t dlvChestItem(std::string_view bytes, int faces, int decorations, i
 
 static size_t dlvFaceAttributes(int face) {
     return 40 + 875 + face * 4;
+}
+
+static size_t dlvDecorationFlags(int faces, int decoration) {
+    return 40 + 875 + faces * 4 + decoration * 2;
 }
 
 static uint32_t randomItem(int level) {
@@ -167,6 +179,22 @@ static std::string churchOfEepDeltaFix(std::string_view original) {
     return result;
 }
 
+static std::string arenaTorchesFix(std::string_view original) {
+    // Decoration 0 is the party start, decorations 1 to 31 are the torch01 wall torches.
+    const MapFixBlvLayout blv(original);
+    std::string result(original);
+    for (int decoration = 1; decoration <= 31; ++decoration)
+        replaceUnsigned(&result, blv.decorationFlags(decoration), 2, std::to_underlying(LEVEL_DECORATION_INVISIBLE), 0);
+    return result;
+}
+
+static std::string arenaTorchesDeltaFix(std::string_view original) {
+    std::string result(original);
+    for (int decoration = 1; decoration <= 31; ++decoration)
+        replaceUnsigned(&result, dlvDecorationFlags(293, decoration), 2, std::to_underlying(LEVEL_DECORATION_INVISIBLE), 0); // d42.blv has 293 faces.
+    return result;
+}
+
 struct MapFixOriginal {
     std::string_view name;
     size_t size;
@@ -175,7 +203,7 @@ struct MapFixOriginal {
     std::string (*fix)(std::string_view);
 };
 
-static constexpr std::array<MapFixOriginal, 6> originals = {{
+static constexpr std::array<MapFixOriginal, 8> originals = {{
     {"d38.dlv", 162493, "3ef1d9d5d71ee61f6ce357fe129643abc31562e5ef093dbb8bdfefa696103dc1", &mm8::MapFixes::lostChestArtifact,
      &lostChestArtifactFix},
     {"eleme.blv", 791706, "93fec2bb1a1122654cf3d62373ac6617f000b7af926b9c23482cb383f979b1db", &mm8::MapFixes::duplicateChests,
@@ -188,6 +216,10 @@ static constexpr std::array<MapFixOriginal, 6> originals = {{
      &churchOfEepFix},
     {"d46.dlv", 157269, "c43de14f7434da89446e732c607bf56cce8afde14cec52bc9bcdcdc079d68877", &mm8::MapFixes::chestFrontClick,
      &churchOfEepDeltaFix},
+    {"d42.blv", 65448, "2593dfa58d70cbc2c2c277a9b817385cd155681cc195d29d21dbbf5cf949f3e4", &mm8::MapFixes::arenaTorches,
+     &arenaTorchesFix},
+    {"d42.dlv", 156483, "fd458bdc387bc11e485354b57b4f447fecebf75bc1bdf4b5b20394cceced1911", &mm8::MapFixes::arenaTorches,
+     &arenaTorchesDeltaFix},
 }};
 
 std::optional<std::string> mm8::patchedMapFile(GameTitle title, std::string_view filename, std::string_view original,

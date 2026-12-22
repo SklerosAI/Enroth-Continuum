@@ -348,7 +348,11 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
     // Three furniture faces in each of four dormitory rooms of the Necromancers' Guild ship without a texture, and the
     // Arena places 31 torch01 decorations that MM8's decoration list has no entry for.
     EXPECT_EQ(untextured, (std::map<std::string, int>{{"d19.blv", 12}}));
-    EXPECT_EQ(unknownDecorations, (std::map<std::string, int>{{"d42.blv", 31}}));
+    // MM7's torch fills that entry when an MM7 installation is named.
+    if (engine->resources()->hasMM8ArenaTorch())
+        EXPECT_EQ(unknownDecorations, (std::map<std::string, int>{}));
+    else
+        EXPECT_EQ(unknownDecorations, (std::map<std::string, int>{{"d42.blv", 31}}));
 }
 
 struct ReturnState {

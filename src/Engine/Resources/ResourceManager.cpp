@@ -4,6 +4,7 @@
 #include <array>
 #include <cassert>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
 #include "Engine/MM7/MM7DataFixes.h"
+#include "Engine/MM8/MM8ArenaTorch.h"
 #include "Engine/MM8/MM8DataFixes.h"
 #include "Engine/MM8/MM8MonsterPalettes.h"
 #include "Engine/MM8/MM8QuestDataFixes.h"
@@ -168,7 +170,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8RavenshoreEvents, bool mm8SilverDustCargo, bool mm8CargoRefusal,
                            bool mm8TempleProphecies, bool mm8TrollHomeClearing, bool mm8WyvernHornPrice,
                            bool mm8VoltylBorder, bool mm8ScoreBackground, bool mm8MonsterPalettes, bool mm8EventSkills,
-                           int worldTextureScale) {
+                           bool mm8ArenaTorches, int worldTextureScale) {
     assert(worldTextureScale >= 1);
     minotaur::resetItemArt();
     _saturation = saturation;
@@ -258,6 +260,19 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                 return std::nullopt;
             return lod::decodeImage(_bitmapsLodReader.read(name)).palette;
         });
+    }
+    _mm8ArenaTorch.reset();
+    if (gameTitle == GameTitle::MM8 && mm8ArenaTorches) {
+        if (const char *root = std::getenv("ENROTH_MM8_MM7_DATA"); root && *root) {
+            try {
+                std::unique_ptr<mm8::ArenaTorch> torch = mm8::loadArenaTorch(Path(root));
+                if (_bitmapsLodReader.exists(fmt::format("pal{:03}", torch->paletteId)) || _mm8MonsterPalettes.contains(torch->paletteId))
+                    throw Exception("MM8 has a palette {} of its own", torch->paletteId);
+                _mm8ArenaTorch = std::move(torch);
+            } catch (const std::exception &e) {
+                MM_WARNING("MM8 Arena torches stay hidden: {}", e.what());
+            }
+        }
     }
     _masks = {};
     if (gameTitle != GameTitle::MM8)
@@ -565,6 +580,8 @@ Palette ResourceManager::palette(int paletteId) {
     Palette result;
     if (const Palette *recoloured = valuePtr(_mm8MonsterPalettes, paletteId)) {
         result = *recoloured;
+    } else if (_mm8ArenaTorch && paletteId == _mm8ArenaTorch->paletteId) {
+        result = _mm8ArenaTorch->palette;
     } else {
         std::string name = fmt::format("pal{:03}", paletteId);
         if (!_bitmapsLodReader.exists(name))
@@ -575,14 +592,29 @@ Palette ResourceManager::palette(int paletteId) {
     return result;
 }
 
+void ResourceManager::addMM8ArenaTorch(DecorationTable *decorations, SpriteFrameTable *frames) const {
+    if (_mm8ArenaTorch)
+        mm8::addArenaTorch(*_mm8ArenaTorch, decorations, frames);
+}
+
+const LodReader &ResourceManager::spriteArchive(std::string *name) const {
+    *name = ascii::toLower(*name);
+    if (_mm8ArenaTorch && name->starts_with(mm8::arenaTorchSpritePrefix)) {
+        name->erase(0, mm8::arenaTorchSpritePrefix.size());
+        return _mm8ArenaTorch->sprites;
+    }
+    return _spritesLodReader;
+}
+
 RgbaImage ResourceManager::sprite(std::string_view filename) {
-    std::string name = ascii::toLower(filename);
-    if (!_spritesLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _spritesLodReader.displayPath(name));
+    std::string name(filename);
+    const LodReader &archive = spriteArchive(&name);
+    if (!archive.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", archive.displayPath(name));
         return {};
     }
 
-    LodSprite sprite = lod::decodeSprite(_spritesLodReader.read(name));
+    LodSprite sprite = lod::decodeSprite(archive.read(name));
     RgbaImage result = RgbaImage::uninitialized(sprite.image.width(), sprite.image.height());
     auto srcPixels = sprite.image.pixels();
     auto dstPixels = result.pixels();
@@ -592,16 +624,18 @@ RgbaImage ResourceManager::sprite(std::string_view filename) {
 }
 
 Sizei ResourceManager::spriteSize(std::string_view filename) {
-    std::string name = ascii::toLower(filename);
-    if (!_spritesLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _spritesLodReader.displayPath(name));
+    std::string name(filename);
+    const LodReader &archive = spriteArchive(&name);
+    if (!archive.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", archive.displayPath(name));
         return {};
     }
-    return lod::decodeSpriteSize(_spritesLodReader.read(name));
+    return lod::decodeSpriteSize(archive.read(name));
 }
 
 bool ResourceManager::hasSprite(std::string_view filename) {
-    return _spritesLodReader.exists(ascii::toLower(filename));
+    std::string name(filename);
+    return spriteArchive(&name).exists(name);
 }
 
 void ResourceManager::desaturate(std::span<Color> colors) const {

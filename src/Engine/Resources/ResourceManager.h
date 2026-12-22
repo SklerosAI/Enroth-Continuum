@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 
@@ -20,6 +21,11 @@
 
 class TileGenerator;
 class TileTable;
+struct DecorationTable;
+struct SpriteFrameTable;
+namespace mm8 {
+struct ArenaTorch;
+}
 
 /**
  * This class provides access to everything in `/data` folder.
@@ -61,6 +67,8 @@ class ResourceManager {
      *                                  `mm8::monsterPalettes()`.
      * @param mm8EventSkills            Whether MM8 event scripts can check Perception. The trash-heap and secret stash
      *                                  corrections apply only when they can.
+     * @param mm8ArenaTorches           Borrow MM7's wall torch for the MM8 Arena from the MM7 installation that
+     *                                  `ENROTH_MM8_MM7_DATA` names, see `mm8::loadArenaTorch()`.
      * @param worldTextureScale         Resolution multiple of the world bitmaps, 1, 2, 4 or 8. Bitmaps embedded in the
      *                                  build are enlarged by it to match a replacement world artwork pack.
      */
@@ -72,7 +80,7 @@ class ResourceManager {
               bool mm8RavenshoreEvents = true, bool mm8SilverDustCargo = true, bool mm8CargoRefusal = true,
               bool mm8TempleProphecies = true, bool mm8TrollHomeClearing = true, bool mm8WyvernHornPrice = true,
               bool mm8VoltylBorder = true, bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true,
-              bool mm8EventSkills = true, int worldTextureScale = 1);
+              bool mm8EventSkills = true, bool mm8ArenaTorches = true, int worldTextureScale = 1);
 
     Blob eventsData(std::string_view filename);
 
@@ -97,6 +105,17 @@ class ResourceManager {
 
     /** Whether the explicitly supplied original MM7 archive has the MM6 minigame artwork. */
     bool hasArcomageArt() const { return _arcomageIcons.isOpen(); }
+
+    /** Whether the explicitly supplied original MM7 installation has the torch for the MM8 Arena. */
+    bool hasMM8ArenaTorch() const { return _mm8ArenaTorch != nullptr; }
+
+    /**
+     * Appends the borrowed MM7 torch to MM8's tables, see `mm8::addArenaTorch()`. Does nothing without it.
+     *
+     * @param decorations               Decoration table to add the torch to.
+     * @param frames                    Sprite frame table to add its animation to.
+     */
+    void addMM8ArenaTorch(DecorationTable *decorations, SpriteFrameTable *frames) const;
 
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, or `mm8::necromancersGuildSlitBitmap`,
@@ -189,12 +208,20 @@ class ResourceManager {
     RgbaImage readIcon(const GameResourceArchive &archive, std::string_view filename);
     Sizei readIconSize(const GameResourceArchive &archive, std::string_view filename);
 
+    /**
+     * @param name                      Name of a sprite. Comes back lowercased, and without
+     *                                  `mm8::arenaTorchSpritePrefix` when the borrowed MM7 archive serves it.
+     * @return                          The sprites.lod that holds the sprite.
+     */
+    const LodReader &spriteArchive(std::string *name) const;
+
  private:
     GameResourceArchive _eventsLodReader;
     GameResourceArchive _iconsLodReader;
     GameResourceArchive _localizedLodReader;
     LodReader _minotaurIcons;
     LodReader _arcomageIcons;
+    std::unique_ptr<mm8::ArenaTorch> _mm8ArenaTorch;
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

@@ -540,6 +540,10 @@ MM8_OFFSCREEN_CAPTURE_PATH=/tmp/mm8-inn.png build/test/Bin/GameTest/OpenEnroth_G
 
 The screenshot must use a normalized PNG path under `/tmp/` or `/private/tmp/`. It is private evidence, not a Git asset.
 
+`MM8Arena.WallTorchesBurnWithMM7Art` needs `ENROTH_MM8_MM7_DATA` naming an original MM7 installation and skips with
+that reason without it. `MM8Arena.DISABLED_WallTorchCapture` needs the same setting and writes the lit Arena hall to
+`ENROTH_MM8_ARENA_TORCH_CAPTURE`.
+
 The internal saved-world control is `MM8Saves.RestoredWorldPreservesSavedOwnersWithoutGeneration`.
 It captures, stages, restores and recaptures a session entirely in RAM. `ENROTH_MM8_RESTORE_INDOOR=1` selects its
 indoor variant. For a private fresh-process fixture, `ENROTH_MM8_RESTORE_WRITE` optionally writes that packet to

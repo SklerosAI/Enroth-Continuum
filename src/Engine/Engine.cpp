@@ -964,6 +964,7 @@ void MM7_LoadLods() {
                               engine->config->gameplay.FixMM8WyvernHornPrice.value(),
                               engine->config->gameplay.FixMM8VoltylBorder.value(), engine->config->gameplay.FixMM8ScoreBackground.value(),
                               engine->config->gameplay.FixMM8MonsterPalettes.value(), engine->config->gameplay.FixMM8EventSkills.value(),
+                              engine->config->gameplay.FixMM8ArenaTorches.value(),
                               engine->config->graphics.WorldTextureScale.value());
 
     // TODO(captainurist):
@@ -1022,6 +1023,7 @@ void Engine::MM7_Initialize() {
 
     pDecorationTable = new DecorationTable;
     deserialize(engine->resources()->eventsData("ddeclist.bin"), pDecorationTable, gameTitle());
+    engine->resources()->addMM8ArenaTorch(pDecorationTable, pSpriteFrameTable);
 
     pObjectTable = new ObjectTable;
     deserialize(engine->resources()->eventsData("dobjlist.bin"), pObjectTable, gameTitle());

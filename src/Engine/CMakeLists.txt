@@ -25,6 +25,7 @@ set(ENGINE_SOURCES
         MM8/MM8SessionRestore.cpp
         MM8/MM8PartyDeath.cpp
         MM8/MM8Arena.cpp
+        MM8/MM8ArenaTorch.cpp
         MM8/MM8Bounty.cpp
         MM8/MM8Seer.cpp
         MM8/MM8Currency.cpp
@@ -71,6 +72,7 @@ set(ENGINE_HEADERS
         MM8/MM8SessionRestore.h
         MM8/MM8PartyDeath.h
         MM8/MM8Arena.h
+        MM8/MM8ArenaTorch.h
         MM8/MM8Bounty.h
         MM8/MM8Seer.h
         MM8/MM8Currency.h

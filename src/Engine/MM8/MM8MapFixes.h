@@ -9,11 +9,12 @@
 class LodReader;
 
 namespace mm8 {
-/** GrayFace patch corrections to the chests of recognized original MM8 maps. */
+/** Corrections to recognized original MM8 maps, the GrayFace patch's chest fixes and our own. */
 struct MapFixes {
     bool lostChestArtifact = false; // D1: the chest no face opens in the Prison of the Lord of Water.
     bool duplicateChests = false; // D16: Plane of Earth and Abandoned Pirate Keep chests that opened another chest.
     bool chestFrontClick = false; // D17: the front of the chest in the Church of Eep.
+    bool arenaTorches = false; // The Arena's 31 torch01 wall torches, placed hidden.
 };
 
 /**

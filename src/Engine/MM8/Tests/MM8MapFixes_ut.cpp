@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
@@ -29,7 +30,7 @@ static constexpr std::array<MapFixCase, 6> mapFixCases = {{
     {"d46.dlv", &mm8::MapFixes::chestFrontClick, 157269, 3, "09b09d41b0914bf871eefe046a2ee41af0c9c33af6456ee059fcd75d680485b3"},
 }};
 
-static constexpr mm8::MapFixes allMapFixes = {true, true, true};
+static constexpr mm8::MapFixes allMapFixes = {true, true, true, true};
 
 static mm8::MapFixes onlyFix(bool mm8::MapFixes::*selected) {
     mm8::MapFixes result;
@@ -102,4 +103,34 @@ UNIT_TEST(MM8MapFixes, ArchiveServesOnlyTheSelectedFixes) {
     mm8::applyMapFixes(&games, GameTitle::MM7, allMapFixes);
     for (const MapFixCase &file : mapFixCases)
         EXPECT_EQ(lod::decodeMaybeCompressed(games.read(file.name)).str(), data->gamesData(file.name).str()) << file.name;
+}
+
+UNIT_TEST(MM8MapFixes, ArenaTorchesLoseOnlyTheirInvisibleFlag) {
+    // The Arena's 31 torches were hidden. The fix shows them and changes nothing else.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 2> arena = {{
+        {"d42.blv", "3d8a4672855dfaed1e143dd04c917a5b67c507a5e5574668adefa5c40d5756a0"},
+        {"d42.dlv", "8f120c551f4ed4b8a112acb9fa59f6ef743426a3943884ea2ddc8ec9e4ed01e8"},
+    }};
+    for (const auto &[name, fixedHash] : arena) {
+        SCOPED_TRACE(name);
+        const std::string original(data->gamesData(name).str());
+        const auto fixed = mm8::patchedMapFile(GameTitle::MM8, name, original, onlyFix(&mm8::MapFixes::arenaTorches));
+        ASSERT_TRUE(fixed);
+        ASSERT_EQ(fixed->size(), original.size());
+        size_t changed = 0;
+        for (size_t i = 0; i < original.size(); ++i)
+            changed += original[i] != (*fixed)[i];
+        EXPECT_EQ(changed, 31); // The low byte of each torch's flags.
+        EXPECT_EQ(sha256(*fixed), fixedHash);
+
+        mm8::MapFixes others = allMapFixes;
+        others.arenaTorches = false;
+        EXPECT_FALSE(mm8::patchedMapFile(GameTitle::MM8, name, original, others));
+        EXPECT_FALSE(mm8::patchedMapFile(GameTitle::MM8, name, *fixed, allMapFixes));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(mm8::patchedMapFile(title, name, original, allMapFixes));
+    }
 }

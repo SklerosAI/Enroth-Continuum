@@ -598,6 +598,24 @@ because the map changes or the game saves. The typed editor below adds mutation 
 owner. `Indoor.cpp` and `Outdoor.cpp` choose MM8 readers by title, and the title-owned session codec composes their
 native deltas. Genuine original-save import and continuation remain separate compatibility acceptance.
 
+### The Arena's wall torches
+
+The Arena, `d42.blv`, places 31 decorations named `torch01` in its hall, decorations 1 to 31 of its 32, all with the
+invisible flag in both `d42.blv` and `d42.dlv`. MM8's `ddeclist.bin` has no `torch01`, nor does its `dsft.bin` or its
+`sprites.lod`, and no MM8 event script sets a decoration sprite to it. Vanilla therefore shows none of them. MM7 ships
+the torch: its decoration list gives `torch01` an orange colored light of radius 512, and it has an eight-frame
+`torch01a`–`torch01h` animation in `dsft.bin`, the eight 128×128 sprites in `sprites.lod` and their palette `pal001`
+in `bitmaps.lod`. MM8's `bitmaps.lod` has no `pal001` and no MM8 sprite frame names palette 1.
+
+`gameplay.fix_mm8_arena_torches`, on by default, lights them from an original MM7 installation, read in place. Atlas
+names its MM7 data root in `ENROTH_MM8_MM7_DATA` when MM7 data is ready, as it does for MM6's borrowed Arcomage art.
+[MM8ArenaTorch.h](../src/Engine/MM8/MM8ArenaTorch.h) reads the decoration, its frames, sprites and palette when the
+resources open. The resource manager serves those sprites under an `mm7/` prefix, and startup appends the decoration
+and its frames to MM8's tables. Only then does the `arenaTorches` map fix in
+[MM8MapFixes.h](../src/Engine/MM8/MM8MapFixes.h) clear the 31 invisible flags in the recognized `d42.blv` and
+`d42.dlv`. Without the option, without MM7 data, or when the MM7 data lacks any piece, the map stays as shipped and
+the torches stay hidden. A missing piece is logged as a warning. Like MM7's, the torches are solid.
+
 ### Native map-note editing
 
 The note bank has one hundred 306-byte records and a separately maintained count. Never normalize the count from

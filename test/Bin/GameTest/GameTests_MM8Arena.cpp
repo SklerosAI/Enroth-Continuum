@@ -4,32 +4,48 @@
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <exception>
 #include <functional>
 #include <numbers>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "OffscreenCaptureForTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Lighting.h"
+#include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8Arena.h"
+#include "Engine/MM8/MM8ArenaTorch.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/TableSerialization.h"
+#include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 
@@ -44,9 +60,14 @@
 #include "GUI/UI/UIGame.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Library/Platform/Interface/PlatformWindow.h"
 
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
+
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
+
+static constexpr Vec3f kHallTorch(3568, 3080, 320); // One of the two torch01 nearest to where the Arena transport arrives.
 
 static void createArenaHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -188,6 +209,53 @@ static void exitArena(EngineController &game) {
         game.skipLoadingScreen();
     game.tick(3);
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out02.odm"));
+}
+
+static void reopenArenaTorchTables(bool fixed, const char *mm7Data) {
+    // Startup reads the option and the MM7 folder when it opens the resources, adds the torch to the decoration and
+    // sprite frame tables it reads next, and opens games.lod last.
+    engine->config->gameplay.FixMM8ArenaTorches.setValue(fixed);
+    if (mm7Data)
+        ::setenv("ENROTH_MM8_MM7_DATA", mm7Data, 1);
+    else
+        ::unsetenv("ENROTH_MM8_MM7_DATA");
+    MM7_LoadLods();
+    SpriteFrameTable frames;
+    deserialize(engine->resources()->eventsData("dsft.bin"), &frames, GameTitle::MM8);
+    DecorationTable decorations;
+    deserialize(engine->resources()->eventsData("ddeclist.bin"), &decorations, GameTitle::MM8);
+    engine->resources()->addMM8ArenaTorch(&decorations, &frames);
+    *pSpriteFrameTable = std::move(frames);
+    *pDecorationTable = std::move(decorations);
+    Initialize_GamesLOD_NewLOD();
+}
+
+static void faceHallTorch(EngineController &game) {
+    // Turns the party, where the transport left it, to look at the torch.
+    const Vec3f toTorch = kHallTorch - (pParty->pos + Vec3f(0, 0, pParty->eyeLevel));
+    const float degrees = 180 / std::numbers::pi;
+    const int yaw = std::lround(std::atan2(toTorch.y, toTorch.x) * degrees);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(toTorch.z, toTorch.xy().length()) * degrees), -40, 40);
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, yaw, pitch); // Camera placement fixture.
+}
+
+static int shownTorches() {
+    // Placed decorations that resolve to torch01 and aren't hidden.
+    return std::ranges::count_if(pLevelDecorations, [](const LevelDecoration &decoration) {
+        return !(decoration.uFlags & LEVEL_DECORATION_INVISIBLE) &&
+               pDecorationTable->decoration(decoration.uDecorationDescID)->internalName == mm8::arenaTorchName;
+    });
+}
+
+static bool drawsMM7Torch() {
+    // Whether the last drawn frame has a decoration billboard with an image from MM7's sprites.lod.
+    for (int i = 0; i < uNumBillboardsToDraw; ++i) {
+        const RenderBillboard &billboard = pBillboardRenderList[i];
+        if (billboard.object_pid.type() == OBJECT_Decoration && billboard.sprite &&
+            billboard.sprite->name().starts_with(mm8::arenaTorchSpritePrefix))
+            return true;
+    }
+    return false;
 }
 
 GAME_TEST(MM8Arena, AuthoredTransportAndMasterAllTiersNativePoolPrizeAndRepeat) {
@@ -509,4 +577,56 @@ GAME_TEST(MM8Arena, DISABLED_LeavingSaysNothingAboutSaving) {
     EXPECT_EQ(map, tape(pMapTable->GetMapInfo("d42.blv"), pMapTable->GetMapInfo("out02.odm")));
     EXPECT_MISSES(status, localization->str(LSTR_NO_SAVING_IN_THE_ARENA));
     EXPECT_EQ(autosave.size(), 1); // The autosave from the ride in stays as it was.
+}
+
+GAME_TEST(MM8Arena, WallTorchesBurnWithMM7Art) {
+    // The Arena's 31 wall torches were hidden and gave no light, MM8's decoration list has no torch01. MM7's torch
+    // draws and lights them, unless the fix is off or no MM7 installation is named.
+    const char *named = std::getenv("ENROTH_MM8_MM7_DATA");
+    if (!named || !*named)
+        GTEST_SKIP() << "ENROTH_MM8_MM7_DATA must name an original MM7 installation";
+    const std::string mm7(named);
+    MM_AT_SCOPE_EXIT({
+        test.prepareForNextTest(); // Leave the Arena before its tables are replaced.
+        reopenArenaTorchTables(true, mm7.c_str());
+    });
+    auto lights = tapes.custom([] { return static_cast<int>(pStationaryLightsStack->uNumLightsActive); });
+    auto shown = tapes.custom([] { return shownTorches(); });
+    auto drawn = tapes.custom([] { return drawsMM7Torch(); });
+    struct Case { bool fixed; bool mm7; };
+    for (const Case &c : {Case{false, true}, Case{true, true}, Case{true, false}}) {
+        SCOPED_TRACE(fmt::format("fixed {}, MM7 data {}", c.fixed, c.mm7));
+        test.prepareForNextTest();
+        reopenArenaTorchTables(c.fixed, c.mm7 ? mm7.c_str() : nullptr);
+        createArenaHero(game);
+        enterArenaByNativeTransport(game);
+        faceHallTorch(game);
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+    }
+    // Each visit adds one value, the visits alternate between hidden and lit.
+    EXPECT_EQ(lights, tape(0, 31, 0)); // No other decoration in the Arena gives light.
+    EXPECT_EQ(shown, tape(0, 31, 0));
+    EXPECT_EQ(drawn, tape(false, true, false));
+}
+
+GAME_TEST(MM8Arena, DISABLED_WallTorchCapture) {
+    const char *capture = std::getenv("ENROTH_MM8_ARENA_TORCH_CAPTURE");
+    ASSERT_NE(capture, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capture));
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_FALSE(application->window()->isVisible());
+    ASSERT_TRUE(engine->resources()->hasMM8ArenaTorch()); // ENROTH_MM8_MM7_DATA names an original MM7 installation.
+    createArenaHero(game);
+    enterArenaByNativeTransport(game);
+    faceHallTorch(game);
+    auto drawn = tapes.custom([] { return drawsMM7Torch(); });
+    test.startTaping();
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(drawn, tape(true));
+    const auto frame = drawOffscreenGameFrame(game);
+    EXPECT_EQ(frame.size(), Sizei(640, 480));
+    writeOffscreenCapture(capture, frame);
 }

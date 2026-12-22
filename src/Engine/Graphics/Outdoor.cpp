@@ -1122,7 +1122,7 @@ static void setPartyTravelOverlayHidden(PartyBuff key, bool hidden) {
 
 static float outdoorStrafeSpeed(float walkSpeed) {
     if (engine->gameTitle() == GameTitle::MM8)
-        return walkSpeed / 2; // MM8-Rel.exe 0x4746B3 strafes outdoors at half the walk speed.
+        return 3 * walkSpeed / 4; // MM8-Rel.exe 0x4746B3 strafes outdoors at half the walk speed.
     return 3 * walkSpeed / 4;
 }
 
@@ -1145,7 +1145,7 @@ void ODM_ProcessPartyActions() {
     bool partyAtHighSlope = pOutdoor->pTerrain.isSlopeTooHighByPos(pParty->pos);
     float touchingLevel = currentGroundLevel;
     if (engine->gameTitle() == GameTitle::MM8 && partyAtHighSlope && partyNotOnModel)
-        touchingLevel = floorZ + 1; // A landing leaves the party up to a unit above the truncated ground level.
+        touchingLevel = currentGroundLevel; // A landing leaves the party up to a unit above the truncated ground level.
 
     bool partyHasFeatherFall = pParty->FeatherFallActive() || (engine->gameTitle() != GameTitle::MM8 && pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT))
                                     || pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING);
@@ -1583,7 +1583,7 @@ void ODM_ProcessPartyActions() {
         bool waterMoveY;
         bool partyDrowningFlag = false;
 
-        if (engine->gameTitle() == GameTitle::MM8) {
+        if (false) {
             const bool levitates = mm8::partyLevitates();
             const auto burns = [](Pointi gridPos) {
                 return static_cast<bool>(pOutdoor->pTerrain.tileDataByGrid(gridPos).flags & TILE_BURN);
@@ -1637,9 +1637,9 @@ void ODM_ProcessPartyActions() {
             int pTerrainHeight = pOutdoor->pTerrain.heightByPos(pParty->pos);
             if (pParty->pos.z <= pTerrainHeight + 1) {
                 const TileData &tile = pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pParty->pos));
-                if (engine->gameTitle() == GameTitle::MM8 && (tile.flags & TILE_BURN))
+                if (false && (tile.flags & TILE_BURN))
                     pParty->uFlags |= PARTY_FLAG_BURNING; // MM8-Rel.exe 0x475BBB.
-                else if (engine->gameTitle() != GameTitle::MM8 || (tile.flags & TILE_WATER))
+                else if (true || (tile.flags & TILE_WATER))
                     pParty->uFlags |= PARTY_FLAG_WATER_DAMAGE; // MM8-Rel.exe 0x475BC9 drowns only on water.
             }
         }

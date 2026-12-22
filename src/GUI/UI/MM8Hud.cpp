@@ -268,15 +268,43 @@ static void drawVitalBars() {
     }
 }
 
+/**
+ * Averages a portrait with the Mistform shimmer, tiled from the portrait's top left over its whole rect, as
+ * MM8-Rel.exe 0x4A7384 does. MM8-Rel.exe also cycles the shimmer's palette with the clock.
+ *
+ * @param portrait                      Portrait already drawn at `position`.
+ * @param position                      Top left of the portrait.
+ */
+static void drawMistformShimmer(GraphicsImage *portrait, Pointi position) {
+    GraphicsImage *shimmer = assets->getIcon(mm8HudMistformShimmer);
+    for (int y = 0; y < portrait->height(); y += shimmer->height()) {
+        for (int x = 0; x < portrait->width(); x += shimmer->width()) {
+            const Recti part(0, 0, std::min(shimmer->width(), portrait->width() - x), std::min(shimmer->height(), portrait->height() - y));
+            render->DrawQuad2D(shimmer, part, position + Pointi(x, y), Color(255, 255, 255, 128));
+        }
+    }
+}
+
+static void drawPortraits() {
+    const bool invisible = pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active();
+    for (int i = 0; i < pParty->pCharacters.size(); i++) {
+        GraphicsImage *portrait = portraitImage(i);
+        const Pointi position = mm8HudPortraitPosition(i);
+        const bool mistform = pParty->pCharacters[i].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active();
+        render->DrawQuad2D(portrait, position);
+        if (mistform)
+            drawMistformShimmer(portrait, position);
+        else if (invisible)
+            render->DrawQuad2D(portrait, position, Color(0, 0, 0, 128)); // MM8-Rel.exe 0x4A71C2 halves the portrait's opaque pixels.
+        if (mistform || invisible)
+            render->DrawQuad2D(assets->getIcon(mm8HudPortraitMask), position); // Repaints the panel around the face oval.
+    }
+}
+
 static void drawPartyPanel() {
     pParty->updateDelayedReaction();
 
-    const bool invisible = pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active();
-    for (int i = 0; i < pParty->pCharacters.size(); i++) {
-        render->DrawQuad2D(portraitImage(i), mm8HudPortraitPosition(i));
-        if (invisible || pParty->pCharacters[i].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active())
-            render->DrawQuad2D(assets->getIcon(mm8HudPortraitMask), mm8HudPortraitPosition(i));
-    }
+    drawPortraits();
     if (pParty->hasActiveCharacter())
         render->DrawQuad2D(game_ui_player_selection_frame, mm8HudPortraitPosition(pParty->activeCharacterIndex()));
     drawAlerts();

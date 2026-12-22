@@ -104,7 +104,7 @@ static std::vector<MM8HudImage> placedImages() {
 }
 
 static std::vector<std::string_view> iconNames() {
-    std::vector<std::string_view> result = {mm8HudCompassStrip, mm8HudPortraitDead, mm8HudPortraitEradicated, mm8HudPortraitMask,
+    std::vector<std::string_view> result = {mm8HudCompassStrip, mm8HudPortraitDead, mm8HudPortraitEradicated, mm8HudPortraitMask, mm8HudMistformShimmer,
                                             mm8HudSelectionRing, mm8HudAlertResources.green, mm8HudAlertResources.yellow,
                                             mm8HudAlertResources.red, mm8HudBuffMarker, mm8HudVitalBarResources.mana,
                                             mm8HudVitalBarResources.green, mm8HudVitalBarResources.yellow,

@@ -153,8 +153,9 @@ static bool isReadinessGem(const DrawnQuad &quad) {
 }
 
 static bool isPortraitQuad(const DrawnQuad &quad) {
-    // A face or a mask, but not the selection ring drawn at the same place.
-    return quad.position.y == 389 && std::ranges::find(nativeSlotX, quad.position.x) != nativeSlotX.end() && quad.texture != "selring";
+    // A face or an effect drawn over it, but not the selection ring drawn at the same place.
+    const auto slot = std::ranges::find_if(nativeSlotX, [&](int x) { return quad.position.x >= x && quad.position.x < x + 62; });
+    return slot != nativeSlotX.end() && quad.position.y >= 389 && quad.position.y < 389 + 80 && quad.texture != "selring";
 }
 
 static std::vector<DrawnQuad> portraitQuads(const AccessibleVector<DrawnQuad> &frame) {
@@ -585,8 +586,8 @@ GAME_TEST(MM8PartyPanel, RecoveringMemberHasNoGemAndHandsOnTheSelection) {
 }
 
 GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
-    // A stoned face was drawn under the invisibility mask and a Mistform face without it. A condition shows its expression or the dead or
-    // eradicated face, and a member who can't act can't be selected.
+    // Mistform and party invisibility left the faces looking as usual, and a stoned face was drawn under the invisibility mask. A
+    // condition shows its expression or the dead or eradicated face, and a member who can't act can't be selected.
     createHero(game);
     fillFiveSlots();
     removeMonsters();
@@ -604,9 +605,13 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
     pParty->pCharacters[3].SetCondition(CONDITION_DEAD, 0);
     pParty->pCharacters[4].SetCondition(CONDITION_ERADICATED, 0);
     game.tick(2); // The first frame still draws the old expressions, then the condition expressions take over.
-    EXPECT_EQ(portraitQuads(quads.back()), std::vector<DrawnQuad>({{nativeFace(0, 3), {19, 389}}, {"facemask", {19, 389}},
-                                                                    {nativeFace(1, 4), {118, 389}}, {nativeFace(2, 12), {213, 389}},
-                                                                    {"dead", {308, 389}}, {"eradcate", {405, 389}}}));
+    const std::array<std::string, 5> faces = {nativeFace(0, 3), nativeFace(1, 4), nativeFace(2, 12), "dead", "eradcate"};
+    const std::vector<DrawnQuad> mistformHero = {{faces[0], {19, 389}}, {"sptext01", {19, 389}}, {"sptext01", {19, 453}},
+                                                 {"facemask", {19, 389}}}; // The shimmer tiles 64 pixels high over the face.
+    std::vector<DrawnQuad> expected = mistformHero;
+    for (int slot = 1; slot < 5; ++slot)
+        expected.push_back({faces[slot], {nativeSlotX[slot], 389}});
+    EXPECT_EQ(portraitQuads(quads.back()), expected);
     EXPECT_EQ(ringAndGems(quads.back()), expectedRingAndGems(0, {0}));
     const auto healthBars = quads.back().filter([](const DrawnQuad &quad) {
         return quad.texture == "manag" || quad.texture == "manay" || quad.texture == "manar";
@@ -621,11 +626,12 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
     EXPECT_EQ(selected, tape(0, 4, 0));
     pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Apply(later, MASTERY_MASTER, 0, 0, -1);
     game.tick();
-    EXPECT_EQ(portraitQuads(quads.back()), std::vector<DrawnQuad>({{nativeFace(0, 3), {19, 389}}, {"facemask", {19, 389}},
-                                                                    {nativeFace(1, 4), {118, 389}}, {"facemask", {118, 389}},
-                                                                    {nativeFace(2, 12), {213, 389}}, {"facemask", {213, 389}},
-                                                                    {"dead", {308, 389}}, {"facemask", {308, 389}},
-                                                                    {"eradcate", {405, 389}}, {"facemask", {405, 389}}}));
+    expected = mistformHero; // Mistform wins over party invisibility.
+    for (int slot = 1; slot < 5; ++slot) {
+        const Pointi position(nativeSlotX[slot], 389);
+        expected.insert(expected.end(), {{faces[slot], position}, {faces[slot], position}, {"facemask", position}}); // Drawn, darkened, masked.
+    }
+    EXPECT_EQ(portraitQuads(quads.back()), expected);
 }
 
 GAME_TEST(MM8PartyPanel, DISABLED_CaptureConditionFaces) {

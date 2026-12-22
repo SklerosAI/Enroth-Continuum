@@ -136,7 +136,8 @@ inline constexpr int mm8HudPortraitFaceSetCount = 28; // MM8-Rel.exe names 30 se
 inline constexpr int mm8HudPortraitFrameCount = 56;
 inline constexpr std::string_view mm8HudPortraitDead = "DEAD";
 inline constexpr std::string_view mm8HudPortraitEradicated = "ERADCATE";
-inline constexpr std::string_view mm8HudPortraitMask = "FACEMASK"; // Drawn over a Mistform portrait, and over every portrait while the party is invisible.
+inline constexpr std::string_view mm8HudPortraitMask = "FACEMASK"; // Panel background with a transparent face oval.
+inline constexpr std::string_view mm8HudMistformShimmer = "sptext01";
 
 inline constexpr std::string_view mm8HudSelectionRing = "selring"; // Drawn at the active slot's portrait position.
 

@@ -292,10 +292,7 @@ static void drawPortraits() {
         const Pointi position = mm8HudPortraitPosition(i);
         const bool mistform = pParty->pCharacters[i].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active();
         render->DrawQuad2D(portrait, position);
-        if (mistform)
-            drawMistformShimmer(portrait, position);
-        else if (invisible)
-            render->DrawQuad2D(portrait, position, Color(0, 0, 0, 128)); // MM8-Rel.exe 0x4A71C2 halves the portrait's opaque pixels.
+        // TEMP red: the mask alone, as before.
         if (mistform || invisible)
             render->DrawQuad2D(assets->getIcon(mm8HudPortraitMask), position); // Repaints the panel around the face oval.
     }

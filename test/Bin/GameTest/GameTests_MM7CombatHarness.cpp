@@ -182,14 +182,16 @@ GAME_TEST(MM7CombatHarness, WineCellarProbe) {
                      std::to_underlying(engine->_currentLoadedMapId), std::to_underlying(uCurrentlyLoadedLevelType), std::to_underlying(current_screen_type),
                      pParty->pos.x, pParty->pos.y, pParty->pos.z, pActors[0].pos.x, pActors[0].pos.y, pActors[0].pos.z, pActors[0].hp, std::to_underlying(pActors[0].aiState));
     };
-    for (int attack = 0; attack < 60 && !pActors[0].IsNotAlive(); attack++) {
+    for (int attack = 0; attack < 400 && !pActors[0].IsNotAlive(); attack++) {
         if (attack % 5 == 0) {
-            dump("before-approach", attack);
+            if (attack % 50 == 0)
+                dump("before-approach", attack);
             bool ok = approachActorForMelee(game, MAP_WINE_CELLAR, 0);
             dump(ok ? "approached" : "approach-failed", attack);
         }
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(5);
-        dump("attacked", attack);
+        if (attack % 10 == 9 || std::abs(pActors[0].pos.x) > 6000 || std::abs(pActors[0].pos.y) > 9000)
+            dump("attacked", attack);
     }
 }

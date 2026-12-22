@@ -1103,7 +1103,7 @@ void Party::restAndHeal() {
         pPlayer->timeToRecovery = 0_ticks;
         pPlayer->health = pPlayer->GetMaxHealth();
         pPlayer->mana = pPlayer->GetMaxMana();
-        if (pPlayer->classType == CLASS_LICH || pPlayer->classType == CLASS_MM8_LICH) {
+        if (pPlayer->classType == CLASS_LICH) {
             have_vessels_soul = false;
             for (InventoryEntry jar : pPlayer->inventory.entries(ITEM_QUEST_LICH_JAR_FULL))
                 if (jar->lichJarCharacterIndex == pPlayerID)

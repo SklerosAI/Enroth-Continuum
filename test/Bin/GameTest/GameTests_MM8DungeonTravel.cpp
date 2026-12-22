@@ -235,8 +235,9 @@ static void finishDungeonTransition(EngineController &game, MapId target) {
 }
 
 static constexpr Vec2f islandStart = {3560, 7696}; // Where a new party starts on the island.
-static constexpr Vec2f templeEntrance = {-3008, -1696}; // Where the island's door puts the party in the Abandoned Temple.
-static constexpr std::array<Vec2f, 3> templeWalk = {{{-3008, -1536}, {-2800, -1536}, {-2800, -224}}}; // North from the entrance.
+static constexpr std::array<Vec2f, 7> templeWalk = {{
+    {-3008, -1536}, {-2800, -1536}, {-2800, -1088}, {-3264, -1088}, {-3264, -1536}, {-2800, -1536}, {-2800, -224},
+}}; // Down the temple's entrance tower, landing by landing, as the dungeon journey walks it.
 
 static void walkThroughTempleDoor(EngineController &game, MapId target) {
     useDungeonFace(game, 501);
@@ -248,21 +249,21 @@ static bool isMapBookWall(const DrawnSegment &segment) {
     return segment.color == colorTable.Black; // The map book draws walls black and decorations white.
 }
 
-static AccessibleVector<DrawnSegment> mapBookWalls(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
-    // Opens the map book with its key, tapes the walls on its widest page and closes it again.
+static AccessibleVector<DrawnSegment> mapBookWalls(EngineController &game, TestController &test, const TestMultiTape<DrawnSegment> &segments) {
+    // Opens the map book with its key, tapes the walls on its widest page into segments and closes it again.
     game.pressAndReleaseKey(PlatformKey::KEY_M);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_MAPS_BOOK);
     ASSERT_EQ(viewparams->uMapBookMapZoom, 384u);
-    auto segments = tapes.lineSegments();
     test.startTaping();
     game.tick();
     test.stopTaping();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    return segments.flatten().filter(isMapBookWall);
+    ASSERT_NE(segments.size(), 0u);
+    return segments.back().filter(isMapBookWall); // A frame equal to the last taped one adds no entry.
 }
 
 static bool drawsAll(const AccessibleVector<DrawnSegment> &walls, const AccessibleVector<DrawnSegment> &others) {
@@ -2078,20 +2079,21 @@ GAME_TEST(MM8Automap, IslandMapUncoversWhereThePartyWalks) {
 }
 
 GAME_TEST(MM8Automap, TempleMapKeepsTheWallsThePartyHasSeen) {
-    // The map book draws the Abandoned Temple's walls the party has seen, adds the rooms of a walk north, and still
+    // The map book draws the Abandoned Temple's walls the party has seen, adds the rooms of a walk down, and still
     // draws all of them after the party walks out to the island and back in.
     engine->config->debug.NoActors.setValue(true); // The walk is about the temple's walls.
     createDungeonParty(game);
     const MapId island = engine->_currentLoadedMapId;
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    auto segments = tapes.lineSegments();
     walkThroughTempleDoor(game, temple);
-    const auto entrance = mapBookWalls(game, test, tapes);
+    const auto entrance = mapBookWalls(game, test, segments);
     for (Vec2f point : templeWalk)
         journey_test::walkTo(game, point, 70);
-    const auto walked = mapBookWalls(game, test, tapes);
+    const auto walked = mapBookWalls(game, test, segments);
     walkThroughTempleDoor(game, island);
     walkThroughTempleDoor(game, temple);
-    const auto returned = mapBookWalls(game, test, tapes);
+    const auto returned = mapBookWalls(game, test, segments);
     EXPECT_FALSE(entrance.empty());
     EXPECT_GT(walked.size(), entrance.size());
     EXPECT_TRUE(drawsAll(walked, entrance));
@@ -2162,7 +2164,7 @@ GAME_TEST(MM8Automap, MinimapButtonsZoomWithinEachMapsRange) {
 }
 
 GAME_TEST(MM8Automap, DISABLED_CaptureTempleMap) {
-    // Frames for review: the Abandoned Temple's map book at the entrance, after a walk north, and zoomed in all the way.
+    // Frames for review: the Abandoned Temple's map book at the entrance, after a walk down its tower, and zoomed in all the way.
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
@@ -2200,8 +2202,8 @@ GAME_TEST(MM8Automap, DISABLED_CaptureTempleMap) {
 }
 
 GAME_TEST(MM8AutomapProfile, DISABLED_WriteProfile) {
-    // A party enters the Abandoned Temple, quick saves at the entrance, walks north and back to the entrance, and
-    // makes an ordinary Save menu save there.
+    // A party enters the Abandoned Temple, quick saves at the entrance, walks down its entrance tower, and makes an
+    // ordinary Save menu save back at the entrance.
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
     ASSERT_FALSE(ufs->exists("saves/quicksave0.mm8"));
@@ -2209,22 +2211,26 @@ GAME_TEST(MM8AutomapProfile, DISABLED_WriteProfile) {
     EXPECT_LT((pParty->pos.xy() - islandStart).length(), 512);
     bounty_test::recruitDeliveryCleric(game);
     engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
-    walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));
+    auto segments = tapes.lineSegments();
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    walkThroughTempleDoor(game, temple);
+    const Vec3f entrance = pParty->pos;
+    const int entranceYaw = pParty->_viewYaw;
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     for (int frame = 0; frame < 8 && !ufs->exists("saves/quicksave0.mm8"); ++frame)
         game.tick(); // The quick save is written once the game handles the key.
     ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
-    const auto entrance = mapBookWalls(game, test, tapes);
+    const auto entranceWalls = mapBookWalls(game, test, segments);
     for (Vec2f point : templeWalk)
         journey_test::walkTo(game, point, 70);
-    const auto walked = mapBookWalls(game, test, tapes);
-    for (size_t i = templeWalk.size() - 1; i-- > 0;)
-        journey_test::walkTo(game, templeWalk[i], 70);
-    journey_test::walkTo(game, templeEntrance, 70);
-    journey_test::facePoint(game, templeWalk.front()); // The way the door turned the party.
+    const auto walked = mapBookWalls(game, test, segments);
+    pParty->velocity = Vec3f(); // Fixture: back to the quick save's place and facing, so both saves load to the same view.
+    game.teleportTo(temple, entrance, entranceYaw);
+    pParty->velocity = Vec3f();
+    settleOnArrivalFloor(game);
     saveClassProfile(game, true);
-    EXPECT_FALSE(entrance.empty());
-    EXPECT_GT(walked.size(), entrance.size());
+    EXPECT_FALSE(entranceWalls.empty());
+    EXPECT_GT(walked.size(), entranceWalls.size());
 }
 
 GAME_TEST(MM8AutomapProfile, DISABLED_VerifyProfile) {
@@ -2237,12 +2243,13 @@ GAME_TEST(MM8AutomapProfile, DISABLED_VerifyProfile) {
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
     engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+    auto segments = tapes.lineSegments();
     loadClassProfile(game, "quicksave0.mm8");
     ASSERT_EQ(engine->_currentLoadedMapId, temple);
-    const auto entrance = mapBookWalls(game, test, tapes);
+    const auto entrance = mapBookWalls(game, test, segments);
     loadClassProfile(game, "save000.mm8");
     ASSERT_EQ(engine->_currentLoadedMapId, temple);
-    const auto walked = mapBookWalls(game, test, tapes);
+    const auto walked = mapBookWalls(game, test, segments);
     EXPECT_FALSE(entrance.empty());
     EXPECT_GT(walked.size(), entrance.size());
     EXPECT_TRUE(drawsAll(walked, entrance));

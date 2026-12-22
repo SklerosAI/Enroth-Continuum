@@ -495,16 +495,21 @@ GAME_TEST(MM8BooksAndNotes, MapHintNamesOnlyUncoveredBuildings) {
     game.pressAndReleaseKey(PlatformKey::KEY_M);
     game.tick();
     ASSERT_EQ(viewparams->uMapBookMapZoom, 384u);
+    auto boxes = tapes.messageBoxes();
     for (bool shown : {true, false}) {
         const MapBookBuilding &building = shown ? *uncovered : *hidden;
-        auto boxes = tapes.messageBoxes();
+        const size_t from = boxes.size();
         test.startTaping();
         game.pressButton(BUTTON_RIGHT, building.point);
         game.tick();
         game.releaseButton(BUTTON_RIGHT, building.point);
         game.tick();
         test.stopTaping();
-        EXPECT_EQ(boxes.flatten(), shown ? tape(building.hint) : AccessibleVector<std::string>()) << building.point.x << "," << building.point.y;
+        AccessibleVector<std::string> drawn;
+        for (size_t entry = from; entry < boxes.size(); ++entry)
+            for (const std::string &box : boxes[entry])
+                drawn.push_back(box);
+        EXPECT_EQ(drawn, shown ? tape(building.hint) : AccessibleVector<std::string>()) << building.point.x << "," << building.point.y;
     }
 }
 

@@ -1129,10 +1129,11 @@ must play the temple's mapstats track and the walk the island's. `save000.mm8` m
 
 `MM8AutomapProfile.DISABLED_WriteProfile` and `MM8AutomapProfile.DISABLED_VerifyProfile` run in that order through
 the same guard, with no damage. The writer enters the Abandoned Temple, writes `quicksave0.mm8` with F5 at the
-entrance, walks north and back and writes `save000.mm8` at the entrance. The second process loads both. The map book
-of `save000.mm8` must draw every wall of `quicksave0.mm8`'s and more, and walking out must find the island still
-uncovered where the party started. Neither save may change. `MM8Automap.DISABLED_CaptureTempleMap` writes the temple's
-map book at the entrance, after the walk and fully zoomed in, to `MM8_AUTOMAP_CAPTURE_STEM`.
+entrance, walks down the entrance tower, is placed back at the entrance and writes `save000.mm8` there. The second
+process loads both. The map book of `save000.mm8` must draw every wall of `quicksave0.mm8`'s and more, and walking
+out must find the island still uncovered where the party started. Neither save may change.
+`MM8Automap.DISABLED_CaptureTempleMap` writes the temple's map book at the entrance, after the walk and fully zoomed
+in, to `MM8_AUTOMAP_CAPTURE_STEM`.
 
 `MM8WorldReturnProfile.DISABLED_WriteProfile` and `MM8WorldReturnProfile.DISABLED_VerifyProfile` run in that order
 through the same guard, with no damage. The writer donates twice at Shadowspire's temple, takes an item from a

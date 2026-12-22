@@ -351,7 +351,7 @@ void GameWindowHandler::OnKey(PlatformKey key) {
             OnToggleWindowMode();
         } else if (keyboardActionMapping->isBound(INPUT_ACTION_OPEN_CONSOLE, key)) {
             engine->toggleOverlays();
-        } else if (keyboardActionMapping->isBound(INPUT_ACTION_QUICK_SAVE, key)) {
+        } else if (keyboardActionMapping->isBound(INPUT_ACTION_QUICK_SAVE, key) && current_screen_type == SCREEN_GAME) {
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_QuickSave, window_SpeakInHouse != 0, 0);
         } else if (keyboardActionMapping->isBound(INPUT_ACTION_QUICK_LOAD, key)) {
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_QuickLoad, window_SpeakInHouse != 0, 0);

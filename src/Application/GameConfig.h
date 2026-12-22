@@ -336,6 +336,10 @@ class GameConfig : public Config {
             "MM8 only. Fixed event targets for unoccupied party slots have no character to compare or change. "
             "Without this fix, an empty fixed slot targets native roster record 0, even when that character is inactive."};
 
+        Bool FixMM8RandomEventTargets = {this, "fix_mm8_random_event_targets", true,
+            "MM8 only. An event step for a random party member picks one who can act, or any member when nobody can. "
+            "In vanilla it could pick a dead, unconscious or sleeping member."};
+
         Bool FixStandingRunRecovery = {this, "fix_standing_run_recovery", true,
             "MM6 and MM7 only. Recovery is halved only while the party runs, as MM8 does. "
             "In vanilla it was halved whenever the run toggle was on, even for a party standing still."};

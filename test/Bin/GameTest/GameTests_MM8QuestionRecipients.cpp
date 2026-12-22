@@ -311,10 +311,12 @@ void prepareTwoCandidates(EngineController &game) {
 }
 } // namespace
 
-GAME_TEST(MM8QuestionRecipients, MultipleCanActCandidatesAreReselectedOnResumeWhileExplicitRandomIgnoresCanAct) {
+GAME_TEST(MM8QuestionRecipients, MultipleCanActCandidatesAreReselectedOnResumeAndExplicitRandomDrawsAmongThem) {
     const bool oldFix = engine->config->gameplay.FixInactivePartyEvents.value();
+    const bool oldRandom = engine->config->gameplay.FixMM8RandomEventTargets.value();
     const bool oldActors = engine->config->debug.NoActors.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix);
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldRandom);
         engine->config->debug.NoActors.setValue(oldActors));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
@@ -324,6 +326,7 @@ GAME_TEST(MM8QuestionRecipients, MultipleCanActCandidatesAreReselectedOnResumeWh
         for (bool explicitRandom : {false, true}) {
             SCOPED_TRACE(fmt::format("fixed{} explicitRandom{}", fixed, explicitRandom));
             engine->config->gameplay.FixInactivePartyEvents.setValue(fixed);
+            engine->config->gameplay.FixMM8RandomEventTargets.setValue(fixed);
             ASSERT_NO_FATAL_FAILURE(prepareTwoCandidates(game));
             resetRecipientStats();
             owner::LocalProgram program(game, questionRecipientProgram(explicitRandom ? std::optional<int>(6) : std::nullopt, strings.firstAnswer));
@@ -333,7 +336,7 @@ GAME_TEST(MM8QuestionRecipients, MultipleCanActCandidatesAreReselectedOnResumeWh
             grng = &draws; // Two-candidate draw chooses first; native random among all five chooses sleeping slot3.
             ASSERT_NO_FATAL_FAILURE(owner::pressureInput(game));
             ASSERT_NO_FATAL_FAILURE(expectPendingFixtureQuestion(game));
-            const int beforeSlot = fixed && !explicitRandom ? 0 : 3;
+            const int beforeSlot = fixed ? 0 : 3;
             std::array<int, 5> might = {20, 20, 20, 20, 20};
             might[beforeSlot] = 21;
             expectStats(might, {20, 20, 20, 20, 20});
@@ -415,14 +418,17 @@ GAME_TEST(MM8QuestionRecipients, ShowFaceAndReceiveDamageUseTheirOwnFixedAndActi
 
 GAME_TEST(MM8QuestionRecipients, NativeOffReceiveDamageActiveZeroReturnsWithoutBorrowingTheVariableRandomFallback) {
     const bool oldFix = engine->config->gameplay.FixInactivePartyEvents.value();
+    const bool oldRandom = engine->config->gameplay.FixMM8RandomEventTargets.value();
     const bool oldActors = engine->config->debug.NoActors.value();
     const bool oldDamage = engine->config->debug.NoDamage.value();
     MM_AT_SCOPE_EXIT(engine->config->gameplay.FixInactivePartyEvents.setValue(oldFix);
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(oldRandom);
         engine->config->debug.NoActors.setValue(oldActors); engine->config->debug.NoDamage.setValue(oldDamage));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoDamage.setValue(false);
     engine->config->gameplay.FixInactivePartyEvents.setValue(false);
+    engine->config->gameplay.FixMM8RandomEventTargets.setValue(false);
     int rows = 0;
     for (int operand : {6, 7}) {
         SCOPED_TRACE(operand);

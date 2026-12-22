@@ -61,16 +61,17 @@ static void selectMember(EngineController &game, int slot) {
 }
 
 class FixedDraw final : public RandomEngine {
-    // Answers every draw among five with the same member, and every other integer draw with zero.
+    // Answers every draw among `among` with the same member, and every other integer draw with zero.
  public:
-    explicit FixedDraw(int member) : _member(member) {}
+    explicit FixedDraw(int member, int among = 5) : _member(member), _among(among) {}
     float randomFloat() override { return 0.5f; }
-    int random(int hi) override { return hi == 5 ? _member : 0; }
-    int peek(int hi) const override { return hi == 5 ? _member : 0; }
+    int random(int hi) override { return hi == _among ? _member : 0; }
+    int peek(int hi) const override { return hi == _among ? _member : 0; }
     void seed(int) override {}
 
  private:
     int _member = 0;
+    int _among = 5;
 };
 
 GAME_TEST(MM8EventRecipients, WellServesTheSelectedMemberAndNoOneElse) {
@@ -211,11 +212,13 @@ GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharact
     EXPECT_EQ(retainedHealthTape, tape(retainedHealth));
 }
 
-GAME_TEST(MM8EventRecipients, RandomSelectorGivesOneMemberDrawnByTheGameRngWhateverTheirCondition) {
-    // A step after the random selector goes to the one member the game's random draw names, the same member for the
-    // same draw, whether that member is fine, dead or unconscious. A character waiting in the roster is never drawn.
+GAME_TEST(MM8EventRecipients, RandomSelectorGivesOneMemberWhoCanActDrawnByTheGameRng) {
+    // A step after the random selector went to whichever member the game's random draw named, even a dead or unconscious
+    // one. The draw picks among the members who can act, the same member for the same draw, and a character waiting in
+    // the roster is never drawn.
     const bool oldActors = engine->config->debug.NoActors.value();
-    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors);
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(true));
     ASSERT_NO_FATAL_FAILURE(owner::create(game));
     engine->config->debug.NoActors.setValue(true);
     occupyFiveRosterBodies(game);
@@ -238,16 +241,23 @@ GAME_TEST(MM8EventRecipients, RandomSelectorGivesOneMemberDrawnByTheGameRngWhate
     auto activeTape = tapes.custom([] { return pParty->activeCharacterIndex(); });
     test.startTaping();
     game.tick();
-    for (int member : {3, 3, 1, 1, 0, 4, 2}) {
-        FixedDraw draw(member);
-        RandomEngine *gameRng = grng;
-        ScopeGuard restore([&] { grng = gameRng; });
-        grng = &draw;
-        clickEventFace(game, 501);
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8RandomEventTargets.setValue(fixed);
+        const int among = fixed ? 3 : 5; // Members 0, 2 and 4 can act.
+        for (int member : fixed ? std::array{2, 2, 1, 0} : std::array{3, 3, 1, 0}) {
+            FixedDraw draw(member, among);
+            RandomEngine *gameRng = grng;
+            ScopeGuard restore([&] { grng = gameRng; });
+            grng = &draw;
+            clickEventFace(game, 501);
+        }
     }
+    test.stopTaping();
 
-    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 20, 20, 21, 20}, {20, 20, 20, 22, 20}, {20, 21, 20, 22, 20},
-                              {20, 22, 20, 22, 20}, {21, 22, 20, 22, 20}, {21, 22, 20, 22, 21}, {21, 22, 21, 22, 21}));
+    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 20, 20, 20, 21}, {20, 20, 20, 20, 22}, {20, 20, 21, 20, 22},
+                              {21, 20, 21, 20, 22}, {21, 20, 21, 21, 22}, {21, 20, 21, 22, 22}, {21, 21, 21, 22, 22},
+                              {22, 21, 21, 22, 22}));
     EXPECT_EQ(retainedTape, tape(20));
     EXPECT_EQ(conditionsTape, tape({CONDITION_GOOD, CONDITION_DEAD, CONDITION_GOOD, CONDITION_UNCONSCIOUS, CONDITION_GOOD}));
     EXPECT_EQ(activeTape, tape(0));

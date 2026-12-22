@@ -1449,6 +1449,14 @@ and keeps that choice for the run; if none can act it uses the first occupied po
 Inactive retained bodies do not join the selection. This is not a claim about yielded dialogue or event re-entry.
 All three corrections leave MM7 behavior unchanged; runtime acceptance is recorded separately in title status.
 
+The random member selector, raw target 6, draws once among all five occupied positions in MM8.exe, dead, asleep or
+unconscious members included. No shipped MM8 or MM7 script uses it, while 31 MM6 records do. Default-on
+`gameplay.fix_mm8_random_event_targets` makes every MM8 random pick, an explicit selector or the per-command fallback
+with `gameplay.fix_inactive_party_events` off, draw once among the members who can act, and among all occupied
+positions when nobody can. MM6 and MM7 keep their draw over the whole party. See
+[the pick](../src/Engine/Evt/EvtInterpreter.cpp) and
+[the recipients](../test/Bin/GameTest/GameTests_MM8EventRecipients.cpp).
+
 Default-on `gameplay.fix_mm8_weapon_skill_recovery` keeps the existing effective-rank recovery reduction for
 Expert-or-better Sword, Axe and Bow. Disabling it restores the native stored-rank reduction for that term only;
 item contributions to damage and the separate Armsmaster, speed, armor and Swift terms do not change. The original

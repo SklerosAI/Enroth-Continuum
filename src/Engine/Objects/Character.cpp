@@ -530,7 +530,12 @@ void Character::SalesProcess(InventoryEntry entry, HouseId houseId) {
     int sell_price = PriceCalculator::itemSellingPriceForPlayer(this, *entry, shop_mult);
 
     // remove item and add gold
+    const int soldArtifact = std::to_underlying(entry->itemId) - 500;
     inventory.take(entry);
+    if (soldArtifact >= 0 && soldArtifact < 43) {
+        pParty->mm8GeneratedArtifacts[soldArtifact] = false;
+        pParty->mm8ArtifactCollection.collected[soldArtifact] = false;
+    }
     pParty->AddGold(sell_price);
 }
 

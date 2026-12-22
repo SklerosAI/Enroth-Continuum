@@ -178,7 +178,7 @@ void recordArcomageGameResult(HouseId house, bool playerWon) {
             for (Character &character : pParty->pCharacters)
                 character._achievedAwardsBits.set(static_cast<AwardId>(static_cast<int>(house) - 43));
         }
-        const bool champion = std::ranges::all_of(pParty->mm8ArcomageWins, [](bool win) { return win; });
+        const bool champion = std::ranges::count(pParty->mm8ArcomageWins, true) >= 10;
         if (champion)
             pParty->_questBits.set(static_cast<QuestBit>(kArcomageChampionQuest));
         pParty->uNumArcomageWins = std::min(pParty->uNumArcomageWins + 1, 1000000);

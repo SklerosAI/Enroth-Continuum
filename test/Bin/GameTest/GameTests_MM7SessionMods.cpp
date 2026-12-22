@@ -26,6 +26,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "Utility/ScopeGuard.h"
+#include "Utility/String/Format.h"
 
 #include "MM6SideQuests.h"
 
@@ -257,6 +258,25 @@ GAME_TEST(MM7FortuneControls, CompactCheckboxesStayIndependent) {
         EXPECT_EQ((*button)->rect, Recti(2, 453 + row * 13, 25, 12));
         EXPECT_LE((*button)->rect.x + (*button)->rect.w, 28);
         EXPECT_LE((*button)->rect.y + (*button)->rect.h, 480);
+    }
+}
+
+GAME_TEST(MM7FortuneControls, ChestOnlyLaunchTooltipNamesOnlyChests) {
+    // The other loot checkbox of a chest-only launch promised bookshelf, random reward, bounty, ore and enchantment
+    // rerolls that never happened.
+    SessionModsEnvironment environment("0");
+    environment.set("ENROTH_MM7_CHEST_REROLL", "1");
+    game.startNewGame();
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
+    for (bool monsters : {false, true}) {
+        SCOPED_TRACE(fmt::format("monsters={}", monsters));
+        environment.set("ENROTH_MM7_MONSTER_LOOT_REROLL", monsters ? "1" : "0");
+        game.tick();
+        auto button = std::ranges::find(pPrimaryWindow->vButtons, "OtherLoot_InGameToggle", &GUIButton::id);
+        ASSERT_NE(button, pPrimaryWindow->vButtons.end());
+        EXPECT_TRUE((*button)->label.contains("chests"));
+        EXPECT_EQ((*button)->label.contains("random rewards"), monsters);
+        EXPECT_EQ(otherLootRerollSwitchedOn(), monsters);
     }
 }
 

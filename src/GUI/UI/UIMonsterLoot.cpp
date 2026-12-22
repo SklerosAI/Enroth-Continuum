@@ -760,6 +760,8 @@ void updateFortunesTurnToggles() {
         title == GameTitle::MM8 ?
         "Fortune's Turn: reroll chests, native random rewards, bookshelves, bounties and successful weapon enchantments. Monster loot unchanged." :
         "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
+    if (!monsters) // A legacy chest-only launch has no other reward popups.
+        otherTooltip = "Fortune's Turn: reroll chests. Monster loot unchanged.";
     const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle",
         "Fortune's Turn: reroll monster corpse loot. Does not change chest or other loot rerolls.", monsters, monsterState},
         {"OtherLoot_InGameToggle", otherTooltip, others, otherState}}};
@@ -780,6 +782,7 @@ void updateFortunesTurnToggles() {
             (*button)->Release();
         } else if (row.shown && button != pPrimaryWindow->vButtons.end()) {
             (*button)->rect = rect;
+            (*button)->label = row.tooltip;
         }
         if (!row.shown || current_screen_type != SCREEN_GAME)
             continue;

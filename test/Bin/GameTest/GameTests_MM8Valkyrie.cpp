@@ -267,6 +267,7 @@ GAME_TEST(MM8Valkyrie, LoadingAnOlderCampaignAddsHerOnce) {
     engine->_mm8SessionResources = std::move(previous);
     auto roster = tapes.custom([] { return static_cast<int>(pParty->pCharacters.rosterSize()); });
     test.startTaping();
+    game.tick(); // Record the initial state.
     ASSERT_NO_FATAL_FAILURE(restore(game, older));
     ASSERT_NO_FATAL_FAILURE(restore(game, older));
     test.stopTaping();

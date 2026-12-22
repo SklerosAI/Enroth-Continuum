@@ -1,9 +1,7 @@
 #include <algorithm>
-#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <memory>
-#include <numbers>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -16,6 +14,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Viewport.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Interaction.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Localization.h"
@@ -888,16 +887,47 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
             actor.aiState = Removed; // Declared fixture: the party already cleared the random dragons.
         pActors[0].hp = 1;
         pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: the red dragon is hostile, one blow from death.
-        game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos - Vec3f(0, 300, 0), 90); // South of the red dragon, facing it.
-        for (int frame = 0; frame < 300 && pActors[0].aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
-            game.pressAndReleaseKey(PlatformKey::KEY_A);
-            game.tick();
-        }
-        const Vec3f toCorpse = pActors[0].pos + Vec3f(0, 0, pActors[0].height / 2.0f) - (pParty->pos + Vec3f(0, 0, pParty->eyeLevel));
-        const int yaw = std::lround(std::atan2(toCorpse.y, toCorpse.x) * 180 / std::numbers::pi);
-        const int pitch = std::clamp<int>(std::lround(std::atan2(toCorpse.z, toCorpse.xy().length()) * 180 / std::numbers::pi), -40, 40);
-        game.teleportTo(MAP_DRAGON_CAVES, pParty->pos, yaw, pitch); // Faces the corpse wherever the dragon fell.
+        game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos + Vec3f(0, -250, 0), 90); // South of the red dragon, facing it.
         game.pointMouseAtActor(0);
+        for (int attack = 0; attack < 400 && !pActors[0].IsNotAlive(); ++attack) { // Blows can miss.
+            if (attack && attack % 10 == 0) // The dragon flies around, the party follows it.
+                game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos + Vec3f(0, -250, 0), 90);
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick(5);
+        }
+        ASSERT_TRUE(pActors[0].IsNotAlive());
+        for (int frame = 0; frame < 120 && pActors[0].aiState != Dead; ++frame) // The dragon falls.
+            game.tick();
+        ASSERT_EQ(pActors[0].aiState, Dead);
+
+        // pointMouseAtActor aims at the standing center, which misses the collapsed corpse.
+        auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+        ASSERT_NE(viewport, pPrimaryWindow->vButtons.end());
+        bool corpseVisible = false;
+        for (auto [offset, yaw] : {std::pair(Vec3f(0, -250, 0), 90), std::pair(Vec3f(-250, 0, 0), 0),
+                                   std::pair(Vec3f(0, 250, 0), 270), std::pair(Vec3f(250, 0, 0), 180)}) {
+            for (int pitch : {-20, 0, 20}) {
+                game.teleportTo(MAP_DRAGON_CAVES, pActors[0].pos + offset, yaw, pitch);
+                for (int y = 10; y < 470 && !corpseVisible; y += 10) {
+                    for (int x = 10; x < 630 && !corpseVisible; x += 10) {
+                        Pointi point(x, y);
+                        if (!(*viewport)->Contains(point))
+                            continue;
+                        if (engine->PickMouse(engine->config->gameplay.MouseInteractionDepth.value(), x, y,
+                                              &vis_anything_filter, &vis_face_filter).pid != Pid::actor(0))
+                            continue;
+                        game.moveMouse(point);
+                        game.tick();
+                        corpseVisible = engine->PickMouseForInteraction().pid == Pid::actor(0);
+                    }
+                }
+                if (corpseVisible)
+                    break;
+            }
+            if (corpseVisible)
+                break;
+        }
+        ASSERT_TRUE(corpseVisible);
         game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
         game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the cave with the looted corpse.

@@ -35,8 +35,10 @@ bool artifactUnavailable(ItemId item, const std::array<bool, 43> &generated, con
     const int index = artifactCollectionIndex(item);
     if (index < 0)
         return false;
+    if (generated[index])
+        return true;
     if (!collectionMode)
-        return generated[index];
+        return false;
     assert(collection.initialized);
     return collection.collected[index];
 }

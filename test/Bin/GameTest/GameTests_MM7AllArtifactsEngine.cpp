@@ -46,26 +46,35 @@ bool allArtifactsEnabled() {
     return mm7::mods::allArtifactsStorageEnabled(engine->gameTitle());
 }
 
-class ChestRerollFlag {
+class ScopedEnv {
  public:
-    // Turns MM7's chest rerolls on the way Atlas does, and puts the switch back when the test is done with it.
-    ChestRerollFlag() {
-        if (const char *value = std::getenv(kName))
-            _original = value;
-        ::setenv(kName, "1", 1);
+    // Sets a launch switch the way Atlas does, and puts it back when the test is done with it.
+    ScopedEnv(const char *name, const char *value) : _name(name) {
+        if (const char *original = std::getenv(name))
+            _original = original;
+        ::setenv(name, value, 1);
     }
 
-    ~ChestRerollFlag() {
+    ~ScopedEnv() {
         if (_original)
-            ::setenv(kName, _original->c_str(), 1);
+            ::setenv(_name.c_str(), _original->c_str(), 1);
         else
-            ::unsetenv(kName);
+            ::unsetenv(_name.c_str());
     }
 
  private:
-    static constexpr const char *kName = "ENROTH_MM7_CHEST_REROLL";
+    std::string _name;
     std::optional<std::string> _original;
 };
+
+void stashArtifactMarker(int chestId) {
+    // Declared fixture: the chest holds one level 7 marker and rolls it, which gives an artifact on a map of treasure
+    // level 3 and up.
+    Chest &chest = vChests[chestId];
+    chest.inventory = ChestInventory(chestTable[chest.chestTypeId].size);
+    chest.inventory.stash(Item(ITEM_RANDOM_LEVEL_7));
+    GenerateItemsInChest();
+}
 
 int chestNearestTheParty() {
     int result = -1;
@@ -278,18 +287,14 @@ GAME_TEST(MM7ChestReroll, RerollsKeepEveryArtifactTheChestRolled) {
     // A chest reroll threw away the artifact the chest had rolled. Every artifact a roll puts into the chest should stay
     // through later rerolls and stay generated, so a chest whose marker always rolls an artifact holds one more after
     // every reroll.
-    ChestRerollFlag flag;
+    ScopedEnv reroll("ENROTH_MM7_CHEST_REROLL", "1");
     game.startNewGame();
     pParty->pos = Vec3f(8600, 5200, 1); // Next to an Emerald Island chest.
     game.tick();
     const int chestId = chestNearestTheParty();
     ASSERT_GE(chestId, 0);
-    // Declared fixture: the chest holds one level 7 marker, which rolls an artifact on a map of treasure level 3 and up.
     ScopedRollback level(&pMapTable->pInfos[MAP_EMERALD_ISLAND].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
-    Chest &chest = vChests[chestId];
-    chest.inventory = ChestInventory(chestTable[chest.chestTypeId].size);
-    chest.inventory.stash(Item(ITEM_RANDOM_LEVEL_7));
-    GenerateItemsInChest();
+    stashArtifactMarker(chestId);
     auto artifactsTape = tapes.custom([=] { return chestArtifacts(chestId); });
     auto generatedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->isArtifactGenerated, true)); });
     auto rerollTape = tapes.custom([=] { return Chest::canReroll(chestId); });
@@ -312,6 +317,50 @@ GAME_TEST(MM7ChestReroll, RerollsKeepEveryArtifactTheChestRolled) {
     EXPECT_EQ(generatedTape.adjacentDeltas(), tape(1, 1, 1));
     EXPECT_EQ(rerollTape, tape(true));
     EXPECT_EQ(windowTape, tape(-1, chestId));
+}
+
+GAME_TEST(MM7ChestReroll, RerollsNeverRollAnArtifactTwice) {
+    // With All Artifacts on, a reroll could roll a second copy of an artifact the chest already held. With the mod on or
+    // off, a chest whose marker always rolls an artifact should hold each of the last two artifacts once, and its later
+    // rerolls should roll none.
+    const std::vector<ItemId> lastTwo = {ITEM_ARTIFACT_PUCK, ITEM_ARTIFACT_IRON_FEATHER};
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        ScopedEnv reroll("ENROTH_MM7_CHEST_REROLL", "1");
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
+        game.startNewGame();
+        engine->config->gameplay.ArtifactLimit.setValue(0); // No cap, so the mod off can roll the last two too.
+        pParty->pos = Vec3f(8600, 5200, 1); // Next to an Emerald Island chest.
+        game.tick();
+        const int chestId = chestNearestTheParty();
+        ASSERT_GE(chestId, 0);
+        // Declared fixture: the party found every other artifact, collected with the mod on and generated with it off.
+        pParty->initializeCollectedArtifactsFromOwnedItems();
+        for (ItemId id : allSpawnableArtifacts())
+            if (!std::ranges::contains(lastTwo, id))
+                (allArtifacts ? pParty->isArtifactCollected : pParty->isArtifactGenerated)[id] = true;
+        ScopedRollback level(&pMapTable->pInfos[MAP_EMERALD_ISLAND].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
+        stashArtifactMarker(chestId);
+        auto artifactsTape = tapes.custom([=] { return chestArtifacts(chestId); });
+        auto generatedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->isArtifactGenerated, true)); });
+        auto windowTape = tapes.custom([] { return current_screen_type == SCREEN_CHEST ? pGUIWindow_CurrentChest->chestId() : -1; });
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        ASSERT_EQ(windowTape.back(), chestId);
+        for (int i = 0; i < 3; ++i) {
+            game.pressGuiButton("Chest_Reroll");
+            game.tick();
+        }
+
+        ASSERT_EQ(artifactsTape.size(), 2); // One of the two, then both after the first reroll.
+        EXPECT_EQ(artifactsTape.front().size(), 1);
+        EXPECT_EQ(artifactsTape.back(), lastTwo);
+        EXPECT_EQ(generatedTape.adjacentDeltas(), tape(1));
+        EXPECT_EQ(windowTape, tape(-1, chestId));
+    }
 }
 
 GAME_TEST(MM7MonsterLootReroll, PopupDefersAwardAndLeavesFixedDropsAlone) {
@@ -658,7 +707,8 @@ GAME_TEST(MM7AllArtifactsEngine, CollectsAllTwentyNineAndIgnoresVanillaCap) {
     EXPECT_EQ(exhausted.itemId, ITEM_NULL);
 }
 
-GAME_TEST(MM7AllArtifactsEngine, NativeGeneratedFlagDoesNotExcludeUntilAcquisition) {
+GAME_TEST(MM7AllArtifactsEngine, NativeGeneratedFlagExcludesBeforeAcquisition) {
+    // With All Artifacts on, an artifact that was generated but never collected rolled a second copy.
     if (!allArtifactsEnabled())
         GTEST_SKIP() << "Set ENROTH_MM7_ALL_ARTIFACTS_STORAGE=1";
     game.startNewGame();
@@ -669,6 +719,10 @@ GAME_TEST(MM7AllArtifactsEngine, NativeGeneratedFlagDoesNotExcludeUntilAcquisiti
     pParty->isArtifactCollected[target] = false;
     pParty->isArtifactGenerated[target] = true;
     engine->config->gameplay.ArtifactLimit.setValue(1);
+
+    Item duplicate;
+    EXPECT_FALSE(duplicate.GenerateArtifact());
+    pParty->isArtifactGenerated[target] = false; // Declared fixture: the generated copy is gone.
 
     Item generated;
     ASSERT_TRUE(generated.GenerateArtifact());
@@ -693,7 +747,6 @@ GAME_TEST(MM7AllArtifactsEngine, TierSixUsesUncollectedPoolAndExhaustsSafely) {
 
     constexpr ItemId target = ITEM_ARTIFACT_IRON_FEATHER;
     pParty->isArtifactCollected[target] = false;
-    pParty->isArtifactGenerated[target] = true;
     engine->config->gameplay.ArtifactLimit.setValue(1);
 
     bool generatedTarget = false;
@@ -710,6 +763,52 @@ GAME_TEST(MM7AllArtifactsEngine, TierSixUsesUncollectedPoolAndExhaustsSafely) {
         Item item;
         pItemTable->generateItem(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &item);
         EXPECT_FALSE(isSpawnableArtifact(item.itemId));
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, RefillReleasesAnArtifactLeftInAChest) {
+    // An artifact a chest rolled and the party left there is lost when the map refills. With All Artifacts on it should
+    // be free to roll again, and with the mod off it stays generated for good.
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
+        game.startNewGame();
+        pParty->pos = Vec3f(8600, 5200, 1); // Next to an Emerald Island chest.
+        game.tick();
+        const int chestId = chestNearestTheParty();
+        ASSERT_GE(chestId, 0);
+        {
+            ScopedRollback level(&pMapTable->pInfos[MAP_EMERALD_ISLAND].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
+            stashArtifactMarker(chestId);
+        }
+        ScopedRollback refill(&pMapTable->pInfos[MAP_EMERALD_ISLAND].respawnIntervalDays, 0u); // The island refills on every visit.
+        auto artifactsTape = tapes.custom([=] {
+            return engine->_currentLoadedMapId == MAP_EMERALD_ISLAND ? std::optional(chestArtifacts(chestId)) : std::nullopt;
+        });
+        auto generatedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->isArtifactGenerated, true)); });
+        auto mapTape = tapes.map();
+        auto screenTape = tapes.screen();
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the island with the chest.
+        game.tick();
+        game.teleportTo(MAP_HARMONDALE, Vec3f(-17331, 12547, 465), 0);
+        game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
+
+        EXPECT_EQ(mapTape, tape(MAP_EMERALD_ISLAND, MAP_HARMONDALE, MAP_EMERALD_ISLAND));
+        EXPECT_EQ(screenTape.front(), SCREEN_GAME);
+        EXPECT_CONTAINS(screenTape, SCREEN_CHEST);
+        ASSERT_EQ(artifactsTape.size(), 3);
+        EXPECT_EQ(artifactsTape.front()->size(), 1);
+        EXPECT_EQ(artifactsTape.back(), std::vector<ItemId>());
+        ASSERT_EQ(generatedTape.size(), allArtifacts ? 2 : 1);
+        if (allArtifacts)
+            EXPECT_EQ(generatedTape.adjacentDeltas(), tape(-1));
     }
 }
 

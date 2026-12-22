@@ -34,7 +34,7 @@ struct ChestLiveBinding {
     ChestTitleState *titleState = nullptr;
     const MM6IndoorSnapshot *indoorBase = nullptr;  // Required only indoors.
     ChestOverflow overflow = ChestOverflow::Hidden;
-    const std::array<std::uint8_t, 30> *collectedArtifactFlags = nullptr; // Set under the All Artifacts mod.
+    const std::array<std::uint8_t, 30> *collectedArtifactFlags = nullptr; // See `collectedArtifactExclusion`.
 };
 
 struct ChestLiveCandidate {

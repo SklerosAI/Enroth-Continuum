@@ -194,7 +194,7 @@ inline std::optional<ChestFinalizedItem> finalizePickedItem(const ItemTable &tab
  * @param treasureLevel                 Treasure level 1..6.
  * @param generatedArtifactFlags        Generated flags of artifacts 400..429.
  * @param rngState                      MM6 gameplay LCG state.
- * @param collectedArtifactFlags        Collected flags of artifacts 400..429 under the All Artifacts mod, or `nullptr`.
+ * @param collectedArtifactFlags        Artifacts 400..429 the roll skips besides the generated ones, or `nullptr`.
  *                                      See `pickChestBaseItemId`.
  * @return                              Generated item, or `std::nullopt` where the original would read outside its
  *                                      tables or divide by zero.
@@ -235,7 +235,7 @@ inline std::optional<ChestFinalizedItem> generateAnyItem(GameTitle title, const 
  * @param kindRoll                      Roll for a type or skill group, MM6.exe's or the GrayFace patch's.
  * @param generatedArtifactFlags        Generated flags of artifacts 400..429.
  * @param rngState                      MM6 gameplay LCG state.
- * @param collectedArtifactFlags        Collected flags of artifacts 400..429 under the All Artifacts mod, or `nullptr`.
+ * @param collectedArtifactFlags        Artifacts 400..429 the roll skips besides the generated ones, or `nullptr`.
  *                                      See `pickChestBaseItemId`.
  * @return                              Generated item, or `std::nullopt` where the original would read outside its
  *                                      tables or divide by zero.
@@ -298,7 +298,7 @@ struct StagedTitleItem {
  * @param treasureLevel                 Treasure level 1..6.
  * @param requestedKind                 Requested item kind.
  * @param kindRoll                      Roll for a type or skill group, MM6.exe's or the GrayFace patch's.
- * @param collectedArtifactFlags        Collected flags of artifacts 400..429 under the All Artifacts mod, or `nullptr`.
+ * @param collectedArtifactFlags        Artifacts 400..429 the roll skips besides the generated ones, or `nullptr`.
  * @return                              Staged item and title state. Throws if the state isn't ready or the original
  *                                      generator would fail.
  */

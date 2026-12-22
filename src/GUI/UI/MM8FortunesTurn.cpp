@@ -330,7 +330,8 @@ bool takeFortuneOffer(const std::string &key) {
         if (collectionMode)
             initializeArtifactCollection(pParty);
         if (artifactUnavailable(item.itemId, pParty->mm8GeneratedArtifacts, pParty->mm8ArtifactCollection, collectionMode)) {
-            engine->_statusBar->setEvent(collectionMode ? "This artifact has already been collected. Reroll this reward." :
+            engine->_statusBar->setEvent(collectionMode && pParty->mm8ArtifactCollection.collected[artifactCollectionIndex(item.itemId)] ?
+                "This artifact has already been collected. Reroll this reward." :
                 "This artifact has already been generated. Reroll this reward.");
             return false;
         }

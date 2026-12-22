@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
@@ -20,6 +21,7 @@
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
 #include "Engine/MM6/MM6ChestRuntimeProjection.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
@@ -573,6 +575,9 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             if (respawnTimed) {
                 if (engine->config->gameplay.FixUnopenedChestArtifacts.value())
                     mm6::refundRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), &mm6::chestTitleState().generatedArtifactFlags);
+                if (mm6::mods::allArtifactsEnabled(GameTitle::MM6))
+                    mm6::releaseRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), fresh.wire.part(mm6::OutdoorDeltaPart::Chests),
+                                                        *mm6::collectedArtifactExclusion(), &mm6::chestTitleState().generatedArtifactFlags);
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
                 fresh.fullyRevealedCells = delta.fullyRevealedCells;
@@ -686,7 +691,9 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             auto weather = delta.weather; // The sky and fog of the last visit, and in MM8 the timer tail.
             storedRing = mm8::storedWarlordRing(delta.chests);
             architectRing = arcomage::storedArchitectRing(delta.chests);
+            const std::vector<Chest_MM7> discardedChests = delta.chests;
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
+            releaseRefilledChestArtifacts(discardedChests, delta.chests);
             delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;

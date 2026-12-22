@@ -119,7 +119,7 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerStagesTierSixArtifactAndFallback) {
 }
 
 UNIT_TEST(MM6ChestGenerationGuard, BasePickerUnderAllArtifactsSkipsCollectedWithNoCap) {
-    // Under the All Artifacts mod the tier-6 roll skips collected artifacts instead of generated ones, past the cap of
+    // Under the All Artifacts mod the tier-6 roll skips collected artifacts as well as generated ones, past the cap of
     // 13, with the same draws.
     std::array<int, 399> weights{};
     weights[4] = 3;
@@ -139,8 +139,11 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerUnderAllArtifactsSkipsCollectedWith
     generated[4] = 1;
     auto again = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_6, weights, generated, 17, &collected);
     ASSERT_TRUE(again.has_value());
-    EXPECT_EQ(again->itemId, 404);  // Generated but never collected.
+    EXPECT_EQ(again->itemId, 5);  // Generated but never collected.
+    EXPECT_EQ(again->drawsConsumed, 3);
+    EXPECT_EQ(again->nextRngState, 1967211914u);
 
+    generated[4] = 0;
     collected[4] = 1;
     auto skipped = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_6, weights, generated, 17, &collected);
     ASSERT_TRUE(skipped.has_value());
@@ -613,8 +616,8 @@ UNIT_TEST(MM6ChestGenerationGuard, SafeDirectArtifactPolicyCapsUnionAndRejectsMa
 }
 
 UNIT_TEST(MM6ChestGenerationGuard, SafeDirectArtifactPolicyUnderAllArtifactsSkipsOwnedAndCollected) {
-    // Under the All Artifacts mod the direct picker has no cap and skips what the party carries or collected, not what
-    // was generated.
+    // Under the All Artifacts mod the direct picker has no cap and skips what the party carries, collected or what was
+    // generated.
     std::array<std::uint8_t, 30> owned{};
     std::array<std::uint8_t, 30> generated{};
     std::array<std::uint8_t, 30> collected{};
@@ -624,16 +627,18 @@ UNIT_TEST(MM6ChestGenerationGuard, SafeDirectArtifactPolicyUnderAllArtifactsSkip
     auto uncapped = mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 0, &collected);
     ASSERT_TRUE(uncapped.has_value());
     EXPECT_FALSE(uncapped->capped);
-    EXPECT_EQ(uncapped->candidateCount, 29);
-    EXPECT_EQ(uncapped->itemId, 409);
-    EXPECT_EQ(uncapped->generatedArtifactFlags, generated);  // 409 was generated before and never collected.
+    EXPECT_EQ(uncapped->candidateCount, 17);
+    EXPECT_EQ(uncapped->itemId, 417);
+    auto expectedGenerated = generated;
+    expectedGenerated[17] = 1;
+    EXPECT_EQ(uncapped->generatedArtifactFlags, expectedGenerated);
 
-    collected[9] = 1;
+    collected[17] = 1;
     auto skipped = mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 0, &collected);
     ASSERT_TRUE(skipped.has_value());
-    EXPECT_EQ(skipped->candidateCount, 28);
-    EXPECT_EQ(skipped->itemId, 411);
+    EXPECT_EQ(skipped->candidateCount, 16);
+    EXPECT_EQ(skipped->itemId, 420);
 
-    collected[9] = 2;
+    collected[17] = 2;
     EXPECT_FALSE(mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 0, &collected));
 }

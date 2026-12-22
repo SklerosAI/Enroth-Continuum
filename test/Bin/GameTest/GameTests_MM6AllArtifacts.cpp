@@ -184,6 +184,27 @@ GAME_TEST(MM6AllArtifacts, ArtifactRollsPastTheCap) {
     }
 }
 
+GAME_TEST(MM6AllArtifacts, ArtifactInAnotherChestNeverRollsTwice) {
+    // With the All Artifacts mod a chest rolled a second copy of an artifact that waited uncollected in another chest.
+    // With the mod on or off the hive's chest 4 should roll no artifact while 415 exists elsewhere.
+    for (bool modOn : {false, true}) {
+        SCOPED_TRACE(fmt::format("modOn={}", modOn));
+        test.prepareForNextTest();
+        ScopedAllArtifacts mod(modOn);
+        const MapId hive = pMapTable->GetMapInfo("hive.blv");
+        auto artifactTape = tapes.custom([=] { return engine->_currentLoadedMapId == hive ? std::optional(chestArtifacts(4)) : std::nullopt; });
+        auto generatedTape = tapes.custom([] { return generatedArtifacts(); });
+        startNewGameThroughInput(game);
+        test.startTaping();
+
+        mm6::chestTitleState().generatedArtifactFlags[415 - 400] = 1; // Declared fixture: 415 waits in a chest elsewhere.
+        openHiveChest4(game);
+
+        EXPECT_EQ(artifactTape.back(), std::vector<int>());
+        EXPECT_EQ(generatedTape, tape(1));
+    }
+}
+
 GAME_TEST(MM6AllArtifacts, MonsterLootRollsPastTheCap) {
     // With the All Artifacts mod a monster's tier-6 loot still gives a new artifact once 13 have been generated, and
     // without it the cap holds.

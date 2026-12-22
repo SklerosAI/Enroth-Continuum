@@ -24,8 +24,9 @@ struct DirectArtifactPick {
 // Explicit deterministic compatibility policy for a future live adapter.
 // It intentionally differs from the original direct picker: it uses real
 // title-specific ownership flags, excludes ID 430, applies a global union cap
-// of 13, and stages a generated flag after a successful grant. Under the All
-// Artifacts mod it skips owned and collected artifacts instead, with no cap.
+// of 13, and stages a generated flag after a successful grant. With the
+// port's rule it also skips the artifacts `collectedArtifactExclusion` names,
+// with no cap.
 struct SafeDirectArtifactPick {
     int itemId = 0;
     int candidateCount = 0;
@@ -41,10 +42,9 @@ inline std::optional<SafeDirectArtifactPick> pickDirectChestArtifactSafePolicy(
     const std::array<std::uint8_t, 30> *collectedArtifactFlags = nullptr) {
     if (title != GameTitle::MM6)
         return std::nullopt;
-    const std::array<std::uint8_t, 30> &excluded = collectedArtifactFlags ? *collectedArtifactFlags : generatedArtifactFlags;
     int occupiedCount = 0;
     for (int i = 0; i < 30; ++i) {
-        if (partyOwnedFlags[i] > 1 || generatedArtifactFlags[i] > 1 || excluded[i] > 1)
+        if (partyOwnedFlags[i] > 1 || generatedArtifactFlags[i] > 1 || (collectedArtifactFlags && (*collectedArtifactFlags)[i] > 1))
             return std::nullopt;
         occupiedCount += partyOwnedFlags[i] || generatedArtifactFlags[i];
     }
@@ -58,7 +58,7 @@ inline std::optional<SafeDirectArtifactPick> pickDirectChestArtifactSafePolicy(
 
     std::array<int, 30> candidates = {};
     for (int i = 0; i < 30; ++i)
-        if (!partyOwnedFlags[i] && !excluded[i])
+        if (!partyOwnedFlags[i] && !generatedArtifactFlags[i] && !(collectedArtifactFlags && (*collectedArtifactFlags)[i]))
             candidates[result.candidateCount++] = 400 + i;
     if (result.candidateCount == 0)
         return result;

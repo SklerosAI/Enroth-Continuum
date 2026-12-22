@@ -92,7 +92,7 @@ void sellOnTheIsland(EngineController &game, ItemId item) {
 }
 } // namespace
 
-GAME_TEST(MM8ArtifactCollection, NativeExhaustionReopensOnlyUncollectedArtifactsAndPhysicalAcquisitionSurvivesLossAndDisable) {
+GAME_TEST(MM8ArtifactCollection, NativeExhaustionReopensOnlyLostUncollectedArtifactsAndPhysicalAcquisitionSurvivesLossAndDisable) {
     ArtifactCollectionFlag flag(false);
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     game.runGameRoutine([&] {
@@ -125,12 +125,14 @@ GAME_TEST(MM8ArtifactCollection, NativeExhaustionReopensOnlyUncollectedArtifacts
         const auto beforeAcquisition = pParty->mm8ArtifactCollection;
         random->restoreGameplayState(firstAvailable);
         Item repeated;
-        ASSERT_TRUE(repeated.GenerateArtifact());
-        EXPECT_EQ(ore_test::nativeItem(repeated), ore_test::nativeItem(discarded));
-        EXPECT_EQ(pParty->mm8ArtifactCollection, beforeAcquisition); // Generation/discard never records collection.
+        EXPECT_FALSE(repeated.GenerateArtifact()); // The generated copy still exists, so no second one rolls.
+        EXPECT_EQ(repeated.itemId, ITEM_NULL);
+        EXPECT_EQ(random->captureGameplayState(), firstAvailable);
+        EXPECT_EQ(pParty->mm8ArtifactCollection, beforeAcquisition); // Generation never records collection.
 
         std::array<bool, 43> acquired = {};
         for (int index = 0; index < 43; ++index) {
+            pParty->mm8GeneratedArtifacts[index] = false; // Declared loss fixture: the generated copy is gone.
             random->restoreGameplayState(firstAvailable);
             Item item;
             ASSERT_TRUE(item.GenerateArtifact());
@@ -168,13 +170,12 @@ GAME_TEST(MM8ArtifactCollection, GenuineCoincidentPreviewsUseCollectedTakeFenceA
     ArtifactCollectionFlag flag(true);
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     const auto actors = artifact_test::prepareCorpses(game);
-    // Native reservations are deliberately exhausted; none is physically owned by this fixture hero.
-    pParty->mm8GeneratedArtifacts.fill(true);
+    pParty->mm8GeneratedArtifacts.fill(false); // Declared fixture: no native reservation, and this hero owns no artifact.
     mm8::initializeArtifactCollection(pParty);
     const auto collection = pParty->mm8ArtifactCollection;
     ASSERT_TRUE(collection.initialized);
     ASSERT_TRUE(std::ranges::none_of(collection.collected, [](bool value) { return value; }));
-    const auto generated = pParty->mm8GeneratedArtifacts;
+    auto generated = pParty->mm8GeneratedArtifacts;
     const auto first = artifact_test::preview(game, actors[0], collection.collected);
     EXPECT_EQ(pParty->mm8ArtifactCollection, collection);
     ASSERT_NO_FATAL_FAILURE(artifact_test::closePreview(game));
@@ -192,6 +193,7 @@ GAME_TEST(MM8ArtifactCollection, GenuineCoincidentPreviewsUseCollectedTakeFenceA
     EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), first.second.currentOffer);
     auto collected = collection.collected;
     collected[firstIndex] = true;
+    generated[firstIndex] = true;
     EXPECT_EQ(pParty->mm8ArtifactCollection.collected, collected);
     EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
     ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game, PlatformKey::KEY_DIGIT_1));
@@ -228,6 +230,7 @@ GAME_TEST(MM8ArtifactCollection, GenuineCoincidentPreviewsUseCollectedTakeFenceA
     EXPECT_FALSE(monsterLootPopupOpen());
     EXPECT_EQ(ore_test::nativeItem(pParty->pPickedItem), rerolled.currentOffer);
     collected[next - 500] = true;
+    generated[next - 500] = true;
     EXPECT_EQ(pParty->mm8ArtifactCollection.collected, collected);
     EXPECT_EQ(pParty->mm8GeneratedArtifacts, generated);
     EXPECT_EQ(ore_test::ownedItems(*pParty), items);
@@ -286,7 +289,7 @@ GAME_TEST(MM8ArtifactCollection, StoredFortuneArtifactKeepsItsCoincidentPreviewR
     StorageLaunchFlag storage;
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     const auto actors = artifact_test::prepareCorpses(game);
-    pParty->mm8GeneratedArtifacts.fill(true); // Exhausted native reservations, so only collected history can refuse.
+    pParty->mm8GeneratedArtifacts.fill(false); // Declared fixture: no native reservation, and this hero owns no artifact.
     mm8::initializeArtifactCollection(pParty);
     const auto uncollected = pParty->mm8ArtifactCollection.collected;
     const auto first = artifact_test::preview(game, actors[0], uncollected);
@@ -301,7 +304,7 @@ GAME_TEST(MM8ArtifactCollection, StoredFortuneArtifactKeepsItsCoincidentPreviewR
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto stored = tapes.custom([] { return lastStoredItem(); });
     auto history = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8ArtifactCollection.collected, true)); });
-    auto reservations = tapes.custom([] { return pParty->mm8GeneratedArtifacts; });
+    auto reservations = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8GeneratedArtifacts, true)); });
     auto status = tapes.statusBar();
     test.startTaping();
     ASSERT_NO_FATAL_FAILURE(artifact_test::resume(game, first, true));
@@ -323,7 +326,7 @@ GAME_TEST(MM8ArtifactCollection, StoredFortuneArtifactKeepsItsCoincidentPreviewR
     EXPECT_EQ(held, tape(ITEM_NULL, artifact, ITEM_NULL, next, ITEM_NULL));
     EXPECT_EQ(stored, tape(ITEM_NULL, artifact, next));
     EXPECT_EQ(history.adjacentDeltas(), tape(1, 1));
-    EXPECT_EQ(reservations.size(), 1);
+    EXPECT_EQ(reservations.adjacentDeltas(), tape(1, 1));
     EXPECT_CONTAINS(status, "This artifact has already been collected. Reroll this reward.");
     gameTimer->setPaused(false);
 }
@@ -342,7 +345,6 @@ GAME_TEST(MM8ArtifactCollection, ArtifactSoldToAShopIsNotOfferedByTheNextCorpse)
         auto sold = unavailable;
         sold[std::to_underlying(artifact) - 500] = true;
         const ItemId next = static_cast<ItemId>(artifact_test::expectedArtifact(sold));
-        const bool reservedAtStart = pParty->mm8GeneratedArtifacts[std::to_underlying(artifact) - 500]; // With All Artifacts on, a native initial reservation doesn't make it unavailable.
         auto shown = tapes.custom([] {
             GUIWindow_MonsterLoot *popup = ore_test::popup();
             return popup ? std::optional(popup->offer().item.itemId) : std::nullopt;
@@ -367,7 +369,7 @@ GAME_TEST(MM8ArtifactCollection, ArtifactSoldToAShopIsNotOfferedByTheNextCorpse)
         EXPECT_EQ(owned, tape(0, 1, 0));
         ASSERT_EQ(gold.size(), 2);
         EXPECT_GT(gold[1], gold[0]);
-        EXPECT_EQ(reserved, reservedAtStart ? tape(true) : tape(false, true));
+        EXPECT_EQ(reserved, tape(false, true));
         EXPECT_EQ(collected, collection ? tape(false, true) : tape(false));
     }
 }

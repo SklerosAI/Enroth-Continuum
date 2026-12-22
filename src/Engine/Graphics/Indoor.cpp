@@ -8,11 +8,13 @@
 #include <ranges>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ChestRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6EventRuntimeRestoreForTest.h"
@@ -320,6 +322,13 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                     mm6::refundRespawnedChestArtifacts({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
                                                        &mm6::chestTitleState().generatedArtifactFlags);
                 }
+                if (mm6::mods::allArtifactsEnabled(GameTitle::MM6)) {
+                    const Blob &chests = delta.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                    const Blob &shipped = fresh.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                    mm6::releaseRespawnedChestArtifacts({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
+                                                        {static_cast<const std::uint8_t *>(shipped.data()), shipped.size()},
+                                                        *mm6::collectedArtifactExclusion(), &mm6::chestTitleState().generatedArtifactFlags);
+                }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
                 fresh.visibleOutlines = delta.visibleOutlines;
@@ -413,7 +422,9 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         auto visibleOutlines = delta.visibleOutlines;
         auto lastVisitTime = delta.lastVisitTime;
         auto weather = delta.weather; // MM8 keeps the map's timer tail here.
+        const std::vector<Chest_MM7> discardedChests = delta.chests;
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
+        releaseRefilledChestArtifacts(discardedChests, delta.chests);
         delta.header = header;
         delta.visibleOutlines = visibleOutlines;
         delta.lastVisitTime = lastVisitTime;

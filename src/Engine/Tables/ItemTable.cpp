@@ -483,7 +483,7 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
                     pParty->initializeCollectedArtifactsFromOwnedItems();
                 std::vector<ItemId> eligibleArtifacts;
                 for (ItemId itemId : allSpawnableArtifacts())
-                    if (!pParty->isArtifactCollected[itemId])
+                    if (!pParty->isArtifactCollected[itemId] && !pParty->isArtifactGenerated[itemId])
                         eligibleArtifacts.push_back(itemId);
                 if (!eligibleArtifacts.empty()) {
                     ItemId artifactRandomId = grng->randomSample(eligibleArtifacts);

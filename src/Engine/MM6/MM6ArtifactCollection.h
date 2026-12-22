@@ -30,8 +30,9 @@ inline void initializeArtifactCollection() {
 }
 
 /**
- * @return                              The collected flags the random artifact rolls skip instead of the generated ones,
- *                                      or `nullptr` when the All Artifacts mod is off and MM6.exe's rule applies.
+ * @return                              The collected flags the random artifact rolls skip besides the generated ones,
+ *                                      with no cap of 13, or `nullptr` when the All Artifacts mod is off and MM6.exe's
+ *                                      rule applies.
  */
 inline const std::array<std::uint8_t, 30> *collectedArtifactExclusion() {
     if (!engine || !pParty || !mods::allArtifactsEnabled(engine->gameTitle()))

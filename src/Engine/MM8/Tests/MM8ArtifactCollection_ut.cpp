@@ -28,9 +28,9 @@ UNIT_TEST(MM8ArtifactCollection, AcquisitionIsMonotonicIdempotentAndIndependentO
     EXPECT_FALSE(mm8::recordArtifactAcquisition(&state, ITEM_NULL));
     EXPECT_FALSE(mm8::recordArtifactAcquisition(&state, static_cast<ItemId>(543)));
     std::array<bool, 43> generated = {};
-    generated[0] = true; // Generated/discarded is unavailable natively and still uncollected in mod mode.
+    generated[0] = true; // A generated artifact is unavailable in both modes, collected or not.
     EXPECT_TRUE(mm8::artifactUnavailable(static_cast<ItemId>(500), generated, state, false));
-    EXPECT_FALSE(mm8::artifactUnavailable(static_cast<ItemId>(500), generated, state, true));
+    EXPECT_TRUE(mm8::artifactUnavailable(static_cast<ItemId>(500), generated, state, true));
     EXPECT_TRUE(mm8::recordArtifactAcquisition(&state, static_cast<ItemId>(500)));
     EXPECT_FALSE(mm8::recordArtifactAcquisition(&state, static_cast<ItemId>(500)));
     EXPECT_TRUE(mm8::artifactUnavailable(static_cast<ItemId>(500), generated, state, true));
@@ -57,7 +57,7 @@ UNIT_TEST(MM8ArtifactCollection, Entire43ItemPoolUsesTheSelectedLedgerWithoutMut
     for (int index = 0; index < 43; ++index) {
         const ItemId item = static_cast<ItemId>(500 + index);
         EXPECT_EQ(mm8::artifactUnavailable(item, generated, state, false), index % 2 == 0);
-        EXPECT_EQ(mm8::artifactUnavailable(item, generated, state, true), index % 3 == 0);
+        EXPECT_EQ(mm8::artifactUnavailable(item, generated, state, true), index % 2 == 0 || index % 3 == 0);
     }
     EXPECT_FALSE(mm8::artifactUnavailable(static_cast<ItemId>(543), generated, state, true));
     EXPECT_EQ(state, original);

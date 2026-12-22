@@ -63,8 +63,9 @@ void createHero(EngineController &game) {
 Item generatedArtifact(EngineController &game) {
     Item item;
     game.runGameRoutine([&] {
-        // Explicit native-exhaustion/RNG fixture, not a claim of naturally obtaining every artifact or this stock.
+        // Declared native ledger and RNG fixture: every artifact but 500 is generated.
         pParty->mm8GeneratedArtifacts.fill(true);
+        pParty->mm8GeneratedArtifacts[0] = false;
         auto *random = application->component<EngineRandomComponent>();
         const auto previous = random->captureGameplayState();
         MM_AT_SCOPE_EXIT(random->setType(previous.type); random->restoreGameplayState(previous));

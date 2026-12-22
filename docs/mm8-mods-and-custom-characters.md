@@ -778,8 +778,9 @@ Test travel away/back, respawn, save/reload, mod disable/re-enable and combinati
 ### MM8 artifact collection policy
 
 The exact MM8 All Artifacts opt-in keeps the native random pool of 43 artifacts, IDs500–542. Native mode excludes
-generated or reserved artifacts. Collection mode instead excludes the independent collected history, allowing an
-uncollected generated or discarded result to appear again. It introduces no larger pool or invented numeric cap.
+generated or reserved artifacts. Collection mode also excludes the independent collected history, so no roll makes a
+second copy of an artifact. A generated artifact that was never collected rolls again only once a timed refill throws
+its chest away (`releaseRefilledChestArtifacts`). It introduces no larger pool or invented numeric cap.
 Actual generation continues to set the native generated bit; Fortune previews restore those temporary reservations.
 
 [MM8ArtifactCollection](../src/Engine/MM8/MM8ArtifactCollection.h) owns the separate initialized collection state and
@@ -788,9 +789,8 @@ Later scans cannot reset that history. Acquisition records are monotonic: loss a
 artifact. Once initialized, physical acquisitions while the option is disabled must still be retained for re-enable.
 The title runtime owns the complete retained-roster, cursor and storage scan and the persisted state.
 
-Fortune Take uses the same selected policy as generation. In native mode an existing generated reservation refuses;
-in collection mode an uncollected reservation can be taken, while a second coincident preview refuses after the
-first physical acquisition. Preview, Reroll and refused Take do not record collection. The grouped generator and
+Fortune Take uses the same selected policy as generation. An existing generated reservation refuses in both modes,
+and in collection mode a collected artifact refuses as well. Preview, Reroll and refused Take do not record collection. The grouped generator and
 genuine-corpse controls declare their encounter, native-ledger and RNG fixtures. Ground, supplied chest/shop and
 storage transactions retain independent physical-owner checks. Broader reward families and natural acquisition
 remain separate acceptance. Executed boundaries live on the [status page](mm8-status.md).

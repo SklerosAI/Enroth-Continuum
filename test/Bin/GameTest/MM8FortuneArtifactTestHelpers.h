@@ -31,9 +31,10 @@ inline GameplayRandomState artifactEndpoint() {
 }
 
 inline int expectedArtifact(const std::array<bool, 43> &ledger) {
+    // A generated artifact never rolls again, whatever else the ledger says.
     std::vector<int> available;
     for (int ordinal = 0; ordinal < 43; ++ordinal)
-        if (!ledger[ordinal])
+        if (!ledger[ordinal] && !pParty->mm8GeneratedArtifacts[ordinal])
             available.push_back(500 + ordinal);
     if (available.empty())
         throw Exception("Artifact input fixture requires an available native artifact");

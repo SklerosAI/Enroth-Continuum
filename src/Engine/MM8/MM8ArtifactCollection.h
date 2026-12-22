@@ -36,7 +36,7 @@ void initializeArtifactCollection(ArtifactCollectionState *state, std::span<cons
 /** Monotonic acquisition history. The caller initializes first; losing or transferring an item does not clear it. */
 bool recordArtifactAcquisition(ArtifactCollectionState *state, ItemId item);
 
-/** Native mode uses generated bits; collection mode uses initialized collection history without clearing either. */
+/** Native mode uses generated bits. Collection mode also uses initialized collection history, without clearing either. */
 bool artifactUnavailable(ItemId item, const std::array<bool, 43> &generated, const ArtifactCollectionState &collection, bool collectionMode);
 
 void recordArtifactHeld(ArtifactRecoveryState *state, ItemId item);

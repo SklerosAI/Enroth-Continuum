@@ -48,7 +48,7 @@ struct MM8FortuneChestFlag {
 struct MM8AllArtifactsFlag {
     std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
     std::string previous = std::getenv("ENROTH_MM8_ALL_ARTIFACTS") ? std::getenv("ENROTH_MM8_ALL_ARTIFACTS") : "";
-    MM8AllArtifactsFlag() { environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", "1"); }
+    explicit MM8AllArtifactsFlag(bool on = true) { environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", on ? "1" : "0"); }
     ~MM8AllArtifactsFlag() { environment->setenv("ENROTH_MM8_ALL_ARTIFACTS", previous); }
 };
 
@@ -624,6 +624,91 @@ GAME_TEST(MM8FortuneChests, AnArtifactShownInAChestIsCollectedOnlyWhenTaken) {
     EXPECT_EQ(heldCollectedTape, tape(false, true));
     EXPECT_EQ(receiptTape, tape(true, false));
     EXPECT_EQ(rerollTape, tape(false, true, false));
+}
+
+GAME_TEST(MM8FortuneChests, RerollsNeverRollAnArtifactTwice) {
+    // With All Artifacts on, a reroll could roll a second copy of an artifact the chest already held. With the mod on or
+    // off, the library chest's artifact marker should roll each of the last two artifacts once, and its later rerolls
+    // should roll none.
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        MM8FortuneChestFlag flag;
+        MM8AllArtifactsFlag mod(allArtifacts);
+        createClassProfileHero(game);
+        std::vector<ItemId> lastTwo;
+        for (int index = 0; index < 43 && lastTwo.size() < 2; ++index)
+            if (!pParty->mm8GeneratedArtifacts[index])
+                lastTwo.push_back(static_cast<ItemId>(500 + index));
+        ASSERT_EQ(lastTwo.size(), 2);
+        // Declared fixture: the party found every other artifact, collected with the mod on and generated with it off.
+        if (allArtifacts)
+            mm8::initializeArtifactCollection(pParty);
+        auto &found = allArtifacts ? pParty->mm8ArtifactCollection.collected : pParty->mm8GeneratedArtifacts;
+        for (int index = 0; index < 43; ++index)
+            if (!std::ranges::contains(lastTwo, static_cast<ItemId>(500 + index)))
+                found[index] = true;
+        enterUpliftedLibrary(game);
+        auto artifactsTape = tapes.custom([] { return chestArtifacts(kLibraryChest); });
+        auto reservedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8GeneratedArtifacts, true)); });
+        auto windowTape = tapes.custom([] { return chestWindow(); });
+        test.startTaping();
+        game.tick();
+
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_EQ(chestWindow(), kLibraryChest);
+        for (int i = 0; i < 3; ++i) {
+            game.pressGuiButton("Chest_Reroll");
+            game.tick();
+        }
+
+        ASSERT_EQ(artifactsTape.size(), 2); // One of the two, then both after the first reroll.
+        EXPECT_EQ(artifactsTape.front().size(), 1);
+        EXPECT_EQ(artifactsTape.back(), lastTwo);
+        EXPECT_EQ(reservedTape.adjacentDeltas(), tape(1));
+        EXPECT_EQ(windowTape, tape(-1, kLibraryChest));
+    }
+}
+
+GAME_TEST(MM8FortuneChests, RefillReleasesAnArtifactLeftInAChest) {
+    // An artifact a chest rolled and the party left there is lost when the map refills. With All Artifacts on it should
+    // be free to roll again, and with the mod off it stays reserved for good.
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        MM8AllArtifactsFlag mod(allArtifacts);
+        enterAbandonedTemple(game);
+        const MapId temple = engine->_currentLoadedMapId;
+        ScopedRollback refill(&pMapTable->pInfos[temple].respawnIntervalDays, 0u); // The temple refills on every visit.
+        ItemId artifact = ITEM_NULL;
+        game.runGameRoutine([&] {
+            // Declared fixture: a roll put an artifact into the temple chest, and the party never took it.
+            Item item;
+            ASSERT_TRUE(item.GenerateArtifact());
+            artifact = item.itemId;
+            ASSERT_TRUE(vChests[kTempleChest].inventory.tryStash(item));
+        });
+        const int index = mm8::artifactCollectionIndex(artifact);
+        ASSERT_GE(index, 0);
+        auto artifactsTape = tapes.custom([=] {
+            return engine->_currentLoadedMapId == temple ? std::optional(chestArtifacts(kTempleChest)) : std::nullopt;
+        });
+        auto reservedTape = tapes.custom([=] { return pParty->mm8GeneratedArtifacts[index]; });
+        auto mapTape = tapes.map();
+        test.startTaping();
+        game.tick();
+
+        travel(game, 501); // The temple's exit to the island.
+        travel(game, 501); // The temple entrance.
+
+        EXPECT_EQ(mapTape, tape(temple, island, temple));
+        ASSERT_EQ(artifactsTape.size(), 3);
+        EXPECT_EQ(artifactsTape.front(), std::optional(std::vector{artifact}));
+        EXPECT_FALSE(std::ranges::contains(*artifactsTape.back(), artifact));
+        EXPECT_EQ(reservedTape, allArtifacts ? tape(true, false) : tape(true));
+    }
 }
 
 GAME_TEST(MM8FortuneChests, RerollLaysOutWhatMM8ChestGenerationMakesOfTheShippedRandomSlots) {

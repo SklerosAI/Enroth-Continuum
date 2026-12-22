@@ -19,7 +19,7 @@ struct ChestMapLoadOwners {
     std::vector<Chest> chests;
     std::uint32_t rngState = 0;
     std::array<std::uint8_t, 30> generatedArtifactFlags = {};
-    std::optional<std::array<std::uint8_t, 30>> collectedArtifactFlags; // Set under the All Artifacts mod.
+    std::optional<std::array<std::uint8_t, 30>> collectedArtifactFlags; // See `collectedArtifactExclusion`.
 };
 
 struct ChestMapLoadCandidate {

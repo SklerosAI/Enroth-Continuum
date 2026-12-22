@@ -430,19 +430,20 @@ Private mods. MM6 has no Private mods and applies its choice on every Play MM6 l
 
 ### All Artifacts + Storage
 
-This mod removes the vanilla cap on random artifacts and changes artifact uniqueness from "generated" to "collected".
+This mod removes the vanilla cap on random artifacts and adds "collected" to "generated" uniqueness. Each artifact
+still exists once at most, with the mod on or off.
 Treasure levels, the tier-six artifact roll, loot families, item statistics and the random artifact list
 (`allSpawnableArtifacts()`) do not change. Fixed-location and quest artifacts are never added to random loot.
 
 - `Party::isArtifactGenerated` is still kept up to date. With the mod on, `Item::GenerateArtifact` and the tier-six
-  path in `ItemTable` exclude items in `Party::isArtifactCollected` instead, so the `artifact_limit` config value no
-  longer caps generation. The config value itself is not rewritten.
+  path in `ItemTable` exclude items in `Party::isArtifactCollected` as well as generated ones, so the `artifact_limit`
+  config value no longer caps generation and no roll makes a second copy. The config value itself is not rewritten.
 - `Party::recordArtifactAcquisition` marks an artifact collected when it goes onto the cursor
   (`Party::setHoldingItem`), into a character's inventory through `Party::addItemToParty`, or straight from a chest grab
   (`Chest.cpp`). Selling, dropping or storing it later does not clear the bit. An artifact that was generated but never
-  picked up stays eligible.
+  picked up rolls again only once a timed refill throws its chest away (`releaseRefilledChestArtifacts`).
 - Once every eligible artifact is collected, tier-six rolls fall back to ordinary loot.
-- Two world sources can hold the same uncollected artifact at once. The mod does not track or remove world instances.
+- An artifact lost on the ground or on a corpse when its map refills stays generated, so it doesn't roll again.
 
 The collected ledger is saved in 39 previously unused bytes of `Party_MM7::field_7d7` in
 `src/Engine/Snapshots/EntitySnapshots.{h,cpp}`, with a version marker, so `party.bin` keeps its native size and layout.
@@ -679,18 +680,19 @@ item picker gives the drawn candidate at tier 6 with a 5% chance when it wasn't 
 were, and a tier-7 chest marker goes to a direct picker that skips the artifacts the party carries. The port's safe
 direct picker also skips generated ones and caps their union at 13. With the mod on:
 
-- Both pickers skip collected artifacts instead of generated ones, with no cap (`pickChestBaseItemId`,
+- Both pickers skip collected artifacts as well as generated ones, with no cap (`pickChestBaseItemId`,
   `pickDirectChestArtifactSafePolicy`). The direct picker still skips what the party carries. The draws are the same
-  as without the mod, so a roll that would land on an uncollected artifact gives it.
+  as without the mod, so a roll that would land on an artifact that exists nowhere gives it.
 - The generated flags in `CHST` are still kept up to date, so turning the mod off returns to MM6.exe's rule on the
   next launch with an honest generated list.
 - The rule reaches chest generation (`applyActiveChestLiveOwnerHandoff`), event GiveItem (`mm6::giveEventItem`),
   monster loot (`mm6::generateTitleItem`) and the tier-7 direct picker of random ground treasure
   (`mm6::spawnRandomTreasure`), so a party can get artifacts from monsters too. Shops and ground items never ask the
   generator for any item, so they roll no artifact either way.
-- An artifact is collected when it reaches the cursor or a backpack, through `Party::recordArtifactAcquisition`. Taking
-  it from a chest puts it on the cursor. Throwing, selling or losing it later doesn't clear the mark. An artifact that
-  was rolled but never picked up stays eligible, and two copies can then exist in the world.
+- An artifact is collected when it reaches the cursor or a backpack, through `mm6::recordArtifactAcquisition`. Taking
+  it from a chest puts it on the cursor. Throwing, selling or losing it later doesn't clear
+  the mark. An artifact that was rolled but never picked up rolls again only once a timed refill throws its chest away
+  (`mm6::releaseRespawnedChestArtifacts`).
 - The first time the mod is consulted in a game, the ledger starts with the artifacts the party carries, in backpacks,
   on paperdolls and on the cursor (`mm6::initializeArtifactCollection` in `MM6ArtifactCollection.h`).
 - Once all 30 are collected, rolls fall back to ordinary loot.

@@ -1168,7 +1168,7 @@ EvtTransition EvtInterpreter::execute(int startStep) {
     _activeStandIn.reset();
     if (engine->gameTitle() == GameTitle::MM8 && _pickActiveStandIn && !pParty->hasActiveCharacter())
         _activeStandIn = mm8InactivePartyEventTarget(grng); // GF entry hook chooses before the first event command.
-    _who = resolveTarget(CHOOSE_ACTIVE);
+    _who = CHOOSE_PLAYER1;
     if (_who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && !_pickActiveStandIn)
         _who = CHOOSE_RANDOM;
 

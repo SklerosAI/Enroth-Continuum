@@ -113,7 +113,9 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
             }
         } catch (const mm8::SessionCompatibilityError &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
-            continue;
+            if (const auto header = refusedSlotHeader(directory, name))
+                slot.header = slotHeader(*header);
+            slot.refusal = error.what();
         } catch (const std::exception &error) {
             MM_WARNING("MM8 save menu refused '{}': {}", name, error.what());
             continue;

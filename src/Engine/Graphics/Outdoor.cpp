@@ -754,7 +754,7 @@ int OutdoorLocation::UpdateDiscoveredArea(Vec2i gridPos) {
             if (distanceSquared <= 100 && currYpos >= 0 && currYpos <= 87 && currXpos >= 0 && currXpos <= 87) {
                 unsigned char v13 = 1 << (7 - currXpos % 8);
                 this->uPartiallyRevealedCellOnMap[currYpos][currXpos / 8] |= v13;
-                if (distanceSquared <= 36)
+                if (distanceSquared <= 49)
                     this->uFullyRevealedCellOnMap[currYpos][currXpos / 8] |= v13;
             }
         }

@@ -50,6 +50,7 @@
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/MM8/MM8UnicornKing.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -667,6 +668,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
+            if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
+                mm8::refundUnseenChestArtifacts(delta.chests);
             auto header = delta.header;
             auto fullyRevealedCells = delta.fullyRevealedCells;
             auto partiallyRevealedCells = delta.partiallyRevealedCells;
@@ -786,9 +789,12 @@ bool OutdoorLocation::InitalizeActors(MapId a1) {
                        //  int v9; // [sp+34Ch] [bp-4h]@1
 
     alert_status = false;
+    const bool mm8Map = engine->gameTitle() == GameTitle::MM8 && a1 != MAP_INVALID;
     for (Actor &actor : pActors) {
         if (!(actor.attributes & ACTOR_UNKNOW7)) {
             if (!alert_status) {
+                if (mm8Map && mm8::isUnicornKing(pMapTable->pInfos[a1].fileName, actor))
+                    actor.attributes |= ACTOR_MM8_UNICORN_KING;
                 actor.currentActionTime = 0_ticks;
                 actor.currentActionLength = 0_ticks;
                 if (actor.attributes & ACTOR_UNKNOW11)
@@ -813,6 +819,8 @@ bool OutdoorLocation::InitalizeActors(MapId a1) {
             actor.aiState = AIState::Disabled;
             actor.attributes |= ACTOR_UNKNOW11;
         } else if (alert_status) {
+            if (mm8Map && mm8::isUnicornKing(pMapTable->pInfos[a1].fileName, actor))
+                actor.attributes |= ACTOR_MM8_UNICORN_KING;
             actor.currentActionTime = 0_ticks;
             actor.currentActionLength = 0_ticks;
             if (actor.attributes & ACTOR_UNKNOW11)
@@ -851,6 +859,8 @@ void OutdoorLocation::PrepareActorsDrawList() {
 
     for (int i = 0; i < pActors.size(); ++i) {
         pActors[i].attributes &= ~ACTOR_VISIBLE;
+        if ((pActors[i].attributes & ACTOR_MM8_UNICORN_KING) && !mm8::updateUnicornKing(pActors[i]))
+            continue;
         if (pActors[i].aiState == Removed || pActors[i].aiState == Disabled) {
             continue;
         }

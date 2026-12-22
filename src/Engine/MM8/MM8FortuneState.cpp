@@ -1,6 +1,8 @@
 #include "MM8FortuneState.h"
 
+#include <algorithm>
 #include <bit>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -102,14 +104,17 @@ void validate(const FortuneState &state) {
 
 Blob encodeFortuneState(const FortuneState &state) {
     validate(state);
+    const uint32_t version = std::ranges::any_of(state.chests | std::views::values, &FortuneChest::identifiesLoot) ? 2 : 1;
     Writer out;
-    out.word(1);
+    out.word(version);
     out.word(8);
     out.word(static_cast<uint32_t>(state.chests.size()));
     for (const auto &[key, chest] : state.chests) {
         out.text(key);
         out.text(chest.mapName);
         out.word(chest.chest);
+        if (version == 2)
+            out.word(uint32_t(chest.identifiesLoot));
         out.word(static_cast<uint32_t>(chest.fixedSlots.size()));
         for (auto slot : chest.fixedSlots)
             out.word(slot);
@@ -141,7 +146,8 @@ Blob encodeFortuneState(const FortuneState &state) {
 void decodeFortuneState(const Blob &bytes, FortuneState *state) {
     require(bytes.size() >= 20 && bytes.size() <= byteLimit && bytes.str().substr(0, 4) == "EC8T");
     Reader in{bytes.str()};
-    require(in.word() == 1 && in.word() == 8);
+    const auto version = in.word();
+    require((version == 1 || version == 2) && in.word() == 8);
     FortuneState result;
     const auto chests = in.count(rowLimit);
     for (uint32_t i = 0; i < chests; ++i) {
@@ -149,6 +155,11 @@ void decodeFortuneState(const Blob &bytes, FortuneState *state) {
         FortuneChest chest;
         chest.mapName = in.text();
         chest.chest = in.word();
+        if (version == 2) {
+            const auto identifiesLoot = in.word();
+            require(identifiesLoot <= 1);
+            chest.identifiesLoot = identifiesLoot;
+        }
         const auto fixed = in.count(140);
         for (uint32_t j = 0; j < fixed; ++j)
             chest.fixedSlots.push_back(in.word());
@@ -183,6 +194,7 @@ void decodeFortuneState(const Blob &bytes, FortuneState *state) {
         require(result.offers.emplace(std::move(key), std::move(offer)).second);
     }
     require(in.offset == bytes.size());
+    require(version == 1 || std::ranges::any_of(result.chests | std::views::values, &FortuneChest::identifiesLoot));
     validate(result);
     *state = std::move(result);
 }

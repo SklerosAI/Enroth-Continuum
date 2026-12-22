@@ -14,6 +14,8 @@
 #include <utility>
 
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Dragoon.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
@@ -23,6 +25,7 @@
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Json/Json.h"
+#include "Library/Logger/Logger.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -411,6 +414,18 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
     return CustomRecruitCatalog(parsed.definitions, parsed.instances, context, rules);
 }
 
+/**
+ * @param form                          Class form a recruit definition names.
+ * @param rules                         Rules the catalog is built with.
+ * @return                              Whether `form` is a built-in Dragoon or Minotaur form that the class catalog
+ *                                      lacks because its option is off.
+ */
+static bool isDisabledBuiltinForm(const std::optional<ClassFormRef> &form, const CustomRecruitRules &rules) {
+    if (!form || !rules.classForms || (!isDragoonFormId(form->id) && !isEnhancedMinotaurFormId(form->id)))
+        return false;
+    return std::ranges::none_of(rules.classForms->registeredForms(), [&](const ClassFormRef &registered) { return registered.id == form->id; });
+}
+
 CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules,
                                               const CustomRecruitBuiltins &builtins) {
     assert(std::ranges::all_of(builtins.definitions, [](const auto &definition) { return isBuiltinRecruitId(definition.identity.id); }));
@@ -418,6 +433,16 @@ CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8
     auto combined = builtins;
     if (files.exists(customRecruitManifestPath)) {
         auto parsed = parseCustomRecruitManifest(files.read(customRecruitManifestPath));
+        std::set<std::string> disabled;
+        for (const auto &definition : parsed.definitions) {
+            if (isDisabledBuiltinForm(definition.classForm, rules)) {
+                MM_WARNING("MM8 recruit '{}' needs the class form '{}', whose option is off. It is not offered.",
+                           definition.identity.id, definition.classForm->id);
+                disabled.insert(definition.identity.id);
+            }
+        }
+        std::erase_if(parsed.definitions, [&](const CustomRecruitDefinition &definition) { return disabled.contains(definition.identity.id); });
+        std::erase_if(parsed.instances, [&](const CustomRecruitInstance &instance) { return disabled.contains(instance.definitionId); });
         std::ranges::move(parsed.definitions, std::back_inserter(combined.definitions));
         std::ranges::move(parsed.instances, std::back_inserter(combined.instances));
     }

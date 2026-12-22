@@ -25,6 +25,10 @@ class MPlayer {
     MPlayer();
     virtual ~MPlayer();
 
+    /**
+     * Opens the title's movie archives. An archive that is missing or can't be read is left closed, and the movies
+     * in it are skipped.
+     */
     void Initialize();
     void Unload();
 

@@ -518,7 +518,12 @@ Blob AudioPlayer::LoadSound(std::string_view pSoundName) {
         return Blob();
     }
 
-    return _soundArchive.read(pSoundName);
+    try {
+        return _soundArchive.read(pSoundName);
+    } catch (const std::exception &e) {
+        MM_WARNING("AudioPlayer: can't decode sound {}: {}", pSoundName, e.what());
+        return Blob();
+    }
 }
 
 void AudioPlayer::playSpellSound(SpellId spell, bool is_impact, SoundPlaybackMode mode, Pid pid) {

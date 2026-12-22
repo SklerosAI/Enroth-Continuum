@@ -136,14 +136,16 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
         (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
         throw Exception("MM8 save requires a settled loaded world");
     if (isCurrentMapArena())
-        throw Exception("MM8 cannot save in the Arena");
-    if (pPartyActionQueue->uNumActions || CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
+        throw SessionSaveRefusal(localization->str(LSTR_NO_SAVING_IN_THE_ARENA));
+    if (pParty->bTurnBasedModeOn || gameTimer->isTurnBased() || pTurnEngine->turn_stage != TE_NONE ||
+        !pTurnEngine->pQueue.empty() || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS))
+        throw SessionSaveRefusal(mm8::turnBasedSaveRefusal);
+    if (CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
         IsEnchantingInProgress || enchantingActiveCharacter != -1 || AfterEnchClickEventId != UIMSG_0 ||
-        engine->_messageQueue->hasPendingForSave() || pParty->bTurnBasedModeOn || gameTimer->isTurnBased() ||
-        pTurnEngine->turn_stage != TE_NONE || !pTurnEngine->pQueue.empty() || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS) ||
+        engine->_messageQueue->hasPendingForSave() ||
         currentRestType != REST_NONE || remainingRestTime != 0_ticks || !attackList.empty() ||
         (pArcomageGame && pArcomageGame->_gameInProgress))
-        throw Exception("MM8 save cannot capture an unfinished action");
+        throw SessionSaveRefusal(mm8::unfinishedActionSaveRefusal);
     if (boundary == mm8::SessionSaveBoundary::QuickInput) {
         if (gameTimer->isPaused() || current_screen_type != SCREEN_GAME || pDialogueWindow || pGUIWindow_CurrentChest || pGUIWindow_CurrentMenu)
             throw Exception("MM8 quick save requires settled game input");
@@ -239,6 +241,18 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
     }
 }
 
+static const MM8SessionResourceBundle *dragoonSessionResources() {
+    if (!engine->_mm8StandbySessionResources) {
+        try {
+            engine->_mm8StandbySessionResources = engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_INCLUDED);
+        } catch (const Exception &error) {
+            MM_WARNING("MM8 resources with the Dragoon class could not be built: {}", error.what());
+            return nullptr;
+        }
+    }
+    return engine->_mm8StandbySessionResources.get();
+}
+
 static void adoptDragoonClass() {
     assert(engine->_mm8StandbySessionResources);
     std::swap(engine->_mm8SessionResources, engine->_mm8StandbySessionResources);
@@ -252,10 +266,23 @@ static void retractDragoonClass() {
 }
 
 std::optional<mm8::SessionSlotCandidate> mm8::readSessionSlot(const std::filesystem::path &profile, std::string_view slot) {
-    auto file = readSessionFile(GameTitle::MM8, profile, slot, engine->_mm8SessionResources->view());
-    if (!file)
-        return std::nullopt;
-    return SessionSlotCandidate{std::move(*file)};
+    try {
+        auto file = readSessionFile(GameTitle::MM8, profile, slot, engine->_mm8SessionResources->view());
+        if (!file)
+            return std::nullopt;
+        return SessionSlotCandidate{std::move(*file)};
+    } catch (const SessionCompatibilityError &) {
+        const auto *dragoon = mods::dragoonClassEnabled(GameTitle::MM8) ? nullptr : dragoonSessionResources();
+        if (!dragoon)
+            throw;
+        try {
+            if (auto file = readSessionFile(GameTitle::MM8, profile, slot, dragoon->view()))
+                return SessionSlotCandidate{std::move(*file), true};
+        } catch (const Exception &) {
+            // The live resources' refusal is reported instead.
+        }
+        throw;
+    }
 }
 
 bool mm8::loadSession(std::string_view slot) {

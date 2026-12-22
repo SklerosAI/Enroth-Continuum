@@ -3,6 +3,7 @@
 #include <cmath>
 #include <algorithm>
 #include <limits>
+#include <optional>
 #include <utility>
 
 #include "Engine/Evt/Processor.h"
@@ -628,6 +629,15 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
     // Dont bother with hi check if lo radius covers actor height anyway
     if (actor.radius > actor.height) collision_state.check_hi = false;
 
+    std::optional<float> jumpDownLimit; // GrayFace's MonsterJumpDownLimit, flyers are exempt even while they can't fly.
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8MonsterJumpDown.value() && !actor.monsterInfo.flying) {
+        int sectorId = actor.sectorId;
+        int faceId = -1;
+        float floorZ = GetIndoorFloorZ(actor.pos + Vec3f(0, 0, actor.radius), &sectorId, &faceId);
+        if (floorZ != -30000)
+            jumpDownLimit = floorZ - 500;
+    }
+
     for (int attempt = 0; attempt < 5; attempt++) {
         collision_state.position_lo = actor.pos + Vec3f(0, 0, actor.radius);
         collision_state.position_hi = actor.pos + Vec3f(0, 0, actor.height);
@@ -673,6 +683,9 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
                 break; // Trying to walk into indoor sky, bad idea!
             }
         }
+
+        if (jumpDownLimit && newFloorZ <= *jumpDownLimit)
+            break; // Stays on its ledge whatever moves it.
 
         // Prevent actors from falling off ledges.
         if (actor.currentActionAnimation == ANIM_Walking && newFloorZ < actor.pos.z - 100 && !isAboveGround && !isFlying) {

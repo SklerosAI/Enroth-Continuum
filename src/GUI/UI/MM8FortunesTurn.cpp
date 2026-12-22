@@ -1,6 +1,7 @@
 #include "MM8FortunesTurn.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <map>
 #include <optional>
@@ -94,9 +95,22 @@ std::string currentMap() {
     return ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
-std::string eventPrefix(const EvtContext &context) {
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+int loadedGeneration() {
+    return uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+}
+
+std::string eventPrefix(const EvtContext &context, int generation) {
     return fmt::format("{}:event:{}:{}:{}:{}:", currentMap(), generation, std::to_underlying(context.source), context.objectPid.packed(), context.eventId);
+}
+
+/**
+ * A pending paid offer already holds the ore or gem the player handed in, so it stays claimable after its map refills.
+ *
+ * @param receipt                       Receipt to check.
+ * @return                              Whether `receipt` outlives a refill of its map.
+ */
+bool survivesRefill(const FortuneOffer &receipt) {
+    return receipt.kind == FortuneSource::PaidService && !receipt.consumed;
 }
 
 MM8ItemRecord snapshot(const Item &item) {
@@ -156,7 +170,7 @@ void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int g
         if (!identity)
             continue;
         const bool currentMap = receipt.mapName == nativeMap && generation >= 0;
-        const bool retiredGeneration = currentMap && identity->generation < generation; // Lookups compose only the loaded generation, so even a pending older key is unreachable.
+        const bool retiredGeneration = currentMap && identity->generation < generation && !survivesRefill(receipt); // Other lookups compose only the loaded generation.
         const bool removedCorpse = currentMap && identity->generation == generation && receipt.kind == FortuneSource::Corpse &&
             std::ranges::find(removedActorPids, receipt.objectPid) != removedActorPids.end();
         if (retiredGeneration || removedCorpse) {
@@ -177,7 +191,7 @@ void compactLiveFortuneOffers() {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
         (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
         return;
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+    const int generation = loadedGeneration();
     std::vector<uint32_t> removed;
     for (const auto &actor : pActors)
         if (actor.aiState == Removed && actor.id >= 0 && actor.id <= Pid::ID_MAX)
@@ -203,8 +217,7 @@ MonsterLootOffer rollCorpseFortune(const Actor &actor) {
 }
 
 std::string corpseFortuneKey(int actor) {
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
-    return fmt::format("{}:corpse:{}:{}", currentMap(), generation, actor);
+    return fmt::format("{}:corpse:{}:{}", currentMap(), loadedGeneration(), actor);
 }
 
 bool corpseFortuneConsumed(int actor) {
@@ -341,10 +354,12 @@ bool resumeFortuneEvent(const EvtContext &context) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || pParty->mm8Fortune.offers.empty() || context.duringMapLoad ||
         (current_screen_type != SCREEN_GAME && current_screen_type != SCREEN_HOUSE && current_screen_type != SCREEN_NPC_DIALOGUE))
         return false;
-    const auto prefix = eventPrefix(context);
+    const auto prefix = eventPrefix(context, loadedGeneration());
     bool handled = false;
     for (const auto &[key, receipt] : pParty->mm8Fortune.offers) {
-        if (!key.starts_with(prefix) || !offerIdentity(key, receipt) || receipt.kind == FortuneSource::Corpse)
+        const auto identity = offerIdentity(key, receipt);
+        if (!identity || receipt.kind == FortuneSource::Corpse ||
+            !key.starts_with(survivesRefill(receipt) ? eventPrefix(context, identity->generation) : prefix))
             continue;
         // Consumed transactions return to the native prerequisites. Refill or an authored MapVar reset may
         // legitimately make a source available again; only a pending, already side-effected offer bypasses them.
@@ -366,7 +381,7 @@ bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction 
     const auto level = ir.data.give_item_descr.treasure_level;
     if (!isRandomTreasureLevel(level))
         return false;
-    const auto prefix = eventPrefix(context) + std::to_string(ir.step) + ":";
+    const auto prefix = eventPrefix(context, loadedGeneration()) + std::to_string(ir.step) + ":";
     const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);
     auto receipt = eventOffer(context, ir.step, paidService ? FortuneSource::PaidService : FortuneSource::ClickedRandom);
@@ -383,7 +398,7 @@ bool captureFortuneBookshelf(const EvtContext &context, int instruction, std::sp
     if (!randomRewardEnabled() || !clickedLootCaptureActive() || choices.empty())
         return false;
     compactLiveFortuneOffers();
-    const auto prefix = eventPrefix(context) + std::to_string(instruction) + ":";
+    const auto prefix = eventPrefix(context, loadedGeneration()) + std::to_string(instruction) + ":";
     const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);
     auto receipt = eventOffer(context, instruction, FortuneSource::Bookshelf);
@@ -417,6 +432,36 @@ bool isNativeOreFortuneReward(const EvtContext &context, std::span<const EvtInst
             grant->opcode != EVENT_GiveItem || grant->data.give_item_descr.item_id != ITEM_NULL ||
             std::to_underlying(grant->data.give_item_descr.treasure_level) != 6 - i ||
             std::to_underlying(grant->data.give_item_descr.treasure_type) != context.eventId - 574)
+            return false;
+    }
+    return true;
+}
+bool isNativeGemTreeFortuneReward(const EvtContext &context, std::span<const EvtInstruction> instructions, const EvtInstruction &reward) {
+    constexpr int topaz = 182;
+    constexpr std::array<int, 5> grants = {43, 45, 47, 49, 51};
+    constexpr std::array<RandomItemType, 5> types = {RANDOM_ITEM_WEAPON, RANDOM_ITEM_ARMOR, RANDOM_ITEM_SPELL_SCROLL,
+                                                     RANDOM_ITEM_RING, RANDOM_ITEM_MICS};
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
+        context.source != EVT_SOURCE_MAP || context.eventId != 455 || reward.opcode != EVENT_GiveItem ||
+        std::ranges::find(grants, reward.step) == grants.end() ||
+        ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName) != "out07.odm")
+        return false;
+    const auto at = [&](int step) -> const EvtInstruction * {
+        const auto found = std::ranges::find(instructions, step, &EvtInstruction::step);
+        return found == instructions.end() ? nullptr : &*found;
+    };
+    const EvtInstruction *compare = at(4), *payment = at(26), *jump = at(27), *lottery = at(41);
+    if (!compare || compare->opcode != EVENT_Compare || compare->data.variable_descr.type != VAR_PlayerItemInHands ||
+        compare->data.variable_descr.value != topaz || compare->target_step != 26 ||
+        !payment || payment->opcode != EVENT_Subtract || payment->data.variable_descr.type != VAR_PlayerItemInHands ||
+        payment->data.variable_descr.value != topaz || !jump || jump->opcode != EVENT_Jmp || jump->target_step != 41 ||
+        !lottery || lottery->opcode != EVENT_RandomGoTo || lottery->data.random_goto_descr.random_goto_len != std::ssize(grants))
+        return false;
+    for (size_t i = 0; i < grants.size(); ++i) {
+        const EvtInstruction *grant = at(grants[i]);
+        if (lottery->data.random_goto_descr.random_goto[i] != grants[i] || !grant || grant->opcode != EVENT_GiveItem ||
+            grant->data.give_item_descr.item_id != ITEM_NULL || grant->data.give_item_descr.treasure_level != ITEM_TREASURE_LEVEL_3 ||
+            grant->data.give_item_descr.treasure_type != types[i])
             return false;
     }
     return true;

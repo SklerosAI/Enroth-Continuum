@@ -381,7 +381,7 @@ void GUIWindow_MonsterLoot::drawMM8() {
         }
     } else {
         const std::string title = _kind == Kind::Monster ? pActors[_actorId].GetDisplayName() :
-            _kind == Kind::Ore ? "Ore smith result" : _kind == Kind::Enchantment ? "Enchanted weapon" : "Found item";
+            _kind == Kind::Ore ? "Trade result" : _kind == Kind::Enchantment ? "Enchanted weapon" : "Found item";
         DrawText(assets->pFontArrus.get(), {0, 0}, colorTable.PaleCanary, title, content);
         if (_kind == Kind::Monster)
             DrawText(assets->pFontLucida.get(), {0, 32}, colorTable.White,

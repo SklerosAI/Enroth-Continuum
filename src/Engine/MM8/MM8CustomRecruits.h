@@ -131,6 +131,8 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
 /**
  * Missing manifest and no builtins mean an empty catalog. Malformed present files refuse, never silently disable their
  * instances. Builtins are validated together with the file's definitions, so a clash refuses the whole catalog.
+ * A file definition whose class form belongs to a built-in option that is off is left out with a warning, together
+ * with its instances.
  */
 CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules,
                                               const CustomRecruitBuiltins &builtins = {});

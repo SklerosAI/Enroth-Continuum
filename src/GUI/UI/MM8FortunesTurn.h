@@ -13,9 +13,9 @@ class EvtInstruction;
 namespace mm8 {
 /**
  * Erases the canonical receipts of `nativeMap` that can never be claimed again: every receipt of an older
- * generation, a corpse receipt whose actor is Removed, and each consumed world source's older serials. A source
- * keeps its numerically latest consumed serial. Other maps, unknown receipts and the current generation's other
- * pending receipts survive.
+ * generation except a pending paid offer, a corpse receipt whose actor is Removed, and each consumed world source's
+ * older serials. A source keeps its numerically latest consumed serial. Other maps, unknown receipts, pending paid
+ * offers and the current generation's other pending receipts survive.
  *
  * @param state                         Receipts to compact.
  * @param nativeMap                     Lowercase file name of the loaded map.
@@ -44,4 +44,14 @@ bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction 
 bool captureFortuneBookshelf(const EvtContext &context, int instruction, std::span<const ItemId> choices);
 /** Exact native MM8 ore branches, independent of MM7's event and item IDs. */
 bool isNativeOreFortuneReward(const EvtContext &context, std::span<const EvtInstruction> instructions, const EvtInstruction &reward);
+/**
+ * Recognizes the exact native Murmurwoods tree branch that takes a Topaz and gives a random level 3 weapon, armor,
+ * scroll, ring or misc item.
+ *
+ * @param context                       Running event.
+ * @param instructions                  The running event's instructions.
+ * @param reward                        GiveItem about to run.
+ * @return                              Whether `reward` is one of that branch's five grants.
+ */
+bool isNativeGemTreeFortuneReward(const EvtContext &context, std::span<const EvtInstruction> instructions, const EvtInstruction &reward);
 } // namespace mm8

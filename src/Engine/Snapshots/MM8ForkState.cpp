@@ -284,6 +284,7 @@ MM8ForkState captureMM8ForkState(const Party &party, const MM8ForkContext &conte
     state.fortune = party.mm8Fortune;
     state.collection = party.mm8ArtifactCollection;
     state.storage = party.mm8Storage;
+    state.recovery = party.mm8ArtifactRecovery;
     for (size_t index = 0; index < state.characters.size(); index++)
         state.characters[index].architectAlchemyTraining = party.pCharacters.rosterAt(context.bindings()[index].rosterIndex).architectAlchemyTraining;
     return state;

@@ -33,10 +33,6 @@ FsmAction LoadSlotState::update() {
         case UIMSG_LoadGame: {
             if (!_uiLoadSaveSlot->hasSelectedSlot())
                 break;
-            if (!_uiLoadSaveSlot->hasLoadableSelectedSlot()) {
-                pAudioPlayer->playUISound(SOUND_error);
-                break;
-            }
             if (engine->gameTitle() == GameTitle::MM6 && !mm6MayLoadFromMainMenu(_uiLoadSaveSlot->selectedSlot().fileName))
                 break;
             engine->_pendingLoadFileName = _uiLoadSaveSlot->selectedSlot().fileName;

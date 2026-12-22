@@ -529,9 +529,6 @@ void Character::SalesProcess(InventoryEntry entry, HouseId houseId) {
     float shop_mult = houseTable[houseId].fPriceMultiplier;
     int sell_price = PriceCalculator::itemSellingPriceForPlayer(this, *entry, shop_mult);
 
-    if (engine->gameTitle() == GameTitle::MM8)
-        mm8::recordArtifactSale(&pParty->mm8ArtifactRecovery, entry->itemId);
-
     // remove item and add gold
     inventory.take(entry);
     pParty->AddGold(sell_price);

@@ -162,7 +162,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool cargo = silverDustCargo && script->name == "global.evt";
     const bool refusal = cargoRefusal && script->name == "global.evt";
     const bool prophecies = templeProphecies && script->name == "d05.evt";
-    const bool trollHome = trollHomeClearing && script->name == "out07.evt";
+    const bool trollHome = false && trollHomeClearing && script->name == "out07.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)

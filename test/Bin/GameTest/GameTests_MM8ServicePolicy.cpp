@@ -92,6 +92,8 @@ GAME_TEST(MM8ServicePolicy, ClosedDoorsNameOpeningHoursAndMidnightAsTwelve) {
     }
     EXPECT_EQ(houses, (std::vector<int>{1, 15, 29, 42, 54, 63, 74, 89, 103, 107, 111, 128, 139, 141, 142, 143}));
     EXPECT_EQ(hours, (std::set<std::pair<int, int>>{{1, 24}, {5, 2}, {6, 18}}));
+    auto speeches = tapes.speeches();
+    int knocks = 0;
     for (const auto &[house, map] : venues) {
         SCOPED_TRACE(std::to_underlying(house));
         const int open = houseTable[house].uOpenTime;
@@ -125,7 +127,6 @@ GAME_TEST(MM8ServicePolicy, ClosedDoorsNameOpeningHoursAndMidnightAsTwelve) {
         engine->_statusBar->clearAll();
         auto screen = tapes.custom([] { return current_screen_type; });
         auto status = tapes.statusBar();
-        auto speeches = tapes.speeches();
         test.startTaping();
         game.teleportTo(engine->_currentLoadedMapId, door, yaw * 360 / 2048, pitch * 360 / 2048);
         game.pointMouseAtFace(doorFace);
@@ -135,7 +136,7 @@ GAME_TEST(MM8ServicePolicy, ClosedDoorsNameOpeningHoursAndMidnightAsTwelve) {
         EXPECT_EQ(screen, tape(SCREEN_GAME));
         EXPECT_EQ(window_SpeakInHouse, nullptr);
         EXPECT_CONTAINS(status, line->second);
-        EXPECT_CONTAINS(speeches.flatten(), SPEECH_STORE_CLOSED);
+        EXPECT_EQ(speeches.flatten().count(SPEECH_STORE_CLOSED), ++knocks);
     }
 }
 

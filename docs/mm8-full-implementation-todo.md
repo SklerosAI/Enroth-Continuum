@@ -534,7 +534,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-15** Verify travel failure preserves the departure state and cannot publish half a destination.
 - [x] **WORLD-16** Verify RAM parking remains correct when disk autosave is disabled, refused or fails.
 - [x] **WORLD-17** Verify fresh-process load on both indoor/outdoor maps and after substantial multi-map progression.
-- [ ] **WORLD-18** Exercise actual dungeon entrance and exit interactions, confirmation/cancel paths, locked or
+- [x] **WORLD-18** Exercise actual dungeon entrance and exit interactions, confirmation/cancel paths, locked or
   quest-gated entrances, and return to the correct outdoor location and facing.
   Visible unconditional vertical dialogs now pass original face input, pixel cancel/confirm, scripted destination
   fields and loaded XY/facing checks. A prepared drained-lair entrance and return follow the original reload

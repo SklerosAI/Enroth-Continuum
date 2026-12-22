@@ -4235,6 +4235,11 @@ what the party may do now.
 Missing, broken or cut movies and music never stop the game. Houses, scripts, defeat and startup carry on without
 them.
 
+### WORLD-18
+
+Every MM8 dungeon door can be entered, cancelled and left at the scripted spot and facing. Locked doors open once
+the party has earned their key by playing, and a save made after a door return reloads in place.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

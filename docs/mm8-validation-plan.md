@@ -544,3 +544,5 @@ The MM8 save and load panels match the native layout in a reviewed capture. The 
 
 The session panel reflects the effective options and broken media never blocks play. The round reaches one
 hundred and two of two hundred.
+
+Every MM8 dungeon door and its key are exercised through play. The round reaches one hundred and three of two hundred.

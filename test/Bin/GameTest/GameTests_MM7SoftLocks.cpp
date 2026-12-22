@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <limits>
 #include <string>
 #include <utility>
@@ -138,4 +139,32 @@ GAME_TEST(MM7SoftLocks, CorpseOnWaterKeepsItsItem) {
     EXPECT_CONTAINS(stateTape, Dead);
     EXPECT_EQ(stateTape.back(), Removed);
     EXPECT_EQ(shellTape, tape(0, 1));
+}
+
+GAME_TEST(MM7SoftLocks, ProbeCorpse) {
+    game.startNewGame();
+    const Vec3f water = nearestShoreWater();
+    game.teleportTo(engine->_currentLoadedMapId, water + Vec3f(0, 1024, 0), 270);
+    Actor *carrier = game.spawnMonster(water, MONSTER_RAT_A, SPAWN_DUMMY);
+    carrier->carriedItemId = ITEM_QUEST_SEASHELL;
+    const int id = carrier->id;
+    killByInput(game, id);
+    auto dump = [&](const char *what) {
+        const Actor &a = pActors[id];
+        printf("PROBE corpse %s state %d actor %.0f %.0f %.0f party %.0f %.0f %.0f dist %.0f carried %d picked %d screen %d water %.0f\n", what,
+               static_cast<int>(a.aiState), a.pos.x, a.pos.y, a.pos.z, pParty->pos.x, pParty->pos.y, pParty->pos.z,
+               (a.pos - pParty->pos).length(), static_cast<int>(a.carriedItemId), static_cast<int>(pParty->pPickedItem.itemId),
+               static_cast<int>(current_screen_type), pOutdoor->pTerrain.heightByPos(a.pos));
+        fflush(stdout);
+    };
+    dump("dead");
+    game.tick();
+    dump("tick");
+    game.pointMouseAtActor(id);
+    dump("pointed");
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    for (int i = 0; i < 4; i++) {
+        game.tick();
+        dump("after-click");
+    }
 }

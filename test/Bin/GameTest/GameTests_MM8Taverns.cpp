@@ -404,6 +404,18 @@ GAME_TEST(MM8Taverns, EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheEx
     ASSERT_EQ(routes.size(), 11);
     auto &knight = pParty->pCharacters[0];
     auto &cleric = pParty->pCharacters[1];
+    const auto since = [](const auto &tape, size_t from) {
+        return AccessibleVector<std::ranges::range_value_t<decltype(tape)>>(std::next(tape.begin(), from), tape.end());
+    };
+    auto goldTape = tapes.gold();
+    auto foodTape = tapes.food();
+    auto timeTape = tapes.time();
+    auto screenTape = tapes.screen();
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto knightHpTape = charTapes.hp(0);
+    auto clericHpTape = charTapes.hp(1);
+    auto clericMpTape = charTapes.mp(1);
     test.startTaping();
     for (const auto &[house, map] : routes) {
         SCOPED_TRACE(std::to_underlying(house));
@@ -432,28 +444,32 @@ GAME_TEST(MM8Taverns, EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheEx
         const int room = houseAnimation(houseTable[house].uAnimationID).uRoomSoundId;
         const SoundId rentSound = static_cast<SoundId>(30000 + room * 100 + std::to_underlying(HOUSE_SOUND_TAVERN_RENT_ROOM));
         const SoundId refusalSound = static_cast<SoundId>(30000 + room * 100 + std::to_underlying(HOUSE_SOUND_TAVERN_NOT_ENOUGH_GOLD));
-        auto gold = tapes.gold();
-        auto food = tapes.food();
-        auto time = tapes.time();
-        auto screen = tapes.screen();
-        auto status = tapes.statusBar();
-        auto sounds = tapes.sounds();
-        auto knightHp = charTapes.hp(0);
-        auto clericHp = charTapes.hp(1);
-        auto clericMp = charTapes.mp(1);
         game.tick(); // The quote, before the click.
+        const size_t from = goldTape.size() - 1;
+        const size_t foodFrom = foodTape.size() - 1, timeFrom = timeTape.size() - 1, screenFrom = screenTape.size() - 1;
+        const size_t statusFrom = statusTape.size() - 1, soundsFrom = soundsTape.size() - 1;
+        const size_t knightFrom = knightHpTape.size() - 1, clericFrom = clericHpTape.size() - 1, manaFrom = clericMpTape.size() - 1;
+        const auto gold = [&] { return since(goldTape, from); };
+        const auto food = [&] { return since(foodTape, foodFrom); };
+        const auto time = [&] { return since(timeTape, timeFrom); };
+        const auto screen = [&] { return since(screenTape, screenFrom); };
+        const auto status = [&] { return since(statusTape, statusFrom); };
+        const auto sounds = [&] { return since(soundsTape, soundsFrom); };
+        const auto knightHp = [&] { return since(knightHpTape, knightFrom); };
+        const auto clericHp = [&] { return since(clericHpTape, clericFrom); };
+        const auto clericMp = [&] { return since(clericMpTape, manaFrom); };
         game.pressGuiButton("HouseDialogue_Option0");
         game.tick(2); // The refusal, then the return to the inn's menu that it queues.
-        EXPECT_EQ(gold, tape(price - 1));
-        EXPECT_EQ(food.size(), 1);
-        EXPECT_EQ(time.size(), 1);
-        EXPECT_EQ(screen, tape(SCREEN_HOUSE));
-        EXPECT_EQ(knightHp, tape(1));
-        EXPECT_EQ(clericHp, tape(1));
-        EXPECT_EQ(clericMp, tape(0));
-        EXPECT_EQ(status.back(), localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
-        EXPECT_CONTAINS(sounds.flatten(), refusalSound);
-        EXPECT_MISSES(sounds.flatten(), rentSound);
+        EXPECT_EQ(gold(), tape(price - 1));
+        EXPECT_EQ(food().size(), 1);
+        EXPECT_EQ(time().size(), 1);
+        EXPECT_EQ(screen(), tape(SCREEN_HOUSE));
+        EXPECT_EQ(knightHp(), tape(1));
+        EXPECT_EQ(clericHp(), tape(1));
+        EXPECT_EQ(clericMp(), tape(0));
+        EXPECT_EQ(status().back(), localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+        EXPECT_CONTAINS(sounds().flatten(), refusalSound);
+        EXPECT_MISSES(sounds().flatten(), rentSound);
         pParty->SetGold(price);
         game.pressGuiButton("HouseDialogue_Option0");
         for (int frame = 0; frame < 8 && current_screen_type != SCREEN_REST; ++frame)
@@ -463,18 +479,18 @@ GAME_TEST(MM8Taverns, EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheEx
             game.tick();
         ASSERT_EQ(remainingRestTime, 0_ticks);
         game.goToGame();
-        EXPECT_EQ(gold, tape(price - 1, price, 0));
-        EXPECT_EQ(food.size(), 1); // A paid room supplies the meal.
-        EXPECT_EQ(time.back().toCivilTime().hour, 6);
-        EXPECT_CONTAINS(screen, SCREEN_REST);
-        EXPECT_EQ(screen.back(), SCREEN_GAME);
-        EXPECT_EQ(knightHp.front(), 1);
-        EXPECT_EQ(knightHp.back(), knight.GetMaxHealth());
-        EXPECT_EQ(clericHp.back(), cleric.GetMaxHealth());
-        EXPECT_EQ(clericMp.front(), 0);
-        EXPECT_EQ(clericMp.back(), cleric.GetMaxMana());
-        EXPECT_CONTAINS(sounds.flatten(), rentSound);
-        EXPECT_EQ(std::ranges::count(sounds.flatten(), refusalSound), 1);
+        EXPECT_EQ(gold(), tape(price - 1, price, 0));
+        EXPECT_EQ(food().size(), 1); // A paid room supplies the meal.
+        EXPECT_EQ(time().back().toCivilTime().hour, 6);
+        EXPECT_CONTAINS(screen(), SCREEN_REST);
+        EXPECT_EQ(screen().back(), SCREEN_GAME);
+        EXPECT_EQ(knightHp().front(), 1);
+        EXPECT_EQ(knightHp().back(), knight.GetMaxHealth());
+        EXPECT_EQ(clericHp().back(), cleric.GetMaxHealth());
+        EXPECT_EQ(clericMp().front(), 0);
+        EXPECT_EQ(clericMp().back(), cleric.GetMaxMana());
+        EXPECT_CONTAINS(sounds().flatten(), rentSound);
+        EXPECT_EQ(std::ranges::count(sounds().flatten(), refusalSound), 1);
     }
     EXPECT_EQ(pParty->uNumDeaths, 0);
 }

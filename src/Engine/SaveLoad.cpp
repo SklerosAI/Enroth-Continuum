@@ -483,6 +483,10 @@ SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path,
         writeMm7Save(path, staged.blob);
     } catch (const std::exception &e) {
         MM_WARNING("saveGame: failed to write {}: {}", isAutoSave ? "autosave" : "save", e.what());
+        if (isAutoSave) {
+            staged.commit(); // Map loads read pMapDeltas, written file or not.
+            reportFailedMM7SaveAction();
+        }
         return {};
     }
 

@@ -105,9 +105,32 @@ static void beginLatches(EngineController &game) {
     engine->config->debug.NoActors.setValue(true);
 }
 
+/** Where a party entering the dungeon from outside lands, as the outside map's door script places it. */
+struct Arrival {
+    std::string_view map;
+    Vec3f position;
+    int yaw;                            // In degrees.
+};
+
+constexpr std::array<Arrival, 6> arrivals = {{
+    {"d10.blv", {-1024, -1626, 0}, 91}, // out02 event 504.
+    {"d18.blv", {-500, -1567, -63}, 90}, // out05 event 503.
+    {"d19.blv", {0, 64, 0}, 90}, // out06 event 501.
+    {"d24.blv", {1, -100, -85}, 271}, // out08 event 501.
+    {"d29.blv", {1, 1, 1}, 45}, // elemf event 501.
+    {"d46.blv", {-21, 5, 1}, 0}, // out08 event 509.
+}};
+
 static void enterMap(EngineController &game, std::string_view map) {
-    game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(), 0);
+    // A dungeon is entered where its door from outside puts the party. An outdoor map is entered at its origin.
+    const auto arrival = std::ranges::find(arrivals, map, &Arrival::map);
+    if (arrival != arrivals.end())
+        game.teleportTo(pMapTable->GetMapInfo(map), arrival->position, arrival->yaw);
+    else
+        game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(), 0);
     game.goToGame();
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        ASSERT_NE(pIndoor->GetSector(pParty->pos), 0);
 }
 
 static const BLVDoor &door(int doorId) {
@@ -171,7 +194,7 @@ GAME_TEST(MM8UseCountLatches, GoldFountainsPayAPoorPartyTwiceAndThenRefuse) {
         ASSERT_NO_FATAL_FAILURE(beginLatches(game));
         const MapId map = pMapTable->GetMapInfo(row.map);
         if (engine->_currentLoadedMapId != map)
-            enterMap(game, row.map);
+            ASSERT_NO_FATAL_FAILURE(enterMap(game, row.map));
         if (row.asksForLuck)
             pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK] = std::max(pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK], 14);
         makePartyPoor();
@@ -209,7 +232,7 @@ GAME_TEST(MM8UseCountLatches, FountainCountSurvivesTheDoorAndOnlyARefillResetsIt
         const MapId dungeon = pMapTable->GetMapInfo(row.dungeon);
         ASSERT_GT(pMapTable->pInfos[map].respawnIntervalDays, 0);
         if (engine->_currentLoadedMapId != map)
-            enterMap(game, row.map);
+            ASSERT_NO_FATAL_FAILURE(enterMap(game, row.map));
         if (row.asksForLuck)
             pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK] = std::max(pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK], 14);
         if (row.doorQuestBit)
@@ -243,7 +266,7 @@ GAME_TEST(MM8UseCountLatches, D18LeversSummonTheirMonsterAndOpenTheirDoorOnlyOnc
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
         engine->config->debug.NoActors.setValue(false);
-        enterMap(game, "d18.blv");
+        ASSERT_NO_FATAL_FAILURE(enterMap(game, "d18.blv"));
         const MapId map = engine->_currentLoadedMapId;
         auto actors = tapes.custom([] { return static_cast<int>(std::ssize(pActors)); });
         auto pulled = tapes.custom([=] { return mapVariable(map, row.variable); });
@@ -265,7 +288,7 @@ GAME_TEST(MM8UseCountLatches, D18LeverDoorsStayOpenThroughTheExitUntilARefill) {
     // The four d18 levers stay pulled and their doors stay open while the party leaves through the dungeon's door and
     // comes back. A refill of the dungeon resets all four.
     ASSERT_NO_FATAL_FAILURE(beginLatches(game));
-    enterMap(game, "d18.blv");
+    ASSERT_NO_FATAL_FAILURE(enterMap(game, "d18.blv"));
     const MapId dungeon = engine->_currentLoadedMapId;
     const MapId outside = pMapTable->GetMapInfo("out05.odm");
     ASSERT_GT(pMapTable->pInfos[dungeon].respawnIntervalDays, 0);
@@ -297,7 +320,7 @@ GAME_TEST(MM8UseCountLatches, D10CrystalsAdvanceOnlyInTheirOrderAndStaySolvedThr
     // The d10 crystals count up only when they are touched in their fixed order, start over from one on a wrong
     // touch, and stay solved after the party leaves through the dungeon's door and comes back.
     ASSERT_NO_FATAL_FAILURE(beginLatches(game));
-    enterMap(game, "d10.blv");
+    ASSERT_NO_FATAL_FAILURE(enterMap(game, "d10.blv"));
     const MapId dungeon = engine->_currentLoadedMapId;
     const MapId outside = pMapTable->GetMapInfo("out02.odm");
     ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, static_cast<ItemId>(610))); // The key its outside door asks for.
@@ -321,7 +344,7 @@ GAME_TEST(MM8UseCountLatches, D24GatesKeepTheirOpenWallsThroughTheDoorUntilARefi
     // A d24 gate opens its door and makes its wall vanish, closing a rival gate. The first gate resets them all. An
     // open gate stays open through the dungeon's door and back, and only a refill closes it.
     ASSERT_NO_FATAL_FAILURE(beginLatches(game));
-    enterMap(game, "d24.blv");
+    ASSERT_NO_FATAL_FAILURE(enterMap(game, "d24.blv"));
     const MapId dungeon = engine->_currentLoadedMapId;
     const MapId outside = pMapTable->GetMapInfo("out08.odm");
     ASSERT_GT(pMapTable->pInfos[dungeon].respawnIntervalDays, 0);
@@ -365,7 +388,7 @@ GAME_TEST(MM8UseCountLatches, WallClicksKeepTheirWallsAndDoorsThroughTheDoor) {
         SCOPED_TRACE(row.map);
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(beginLatches(game));
-        enterMap(game, row.map);
+        ASSERT_NO_FATAL_FAILURE(enterMap(game, row.map));
         const MapId map = engine->_currentLoadedMapId;
         const MapId outside = pMapTable->GetMapInfo(row.outside);
         const int opening = static_cast<int>(std::ranges::count_if(row.doors, [](int door) { return door != 0; }));
@@ -398,7 +421,7 @@ GAME_TEST(MM8UseCountLatches, D19GuardDoorsWarnOnceAndThenStayOpen) {
         ASSERT_NO_FATAL_FAILURE(beginLatches(game));
         if (questDone)
             pParty->_questBits.set(static_cast<QuestBit>(19)); // Quest progress fixture.
-        enterMap(game, "d19.blv");
+        ASSERT_NO_FATAL_FAILURE(enterMap(game, "d19.blv"));
         const MapId dungeon = engine->_currentLoadedMapId;
         const MapId outside = pMapTable->GetMapInfo("out06.odm");
         auto warned = tapes.custom([=] { return mapVariable(dungeon, 9); });
@@ -459,7 +482,7 @@ GAME_TEST(MM8UseCountLatches, IslandGatesTakeOneStoneAndThenCarryThePartyForFree
 GAME_TEST(MM8UseCountLatches, Out13OfferingTakesItsItemAndCountsIt) {
     // The out13 offering takes the item it asks for and counts it in its map. Without the item a click only refuses.
     ASSERT_NO_FATAL_FAILURE(beginLatches(game));
-    enterMap(game, "out13.odm");
+    ASSERT_NO_FATAL_FAILURE(enterMap(game, "out13.odm"));
     const MapId map = engine->_currentLoadedMapId;
     ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(37)]); // Once set, the offering only refuses.
     ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, static_cast<ItemId>(662)));

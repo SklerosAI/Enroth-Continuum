@@ -18,32 +18,39 @@
 #include "Utility/Exception.h"
 
 inline bool aimAtIndoorFace(EngineController &game, int faceId) {
-    // Stands in front of the face, aims at it and returns whether a click would reach it.
+    // Stands on the floor in front of the face, aims at it and returns whether a click would reach it.
     const BLVFace &face = pIndoor->faces[faceId];
     const Vec3f center = face.boundingBox.center();
     const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-    float floor = center.z;
-    for (int vertex : face.vertexIds)
-        floor = std::min(floor, pIndoor->vertices[vertex].z);
     for (int side : {1, -1}) {
         for (int distance : {100, 180, 250, 320}) {
-            const Vec3f stand(center.x + side * normal.x * distance, center.y + side * normal.y * distance, floor + 1);
-            if (!pIndoor->GetSector(stand))
-                continue; // This side is inside a wall.
+            const float x = center.x + side * normal.x * distance;
+            const float y = center.y + side * normal.y * distance;
+            int sector = 0;
+            int floorFace = -1;
+            const float floor = GetIndoorFloorZ(Vec3f(x, y, center.z), &sector, &floorFace);
+            if (floor <= -29000 || floorFace == -1 || floor > center.z)
+                continue; // No floor below the face on this side, the spot is inside a wall or outside the map.
+            const Vec3f stand(x, y, floor + 1);
+            int standSector = 0;
+            if (GetApproximateIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &standSector) <= -29000)
+                continue; // The party's own floor check would find nothing to stand on.
             const Vec2f delta = center.xy() - stand.xy();
             const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+            const int aimed = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
                 180 / std::numbers::pi), -40, 40);
-            pParty->velocity = Vec3f();
-            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-            pParty->velocity = Vec3f();
-            try {
-                game.pointMouseAtFace(faceId);
-            } catch (const Exception &) {
-                continue; // Something stands between the party and the face.
+            for (int pitch : {aimed, 0, -20, 20}) {
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                try {
+                    game.pointMouseAtFace(faceId);
+                } catch (const Exception &) {
+                    continue; // Something stands between the party and the face, or the face is out of view.
+                }
+                if (engine->PickMouseForInteraction().pid == Pid::face(faceId))
+                    return true;
             }
-            if (engine->PickMouseForInteraction().pid == Pid::face(faceId))
-                return true;
         }
     }
     return false;

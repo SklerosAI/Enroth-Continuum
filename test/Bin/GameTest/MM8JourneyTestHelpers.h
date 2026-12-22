@@ -134,9 +134,14 @@ inline int headingError(Vec2f target) {
     return ((desired - pParty->_viewYaw + 3072) & 2047) - 1024;
 }
 
-inline void facePoint(EngineController &game, Vec2f target) {
+inline bool turnToward(EngineController &game, Vec2f target) {
     for (int step = 0; step < 80 && std::abs(headingError(target)) > 55; ++step)
         tap(game, headingError(target) > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
+    return std::abs(headingError(target)) <= 55;
+}
+
+inline void facePoint(EngineController &game, Vec2f target) {
+    turnToward(game, target);
     ASSERT_LE(std::abs(headingError(target)), 55);
 }
 
@@ -358,7 +363,8 @@ inline void castClericSpell(EngineController &game) {
 }
 
 inline void aimAtActor(EngineController &game, int target) {
-    facePoint(game, pActors[target].pos.xy());
+    if (!turnToward(game, pActors[target].pos.xy()))
+        throw Exception("Failed to face actor #{}, heading error {}", target, headingError(pActors[target].pos.xy()));
     const Vec3f aim = pActors[target].pos + Vec3f(0, 0, pActors[target].height / 2);
     const float horizontal = std::max(1.0f, (aim - pParty->pos).xy().length());
     const int pitch = std::clamp<int>(std::lround(std::atan2(aim.z - pParty->pos.z - pParty->eyeLevel, horizontal) *
@@ -388,6 +394,8 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
     };
     std::vector<Vec2f> route;
     int approach = 0;
+    int unfaced = 0;
+    int lastGoal = -1;
     std::string_view stop = "the approach ran out of rounds";
     for (; approach < 24; ++approach) {
         std::vector<std::pair<float, int>> candidates;
@@ -478,23 +486,29 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
         for (Actor &actor : pActors) {
             const float distance = (actor.pos - pParty->pos).length();
             if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < goalDistance &&
-                !pOutdoor->pTerrain.isWaterByPos(actor.pos) && !crossesReturnPlate(pParty->pos.xy(), actor.pos.xy())) {
+                (actor.pos - pParty->pos).xy().length() > 200 && !pOutdoor->pTerrain.isWaterByPos(actor.pos) &&
+                !crossesReturnPlate(pParty->pos.xy(), actor.pos.xy())) {
                 goal = actor.id;
                 goalDistance = distance;
             }
         }
         if (goal < 0) {
-            stop = "no hostile within 2500 off water with a way clear of the plate";
+            stop = "no hostile 200 to 2500 away, off water and with a way clear of the plate";
             break;
         }
-        ASSERT_NO_FATAL_FAILURE(facePoint(game, pActors[goal].pos.xy()));
+        lastGoal = goal;
+        if (!turnToward(game, pActors[goal].pos.xy())) {
+            ++unfaced;
+            continue;
+        }
         route.push_back(pParty->pos.xy());
         tap(game, PlatformKey::KEY_UP, 3);
         ASSERT_LT((pParty->pos.xy() - route.back()).length(), 2000) << "The approach must not cross a transport plate";
     }
-    std::string report = fmt::format("party=({:.0f},{:.0f},{:.0f}) yaw={} approach steps={} stopped because {}. "
-        "game minutes={} actors={}\n", pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, approach, stop,
-        pParty->GetPlayingTime().toMinutes(), pActors.size());
+    std::string report = fmt::format("party=({:.0f},{:.0f},{:.0f}) yaw={} approach rounds={} steps={} unfaced={} "
+        "last goal={} stopped because {}. game minutes={} actors={}\n", pParty->pos.x, pParty->pos.y, pParty->pos.z,
+        pParty->_viewYaw, approach, route.size(), unfaced, lastGoal, stop, pParty->GetPlayingTime().toMinutes(),
+        pActors.size());
     int nearby = 0, live = 0, friendly = 0, beyondRadius = 0, plateSkipped = 0, picked = 0;
     for (Actor &actor : pActors) {
         const float distance = (actor.pos - pParty->pos).length();

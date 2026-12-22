@@ -1177,7 +1177,7 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 - [ ] **MOD-11** Exercise Fortune's Turn + All Artifacts + Storage together through refill, travel and fresh reload.
 - [ ] **MOD-12** Exercise enhanced Minotaurs/custom recruits/Dragoon with equipment, portrait and reward features
   together.
-- [ ] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
+- [x] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
   failed writes.
 - [ ] **MOD-14** Verify vanilla-off controls preserve the original baseline and sibling-title behavior.
 - [x] **MOD-15** Port the default-enabled horseshoe reward popup for 2–10 skill points, with body/portrait use,

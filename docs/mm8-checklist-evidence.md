@@ -4255,6 +4255,11 @@ once. Trash heap offers reopen even after the heap changes its script.
 When a destination fails to load, the party goes back where it left with its money and mana, nothing half-loaded
 reaches the save, and a trip with nowhere to return to ends at the Main Menu.
 
+### MOD-13
+
+Switching a mod off and on, a missing definition, a damaged save, a canceled preview, a repeated Take and a failed
+save never lose or duplicate the party's mod state.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

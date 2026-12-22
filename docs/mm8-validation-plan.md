@@ -551,3 +551,5 @@ Fortune's Turn offers persist and stay single-paid across every source, trip, sa
 hundred and five of two hundred.
 
 Failed travel never strands or corrupts the party. The round reaches one hundred and six of two hundred.
+
+Mod state survives every failure the player can cause. The round reaches one hundred and seven of two hundred.

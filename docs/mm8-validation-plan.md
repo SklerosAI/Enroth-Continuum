@@ -563,3 +563,6 @@ Fortune rolls follow MM8's own generation. The round reaches one hundred and thi
 
 The inherited side-system ledger and versioned custom packs land. The round reaches one hundred and fifteen of two
 hundred.
+
+Event recipients, artifact ownership and the one Minotaur definition land. The round reaches one hundred and twenty of
+two hundred.

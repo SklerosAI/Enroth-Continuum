@@ -4298,6 +4298,26 @@ its own council topic with MM7's Oracle.
 Recruit, class form and appearance packs can accept saves made with their earlier versions, and a save they can't load
 is refused with a clear reason before it is published.
 
+### EVT-03
+
+Events reach the member, members or party their selector names, and never a character waiting in the roster.
+
+### REWARD-04
+
+No artifact transition, from rerolls and purchases to sales and refills, gives one artifact two owners.
+
+### REWARD-15
+
+The Warlord's Ring claim and its trait survive saves, travel, refills and a fresh reload without a second ring.
+
+### MINO-01
+
+Every Minotaur body, new, saved, recruited or inactive, uses the one active Minotaur definition.
+
+### MINO-13
+
+Enhanced Minotaur holds for existing saves, native and custom recruits, inactivity, travel and fresh reloads.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

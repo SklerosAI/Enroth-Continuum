@@ -558,7 +558,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 
 - [ ] **EVT-01** Close a private census of reachable opcodes, variable IDs, selectors and event recipients.
 - [ ] **EVT-02** Verify framing, operands, native ID conversion and original execution order.
-- [ ] **EVT-03** Verify implicit, explicit, random, active, party-wide and retained-character recipient semantics.
+- [x] **EVT-03** Verify implicit, explicit, random, active, party-wide and retained-character recipient semantics.
 - [x] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
 - [ ] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
   semantics. Resolve class-subtraction behavior against its reachable native consumers independently.
@@ -1056,7 +1056,7 @@ inputs](../src/Engine/MM8/MM8SessionResources.h).
 
 ## 20. Enhanced Minotaur
 
-- [ ] **MINO-01** Use one active definition for creation, existing characters, native/custom recruits and inactive
+- [x] **MINO-01** Use one active definition for creation, existing characters, native/custom recruits and inactive
   records.
 - [x] **MINO-02** Implement Body, Mind and Spirit through Master at base and Grandmaster eligibility at Lord.
 - [x] **MINO-03** Implement the specified chosen Light/Dark progression with the same ceilings and a clear creation
@@ -1071,7 +1071,7 @@ inputs](../src/Engine/MM8/MM8SessionResources.h).
 - [x] **MINO-10** Preserve HP growth while adding magic access.
 - [x] **MINO-11** Make trainers, guilds, books, casting and screens use the same eligibility/progression definition.
 - [x] **MINO-12** Test every school before/after promotion, each legal rank and pre-promotion GM refusal.
-- [ ] **MINO-13** Test existing saves, fresh/native/custom recruits, inactivity, travel and fresh reload.
+- [x] **MINO-13** Test existing saves, fresh/native/custom recruits, inactivity, travel and fresh reload.
 - [x] **MINO-14** Restore vanilla eligibility when disabled and refuse incompatible enhanced saves without lowering
   mastery or erasing spells.
 - [x] **MINO-15** Persist the selected path and required capabilities explicitly.
@@ -1135,7 +1135,7 @@ Source and existing controls: [Fortune requirements](mm8-mods-and-custom-charact
   ledger.
 - [x] **REWARD-03** Implement collected-state initialization/versioning without inferring collection from previews or
   discarded rolls.
-- [ ] **REWARD-04** Verify reroll, purchase, reward, pickup, deposit/withdraw, loss and refill transitions cannot
+- [x] **REWARD-04** Verify reroll, purchase, reward, pickup, deposit/withdraw, loss and refill transitions cannot
   duplicate artifact ownership.
 - [x] **REWARD-05** Verify disabling/re-enabling compatible ledgers preserves state and incompatible continuation
   refuses.
@@ -1152,7 +1152,7 @@ Source and existing controls: [Fortune requirements](mm8-mods-and-custom-charact
   skill/mastery rules.
 - [x] **REWARD-14** Keep legacy Architect training traits preserved without silently introducing new training
   permission.
-- [ ] **REWARD-15** Verify reward claims and trait ownership through ordinary profile saves, travel, refill and fresh
+- [x] **REWARD-15** Verify reward claims and trait ownership through ordinary profile saves, travel, refill and fresh
   reload.
 - [x] **REWARD-16** Keep cross-title ring transfer outside this delivery verdict until the deferred transfer feature
   exists.

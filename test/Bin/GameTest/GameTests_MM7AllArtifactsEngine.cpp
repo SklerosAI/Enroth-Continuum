@@ -1042,3 +1042,27 @@ GAME_TEST(MM7AllArtifactsEngine, LegacyOwnershipMigratesAndNewLedgerRoundTrips) 
     for (ItemId itemId : allSpawnableArtifacts())
         EXPECT_EQ(restored->isArtifactCollected[itemId], migrated->isArtifactCollected[itemId]);
 }
+
+GAME_TEST(MM7AllArtifactsEngine, TempWromthraxProbe) {
+    game.startNewGame();
+    game.teleportTo(MAP_WROMTHRAXS_CAVE, Vec3f(), 0);
+    Actor &w = pActors[0];
+    fmt::println("PROBE actor {} {} {} sector {} ai {} visible {} active {} hostile {} party {} {} {}", w.pos.x, w.pos.y, w.pos.z, w.sectorId,
+                 std::to_underlying(w.aiState), static_cast<bool>(w.attributes & ACTOR_VISIBLE), static_cast<bool>(w.attributes & ACTOR_ACTIVE),
+                 static_cast<bool>(w.attributes & ACTOR_HOSTILE), pParty->pos.x, pParty->pos.y, pParty->pos.z);
+    w.attributes |= ACTOR_HOSTILE;
+    for (int dist : {300, 600, 1000, 1500}) {
+        for (int deg = 0; deg < 360; deg += 30) {
+            Vec3f off(dist * std::cos(deg * 3.14159f / 180), dist * std::sin(deg * 3.14159f / 180), 0);
+            game.teleportTo(MAP_WROMTHRAXS_CAVE, w.pos + off, (deg + 180) % 360);
+            bool ok = true;
+            try {
+                game.pointMouseAtActor(0);
+            } catch (const Exception &) {
+                ok = false;
+            }
+            fmt::println("PROBE d{} a{} party {} {} {} ok {} visible {}", dist, deg, pParty->pos.x, pParty->pos.y, pParty->pos.z, ok,
+                         static_cast<bool>(w.attributes & ACTOR_VISIBLE));
+        }
+    }
+}

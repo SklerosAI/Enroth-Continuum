@@ -281,8 +281,14 @@ bool dragoonClassEnabled(GameTitle title, const char *flag) {
     return title == GameTitle::MM8 && flag && std::string_view(flag) == "1";
 }
 
+static bool dragoonClassAdopted = false;
+
 bool dragoonClassEnabled(GameTitle title) {
-    return dragoonClassEnabled(title, std::getenv("ENROTH_MM8_DRAGOON_CLASS"));
+    return (title == GameTitle::MM8 && dragoonClassAdopted) || dragoonClassEnabled(title, std::getenv("ENROTH_MM8_DRAGOON_CLASS"));
+}
+
+void setDragoonClassAdopted(bool adopted) {
+    dragoonClassAdopted = adopted;
 }
 
 bool enhancedMinotaurEnabled(GameTitle title, const char *flag) {

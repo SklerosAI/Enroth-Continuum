@@ -50,10 +50,10 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
     }
     for (const auto &name : names) {
         try {
-            auto candidate = mm8::readSessionFile(GameTitle::MM8, *profile, name, engine->_mm8SessionResources->view());
+            const auto candidate = mm8::readSessionSlot(*profile, name);
             if (!candidate)
                 continue;
-            const auto &header = candidate->session->header();
+            const auto &header = candidate->file.session->header();
             if (pMapTable->GetMapInfo(header.mapName()) == MAP_INVALID)
                 continue; // A raw archived map without a current runtime definition cannot be shown or loaded.
             SavegameSlot slot;
@@ -65,7 +65,7 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
                 slot.header.name = localization->str(LSTR_QUICKSAVE);
             if (slot.header.name.empty())
                 slot.header.name = name.substr(0, name.size() - 4);
-            const auto &packet = candidate->session->originalPacket();
+            const auto &packet = candidate->file.session->originalPacket();
             if (std::ranges::any_of(packet.entries(), [](const auto &entry) {
                     return ascii::noCaseEquals(entry.name, MM8_SAVE_THUMBNAIL_ENTRY);
                 })) {

@@ -112,12 +112,12 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
 
 std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, const MM8SessionResourceInputs &base,
     const FileSystem &files, const ClassFormNativeContext &nativeClasses, const EvtProgram &globalProgram,
-    std::span<const NPCTopic> authoredTopics, const AppearanceRequirementsProvider &appearanceRequirements) {
+    std::span<const NPCTopic> authoredTopics, const AppearanceRequirementsProvider &appearanceRequirements, DragoonProvider dragoonProvider) {
     requirePack(title == GameTitle::MM8, "title");
     requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
                 !base.promotionQuestProgram && !base.appearances, "single startup definition source");
     const bool enhancedMinotaur = mods::enhancedMinotaurEnabled(title);
-    const bool dragoon = mods::dragoonClassEnabled(title);
+    const bool dragoon = dragoonProvider == DRAGOON_PROVIDER_INCLUDED || mods::dragoonClassEnabled(title);
     std::vector<ClassFormDefinition> builtins;
     if (enhancedMinotaur) {
         const auto forms = enhancedMinotaurForms(nativeClasses);

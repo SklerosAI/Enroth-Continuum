@@ -1,8 +1,12 @@
 #pragma once
 
+#include <filesystem>
+#include <optional>
 #include <string_view>
 #include <span>
 #include <string>
+
+#include "Engine/MM8/MM8SessionFile.h"
 
 class GUIWindow;
 
@@ -18,6 +22,25 @@ void cancelRosterAdmissionCheckpoint() noexcept;
 enum class SessionSaveBoundary { QuickInput, PausedSaveMenu, BeforeTransition };
 /** Synchronous full capture/atomic publication. Returns success only after receipt and durable bytes agree. */
 bool saveSession(std::string_view slot, std::string_view title, SessionSaveBoundary boundary);
-/** Full preflight before publication. A failure after publication abandons the partial world to Main Menu. */
+/**
+ * Full preflight before publication. A failure after publication abandons the partial world to Main Menu. A save
+ * that needs the Dragoon class turns the Dragoon option on for the rest of the process before it is restored.
+ */
 bool loadSession(std::string_view slot);
+
+struct SessionSlotCandidate {
+    SessionFileCandidate file;
+    bool needsDragoonClass = false; // The Dragoon option is off and only resources with the Dragoon class stage the slot.
+};
+
+/**
+ * Reads a save slot for the Load menu or for loading. While the Dragoon option is off, a slot that the live
+ * resources refuse is read again against resources that add the Dragoon class, built the first time one is needed.
+ * When those refuse it too, the live resources' refusal propagates.
+ *
+ * @param profile                       Startup session profile.
+ * @param slot                          Save file name.
+ * @return                              The staged slot, or nothing when the slot doesn't exist.
+ */
+std::optional<SessionSlotCandidate> readSessionSlot(const std::filesystem::path &profile, std::string_view slot);
 } // namespace mm8

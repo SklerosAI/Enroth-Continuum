@@ -1117,25 +1117,28 @@ void Engine::SecondaryInitialization() {
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 map archive.");
     Initialize_GamesLOD_NewLOD();
-    if (gameTitle() == GameTitle::MM8) {
-        const Blob games = dfs->read("data/games.lod");
-        mm8::ClassFormNativeContext classContext;
-        classContext.classes = mm8::classRules();
-        classContext.combat = mm8::decodeCombatRules(mm8::executable());
-        classContext.effectiveRankCaps.fill(mm8::kSkillLevelCap);
-        for (int native = 0; native < mm8::kClassCount; ++native) {
-            const Class cls = *mm8::engineClass(native);
-            classContext.names[native] = localization->className(cls);
-            classContext.descriptions[native] = localization->classDescription(cls);
-        }
-        MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
-            *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
-            makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, pNPCStats->pCatchPhrases, houseTable)};
-        _mm8SessionResources = mm8::loadMM8SessionPack(GameTitle::MM8, inputs, *ufs, classContext,
-            engine->_globalEventMap, pNPCTopics, [&](const mm8::AppearanceModelRef &model, int nativeTemplate) {
-                return makeMM8NativeAppearanceRequirements(GameTitle::MM8, model, nativeTemplate, *pItemTable);
-            });
+    if (gameTitle() == GameTitle::MM8)
+        _mm8SessionResources = loadMM8SessionResources(mm8::DRAGOON_PROVIDER_FROM_OPTION);
+}
+
+std::unique_ptr<MM8SessionResourceBundle> Engine::loadMM8SessionResources(mm8::DragoonProvider dragoon) const {
+    const Blob games = dfs->read("data/games.lod");
+    mm8::ClassFormNativeContext classContext;
+    classContext.classes = mm8::classRules();
+    classContext.combat = mm8::decodeCombatRules(mm8::executable());
+    classContext.effectiveRankCaps.fill(mm8::kSkillLevelCap);
+    for (int native = 0; native < mm8::kClassCount; ++native) {
+        const Class cls = *mm8::engineClass(native);
+        classContext.names[native] = localization->className(cls);
+        classContext.descriptions[native] = localization->classDescription(cls);
     }
+    MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
+        makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, pNPCStats->pCatchPhrases, houseTable)};
+    return mm8::loadMM8SessionPack(GameTitle::MM8, inputs, *ufs, classContext, _globalEventMap, pNPCTopics,
+        [&](const mm8::AppearanceModelRef &model, int nativeTemplate) {
+            return makeMM8NativeAppearanceRequirements(GameTitle::MM8, model, nativeTemplate, *pItemTable);
+        }, dragoon);
 }
 
 void Engine::Initialize() {

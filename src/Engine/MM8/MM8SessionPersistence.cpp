@@ -1,5 +1,6 @@
 #include "MM8SessionPersistence.h"
 
+#include <cassert>
 #include <exception>
 #include <algorithm>
 #include <memory>
@@ -19,13 +20,16 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionPack.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -44,6 +48,7 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 struct PendingMM8RosterAdmission {
     const Party *party;
@@ -215,19 +220,65 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
     }
 }
 
+static const MM8SessionResourceBundle *dragoonSessionResources() {
+    if (!engine->_mm8StandbySessionResources) {
+        try {
+            engine->_mm8StandbySessionResources = engine->loadMM8SessionResources(mm8::DRAGOON_PROVIDER_INCLUDED);
+        } catch (const Exception &error) {
+            MM_WARNING("MM8 resources with the Dragoon class could not be built: {}", error.what());
+            return nullptr;
+        }
+    }
+    return engine->_mm8StandbySessionResources.get();
+}
+
+static void adoptDragoonClass() {
+    assert(engine->_mm8StandbySessionResources);
+    std::swap(engine->_mm8SessionResources, engine->_mm8StandbySessionResources);
+    mm8::mods::setDragoonClassAdopted(true);
+    MM_INFO("The selected MM8 save needs the Dragoon class. The Dragoon option is on until the game exits.");
+}
+
+static void retractDragoonClass() {
+    std::swap(engine->_mm8SessionResources, engine->_mm8StandbySessionResources);
+    mm8::mods::setDragoonClassAdopted(false);
+}
+
+std::optional<mm8::SessionSlotCandidate> mm8::readSessionSlot(const std::filesystem::path &profile, std::string_view slot) {
+    try {
+        auto file = readSessionFile(GameTitle::MM8, profile, slot, engine->_mm8SessionResources->view());
+        if (!file)
+            return std::nullopt;
+        return SessionSlotCandidate{std::move(*file)};
+    } catch (const SessionCompatibilityError &) {
+        const auto *dragoon = mods::dragoonClassEnabled(GameTitle::MM8) ? nullptr : dragoonSessionResources();
+        if (!dragoon)
+            throw;
+        try {
+            if (auto file = readSessionFile(GameTitle::MM8, profile, slot, dragoon->view()))
+                return SessionSlotCandidate{std::move(*file), true};
+        } catch (const Exception &) {
+            // The live resources' refusal is reported instead.
+        }
+        throw;
+    }
+}
+
 bool mm8::loadSession(std::string_view slot) {
     try {
         const auto profile = startupSessionProfile();
         if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !profile)
             throw Exception("MM8 loading requires an isolated native session profile and matching resources");
-        const auto &resources = engine->_mm8SessionResources->view();
-        const auto candidate = readSessionFile(GameTitle::MM8, *profile, slot, resources, [&](const MM8StagedSession &staged) {
-            validateMM8AppearanceParty(staged.party(), resources);
-        });
+        const auto candidate = readSessionSlot(*profile, slot);
         if (!candidate)
             throw Exception("MM8 save slot does not exist");
+        if (candidate->needsDragoonClass)
+            adoptDragoonClass();
+        MM_AT_SCOPE_EXIT(if (candidate->needsDragoonClass && !engine->_mm8SessionRestore) retractDragoonClass());
+        const auto &resources = engine->_mm8SessionResources->view();
+        validateMM8AppearanceParty(candidate->file.session->party(), resources);
         Blob bytes;
-        serialize(candidate->session->originalPacket(), &bytes);
+        serialize(candidate->file.session->originalPacket(), &bytes);
         beginSessionRestore(bytes, resources, slot);
         return true;
     } catch (const std::exception &error) {

@@ -66,7 +66,7 @@ struct PersistentVariables {
 };
 
 namespace mm6 { class V5FirstMapLoadAttempt; }
-namespace mm8 { class SessionRestore; }
+namespace mm8 { class SessionRestore; enum class DragoonProvider; }
 class MM8SessionResourceBundle;
 
 class Engine {
@@ -124,6 +124,15 @@ class Engine {
     void DrawGUI();
     void ResetCursor_Palettes_LODs_Level_Audio_SFT_Windows();
     void SecondaryInitialization();
+
+    /**
+     * Builds a new MM8 session resource generation from the loaded tables and the profile's mod files.
+     *
+     * @param dragoon                   Whether the Dragoon class provider follows the option or is included anyway.
+     * @return                          The new generation, not yet installed.
+     */
+    std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResources(mm8::DragoonProvider dragoon) const;
+
     void _461103_load_level_sub();
     void MM7_Initialize();
 
@@ -164,6 +173,7 @@ class Engine {
     std::unique_ptr<mm6::V5FirstMapLoadAttempt> _mm6FirstMapLoadAttempt;
     std::unique_ptr<mm8::SessionRestore> _mm8SessionRestore;
     std::unique_ptr<MM8SessionResourceBundle> _mm8SessionResources;
+    std::unique_ptr<MM8SessionResourceBundle> _mm8StandbySessionResources; // With the Dragoon class while its option is off, or the generation those replaced.
     OverlaySystem &_overlaySystem;
 
     std::unique_ptr<GUIMessageQueue> _messageQueue;

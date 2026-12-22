@@ -126,7 +126,21 @@ bool allArtifactsEnabled(GameTitle title);
 bool storageEnabled(GameTitle title, const char *flag);
 bool storageEnabled(GameTitle title);
 bool dragoonClassEnabled(GameTitle title, const char *flag);
+
+/**
+ * @param title                         Running game title.
+ * @return                              Whether `ENROTH_MM8_DRAGOON_CLASS` or a loaded save that needs the Dragoon
+ *                                      class turns the Dragoon option on.
+ */
 bool dragoonClassEnabled(GameTitle title);
+
+/**
+ * Turns the MM8 Dragoon option on for the rest of the process, whatever `ENROTH_MM8_DRAGOON_CLASS` says, or back
+ * to the launch flag.
+ *
+ * @param adopted                       Whether the option is on regardless of the launch flag.
+ */
+void setDragoonClassAdopted(bool adopted);
 
 /** Exact MM8-only opt-in for the versioned enhanced Minotaur class-form provider. */
 bool enhancedMinotaurEnabled(GameTitle title, const char *flag);

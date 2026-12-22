@@ -800,7 +800,7 @@ void Game::processQueuedMessages() {
                 bool stayingPut = false;
                 if (destination.map() != MAP_INVALID) {
                     //pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Box);
-                    bool leavingArena = isCurrentMapArena();
+                    bool leavingArena = engine->gameTitle() != GameTitle::MM8 && isCurrentMapArena();
                     onMapLeave();
                     startMapTransition(destination);
                     if (leavingArena)
@@ -870,21 +870,7 @@ void Game::processQueuedMessages() {
                     autoSave();
                     uGameState = GAME_STATE_CHANGE_LOCATION;
                     engine->_pendingTransition = travelDestination;
-                    // TODO(Nik-RE-dev): rest and heal uncoditionally even if party does not have food?
-                    restAndHeal(Duration::fromDays(getTravelTime()));
-                    if (pParty->GetFood() > 0) {
-                        pParty->restAndHeal();
-                        if (pParty->GetFood() < getTravelTime()) {
-                            for (Character &character : pParty->pCharacters)
-                                character.SetCondition(CONDITION_WEAK, 0);
-                            ++pParty->days_played_without_rest;
-                        }
-                        pParty->TakeFood(getTravelTime());
-                    } else {
-                        for (Character &character : pParty->pCharacters)
-                            character.SetCondition(CONDITION_WEAK, 0);
-                        ++pParty->days_played_without_rest;
-                    }
+                    travelOnFoot(getTravelTime());
                 }
                 continue;
             }

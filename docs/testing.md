@@ -1037,6 +1037,16 @@ order through the same guard. The writer enters Lord Brinne's tomb through its R
 tomb's own door and writes `save000.mm8` where that door put the party. The second process loads it and checks the
 scripted point and facing before it uses both doors again. `save000.mm8` must not change.
 
+`MM8AutosaveBoundaryProfile.DISABLED_WriteProfile`, `MM8AutosaveBoundaryProfile.DISABLED_ContinueProfile` and
+`MM8AutosaveBoundaryProfile.DISABLED_VerifyProfile` run in that order through the same guard, with no damage. The
+writer checks the new party's autosave against the start of the game, then walks the island temple's door in and out
+and leaves the Pirate Outpost through its exit that doesn't ask. Each departure autosave holds the departing map and
+the backup holds the autosave before it. The temple's leave script runs before its autosave and the outpost's after
+it, which their quest bits show. The Prophecies of the Sun, the Pirate Leader's Key, the temple recruit's bit and the
+outpost placement are declared fixtures. The writer saves `save000.mm8` past the outpost. The second process loads
+the outpost autosave, which must not change any save file, leaves again and overwrites `save000.mm8`. The third
+process loads both and finds the quest bit only in the save.
+
 `MM8WarlordRingProfile.DISABLED_WriteProfile` and `MM8WarlordRingProfile.DISABLED_VerifyProfile` run in that order
 through the same guard, with monsters left in and no damage. The writer hands the championship in to Tonk, takes the
 Warlord's Ring from the reward chest, refills Ravenshore through the d09 door and writes `save000.mm8` there. The inn

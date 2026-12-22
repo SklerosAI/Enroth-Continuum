@@ -238,6 +238,36 @@ GAME_TEST(MM8Arena, AuthoredTransportAndMasterAllTiersNativePoolPrizeAndRepeat) 
     }
 }
 
+GAME_TEST(MM8Arena, WalkingHomeFromTheArenaTakesFiveDaysOfFood) {
+    // Leaving the Arena took no time, so the party came home with its wounds and all its food.
+    for (int food : {5, 4}) {
+        SCOPED_TRACE(food);
+        test.prepareForNextTest();
+        createArenaHero(game);
+        engine->config->debug.NoDamage.setValue(true); // Ravenshore's monsters can't wound the party on arrival.
+        enterArenaByNativeTransport(game);
+        pParty->SetFood(food);
+        pParty->pCharacters[0].health = 1;
+        auto mapTape = tapes.map();
+        auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+        auto foodTape = tapes.food();
+        auto healedTape = charTapes.custom(0, [](const Character &character) { return character.health == character.GetMaxHealth(); });
+        auto conditionTape = charTapes.condition(0);
+        test.startTaping();
+        game.tick(); // Record the party before it leaves.
+        exitArena(game);
+        test.stopTaping();
+        EXPECT_EQ(mapTape, tape(pMapTable->GetMapInfo("d42.blv"), pMapTable->GetMapInfo("out02.odm")));
+        EXPECT_EQ(dayTape.delta(), 5);
+        EXPECT_EQ(foodTape, tape(food, 0));
+        EXPECT_EQ(healedTape, tape(false, true));
+        if (food == 5)
+            EXPECT_EQ(conditionTape, tape(CONDITION_GOOD)); // Five rations last the five days.
+        else
+            EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_WEAK));
+    }
+}
+
 GAME_TEST(MM8Arena, OneRemainingNativeEnemyDiesThroughOrdinaryAttackBeforePrize) {
     createArenaHero(game);
     engine->config->debug.NoDamage.setValue(true);

@@ -37,7 +37,9 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8MapDecode.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
@@ -57,6 +59,14 @@ static void createDungeonParty(EngineController &game) {
     createClassProfileHero(game);
     bounty_test::recruitDeliveryCleric(game);
     engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+}
+
+static std::optional<mm8::SessionFileCandidate> savedAutosave() {
+    return mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", engine->_mm8SessionResources->view());
+}
+
+static MapId savedMap(const mm8::SessionFileCandidate &saved) {
+    return pMapTable->GetMapInfo(saved.session->header().mapName());
 }
 
 static int nativeTransitionString(std::string_view map) {
@@ -1609,6 +1619,140 @@ GAME_TEST(MM8DungeonReturnProfile, DISABLED_VerifyProfile) {
     EXPECT_EQ(pParty->pos.xy(), Vec2f(back.x, back.y));
     EXPECT_EQ(pParty->_viewYaw, back.yaw & 2047);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+}
+
+GAME_TEST(MM8AutosaveBoundaryProfile, DISABLED_WriteProfile) {
+    // The new party's autosave holds the start of the game. A door that asks runs the map's leave script before its
+    // departure autosave, an exit that doesn't ask runs it after, and every autosave keeps the one before as its backup.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/autosave.mm8"));
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    const MapId outpost = pMapTable->GetMapInfo("d06.blv");
+    const MapId pen = pMapTable->GetMapInfo("d34.blv");
+    const QuestBit templeLeft = static_cast<QuestBit>(218); // The temple's leave script sets it for the Prophecies of the Sun.
+    const QuestBit outpostLeft = static_cast<QuestBit>(214); // The outpost's leave script sets it for the Pirate Leader's Key.
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+
+    const auto start = savedAutosave();
+    ASSERT_TRUE(start);
+    EXPECT_FALSE(start->fromBackup);
+    EXPECT_EQ(savedMap(*start), island);
+    EXPECT_EQ(start->session->party().playing_time, gameStartingTime);
+    EXPECT_EQ(start->session->party().pos.xy(), pParty->pos.xy());
+    EXPECT_EQ(start->session->party().GetGold(), pParty->GetGold());
+    EXPECT_EQ(start->session->party().GetFood(), pParty->GetFood());
+    const std::string startBytes(ufs->read("saves/autosave.mm8").str());
+    Character &hero = pParty->pCharacters[0];
+    ASSERT_TRUE(mm8::addItemById(&hero.inventory, static_cast<ItemId>(626))); // Declared Prophecies of the Sun fixture.
+    ASSERT_TRUE(mm8::addItemById(&hero.inventory, static_cast<ItemId>(619))); // Declared Pirate Leader's Key fixture.
+    pParty->_questBits.set(static_cast<QuestBit>(403)); // The temple's recruit has joined, so arriving opens no offer.
+
+    useDungeonFace(game, 501);
+    auto entryMap = tapes.map();
+    auto entryPosition = tapes.custom([] { return pParty->pos.xy(); });
+    auto entryTime = tapes.time();
+    test.startTaping();
+    game.tick(); // Record the party at the open dialog, which stops the clock.
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, temple);
+    test.stopTaping();
+    EXPECT_EQ(entryMap, tape(island, temple));
+    const auto entry = savedAutosave();
+    ASSERT_TRUE(entry);
+    EXPECT_EQ(savedMap(*entry), island);
+    EXPECT_EQ(entry->session->party().pos.xy(), entryPosition.front());
+    EXPECT_EQ(entry->session->party().playing_time, entryTime.front());
+    EXPECT_FALSE(entry->session->party()._questBits[templeLeft]);
+    EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), startBytes);
+    const std::string entryBytes(ufs->read("saves/autosave.mm8").str());
+
+    useDungeonFace(game, 501);
+    auto exitMap = tapes.map();
+    auto exitBit = tapes.questBit(templeLeft);
+    auto exitPosition = tapes.custom([] { return pParty->pos.xy(); });
+    test.startTaping();
+    game.tick(); // Record the party at the open dialog.
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, island);
+    test.stopTaping();
+    EXPECT_EQ(exitMap, tape(temple, island));
+    EXPECT_EQ(exitBit, tape(false, true));
+    const auto exit = savedAutosave();
+    ASSERT_TRUE(exit);
+    EXPECT_EQ(savedMap(*exit), temple);
+    EXPECT_EQ(exit->session->party().pos.xy(), exitPosition.front());
+    EXPECT_TRUE(exit->session->party()._questBits[templeLeft]);
+    EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), entryBytes);
+    const std::string exitBytes(ufs->read("saves/autosave.mm8").str());
+
+    loadDungeonSource(game, outpost, nativeDungeonArrivals());
+    auto scriptedMap = tapes.map();
+    auto scriptedBit = tapes.questBit(outpostLeft);
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 451, DUNGEON_ROUTE_IMMEDIATE);
+    finishDungeonTransition(game, pen);
+    test.stopTaping();
+    EXPECT_EQ(scriptedMap, tape(outpost, pen));
+    EXPECT_EQ(scriptedBit, tape(false, true));
+    const auto scripted = savedAutosave();
+    ASSERT_TRUE(scripted);
+    EXPECT_EQ(savedMap(*scripted), outpost);
+    EXPECT_FALSE(scripted->session->party()._questBits[outpostLeft]);
+    EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), exitBytes);
+    saveClassProfile(game, true);
+}
+
+GAME_TEST(MM8AutosaveBoundaryProfile, DISABLED_ContinueProfile) {
+    // A fresh process loads the outpost's departure autosave from the menu and changes no save file by loading it.
+    // The party stands in the outpost without the leave script's quest bit, and the same exit autosaves again.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto files = profileSaveFiles();
+    ASSERT_TRUE(files.contains("autosave.mm8"));
+    ASSERT_TRUE(files.contains("save000.mm8"));
+    const MapId outpost = pMapTable->GetMapInfo("d06.blv");
+    const MapId pen = pMapTable->GetMapInfo("d34.blv");
+    const QuestBit outpostLeft = static_cast<QuestBit>(214);
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+    loadClassProfile(game, "autosave.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, outpost);
+    EXPECT_FALSE(pParty->_questBits[outpostLeft]);
+    EXPECT_EQ(profileSaveFiles(), files);
+
+    auto map = tapes.map();
+    auto bit = tapes.questBit(outpostLeft);
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 451, DUNGEON_ROUTE_IMMEDIATE);
+    finishDungeonTransition(game, pen);
+    test.stopTaping();
+    EXPECT_EQ(map, tape(outpost, pen));
+    EXPECT_EQ(bit, tape(false, true));
+    const auto departure = savedAutosave();
+    ASSERT_TRUE(departure);
+    EXPECT_EQ(savedMap(*departure), outpost);
+    EXPECT_FALSE(departure->session->party()._questBits[outpostLeft]);
+    EXPECT_EQ(ufs->read("saves/autosave.mm8.bak").str(), files.at("autosave.mm8"));
+    saveClassProfile(game, false);
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), files.at("save000.mm8"));
+}
+
+GAME_TEST(MM8AutosaveBoundaryProfile, DISABLED_VerifyProfile) {
+    // A third process loads the continued save past the outpost's exit and the departure autosave before it. Only the
+    // save holds the leave script's quest bit, and neither load changes a save file.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto files = profileSaveFiles();
+    const QuestBit outpostLeft = static_cast<QuestBit>(214);
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection on the outpost's arrival point.
+    loadClassProfile(game, "save000.mm8");
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d34.blv"));
+    EXPECT_TRUE(pParty->_questBits[outpostLeft]);
+    loadClassProfile(game, "autosave.mm8");
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d06.blv"));
+    EXPECT_FALSE(pParty->_questBits[outpostLeft]);
+    EXPECT_EQ(profileSaveFiles(), files);
 }
 
 GAME_TEST(MM8DungeonTravel, DISABLED_CaptureOgreFortArrival) {

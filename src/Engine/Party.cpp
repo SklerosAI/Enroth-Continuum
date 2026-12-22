@@ -1168,6 +1168,25 @@ void restAndHeal(Duration restTime) {
 
     pParty->updateCharactersAndHirelingsEmotions();
 }
+
+void travelOnFoot(int days) {
+    // TODO(Nik-RE-dev): rest and heal uncoditionally even if party does not have food?
+    restAndHeal(Duration::fromDays(days));
+    if (pParty->GetFood() > 0) {
+        pParty->restAndHeal();
+        if (pParty->GetFood() < days) {
+            for (Character &character : pParty->pCharacters)
+                character.SetCondition(CONDITION_WEAK, 0);
+            ++pParty->days_played_without_rest;
+        }
+        pParty->TakeFood(days);
+    } else {
+        for (Character &character : pParty->pCharacters)
+            character.SetCondition(CONDITION_WEAK, 0);
+        ++pParty->days_played_without_rest;
+    }
+}
+
 void Party::restOneFrame() {
     // Before each frame party rested for 6 minutes but that caused resting to be too fast on high FPS.
     // Game time is 30x real time, so given the calculation below we're resting ~6 game hours per realtime second.

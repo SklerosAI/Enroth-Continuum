@@ -223,7 +223,7 @@ GAME_TEST(MM8TravelFailure, EveryStagedDepartureSurvivesAFailedDestination) {
     const std::array<FailedTrip, 7> trips = {{
         {"dungeon door", reachDungeonDoor, confirmTransition},
         {"dungeon exit", reachDungeonExit, confirmTransition},
-        {"scripted exit", reachArenaExit, [](EngineController &game) { game.pressAndReleaseKey(PlatformKey::KEY_SPACE); }},
+        {"scripted exit", reachArenaExit, [](EngineController &game) { game.pressAndReleaseKey(PlatformKey::KEY_SPACE); }, 1, 3, 0},
         {"boat", [&choice](EngineController &game) { return reachTransport(game, "out01.odm", true, &choice); }, pressChoice, 3, 3, 0},
         {"stable", [&choice](EngineController &game) { return reachTransport(game, "out02.odm", false, &choice); }, pressChoice, 3, 3, 0},
         {"Town Portal", reachTownPortal, castTownPortal, 1, 1, 3},

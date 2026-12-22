@@ -159,6 +159,24 @@ arrival position, yaw, pitch and fall-start height. Calendar, route permissions,
 protection are explicit fixtures. Permission flags precede map entry so native reload scripts reveal gated ships.
 These checks do not establish walked acquisition, every house-choice instance or complete travel acceptance.
 
+The native save routine `0x45E3D2` takes a mode in ECX and a reset flag in EDX. Mode 0 only refreshes the working
+session, mode 1 also copies it to `saves\autosave.dod` and mode 2 to `saves\quiksave.dod`. Eleven calls reach it.
+Mode 1 comes from the new party at `0x45F87C` (with reset), the foot border at `0x4310EE`, Lloyd's Beacon recall at
+`0x4319D2`, cross-map Town Portal at `0x431C59`, the cross-map transport branch at `0x4B77DF`, the house exit
+message 191 at `0x431617`, the shared map-change routine `0x447F80` at `0x448066` and the fatal-error prompt at
+`0x4664B9`. Mode 0 comes from party defeat at `0x462A2D` and from the Save menu at `0x45F078`, which then copies the
+slot. Mode 2 is F5 at `0x42FE0C`. The shared routine serves both a confirmed door dialog (message 411, after the
+map's leave scripts at `0x430E39`) and a script's direct `MoveToMap` (before the leave scripts, which run when the
+script ends at `0x446729`). It saves only when the destination names another map. Houses 191 and 192 are the only
+MM8 houses with an exit picture and no MM8 script enters either with `SpeakInHouse`, so message 191 is unreachable
+with shipped data. The new party's save holds `out01.odm` at `(3766, 7649, 545)` with yaw 512 and fall-start
+height 1248, while the only `Party Start` decoration in `out01.odm` is at `(3560, 7696, 544)`.
+
+Leaving `d42.blv` through `0x447F80` walks the party five days home before the save (`0x447FA9..0x448052`), with the
+foot border's rest, ration and weakness rules. The only `MoveToMap` in `d42.evt` is exit event 501, with no dialog.
+[startMapTransition](../src/Engine/Engine.cpp) walks after the departure is staged, so a destination that fails to
+load also returns the days and the food. Durable Arena saves stay refused.
+
 The foot-border routine at `0x48A53C` uses three 13-by-4 byte tables: destination at `0x4FE960`, days at
 `0x4FE994` and arrival marker at `0x4FE9C8`. Columns are north, south, east and west. Outdoor filename numbers
 select rows and targets, independently of shared map IDs. Zero means no connection. Strict coordinates beyond

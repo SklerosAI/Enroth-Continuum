@@ -472,6 +472,14 @@ void Rest(Duration restTime);
 void restAndHeal(Duration restTime);
 
 /**
+ * Passes a trip on foot. The party rests and heals on the way and eats a ration a day. A party that runs out of food
+ * before the trip ends arrives weak.
+ *
+ * @param days                          Length of the trip.
+ */
+void travelOnFoot(int days);
+
+/**
  * @offset 0x444D80
  */
 int getTravelTime();

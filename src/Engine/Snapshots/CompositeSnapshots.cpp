@@ -575,7 +575,7 @@ static void reconstructIndoorDelta(const IndoorDelta_MM7 &src, IndoorLocation *d
     size_t attributeIndex = 0;
     for (BLVFace &face : dst->faces) {
         face.attributes &= FACE_ANIMATED | FACE_EVENT_IS_HINT;
-        face.attributes |= FaceAttributes(src.faceAttributes[attributeIndex++]) & ~(FACE_EVENT_IS_HINT | FACE_ANIMATED | FACE_SeenByParty);
+        face.attributes |= FaceAttributes(src.faceAttributes[attributeIndex++]) & ~(FACE_EVENT_IS_HINT | FACE_ANIMATED);
     }
 
     for (size_t i = 0; i < pLevelDecorations.size(); ++i)

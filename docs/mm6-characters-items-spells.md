@@ -554,7 +554,11 @@ with no bonus that isn't broken, and at Normal and Expert not a weapon. A weapon
 anything else worth less than 450 is "not of high enough quality". The chance is 10 percent per skill point. A failed
 roll or a low value breaks the item. On success Normal gives a standard bonus with the strength range of treasure
 level 2. Expert and Master give a standard bonus with the range of level 3 four times in five, and otherwise a
-special bonus of level code 0 or 1. A Master's weapon always gets the special bonus. Every failure keeps the spell
+special bonus of level code 0 or 1. A Master's weapon always gets the special bonus. The standard bonus pick gives
+each bonus its chance for the item type. MM6.exe's compare at 0x425704 also stops at a running sum equal to the roll,
+so its lowest roll could give the first bonus with no chance at all, a shield Might. The special pick reads only the
+first 58 rows of `spcitems.txt`, as MM6.exe's pickers do (0x449ECB). The 59th row is loaded but never handed out,
+and no save takes it. Every failure keeps the spell
 points and the recovery. The treasure levels assume the strength table is indexed from level 1, as the item generator
 (0x448790) indexes it. The portrait reaction on a failure is not ported. The item screen pauses the game, as
 GrayFace's W10 fix does, through the shared `GetCastSpellInInventoryWindow`, with no flag. MM7's item spells, Fire

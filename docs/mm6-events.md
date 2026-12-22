@@ -77,6 +77,9 @@ every shipped record is in range.
   window is already open, the event ends and leaves that window in place (0x43E26D).
 - **39 `SetNPCTopic`**: `mm6::setNpcTopic`, slots 0 to 2 only, event id 0 removes the topic. The MM7 special case for
   NPC 8 is skipped.
+- **34 `SummonItem`**: the sprite names the item. MM6.exe takes the first item drawn with it (0x42AAF5) and writes
+  only the item number into a cleared record (0x42AA10), so the summoned item is unidentified and carries that native
+  record into a save. A sprite no item uses summons a plain object.
 - **40 `MoveNPC`**: `mm6::moveNpc`, house 0 removes the NPC from any house. A move can stop the current house's room
   movie loop.
 - **41 `GiveItem`**: `mm6::giveEventItem` rolls a random item on the MM6 generator even when a fixed id is given. The

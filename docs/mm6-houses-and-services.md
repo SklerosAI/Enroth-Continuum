@@ -179,7 +179,8 @@ same line.
 - Mercenary and thieves' guilds (`MM6SkillGuild`) teach five skills each, chosen by house id. The price is 250 times
   Val at a mercenary guild and 100 times Val at a thieves' guild, with the merchant discount floored at a third.
   Learning sets the skill to 1. A short purse plays one house sound, a skill the class can't learn plays the error
-  sound.
+  sound. A member who knows every skill the guild can teach is sent elsewhere by class name, from `global.txt` for
+  the 18 MM6 classes and from `className` for the Minotaur Cleric classes.
 - Membership comes from NPC topics 381 to 397, which MM6 answers in the executable, not in `global.evt`. Joining takes
   the price from MM6's table, gives every character the membership award through the award variable write (chime and
   reaction for each), clears the recruiter's third topic and plays the joined speech on the active character.
@@ -286,6 +287,7 @@ and three slots for each of the 21 stables and boats. Stables are houses below 5
   sound 2) ends, capped by the vanilla 1.5 s for a coach and 2.5 s for a boat. The party's travel speeches 71 and 72
   have no voice line in MM6.exe.
 - Stables take part in the price-fixing quest. Each agrees once, and when all nine have agreed the quest is done.
+- With nobody able to act, a stable or boat shows no price and no routes.
 
 See [travel and maps](mm6-travel-and-maps.md) for the arrival side.
 

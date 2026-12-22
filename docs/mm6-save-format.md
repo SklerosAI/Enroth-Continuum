@@ -264,7 +264,15 @@ throws. It returns one of:
 | `MANUAL_SAVE_NOT_WRITTEN` | The write failed before the primary was replaced, the slot is unchanged | "Save failed, the slot was not changed" |
 | `MANUAL_SAVE_UNCONFIRMED` | The write failed after the primary may have been replaced | "Save could not be confirmed..." |
 
-A failed quick save rolls the quick-save index back. An autosave's outcome is only logged, gameplay goes on.
+A failed quick save rolls the quick-save index back. An autosave that isn't committed shows the same message and error
+sound, and gameplay goes on. Without a profile root (a RAM user filesystem, as in game tests without a test profile)
+it is only logged.
+
+An autosave or quick save file that doesn't pass the checks below, damaged, of another version, or a backup with no
+readable primary, doesn't block its slot. `writeNumberedSlotCandidate` first renames it to the first free
+`<file>.set-aside-N` (`detail::setAsideSaveFile`), logs a warning and writes the new save. The backup moves with an
+unreadable or missing primary, since the atomic writer refuses a backup-only slot. No slot list shows the set-aside
+files. A numbered slot still refuses, and the player can pick another one.
 
 `captureSessionSave` is read-only. It refuses when no map is settled, a map change is pending, the
 item on the cursor has no native record, or the map cache shape changed. It takes the raw owners from the session template (the owners

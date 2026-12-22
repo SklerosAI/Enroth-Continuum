@@ -59,7 +59,7 @@ std::vector<SavegameSlot> mm6LoadMenuSlots() {
         slot.header.name = info.header.displayName;
         if (slot.fileName == mm6::AUTOSAVE_SLOT) {
             slot.header.name = localization->str(LSTR_AUTOSAVE);
-        } else if (isMM6AutoOrQuickSaveSlot(slot.fileName)) {
+        } else if (slot.fileName != mm6::CRASH_AUTOSAVE_SLOT && isMM6AutoOrQuickSaveSlot(slot.fileName)) {
             slot.header.name = localization->str(LSTR_QUICKSAVE);
         }
         slot.header.locationName = info.header.mapFileName;

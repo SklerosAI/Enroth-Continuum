@@ -223,6 +223,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8JourneyProfile.cpp
         GameTests_MM8DungeonJourneyProfile.cpp
         GameTests_MM8CampaignEarnedProfile.cpp
+        GameTests_MM8CampaignLedger.cpp
         GameTests_MM8CampaignQuestBreadth.cpp
         GameTests_MM8WorldControlProfile.cpp
         GameTests_MM8WorldOwnershipJourney.cpp

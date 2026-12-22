@@ -233,7 +233,7 @@ static void drawAlerts() {
         }
     } else {
         for (int i = 0; i < pParty->pCharacters.size(); i++)
-            if (pParty->pCharacters[i].CanAct() && !pParty->pCharacters[i].timeToRecovery)
+            if (pParty->pCharacters[i].CanAct()) // TEMP red: a recovering member keeps its gem.
                 render->DrawQuad2D(alert, mm8HudAlertPosition(i));
     }
 }

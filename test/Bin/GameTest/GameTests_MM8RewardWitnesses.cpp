@@ -88,17 +88,22 @@ static int itemsOnGround(int lowest, int highest) {
     });
 }
 
-static int itemsEverywhere(int lowest, int highest) {
-    // Items with native numbers in the range on the cursor, in every active member's inventory and in the loaded map.
+static int itemsHeld(int lowest, int highest) {
+    // Items with native numbers in the range on the cursor and in every active member's inventory.
     const auto inRange = [=](const Item &item) {
         const int id = std::to_underlying(item.itemId);
         return id >= lowest && id <= highest;
     };
-    int result = itemsOnGround(lowest, highest) + inRange(pParty->pPickedItem);
+    int result = inRange(pParty->pPickedItem);
     for (const Character &member : pParty->pCharacters)
         for (InventoryConstEntry entry : member.inventory.entries())
             result += inRange(*entry);
     return result;
+}
+
+static int itemsEverywhere(int lowest, int highest) {
+    // Items with native numbers in the range on the cursor, in every active member's inventory and in the loaded map.
+    return itemsOnGround(lowest, highest) + itemsHeld(lowest, highest);
 }
 
 static void enterAtStartPoint(EngineController &game, std::string_view map) {
@@ -515,7 +520,7 @@ GAME_TEST(MM8RewardWitnesses, TopicItemRewardsRefuseOneReagentOrOneGoldShort) {
         ASSERT_EQ(refusal.opcode, EVENT_ShowMessage);
         const std::string refusalText = pNPCTopics.at(refusal.data.text_id - 1).pText;
         auto rewards = tapes.custom([row] { return itemsEverywhere(row->reward, row->reward); });
-        auto reagents = tapes.custom([] { return itemsEverywhere(200, 214); });
+        auto reagents = tapes.custom([] { return itemsHeld(200, 214); });
         auto gold = tapes.gold();
         auto topic = tapes.custom([&npc, row] { return static_cast<int>(topicSlot(npc, row->slot)); });
         auto shown = tapes.custom([row] { return topicButton(row->slot) != nullptr; });

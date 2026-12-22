@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -32,6 +33,23 @@
 
 MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames);
 std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow);
+
+static int fireballSprites() {
+    // Fireballs flying or bursting on the map.
+    return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &object) {
+        return object.uObjectDescID != 0 &&
+               (object.spriteId == SPRITE_SPELL_FIRE_FIREBALL || object.spriteId == SPRITE_SPELL_FIRE_FIREBALL_IMPACT);
+    });
+}
+
+static AccessibleVector<int> fireballBurstHeights() {
+    // How high the bursting Fireballs on the map are, rounded.
+    AccessibleVector<int> result;
+    for (const SpriteObject &object : pSpriteObjects)
+        if (object.uObjectDescID != 0 && object.spriteId == SPRITE_SPELL_FIRE_FIREBALL_IMPACT)
+            result.push_back(std::lround(object.vPosition.z));
+    return result;
+}
 
 GAME_TEST(MM7Combat, DragoonVitalsAdvanceAtEachPromotion) {
     game.startNewGame();
@@ -545,4 +563,33 @@ GAME_TEST(MM7Combat, NewGameDuringATurnBasedFireBoltKeepsTheNextTurnsMoving) {
     }
     EXPECT_EQ(turnBasedTape, tape(true));
     EXPECT_EQ(activeCharacterTape, tape(-1, 0, 1, 2, 3, 0, 1, -1, 1));
+}
+
+GAME_TEST(MM7Combat, FireballBurstingOnTheFloorHurtsThePartyAndAMonsterBehindIt) {
+    // A Fireball that burst on the floor hurt nobody, the floor hid the burst. The party looks down in a Castle
+    // Harmondale hall and casts one onto the floor in front of it, with a monster standing behind it.
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.AllMagic.setValue(true);
+    game.startNewGame();
+    game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(-3900, 900, 1), 180); // In the east hall, facing west along it.
+    engine->config->debug.NoActors.setValue(false);
+    for (Character &character : pParty->pCharacters)
+        character.health = 1000; // Health fixture, the party lives through its own Fireball.
+    const int monster = game.spawnMonster(Vec3f(-3700, 900, 1), MONSTER_GOBLIN_A, SPAWN_DUMMY)->id; // Out of sight, so not the target.
+
+    auto burstTape = tapes.custom([] { return fireballBurstHeights(); });
+    auto partyHpTape = tapes.totalHp();
+    auto monsterHpTape = actorTapes.hp(monster);
+    test.startTaping();
+    game.pressKey(PlatformKey::KEY_DELETE); // Look down.
+    game.tick(10);
+    game.releaseKey(PlatformKey::KEY_DELETE);
+    game.castQuickSpell(0, SPELL_FIRE_FIREBALL);
+    for (int frame = 0; frame < 30 && fireballSprites() > 0; ++frame)
+        game.tick(); // The Fireball flies down to the floor and bursts.
+    test.stopTaping();
+
+    EXPECT_CONTAINS(burstTape, tape(0)); // On the floor.
+    EXPECT_LT(partyHpTape.back(), partyHpTape.front());
+    EXPECT_LT(monsterHpTape.back(), monsterHpTape.front());
 }

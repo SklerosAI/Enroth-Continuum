@@ -157,6 +157,22 @@ static TestTape<int> objectCountTape(CommonTapeRecorder &tapes, int objectId) {
     });
 }
 
+static int fireballSprites() {
+    // Fireballs flying or bursting on the map.
+    return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &object) {
+        return object.uObjectDescID != 0 && (std::to_underlying(object.spriteId) == 1050 || std::to_underlying(object.spriteId) == 1051);
+    });
+}
+
+static AccessibleVector<int> fireballBurstHeights() {
+    // How high the bursting Fireballs on the map are, rounded.
+    AccessibleVector<int> result;
+    for (const SpriteObject &object : pSpriteObjects)
+        if (object.uObjectDescID != 0 && std::to_underlying(object.spriteId) == 1051)
+            result.push_back(std::lround(object.vPosition.z));
+    return result;
+}
+
 static void enterGoblinwatch(EngineController &game) {
     game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), Vec3f(-21456, -286, 193), 90); // In front of the dungeon door, facing it.
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
@@ -247,6 +263,36 @@ GAME_TEST(MM6ElementalSpells, Fireball) {
         EXPECT_EQ(farAwayHpTape.size(), 1);
         EXPECT_EQ(partyHpTape.size() == 2, pointBlank);
     }
+}
+
+GAME_TEST(MM6ElementalSpells, FireballBurstingOnTheFloorHurtsThePartyAndAMonsterBehindIt) {
+    // A Fireball that burst on the floor hurt nobody, the floor hid the burst. The party looks down in a Goblinwatch
+    // room and casts one onto the floor in front of it, with a monster standing behind it.
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_FIREBALL, CombinedSkillValue(10, MASTERY_NOVICE));
+    enterGoblinwatch(game);
+    for (Actor &actor : pActors)
+        actor.aiState = Disabled; // The goblins stay out of it.
+    for (Character &character : pParty->pCharacters)
+        character.health = 200; // Health fixture, the party lives through its own Fireball.
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(16700, -18900, 753), 180); // In the room past the stairs, facing west across it.
+    const int monster = game.spawnMonster(Vec3f(16880, -18900, 753), sturdyMonster(), SPAWN_DUMMY)->id; // Out of sight, so not the target.
+
+    auto burstTape = tapes.custom([] { return fireballBurstHeights(); });
+    auto partyHpTape = tapes.totalHp();
+    auto monsterHpTape = actorTapes.hp(monster);
+    test.startTaping();
+    game.pressKey(PlatformKey::KEY_DELETE); // Look down.
+    game.tick(10);
+    game.releaseKey(PlatformKey::KEY_DELETE);
+    castFromSpellbook(game, mm6::SPELL_FIREBALL);
+    for (int frame = 0; frame < 30 && fireballSprites() > 0; ++frame)
+        game.tick(); // The Fireball flies down to the floor and bursts.
+    test.stopTaping();
+
+    EXPECT_CONTAINS(burstTape, tape(752)); // On the floor.
+    EXPECT_LT(partyHpTape.back(), partyHpTape.front());
+    EXPECT_LT(monsterHpTape.back(), monsterHpTape.front());
 }
 
 GAME_TEST(MM6ElementalSpells, FireBlastAndPoisonSpray) {

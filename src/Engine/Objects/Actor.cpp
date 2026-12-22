@@ -5032,12 +5032,12 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
 
 /**
  * @param attack                        Area attack to look at.
- * @return                              Point that a target must see for the attack to reach it. In MM8 this is the
- *                                      center of the bursting sprite's collision sphere, otherwise the attack's
+ * @return                              Point that a target must see for the attack to reach it. For a bursting
+ *                                      sprite this is the center of its collision sphere, otherwise the attack's
  *                                      position.
  */
 static Vec3f aoeSightPoint(const AttackDescription &attack) {
-    if (engine->gameTitle() != GameTitle::MM8 || attack.pid.type() != OBJECT_Sprite)
+    if (attack.pid.type() != OBJECT_Sprite)
         return attack.pos;
     const SpriteObject &sprite = pSpriteObjects[attack.pid.id()];
     if (sprite.uObjectDescID == 0)

@@ -21,6 +21,7 @@
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -30,6 +31,7 @@
 #include "GUI/UI/UITransition.h"
 #include "Library/Lod/LodReader.h"
 #include "Utility/Exception.h"
+#include "Utility/Math/TrigLut.h"
 
 namespace travel_boundary_test {
 using ParkedHashes = std::map<std::string, size_t>;
@@ -430,4 +432,86 @@ GAME_TEST(MM8TravelBoundaryJourney, RefusedTravelKeepsParkedMapsAndRetryParksOnl
     testing::Test::RecordProperty("actual_refused_door_and_border_offers", 2);
     testing::Test::RecordProperty("actual_door_exit_and_border_transitions", 3);
     testing::Test::RecordProperty("actual_dialog_confirmations", exitOffered ? 3 : 2);
+}
+
+GAME_TEST(MM8TravelBoundaryJourney, PursuerStaysOnItsMapAndIsBackAtItsPostWhenThePartyReturns) {
+    // A monster chasing the party doesn't follow it through a dungeon door. When the party comes back out, the monster
+    // stands where it started and comes after the party again.
+    namespace tb = travel_boundary_test;
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Declared fixture. The pursuer can't wound the party.
+    const MapId island = engine->_currentLoadedMapId;
+    ASSERT_EQ(pMapTable->pInfos[island].fileName, "out01.odm");
+    const std::vector<tb::FaceExit> doors = tb::faceExits(true);
+    const auto door = std::ranges::find(doors, 501, &tb::FaceExit::event);
+    ASSERT_NE(door, doors.end());
+    const MapId temple = pMapTable->GetMapInfo(door->move.str);
+    ASSERT_TRUE(tb::useExitFace(game, door->event));
+    game.pressAndReleaseButton(BUTTON_LEFT, tb::cancel);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+
+    std::optional<Vec3f> post;
+    for (int turn : {1024, 512, 1536}) { // Behind the party, then to either side.
+        const int angle = (pParty->_viewYaw + turn) % 2048;
+        Vec3f point = pParty->pos + Vec3f(TrigLUT.cos(angle), TrigLUT.sin(angle), 0) * 1000;
+        bool water = false;
+        int face = -1;
+        point.z = ODM_GetFloorLevel(point, &water, &face) + 1;
+        if (!water && face == -1 && std::abs(point.z - pParty->pos.z) < 128) {
+            post = point;
+            break;
+        }
+    }
+    ASSERT_TRUE(post);
+    constexpr MonsterId soldier = static_cast<MonsterId>(4); // A lizardman soldier, which comes at the party until it's badly hurt.
+    const int pursuer = game.spawnMonster(*post, soldier)->id;
+    const auto here = [island, pursuer] {
+        // Loading frames and the temple have no pursuer to read.
+        return engine->_currentLoadedMapId == island && !pGameLoadingUI_ProgressBar->IsActive() && static_cast<size_t>(pursuer) < pActors.size();
+    };
+
+    auto chaseTape = actorTapes.aiState(pursuer);
+    auto closingTape = tapes.custom([pursuer] { return static_cast<int>((pActors[pursuer].pos - pParty->pos).length()); });
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 300 && closingTape.front() - closingTape.back() < 256; ++frame)
+        game.tick(); // The soldier notices the party and closes in.
+    test.stopTaping();
+    EXPECT_CONTAINS(chaseTape, Pursuing);
+    ASSERT_GE(closingTape.front() - closingTape.back(), 256);
+
+    auto mapTape = tapes.map();
+    auto postTape = tapes.custom([here, pursuer, at = *post] {
+        return here() ? std::optional(static_cast<int>((pActors[pursuer].pos - at).length())) : std::nullopt;
+    });
+    test.startTaping();
+    ASSERT_TRUE(tb::useExitFace(game, door->event));
+    game.pressAndReleaseButton(BUTTON_LEFT, tb::confirm);
+    tb::finishDungeonTransition(game, temple);
+    std::vector<tb::FaceExit> exits = tb::faceExits(false);
+    std::erase_if(exits, [&](const tb::FaceExit &candidate) { return pMapTable->GetMapInfo(candidate.move.str) != island; });
+    ASSERT_FALSE(exits.empty());
+    const auto sameEvent = std::ranges::find(exits, door->event, &tb::FaceExit::event);
+    if (tb::useExitFace(game, sameEvent == exits.end() ? exits.front().event : sameEvent->event))
+        game.pressAndReleaseButton(BUTTON_LEFT, tb::confirm);
+    tb::finishDungeonTransition(game, island);
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(island, temple, island));
+    const auto left = std::find(postTape.begin(), postTape.end(), std::nullopt);
+    ASSERT_NE(left, postTape.begin());
+    ASSERT_NE(left, postTape.end());
+    const auto returned = std::find_if(left, postTape.end(), [](const std::optional<int> &distance) { return distance.has_value(); });
+    ASSERT_NE(returned, postTape.end());
+    EXPECT_EQ(std::find(returned, postTape.end(), std::nullopt), postTape.end());
+    EXPECT_GE(**(left - 1), 256); // The soldier had left its post to chase the party.
+    EXPECT_LT(**returned, **(left - 1));
+
+    auto againTape = actorTapes.aiState(pursuer);
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 300 && !againTape.contains(Pursuing); ++frame)
+        game.tick(); // The soldier notices the party again.
+    test.stopTaping();
+    EXPECT_CONTAINS(againTape, Pursuing);
 }

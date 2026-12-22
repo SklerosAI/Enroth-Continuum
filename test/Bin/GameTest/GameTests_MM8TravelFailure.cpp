@@ -1,11 +1,15 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <functional>
+#include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
@@ -20,6 +24,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -27,6 +32,7 @@
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/MapTable.h"
@@ -213,6 +219,41 @@ static bool drewMainMenuRefusal(const TestMultiTape<DrawnText> &texts) {
     });
 }
 
+class ByteIdentities {
+ public:
+    int operator()(const std::optional<std::string> &bytes) {
+        // Numbers byte strings in the order they are first seen, and a missing one as -1.
+        if (!bytes)
+            return -1;
+        const auto found = std::ranges::find(_values, *bytes);
+        if (found != _values.end())
+            return static_cast<int>(found - _values.begin());
+        _values.push_back(*bytes);
+        return static_cast<int>(_values.size()) - 1;
+    }
+
+    const std::string &at(int id) const {
+        return _values.at(id);
+    }
+
+ private:
+    std::vector<std::string> _values;
+};
+
+static std::optional<std::string> saveBytes(std::string_view name) {
+    const std::string path = fmt::format("saves/{}", name);
+    return ufs->exists(path) ? std::optional<std::string>(ufs->read(path).str()) : std::nullopt;
+}
+
+static std::optional<std::string> parkedBytes(const std::string &name) {
+    const auto found = pMapDeltas.find(name);
+    return found == pMapDeltas.end() ? std::nullopt : std::optional<std::string>(found->second.str());
+}
+
+static bool mistformActive(const Character &character) {
+    return character.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active();
+}
+
 GAME_TEST(MM8TravelFailure, EveryStagedDepartureSurvivesAFailedDestination) {
     // A door, a scripted exit, a ride or a travel spell whose destination fails to load leaves the party where it set out.
     int choice = 0;
@@ -265,6 +306,54 @@ GAME_TEST(MM8TravelFailure, EveryStagedDepartureSurvivesAFailedDestination) {
         EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
         EXPECT_EQ(screenTape.back(), SCREEN_GAME);
     }
+}
+
+GAME_TEST(MM8TravelFailure, FailedWalkHomeFromTheArenaKeepsTheWoundsBuffsFoodAndDays) {
+    // The walk home from the Arena rests the party for five days and eats its food. When the destination fails to
+    // load, the party stands in the Arena as wounded, buffed, recovering and fed as it was before the walk.
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Declared fixture, so only the walk changes the hero's health.
+    const MapId away = reachArenaExit(game);
+    const MapId arena = engine->_currentLoadedMapId;
+    Character &hero = pParty->pCharacters[0];
+    hero.health = 1; // Declared wound.
+    hero.timeToRecovery = Duration::fromMinutes(30); // Declared recovery, far longer than the frames below.
+    ASSERT_TRUE(mm8::applyPersonalBuff(&hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM],
+        pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 7)); // Declared instead of cast. Only the walk's rest ends it.
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Apply(pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 8, 0, 0));
+    pParty->SetFood(4); // One ration short of the walk, so it leaves the party weak.
+    pParty->days_played_without_rest = 0;
+
+    auto mapTape = tapes.map();
+    auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    auto foodTape = tapes.food();
+    auto restlessTape = tapes.custom([] { return pParty->days_played_without_rest; });
+    auto heroismTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Active(); });
+    auto hpTape = charTapes.hp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto weakTape = charTapes.custom(0, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+    auto mistformTape = charTapes.custom(0, mistformActive);
+    auto statusTape = tapes.statusBar();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    game.tick(); // Record the departure before the input changes it.
+    mm8::testing::setDestinationLoadFailureForTest(away);
+    MM_AT_SCOPE_EXIT(mm8::testing::setDestinationLoadFailureForTest(MAP_INVALID));
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.skipLoadingScreen(); // The destination's loading screen runs into the Arena's.
+    test.stopTaping();
+
+    EXPECT_EQ(mapTape, tape(arena, away, arena));
+    EXPECT_EQ(dayTape, tape(dayTape.front(), dayTape.front() + 5, dayTape.front()));
+    EXPECT_EQ(foodTape, tape(4, 0, 4));
+    EXPECT_EQ(restlessTape, tape(0, 1, 0));
+    EXPECT_EQ(hpTape, tape(1, pParty->pCharacters[0].GetMaxHealth(), 1)); // The rollback replaces the characters, so `hero` is stale.
+    EXPECT_EQ(recoveringTape, tape(true, false, true));
+    EXPECT_EQ(weakTape, tape(false, true, false));
+    EXPECT_EQ(mistformTape, tape(true, false, true));
+    EXPECT_EQ(heroismTape, tape(true, false, true));
+    EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME);
 }
 
 GAME_TEST(MM8TravelFailure, FailedReturnToTheDepartureGoesToTheMainMenu) {
@@ -413,4 +502,182 @@ GAME_TEST(MM8TravelRollbackProfile, DISABLED_VerifyProfile) {
     test.stopTaping();
     EXPECT_EQ(mapTape, tape(temple, island));
     EXPECT_EQ(posTape.front(), saved->session->party().pos.xy());
+}
+
+GAME_TEST(MM8DoorFailureProfile, DISABLED_WriteProfile) {
+    // A door whose autosave or destination fails leaves the party and the autosave as the door found them, and the
+    // autosave written before a failed destination loads in a new process. This process fails the island temple's
+    // door three ways, then leaves the temple and saves.
+    const auto profile = mm8::startupSessionProfile();
+    ASSERT_TRUE(profile);
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Monsters at the doors can't hurt the party.
+    pParty->_questBits.set(static_cast<QuestBit>(403)); // The temple's recruit has joined, so arriving opens no offer.
+    pParty->pCharacters[0].health = 1; // Declared wound, which no door heals.
+    ASSERT_TRUE(mm8::applyPersonalBuff(&pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM],
+        pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 7)); // Declared instead of cast.
+    const MapId island = engine->_currentLoadedMapId;
+    const auto saves = *profile / "saves";
+    const auto writable = std::filesystem::status(saves).permissions();
+    constexpr auto writeBits = std::filesystem::perms::owner_write | std::filesystem::perms::group_write | std::filesystem::perms::others_write;
+    MM_AT_SCOPE_EXIT(std::error_code ignored; std::filesystem::permissions(saves, writable, ignored));
+    MM_AT_SCOPE_EXIT(mm8::testing::setDestinationLoadFailureForTest(MAP_INVALID));
+    const auto files = std::make_shared<ByteIdentities>();
+    const auto deltas = std::make_shared<ByteIdentities>();
+    const auto autosaveTape = [&] { return tapes.custom([files] { return (*files)(saveBytes("autosave.mm8")); }); };
+    const auto backupTape = [&] { return tapes.custom([files] { return (*files)(saveBytes("autosave.mm8.bak")); }); };
+    const auto islandTape = [&] { return tapes.custom([deltas] { return (*deltas)(parkedBytes("out01.ddm")); }); };
+    const auto templeTape = [&] { return tapes.custom([] { return pMapDeltas.contains("d05.dlv"); }); };
+    const auto readAutosave = [] {
+        return mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", engine->_mm8SessionResources->view());
+    };
+
+    // The autosave is written, then the temple fails to load.
+    const MapId temple = reachDungeonDoor(game);
+    {
+        auto mapTape = tapes.map();
+        auto timeTape = tapes.time();
+        auto posTape = tapes.custom([] { return pParty->pos.xy(); }); // The reloaded island settles the party onto its ground.
+        auto hpTape = charTapes.hp(0);
+        auto mistformTape = charTapes.custom(0, mistformActive);
+        auto autosaves = autosaveTape();
+        auto backups = backupTape();
+        auto templeParked = templeTape();
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+        game.tick(); // Record the departure. The open dialog keeps the clock stopped.
+        mm8::testing::setDestinationLoadFailureForTest(temple);
+        game.pressGuiButton("Transition_Yes");
+        game.skipLoadingScreen(); // The temple's loading screen runs into the island's.
+        test.stopTaping();
+        EXPECT_EQ(mapTape, tape(island, temple, island));
+        EXPECT_EQ(posTape, tape(posTape.front()));
+        EXPECT_EQ(hpTape, tape(1));
+        EXPECT_EQ(mistformTape, tape(true));
+        ASSERT_EQ(autosaves.size(), 2);
+        EXPECT_EQ(backups.back(), autosaves.front());
+        EXPECT_EQ(templeParked, tape(false));
+        EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
+        const auto departure = readAutosave();
+        ASSERT_TRUE(departure);
+        EXPECT_FALSE(departure->fromBackup);
+        EXPECT_EQ(departure->session->header().mapName(), "out01.odm");
+        EXPECT_EQ(departure->session->party().playing_time, timeTape.front());
+        EXPECT_EQ(departure->session->party().pos.xy(), posTape.front());
+        EXPECT_EQ(departure->session->party().pCharacters[0].health, 1);
+        EXPECT_EQ(departure->session->party().pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].expireTime,
+            pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].expireTime);
+        EXPECT_FALSE(departure->session->mapDeltas().contains("d05.dlv")); // The temple that failed to load left nothing in the save.
+    }
+
+    // The autosave is refused, then the temple fails to load.
+    reachDungeonDoor(game);
+    {
+        auto mapTape = tapes.map();
+        auto hpTape = charTapes.hp(0);
+        auto mistformTape = charTapes.custom(0, mistformActive);
+        auto autosaves = autosaveTape();
+        auto backups = backupTape();
+        auto templeParked = templeTape();
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+        game.tick(); // Record the departure before the input changes it.
+        std::filesystem::permissions(saves, writable & ~writeBits);
+        mm8::testing::setDestinationLoadFailureForTest(temple);
+        game.pressGuiButton("Transition_Yes");
+        game.skipLoadingScreen();
+        std::filesystem::permissions(saves, writable);
+        test.stopTaping();
+        EXPECT_EQ(mapTape, tape(island, temple, island));
+        EXPECT_EQ(hpTape, tape(1));
+        EXPECT_EQ(mistformTape, tape(true));
+        EXPECT_EQ(autosaves.size(), 1);
+        EXPECT_EQ(backups.size(), 1);
+        EXPECT_EQ(templeParked, tape(false));
+        EXPECT_CONTAINS(statusTape, std::string("MM8 save could not be confirmed."));
+        EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
+    }
+
+    // The autosave is refused, and the party walks into the temple.
+    reachDungeonDoor(game);
+    int parkedIsland = -1;
+    {
+        auto mapTape = tapes.map();
+        auto hpTape = charTapes.hp(0);
+        auto mistformTape = charTapes.custom(0, mistformActive);
+        auto autosaves = autosaveTape();
+        auto backups = backupTape();
+        auto parked = islandTape();
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+        game.tick(); // Record the departure before the input changes it.
+        std::filesystem::permissions(saves, writable & ~writeBits);
+        game.pressGuiButton("Transition_Yes");
+        game.skipLoadingScreen();
+        std::filesystem::permissions(saves, writable);
+        test.stopTaping();
+        ASSERT_EQ(engine->_currentLoadedMapId, temple);
+        EXPECT_EQ(mapTape, tape(island, temple));
+        EXPECT_EQ(hpTape, tape(1));
+        EXPECT_EQ(mistformTape, tape(true));
+        EXPECT_EQ(autosaves.size(), 1);
+        EXPECT_EQ(backups.size(), 1);
+        ASSERT_EQ(parked.size(), 2); // The island is parked in memory even though its autosave was refused.
+        parkedIsland = parked.back();
+        EXPECT_CONTAINS(statusTape, std::string("MM8 save could not be confirmed."));
+    }
+
+    // The temple's exit writes the next autosave, which carries the island the refused autosave left in memory.
+    standFacing(game, 501);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    {
+        auto mapTape = tapes.map();
+        auto timeTape = tapes.time();
+        auto autosaves = autosaveTape();
+        auto backups = backupTape();
+        test.startTaping();
+        game.tick(); // Record the departure. The open dialog keeps the clock stopped.
+        game.pressGuiButton("Transition_Yes");
+        game.skipLoadingScreen();
+        test.stopTaping();
+        ASSERT_EQ(engine->_currentLoadedMapId, island);
+        EXPECT_EQ(mapTape, tape(temple, island));
+        ASSERT_EQ(autosaves.size(), 2);
+        EXPECT_EQ(backups, tape(backups.front(), autosaves.front()));
+        const auto departure = readAutosave();
+        ASSERT_TRUE(departure);
+        EXPECT_EQ(departure->session->header().mapName(), "d05.blv");
+        EXPECT_EQ(departure->session->party().playing_time, timeTape.front());
+        EXPECT_EQ(departure->session->party().pCharacters[0].health, 1);
+        EXPECT_TRUE(mistformActive(departure->session->party().pCharacters[0]));
+        ASSERT_TRUE(departure->session->mapDeltas().contains("out01.ddm"));
+        EXPECT_TRUE(departure->session->mapDeltas().at("out01.ddm").str() == deltas->at(parkedIsland));
+    }
+    saveClassProfile(game, true); // Ordinary arrival checkpoint satisfies the existing exact-profile reader guard.
+}
+
+GAME_TEST(MM8DoorFailureProfile, DISABLED_VerifyProfile) {
+    // The temple exit's autosave loads in a new process with the wound and the buff, and the exit then reaches the island.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    loadClassProfile(game, "autosave.mm8");
+    auto mapTape = tapes.map();
+    auto hpTape = charTapes.hp(0);
+    auto mistformTape = charTapes.custom(0, mistformActive);
+    test.startTaping();
+    game.tick(); // Record the loaded party before the input changes it.
+    standFacing(game, 501);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    game.pressGuiButton("Transition_Yes");
+    game.skipLoadingScreen();
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(temple, island));
+    EXPECT_EQ(hpTape, tape(1));
+    EXPECT_EQ(mistformTape, tape(true));
 }

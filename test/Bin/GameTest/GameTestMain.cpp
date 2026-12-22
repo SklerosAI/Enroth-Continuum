@@ -154,6 +154,10 @@ static constexpr std::string_view mm8TravelRollbackProfileWriteFilter = "MM8Trav
 static constexpr std::array<std::string_view, 2> mm8TravelRollbackProfileFilters = {
     mm8TravelRollbackProfileWriteFilter, "MM8TravelRollbackProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8DoorFailureProfileWriteFilter = "MM8DoorFailureProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8DoorFailureProfileFilters = {
+    mm8DoorFailureProfileWriteFilter, "MM8DoorFailureProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8DungeonPassageProfileWriteFilter = "MM8DungeonPassageProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 2> mm8DungeonPassageProfileFilters = {
     mm8DungeonPassageProfileWriteFilter, "MM8DungeonPassageProfile.DISABLED_VerifyProfile",
@@ -1229,6 +1233,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8WeaponEffectProfileWriteFilter ||
             filter == mm8AlchemyDamageProfileWriteFilter || filter == mm8BorderProfileWriteFilter || filter == mm8BorderRollbackProfileWriteFilter ||
             filter == mm8TravelRollbackProfileWriteFilter || filter == mm8WalkingSaveProfileWriteFilter || filter == mm8CombatSaveProfileWriteFilter ||
+            filter == mm8DoorFailureProfileWriteFilter ||
             filter == mm8DungeonPassageProfileWriteFilter ||
             filter == mm8DungeonReturnProfileWriteFilter || filter == mm8WorldReturnProfileWriteFilter ||
             filter == mm8MapMusicProfileWriteFilter ||
@@ -1300,6 +1305,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8RecruitOfferProfileFilters, filter) ||
             std::ranges::contains(mm8BorderRollbackProfileFilters, filter) || std::ranges::contains(mm8WalkingSaveProfileFilters, filter) ||
             std::ranges::contains(mm8CombatSaveProfileFilters, filter) || std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
+            std::ranges::contains(mm8DoorFailureProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
             std::ranges::contains(mm8MapMusicProfileFilters, filter) ||
             std::ranges::contains(mm8WorldReturnProfileFilters, filter) ||

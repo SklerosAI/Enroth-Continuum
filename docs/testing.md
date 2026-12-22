@@ -1087,6 +1087,14 @@ backs away from the edge and writes `save000.mm8`. The second process loads it a
 order through the same guard. The writer enters the island temple, fails the island as the destination of its exit,
 writes `save000.mm8` inside the temple and checks that every map other than the temple is byte-identical to the
 departure autosave. The second process loads it and leaves through the same exit.
+`MM8DoorFailureProfile.DISABLED_WriteProfile` and `MM8DoorFailureProfile.DISABLED_VerifyProfile` run in that order
+through the same guard. The writer wounds the hero and declares Mistform, then confirms the island temple's door three
+times. The first try writes its autosave and the temple fails to load. The second try finds the saves folder
+read-only and the temple fails again. The third try is refused its autosave and walks in. The first try's autosave
+must hold the party as the door found it, the later tries must leave that autosave and its backup alone, and no try
+may change the wound or the buff. Neither failed try may park the temple. The temple's exit then writes
+the next autosave, which must hold the island the refused autosave parked in memory. The second process loads that
+autosave and leaves through the same exit, still wounded and buffed.
 
 `MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` uses `MM8_DUNGEON_CAPTURE_STEM` for five frames:
 `special-entrance`, `still-entrance`, `still-side`, `return-offer` and `returned`. Reserve all five before running.

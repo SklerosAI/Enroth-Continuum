@@ -202,7 +202,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M38 | Loading a save in the turn-based movement phase blocked spells | engine | bounded accepted | See R9 acceptance note below. |
 | M39 | Monsters summoned by monsters got the wrong ally | engine | bounded accepted | A summoned minion takes its hostile or party-side summoner's ally and strikes its foe, never the summoner |
 | M40 | Asynchronous mouse broke mouse look | interface | n/a | No patch needed. Mouse input comes through SDL, there is no asynchronous DirectInput mouse |
-| M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | unchecked | |
+| M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | bounded accepted | English `items.txt` names its five special items as `spcitems.txt` does, and a Pirate Keep chest's Mace of the Sun shows Elemental Slaying in its popup. Localized tables still match only each other, as vanilla did |
 | M42 | Shops couldn't repair or sell some artifacts | engine | shared | MM8-only `fix_mm8_artifact_shop_services`, default on. `MM8ShopRules.h`, native/corrected input controls |
 | M43 | Lava hurt a party in the air | engine | bounded accepted | Authored d38 lava burns a standing party, a jump defers the burn to touchdown |
 | M44 | Memory leak in mipmap generation | crash | n/a | |

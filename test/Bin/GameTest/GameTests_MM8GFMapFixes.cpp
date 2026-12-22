@@ -2,6 +2,7 @@
 #include <cmath>
 #include <numbers>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Objects/Decoration.h"
@@ -27,6 +29,7 @@ static constexpr Vec3f kSouthChestFront(-1943, -3623, 65); // On the floor west 
 static constexpr Vec3f kWestChestFront(-2697, 389, -191); // On the floor east of the raised Pirate Keep chest in sector 20.
 static constexpr Vec3f kEepChestFront(-744, -768, -511); // On the floor west of the raised Church of Eep chest.
 static constexpr Vec3f kEepChestSide(-512, -1016, -383); // On the raised floor south of the Church of Eep chest.
+static constexpr ItemId kMaceOfTheSun = static_cast<ItemId>(538); // A special item, authored in Abandoned Pirate Keep chest 3.
 
 static void startWithMapFix(EngineController &game, TestController &test, ConfigEntry<bool> *fix, bool fixed) {
     // Opens games.lod with the fix on or off and starts a new game from it.
@@ -223,4 +226,32 @@ GAME_TEST(MM8GFMapFixes, ChurchOfEepChestFrontOpensTheChest) {
 
         EXPECT_EQ(windowTape, fixed ? tape(-1, 1, -1, 1, -1, 1, -1, 1, -1) : tape(-1, 1, -1));
     }
+}
+
+GAME_TEST(MM8GFSpecialItems, PirateKeepMaceOfTheSunShowsItsEnchantment) {
+    // A special item takes its enchantment from the "of ..." name that items.txt gives it. The Mace of the Sun in an
+    // Abandoned Pirate Keep chest is named for Elemental Slaying, and its popup in the chest shows that enchantment.
+    createClassProfileHero(game);
+    learnToDisarmEveryTrap();
+    enterMap(game, pMapTable->GetMapInfo("d32.blv"), kSouthChestFront);
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    auto textTape = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+
+    clickChestFace(game, 2137, kSouthChestFront);
+    const InventoryEntry mace = vChests[3].inventory.find(kMaceOfTheSun);
+    ASSERT_TRUE(mace);
+    ASSERT_EQ(mace.zone(), INVENTORY_ZONE_GRID);
+    const Pointi point = chestTable[vChests[3].chestTypeId].inventoryOffset + mace.geometry().topLeft() * 32 + Pointi(16, 16);
+    game.pressButton(BUTTON_RIGHT, mm8ChestScreenPoint(point));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+
+    const std::string special = fmt::format("{}: {}", localization->str(LSTR_SPECIAL),
+        pItemTable->specialEnchantments[ITEM_ENCHANTMENT_ELF_SLAYING].description); // MM8's Elemental Slaying is the row MM7 names Elf Slaying.
+    EXPECT_EQ(windowTape, tape(-1, 3));
+    EXPECT_CONTAINS(textTape.flatten(), pItemTable->items[kMaceOfTheSun].name);
+    EXPECT_CONTAINS(textTape.flatten(), special);
 }

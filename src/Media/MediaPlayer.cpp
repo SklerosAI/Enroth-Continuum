@@ -555,14 +555,16 @@ class Movie : public IMovie {
                 lastvideopts = packet.pts;
                 video.decode_frame(&packet);
 
-                render->BeginScene2D();
-                // create texture from buffer
-                // TODO(captainurist): no need to copy here.
-                RgbaImage frameImage = RgbaImage::copy(static_cast<const Color *>(video.last_frame.data()), pMovie_Track->GetWidth(), pMovie_Track->GetHeight());
-                tex = GraphicsImage::Create(std::move(frameImage));
+                if (video.last_frame) { // A packet that fails to decode leaves no frame.
+                    render->BeginScene2D();
+                    // create texture from buffer
+                    // TODO(captainurist): no need to copy here.
+                    RgbaImage frameImage = RgbaImage::copy(static_cast<const Color *>(video.last_frame.data()), pMovie_Track->GetWidth(), pMovie_Track->GetHeight());
+                    tex = GraphicsImage::Create(std::move(frameImage));
 
-                render->DrawImage(tex.get(), calculateVideoRectangle(*pMovie_Track));
-                render->Present();
+                    render->DrawImage(tex.get(), calculateVideoRectangle(*pMovie_Track));
+                    render->Present();
+                }
             }
 
             MessageLoopWithWait();
@@ -676,7 +678,8 @@ class Movie : public IMovie {
                     // Decode video frame and show
                     _lastVideoPts = _binkPacket.pts;
                     video.decode_frame(&_binkPacket);
-                    _renderTexture(video.last_frame);
+                    if (video.last_frame) // A packet that fails to decode leaves no frame.
+                        _renderTexture(video.last_frame);
                 }
 
                 av_packet_unref(&_binkPacket);

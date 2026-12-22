@@ -234,6 +234,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8QuestRepairsProfile.cpp
         GameTests_MM8ItemContinuationProfile.cpp
         GameTests_MM8ItemProducers.cpp
+        GameTests_MM8RewardWitnesses.cpp
         GameTests_MM8ItemUse.cpp
         GameTests_MM8PartyStores.cpp
         GameTests_MM8Overlays.cpp

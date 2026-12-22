@@ -29,6 +29,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
@@ -39,11 +40,12 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/TownHall.h"
 
-#include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
 
 namespace {
+
+constexpr int charlesQuixoteNpcId = 17;
 
 bool allArtifactsEnabled() {
     return mm7::mods::allArtifactsStorageEnabled(engine->gameTitle());
@@ -867,6 +869,9 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsTheP
         ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
         engine->config->debug.NoDamage.setValue(true); // Wromthrax breathes on the party.
         game.startNewGame();
+        // Declared fixture: Charles Quixote rides with the party, and the cave's load script wakes Wromthrax for him.
+        pNPCStats->pNPCData[charlesQuixoteNpcId].flags |= NPC_HIRED;
+        pParty->CountHirelings();
         game.teleportTo(MAP_WROMTHRAXS_CAVE, Vec3f(), 0);
         ASSERT_EQ(pActors.size(), 1); // Wromthrax.
         ScopedRollback refill(&pMapTable->pInfos[MAP_WROMTHRAXS_CAVE].respawnIntervalDays, 0u); // The cave refills on every visit.
@@ -884,20 +889,8 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsTheP
         test.startTaping();
 
         pActors[0].hp = 1;
-        pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: Wromthrax is awake, one blow from death.
-        bool facing = false;
-        for (auto [offset, yaw] : {std::pair(Vec3f(0, -300, 0), 90), std::pair(Vec3f(-300, 0, 0), 0),
-                                   std::pair(Vec3f(0, 300, 0), 270), std::pair(Vec3f(300, 0, 0), 180)}) {
-            game.teleportTo(MAP_WROMTHRAXS_CAVE, pActors[0].pos + offset, yaw);
-            try {
-                game.pointMouseAtActor(0);
-            } catch (const Exception &) {
-                continue; // A wall is in the way.
-            }
-            facing = true;
-            break;
-        }
-        ASSERT_TRUE(facing);
+        pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: Wromthrax is hostile, one blow from death.
+        game.teleportTo(MAP_WROMTHRAXS_CAVE, pActors[0].pos - Vec3f(0, 300, 0), 90); // South of Wromthrax, facing him.
         game.tick(); // Wromthrax faces the party, alive with his sandals.
         for (int frame = 0; frame < 300 && pActors[0].aiState != Dead; frame++) { // Blows can miss, then Wromthrax falls.
             game.pressAndReleaseKey(PlatformKey::KEY_A);

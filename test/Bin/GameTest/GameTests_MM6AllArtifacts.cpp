@@ -361,8 +361,9 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
         startNewGameThroughInput(game);
         engine->config->debug.NoDamage.setValue(true); // The hive's monsters attack the party.
         const MapId hive = pMapTable->GetMapInfo("hive.blv");
-        const Vec3f nextToChest(-3000, 4182, -1777); // West of chest 4.
-        game.teleportTo(hive, nextToChest, 180); // Back to the chest, so a click throws.
+        const Vec3f nextToChest(-3000, 4182, -1777); // West of chest 4, on a ledge above a ramp that runs south.
+        mm6::chestTitleState().lcgState = hiveArtifactLuck;
+        game.teleportTo(hive, nextToChest, 0, -20); // Looking down at chest 4.
         pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 0, 0, -1);
         auto segments = tapes.lineSegments();
         auto purple = [&] { // Purple lines in each distinct frame.
@@ -372,18 +373,19 @@ GAME_TEST(MM6AllArtifacts, WizardEyeShowsArtifactsInPurple) {
         };
         test.startTaping();
 
+        game.pointMouseAtFace(2960);
+        game.pressAndReleaseButton(BUTTON_LEFT); // Opens chest 4, which rolls artifact 415.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaves artifact 415 in the chest.
+        game.tick();
+        game.teleportTo(hive, nextToChest, 270); // Facing down the ramp.
+        pParty->setHoldingItem(Item(static_cast<ItemId>(420))); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         Actor *wyrm = game.spawnMonster(pParty->pos + ahead * 400, static_cast<MonsterId>(39), SPAWN_DUMMY);
         wyrm->hp = 1;
         wyrm->carriedItemId = static_cast<ItemId>(400); // Declared fixture: the wyrm carries an artifact.
-        game.tick();
-        openHiveChest4(game);
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaves artifact 415 in the chest.
-        game.tick();
-        game.teleportTo(hive, nextToChest, 180);
-        pParty->setHoldingItem(Item(static_cast<ItemId>(420))); // Declared fixture: the party holds a relic.
-        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
-        game.tick();
         for (int frame = 0; frame < 300 && wyrm->aiState != Dead; frame++) { // Blows can miss, then the wyrm falls.
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();

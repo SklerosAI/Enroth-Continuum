@@ -11,6 +11,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
@@ -770,6 +771,7 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         MM8AllArtifactsFlag mod(allArtifacts);
         engine->config->debug.NoDamage.setValue(true); // Garrote Gorge's dragons may attack the party.
         createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
         game.teleportTo(cave, Vec3f(223, -8, 170), 191); // Where the Garrote Gorge door puts the party, facing into the cave.
         for (ItemId item : {artifact, relic})
             pParty->mm8GeneratedArtifacts[mm8::artifactCollectionIndex(item)] = true; // Declared fixture: rolls made both.
@@ -795,8 +797,8 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
         }
-        travel(game, 501); // The cave's exit to Garrote Gorge.
-        travel(game, 502); // The cave entrance.
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, gorge)); // The cave's exit to Garrote Gorge.
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
 
         EXPECT_EQ(mapTape, tape(cave, gorge, cave));
         EXPECT_EQ(corpseTape, tape(0, 1, 0));

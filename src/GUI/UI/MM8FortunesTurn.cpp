@@ -94,9 +94,22 @@ std::string currentMap() {
     return ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
-std::string eventPrefix(const EvtContext &context) {
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+int loadedGeneration() {
+    return uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+}
+
+std::string eventPrefix(const EvtContext &context, int generation) {
     return fmt::format("{}:event:{}:{}:{}:{}:", currentMap(), generation, std::to_underlying(context.source), context.objectPid.packed(), context.eventId);
+}
+
+/**
+ * A pending paid offer already holds the ore the player handed in, so it stays claimable after its map refills.
+ *
+ * @param receipt                       Receipt to check.
+ * @return                              Whether `receipt` outlives a refill of its map.
+ */
+bool survivesRefill(const FortuneOffer &receipt) {
+    return receipt.kind == FortuneSource::PaidService && !receipt.consumed;
 }
 
 MM8ItemRecord snapshot(const Item &item) {
@@ -156,7 +169,7 @@ void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int g
         if (!identity)
             continue;
         const bool currentMap = receipt.mapName == nativeMap && generation >= 0;
-        const bool retiredGeneration = currentMap && identity->generation < generation; // Lookups compose only the loaded generation, so even a pending older key is unreachable.
+        const bool retiredGeneration = currentMap && identity->generation < generation && !survivesRefill(receipt); // Other lookups compose only the loaded generation.
         const bool removedCorpse = currentMap && identity->generation == generation && receipt.kind == FortuneSource::Corpse &&
             std::ranges::find(removedActorPids, receipt.objectPid) != removedActorPids.end();
         if (retiredGeneration || removedCorpse) {
@@ -177,7 +190,7 @@ void compactLiveFortuneOffers() {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
         (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
         return;
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
+    const int generation = loadedGeneration();
     std::vector<uint32_t> removed;
     for (const auto &actor : pActors)
         if (actor.aiState == Removed && actor.id >= 0 && actor.id <= Pid::ID_MAX)
@@ -203,8 +216,7 @@ MonsterLootOffer rollCorpseFortune(const Actor &actor) {
 }
 
 std::string corpseFortuneKey(int actor) {
-    const int generation = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->dlv.respawnCount : pOutdoor->ddm.respawnCount;
-    return fmt::format("{}:corpse:{}:{}", currentMap(), generation, actor);
+    return fmt::format("{}:corpse:{}:{}", currentMap(), loadedGeneration(), actor);
 }
 
 bool corpseFortuneConsumed(int actor) {
@@ -341,10 +353,12 @@ bool resumeFortuneEvent(const EvtContext &context) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || pParty->mm8Fortune.offers.empty() || context.duringMapLoad ||
         (current_screen_type != SCREEN_GAME && current_screen_type != SCREEN_HOUSE && current_screen_type != SCREEN_NPC_DIALOGUE))
         return false;
-    const auto prefix = eventPrefix(context);
+    const auto prefix = eventPrefix(context, loadedGeneration());
     bool handled = false;
     for (const auto &[key, receipt] : pParty->mm8Fortune.offers) {
-        if (!key.starts_with(prefix) || !offerIdentity(key, receipt) || receipt.kind == FortuneSource::Corpse)
+        const auto identity = offerIdentity(key, receipt);
+        if (!identity || receipt.kind == FortuneSource::Corpse ||
+            !key.starts_with(survivesRefill(receipt) ? eventPrefix(context, identity->generation) : prefix))
             continue;
         // Consumed transactions return to the native prerequisites. Refill or an authored MapVar reset may
         // legitimately make a source available again; only a pending, already side-effected offer bypasses them.
@@ -366,7 +380,7 @@ bool captureFortuneRandomReward(const EvtContext &context, const EvtInstruction 
     const auto level = ir.data.give_item_descr.treasure_level;
     if (!isRandomTreasureLevel(level))
         return false;
-    const auto prefix = eventPrefix(context) + std::to_string(ir.step) + ":";
+    const auto prefix = eventPrefix(context, loadedGeneration()) + std::to_string(ir.step) + ":";
     const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);
     auto receipt = eventOffer(context, ir.step, paidService ? FortuneSource::PaidService : FortuneSource::ClickedRandom);
@@ -383,7 +397,7 @@ bool captureFortuneBookshelf(const EvtContext &context, int instruction, std::sp
     if (!randomRewardEnabled() || !clickedLootCaptureActive() || choices.empty())
         return false;
     compactLiveFortuneOffers();
-    const auto prefix = eventPrefix(context) + std::to_string(instruction) + ":";
+    const auto prefix = eventPrefix(context, loadedGeneration()) + std::to_string(instruction) + ":";
     const uint32_t transaction = nextTransaction(prefix);
     const auto key = prefix + std::to_string(transaction);
     auto receipt = eventOffer(context, instruction, FortuneSource::Bookshelf);

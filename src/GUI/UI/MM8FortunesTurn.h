@@ -13,9 +13,9 @@ class EvtInstruction;
 namespace mm8 {
 /**
  * Erases the canonical receipts of `nativeMap` that can never be claimed again: every receipt of an older
- * generation, a corpse receipt whose actor is Removed, and each consumed world source's older serials. A source
- * keeps its numerically latest consumed serial. Other maps, unknown receipts and the current generation's other
- * pending receipts survive.
+ * generation except a pending paid offer, a corpse receipt whose actor is Removed, and each consumed world source's
+ * older serials. A source keeps its numerically latest consumed serial. Other maps, unknown receipts, pending paid
+ * offers and the current generation's other pending receipts survive.
  *
  * @param state                         Receipts to compact.
  * @param nativeMap                     Lowercase file name of the loaded map.

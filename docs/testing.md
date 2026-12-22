@@ -743,6 +743,17 @@ disposable-profile guards. The writer leaves two library shelf counts in the par
 second process loads that save, walks back into the library, uses both shelves and quicksaves. The third loads the
 quicksave, finds both counts and rewrites no save.
 
+`MM8UseCountLatches.*` clicks shipped MM8 objects that keep a use count or a once-only state. It covers the three gold
+fountains, the d18 levers, the d10 crystal puzzle, the d24 gates, the d29 and d46 wall clicks, the d19 guard doors,
+the Dagger Wound stone gates, the out13 offering and an emptied island barrel. Each is checked on repeat clicks, and
+most through a real door out of the map and back. The fountains, the d18 levers, the d24 gates and the barrel are also
+checked across a refill of their map. The exact disabled `MM8UseCountProfile.DISABLED_WriteProfile`,
+`MM8UseCountProfile.DISABLED_ContinueProfile` and `MM8UseCountProfile.DISABLED_VerifyRetainedProfile` run in three
+separate processes through the same native disposable-profile guards, with monsters left in. The writer uses the
+Ravenshore fountain once, starts the d10 crystal puzzle, leaves d10 and saves in Ravenshore. The second process loads
+that save, takes the fountain's last payout, moves the puzzle on and quicksaves. The third loads the quicksave, finds
+the fountain refusing and the puzzle where it was left, and rewrites no save.
+
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
 chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
 vanilla turn-mode and quit cues.

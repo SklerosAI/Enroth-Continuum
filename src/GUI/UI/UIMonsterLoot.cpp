@@ -758,7 +758,7 @@ void updateFortunesTurnToggles() {
     const char *otherTooltip = title == GameTitle::MM7 ?
         "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties, ore trades and weapon enchantments. Monster loot unchanged." :
         title == GameTitle::MM8 ?
-        "Fortune's Turn: reroll chests, native random rewards, bookshelves, bounties, ore and Topaz trades and successful weapon enchantments. Monster loot unchanged." :
+        "Fortune's Turn: reroll chests, native random rewards, bookshelves, bounties and successful weapon enchantments. Monster loot unchanged." :
         "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
     if (!monsters) // A legacy chest-only launch has no other reward popups.
         otherTooltip = "Fortune's Turn: reroll chests. Monster loot unchanged.";

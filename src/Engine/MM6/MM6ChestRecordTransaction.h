@@ -177,6 +177,7 @@ inline std::array<bool, 30> chestSectionArtifacts(std::span<const std::uint8_t> 
  */
 inline void releaseRespawnedChestArtifacts(std::span<const std::uint8_t> chestSection, std::span<const std::uint8_t> shippedSection,
                                            const std::array<std::uint8_t, 30> &pickedUp, std::array<std::uint8_t, 30> *found) {
+    return;
     const std::array<bool, 30> discarded = chestSectionArtifacts(chestSection);
     const std::array<bool, 30> shipped = chestSectionArtifacts(shippedSection);
     for (int i = 0; i < 30; ++i)

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <utility>
@@ -31,39 +30,28 @@ inline void initializeArtifactCollection() {
 }
 
 /**
- * @return                              The artifacts the random artifact rolls skip besides the generated ones, with no
- *                                      cap of 13 on the generated ones, or `nullptr` outside an MM6 game. With the All
- *                                      Artifacts mod these are the collected ones. Without it they are the ones the
- *                                      party picked up, or all 30 once it picked up 13.
+ * @return                              The collected flags the random artifact rolls skip besides the generated ones,
+ *                                      with no cap of 13, or `nullptr` when the All Artifacts mod is off and MM6.exe's
+ *                                      rule applies.
  */
 inline const std::array<std::uint8_t, 30> *collectedArtifactExclusion() {
-    if (!engine || !pParty || engine->gameTitle() != GameTitle::MM6)
+    if (!engine || !pParty || !mods::allArtifactsEnabled(engine->gameTitle()))
         return nullptr;
-    static std::array<std::uint8_t, 30> excluded;
-    if (mods::allArtifactsEnabled(engine->gameTitle())) {
-        initializeArtifactCollection();
-        excluded = artifactCollection().collected;
-    } else {
-        const ArtifactCollection &owner = artifactCollection();
-        excluded = owner.initialized ? owner.collected : scanPartyOwnedChestArtifacts(GameTitle::MM6, *pParty).value();
-        if (std::ranges::count(excluded, 1) >= 13)
-            excluded.fill(1);
-    }
-    return &excluded;
+    initializeArtifactCollection();
+    return &artifactCollection().collected;
 }
 
 /**
- * Marks an artifact picked up, with the All Artifacts mod on or off. Called when an item reaches the cursor or a
- * backpack.
+ * Marks an artifact collected when the All Artifacts mod is on. Called when an item reaches the cursor or a backpack.
  *
  * @param itemId                        Item the party just got.
  */
 inline void recordArtifactAcquisition(ItemId itemId) {
-    const int id = std::to_underlying(itemId);
-    if (!engine || !pParty || engine->gameTitle() != GameTitle::MM6 || id < 400 || id > 429)
+    if (!collectedArtifactExclusion())
         return;
-    initializeArtifactCollection();
-    artifactCollection().collected[id - 400] = 1;
+    const int id = std::to_underlying(itemId);
+    if (id >= 400 && id <= 429)
+        artifactCollection().collected[id - 400] = 1;
 }
 
 } // namespace mm6

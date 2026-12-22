@@ -34,8 +34,9 @@ struct ChestBaseItemPick {
  * @param regularWeights                Weights of items 1..399 at that treasure level.
  * @param generatedArtifactFlags        Generated flags of artifacts 400..429.
  * @param rngState                      MM6 gameplay LCG state.
- * @param collectedArtifactFlags        Artifacts 400..429 the roll skips besides the generated ones, with no cap of 13,
- *                                      see `collectedArtifactExclusion`. `nullptr` keeps MM6.exe's rule.
+ * @param collectedArtifactFlags        Collected flags of artifacts 400..429 under the All Artifacts mod. The roll
+ *                                      then skips these instead of the generated ones, with no cap of 13. `nullptr`
+ *                                      keeps MM6.exe's rule.
  * @return                              Picked id with the next LCG state and generated flags, or `std::nullopt` for
  *                                      weights or flags the original would misread.
  */
@@ -79,8 +80,8 @@ inline std::optional<ChestBaseItemPick> pickChestBaseItemId(
 
     // The original ANY path draws this candidate at every treasure tier.
     const int artifactIndex = draw() % 30;
-    const bool artifactAvailable = !generatedArtifactFlags[artifactIndex] &&
-                                   (collectedArtifactFlags ? !(*collectedArtifactFlags)[artifactIndex] : artifactsGenerated < 13);
+    const bool artifactAvailable = collectedArtifactFlags ? !(*collectedArtifactFlags)[artifactIndex]
+                                                          : !generatedArtifactFlags[artifactIndex] && artifactsGenerated < 13;
     if (tier == 6 && draw() % 100 < 5 && artifactAvailable) {
         result.itemId = 400 + artifactIndex;
         result.generatedArtifactFlags[artifactIndex] = 1;

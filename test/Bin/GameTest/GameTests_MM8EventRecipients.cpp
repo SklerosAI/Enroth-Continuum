@@ -2,9 +2,11 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8GrayFaceOwnerTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 #include "MM8PartyDeathTestHelpers.h"
 
@@ -16,12 +18,15 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIProgressBar.h"
 #include "GUI/UI/UIGame.h"
 
 #include "Utility/ScopeGuard.h"
+
+namespace owner = mm8_owner_test;
 
 constexpr std::array<size_t, 5> occupiedRoster = {0, 7, 12, 28, 49};
 constexpr size_t retainedRoster = 2; // A roster character waiting outside the party.
@@ -53,6 +58,19 @@ static void selectMember(EngineController &game, int slot) {
     game.pressAndReleaseKey(keys[slot]);
     game.tick();
 }
+
+class FixedDraw final : public RandomEngine {
+    // Answers every draw among five with the same member, and every other integer draw with zero.
+ public:
+    explicit FixedDraw(int member) : _member(member) {}
+    float randomFloat() override { return 0.5f; }
+    int random(int hi) override { return hi == 5 ? _member : 0; }
+    int peek(int hi) const override { return hi == 5 ? _member : 0; }
+    void seed(int) override {}
+
+ private:
+    int _member = 0;
+};
 
 GAME_TEST(MM8EventRecipients, WellServesTheSelectedMemberAndNoOneElse) {
     // The Dagger Wound well gives its temporary intellect to the member whose portrait is selected, and it is that
@@ -178,4 +196,46 @@ GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharact
     }
     EXPECT_EQ(retainedDeadTape, tape(false));
     EXPECT_EQ(retainedHealthTape, tape(retainedHealth));
+}
+
+GAME_TEST(MM8EventRecipients, RandomSelectorGivesOneMemberDrawnByTheGameRngWhateverTheirCondition) {
+    // A step after the random selector goes to the one member the game's random draw names, the same member for the
+    // same draw, whether that member is fine, dead or unconscious. A character waiting in the roster is never drawn.
+    const bool oldActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
+    ASSERT_NO_FATAL_FAILURE(owner::create(game));
+    engine->config->debug.NoActors.setValue(true);
+    occupyFiveRosterBodies(game);
+    game.runGameRoutine([] {
+        for (int slot = 0; slot < 5; ++slot)
+            pParty->pCharacters[slot]._stats[ATTRIBUTE_MIGHT] = 20;
+        pParty->pCharacters.rosterAt(retainedRoster)._stats[ATTRIBUTE_MIGHT] = 20;
+        pParty->pCharacters[1].conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+        pParty->pCharacters[1].health = 0;
+        pParty->pCharacters[3].conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+        pParty->pCharacters[3].health = 0;
+    });
+    constexpr int randomSelector = 6; // MM8's raw selector byte, see mm8EvtTarget.
+    owner::LocalProgram program(game, owner::record(501, 0, EVENT_ForPartyMember, {randomSelector}) +
+        owner::variable(501, 1, EVENT_Add, std::to_underlying(VAR_BaseMight), 1) + owner::exit(501, 2));
+
+    auto mightTape = charTapes.custom([](const Character &character) { return character._stats[ATTRIBUTE_MIGHT]; });
+    auto retainedTape = tapes.custom([] { return pParty->pCharacters.rosterAt(retainedRoster)._stats[ATTRIBUTE_MIGHT]; });
+    auto conditionsTape = charTapes.conditions();
+    auto activeTape = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    test.startTaping();
+    game.tick();
+    for (int member : {3, 3, 1, 1, 0, 4, 2}) {
+        FixedDraw draw(member);
+        RandomEngine *gameRng = grng;
+        ScopeGuard restore([&] { grng = gameRng; });
+        grng = &draw;
+        clickEventFace(game, 501);
+    }
+
+    EXPECT_EQ(mightTape, tape({20, 20, 20, 20, 20}, {20, 20, 20, 21, 20}, {20, 20, 20, 22, 20}, {20, 21, 20, 22, 20},
+                              {20, 22, 20, 22, 20}, {21, 22, 20, 22, 20}, {21, 22, 20, 22, 21}, {21, 22, 21, 22, 21}));
+    EXPECT_EQ(retainedTape, tape(20));
+    EXPECT_EQ(conditionsTape, tape({CONDITION_GOOD, CONDITION_DEAD, CONDITION_GOOD, CONDITION_UNCONSCIOUS, CONDITION_GOOD}));
+    EXPECT_EQ(activeTape, tape(0));
 }

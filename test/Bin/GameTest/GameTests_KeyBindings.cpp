@@ -524,7 +524,8 @@ static void captureLookAndFlightControls(EngineController &game) {
         game.runGameRoutine([&] {
             render->ClearTarget(Color(0, 0, 0));
             render->BeginScene2D();
-            engine->DrawGUI();
+            if (current_screen_type != SCREEN_CREATORS)
+                engine->DrawGUI(); // The credits run from the main menu, where the HUD art isn't loaded.
             GUI_UpdateWindows();
             render->flushAndScale();
             frame = render->MakeFullScreenshot();

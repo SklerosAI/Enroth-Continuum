@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -153,19 +154,16 @@ GAME_TEST(MM8EventRecipients, KeyHoleChecksTheWholePartyButOnlyTheSelectedMember
 }
 
 GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharacter) {
-    // The death pit in the Abandoned Temple kills the whole party. All five members die and are revived
+    // The trapped pit room in the Abandoned Temple kills the whole party. All five members die and are revived
     // on Dagger Wound, and a character waiting in the roster stays alive with its health untouched.
     createDeathHero(game);
     enterDeathDungeon(game);
+    owner::quiesceOriginalActors(game);
     occupyFiveRosterBodies(game);
     const MapId temple = engine->_currentLoadedMapId;
-    constexpr int deathPit = 101;
-    const auto pit = std::ranges::find_if(pIndoor->faces, [](const BLVFace &face) {
-        return face.eventId == deathPit && (face.attributes & FACE_PRESSURE_PLATE) && face.facePlane.normal.z > 0.9f;
-    });
-    ASSERT_NE(pit, pIndoor->faces.end());
-    const Vec3f fall = indoorFaceCenter(pit - pIndoor->faces.begin()) + Vec3f(0, 0, 64);
-    ASSERT_NE(pIndoor->GetSector(fall), 0);
+    constexpr int westGateFromTheCorridor = 62;
+    constexpr int gateFromThePitRoom = 63;
+    constexpr float clickReach = 420; // Within the default interaction depth, with room for the walk to overshoot.
     const int retainedHealth = pParty->pCharacters.rosterAt(retainedRoster).health;
 
     std::vector<TestTape<bool>> deadTapes;
@@ -177,8 +175,23 @@ GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharact
     auto mapTape = tapes.map();
     test.startTaping();
     game.tick();
-    game.teleportTo(temple, fall, 0);
-    for (int frame = 0; frame < 600; ++frame) { // The party drops onto the pit floor, dies and is carried to the island.
+    clickEvent(game, westGateFromTheCorridor);
+    const auto eastGate = std::ranges::find_if(pIndoor->faces, [](const BLVFace &face) {
+        if (face.eventId != gateFromThePitRoom || face.facePlane.normal.x > -0.5f)
+            return false;
+        const auto ys = face.vertexIds | std::views::transform([](int vertex) { return pIndoor->vertices[vertex].y; });
+        const auto [low, high] = std::ranges::minmax(ys);
+        return low <= pParty->pos.y && pParty->pos.y <= high;
+    });
+    ASSERT_NE(eastGate, pIndoor->faces.end());
+    const int eastGateFace = static_cast<int>(eastGate - pIndoor->faces.begin());
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 300 && indoorFaceCenter(eastGateFace).x - pParty->pos.x > clickReach; ++frame)
+        game.tick(); // The west gate rises, and the party walks under it onto the closed floor of the pit room.
+    game.releaseKey(PlatformKey::KEY_UP);
+    ASSERT_TRUE(pointMouseAtIndoorFace(game, eastGateFace));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    for (int frame = 0; frame < 1000; ++frame) { // The floor slides open, and the party drops, dies and is carried to the island.
         if (pParty->uNumDeaths == 1 && uGameState == GAME_STATE_PLAYING && current_screen_type == SCREEN_GAME &&
             !pGameLoadingUI_ProgressBar->IsActive() && !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
             break;

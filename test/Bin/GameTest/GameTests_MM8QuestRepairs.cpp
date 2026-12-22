@@ -569,26 +569,32 @@ GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
         ASSERT_NO_FATAL_FAILURE(qr::begin(game));
         pParty->_questBits.set(static_cast<QuestBit>(6)); // What the Pirate Outpost's map leave records once its pirates are dead.
         pParty->PartyTimes.CounterEventValues[0] = pParty->GetPlayingTime();
-        auto pirates = tapes.custom([] { return ravenshorePirates(); });
         auto invaded = tapes.questBit(static_cast<QuestBit>(57));
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         test.stopTaping();
         ASSERT_TRUE(std::ranges::any_of(pActors, [](const Actor &actor) { return actor.group == 10; }));
-        EXPECT_EQ(pirates, fixed ? tape(false) : tape(false, true));
         EXPECT_EQ(invaded, fixed ? tape(false) : tape(false, true));
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "out01.odm"));
-        qr::isolate();
+        auto pirates = tapes.custom([] { return ravenshorePirates(); });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(pirates, tape(!fixed));
         ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
-        auto laterPirates = tapes.custom([] { return ravenshorePirates(); });
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "out01.odm")); // Ravenshore checks the invasion only when the party arrives.
+        qr::isolate();
         auto laterInvaded = tapes.questBit(static_cast<QuestBit>(57));
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         test.stopTaping();
-        EXPECT_EQ(laterPirates, tape(false, true));
         EXPECT_EQ(laterInvaded, fixed ? tape(false, true) : tape(true));
+        auto laterPirates = tapes.custom([] { return ravenshorePirates(); });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(laterPirates, tape(true));
     }
 }
 

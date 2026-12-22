@@ -18,6 +18,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Timer.h"
 #include "Engine/EngineIocContainer.h"
@@ -215,6 +216,9 @@ void Menu::EventLoop() {
                 }
                 if (isCurrentMapArena()) {
                     engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
+                    pAudioPlayer->playUISound(SOUND_error);
+                } else if (engine->gameTitle() == GameTitle::MM8 && pParty->bTurnBasedModeOn) {
+                    engine->_statusBar->setEvent(mm8::turnBasedSaveRefusal);
                     pAudioPlayer->playUISound(SOUND_error);
                 } else {
                     engine->_statusBar->clearEvent();

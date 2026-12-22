@@ -24,6 +24,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/Timer.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/EngineGlobals.h"
@@ -1884,7 +1885,7 @@ GAME_TEST(MM8TurnTravelBoundaryProfile, DISABLED_WriteProfile) {
     const auto items = ore_test::ownedItems(*pParty);
     const Time settled = pParty->GetPlayingTime();
     const int mana = hero.mana;
-    const std::string refused = "MM8 save could not be confirmed.";
+    const std::string refused(mm8::turnBasedSaveRefusal);
 
     // Autosave, backup, receipt and parked departure identities, numbered in first-seen order.
     auto durableTape = tapes.custom([files, receipts, deltas, departureDelta] {

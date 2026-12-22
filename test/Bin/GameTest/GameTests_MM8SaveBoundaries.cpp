@@ -210,6 +210,13 @@ static std::string owners() {
 static void refusalMatrix(EngineController &game) {
     // Each row supplies one otherwise inaccessible transient boundary, calls the real quicksave consumer on
     // the game thread, and observes without ticking/settling away the pending operation. No admission bypass.
+    const auto refusal = [](std::string_view label) -> std::string_view {
+        constexpr std::array<std::string_view, 8> unsettled = {"destructive-actor-filter", "destructive-decoration-filter",
+            "pending-map-transition", "paused-clock", "other-screen", "chest-window", "dialogue-window", "menu-window"};
+        if (label.starts_with("turn-") || label.ends_with("-turn-mode"))
+            return mm8::turnBasedSaveRefusal;
+        return std::ranges::contains(unsettled, label) ? "MM8 save could not be confirmed." : mm8::unfinishedActionSaveRefusal;
+    };
     const auto guard = [&](std::string_view label, const std::function<void()> &prepare,
                            const std::function<void()> &expectPending, const std::function<void()> &clear) {
         SCOPED_TRACE(label);
@@ -233,6 +240,7 @@ static void refusalMatrix(EngineController &game) {
             const int counter = engine->config->gameplay.QuickSavesCount.value();
             quickSaveGame();
             expectPending();
+            EXPECT_EQ(engine->_statusBar->get(), refusal(label));
             EXPECT_EQ(engine->config->gameplay.QuickSavesCount.value(), counter);
             EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
             EXPECT_EQ(receiptBytes(), receipt);
@@ -677,4 +685,37 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_QuickSaveWhileWalking) {
     EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
     EXPECT_EQ(quickSaves.size(), 2);
     EXPECT_EQ(selection.back(), getCurrentQuickSave());
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_TurnBasedModeRefusesSaving) {
+    // Saving in turn-based mode reported an unconfirmed save, and the Save menu refused only after a name was typed.
+    const std::string refusal(mm8::turnBasedSaveRefusal);
+    for (bool turnBased : {false, true}) {
+        SCOPED_TRACE(turnBased);
+        test.prepareForNextTest();
+        createClassProfileHero(game);
+        auto turnMode = tapes.turnBasedMode();
+        auto screen = tapes.screen();
+        auto status = tapes.statusBar();
+        auto quickSaves = tapes.config(engine->config->gameplay.QuickSavesCount);
+        test.startTaping();
+        if (turnBased)
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+        game.pressAndReleaseKey(PlatformKey::KEY_S);
+        game.tick(3);
+        EXPECT_EQ(turnMode, tape(turnBased));
+        EXPECT_EQ(quickSaves.size(), turnBased ? 1 : 2);
+        if (turnBased) {
+            EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
+            EXPECT_CONTAINS(status, refusal);
+        } else {
+            EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU, SCREEN_SAVEGAME));
+            EXPECT_MISSES(status, refusal);
+        }
+    }
 }

@@ -619,6 +619,10 @@ running and `save000.mm8` stays unchanged. The tests restore the folder's permis
 `MM8SaveBoundaries.DISABLED_QuickSaveWhileWalking` is an exact writer filter for the same disposable profile. It holds
 the forward key while pressing F5 and expects an ordinary quick save.
 
+`MM8SaveBoundaries.DISABLED_TurnBasedModeRefusesSaving` is an exact writer filter for the same disposable profile. It
+presses F5 and opens Save from the game menu, once in real time and once in turn-based mode. Turn-based mode refuses
+both with a status line that names it, and the Save menu never opens.
+
 `MM8RegisteredCreation.NativeStatAndSkillPixelsChangeOnlyTheirDisplayedOwners` clicks the native stat and skill
 slots by screen coordinates. `VoiceControlsKeepTheSelectedFaceClassAndAttributes` checks independent voice input,
 Default and complete bounded voice cycles for both native sexes. The existing exact creation capture filters

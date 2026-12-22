@@ -120,6 +120,14 @@ void mm8::cancelRosterAdmissionCheckpoint() noexcept {
     rosterAdmission.reset();
 }
 
+/**
+ * A save refused by game policy rather than by an unsettled engine. Its message is shown to the player as is.
+ */
+class SessionSaveRefusal : public Exception {
+ public:
+    explicit SessionSaveRefusal(std::string_view reason) : Exception("{}", reason) {}
+};
+
 static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || engine->_mm8SessionRestore ||
         engine->config->debug.NoActors.value() || engine->config->debug.NoDecorations.value() ||
@@ -128,14 +136,16 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
         (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
         throw Exception("MM8 save requires a settled loaded world");
     if (isCurrentMapArena())
-        throw Exception("MM8 cannot save in the Arena");
+        throw SessionSaveRefusal(localization->str(LSTR_NO_SAVING_IN_THE_ARENA));
+    if (pParty->bTurnBasedModeOn || gameTimer->isTurnBased() || pTurnEngine->turn_stage != TE_NONE ||
+        !pTurnEngine->pQueue.empty() || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS))
+        throw SessionSaveRefusal(mm8::turnBasedSaveRefusal);
     if (CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
         IsEnchantingInProgress || enchantingActiveCharacter != -1 || AfterEnchClickEventId != UIMSG_0 ||
-        engine->_messageQueue->hasPendingForSave() || pParty->bTurnBasedModeOn || gameTimer->isTurnBased() ||
-        pTurnEngine->turn_stage != TE_NONE || !pTurnEngine->pQueue.empty() || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS) ||
+        engine->_messageQueue->hasPendingForSave() ||
         currentRestType != REST_NONE || remainingRestTime != 0_ticks || !attackList.empty() ||
         (pArcomageGame && pArcomageGame->_gameInProgress))
-        throw Exception("MM8 save cannot capture an unfinished action");
+        throw SessionSaveRefusal(mm8::unfinishedActionSaveRefusal);
     if (boundary == mm8::SessionSaveBoundary::QuickInput) {
         if (gameTimer->isPaused() || current_screen_type != SCREEN_GAME || pDialogueWindow || pGUIWindow_CurrentChest || pGUIWindow_CurrentMenu)
             throw Exception("MM8 quick save requires settled game input");
@@ -214,8 +224,13 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         return false;
     } catch (const std::exception &error) {
         MM_WARNING("MM8 save refused: {}", error.what());
-        if (engine && engine->_statusBar)
-            engine->_statusBar->setEvent(admission ? "Recruits were not added; the checkpoint could not be saved." : "MM8 save could not be confirmed.");
+        const auto *policy = dynamic_cast<const SessionSaveRefusal *>(&error);
+        if (engine && engine->_statusBar) {
+            if (admission)
+                engine->_statusBar->setEvent("Recruits were not added; the checkpoint could not be saved.");
+            else
+                engine->_statusBar->setEvent(policy ? std::string_view(policy->what()) : "MM8 save could not be confirmed.");
+        }
         return false;
     }
 }

@@ -19,6 +19,11 @@ void cancelRosterAdmissionFromInn(const GUIWindow *inn) noexcept;
 size_t pendingRosterAdmissionCount() noexcept;
 void cancelRosterAdmissionCheckpoint() noexcept;
 
+/** Status line shown when a save is refused because the party is in turn-based mode. */
+inline constexpr std::string_view turnBasedSaveRefusal = "Saving is unavailable in turn-based mode.";
+/** Status line shown when a save is refused because a spell, rest, attack or other action hasn't finished. */
+inline constexpr std::string_view unfinishedActionSaveRefusal = "Saving is unavailable until the current action finishes.";
+
 enum class SessionSaveBoundary { QuickInput, PausedSaveMenu, BeforeTransition };
 /** Synchronous full capture/atomic publication. Returns success only after receipt and durable bytes agree. */
 bool saveSession(std::string_view slot, std::string_view title, SessionSaveBoundary boundary);

@@ -392,7 +392,7 @@ GAME_TEST(MM8BorderTravel, FailedDestinationLoadKeepsTheDeparture) {
     game.skipLoadingScreen(); // The destination's loading screen runs into the departure's.
 
     EXPECT_EQ(mapTape, tape(home, away, home));
-    EXPECT_EQ(posTape.size(), 1);
+    EXPECT_EQ(posTape, tape(posTape.front()));
     EXPECT_EQ(goldTape, tape(200));
     EXPECT_EQ(foodTape, tape(route.travelDays, 0, route.travelDays));
     EXPECT_EQ(dayTape, tape(dayTape.front(), dayTape.front() + route.travelDays, dayTape.front()));

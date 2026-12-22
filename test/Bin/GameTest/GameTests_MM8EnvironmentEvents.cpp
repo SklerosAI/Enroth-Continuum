@@ -20,6 +20,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -30,9 +31,11 @@
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellBuff.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Tables/AutonoteTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/Books/AutonotesBook.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Library/Config/AnyConfigEntry.h"
@@ -574,6 +577,58 @@ GAME_TEST(MM8EnvironmentEvents, PoisonedWellPoisonsTheDrinkerOnEveryDrink) {
 
     EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM, CONDITION_GOOD, CONDITION_POISON_MEDIUM));
     EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 2);
+}
+
+GAME_TEST(MM8EnvironmentEvents, MurmurwoodsPoisonedWellNotesItselfOnlyOnTheFirstDrink) {
+    // A Murmurwoods well poisons whoever drinks from it on every drink, and notes itself in the autonotes, with the
+    // award voice and the reward sound, only on the first drink.
+    createHero(game);
+    arrive(game, "out07.odm", Vec3f(-1320, 3600, 600));
+    constexpr int poisonedWell = 101;
+    constexpr int autonote = 263;
+    ASSERT_FALSE(pAutonoteTxt[autonote].pText.empty());
+    ASSERT_FALSE(pParty->hasAutonote(autonote));
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, poisonedWell);
+    ASSERT_EQ(texts.size(), 1);
+    const auto rewardSounds = [](const TestMultiTape<SoundId> &sounds) {
+        return std::ranges::count(sounds.flatten(), mm8::kEventRewardSound);
+    };
+
+    auto conditionTape = charTapes.condition(0);
+    auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
+    auto statusTape = tapes.statusBar();
+    auto speeches = tapes.speeches();
+    auto firstSounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, poisonedWell);
+    test.stopTaping();
+    pParty->pCharacters[0].conditions.reset(CONDITION_POISON_MEDIUM); // Cure fixture, the test is about the well.
+    engine->_statusBar->clearEvent();
+    auto secondConditionTape = charTapes.condition(0);
+    auto secondAutonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
+    auto secondStatusTape = tapes.statusBar();
+    auto secondSpeeches = tapes.speeches();
+    auto secondSounds = tapes.sounds();
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, poisonedWell);
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick(2);
+    test.stopTaping();
+
+    EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM));
+    EXPECT_EQ(secondConditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM));
+    EXPECT_EQ(autonoteTape, tape(false, true));
+    EXPECT_EQ(secondAutonoteTape, tape(true));
+    EXPECT_CONTAINS(statusTape, texts[0]);
+    EXPECT_CONTAINS(secondStatusTape, texts[0]);
+    EXPECT_EQ(std::ranges::count(speeches.flatten(), SPEECH_AWARD_GOT), 1);
+    EXPECT_EQ(std::ranges::count(secondSpeeches.flatten(), SPEECH_AWARD_GOT), 0);
+    EXPECT_EQ(rewardSounds(firstSounds), rewardSounds(secondSounds) + 1);
+    EXPECT_EQ(autonoteBookDisplayType, pAutonoteTxt[autonote].eType);
+    EXPECT_TRUE(text.back().contains(pAutonoteTxt[autonote].pText));
 }
 
 GAME_TEST(MM8EnvironmentEvents, DungeonFountainHealsButSaysNothingAtFullHealth) {

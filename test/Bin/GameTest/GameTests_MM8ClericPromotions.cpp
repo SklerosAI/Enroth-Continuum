@@ -1,5 +1,9 @@
+#include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <functional>
+#include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -285,6 +289,51 @@ GAME_TEST(MM8ClericPromotions, OriginalFollowupChecksSlotZeroAwardExcludesItAndR
             repeated[roster].body._achievedAwardsBits[clericHonoraryAward] || (slot && *slot > 0));
     }
     EXPECT_EQ(countItems(), 1);
+}
+
+GAME_TEST(MM8ClericPromotions, RumorTopicsFollowWhetherAnyMemberHoldsAClericAward) {
+    // Stephen offers his other rumors until any member, not only the first, holds the Cleric of the Sun promotion or
+    // the returned Prophecies award, and then offers the one about the promoted cleric instead.
+    Fixture fixture(game);
+    game.runGameRoutine([] { initializeNative(); });
+    auto shown = tapes.custom([] {
+        std::vector<int> events;
+        if (!pDialogueWindow)
+            return events;
+        const NPCData &npc = pNPCStats->pNPCData[npcId];
+        const std::array slots = {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                                  npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+        for (size_t slot = 0; slot < slots.size(); ++slot) {
+            const int option = std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + static_cast<int>(slot);
+            if (std::ranges::any_of(pDialogueWindow->vButtons, [option](const GUIButton *button) {
+                    return button->msg == UIMSG_SelectHouseNPCDialogueOption && button->msg_param == option;
+                }))
+                events.push_back(static_cast<int>(slots[slot]));
+        }
+        return events;
+    });
+    test.startTaping();
+    game.tick();
+
+    for (const auto &[holder, award] : {std::pair(-1, promotedAward), std::pair(3, promotedAward), std::pair(4, clericHonoraryAward)}) {
+        SCOPED_TRACE(holder);
+        game.runGameRoutine([holder, award] {
+            for (Character &member : pParty->pCharacters) {
+                member._achievedAwardsBits.reset(promotedAward);
+                member._achievedAwardsBits.reset(clericHonoraryAward);
+            }
+            if (holder >= 0)
+                pParty->pCharacters[holder]._achievedAwardsBits.set(award);
+        });
+        ASSERT_NO_FATAL_FAILURE(enterHouse(game));
+        game.goToGame();
+    }
+    test.stopTaping();
+
+    const std::vector<int> none;
+    const std::vector<int> otherRumors = {80, 78, 77};
+    const std::vector<int> clericRumor = {78, 76};
+    EXPECT_EQ(shown, tape(none, otherRumors, none, clericRumor, none, clericRumor, none));
 }
 
 GAME_TEST(MM8ClericPromotions, RegisteredFirstAndFifthCommitAllTerminalFieldsBeforeFirstFeedbackWithoutShadowAliases) {

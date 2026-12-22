@@ -18,6 +18,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Vis.h"
@@ -29,6 +30,7 @@
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/mm7_data.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
@@ -478,5 +480,72 @@ GAME_TEST(MM8RewardWitnesses, TopicItemRewardsGiveOnceWithFullPacksAndAHeldItem)
         EXPECT_EQ(prerequisites.size(), 1u);
         if (latch)
             EXPECT_EQ(*latch, tape(false, true));
+    }
+}
+
+GAME_TEST(MM8RewardWitnesses, TopicItemRewardsRefuseOneReagentOrOneGoldShort) {
+    // A reagent topic one item short of any of its three reagent kinds, and a priced topic one gold short, answer with
+    // their refusal and take nothing, give nothing and stay offered.
+    namespace rw = reward_witness_test;
+    struct Refusal { const rw::TopicReward *row; int shortKind; };
+    std::vector<Refusal> refusals;
+    for (const rw::TopicReward &row : rw::topicRewards) {
+        if (row.reagents != std::array<int, 3>{})
+            refusals.push_back({&row, static_cast<int>(refusals.size() % 3)});
+        else if (row.price)
+            refusals.push_back({&row, -1});
+    }
+    ASSERT_EQ(refusals.size(), 15u);
+    for (const auto &[row, shortKind] : refusals) {
+        SCOPED_TRACE(fmt::format("npc {} event {} short kind {}", row->npc, row->event, shortKind));
+        ASSERT_NO_FATAL_FAILURE(beginRewardWitness(game));
+        NPCData &npc = pNPCStats->pNPCData[row->npc];
+        if (row->questBit)
+            pParty->_questBits.set(static_cast<QuestBit>(row->questBit));
+        topicSlot(npc, row->slot) = row->event;
+        std::array<int, 3> carried = row->reagents;
+        if (shortKind >= 0)
+            --carried[shortKind];
+        if (row->price)
+            pParty->SetGold(row->price - 1, true);
+        ASSERT_NO_FATAL_FAILURE(fillRewardWitnessPacks({{200, carried[0]}, {205, carried[1]}, {210, carried[2]}}));
+        ASSERT_NO_FATAL_FAILURE(rw::meetTopicNpc(game, *row));
+        ASSERT_NE(topicButton(row->slot), nullptr);
+        const EvtInstruction &refusal = engine->_globalEventMap.instruction(row->event, shortKind >= 0 ? 6 + 3 * shortKind : 15);
+        ASSERT_EQ(refusal.opcode, EVENT_ShowMessage);
+        const std::string refusalText = pNPCTopics.at(refusal.data.text_id - 1).pText;
+        auto rewards = tapes.custom([row] { return itemsEverywhere(row->reward, row->reward); });
+        auto reagents = tapes.custom([] { return itemsEverywhere(200, 214); });
+        auto gold = tapes.gold();
+        auto topic = tapes.custom([&npc, row] { return static_cast<int>(topicSlot(npc, row->slot)); });
+        auto shown = tapes.custom([row] { return topicButton(row->slot) != nullptr; });
+        auto reply = tapes.custom([] { return current_npc_text; });
+        auto latch = tapes.questBit(static_cast<QuestBit>(row->latch));
+        std::optional<TestTape<bool>> quest;
+        if (row->questBit)
+            quest.emplace(tapes.questBit(static_cast<QuestBit>(row->questBit)));
+        test.startTaping();
+        game.tick();
+
+        ASSERT_NO_FATAL_FAILURE(pressTopic(game, row->slot));
+        test.stopTaping();
+
+        EXPECT_EQ(rewards.size(), 1u);
+        EXPECT_EQ(reagents, tape(carried[0] + carried[1] + carried[2]));
+        if (row->price)
+            EXPECT_EQ(gold, tape(row->price - 1));
+        else
+            EXPECT_EQ(gold.size(), 1u);
+        EXPECT_EQ(topic, tape(row->event));
+        EXPECT_EQ(shown, tape(true));
+        EXPECT_EQ(reply.back(), refusalText);
+        if (shortKind >= 0) {
+            const EvtInstruction &success = engine->_globalEventMap.instruction(row->event, 14);
+            ASSERT_EQ(success.opcode, EVENT_ShowMessage);
+            EXPECT_MISSES(reply, pNPCTopics.at(success.data.text_id - 1).pText);
+        }
+        EXPECT_EQ(latch, tape(false));
+        if (quest)
+            EXPECT_EQ(*quest, tape(true));
     }
 }

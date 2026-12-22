@@ -6,11 +6,13 @@
 #include <functional>
 #include <numbers>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Bounty.h"
 #include "Engine/MM8/MM8Currency.h"
@@ -20,6 +22,7 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8PartyServices.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Tables/AwardTable.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -427,6 +430,76 @@ GAME_TEST(MM8Bounties, NativePopupRerollRetainsBoardQuoteAndRefusesReplacedBoard
     clearMM8SessionBacking(); // Isolate a replaced session while keeping the exact same physical board payload.
     ASSERT_NE(mm8SessionBackingGeneration(), epoch);
     ASSERT_NO_FATAL_FAILURE(refuse());
+}
+
+GAME_TEST(MM8Bounties, RankTopicPromotesEveryMemberOnceAsTheBountyTotalGrows) {
+    // The bounty hunter rank topic refuses below the first total, gives every member the novice rank and its
+    // experience once however often it is asked, then trades it for the journeyman and master ranks as the total
+    // grows. The master rank retires the topic from both bounty providers.
+    constexpr int rankEvent = 578;
+    constexpr std::array<size_t, 3> rankParty = {0, 7, 11};
+    createClassProfileHero(game);
+    pack_test::setOrder(rankParty, 0);
+    for (int award = 38; award <= 40; ++award)
+        ASSERT_FALSE(pAwards[static_cast<AwardId>(award)].pText.empty());
+    ASSERT_EQ(pNPCStats->pNPCData[297].dialogue_3_evt_id, rankEvent);
+    ASSERT_EQ(pNPCStats->pNPCData[298].dialogue_3_evt_id, rankEvent);
+    bounty_test::enterProvider(game);
+    auto ranks = charTapes.custom([](const Character &member) {
+        int held = 0;
+        for (int award = 38; award <= 40; ++award)
+            if (member._achievedAwardsBits[static_cast<AwardId>(award)])
+                held = held ? -1 : award;
+        return held;
+    });
+    auto experience = charTapes.experiences();
+    auto novice = tapes.questBit(static_cast<QuestBit>(169));
+    auto journeyman = tapes.questBit(static_cast<QuestBit>(170));
+    auto master = tapes.questBit(static_cast<QuestBit>(171));
+    auto topics = tapes.custom([] {
+        return std::pair<int, int>(pNPCStats->pNPCData[297].dialogue_3_evt_id, pNPCStats->pNPCData[298].dialogue_3_evt_id);
+    });
+    auto offered = tapes.custom([] {
+        return pDialogueWindow && std::ranges::any_of(pDialogueWindow->vButtons, [](const GUIButton *button) {
+            return button->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_3);
+        });
+    });
+    test.startTaping();
+    game.tick();
+
+    for (const auto &[total, replyStep] : {std::pair(9999, 3), std::pair(10000, 5), std::pair(10000, 5),
+                                           std::pair(30000, 38), std::pair(70000, 77)}) {
+        SCOPED_TRACE(total);
+        pParty->uNumBountiesCollected = mm8::currencyStorage(total); // Collected bounty total fixture.
+        ASSERT_NO_FATAL_FAILURE(bounty_test::request(game, DIALOGUE_SCRIPTED_LINE_3));
+        const EvtInstruction &reply = engine->_globalEventMap.instruction(rankEvent, replyStep);
+        ASSERT_EQ(reply.opcode, EVENT_ShowMessage);
+        EXPECT_EQ(current_npc_text, pNPCTopics.at(reply.data.text_id - 1).pText);
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(ranks, tape({0, 0, 0}, {38, 38, 38}, {39, 39, 39}, {40, 40, 40}));
+    EXPECT_EQ(experience.adjacentDeltas(), tape({40000, 40000, 40000}, {80000, 80000, 80000}, {1200000, 1200000, 1200000}));
+    EXPECT_EQ(novice, tape(false, true, false));
+    EXPECT_EQ(journeyman, tape(false, true, false));
+    EXPECT_EQ(master, tape(false, true));
+    EXPECT_EQ(topics, tape(std::pair(rankEvent, rankEvent), std::pair(0, 0)));
+    EXPECT_EQ(offered, tape(true, false));
+
+    game.goToGame();
+    auto text = tapes.drawnTexts();
+    test.startTaping();
+    game.goToInventory(0);
+    game.pressGuiButton("CharacterWindow_Awards");
+    game.tick();
+    const auto drawn = [&](int award) {
+        return std::ranges::any_of(text.back(), [award](const DrawnText &line) {
+            return line.text == pAwards[static_cast<AwardId>(award)].pText;
+        });
+    };
+    EXPECT_FALSE(drawn(38));
+    EXPECT_FALSE(drawn(39));
+    EXPECT_TRUE(drawn(40));
 }
 
 GAME_TEST(MM8Bounties, DISABLED_AuthoredBountyCapture) {

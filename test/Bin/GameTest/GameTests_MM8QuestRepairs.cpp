@@ -559,7 +559,8 @@ GAME_TEST(MM8EventSkills, IslandStashComparesPerception) {
 }
 
 GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
-    // Pirates invaded Ravenshore as soon as the party came back from the Pirate Outpost.
+    // Pirates invaded Ravenshore, and emptied the party's bank account, as soon as the party came back from the
+    // Pirate Outpost.
     auto &config = engine->config->gameplay;
     MM_AT_SCOPE_EXIT({
         config.FixMM8RavenshoreEvents.setValue(true);
@@ -572,13 +573,16 @@ GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
         ASSERT_NO_FATAL_FAILURE(qr::begin(game));
         pParty->_questBits.set(static_cast<QuestBit>(6)); // What the Pirate Outpost's map leave records once its pirates are dead.
         pParty->PartyTimes.CounterEventValues[0] = pParty->GetPlayingTime();
+        pParty->SetBankGold(500);
         auto invaded = tapes.questBit(static_cast<QuestBit>(57));
+        auto bank = tapes.bankGoldWord();
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         test.stopTaping();
         ASSERT_TRUE(std::ranges::any_of(pActors, [](const Actor &actor) { return actor.group == 10; }));
         EXPECT_EQ(invaded, fixed ? tape(false) : tape(false, true));
+        EXPECT_EQ(bank, fixed ? tape(500u) : tape(500u, 0u));
         auto pirates = tapes.custom([] { return ravenshorePirates(); });
         test.startTaping();
         game.tick();
@@ -586,11 +590,13 @@ GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
         EXPECT_EQ(pirates, tape(!fixed));
         ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game, "out01.odm", static_cast<HouseId>(107))); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
         auto laterInvaded = tapes.questBit(static_cast<QuestBit>(57));
+        auto laterBank = tapes.bankGoldWord();
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         test.stopTaping();
         EXPECT_EQ(laterInvaded, fixed ? tape(false, true) : tape(true));
+        EXPECT_EQ(laterBank, fixed ? tape(500u, 0u) : tape(0u));
         auto laterPirates = tapes.custom([] { return ravenshorePirates(); });
         test.startTaping();
         game.tick();

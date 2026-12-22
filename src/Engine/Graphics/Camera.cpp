@@ -117,7 +117,7 @@ static float mm8IndoorFocalLength(float width, float height) {
 }
 
 static bool mm8WideIndoorView() {
-    return false && uCurrentlyLoadedLevelType == LEVEL_INDOOR && engine->gameTitle() == GameTitle::MM8 &&
+    return uCurrentlyLoadedLevelType == LEVEL_INDOOR && engine->gameTitle() == GameTitle::MM8 &&
            engine->config->gameplay.FixMM8IndoorFov.value();
 }
 

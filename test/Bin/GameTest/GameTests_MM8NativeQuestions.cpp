@@ -451,6 +451,7 @@ GAME_TEST(MM8NativeQuestions, WrongAnswerThenRightAnswerInOneVisitSolvesTheQuest
     auto topicsTape = tapes.custom(&nativeQuestionTopics);
     auto rewardsTape = tapes.custom(&countNativeQuestionRewards);
     test.startTaping();
+    game.tick(); // The house conversation, before the question is asked.
     openNativeQuestion(game, 0);
     typeNativeQuestionText(game, "wrong");
     submitNativeQuestion(game);

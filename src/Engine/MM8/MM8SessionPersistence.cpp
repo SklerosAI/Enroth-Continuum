@@ -140,7 +140,7 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
     if (pParty->bTurnBasedModeOn || gameTimer->isTurnBased() || pTurnEngine->turn_stage != TE_NONE ||
         !pTurnEngine->pQueue.empty() || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS))
         throw SessionSaveRefusal(mm8::turnBasedSaveRefusal);
-    if (CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
+    if (pPartyActionQueue->uNumActions || CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
         IsEnchantingInProgress || enchantingActiveCharacter != -1 || AfterEnchClickEventId != UIMSG_0 ||
         engine->_messageQueue->hasPendingForSave() ||
         currentRestType != REST_NONE || remainingRestTime != 0_ticks || !attackList.empty() ||

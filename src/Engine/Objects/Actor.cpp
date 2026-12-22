@@ -3315,7 +3315,9 @@ void Actor::InitializeActors() {
         Actor *actor = &pActors[i];
 
         if (actor->CanAct() || actor->aiState == Disabled) {
-            // TEMP red: living actors stay where they stood when the party left.
+            actor->pos.x = actor->initialPosition.x;
+            actor->pos.y = actor->initialPosition.y;
+            actor->pos.z = actor->initialPosition.z;
             actor->hp = actor->monsterInfo.hp;
             if (actor->aiState != Disabled) {
                 Actor::AI_Stand(i, ai_near_actors_targets_pid[i],

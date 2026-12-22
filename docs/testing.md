@@ -916,6 +916,11 @@ that a house pauses it until the party leaves.
 `MM8BorderTravel.WalkingFromRavenshoreIntoAlvarPlaysAlvarsTrack` walk doors and a border and check each arrival's
 mapstats track. `MM8DungeonTravel.TempleOfTheSunDoorLeavesMurmurwoodsTrackPlaying` walks a door whose two maps share a
 track, with the harness's door movie off, and checks that the track plays on.
+`MM8Ambient.MurmurwoodsCallsItsWoodpeckerAndBirdsOnTwoTimers` waits half an hour in Murmurwoods and checks the order
+of the bird calls and woodpecker pecks its two script timers play.
+`MM8Ambient.TempleOfTheSunHearsNoneOfMurmurwoodsForestSounds` walks into the Temple of the Sun and back and checks
+that none play inside and that the timers count again from the return. Each bird is random, so both tapes only tell a
+bird from the woodpecker.
 The logo and intro movies are requested only once per process, at startup, after the instrumented harness has already
 turned video off. Their case builds the real startup state machine at the Main Menu with video on
 and checks that it passes every movie state. The script movie case pulls the Balthazar Lair lever, whose script shows

@@ -65,6 +65,22 @@ static void createDungeonParty(EngineController &game) {
     engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
 }
 
+static constexpr SoundId murmurwoodsWoodpecker = static_cast<SoundId>(351); // MM8's "wood pecker pecking".
+
+enum class ForestCall {
+    FOREST_CALL_BIRD,
+    FOREST_CALL_WOODPECKER,
+};
+using enum ForestCall;
+
+static AccessibleVector<ForestCall> forestCalls(const TestMultiTape<SoundId> &sounds) {
+    // Every bird that out07.evt's two forest timers can call.
+    static constexpr std::array<int, 10> birds = {335, 336, 337, 338, 339, 340, 342, 343, 345, 346};
+    return sounds.flatten()
+        .filter([](SoundId id) { return id == murmurwoodsWoodpecker || std::ranges::contains(birds, std::to_underlying(id)); })
+        .map([](SoundId id) { return id == murmurwoodsWoodpecker ? FOREST_CALL_WOODPECKER : FOREST_CALL_BIRD; });
+}
+
 static std::optional<mm8::SessionFileCandidate> savedAutosave() {
     return mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", engine->_mm8SessionResources->view());
 }
@@ -1107,6 +1123,51 @@ GAME_TEST(MM8DungeonTravel, TempleOfTheSunDoorLeavesMurmurwoodsTrackPlaying) {
     EXPECT_EQ(requests.flatten(), tape(sharedTrack, sharedTrack));
     EXPECT_EQ(playing, tape(sharedTrack));
     EXPECT_EQ(paused, tape(false, true, false)); // Only the Murmurwoods door names a house, whose dialogue pauses the music.
+}
+
+GAME_TEST(MM8Ambient, MurmurwoodsCallsItsWoodpeckerAndBirdsOnTwoTimers) {
+    // Murmurwoods plays its forest sounds on two timers counted from the party's arrival. Every twelve and a half
+    // minutes two birds call, and every fifteen minutes the woodpecker pecks and one more bird calls.
+    engine->config->debug.NoActors.setValue(true); // No monster may make a sound while the party waits.
+    createClassProfileHero(game);
+    loadDungeonSource(game, pMapTable->GetMapInfo("out07.odm"), nativeDungeonArrivals());
+    auto sounds = tapes.sounds();
+    auto time = tapes.time();
+    test.startTaping();
+    for (int frame = 0; frame < 700 && forestCalls(sounds).count(FOREST_CALL_WOODPECKER) < 2; ++frame)
+        game.tick(); // The party stands where it arrived for half an hour.
+    test.stopTaping();
+    EXPECT_EQ(forestCalls(sounds), tape(FOREST_CALL_BIRD, FOREST_CALL_BIRD, FOREST_CALL_WOODPECKER, FOREST_CALL_BIRD,
+                                        FOREST_CALL_BIRD, FOREST_CALL_BIRD, FOREST_CALL_WOODPECKER, FOREST_CALL_BIRD));
+    EXPECT_GT(time.delta(), Duration::fromSeconds(1770)); // Counted from the arrival, checked once per poll.
+    EXPECT_LE(time.delta(), Duration::fromSeconds(1830));
+}
+
+GAME_TEST(MM8Ambient, TempleOfTheSunHearsNoneOfMurmurwoodsForestSounds) {
+    // Walking from Murmurwoods into the Temple of the Sun leaves the forest's sounds outside. Back in Murmurwoods its
+    // timers count again from the party's return, so two birds call before the woodpecker pecks.
+    engine->config->debug.NoActors.setValue(true); // No monster may stop the party between the doors.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId murmurwoods = pMapTable->GetMapInfo("out07.odm");
+    const MapId temple = pMapTable->GetMapInfo("d22.blv");
+    loadDungeonSource(game, murmurwoods, arrivals);
+    auto maps = tapes.map();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, temple);
+    game.tick(320); // Sixteen minutes inside, past the time both Murmurwoods timers would call.
+    useDungeonFace(game, 501);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, murmurwoods);
+    for (int frame = 0; frame < 330 && !forestCalls(sounds).contains(FOREST_CALL_WOODPECKER); ++frame)
+        game.tick(); // The woodpecker pecks fifteen minutes after the party comes back.
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(murmurwoods, temple, murmurwoods));
+    EXPECT_EQ(forestCalls(sounds), tape(FOREST_CALL_BIRD, FOREST_CALL_BIRD, FOREST_CALL_WOODPECKER, FOREST_CALL_BIRD));
 }
 
 static constexpr size_t passageCanaryVariable = 74; // No script of d06, d31, d32, d33 or d34 touches it, and their shipped maps hold 0.

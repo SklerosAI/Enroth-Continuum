@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <optional>
 #include <ranges>
@@ -122,6 +123,58 @@ static std::optional<MapBookBuilding> mapBookBuilding(bool uncovered) {
         const Pointi point(screen.x, screen.y);
         if (Recti(151, 128, 264, 264).contains(point) && pViewport.contains(point)) // The map page, cut at the world view's bottom.
             return MapBookBuilding{point, *hints.begin()};
+    }
+    return std::nullopt;
+}
+
+struct OverlappingHints {
+    Pointi point; // Where the widest map book draws the spot.
+    Vec2f spot;
+    std::string first; // The hint of the first model there, in the map's model order.
+    std::string last;
+};
+
+static std::string modelHint(const BSPModel &model) {
+    // The hint the map book shows for a model, the last one among its faces.
+    std::string result;
+    for (int faceId : model.faces) {
+        const BLVFace &face = pOutdoor->faces[faceId];
+        if (!face.eventId || (face.attributes & FACE_EVENT_IS_HINT))
+            continue;
+        if (std::string hint = getEventHintString(face.eventId); !hint.empty())
+            result = hint;
+    }
+    return result;
+}
+
+static std::optional<OverlappingHints> overlappingMapBookHints() {
+    // A spot that the widest map book draws where a right click shows hints, inside island models whose hints differ,
+    // and well inside or well outside every model with a hint.
+    std::vector<std::string> hints;
+    for (const BSPModel &model : pOutdoor->pBModels)
+        hints.push_back(modelHint(model));
+    for (int y = 128; y < 392; ++y) {
+        for (int x = 151; x < 415; ++x) {
+            const Pointi point(x, y);
+            if (!pViewport.contains(point))
+                continue; // Hints show only inside the world view.
+            const auto world = mm8::mapNoteFromScreen(x, y, viewparams->indoor_center_x, viewparams->indoor_center_y, 384, false);
+            const Vec2f spot(world.x, world.y);
+            std::vector<std::string> under;
+            bool clear = true;
+            for (size_t i = 0; i < pOutdoor->pBModels.size(); ++i) {
+                const BSPModel &model = pOutdoor->pBModels[i];
+                const float distance = (model.boundingCenter.xy() - spot).length();
+                if (hints[i].empty())
+                    continue;
+                if (std::abs(distance - model.boundingRadius) < 256)
+                    clear = false; // A pixel of the widest map spans 171 world units.
+                else if (distance < model.boundingRadius)
+                    under.push_back(hints[i]);
+            }
+            if (clear && under.size() >= 2 && under.front() != under.back())
+                return OverlappingHints{point, spot, under.front(), under.back()};
+        }
     }
     return std::nullopt;
 }
@@ -511,6 +564,26 @@ GAME_TEST(MM8BooksAndNotes, MapHintNamesOnlyUncoveredBuildings) {
                 drawn.push_back(box);
         EXPECT_EQ(drawn, shown ? tape(building.hint) : AccessibleVector<std::string>()) << building.point.x << "," << building.point.y;
     }
+}
+
+GAME_TEST(MM8BooksAndNotes, MapHintNamesTheFirstOfOverlappingBuildings) {
+    // Right-clicking the map book where two buildings overlap named the one later in the map's model order. MM8 names
+    // the first.
+    createClassProfileHero(game);
+    const auto overlap = overlappingMapBookHints();
+    ASSERT_TRUE(overlap);
+    const Vec3f spot(overlap->spot.x, overlap->spot.y, 0);
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(spot.x, spot.y, pOutdoor->pTerrain.heightByPos(spot)), 0); // Uncovers the map around the spot.
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    ASSERT_EQ(viewparams->uMapBookMapZoom, 384u);
+    auto boxes = tapes.messageBoxes();
+    test.startTaping();
+    game.pressButton(BUTTON_RIGHT, overlap->point);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT, overlap->point);
+    game.tick();
+    EXPECT_EQ(boxes.flatten(), tape(overlap->first)) << overlap->point.x << "," << overlap->point.y << " " << overlap->last;
 }
 
 GAME_TEST(MM8BooksAndNotes, MapCompassScrollsByNativeSteps) {

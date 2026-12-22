@@ -466,11 +466,14 @@ GAME_TEST(MM8RegionalJourneyProfile, DISABLED_CaptureRegionalServices) {
     ASSERT_NE(stem, nullptr);
     journey_test::createJourneyHero(game);
     ASSERT_NO_FATAL_FAILURE(journey_test::equipStartingWeapon(game));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true, journey_test::startToPortal451));
+    ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkRoute(game, journey_test::portal452ToStart));
     ASSERT_NO_FATAL_FAILURE(journey_test::sellStartingSpare(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::recruit(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::castClericSpell(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true, journey_test::clericToPortal451));
-    ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
     if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 1)
         journey_test::tap(game, PlatformKey::KEY_DIGIT_2);

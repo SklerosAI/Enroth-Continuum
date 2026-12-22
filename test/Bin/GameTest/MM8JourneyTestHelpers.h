@@ -393,6 +393,9 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
         }
         return false;
     };
+    auto attackMessages = tapes.uiMessages();
+    auto recovery = charTapes.isRecovering(0);
+    auto status = tapes.statusBar();
     std::vector<Vec2f> route;
     int approach = 0;
     int unfaced = 0;
@@ -424,16 +427,15 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
                 target, pActors[target].pos.x, pActors[target].pos.y, pActors[target].pos.z, pActors[target].hp);
             const int initialHp = pActors[target].hp;
             const std::string targetName = pActors[target].GetDisplayName();
-            auto attackMessages = tapes.uiMessages();
-            auto recovery = charTapes.isRecovering(0);
-            auto status = tapes.statusBar();
+            const size_t messagesFrom = attackMessages.size(), recoveryFrom = recovery.size(), statusFrom = status.size();
             const auto hasHeroHit = [&] {
+                const auto from = status.begin() + statusFrom; // Lines shown before this target don't count.
                 for (int damage = 1; damage <= 1024; ++damage) {
                     const auto hit = localization->format(LSTR_S_HITS_S_FOR_LU_DAMAGE, heroName, targetName, damage);
                     const auto kill = localization->format(LSTR_S_INFLICTS_LU_POINTS_KILLING_S, heroName, damage, targetName);
                     const auto shot = localization->format(LSTR_S_SHOOTS_S_FOR_LU_POINTS, heroName, targetName, damage);
-                    if (std::ranges::find(status, hit) != status.end() || std::ranges::find(status, kill) != status.end() ||
-                        std::ranges::find(status, shot) != status.end())
+                    if (std::find(from, status.end(), hit) != status.end() || std::find(from, status.end(), kill) != status.end() ||
+                        std::find(from, status.end(), shot) != status.end())
                         return true;
                 }
                 return false;
@@ -468,8 +470,13 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
             const bool hit = landed();
             test.stopTaping();
             if (hit) {
-                EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
-                EXPECT_CONTAINS(recovery, true);
+                bool attacked = false, recovered = false;
+                for (size_t entry = messagesFrom; entry < attackMessages.size(); ++entry)
+                    attacked |= attackMessages[entry].contains(UIMSG_Attack);
+                for (size_t entry = recoveryFrom; entry < recovery.size(); ++entry)
+                    recovered |= recovery[entry];
+                EXPECT_TRUE(attacked);
+                EXPECT_TRUE(recovered);
                 EXPECT_TRUE(hasHeroHit()); // Party-specific feedback separates this hit from authored faction combat.
                 EXPECT_LT(pActors[target].hp, initialHp);
                 tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
@@ -600,15 +607,21 @@ inline void sellStartingSpare(EngineController &game) {
     closeToGame(game);
 }
 
+inline const std::vector<Vec2f> startToPortal451 = {{3776, 7616}, {6720, 5056}, {8576, 4416}};
+inline const std::vector<Vec2f> portal452ToStart = {{8576, 4416}, {6720, 5056}, {3776, 7616}};
 inline const std::vector<Vec2f> clericToPortal451 = {{14912, 2432}, {13824, 2432}, {10688, 4032}}; // Around a hut and the armor shop.
+
+inline void walkRoute(EngineController &game, const std::vector<Vec2f> &route) {
+    for (const Vec2f &waypoint : route)
+        ASSERT_NO_FATAL_FAILURE(walkTo(game, waypoint, 160)); // Over half a three-frame run, so no stepping back and forth.
+}
 
 inline void walkAcrossPad(EngineController &game, bool outbound, const std::vector<Vec2f> &via = {}) {
     phase(outbound ? "walk-to-portal451" : "walk-to-portal452");
     const Vec2f approach = outbound ? Vec2f(10112, 4488) : Vec2f(-512, 5250);
     const Vec2f pad = outbound ? Vec2f(10112, 4864) : Vec2f(-512, 4896);
     const Vec2f arrival = outbound ? Vec2f(-480, 5432) : Vec2f(10123, 4488);
-    for (const Vec2f &waypoint : via)
-        ASSERT_NO_FATAL_FAILURE(walkTo(game, waypoint));
+    ASSERT_NO_FATAL_FAILURE(walkRoute(game, via));
     walkTo(game, approach, 70);
     facePoint(game, pad);
     const MapId map = engine->_currentLoadedMapId;

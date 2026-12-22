@@ -18,13 +18,17 @@ GAME_TEST(MM8JourneyProfile, DISABLED_WriteProfile) {
     ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     ASSERT_NO_FATAL_FAILURE(journey_test::equipStartingWeapon(game));
+    // Cross plate 451 first, while the opening raid's first pirates still stand.
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true, journey_test::startToPortal451));
+    ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkRoute(game, journey_test::portal452ToStart));
     ASSERT_NO_FATAL_FAILURE(journey_test::sellStartingSpare(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::recruit(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::castClericSpell(game));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true, journey_test::clericToPortal451));
-    ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
-    // Observe the original encounter while it is still live, then return to the market by normal streets.
+    // Return to the market by normal streets.
     ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, Vec2f(9470, 6240)));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, Vec2f(6000, 6240)));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, Vec2f(5800, 7600)));

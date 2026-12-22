@@ -531,7 +531,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   references.
 - [x] **WORLD-14** Verify restored worlds avoid unintended generation, respawn, compaction, sprite replacement or RNG
   reinitialization.
-- [ ] **WORLD-15** Verify travel failure preserves the departure state and cannot publish half a destination.
+- [x] **WORLD-15** Verify travel failure preserves the departure state and cannot publish half a destination.
 - [x] **WORLD-16** Verify RAM parking remains correct when disk autosave is disabled, refused or fails.
 - [x] **WORLD-17** Verify fresh-process load on both indoor/outdoor maps and after substantial multi-map progression.
 - [x] **WORLD-18** Exercise actual dungeon entrance and exit interactions, confirmation/cancel paths, locked or

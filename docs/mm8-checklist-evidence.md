@@ -4250,6 +4250,11 @@ and a save made from a loaded offer keeps it again.
 Pending Fortune's Turn offers survive travel, saves and the on/off switch, follow the refill rules and are paid
 once. Trash heap offers reopen even after the heap changes its script.
 
+### WORLD-15
+
+When a destination fails to load, the party goes back where it left with its money and mana, nothing half-loaded
+reaches the save, and a trip with nowhere to return to ends at the Main Menu.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

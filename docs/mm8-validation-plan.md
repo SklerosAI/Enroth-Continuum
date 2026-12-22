@@ -549,3 +549,5 @@ Every MM8 dungeon door and its key are exercised through play. The round reaches
 
 Fortune's Turn offers persist and stay single-paid across every source, trip, save and switch. The round reaches one
 hundred and five of two hundred.
+
+Failed travel never strands or corrupts the party. The round reaches one hundred and six of two hundred.

@@ -573,7 +573,8 @@ zero-current-mana overrides. No separate current-mana codec or automatic migrati
 Startup combines selected built-in Minotaur and Dragoon forms with independent authored definitions before copied
 catalog validation. Exact compiled native Knight reward sites promote Dragoon to Dragon Knight. Other native
 promotion families preserve honorary participation, with their original prerequisites, rewards and repeat behavior.
-Arbitrary SetClass operations acquire no new permission. Disabled or missing form providers refuse required saves.
+Arbitrary SetClass operations acquire no new permission. Missing form providers refuse required saves. A disabled
+Dragoon option is turned on instead, as described below.
 The generic recruit manifest may select either registered form, with the normal Inn identity/availability contract.
 No new native ID, guessed quest condition or automatic starter loadout is introduced.
 
@@ -582,6 +583,16 @@ She is a level 5 human Dragoon with Novice Spear, Air, Plate and Water, face and
 Ravenshore Adventurer's Inn offers her for free from the start of a new campaign. An appearance pack that registers
 `enroth:valkyrie` on face 3 gives her a custom paper doll. Without one she uses the native face 3 body. Built-in IDs use the reserved
 `enroth` namespace, which `recruits.json` may not use, and they validate together with the file's definitions.
+
+Loading a save that needs the Dragoon class while the option is off turns the option on for the rest of the process,
+instead of refusing the save. Any saved Dragoon or Dragon Knight body counts, hired or not, so every save that
+carries Valkyrie does. When the live resources refuse a slot, the Load menu reads it again against resources that
+add the Dragoon class, built the first time a slot needs them, and lists it if those accept it. Loading such a slot
+installs those resources before the restore begins, and a refusal before the restore publishes anything puts the
+previous resources and the option back. A save that the Dragoon class alone doesn't make loadable, for example one
+whose `recruits.json` is missing, stays refused and leaves the option off. The Atlas preference is not changed, so
+the next launch starts with the option off again and the same save turns it back on. While the option is on, New
+Game offers the Dragoon and adds Valkyrie, as it does when Atlas turns the option on.
 
 Atlas stores the MM8 preference independently and clears it from sibling-title environments. Ordinary input and
 fresh-process controls exercise the named source package. Natural campaign acquisition and installed delivery remain

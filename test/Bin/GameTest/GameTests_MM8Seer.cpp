@@ -14,7 +14,7 @@ GAME_TEST(MM8Seer, ReturnsALostQuestItemOnce) {
     // The Seer gives a lost quest item back, and a party that holds it again gets no second copy.
     createClassProfileHero(game);
     seer_test::visitSeer(game); // Ravenshore's first-arrival script clears the delivery's quest bit.
-    pack_test::enterOutdoorHouse(game, "out01.odm", questHouse);
+    seer_test::enterHouse(game, "out01.odm", questHouse);
     journey_test::resident(game, questGiver);
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2);
     journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_2); // The second press hands the quest item over.

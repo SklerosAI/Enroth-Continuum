@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <string_view>
 
 #include "Testing/Extensions/ThrowingAssertions.h"
 #include "MM8ClassPackTestHelpers.h"
@@ -16,8 +17,10 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/mm7_data.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIHouses.h"
 
@@ -116,7 +119,8 @@ inline void throwHeldOntoOpenGround(EngineController &game) {
     // grass in front and throws the held item onto it.
     const ItemId item = pParty->pPickedItem.itemId;
     ASSERT_NE(item, ITEM_NULL);
-    constexpr int reach = 1; // Cells of flat dry ground on every side of the party.
+    constexpr int flat = 1; // Cells of level ground on every side of the party.
+    constexpr int dry = 2; // Cells without water or shore on every side, farther than the item bounces.
     constexpr float clearance = 640; // Farther than the ground the party looks at.
     const auto clear = [](const Vec3f &pos) {
         const auto near = [&pos](const Vec3f &other) { return (other.xy() - pos.xy()).length() < clearance; };
@@ -131,24 +135,30 @@ inline void throwHeldOntoOpenGround(EngineController &game) {
     };
     const Pointi ground = pViewport.center();
     game.moveMouse(ground);
-    for (int y = reach; y < 127 - reach; ++y) {
-        for (int x = reach; x < 127 - reach; ++x) {
+    for (int y = dry; y < 127 - dry; ++y) {
+        for (int x = dry; x < 127 - dry; ++x) {
             const float height = pOutdoor->pTerrain.heightByGrid(Pointi(x, y));
             bool open = true;
-            for (int dy = -reach; dy <= reach + 1 && open; ++dy)
-                for (int dx = -reach; dx <= reach + 1 && open; ++dx)
-                    open = std::abs(pOutdoor->pTerrain.heightByGrid(Pointi(x + dx, y + dy)) - height) <= 64 &&
-                        (dx > reach || dy > reach || !pOutdoor->pTerrain.isWaterOrShoreByGrid(Pointi(x + dx, y + dy)));
+            for (int dy = -flat; dy <= flat + 1 && open; ++dy)
+                for (int dx = -flat; dx <= flat + 1 && open; ++dx)
+                    open = std::abs(pOutdoor->pTerrain.heightByGrid(Pointi(x + dx, y + dy)) - height) <= 64;
+            for (int dy = -dry; dy <= dry && open; ++dy)
+                for (int dx = -dry; dx <= dry && open; ++dx)
+                    open = !pOutdoor->pTerrain.isWaterOrShoreByGrid(Pointi(x + dx, y + dy));
             const Vec2i corner = gridToWorld(Pointi(x, y));
             Vec3f pos(corner.x + 256, corner.y - 256, 0);
             pos.z = pOutdoor->pTerrain.heightByPos(pos);
+            if (std::abs(pos.x) > maxPartyAxisDistance || std::abs(pos.y) > maxPartyAxisDistance)
+                continue; // Past the map edge the party is pushed back to it or offered travel.
             if (!open || !clear(pos))
                 continue;
             game.teleportTo(engine->_currentLoadedMapId, pos, 0, -20);
-            ASSERT_FALSE(engine->PickMouseForTargeting().pid);
+            if (engine->PickMouseForTargeting().pid)
+                continue;
             ASSERT_NO_FATAL_FAILURE(throwHeld(game, ground));
             for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
                 game.tick(); // The item flies, bounces and slides to a stop.
+            ASSERT_EQ(droppedCopies(item), 1);
             ASSERT_EQ(restingCopies(item), 1);
             return;
         }
@@ -156,8 +166,16 @@ inline void throwHeldOntoOpenGround(EngineController &game) {
     throw Exception("No open ground on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
+inline void enterHouse(EngineController &game, std::string_view map, HouseId house) {
+    // Walks into an outdoor house, parking the map the party leaves as every real map change does.
+    game.goToGame();
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(map))
+        autoSave(); // teleportTo changes maps without parking the map the party leaves.
+    pack_test::enterOutdoorHouse(game, map, house);
+}
+
 inline void visitSeer(EngineController &game) {
-    pack_test::enterOutdoorHouse(game, "out02.odm", seerHouse);
+    enterHouse(game, "out02.odm", seerHouse);
     journey_test::resident(game, seer);
 }
 
@@ -171,7 +189,7 @@ inline void sellArtifact(EngineController &game) {
     ASSERT_TRUE(entry);
     const Pointi cell = entry.geometry().topLeft();
     const Pointi pixel(6 + cell.x * 32 + 16, 32 + cell.y * 32 + 16);
-    pack_test::enterOutdoorHouse(game, "out01.odm", weaponShop);
+    enterHouse(game, "out01.odm", weaponShop);
     if (currentHouseNpc == -1) {
         const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
         ASSERT_NE(owner, houseNpcs.end());

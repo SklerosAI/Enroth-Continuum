@@ -365,7 +365,7 @@ the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArti
 
 | Id | Readme fix | Files | Change |
 | --- | --- | --- | --- |
-| D1 | d38: an artifact rolled in an inaccessible chest | `d38.dlv` | chest 2's six random-item slots drop from levels 6 and 7 to level 5 |
+| D1 | d38: an artifact rolled in an inaccessible chest | `d38.dlv` | chest 2's six random-item slots drop from levels 6 and 7 to level 5. Ours, mm8: `fix_mm8_lost_chest_artifact` |
 | D2 | d19, d22: clerics and necromancers never calmed down after two months | `d19.evt`, `d22.evt` | d19 event 1 and d22 events 5 to 7 and 451, see D11 |
 | D3 | out07, global: rescuing Cauri without talking to her broke the promotion | `global.evt`, `out07.evt` | global 23 and 733 test a quest bit, not two awards, global 25 and out07 132 move NPC 55 |
 | D4 | d16: Quixote's "Dragon Hunting" topic was never set | `d16.evt` | event 10 gains a `SetNPCTopic` |
@@ -380,8 +380,8 @@ the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArti
 | D13 | Trash heaps checked Repair instead of Perception and gave the wrong message | `global.evt` | events 281 to 284 and 598 test Perception, two status texts become one |
 | D14 | out01 to out06: secrets in trees, flowers and rocks checked Repair | five `outNN.evt` | 11 events test Perception, out03 event 496 also sets its own quest bit, not 495's |
 | D15 | out02: the pirate invasion came at once, the Vault of Time vanished | `out02.evt` | event 4 jump waits for the two-month counter, event 100 keeps the vault open with a map variable |
-| D16 | eleme, d32: duplicate chest | `eleme.blv`, `d32.blv`, `d32.dlv` | chest faces point at their own chest's event, two d32 chests' item lists change |
-| D17 | d46: the chest's front didn't react to the mouse | `d46.blv`, `d46.dlv` | three front faces get the chest's event and the event flag, one face record added |
+| D16 | eleme, d32: duplicate chest | `eleme.blv`, `d32.blv`, `d32.dlv` | chest faces point at their own chest's event, two d32 chests' item lists change. Ours, mm8: `fix_mm8_duplicate_chests` |
+| D17 | d46: the chest's front didn't react to the mouse | `d46.blv`, `d46.dlv` | three front faces get the chest's event and the event flag, one face record added. Ours, mm8: `fix_mm8_chest_front_click` |
 | D18 | Monster variants looked alike, thunderbirds and plane guardians drawn wrong | `dsft.bin`, palettes | see below. Ours, mm8: `fix_mm8_monster_palettes` derives our own green, blue and purple tiers from the recognized original palettes at load and points 1230 frames of 34 variants at palette ids of their own |
 | D19 | `voltylX` black border | `00 patch.bitmaps.lod` | `voltylX` replaced |
 | D20 | Cosmetic icons | `00 patch.icons.lod`, optional | `scoreBG` and `topbar` replaced |
@@ -430,6 +430,17 @@ guards are calm on the next visit. Disabled, they stay hostile. See
 [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
 [data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
 [the hand-in](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
+
+D1, D16 and D17 are ported behind default-on `gameplay.fix_mm8_lost_chest_artifact`,
+`gameplay.fix_mm8_duplicate_chests` and `gameplay.fix_mm8_chest_front_click`. When `games.lod` opens, each exact
+recognized original map file is rewritten to the official patch's bytes, which data controls compare by hash.
+Modified and already patched maps remain as supplied. The face record D17 adds is a face extra, so the face count
+and every map delta keep their shape. The MM8 session archive copy gets the same corrections, so a restored current
+map reads the map the game played. A visited map keeps its saved delta until it respawns, so a Pirate Keep chest
+stays empty and a d38 chest keeps its rolled artifact until then, while the face events change at once. See
+[the correction](../src/Engine/MM8/MM8MapFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8MapFixes_ut.cpp) and
+[chest input](../test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp).
 
 Script fixes D2, D11 and D12 clear their state in `OnMapLeave`, so they rely on map leave running on every exit,
 M24 and H8. H8's bounded callback acceptance does not close D11's full five-map runtime requirements or the separate

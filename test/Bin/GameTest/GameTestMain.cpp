@@ -158,9 +158,10 @@ static constexpr std::array<std::string_view, 5> mm8EnhancedMinotaurProfileFilte
     "MM8EnhancedMinotaurProfile.DISABLED_VerifyRetainedProfile", "MM8EnhancedMinotaurProfile.DISABLED_RefuseDisabledProfile",
 };
 static constexpr std::string_view mm8DragoonProfileWriteFilter = "MM8DragoonProfile.DISABLED_WriteNativeBaseline";
-static constexpr std::array<std::string_view, 5> mm8DragoonProfileFilters = {
+static constexpr std::array<std::string_view, 6> mm8DragoonProfileFilters = {
     mm8DragoonProfileWriteFilter, "MM8DragoonProfile.DISABLED_WriteProfile", "MM8DragoonProfile.DISABLED_ContinueProfile",
-    "MM8DragoonProfile.DISABLED_VerifyRetainedProfile", "MM8DragoonProfile.DISABLED_RefuseDisabledProfile",
+    "MM8DragoonProfile.DISABLED_VerifyRetainedProfile", "MM8DragoonProfile.DISABLED_AdoptDisabledProfile",
+    "MM8DragoonProfile.DISABLED_RefuseDisabledProfile",
 };
 static constexpr std::string_view mm8FinalQuestProfileWriteFilter = "MM8FinalQuestProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8FinalQuestProfileFilters = {

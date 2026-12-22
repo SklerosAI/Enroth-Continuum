@@ -110,10 +110,35 @@ GAME_TEST(MM8DragoonProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }
 
+GAME_TEST(MM8DragoonProfile, DISABLED_AdoptDisabledProfile) {
+    // A save with a Dragoon and Valkyrie loads while the Dragoon option is off, and the option turns on.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
+    ASSERT_TRUE(ufs->exists(mm8::customRecruitManifestPath));
+    const auto primaryBytes = Blob::copy(ufs->read("saves/save000.mm8"));
+    engine->config->debug.NoDamage.setValue(true);
+    auto option = tapes.custom([] { return mm8::mods::dragoonClassEnabled(GameTitle::MM8); });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    test.stopTaping();
+    EXPECT_EQ(option, tape(false, true));
+    ASSERT_NO_FATAL_FAILURE(dragoon_profile::expectProvider());
+    dragoon_profile::expectState(*pParty, false);
+    EXPECT_EQ(pParty->pCharacters.mm8RosterForInstance(mm8::valkyrieInstanceId), std::optional<size_t>(50));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primaryBytes.str());
+}
+
 GAME_TEST(MM8DragoonProfile, DISABLED_RefuseDisabledProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
     ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    for (std::string_view slot : {"save000.mm8", "quicksave0.mm8"})
+        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot; // Their recruit manifest is missing too.
+    EXPECT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
+    game.goToMainMenu();
     const auto &resources = engine->_mm8SessionResources->view();
     const auto nativeBytes = Blob::copy(ufs->read("saves/save000.mm8.bak"));
     const MM8StagedSession nativeBackup(nativeBytes, resources);

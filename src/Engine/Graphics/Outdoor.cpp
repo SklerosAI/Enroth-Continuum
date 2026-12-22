@@ -674,7 +674,6 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             auto fullyRevealedCells = delta.fullyRevealedCells;
             auto partiallyRevealedCells = delta.partiallyRevealedCells;
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
-            delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;
             *outdoors_was_respawned = true;

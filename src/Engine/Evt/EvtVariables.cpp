@@ -1428,7 +1428,7 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.PlayAwardSound_Anim97_Face(SPEECH_STAT_BASE_INC);
             return;
         case VAR_FixedFood:
-            pParty->GiveFood(val);
+            pParty->SetFood(val);
             engine->_statusBar->setEvent(LSTR_YOU_FIND_LU_FOOD, val);
             character.PlayAwardSound();
             return;

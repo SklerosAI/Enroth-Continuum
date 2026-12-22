@@ -1334,7 +1334,7 @@ void Game::processQueuedMessages() {
                         }
                     }
 
-                    pParty->TakeFood(foodRequiredToRest);
+                    (void)foodRequiredToRest;
                     remainingRestTime = Duration::fromHours(8);
                     currentRestType = REST_HEAL;
                     pParty->restAndHeal();

@@ -95,6 +95,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8EnvironmentEvents.cpp
         GameTests_MM8EventSkillDoors.cpp
         GameTests_MM8EventRecipients.cpp
+        GameTests_MM8Round52Evt.cpp
         GameTests_MM8EnvironmentEventsProfile.cpp
         GameTests_MM8NativeBookshelves.cpp
         GameTests_MM8UseCountLatches.cpp

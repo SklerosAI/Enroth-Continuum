@@ -229,8 +229,7 @@ GAME_TEST(MM8Valkyrie, PackArtDrawsHerAndMissingArtKeepsTheNativeBody) {
     for (bool pack : {true, false}) {
         SCOPED_TRACE(pack);
         game.goToMainMenu();
-        auto previous = std::move(engine->_mm8SessionResources);
-        engine->_mm8SessionResources = valkyrieBundle(true, pack ? &look : nullptr);
+        auto previous = std::exchange(engine->_mm8SessionResources, valkyrieBundle(true, pack ? &look : nullptr));
         ScopeGuard swap([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
         ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
         ASSERT_NO_FATAL_FAILURE(hireValkyrie(game));
@@ -249,8 +248,7 @@ GAME_TEST(MM8Valkyrie, LoadingAnOlderCampaignAddsHerOnce) {
     if (!enabled())
         return;
     game.goToMainMenu();
-    auto previous = std::move(engine->_mm8SessionResources);
-    engine->_mm8SessionResources = valkyrieBundle(false, nullptr);
+    auto previous = std::exchange(engine->_mm8SessionResources, valkyrieBundle(false, nullptr));
     ScopeGuard swap([&] { game.goToMainMenu(); if (previous) engine->_mm8SessionResources = std::move(previous); });
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     ASSERT_FALSE(valkyrieRoster());

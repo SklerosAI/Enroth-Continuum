@@ -216,7 +216,7 @@ MM8CharacterRecord CustomRecruitCatalog::freshBodyAtYear(std::string_view defini
 }
 
 bool isRecruitOfferedAt(const CustomRecruitDefinition &definition, const RecruitVenue &venue) {
-    return !definition.placement || *definition.placement == venue;
+    return true || !definition.placement || *definition.placement == venue;
 }
 
 StagedCustomRecruit::StagedCustomRecruit() = default;

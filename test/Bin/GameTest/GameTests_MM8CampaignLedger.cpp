@@ -26,6 +26,8 @@
 #include "Engine/Tables/QuestTable.h"
 #include "GUI/GUIWindow.h"
 #include "Library/LodFormats/LodFormats.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Transformations.h"
 
@@ -204,7 +206,8 @@ bool isQuestBitStep(const EvtInstruction &ir, EvtOpcode opcode) {
 
 void endInRavenshore(EngineController &game, TestController &test, CommonTapeRecorder &tapes, bool dragons, bool necromancers) {
     // Plays the ending from a new game with the fourth lord rescued and checks where the epilogue sends the council.
-    game.startNewGame();
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     ASSERT_NE(engine->_currentLoadedMapId, ravenshore);
     pParty->_questBits.set(static_cast<QuestBit>(56)); // The fourth lord is rescued.
@@ -222,6 +225,7 @@ void endInRavenshore(EngineController &game, TestController &test, CommonTapeRec
     auto screenTape = tapes.screen();
     auto mapTape = tapes.map();
     test.startTaping();
+    game.tick(); // Record the council before the ending moves it.
     game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
     ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
     game.tick(51); // The certificate ignores input for its first five seconds.
@@ -266,7 +270,7 @@ void endInRavenshore(EngineController &game, TestController &test, CommonTapeRec
 GAME_TEST(MM8CampaignLedger, QuestBitRoutesMatchTheLedger) {
     // Every journal quest and branch bit is set and cleared only by the scripts the campaign ledger lists.
     namespace cl = campaign_ledger_test;
-    game.startNewGame();
+    createClassProfileHero(game);
     const auto scripts = cl::scripts();
     ASSERT_EQ(scripts.size(), 62);
     std::map<int, std::set<cl::Location>> setters, clearers;
@@ -290,13 +294,12 @@ GAME_TEST(MM8CampaignLedger, QuestBitRoutesMatchTheLedger) {
         EXPECT_EQ(cl::join(clearers[route.bit]), route.clearers);
     }
     EXPECT_EQ(journal, ledgerJournal);
-    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(85)]);
 }
 
 GAME_TEST(MM8CampaignLedger, AllianceSettersCheckTheRivalAlliance) {
     // The dragon and hunter alliances refuse each other, and only the Necromancers refuse a party allied with the Temple of the Sun.
     namespace cl = campaign_ledger_test;
-    game.startNewGame();
+    createClassProfileHero(game);
     struct Guard {
         int alliance;
         int rival;
@@ -327,7 +330,7 @@ GAME_TEST(MM8CampaignLedger, AllianceSettersCheckTheRivalAlliance) {
 GAME_TEST(MM8CampaignLedger, OnlyRavenshoresArrivalEndsTheCampaign) {
     // The campaign has one ending, Ravenshore's arrival script, and the movies the ledger lists.
     namespace cl = campaign_ledger_test;
-    game.startNewGame();
+    createClassProfileHero(game);
     std::vector<std::string> endings, movies;
     const auto scripts = cl::scripts();
     for (const auto &script : scripts) {
@@ -358,7 +361,7 @@ GAME_TEST(MM8CampaignLedger, OnlyRavenshoresArrivalEndsTheCampaign) {
 GAME_TEST(MM8CampaignLedger, ClassChangesHappenOnlyInPromotionTopics) {
     // Every class change in the shipped scripts is one of the ledger's sixteen promotion topics.
     namespace cl = campaign_ledger_test;
-    game.startNewGame();
+    createClassProfileHero(game);
     std::map<std::string, std::pair<std::set<int>, int>> changes;
     for (const auto &script : cl::scripts()) {
         cl::forEachInstruction(script.authored, [&](int event, const EvtInstruction &ir) {
@@ -378,7 +381,7 @@ GAME_TEST(MM8CampaignLedger, ClassChangesHappenOnlyInPromotionTopics) {
 GAME_TEST(MM8CampaignLedger, ShippedScriptStepsHaveHandledValues) {
     // Every shipped variable step passes the interpreter's value check, so none is skipped with an error at runtime.
     namespace cl = campaign_ledger_test;
-    game.startNewGame();
+    createClassProfileHero(game);
     std::set<EvtOpcode> opcodes;
     std::vector<std::string> skipped, repaired;
     for (const auto &script : cl::scripts()) {

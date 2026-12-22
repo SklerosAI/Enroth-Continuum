@@ -508,6 +508,7 @@ GAME_TEST(MM6PlayerSpells, TurnBasedWandFindsItsOwnTarget) {
     auto hpTape = actorTapes.hp(monster);
     test.startTaping();
 
+    game.tick(); // The turn waits for the player's input.
     game.pressAndReleaseKey(PlatformKey::KEY_A);
     for (int frame = 0; frame < 100 && hpTape.size() == 1; frame++)
         game.tick(); // The fireball flies to the monster.

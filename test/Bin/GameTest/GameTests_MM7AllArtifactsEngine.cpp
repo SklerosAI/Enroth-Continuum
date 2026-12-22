@@ -493,6 +493,7 @@ GAME_TEST(MM7FortunesTurn, QuickLoadDropsTheOpenOreReward) {
     auto popupTape = tapes.custom([] { return monsterLootPopupOpen(); });
     test.startTaping();
 
+    game.tick(); // The reward popup is drawn.
     game.pressAndReleaseKey(PlatformKey::KEY_F9); // Quickload.
     game.skipLoadingScreen();
 
@@ -533,6 +534,7 @@ GAME_TEST(MM7FortunesTurn, QuickLoadForgetsThePendingEnchantReroll) {
 
     game.castSpell(3, SPELL_WATER_ENCHANT_ITEM);
     game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CASTING);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
 

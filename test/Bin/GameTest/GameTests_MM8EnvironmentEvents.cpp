@@ -16,6 +16,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
@@ -26,7 +27,10 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIStatusBar.h"
 
+#include "Library/Config/AnyConfigEntry.h"
+
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters Dagger Wound Island.
@@ -100,6 +104,22 @@ static void travel(EngineController &game, int eventId) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
     }
+}
+
+static int unicornKing() {
+    // The Unicorn King's actor while the party is in Murmurwoods, or -1.
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo("out07.odm"))
+        return -1;
+    for (const Actor &actor : pActors)
+        if (actor.uniqueNameIndex == 7) // placemon.txt's Unicorn King.
+            return actor.id;
+    return -1;
+}
+
+static bool unicornKingIsThere() {
+    // Whether the Unicorn King stands alive in Murmurwoods.
+    const int king = unicornKing();
+    return king >= 0 && !(pActors[king].attributes & ACTOR_UNKNOW11) && !pActors[king].IsNotAlive();
 }
 
 static void setActualStats(Character &character, int value) {
@@ -385,4 +405,90 @@ GAME_TEST(MM8EnvironmentEvents, ObeliskGivesItsClueOnce) {
     EXPECT_EQ(bitTape, tape(false, true));
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_EQ(std::ranges::count(statusTape, clue), 1);
+}
+
+GAME_TEST(MM8EnvironmentEvents, UnicornKingWaitsForTheLastObelisk) {
+    // The Unicorn King came to Murmurwoods on midsummer day before the party had visited every obelisk.
+    createHero(game);
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_obelisks");
+    const std::string initial = option ? option->string() : "";
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
+    MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
+    engine->config->debug.NoDamage.setValue(true); // The King attacks the party.
+    constexpr int obelisk = 150;
+    constexpr QuestBit woodsObelisk = static_cast<QuestBit>(192);
+    for (int bit = 186; bit <= 194; ++bit)
+        if (static_cast<QuestBit>(bit) != woodsObelisk)
+            pParty->_questBits.set(static_cast<QuestBit>(bit)); // Progression fixture, the eight other obelisks were visited.
+    pParty->playing_time = Time::fromDays(5 * 28 + 23) + Duration::fromHours(10); // Calendar fixture only, 10:00 on midsummer day.
+    game.teleportTo(pMapTable->GetMapInfo("out07.odm"), Vec3f(-20346, 480, 187), 0); // Where the d43.blv exit arrives.
+    game.goToGame();
+    ASSERT_GE(unicornKing(), 0);
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        if (option)
+            option->setString(fixed ? "true" : "false");
+        pParty->_questBits.reset(woodsObelisk);
+        game.tick(); // The draw list hides or shows the King.
+        auto kingTape = tapes.custom([] { return unicornKingIsThere(); });
+        auto bitTape = tapes.questBit(woodsObelisk);
+        test.startTaping();
+        clickEventFace(game, obelisk);
+        test.stopTaping();
+        EXPECT_EQ(bitTape, tape(false, true));
+        EXPECT_EQ(kingTape, fixed ? tape(false, true) : tape(true));
+    }
+}
+
+GAME_TEST(MM8EnvironmentEvents, LootedUnicornKingStaysGone) {
+    // The Unicorn King came back on midsummer day a year after the party looted his corpse, once Murmurwoods refilled.
+    createHero(game);
+    AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_obelisks");
+    const std::string initial = option ? option->string() : "";
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
+    MM_AT_SCOPE_EXIT(if (option) option->setString(initial));
+    engine->config->debug.NoDamage.setValue(true); // The King attacks the party.
+    const MapId woods = pMapTable->GetMapInfo("out07.odm");
+    const MapId elsewhere = pMapTable->GetMapInfo("pbp.odm");
+    const Vec3f woodsArrival(-20346, 480, 187); // Where the d43.blv exit arrives.
+    constexpr QuestBit kingLooted = static_cast<QuestBit>(195);
+    for (int bit = 186; bit <= 194; ++bit)
+        pParty->_questBits.set(static_cast<QuestBit>(bit)); // Progression fixture, every obelisk was visited.
+    pParty->playing_time = Time::fromDays(5 * 28 + 23) + Duration::fromHours(10); // Calendar fixture only, 10:00 on midsummer day.
+    game.teleportTo(woods, woodsArrival, 0);
+    game.goToGame();
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        if (option)
+            option->setString(fixed ? "true" : "false");
+        pParty->_questBits.reset(kingLooted);
+        game.tick(); // The draw list shows the King.
+        const int king = unicornKing();
+        ASSERT_GE(king, 0);
+        ASSERT_TRUE(unicornKingIsThere());
+        auto mapTape = tapes.map();
+        auto kingTape = tapes.custom([] { return unicornKingIsThere(); });
+        auto lootedTape = tapes.questBit(kingLooted);
+        test.startTaping();
+        pActors[king].hp = 0;
+        Actor::Die(king); // Kill fixture, the test is about his corpse.
+        for (int frame = 0; frame < 100 && pActors[king].aiState != Dead; ++frame)
+            game.tick(); // He falls.
+        ASSERT_EQ(pActors[king].aiState, Dead);
+        game.teleportTo(woods, pActors[king].pos - Vec3f(300, 0, 0), 0);
+        game.pointMouseAtActor(king);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        game.goToGame();
+        game.teleportTo(elsewhere, Vec3f(13858, -19595, 1), 90);
+        pParty->playing_time += Duration::fromDays(336); // Calendar fixture only, midsummer day a year later and Murmurwoods refills.
+        game.teleportTo(woods, woodsArrival, 0);
+        game.tick(); // The draw list hides or shows the respawned King.
+        test.stopTaping();
+        EXPECT_EQ(mapTape, tape(woods, elsewhere, woods));
+        EXPECT_EQ(lootedTape, fixed ? tape(false, true) : tape(false));
+        EXPECT_EQ(kingTape, fixed ? tape(true, false) : tape(true, false, true));
+    }
 }

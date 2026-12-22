@@ -40,6 +40,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static constexpr ItemId kPowerStone = static_cast<ItemId>(618); // MM8's Power Stone, authored in Dagger Wound chest 0.
 static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
@@ -169,6 +170,24 @@ static void packChestPastItsPowerStone(int chestId) {
     for (int cell = 0; cell < grid.w * grid.h; cell++)
         inventory.stash(amber);
     inventory.stash(stone);
+}
+
+static std::vector<int> chestArtifacts() {
+    // Artifacts in the map's chests, in chest and record order.
+    std::vector<int> result;
+    for (const Chest &chest : vChests)
+        for (InventoryConstEntry entry : chest.inventory.entries())
+            if (std::to_underlying(entry->itemId) >= 500 && std::to_underlying(entry->itemId) <= 542)
+                result.push_back(std::to_underlying(entry->itemId));
+    return result;
+}
+
+static std::vector<int> foundArtifacts() {
+    std::vector<int> result;
+    for (int i = 0; i < std::ssize(pParty->mm8GeneratedArtifacts); ++i)
+        if (pParty->mm8GeneratedArtifacts[i])
+            result.push_back(500 + i);
+    return result;
 }
 
 static bool placedItemsIdentified(int chestId) {
@@ -935,5 +954,42 @@ GAME_TEST(MM8ChestTransactions, ItemThatDoesNotFitIsOnTheNextPage) {
         EXPECT_EQ(chestTape, tape(1, 0));
         EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
         EXPECT_EQ(ambers(quadsTape.back()), grid.w * grid.h); // Back on the first page.
+    }
+}
+
+GAME_TEST(MM8ChestTransactions, UnopenedChestArtifactCanBeFoundAgainAfterARefill) {
+    // An artifact rolled in a chest the party never opened stayed on the found list after the map refilled. The refill
+    // threw the chest's items away, so no chest could roll that artifact again.
+    createClassProfileHero(game);
+    const MapId desert = pMapTable->GetMapInfo("out04.odm");
+    const MapId elsewhere = pMapTable->GetMapInfo("pbp.odm");
+    const Vec3f desertArrival(5888, 9984, 192); // Level sand.
+    const bool initial = engine->config->gameplay.FixUnopenedChestArtifacts.value();
+    const bool noActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixUnopenedChestArtifacts.setValue(initial);
+                     engine->config->debug.NoActors.setValue(noActors));
+    engine->config->gameplay.FixUnopenedChestArtifacts.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(desert, desertArrival, 180); // One chest of Ironsand Desert rolls an artifact.
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixUnopenedChestArtifacts.setValue(fixed);
+        auto mapTape = tapes.map();
+        auto chestTape = tapes.custom([=] { return engine->_currentLoadedMapId == desert ? std::optional(chestArtifacts()) : std::nullopt; });
+        auto foundTape = tapes.custom([] { return foundArtifacts(); });
+        test.startTaping();
+        game.teleportTo(elsewhere, Vec3f(13858, -19595, 1), 90);
+        pParty->playing_time += Duration::fromDays(336); // Calendar fixture only, Ironsand Desert refills after 336 days.
+        game.teleportTo(desert, desertArrival, 180);
+        test.stopTaping();
+        EXPECT_EQ(mapTape, tape(desert, elsewhere, desert));
+        ASSERT_TRUE(chestTape.front() && chestTape.back());
+        ASSERT_EQ(chestTape.front()->size(), 1);
+        ASSERT_EQ(chestTape.back()->size(), 1);
+        const int rolled = chestTape.front()->front();
+        const int rerolled = chestTape.back()->front();
+        EXPECT_TRUE(std::ranges::contains(foundTape.front(), rolled));
+        EXPECT_EQ(std::ranges::contains(foundTape.back(), rolled), !fixed || rerolled == rolled); // A refill can roll it again.
+        EXPECT_TRUE(std::ranges::contains(foundTape.back(), rerolled));
     }
 }

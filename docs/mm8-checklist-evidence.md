@@ -4103,6 +4103,12 @@ switched on the Atlas mods page.
 Fortune receipts that can never be claimed again are pruned when a map is entered fresh. A refill clears a
 pending shelf offer, and the restocked shelf makes a fresh one.
 
+### DRAGOON-03
+
+Valkyrie, a free level 5 human Dragoon, waits at the Ravenshore Inn whenever the Dragoon option is on, and an
+older campaign gains her when loaded. Before promotion a Dragoon has MM7's Lancer limits, and the Knight promotion
+makes her a Dragon Knight. Dragoon stays selectable at New Game.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

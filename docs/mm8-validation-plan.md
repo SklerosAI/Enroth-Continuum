@@ -513,3 +513,6 @@ rerolls close. The round reaches seventy-five of two hundred whole requirements.
 
 Monster shots pass their allies indoors and unclaimable Fortune receipts are pruned. The round reaches
 seventy-seven of two hundred whole requirements.
+
+Valkyrie joins the Ravenshore Inn as MM8's built-in Dragoon recruit. The round reaches seventy-eight of two
+hundred whole requirements.

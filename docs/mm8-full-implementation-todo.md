@@ -1084,7 +1084,7 @@ Source and existing controls: [required progression](mm8-mods-and-custom-charact
 - [x] **DRAGOON-01** Define and audit MM8-specific base/promoted progression, growth, mastery and equipment rules.
 - [x] **DRAGOON-02** Use the generic class/recruit registration contract and reserve no guessed native class or roster
   number.
-- [ ] **DRAGOON-03** Implement creation/starting-class policy and the intended Inn candidate/availability conditions.
+- [x] **DRAGOON-03** Implement creation/starting-class policy and the intended Inn candidate/availability conditions.
 - [x] **DRAGOON-04** Implement the audited native promotion adapter and its prerequisites, rewards and repeat
   refusals.
 - [x] **DRAGOON-05** Keep MM8's two-tier model independent of MM7's class forms and native IDs.

@@ -2,6 +2,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8EventSkillDoorTestHelpers.h"
@@ -50,6 +51,34 @@ GAME_TEST(MM8EventSkills, NativeSixSelectorModScriptsUseStoredOwnersOrExplicitUn
     EXPECT_FALSE(isEvtVariableValueValid(EVENT_Set, VAR_MM8_RegenerationSkill, 64));
     EXPECT_FALSE(isEvtVariableValueValid(EVENT_Add, VAR_MM8_RegenerationSkill, 512));
     EXPECT_FALSE(isEvtVariableValueValid(EVENT_Subtract, VAR_MM8_RegenerationSkill, 64));
+}
+
+GAME_TEST(MM8EventClass, ModScriptClassSubtractChangesNothingAndTheScriptGoesOn) {
+    // An MM8 script that subtracted a class stopped the game with an exception. MM8.exe skips the step, while Add still
+    // changes the class.
+    ASSERT_NO_FATAL_FAILURE(event_fix_test::create(game));
+    const auto host = event_fix_test::findHost(game);
+    ScopedRollback<EvtProgram> restoreProgram(&engine->_localEventMap, engine->_localEventMap);
+    constexpr int nativeCleric = 2;
+    for (EvtOpcode opcode : {EVENT_Subtract, EVENT_Add}) {
+        SCOPED_TRACE(std::to_underlying(opcode));
+        using event_fix_test::record;
+        using event_fix_test::variable;
+        const std::string script = record(host.event, 0, EVENT_ForPartyMember, std::string(1, '\0')) +
+            record(host.event, 1, opcode, variable(std::to_underlying(VAR_Class), nativeCleric)) +
+            record(host.event, 2, EVENT_Set, variable(125, 1)) + record(host.event, 3, EVENT_Exit);
+        ASSERT_NO_FATAL_FAILURE(event_fix_test::bindEventScript(game, script));
+        pParty->pCharacters[0].classType = CLASS_MM8_KNIGHT;
+        engine->_persistentVariables.mapVars[0] = 0;
+        auto classes = charTapes.custom(0, [](const Character &member) { return member.classType; });
+        auto continued = tapes.custom([] { return static_cast<int>(engine->_persistentVariables.mapVars[0]); });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(event_fix_test::click(game, host));
+        test.stopTaping();
+        EXPECT_EQ(classes, opcode == EVENT_Add ? tape(CLASS_MM8_KNIGHT, CLASS_MM8_CLERIC) : tape(CLASS_MM8_KNIGHT));
+        EXPECT_EQ(continued, tape(0, 1));
+    }
 }
 
 GAME_TEST(MM8DoorSwitch, DecodedActionThreeRetainsEveryNativeStateAndContinuousDirectionTime) {

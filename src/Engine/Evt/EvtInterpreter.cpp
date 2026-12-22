@@ -1709,6 +1709,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 mm8DismissPartySlot(ir.data.variable_descr.value);
                 break;
             }
+            if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_Class)
+                break; // MM8.exe's character Subtract has no class case and skips the step without feedback.
             if (!validateVariableValue(ir))
                 break;
             if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_PlayerItemInHands) {
@@ -2513,8 +2515,6 @@ EvtFlow EvtInterpreter::executeMM8ClassAssignment(const EvtInstruction &ir) {
 
 bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {
     if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_Class) {
-        if (ir.opcode == EVENT_Subtract)
-            throw Exception("MM8 evt class subtraction is not implemented");
         const int value = ir.data.variable_descr.value;
         if (value < std::to_underlying(CLASS_FIRST_MM8) || value > std::to_underlying(CLASS_LAST_MM8))
             throw Exception("MM8 evt class value is not a translated MM8 class");

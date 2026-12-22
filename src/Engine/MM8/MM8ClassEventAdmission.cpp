@@ -9,7 +9,7 @@ namespace mm8 {
 
 bool writesNativeClass(std::span<const EvtInstruction> function) {
     return std::ranges::any_of(function, [](const EvtInstruction &instruction) {
-        return (instruction.opcode == EVENT_Set || instruction.opcode == EVENT_Add || instruction.opcode == EVENT_Subtract) &&
+        return (instruction.opcode == EVENT_Set || instruction.opcode == EVENT_Add) &&
             instruction.data.variable_descr.type == VAR_Class;
     });
 }

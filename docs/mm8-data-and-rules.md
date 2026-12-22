@@ -705,6 +705,10 @@ reward feedback follow publication. Changed session, conversation, UI, map or ne
 instruction and its remaining script. A valid owned prompt continuation can still resume its native class change
 after returning to the game screen. These guards provide instruction atomicity, not rollback of earlier quest steps.
 
+MM8.exe's character Subtract at `0x44A0FE` has no Class case. An event that subtracts a class keeps every class,
+gives no feedback and continues with its next step. No shipped MM8 script subtracts a class. The port follows the
+executable, and class-event admission does not count the instruction as a class write.
+
 MM8 item-variable Subtract takes a matching held item before selecting a character. Otherwise it searches the active
 member's backpack grid and equipment, then the occupied party. Backpack order follows owned grid anchors in row-major
 order, followed by native equipment slots. This differs from physical item-record order. With no active member the

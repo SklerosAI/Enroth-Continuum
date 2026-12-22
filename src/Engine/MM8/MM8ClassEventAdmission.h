@@ -8,7 +8,7 @@ class EvtInstruction;
 
 namespace mm8 {
 
-/** True for a native Class Set/Add/Subtract anywhere in the selected function, including later/unreached steps. */
+/** True for a native Class Set/Add anywhere in the selected function, including later/unreached steps. */
 bool writesNativeClass(std::span<const EvtInstruction> function);
 
 /**

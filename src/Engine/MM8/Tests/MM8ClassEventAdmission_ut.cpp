@@ -20,7 +20,7 @@ UNIT_TEST(MM8ClassEventAdmission, ScanIncludesLaterAndUnreachedWritesWithoutExec
     const std::array<size_t, 1> occupied = {7};
     std::array<uint8_t, 52> forms = {};
     forms[7] = 1;
-    for (EvtOpcode opcode : {EVENT_Set, EVENT_Add, EVENT_Subtract}) {
+    for (EvtOpcode opcode : {EVENT_Set, EVENT_Add}) {
         const std::array function = {classEventVariable(EVENT_Add, VAR_Experience, 111), EvtInstruction(EVENT_Exit),
             classEventVariable(opcode, VAR_Class, std::to_underlying(CLASS_MM8_CHAMPION))};
         EXPECT_TRUE(mm8::writesNativeClass(function));
@@ -36,6 +36,7 @@ UNIT_TEST(MM8ClassEventAdmission, CompareOnlyAndOtherVariableWritesRemainOutside
     std::array<uint8_t, 52> forms = {};
     forms[7] = 1;
     const std::array function = {classEventVariable(EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_KNIGHT)),
+        classEventVariable(EVENT_Subtract, VAR_Class, std::to_underlying(CLASS_MM8_KNIGHT)), // MM8.exe changes nothing for it.
         classEventVariable(EVENT_Add, VAR_Experience, 111), classEventVariable(EVENT_Set, VAR_CurrentHP, 3)};
     EXPECT_FALSE(mm8::writesNativeClass(function));
     EXPECT_TRUE(mm8::admitsNativeClassEvent(function, forms, occupied, true));

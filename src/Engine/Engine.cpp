@@ -519,7 +519,7 @@ Vis_PIDAndDepth Engine::PickMouseForInfo() {
 
 Vis_PIDAndDepth Engine::PickMouseForTargeting() {
     Pointi pt = mouse->position();
-    return PickMouse(config->gameplay.RangedAttackDepth.value(), pt.x, pt.y, &vis_anything_filter, &vis_face_filter);
+    return PickMouse(config->gameplay.RangedAttackDepth.value(), pt.x, pt.y, &vis_anything_filter, &vis_door_filter);
 }
 
 Vis_PIDAndDepth Engine::PickMouseForInteraction() {

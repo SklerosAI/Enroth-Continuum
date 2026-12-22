@@ -1,5 +1,7 @@
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -68,4 +70,26 @@ GAME_TEST(MM6PartyFall, FallOntoAHillsideLandsOnTheNextFrame) {
     EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {29, 16, 14, 14}));
     EXPECT_CONTAINS(zTape, 1552); // Below the hillside, whose ground there is at 1651.
     EXPECT_EQ(zTape.back(), 1652);
+}
+
+GAME_TEST(MM6PartyFall, PartyOnASteepSlopeSlidesDownToTheFlatGround) {
+    // A party put on a steep Paradise Valley slope slides down it without any input and comes to rest on the flat
+    // ground at its foot.
+    constexpr float slopeFoot = -5120; // The steep tile's west edge, where flat ground at height 160 begins.
+    startNewGameThroughInput(game);
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("outa2.odm"), Vec3f(-4700, 10496, 659), 0); // Most of the way up the slope.
+    auto x = tapes.custom([] { return pParty->pos.x; });
+    auto z = tapes.custom([] { return pParty->pos.z; });
+    test.startTaping();
+    game.tick();
+    const auto resting = [&] { return pParty->pos.x < slopeFoot && pParty->pos.z == 161; };
+    for (int frame = 0; frame < 50 && !resting(); ++frame)
+        game.tick();
+    EXPECT_GT(x.front(), slopeFoot);
+    EXPECT_LT(x.back(), slopeFoot);
+    EXPECT_TRUE(x.adjacentDeltas().filter([](float delta) { return delta >= 0; }).empty());
+    EXPECT_LE(z.max(), 659);
+    EXPECT_EQ(z.back(), 161);
 }

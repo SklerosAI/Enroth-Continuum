@@ -223,3 +223,23 @@ GAME_TEST(MM7EnvironmentAudit, TunnelsToEeofolEvent451LandsThePartyOnAFloor) {
     EXPECT_EQ(xyTape, tape(Vec2f(-192, -960), Vec2f(-1664, 6336)));
     EXPECT_EQ(sectorTape, tape(38, 4));
 }
+
+GAME_TEST(MM7EnvironmentAudit, PartyOnASteepHarmondaleSlopeSlidesDownToTheFlatGround) {
+    // A party on a steep hillside slid one step down it and stuck there. It slides down to the flat ground at its foot.
+    constexpr float slopeFoot = 15872; // The steep tile's west edge, where flat ground at height 64 begins.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    game.teleportTo(MAP_HARMONDALE, Vec3f(16300, -3328, 546), 0); // Most of the way up a steep slope east of the flat.
+    auto x = tapes.custom([] { return pParty->pos.x; });
+    auto z = tapes.custom([] { return pParty->pos.z; });
+    test.startTaping();
+    game.tick();
+    const auto resting = [&] { return pParty->pos.x < slopeFoot && pParty->pos.z == 65; };
+    for (int frame = 0; frame < 50 && !resting(); ++frame)
+        game.tick();
+    EXPECT_GT(x.front(), slopeFoot);
+    EXPECT_LT(x.back(), slopeFoot);
+    EXPECT_TRUE(x.adjacentDeltas().filter([](float delta) { return delta >= 0; }).empty());
+    EXPECT_LE(z.max(), 546);
+    EXPECT_EQ(z.back(), 65);
+}

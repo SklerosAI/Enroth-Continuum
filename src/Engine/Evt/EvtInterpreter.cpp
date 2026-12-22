@@ -2275,7 +2275,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             Chest::toggleFlag(ir.data.chest_flag_descr.chest_id, ir.data.chest_flag_descr.flag, ir.data.chest_flag_descr.is_set);
             break;
         case EVENT_CharacterAnimation:
-            for (Character &character : iterateCharacters(resolveTarget(ir.who), vrng))
+            for (Character &character : iterateCharacters(_who, vrng))
                 character.playReaction(ir.data.speech_id);
             break;
         case EVENT_SetActorItem:
@@ -2659,13 +2659,13 @@ tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter 
             co_yield pParty->pCharacters[rng->random(static_cast<int>(pParty->pCharacters.size()))];
         }
     } else if (who == CHOOSE_PARTY) {
-        for (Character &player : pParty->pCharacters)
+        for (Character &player : pParty->pCharacters.roster())
             co_yield player;
     } else {
         assert(who == CHOOSE_RANDOM);
         if (pParty->pCharacters.empty())
             throw Exception("Evt script cannot select a random member from an empty party");
-        co_yield pParty->pCharacters[rng->random(static_cast<int>(pParty->pCharacters.size()))];
+        co_yield pParty->pCharacters.rosterAt(rng->random(static_cast<int>(pParty->pCharacters.size())));
     }
 }
 

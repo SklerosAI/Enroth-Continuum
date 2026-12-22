@@ -1376,7 +1376,8 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
                 bFlashQuestBook = true;
                 character.PlayAwardSound_Anim97_Face(SPEECH_QUEST_GOT);
             }
-            pParty->_questBits.set(static_cast<QuestBit>(val));
+            if (engine->gameTitle() != GameTitle::MM8)
+                pParty->_questBits.set(static_cast<QuestBit>(val));
             return;
         case VAR_PlayerItemInHands:
             item.Reset();

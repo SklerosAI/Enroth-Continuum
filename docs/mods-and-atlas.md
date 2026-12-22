@@ -510,6 +510,8 @@ controls corpse popups. Chests & other loot controls chest reroll availability, 
 bounties, trades and MM7 weapon-enchantment rerolls. Every eligible popup uses the same paused stone frame (`UIMonsterLoot`) with
 Reroll and Take. Item results show the item's art, name, attack or armor stats, magic bonus, value and description
 without identifying the item. Escape declines corpse and clicked rewards and keeps bounty, trade and enchantment results.
+When one interaction yields several clicked rewards, declining one opens the next. Loading a game drops an open popup,
+its queued rewards and a pending enchantment reroll without granting them.
 
 | Source | What Reroll repeats | What stays |
 |---|---|---|
@@ -624,7 +626,7 @@ Turning monster rerolls off leaves chests, garbage, heaps, decorations and other
 available when the second checkbox is on. Turning the second off leaves monster rerolls available when the first
 is on. The existing per-chest Reroll action remains manual. Both checkboxes are available when Fortune's Turn is
 supplied at launch. A legacy chest-only launch shows only the Chests & other loot control and enables no monster
-or other reward popups.
+or other reward popups. Its tooltip names only chests.
 
 Chest layouts and markers are retained while the live checkbox is off, so re-enabling it restores rerolls on an
 eligible untouched chest. Taking or depositing an item still ends eligibility, even while rerolls are off. Fixed

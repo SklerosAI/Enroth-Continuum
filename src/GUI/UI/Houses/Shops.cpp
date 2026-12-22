@@ -211,7 +211,7 @@ std::array<GraphicsImage *, 12> shop_ui_items_in_store;
 std::array<int, 6> weaponYPos;
 
 bool isStealingModeActive() {
-    return keyboardInputHandler->IsStealingToggled();
+    return keyboardInputHandler->IsStealingToggled() && pParty->activeCharacter().CanSteal();
 }
 
 void addUniqueItemClasses(const ITEM_VARIATION &variation, std::vector<RandomItemType> &set) {
@@ -1096,7 +1096,7 @@ void GUIWindow_Shop::houseScreenClick() {
                     if (pParty->GetGold() >= uPriceItemService) {
                         _transactionPerformed = true;
                         pParty->TakeGold(uPriceItemService);
-                        item.flags = item.flags | ITEM_IDENTIFIED;
+                        item.flags = (item.flags & ~ITEM_BROKEN) | ITEM_IDENTIFIED;
                         pParty->activeCharacter().playReaction(SPEECH_SHOP_REPAIR);
                         engine->_statusBar->setEvent(LSTR_GOOD_AS_NEW);
                         return;

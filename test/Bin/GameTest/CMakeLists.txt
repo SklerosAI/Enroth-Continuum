@@ -268,6 +268,7 @@ set(GAME_TEST_MAIN_SOURCES
     GameTests_MM8MissileDataProfile.cpp
         GameTests_MM8FinalQuests.cpp
         GameTests_MM8FinalQuestProfile.cpp
+        GameTests_MM8FreshCampaignProfile.cpp
         GameTests_MM8QuestRepairs.cpp
         GameTests_MM8QuestRepairsProfile.cpp
         GameTests_MM8ItemContinuationProfile.cpp

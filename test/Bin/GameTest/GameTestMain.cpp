@@ -549,6 +549,26 @@ static constexpr std::array<std::string_view, 6> mm8SystemsJourneyProfileFilters
     "MM8SystemsJourney.DISABLED_E_VerifyCouncilAndEnterUnlockedGuild",
     "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil",
 };
+static constexpr std::array<std::string_view, 18> mm8FreshCampaignProfileFilters = {
+    "MM8FreshCampaignProfile.DISABLED_01_MinotaurAlliance",
+    "MM8FreshCampaignProfile.DISABLED_02_DragonEgg",
+    "MM8FreshCampaignProfile.DISABLED_03N_NecromancerAlliance",
+    "MM8FreshCampaignProfile.DISABLED_03S_SunOfferAndDyson",
+    "MM8FreshCampaignProfile.DISABLED_04S_SunAlliance",
+    "MM8FreshCampaignProfile.DISABLED_05D_DragonAlliance",
+    "MM8FreshCampaignProfile.DISABLED_05H_HunterAlliance",
+    "MM8FreshCampaignProfile.DISABLED_06_CouncilFormed",
+    "MM8FreshCampaignProfile.DISABLED_07_PirateKeyToRegna",
+    "MM8FreshCampaignProfile.DISABLED_08_RegnanFleetSunk",
+    "MM8FreshCampaignProfile.DISABLED_09_CouncilRewardAndHeartsQuest",
+    "MM8FreshCampaignProfile.DISABLED_10_FireAndAirHearts",
+    "MM8FreshCampaignProfile.DISABLED_11_WaterAndEarthHearts",
+    "MM8FreshCampaignProfile.DISABLED_12_ConfluxKeyAndCrystal",
+    "MM8FreshCampaignProfile.DISABLED_13_EscatonsRiddles",
+    "MM8FreshCampaignProfile.DISABLED_14_FourLords",
+    "MM8FreshCampaignProfile.DISABLED_15_Ending",
+    "MM8FreshCampaignProfile.DISABLED_16_VerifyEnding",
+};
 static constexpr std::array<std::string_view, 4> mm8EarlyQuestProfileFilters = {
     "MM8EarlyQuestProfile.DISABLED_AcceptLetter", "MM8EarlyQuestProfile.DISABLED_DeliverLetter",
     "MM8EarlyQuestProfile.DISABLED_TrainProgress", "MM8EarlyQuestProfile.DISABLED_VerifyProgress",
@@ -1340,6 +1360,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8EarlyQuestProfileFilters, filter) ||
             std::ranges::contains(mm8Campaign250ProfileFilters, filter) ||
             std::ranges::contains(mm8SystemsJourneyProfileFilters, filter) ||
+            std::ranges::contains(mm8FreshCampaignProfileFilters, filter) ||
             std::ranges::contains(mm8PartyDeathProfileFilters, filter) || std::ranges::contains(mm8MagicGuildProfileFilters, filter) ||
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
             std::ranges::contains(mm8EnvironmentObjectsProfileFilters, filter) ||
@@ -1370,7 +1391,8 @@ int platformMain(int argc, char **argv) {
                 (profileCapture ? !opts.offscreenCapture || opts.headless : !opts.headless || opts.offscreenCapture) || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
                 throw Exception("MM8 disposable profile requires its exact isolated disabled native save/reload filter.");
             opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter, customMm8Profile,
-                classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back(),
+                classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back() ||
+                    filter == mm8FreshCampaignProfileFilters.back(),
                 appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider" ||
                     filter == mm8AppearanceVersionProfileRemovedFilter,
                 std::ranges::contains(mm8SaveBoundariesFilters, filter), std::ranges::contains(mm8SaveStateProfileFilters, filter)).string());

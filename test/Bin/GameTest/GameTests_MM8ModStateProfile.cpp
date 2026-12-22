@@ -174,15 +174,15 @@ GAME_TEST(MM8ModStateProfile, DISABLED_FailedSaveKeepsTheOldSaveAndTheStash) {
     }
     ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
     game.pressGuiButton("SaveMenu_Save");
-    game.tick();
+    game.tick(3); // The pressed Save button animates before it saves.
     ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
     EXPECT_CONTAINS(statusTape, std::string("MM8 save could not be confirmed."));
     std::filesystem::permissions(saves, originalMode);
     game.pressGuiButton("SaveMenu_Save");
-    game.tick();
+    game.tick(3);
     EXPECT_EQ(screenTape, tape(SCREEN_MENU, SCREEN_SAVEGAME, SCREEN_GAME));
     EXPECT_EQ(stashTape, tape(stash));
-    EXPECT_EQ(namesTape, tape(std::vector<std::string>{"save000.mm8"}, std::vector<std::string>{"save000.mm8", "save000.mm8.bak"}));
+    EXPECT_EQ(namesTape, tape(std::vector<std::string>{"autosave.mm8", "save000.mm8"}, std::vector<std::string>{"autosave.mm8", "save000.mm8", "save000.mm8.bak"}));
     ASSERT_EQ(primaryTape.size(), 2u);
     EXPECT_EQ(modStateSavedStash(primaryTape.front()), std::vector<MM8ItemRecord>{});
     EXPECT_EQ(modStateSavedStash(primaryTape.back()), stash);

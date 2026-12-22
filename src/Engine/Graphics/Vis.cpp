@@ -814,7 +814,6 @@ Vis_PIDAndDepth Vis::PickMouse(float fDepth, float fMouseX, float fMouseY,
         PickIndoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter);
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
         PickOutdoorFaces_Mouse(fDepth, rayOrigin, rayStep, &_selectionList, face_filter, false);
-        removeHitsBehindTerrain(rayOrigin, rayStep, &_selectionList);
     } else {
         MM_WARNING("Picking mouse in undefined level");  // picking in main menu is
                                                   // default (buggy) game

@@ -45,7 +45,6 @@
 #include "Media/MediaPlayer.h"
 #include "Media/Movie.h"
 
-#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Transformations.h"
 
@@ -264,43 +263,44 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
     for (Exit exit : {Exit::Escape, Exit::End}) {
         SCOPED_TRACE(static_cast<int>(exit));
         test.prepareForNextTest(); // A call tape can only be created once between resets.
-        ScopeGuard leaveTheEnding([&] {
-            if (pGameOverWindow)
-                game.goToGame(); // Keys close the certificate, then the farewell, which takes the party to Ravenshore.
-        });
-        createClassProfileHero(game);
-        engine->config->debug.NoVideo.setValue(false);
-        // Ravenshore's arrival script plays the ending for a party with the first bit and without the second.
-        pParty->_questBits.set(static_cast<QuestBit>(56));
-        pParty->_questBits.reset(ended);
+        const auto playTheEnding = [&] {
+            createClassProfileHero(game);
+            engine->config->debug.NoVideo.setValue(false);
+            // Ravenshore's arrival script plays the ending for a party with the first bit and without the second.
+            pParty->_questBits.set(static_cast<QuestBit>(56));
+            pParty->_questBits.reset(ended);
 
-        auto videos = tapes.videoRequests();
-        auto screens = tapes.screen();
-        auto finished = tapes.questBit(ended);
-        test.startTaping();
-        game.tick();
-        game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
-        ASSERT_EQ(endingScene(), std::tuple(SCREEN_VIDEO, true, true));
-        if (exit == Exit::Escape) {
-            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            auto videos = tapes.videoRequests();
+            auto screens = tapes.screen();
+            auto finished = tapes.questBit(ended);
+            test.startTaping();
             game.tick();
-        } else {
-            for (int frame = 0; frame < 2000 && current_screen_type == SCREEN_VIDEO; ++frame)
-                game.tick(); // Each tick shows the movie's next frame, at the movie's own pace.
-        }
-        ASSERT_EQ(endingScene(), std::tuple(SCREEN_GAMEOVER_WINDOW, false, true));
-        game.pressAndReleaseKey(PlatformKey::KEY_A);
-        game.tick();
-        EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
-        EXPECT_FALSE(pParty->_questBits[ended]);
-        game.tick(51); // The certificate ignores input for its first five seconds.
-        game.pressAndReleaseKey(PlatformKey::KEY_A);
-        game.tick();
-        test.stopTaping();
-        EXPECT_EQ(videos.flatten(), tape<std::string>("wingame"));
-        EXPECT_CONTAINS(screens, SCREEN_VIDEO);
-        EXPECT_EQ(screens.back(), SCREEN_GAMEOVER_WINDOW); // The farewell follows the rest of the ending's script.
-        EXPECT_EQ(finished, tape(false, true));
+            game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
+            ASSERT_EQ(endingScene(), std::tuple(SCREEN_VIDEO, true, true));
+            if (exit == Exit::Escape) {
+                game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+                game.tick();
+            } else {
+                for (int frame = 0; frame < 2000 && current_screen_type == SCREEN_VIDEO; ++frame)
+                    game.tick(); // Each tick shows the movie's next frame, at the movie's own pace.
+            }
+            ASSERT_EQ(endingScene(), std::tuple(SCREEN_GAMEOVER_WINDOW, false, true));
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+            EXPECT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+            EXPECT_FALSE(pParty->_questBits[ended]);
+            game.tick(51); // The certificate ignores input for its first five seconds.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+            test.stopTaping();
+            EXPECT_EQ(videos.flatten(), tape<std::string>("wingame"));
+            EXPECT_CONTAINS(screens, SCREEN_VIDEO);
+            EXPECT_EQ(screens.back(), SCREEN_GAMEOVER_WINDOW); // The farewell follows the rest of the ending's script.
+            EXPECT_EQ(finished, tape(false, true));
+        };
+        playTheEnding();
+        if (pGameOverWindow)
+            game.goToGame(); // Keys close the certificate, then the farewell, which takes the party to Ravenshore.
     }
 }
 

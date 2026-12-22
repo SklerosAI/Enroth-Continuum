@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Graphics/Camera.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
@@ -592,5 +594,24 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
             EXPECT_MISSES(boltTape, std::string("past blocker"));
             EXPECT_EQ(partyHp.size(), 1);
         }
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, DISABLED_CaptureIndoorFov) {
+    const char *capture = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(capture, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capture));
+    ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
+    game.teleportTo(pMapTable->GetMapInfo("d05.blv"), Vec3f(-3200, -2816, 944), 90);
+    game.goToGame();
+    game.tick();
+    const float original = pCamera3D->blv_fov_rad;
+    MM_AT_SCOPE_EXIT(pCamera3D->blv_fov_rad = original);
+    for (auto [degrees, name] : std::array{std::pair{60.0f, "ours-60"}, std::pair{76.2f, "grayface-76"}}) {
+        pCamera3D->blv_fov_rad = degrees * static_cast<float>(M_PI) / 180.0f;
+        const auto frame = drawOffscreenGameFrame(game);
+        const Path path = Path(capture).parent() / (std::string(Path(capture).stem()) + "-" + name + ".png");
+        ASSERT_TRUE(isOffscreenCapturePath(path.str().c_str()));
+        writeOffscreenCapture(path.str().c_str(), frame);
     }
 }

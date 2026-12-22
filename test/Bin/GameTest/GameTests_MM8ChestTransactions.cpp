@@ -147,6 +147,30 @@ static void fillChestAroundHeldItem(int chestId) {
     while (inventory.tryAdd(pParty->pPickedItem)) {}
 }
 
+static GUIButton *chestPageButton() {
+    if (!pGUIWindow_CurrentChest)
+        return nullptr;
+    const auto button = std::ranges::find(pGUIWindow_CurrentChest->vButtons, "Chest_NextPage", &GUIButton::id);
+    return button == pGUIWindow_CurrentChest->vButtons.end() ? nullptr : *button;
+}
+
+static void packChestPastItsPowerStone(int chestId) {
+    // Before the chest is first laid out, fills it with one-cell Amber for every cell of its grid and puts its own Power
+    // Stone after them, so the stone has no room left.
+    ChestInventory &inventory = vChests[chestId].inventory;
+    const Sizei grid = inventory.gridSize();
+    ASSERT_LT(grid.w * grid.h, Inventory::MAX_ITEMS);
+    ASSERT_FALSE(vChests[chestId].Initialized());
+    ASSERT_TRUE(inventory.find(kPowerStone));
+    const Item stone = *inventory.find(kPowerStone);
+    Item amber;
+    amber.itemId = kAmber;
+    inventory.clear();
+    for (int cell = 0; cell < grid.w * grid.h; cell++)
+        inventory.stash(amber);
+    inventory.stash(stone);
+}
+
 static bool placedItemsIdentified(int chestId) {
     // Whether the chest shows items on its grid and every one of them is identified.
     bool placed = false;
@@ -858,4 +882,58 @@ GAME_TEST(MM8ChestTransactions, ItemNameLeavesTheStatusBarWithTheMouse) {
     game.moveMouse(origin + *empty * 32 + Pointi(16, 16));
     game.tick();
     EXPECT_EQ(status, tape(name, std::string()));
+}
+
+GAME_TEST(MM8ChestTransactions, ItemThatDoesNotFitIsOnTheNextPage) {
+    // Items that didn't fit a chest's grid never appeared. The first Dagger Wound chest is packed with Amber until its
+    // Power Stone has no room. With the fix the chest screen has a page button, the stone is on the second page and the
+    // party takes it from there. Without the fix there is no page button and the stone is never shown.
+    for (bool fix : {false, true}) {
+        SCOPED_TRACE(fix);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixChestOverflow.setValue(fix);
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(packChestPastItsPowerStone(0));
+        const Sizei grid = vChests[0].inventory.gridSize();
+        const std::string stoneIcon = pItemTable->items[kPowerStone].iconName;
+        const std::string amberIcon = pItemTable->items[kAmber].iconName;
+        const auto stones = [&](const AccessibleVector<DrawnQuad> &quads) {
+            return quads.count([&](const DrawnQuad &quad) { return quad.texture == stoneIcon; });
+        };
+        const auto ambers = [&](const AccessibleVector<DrawnQuad> &quads) {
+            return quads.count([&](const DrawnQuad &quad) { return quad.texture == amberIcon; });
+        };
+        auto pageButtonTape = tapes.custom([] { return chestPageButton() != nullptr; });
+        auto pageTape = tapes.custom([] { return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->page() : -1; });
+        auto chestTape = tapes.custom([] { return chestCount(0, kPowerStone); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto quadsTape = tapes.hudQuads();
+        auto screenTape = tapes.screen();
+        test.startTaping();
+
+        openDaggerWoundChest(game);
+        const auto firstPage = quadsTape.back();
+        EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST));
+        EXPECT_EQ(stones(firstPage), 0);
+        EXPECT_EQ(ambers(firstPage), grid.w * grid.h);
+        if (!fix) {
+            EXPECT_EQ(pageButtonTape, tape(false));
+            EXPECT_EQ(pageTape, tape(-1, 0));
+            EXPECT_EQ(chestTape, tape(1));
+            EXPECT_EQ(heldTape, tape(ITEM_NULL));
+            continue;
+        }
+        game.pressGuiButton("Chest_NextPage");
+        game.tick();
+        const auto secondPage = quadsTape.back();
+        clickChestCell(game, 0, Pointi(0, 0)); // The stone's top left cell on the second page.
+
+        EXPECT_EQ(stones(secondPage), 1);
+        EXPECT_EQ(ambers(secondPage), 0);
+        EXPECT_EQ(pageButtonTape, tape(false, true, false));
+        EXPECT_EQ(pageTape, tape(-1, 0, 1, 0));
+        EXPECT_EQ(chestTape, tape(1, 0));
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
+        EXPECT_EQ(ambers(quadsTape.back()), grid.w * grid.h); // Back on the first page.
+    }
 }

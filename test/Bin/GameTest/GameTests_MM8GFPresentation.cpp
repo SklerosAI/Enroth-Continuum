@@ -16,15 +16,66 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Viewport.h"
+#include "Engine/Localization.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Party.h"
 #include "Engine/Pid.h"
 #include "Engine/Seasons.h"
 #include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
 namespace gt = gf_mm8_test;
+
+static bool drawnOpaqueAt(const RenderBillboardD3D &billboard, int x, int y) {
+    // Whether an opaque texel of the billboard covers the pixel, mapped as Vis::IsPointInsideD3DBillboard maps it.
+    const float left = billboard.pQuads[0].pos.x, right = billboard.pQuads[3].pos.x;
+    const float top = billboard.pQuads[0].pos.y, bottom = billboard.pQuads[1].pos.y;
+    if (x < std::min(left, right) || x > std::max(left, right) || y < std::min(top, bottom) || y > std::max(top, bottom))
+        return false;
+    const auto &rgba = billboard.texture->rgba();
+    const int sx = static_cast<int>(rgba.width() * (x - left) / (right - left));
+    const int sy = static_cast<int>(rgba.height() * (y - top) / (bottom - top));
+    return sx >= 0 && sx < rgba.width() && sy >= 0 && sy < rgba.height() && rgba[sy][sx] != Color();
+}
+
+static Pointi lowFrontPixel(int decoration) {
+    // A pixel 6 to 10 pixels above the bottom of the decoration's billboard where the decoration is opaque and no
+    // other billboard at its depth or nearer is drawn over it.
+    std::vector<const RenderBillboardD3D *> drawn;
+    for (unsigned i = 0; i < render->uNumBillboardsToDraw; ++i)
+        if (render->pSortedBillboardRenderListD3D[i] && render->pSortedBillboardRenderListD3D[i]->sParentBillboardID >= 0)
+            drawn.push_back(render->pSortedBillboardRenderListD3D[i]);
+    const auto own = std::ranges::find_if(drawn, [decoration](const RenderBillboardD3D *billboard) {
+        return pBillboardRenderList[billboard->sParentBillboardID].object_pid == Pid::decoration(decoration);
+    });
+    if (own == drawn.end())
+        throw Exception("Decoration {} isn't drawn", decoration);
+    const RenderBillboardD3D &target = **own;
+    const int depth = pBillboardRenderList[target.sParentBillboardID].view_space_z;
+    const int bottom = static_cast<int>(target.pQuads[1].pos.y);
+    const int left = static_cast<int>(std::min(target.pQuads[0].pos.x, target.pQuads[3].pos.x)) + 1;
+    const int right = static_cast<int>(std::max(target.pQuads[0].pos.x, target.pQuads[3].pos.x));
+    for (int y = bottom - 6; y >= bottom - 10; --y) {
+        for (int x = left; x < right; ++x) {
+            if (!drawnOpaqueAt(target, x, y))
+                continue;
+            const bool covered = std::ranges::any_of(drawn, [&](const RenderBillboardD3D *other) {
+                return other != &target && pBillboardRenderList[other->sParentBillboardID].view_space_z <= depth &&
+                       drawnOpaqueAt(*other, x, y);
+            });
+            if (!covered)
+                return Pointi(x, y);
+        }
+    }
+    throw Exception("Decoration {} has no uncovered opaque pixel near its bottom", decoration);
+}
 
 static int decorationSprite(const LevelDecoration &decoration) {
     // The first sprite frame of the decoration's animation, as the outdoor decoration pass picks it.
@@ -225,6 +276,52 @@ GAME_TEST(MM8GFPresentation, AnimatedDecorationShowsEachFrameForItsWholeLength) 
     test.stopTaping();
     EXPECT_GT(boundarySamples(decorationFrames, spriteStarts), 0);
     expectFrameWindows(decorationFrames, spriteStarts);
+}
+
+GAME_TEST(MM8GFPresentation, DecorationBottomTakesTheMouseOffCenter) {
+    // Indoors, the bottom of a sprite away from the middle of the view didn't react to the mouse.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT(config.FixMM8PickRay.setValue(true));
+    constexpr int decoration = 8; // A d07 barrel standing on the floor.
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8PickRay.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(gt::create(game));
+        const Vec3f stand(1950, -970, 128); // The barrel stands 350 ahead of this point and 150 to its left.
+        game.teleportTo(pMapTable->GetMapInfo("d07.blv"), stand, 180, -20);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        game.tick();
+        const int event = decorationGlobalEvent(engine->_persistentVariables.decorVars[pLevelDecorations[decoration].eventVarId]);
+        ASSERT_GE(event, 269); // The barrel holds a stat bonus rather than being empty.
+        ASSERT_LE(event, 275);
+        const std::string name = pNPCTopics[event].pTopic; // What the status bar says while the barrel is pointed at.
+        const Pointi point = lowFrontPixel(decoration);
+        ASSERT_LT(point.x, pViewport.center().x - 150);
+        auto status = tapes.statusBar();
+        auto stats = charTapes.custom(0, [](const Character &character) {
+            int total = 0;
+            for (Attribute stat : allStatAttributes())
+                total += character._stats[stat];
+            return total;
+        });
+        test.startTaping();
+        game.moveMouse(point);
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, point);
+        game.tick();
+        test.stopTaping();
+        if (fixed) {
+            EXPECT_CONTAINS(status, name);
+            EXPECT_MISSES(status, localization->str(LSTR_NOTHING_HERE));
+            EXPECT_EQ(stats.delta(), 2);
+        } else {
+            EXPECT_MISSES(status, name);
+            EXPECT_CONTAINS(status, localization->str(LSTR_NOTHING_HERE));
+            EXPECT_EQ(stats.delta(), 0);
+        }
+    }
 }
 
 GAME_TEST(MM8GFPresentation, DISABLED_StatsConditionCapture) {

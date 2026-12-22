@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -75,6 +76,39 @@ Vec3f ahead(float forward, float side = 0) {
     const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     const Vec3f lateral(-facing.y, facing.x, 0);
     return pParty->pos + facing * forward + lateral * side;
+}
+
+struct IndoorLane {
+    Vec3f start;
+    int yaw = 0;
+};
+
+std::optional<IndoorLane> findIndoorLane(float length, float halfWidth) {
+    // A spot on a flat floor of the loaded indoor map with an open, level run of the given length and width along one
+    // of the four axis directions.
+    const Vec3f up(0, 0, 100);
+    for (const BLVFace &face : pIndoor->faces) {
+        if (face.polygonType != POLYGON_Floor || face.isPortal() || face.isFluid() || face.facePlane.normal.z < 0.999f)
+            continue;
+        const BBoxf &box = face.boundingBox;
+        const Vec3f start((box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2, box.z1);
+        for (int yaw : {0, 512, 1024, 1536}) {
+            const Vec3f forward(TrigLUT.cos(yaw), TrigLUT.sin(yaw), 0);
+            const Vec3f lateral(-forward.y, forward.x, 0);
+            bool open = true;
+            for (float side : {-halfWidth, 0.0f, halfWidth}) {
+                for (float step = 0; step <= length && open; step += 64) {
+                    const Vec3f point = start + forward * step + lateral * side;
+                    const int sector = pIndoor->GetSector(point + up);
+                    open = sector != 0 && std::abs(BLV_GetFloorLevel(point + up, sector) - start.z) < 1 &&
+                           Check_LineOfSight(point + up, start + up);
+                }
+            }
+            if (open)
+                return IndoorLane{start, yaw};
+        }
+    }
+    return std::nullopt;
 }
 
 void promoteFixture(int nativeTarget) {
@@ -530,5 +564,66 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotFromBeyondTheActiveRadiusTurnsHostile) {
         test.stopTaping();
         EXPECT_EQ(nearby, tape(false, true));
         EXPECT_EQ(hostile, fixed ? tape(false, true) : tape(false));
+    }
+}
+
+GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
+    // Indoors, a monster's shot stopped in mid-air at a monster of its own side instead of flying on to the party.
+    constexpr float shooterDistance = 1000;
+    constexpr float blockerDistance = 500;
+    constexpr MonsterId shooterId = static_cast<MonsterId>(110); // Fires a single fire bolt.
+    constexpr MonsterId blockerId = static_cast<MonsterId>(109); // Another monster of the shooter's family.
+    ASSERT_NO_FATAL_FAILURE(gf_combat::create(game, CLASS_MM8_DARK_ELF));
+    engine->config->debug.NoDamage.setValue(false);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("d05.blv"), Vec3f(-3008, -1696, 2464), 90);
+    engine->config->debug.NoActors.setValue(false);
+    const std::optional<gf_combat::IndoorLane> lane = gf_combat::findIndoorLane(shooterDistance + 256, 128);
+    ASSERT_TRUE(lane);
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8MonstersBlockingShots.setValue(fixed);
+        for (Actor &actor : pActors)
+            actor.aiState = Removed;
+        for (SpriteObject &sprite : pSpriteObjects)
+            sprite.uObjectDescID = 0;
+        game.teleportTo(engine->_currentLoadedMapId, lane->start, lane->yaw);
+        Actor *shooter = game.spawnMonster(gf_combat::ahead(shooterDistance), shooterId, SPAWN_STATIONARY);
+        shooter->monsterInfo.spell1UseChance = shooter->monsterInfo.spell2UseChance = shooter->monsterInfo.attack2Chance = 0;
+        const int shooterActor = shooter->id;
+        const int blocker = game.spawnMonster(gf_combat::ahead(blockerDistance), blockerId, SPAWN_DUMMY)->id;
+        pActors[blocker].monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE; // Only stands in the way.
+        ASSERT_EQ(pActors[shooterActor].monsterInfo.attack1MissileType, MONSTER_PROJECTILE_FIRE_BOLT);
+        ASSERT_NE(pActors[blocker].monsterInfo.id, pActors[shooterActor].monsterInfo.id);
+        ASSERT_EQ(monsterTypeForMonsterId(blockerId), monsterTypeForMonsterId(shooterId));
+        ASSERT_EQ(pActors[blocker].GetActorsRelation(&pActors[shooterActor]), HOSTILITY_FRIENDLY);
+        const Vec3f party = pParty->pos;
+        const Vec3f forward(TrigLUT.cos(lane->yaw), TrigLUT.sin(lane->yaw), 0);
+        auto boltTape = tapes.custom([shooterActor, party, forward] {
+            std::string result = "none";
+            for (const SpriteObject &sprite : pSpriteObjects)
+                if (sprite.uObjectDescID && sprite.spell_caster_pid == Pid::actor(shooterActor))
+                    result = dot(sprite.vPosition - party, forward) > blockerDistance ? "before blocker" : "past blocker";
+            return result;
+        });
+        auto blockerHp = actorTapes.hp(blocker);
+        auto partyHp = charTapes.hp(0);
+        test.startTaping();
+        game.tick();
+        for (int frame = 0; frame < 300 && boltTape.back() == "none"; ++frame)
+            game.tick(); // The shooter takes aim and fires.
+        ASSERT_EQ(boltTape.back(), std::string("before blocker"));
+        for (int frame = 0; frame < 30 && boltTape.back() != "none"; ++frame)
+            game.tick(); // The bolt flies down the lane.
+        test.stopTaping();
+        EXPECT_EQ(blockerHp.size(), 1);
+        if (fixed) {
+            EXPECT_EQ(boltTape, tape(std::string("none"), std::string("before blocker"), std::string("past blocker"), std::string("none")));
+            EXPECT_LT(partyHp.delta(), 0);
+        } else {
+            EXPECT_EQ(boltTape.front(), std::string("none"));
+            EXPECT_MISSES(boltTape, std::string("past blocker"));
+            EXPECT_EQ(partyHp.size(), 1);
+        }
     }
 }

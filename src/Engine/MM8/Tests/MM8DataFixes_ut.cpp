@@ -1,9 +1,15 @@
+#include <algorithm>
+#include <cstdint>
 #include <string>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/MM8/MM8DataFixes.h"
+#include "Library/Image/Image.h"
+#include "Library/Lod/LodReader.h"
+#include "Library/LodFormats/LodFormats.h"
+#include "Library/LodFormats/LodImage.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/Sha256.h"
 
@@ -70,4 +76,75 @@ UNIT_TEST(MM8DataFixes, TrashCorrectionChangesOnlyTheSeventeenAuditedOperands) {
     std::string changed(original);
     changed.back() ^= 1;
     EXPECT_FALSE(mm8::patchedDataFile(GameTitle::MM8, "global.evt", changed, true, true));
+}
+
+UNIT_TEST(MM8DataFixes, EdgeFrameTakesTheColourOneStepInward) {
+    // The voltylX bitmap drew a black frame around every tile.
+    constexpr uint8_t B = 255;
+    const uint8_t before[] = {
+        B, B, B, B, 9,
+        B, 1, 2, 3, B,
+        8, 4, B, 5, B,
+        B, 6, 7, B, B,
+        B, B, 0, B, B,
+    };
+    const uint8_t after[] = {
+        1, 1, 2, 3, 9,
+        1, 1, 2, 3, 3,
+        8, 4, B, 5, 5,
+        6, 6, 7, B, B,
+        6, 6, 0, B, B,
+    };
+    GrayscaleImage image = GrayscaleImage::copy(before, 5, 5);
+    mm8::removeEdgeFrame(&image, B);
+    for (int y = 0; y < 5; y++)
+        for (int x = 0; x < 5; x++)
+            EXPECT_EQ(image[y][x], after[y * 5 + x]) << "at " << x << ", " << y;
+}
+
+UNIT_TEST(MM8DataFixes, VoltylBorderLeavesUnrecognizedDataAlone) {
+    // Only the exact original voltylX entry loses its frame. Other bytes, names and titles stay as supplied.
+    const std::string unknown(16155, 'x');
+    const GrayscaleImage framed = GrayscaleImage::solid(255, 128, 128);
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7, GameTitle::MM8}) {
+        GrayscaleImage image = GrayscaleImage::copy(framed);
+        EXPECT_FALSE(mm8::fixVoltylBorder(title, "voltylX", unknown, &image));
+        EXPECT_TRUE(std::ranges::equal(image.pixels(), framed.pixels()));
+    }
+}
+
+UNIT_TEST(MM8DataFixes, VoltylBorderRecognizesTheOriginalBitmap) {
+    // The original voltylX bitmap drew a black frame around every tile.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    LodReader bitmaps;
+    bitmaps.open(data->read("data/bitmaps.lod"));
+    const Blob entry = bitmaps.read("voltylx");
+    const LodImage original = lod::decodeImage(entry);
+
+    GrayscaleImage fixed = GrayscaleImage::copy(original.image);
+    ASSERT_TRUE(mm8::fixVoltylBorder(GameTitle::MM8, "VOLTYLX", entry.str(), &fixed));
+    size_t changed = 0;
+    size_t black = 0;
+    for (int y = 0; y < 128; y++) {
+        for (int x = 0; x < 128; x++) {
+            const bool edge = x == 0 || x == 127 || y == 0 || y == 127;
+            if (fixed[y][x] != original.image[y][x]) {
+                EXPECT_TRUE(edge) << "at " << x << ", " << y;
+                changed++;
+            }
+            black += edge && fixed[y][x] == 255;
+        }
+    }
+    EXPECT_EQ(changed, 442);
+    EXPECT_EQ(black, 46);
+
+    GrayscaleImage untouched = GrayscaleImage::copy(original.image);
+    EXPECT_FALSE(mm8::fixVoltylBorder(GameTitle::MM8, "voltyl", entry.str(), &untouched));
+    EXPECT_FALSE(mm8::fixVoltylBorder(GameTitle::MM7, "voltylX", entry.str(), &untouched));
+    std::string changedEntry(entry.str());
+    changedEntry.back() ^= 1;
+    EXPECT_FALSE(mm8::fixVoltylBorder(GameTitle::MM8, "voltylX", changedEntry, &untouched));
+    EXPECT_TRUE(std::ranges::equal(untouched.pixels(), original.image.pixels()));
 }

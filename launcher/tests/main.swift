@@ -386,3 +386,28 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(chosen["ENROTH_MM8_ARMOR_OVERRIDES"] == nil)
     precondition(chosen["ENROTH_MM8_MOD_DIR"] == nil)
 }
+
+// Atlas writes its MM8 gameplay choices into the profile's ini and keeps everything else in the file.
+precondition(GameBuild.mm8ConfigName == "enroth-continuum-mm8.ini")
+for chestPages in [false, true] {
+    for monstersBlockingShots in [false, true] {
+        let values = GameBuild.mm8GameplayConfig(chestPages: chestPages, monstersBlockingShots: monstersBlockingShots)
+        precondition(values.first { $0.key == "fix_chest_overflow" }?.value == (chestPages ? "true" : "false"))
+        precondition(values.first { $0.key == "fix_mm8_monsters_blocking_shots" }?.value
+                     == (monstersBlockingShots ? "true" : "false"))
+    }
+}
+let chestPagesOff = [(key: "fix_chest_overflow", value: "false")]
+precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay", in: "")
+             == "[gameplay]\nfix_chest_overflow = false\n")
+precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay",
+                                           in: "[window]\nmode = windowed\n\n[gameplay]\n; Default is 'true'.\n"
+                                               + "fix_chest_overflow = true\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
+             == "[window]\nmode = windowed\n\n[gameplay]\n; Default is 'true'.\n"
+                + "fix_chest_overflow = false\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
+precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay",
+                                           in: "[gameplay]\nfix_map_timers = true\n\n[audio]\nmusic = 1\n")
+             == "[gameplay]\nfix_map_timers = true\nfix_chest_overflow = false\n\n[audio]\nmusic = 1\n")
+precondition(GameBuild.settingConfigValues(chestPagesOff, section: "gameplay", in: "[audio]\nmusic = 1")
+             == "[audio]\nmusic = 1\n\n[gameplay]\nfix_chest_overflow = false\n")
+print("MM8 Atlas gameplay config checks passed")

@@ -520,3 +520,29 @@ GAME_TEST(MM7Combat, RunningPartyRecoversAtHalfSpeed) {
     EXPECT_NE(position.front(), position.back());
     EXPECT_EQ(timer.front() - timer.back(), time.delta() / 2);
 }
+
+GAME_TEST(MM7Combat, NewGameDuringATurnBasedFireBoltKeepsTheNextTurnsMoving) {
+    // A new game started while a turn-based Fire Bolt was in flight left the next turn-based combat waiting for the bolt forever.
+    auto activeCharacterTape = tapes.activeCharacterIndex();
+    auto turnBasedTape = tapes.turnBasedMode();
+    engine->config->debug.AllMagic.setValue(true);
+    game.startNewGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(5); // Turn based mode opens with a short pause before the party's turn.
+    game.castQuickSpell(0, SPELL_FIRE_FIRE_BOLT);
+    game.tick(3); // The bolt is in flight, as Issue1447a checks.
+
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    for (int i = 0; i < 8; i++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_B); // Pass.
+        do {
+            game.tick();
+        } while (!pParty->hasActiveCharacter());
+    }
+    EXPECT_EQ(turnBasedTape, tape(false, true));
+    EXPECT_EQ(activeCharacterTape, tape(0, -1, 0, 1, 2, 3, 0, 1, 2, 3, 0));
+}

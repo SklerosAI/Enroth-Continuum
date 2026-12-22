@@ -5506,6 +5506,8 @@ SoundId Character::playReaction(SpeechId speech, int a3) {
                 speechCount++;
             }
         }
+        if (engine->gameTitle() == GameTitle::MM8 && speech == SPEECH_DAMAGED && vrng->random(100) > 10)
+            speechCount = 0; // MM8-Rel.exe 0x494A21 voices about one hit in nine. The face still reacts to every hit.
         if (speechCount) {
             // TODO(captainurist): encapsulate the logic here.
             int pickedVariant = speechVariants[speech][vrng->random(speechCount)];

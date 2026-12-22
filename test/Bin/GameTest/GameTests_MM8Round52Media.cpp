@@ -323,6 +323,38 @@ GAME_TEST(MM8Round52Media, DefeatShowsItsMovieAndTheRevivedPartyPlaysOn) {
     }
 }
 
+GAME_TEST(MM8Round52Media, OnlyAboutOneHitInNineIsVoiced) {
+    // MM8 characters groaned at every hit they took. MM8-Rel.exe voices about one damaging hit in nine.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    engine->config->debug.NoDamage.setValue(true); // Hits still land and react, the hero just doesn't fall.
+    Actor *attacker = game.spawnMonster(pParty->pos + Vec3f(150, 0, 0), static_cast<MonsterId>(1), SPAWN_STATIONARY);
+    attacker->monsterInfo.aiType = MONSTER_AI_NORMAL;
+    attacker->monsterInfo.level = 255;
+    attacker->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+    attacker->monsterInfo.attack1DamageDiceRolls = 10;
+    attacker->monsterInfo.attack1DamageDiceSides = 10;
+    attacker->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+    attacker->monsterInfo.attack2Chance = 0;
+    attacker->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
+    attacker->monsterInfo.spell1UseChance = 0;
+    attacker->monsterInfo.spell2UseChance = 0;
+    auto speeches = tapes.speeches();
+    auto sounds = tapes.sounds();
+    const auto hits = [&] { return std::ranges::count(speeches.flatten(), SPEECH_DAMAGED); };
+    test.startTaping();
+    for (int frame = 0; frame < 4000 && hits() < 80; ++frame)
+        game.tick(); // The attacker strikes again and again.
+    test.stopTaping();
+    ASSERT_GE(hits(), 80);
+    const auto played = sounds.flatten();
+    const auto groans = std::ranges::count_if(played, [](SoundId sound) {
+        return std::to_underlying(sound) >= 4998 && std::to_underlying(sound) < 4998 + 100 * 30; // Character speech.
+    });
+    EXPECT_GT(groans, 0);
+    EXPECT_LT(groans * 4, hits()); // About one hit in nine, far below a quarter.
+}
+
 GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {
     // MM8 promotes inside the promoter's house with no movie of its own. The room movie stays open through the
     // promotion, and time stays stopped while the house is open.

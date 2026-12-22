@@ -491,7 +491,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                 respawn_interval_days = 0x1BAF800;
 
             if (!respawnInitial && num_days_played - delta.header.info.lastRespawnDay >= respawn_interval_days &&
-                (mm8 || pMapTable->GetMapInfo(filename) != MAP_CASTLE_HARMONDALE))
+                (engine->gameTitle() != GameTitle::MM7 || pMapTable->GetMapInfo(filename) != MAP_CASTLE_HARMONDALE))
                 respawnTimed = true;
         } catch (const Exception &e) {
             MM_ERROR("Failed to load '{}', respawning location: {}", dlv_filename, e.what());

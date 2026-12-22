@@ -4205,6 +4205,21 @@ party size. Clicking again pays nothing more. The one scripted reward no player 
 Repeated clicks, dialogues closed or reopened halfway, full packs and a held item never replay an event or pay a
 reward twice. Silver Dust is no longer offered again once the party has bought it.
 
+### CUSTOM-18
+
+Turning an optional feature off keeps its saved state untouched where it can, and refuses a save that needs a
+missing feature without deleting anything. Turning it back on restores the state.
+
+### WORLD-19
+
+Passages between dungeons, alternate exits and repeated visits keep cleared rooms and quest state until the
+native refill day, and a saved game returns to both dungeons as they were.
+
+### UI-09
+
+Character keys, rebinding, rest and door keys, the pause and main menu keys, zoom, strafe and yell all work the
+way their buttons do, and the MM8 credits show their own background art.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

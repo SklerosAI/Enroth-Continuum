@@ -536,3 +536,6 @@ and travel on the current roster code. The round reaches ninety-four of two hund
 
 Event rewards pay once under every cursor, pack and party-size combination, and the round's only unreached
 reward script is shown to be unreachable. The round reaches ninety-six of two hundred whole requirements.
+
+Optional features stay inert while off, dungeon passages keep their state until the refill day, and the MM8
+keys work like their buttons. A full checkpoint passed at ninety-six. The round reaches ninety-nine of two hundred.

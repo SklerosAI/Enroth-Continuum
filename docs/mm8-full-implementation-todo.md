@@ -539,7 +539,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   Visible unconditional vertical dialogs now pass original face input, pixel cancel/confirm, scripted destination
   fields and loaded XY/facing checks. A prepared drained-lair entrance and return follow the original reload
   script and still-image policy. Other conditional doors, changed-world states and walked acquisition remain open.
-- [ ] **WORLD-19** Exercise dungeon-to-dungeon passages, alternate entrances/exits and repeated entry/exit without
+- [x] **WORLD-19** Exercise dungeon-to-dungeon passages, alternate entrances/exits and repeated entry/exit without
   resetting cleared rooms, rewards, doors or quest state outside native refill rules.
 - [ ] **WORLD-20** Verify travel time, rest/recovery, buffs, pursuers and autosave ordering at indoor/outdoor
   boundaries, including a failed save or destination load.
@@ -832,7 +832,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   Dungeon dialogs now select original special descriptions and still images. Their small picture draws after
   the MM8 panel, with repeated native-pixel interior checks. Long-heading overlap and broader surfaces remain open.
 - [ ] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
-- [ ] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
+- [x] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
 - [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.
 - [ ] **UI-11** Verify native language/resource roles and test localization-sensitive widths and encoding.
 - [ ] **UI-12** Verify windowed/fullscreen, resize, Retina scales, focus loss/return and mouse coordinate mapping.
@@ -944,7 +944,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-17** Implement definition-version compatibility/migration and clear missing-pack refusal before
   publication. Required recruit-definition refusal now preserves the selected extended primary instead of silently
   loading an older native-only backup. Full migration and class/model-provider coverage remain open.
-- [ ] **CUSTOM-18** Preserve compatible disabled state inertly where supported and refuse incompatible feature removal
+- [x] **CUSTOM-18** Preserve compatible disabled state inertly where supported and refuse incompatible feature removal
   without deletion.
 - [x] **CUSTOM-19** Exercise at least two additional synthetic definitions through the actual Inn UI.
 - [x] **CUSTOM-20** Cover empty/full parties, the fifth slot, repeated hire/decline, dismissal/rehire, inactive

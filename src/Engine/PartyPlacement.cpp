@@ -72,7 +72,7 @@ void placeParty(const PartyPlacement &placement) {
             int floorFaceId = -1;
             const float floorZ = GetIndoorFloorZ(pos + Vec3f(0, 0, pParty->radius), &sectorId, &floorFaceId); // Sampled as BLV_ProcessPartyActions samples it.
             if (floorFaceId != -1 && floorZ > pos.z)
-                (void)floorZ;
+                pos.z = floorZ; // Some shipped MM8 doors, the Dragon Cave's among them, point under the floor.
         }
     } else {
         bool partyIsOnWater = false;

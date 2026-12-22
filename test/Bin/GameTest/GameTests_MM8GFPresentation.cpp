@@ -16,44 +16,15 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
-#include "Engine/Graphics/Viewport.h"
-#include "Engine/Localization.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Pid.h"
 #include "Engine/Seasons.h"
 #include "Engine/Tables/DecorationTable.h"
-#include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 #include "Library/Platform/Application/PlatformApplication.h"
-#include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
 namespace gt = gf_mm8_test;
-
-static Pointi lowOpaquePixel(int decoration) {
-    // An opaque pixel 6 to 10 pixels above the bottom of the decoration's drawn billboard, mapped to its texture
-    // the way Vis::IsPointInsideD3DBillboard maps it.
-    for (unsigned i = 0; i < render->uNumBillboardsToDraw; ++i) {
-        const auto *billboard = render->pSortedBillboardRenderListD3D[i];
-        if (!billboard || billboard->sParentBillboardID < 0 ||
-            pBillboardRenderList[billboard->sParentBillboardID].object_pid != Pid::decoration(decoration))
-            continue;
-        const auto &rgba = billboard->texture->rgba();
-        const auto origin = billboard->pQuads[0].pos;
-        const float width = billboard->pQuads[3].pos.x - origin.x;
-        const float height = billboard->pQuads[1].pos.y - origin.y;
-        const int bottom = static_cast<int>(origin.y + height);
-        for (int y = bottom - 6; y >= bottom - 10; --y) {
-            for (int x = static_cast<int>(origin.x) + 1; x < origin.x + width; ++x) {
-                const int sx = static_cast<int>(rgba.width() * (x - origin.x) / width);
-                const int sy = static_cast<int>(rgba.height() * (y - origin.y) / height);
-                if (sx < rgba.width() && sy < rgba.height() && rgba[sy][sx] != Color())
-                    return Pointi(x, y);
-            }
-        }
-    }
-    throw Exception("Decoration {} has no drawn opaque pixel near its bottom", decoration);
-}
 
 static int decorationSprite(const LevelDecoration &decoration) {
     // The first sprite frame of the decoration's animation, as the outdoor decoration pass picks it.
@@ -254,42 +225,6 @@ GAME_TEST(MM8GFPresentation, AnimatedDecorationShowsEachFrameForItsWholeLength) 
     test.stopTaping();
     EXPECT_GT(boundarySamples(decorationFrames, spriteStarts), 0);
     expectFrameWindows(decorationFrames, spriteStarts);
-}
-
-GAME_TEST(MM8GFPresentation, DecorationBottomTakesTheMouseOffCenter) {
-    // Indoors, the bottom of a sprite away from the middle of the view didn't react to the mouse.
-    auto &config = engine->config->gameplay;
-    MM_AT_SCOPE_EXIT(config.FixMM8PickRay.setValue(true));
-    constexpr int decoration = 8; // A d07 decoration without an event, standing on the floor.
-    for (bool fixed : {true, false}) {
-        SCOPED_TRACE(fixed);
-        test.prepareForNextTest();
-        config.FixMM8PickRay.setValue(fixed);
-        ASSERT_NO_FATAL_FAILURE(gt::create(game));
-        const Vec3f stand(1950, -970, 128); // The decoration stands 350 ahead of this point and 150 to its left.
-        game.teleportTo(pMapTable->GetMapInfo("d07.blv"), stand, 180, -20);
-        for (Actor &actor : pActors)
-            actor.aiState = Removed;
-        game.tick();
-        const Pointi point = lowOpaquePixel(decoration);
-        ASSERT_LT(point.x, pViewport.center().x - 150);
-        const std::string hint = pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->hint;
-        ASSERT_FALSE(hint.empty());
-        auto status = tapes.statusBar();
-        test.startTaping();
-        game.moveMouse(point);
-        game.tick();
-        game.pressAndReleaseButton(BUTTON_LEFT, point);
-        game.tick();
-        test.stopTaping();
-        if (fixed) {
-            EXPECT_CONTAINS(status, hint);
-            EXPECT_MISSES(status, localization->str(LSTR_NOTHING_HERE));
-        } else {
-            EXPECT_MISSES(status, hint);
-            EXPECT_CONTAINS(status, localization->str(LSTR_NOTHING_HERE));
-        }
-    }
 }
 
 GAME_TEST(MM8GFPresentation, DISABLED_StatsConditionCapture) {

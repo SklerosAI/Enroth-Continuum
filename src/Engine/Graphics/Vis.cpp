@@ -590,15 +590,6 @@ void Vis::CastPickRay(float fMouseX, float fMouseY, float fPickDepth, Vec3f *ori
     origin->x = pCamera3D->vCameraPos.x;
     origin->y = pCamera3D->vCameraPos.y;
 
-    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8PickRay.value()) {
-        const glm::vec3 view(pCamera3D->ViewPlaneDistPixels, pViewport.center().x - fMouseX,
-                             pViewport.center().y - fMouseY); // The inverse of Camera3D::Project.
-        const glm::vec3 world = pCamera3D->ViewMatrix * view;
-        const Vec3f ray(world.x, world.y, world.z);
-        *step = ray * (fPickDepth / ray.length());
-        return;
-    }
-
     int yawAngle = (pCamera3D->_viewYaw + UnprojectX(fMouseX)) & TrigLUT.uDoublePiMask;
     int pitchAngle = (-pCamera3D->_viewPitch + UnprojectY(fMouseY)) & TrigLUT.uDoublePiMask;
     *step = Vec3f::fromPolar(fPickDepth, yawAngle, pitchAngle);

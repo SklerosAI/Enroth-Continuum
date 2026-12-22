@@ -128,7 +128,7 @@ Ours says where our engine stands today and what MM8 needs:
 | --- | --- | --- | --- | --- |
 | S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | bounded accepted | A dagger dropped on out02 stays there across the east border and back, never on the neighbour map |
 | S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
-| S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
+| S3 | Changing an item's picture corrupted the inventory | engine | fixed | Inventory::take clears the cells saved in the item's record at placement, not its current picture's size, for characters and chests |
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | bounded accepted | See R9 acceptance note below. |
 | S5 | Area damage skipped paralyzed monsters | engine | replacement | actual Fireball/Inferno contacts on paralyzed targets, with immune/outside controls |
 | S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | bounded accepted | A chest item name leaves the status bar on the first frame the mouse moves off |
@@ -144,14 +144,14 @@ Ours says where our engine stands today and what MM8 needs:
 | S16 | Full outdoor brightness for a minute at 5:00 AM | interface | bounded accepted | MM8 fixed 5:00 versus native 5:01 after actual waiting passes. |
 | S17 | Random item generation favored the first candidate | engine | shared | `fix_item_generation`, MM6/MM8 default on. Typed positive-total choice only for MM8. |
 | S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | bounded accepted | Actual MM8 duration popup pairs pass with native-off comparisons. |
-| S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
+| S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | The item duration and ranged "N/A" strings are English literals in our item popup and ranged damage text, equal to the patch's English defaults |
 | S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, actual book/water six-clock-journey controls |
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | bounded accepted | An out01 animated decoration shows each frame for its whole half-open window, `Sprites.cpp` |
 | S22 | Inactive characters couldn't use chests | engine | corrected | Chest portrait recovery refusal removed under default-on port option; frozen actual selection and ownership checks. |
-| S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
+| S23 | TFT texture animation first frame too long, last too short | interface | fixed | TextureFrameTable::animationFrame moves on once the elapsed time reaches the frame length, the patch's boundary, and animated faces draw through it |
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | mm8 | Whole-second calendar first alarms and converted rearm, exact unit vectors and one ordinary game loop |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
-| S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
+| S26 | Movement rounding, jump height (`FixMovement`) | engine | n/a | Party, actor and sprite object movement integrates in floats with no fixed-point truncation, and the jump impulse is jump strength times 96 |
 | S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
 | S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | Real-time/settled-turn cancel, commit and fresh files pass. |
@@ -274,7 +274,7 @@ Ours says where our engine stands today and what MM8 needs:
 | O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | bounded accepted | Lloyd prepayment departure snapshots and native-off fresh files pass. |
 | O35 | Town Portal autosaved after setting recovery | engine | bounded accepted | Independent portal snapshot policy and dialog cross-product/fresh files pass. |
 | O36 | A Prismatic Light beam that didn't disappear | interface | unchecked | |
-| O37 | Movement rounding made walking imprecise and jumps low | engine | unchecked | see S26 |
+| O37 | Movement rounding made walking imprecise and jumps low | engine | n/a | Party walking, strafing and jumps run through our float movement, which has no fixed-point step to round, see S26 |
 | O38 | Save failures on some systems | crash | n/a | |
 | O39 | `games.lod` needed a special sort order | data | n/a | name lookup, `LodReader.cpp:116` |
 | K1 | Hour of Power's Haste part didn't work (Mok) | engine | bounded accepted | Actual Hour of Power Haste recovery, refusal, expiry weakness and weak recast through real attacks pass. |

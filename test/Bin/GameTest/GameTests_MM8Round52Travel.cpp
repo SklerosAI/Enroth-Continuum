@@ -18,6 +18,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/OutdoorTerrain.h"
+#include "Engine/Data/TileData.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
@@ -73,7 +74,7 @@ static std::set<MapId> reachableFrom(const std::map<MapId, std::set<MapId>> &gra
 }
 
 static std::optional<LevelDecoration> startPoint(int arrival) {
-    // The first marker of a native border arrival on the loaded map. A map without one sends the party to its origin.
+    // The first marker of a native border arrival on the loaded map.
     const auto type = pDecorationTable->decorationId(toString(static_cast<MapStartPoint>(arrival)));
     const auto found = std::ranges::find(pLevelDecorations, type, &LevelDecoration::uDecorationDescID);
     if (found == pLevelDecorations.end())
@@ -138,44 +139,99 @@ static int nearestBorder(Vec2f position) {
     return static_cast<int>(std::ranges::min_element(distance) - distance.begin());
 }
 
-static bool walkable(Vec2f from, Vec2f to) {
-    // Dry ground that is never too steep for the party, all along a straight line.
-    const int samples = std::max(1, static_cast<int>((to - from).length() / 16));
-    for (int sample = 0; sample <= samples; ++sample) {
-        const Vec2f point = from + (to - from) * (static_cast<float>(sample) / samples);
-        bool water = false;
-        int face = -1;
-        ODM_GetFloorLevel(Vec3f(point.x, point.y, 0), &water, &face);
-        if (water || pOutdoor->pTerrain.isSlopeTooHighByPos(Vec3f(point.x, point.y, 0)))
+static bool pastBorder(Vec2f point) {
+    return std::abs(point.x) > mm8::kBorderAxisLimit || std::abs(point.y) > mm8::kBorderAxisLimit;
+}
+
+static bool openGround(Vec2f point) {
+    // Neither water, shore, lava nor a slope too steep for the party, within 128 units across.
+    for (Vec2f offset : {Vec2f(0, 0), Vec2f(128, 0), Vec2f(-128, 0), Vec2f(0, 128), Vec2f(0, -128)}) {
+        const Vec3f pos((point + offset).x, (point + offset).y, 0);
+        if (pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pos)).flags & (TILE_WATER | TILE_SHORE | TILE_BURN))
+            return false;
+        if (pOutdoor->pTerrain.isSlopeTooHighByPos(pos))
             return false;
     }
     return true;
 }
 
-static std::optional<Vec2f> straightWayOver(int direction) {
-    // A point past the border nearest to the party that it can walk to in a straight line, within 1024 units of
-    // straight ahead.
-    const Vec2f from = pParty->pos.xy();
-    const float past = mm8::kBorderAxisLimit + 72;
-    for (int step = 0; step <= 16; ++step) {
-        const float offset = (step + 1) / 2 * 128 * (step % 2 ? 1 : -1);
-        Vec2f to = from;
-        if (direction < 2) {
-            to.x += offset;
-            to.y = direction == 0 ? past : -past;
-        } else {
-            to.x = direction == 2 ? past : -past;
-            to.y += offset;
-        }
-        if (walkable(from, to))
-            return to;
+static bool walkable(Vec2f from, Vec2f to) {
+    const int samples = std::max(1, static_cast<int>((to - from).length() / 16));
+    for (int sample = 0; sample <= samples; ++sample) {
+        const Vec2f point = from + (to - from) * (static_cast<float>(sample) / samples);
+        if (!pastBorder(point) && !openGround(point))
+            return false;
     }
-    return std::nullopt;
+    return true;
 }
 
-static void walkOver(EngineController &game, Vec2f target) {
-    for (int step = 0; step < 300 && current_screen_type == SCREEN_GAME; ++step) {
-        const int error = journey_test::headingError(target);
+static std::vector<Vec2f> wayOver(int direction) {
+    // Waypoints over open ground from the party to just past the given border, found on a 64-unit grid within 4096
+    // units of the box between the party and that border. Empty if there is none.
+    constexpr float cell = 64;
+    const float past = mm8::kBorderAxisLimit + 72;
+    const Vec2f from = pParty->pos.xy();
+    const std::array<Vec2f, 4> edge = {Vec2f(from.x, past), Vec2f(from.x, -past), Vec2f(past, from.y), Vec2f(-past, from.y)};
+    const Vec2f low = Vec2f(std::min(from.x, edge[direction].x), std::min(from.y, edge[direction].y)) - Vec2f(4096, 4096);
+    const Vec2f high = Vec2f(std::max(from.x, edge[direction].x), std::max(from.y, edge[direction].y)) + Vec2f(4096, 4096);
+    const int width = static_cast<int>((high.x - low.x) / cell) + 1;
+    const int height = static_cast<int>((high.y - low.y) / cell) + 1;
+    const auto point = [&](int index) { return low + Vec2f(index % width, index / width) * cell; };
+    const auto reached = [&](Vec2f at) {
+        constexpr float limit = mm8::kBorderAxisLimit;
+        return std::array<bool, 4>{at.y > limit, at.y < -limit, at.x > limit, at.x < -limit}[direction];
+    };
+    std::vector<int> parent(width * height, -1);
+    const int start = static_cast<int>((from.y - low.y) / cell) * width + static_cast<int>((from.x - low.x) / cell);
+    parent[start] = start;
+    std::vector<int> pending = {start};
+    int goal = -1;
+    for (size_t next = 0; next < pending.size() && goal < 0; ++next) {
+        const int current = pending[next];
+        for (Pointi step : {Pointi(1, 0), Pointi(-1, 0), Pointi(0, 1), Pointi(0, -1)}) {
+            const int x = current % width + step.x;
+            const int y = current / width + step.y;
+            if (x < 0 || y < 0 || x >= width || y >= height || parent[y * width + x] != -1)
+                continue;
+            const Vec2f at = point(y * width + x);
+            if (pastBorder(at) ? !reached(at) : !openGround(at))
+                continue;
+            parent[y * width + x] = current;
+            pending.push_back(y * width + x);
+            if (reached(at)) {
+                goal = y * width + x;
+                break;
+            }
+        }
+    }
+    if (goal < 0)
+        return {};
+    std::vector<Vec2f> path;
+    for (int index = goal; index != start; index = parent[index])
+        path.push_back(point(index));
+    std::ranges::reverse(path);
+    std::vector<Vec2f> way;
+    Vec2f at = from;
+    for (size_t index = 0; index < path.size();) {
+        size_t farthest = path.size() - 1;
+        while (farthest > index && !walkable(at, path[farthest]))
+            --farthest;
+        way.push_back(path[farthest]);
+        at = path[farthest];
+        index = farthest + 1;
+    }
+    return way;
+}
+
+static void walkOver(EngineController &game, const std::vector<Vec2f> &way) {
+    // Steers through the waypoints with turn and forward keys until the border dialog opens.
+    size_t waypoint = 0;
+    for (int step = 0; step < 600 && current_screen_type == SCREEN_GAME; ++step) {
+        if (waypoint + 1 < way.size() && (way[waypoint] - pParty->pos.xy()).length() < 160) {
+            ++waypoint;
+            continue;
+        }
+        const int error = journey_test::headingError(way[waypoint]);
         if (std::abs(error) > 55) {
             journey_test::tap(game, error > 0 ? PlatformKey::KEY_LEFT : PlatformKey::KEY_RIGHT);
             continue;
@@ -187,8 +243,8 @@ static void walkOver(EngineController &game, Vec2f target) {
         game.tick();
     }
     if (current_screen_type != SCREEN_CHANGE_LOCATION)
-        throw Exception("Walking from ({}, {}) toward ({}, {}) on {} offered no border", pParty->pos.x, pParty->pos.y, target.x, target.y,
-            pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+        throw Exception("Walking from ({}, {}) toward waypoint {} ({}, {}) on {} offered no border", pParty->pos.x, pParty->pos.y,
+            waypoint, way[waypoint].x, way[waypoint].y, pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
 static void expectAtStartPoint(const LevelDecoration &point) {
@@ -231,7 +287,7 @@ namespace wc = world_connections_test;
 GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanComeBackFrom) {
     // Every border, door, stable, ship and Town Portal town of MM8 belongs to one world that a new party can reach all
     // of and leave again. Only the routes the data makes one-way lack a way back of their own kind.
-    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     const MapId start = engine->_currentLoadedMapId;
     const auto &rules = mm8::travelRules();
     std::vector<wc::Connection> borders;
@@ -323,16 +379,61 @@ GAME_TEST(MM8WorldConnections, EveryCrossMapConnectionLeadsSomewhereThePartyCanC
         EXPECT_TRUE(reached.contains(static_cast<MapId>(town.map))) << town.map;
 }
 
+GAME_TEST(MM8WorldConnections, BorderToASideWithoutAStartMarkerArrivesInsideThatEdge) {
+    // Walking the long way round to a side of a map that had no start marker for it put the party at the map's middle.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    struct Crossing {
+        int from;
+        int direction;
+        int to;
+        Vec2f arrival;
+        int yaw;
+    };
+    const std::array<Crossing, 4> crossings = {{
+        {4, 0, 3, Vec2f(-2560, 22016), 1536}, // Ironsand Desert north to Alvar's north edge.
+        {4, 2, 6, Vec2f(22016, 0), 1024}, // Ironsand Desert east to Shadowspire's east edge.
+        {7, 0, 3, Vec2f(-2560, 22016), 1536}, // Murmurwoods north to Alvar's north edge.
+        {7, 3, 5, Vec2f(-22016, 0), 0}, // Murmurwoods west to Garrote Gorge's west edge.
+    }};
+    auto maps = tapes.map();
+    test.startTaping();
+    game.tick(); // The tapes take their first sample.
+    std::vector<MapId> expectedMaps = {engine->_currentLoadedMapId};
+    for (const Crossing &crossing : crossings) {
+        SCOPED_TRACE(fmt::format("out{:02}.odm direction {}", crossing.from, crossing.direction));
+        const auto &route = mm8::travelRules().borders[crossing.from - 1][crossing.direction];
+        ASSERT_EQ(route.map, crossing.to);
+        engine->config->debug.NoDamage.setValue(true); // Protection for the placed edge only.
+        wc::openBorder(game, wc::outdoorMap(crossing.from), crossing.direction);
+        expectedMaps.push_back(wc::outdoorMap(crossing.from));
+        pParty->SetFood(route.travelDays); // Food fixture for the road.
+        game.pressAndReleaseButton(BUTTON_LEFT, wc::confirmTravel);
+        wc::finishBorder(game, wc::outdoorMap(crossing.to));
+        expectedMaps.push_back(wc::outdoorMap(crossing.to));
+        engine->config->debug.NoDamage.setValue(false);
+        EXPECT_FALSE(wc::startPoint(route.arrival));
+        EXPECT_EQ(pParty->pos.xy(), crossing.arrival);
+        EXPECT_EQ(pParty->_viewYaw, crossing.yaw);
+        EXPECT_EQ(pParty->_viewPitch, 0);
+        settleOnArrivalFloor(game);
+        expectStandingOnFloor();
+        EXPECT_FALSE(pOutdoor->pTerrain.isWaterByPos(pParty->pos));
+    }
+    test.stopTaping();
+    EXPECT_EQ(maps, AccessibleVector<MapId>(expectedMaps.begin(), expectedMaps.end()));
+}
+
 GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCameOver) {
     // A party that walks over a border, turns round where it arrives and walks back over the nearest border comes home
-    // over the same connection, eating a day's food for each day on the road both ways.
-    createClassProfileHero(game);
-    bounty_test::recruitDeliveryCleric(game);
+    // over the same connection whenever that border leads home, eating a day's food for each day on the road both ways.
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_NO_FATAL_FAILURE(bounty_test::recruitDeliveryCleric(game));
     const auto &rules = mm8::travelRules();
     auto maps = tapes.map();
     auto food = tapes.food();
     auto deaths = tapes.deaths();
     test.startTaping();
+    game.tick(); // The tapes take their first sample.
     std::vector<MapId> expectedMaps = {engine->_currentLoadedMapId};
     std::vector<int> expectedFood = {pParty->GetFood()};
     const auto expectMap = [&](MapId map) {
@@ -344,8 +445,7 @@ GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCa
             expectedFood.push_back(amount);
     };
     int walked = 0;
-    int cleared = 0;
-    int blocked = 0;
+    int elsewhere = 0;
     for (int map = 1; map <= mm8::kBorderMapCount; ++map) {
         for (int direction = 0; direction < 4; ++direction) {
             const auto &route = rules.borders[map - 1][direction];
@@ -363,23 +463,19 @@ GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCa
             wc::finishBorder(game, destination);
             expectMap(destination);
             expectFood(0);
-            if (!wc::startPoint(route.arrival)) {
-                ++cleared; // The party stands at the map's origin, far from any border.
-                continue;
-            }
             engine->config->debug.NoDamage.setValue(false);
             settleOnArrivalFloor(game);
             const int back = wc::nearestBorder(pParty->pos.xy());
             const auto &reverse = rules.borders[route.map - 1][back];
-            ASSERT_EQ(reverse.map, map);
-            const auto way = wc::straightWayOver(back);
-            if (!way) {
-                ++blocked;
+            if (reverse.map != map) {
+                ++elsewhere; // The nearest border is a long way round to a third map.
                 continue;
             }
+            const auto way = wc::wayOver(back);
+            ASSERT_FALSE(way.empty());
             pParty->SetFood(reverse.travelDays); // Food fixture for the road home.
             expectFood(reverse.travelDays);
-            wc::walkOver(game, *way);
+            wc::walkOver(game, way);
             game.pressAndReleaseButton(BUTTON_LEFT, wc::confirmTravel);
             wc::finishBorder(game, source);
             expectMap(source);
@@ -398,14 +494,13 @@ GAME_TEST(MM8WorldConnections, WalkingBackFromABorderArrivalCrossesTheBorderItCa
     EXPECT_EQ(maps, AccessibleVector<MapId>(expectedMaps.begin(), expectedMaps.end()));
     EXPECT_EQ(food, AccessibleVector<int>(expectedFood.begin(), expectedFood.end()));
     EXPECT_EQ(deaths, tape(0));
-    EXPECT_EQ(walked, 23);
-    EXPECT_EQ(cleared, 4); // Alvar has no north marker, Shadowspire no east one and Garrote Gorge no west one.
-    EXPECT_EQ(blocked, 1); // Murmurwoods' south arrival sits below slopes too steep to climb straight to its border.
+    EXPECT_EQ(walked, 26);
+    EXPECT_EQ(elsewhere, 2); // Murmurwoods' long ways north and west lead on to Ironsand Desert and Ravage Roaming.
 }
 
 GAME_TEST(MM8WorldConnections, TownPortalReachesEveryNativeTownFromAnotherMap) {
     // Each of MM8's six Town Portal towns, picked in the book on another map, puts the party at its native point there.
-    createWaterCaster(game, SPELL_WATER_TOWN_PORTAL);
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_TOWN_PORTAL));
     const auto &rules = mm8::travelRules();
     const MapId island = engine->_currentLoadedMapId;
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
@@ -449,7 +544,7 @@ GAME_TEST(MM8WorldConnections, TownPortalReachesEveryNativeTownFromAnotherMap) {
 GAME_TEST(MM8WorldConnections, LloydsBeaconSetOutdoorsIsRecalledFromADungeon) {
     // A beacon set on Ravenshore's open ground and recalled from the Abandoned Temple puts the party back on that ground,
     // facing the way it faced.
-    createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON);
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
     const Vec3f ground = mm8::travelRules().townPortal[1].pos.toFloat(); // Ravenshore's Town Portal point.

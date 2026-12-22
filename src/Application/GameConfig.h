@@ -328,6 +328,11 @@ class GameConfig : public Config {
             "MM8 only. The of Acid weapon enchantment deals Body damage, as GrayFace does. "
             "Disable to retain the native Water damage. The fixed twelve-point amount and other enchantments are unchanged."};
 
+        Bool FixMM8MarkerlessBorderArrival = {this, "fix_mm8_markerless_border_arrival", true,
+            "MM8 only. A border crossing whose arrival side has no start marker on the next map puts the party just inside "
+            "that edge, on dry level ground nearest the edge's middle, facing into the map. Disable for the native arrival "
+            "at the map's origin."};
+
         Bool FixMM8VampireMindImmunity = {this, "fix_mm8_vampire_mind_immunity", true,
             "MM8 only. Native Vampires and Nosferatu negate Mind damage at their racial immunity sentinel, as GrayFace fixes. "
             "Disable to retain native resistance rolls. Lich policy, other damage schools and registered forms are unchanged."};

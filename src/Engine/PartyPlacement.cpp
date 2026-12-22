@@ -1,6 +1,7 @@
 #include "PartyPlacement.h"
 
 #include <cassert>
+#include <cmath>
 
 #include "Engine/Engine.h"
 #include "Engine/Party.h"
@@ -10,6 +11,11 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
+#include "Engine/Data/TileData.h"
+#include "Engine/MM8/MM8TravelRules.h"
+
+#include "Application/GameConfig.h"
 
 #include "Library/Logger/Logger.h"
 #include "Library/Serialization/Serialization.h"
@@ -46,15 +52,56 @@ static std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point)
     return result;
 }
 
+static bool isOpenGround(Vec2f point) {
+    Vec3f pos(point.x, point.y, 0);
+    if (pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pos)).flags & (TILE_WATER | TILE_SHORE | TILE_BURN))
+        return false;
+    pos.z = pOutdoor->pTerrain.heightByPos(pos);
+    bool onWater = false;
+    int bmodelPid = -1;
+    ODM_GetFloorLevel(pos, &onWater, &bmodelPid);
+    return bmodelPid == -1 && !pOutdoor->pTerrain.isSlopeTooHighByPos(pos);
+}
+
+/**
+ * @param point                         Side of the loaded outdoor map to arrive at, not `MAP_START_POINT_PARTY`.
+ * @return                              A spot 512 units inside that edge, nearest the edge's middle in steps of 512
+ *                                      units, with no water, shore, lava, model or steep slope within 256 units.
+ *                                      The party faces into the map. Empty if the whole edge is blocked.
+ */
+static std::optional<PartyPlacement> placementInsideEdge(MapStartPoint point) {
+    assert(point != MAP_START_POINT_PARTY);
+    constexpr float edge = mm8::kBorderAxisLimit - 512;
+    constexpr float clearance = 256;
+    const bool northOrSouth = point == MAP_START_POINT_NORTH || point == MAP_START_POINT_SOUTH;
+    const float side = point == MAP_START_POINT_NORTH || point == MAP_START_POINT_EAST ? edge : -edge;
+    const int yaw = northOrSouth ? (side > 0 ? 1536 : 512) : (side > 0 ? 1024 : 0);
+    for (int step = 0;; ++step) {
+        const float along = (step + 1) / 2 * 512 * (step % 2 ? 1 : -1);
+        if (std::abs(along) > edge)
+            return std::nullopt;
+        const Vec2f spot = northOrSouth ? Vec2f(along, side) : Vec2f(side, along);
+        bool open = true;
+        for (float dx : {-clearance, 0.0f, clearance})
+            for (float dy : {-clearance, 0.0f, clearance})
+                open = open && isOpenGround(spot + Vec2f(dx, dy));
+        if (open)
+            return PartyPlacement(Vec3f(spot.x, spot.y, pOutdoor->pTerrain.heightByPos(Vec3f(spot.x, spot.y, 0))), yaw, 0, 0);
+    }
+}
+
 std::optional<PartyPlacement> MapDestination::resolvePlacement() const {
     if (const PartyPlacement *placement = std::get_if<PartyPlacement>(&_arrival))
         return *placement;
     if (const MapStartPoint *startPoint = std::get_if<MapStartPoint>(&_arrival)) {
         assert(_map == engine->_currentLoadedMapId); // The decoration we're looking for lives in the target map.
         auto placement = placementForStartPoint(*startPoint);
-        if (!placement && engine->gameTitle() == GameTitle::MM8 && uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
-            return PartyPlacement(Vec3f(0, 0, 0), 0, 0, 0); // Native 0x45FE18..0x45FE42 clears outdoor arrival before marker lookup.
-        return placement;
+        if (placement || engine->gameTitle() != GameTitle::MM8 || uCurrentlyLoadedLevelType != LEVEL_OUTDOOR)
+            return placement;
+        if (*startPoint != MAP_START_POINT_PARTY && engine->config->gameplay.FixMM8MarkerlessBorderArrival.value())
+            if (auto edge = placementInsideEdge(*startPoint))
+                return edge; // Four shipped long-way border routes name a side their destination has no marker for.
+        return PartyPlacement(Vec3f(0, 0, 0), 0, 0, 0); // Native 0x45FE18..0x45FE42 clears outdoor arrival before marker lookup.
     }
     return std::nullopt;
 }

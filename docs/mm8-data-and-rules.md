@@ -186,7 +186,11 @@ least one day and has no MM7 hireling reduction. Outdoor files without a declare
 The native marker routine at `0x44808D` uses the first matching decoration. MM8 outdoor arrivals retain its
 original height instead of applying MM7's forced-ground workaround. The outdoor loader clears arrival coordinates,
 yaw and pitch at `0x45FE18..0x45FE42` before marker lookup, so an absent marker leaves the cleared origin rather
-than the previous map's position. Confirmation clears horizontal velocity at `0x43108F..0x431095` before its
+than the previous map's position. Four shipped long-way borders name a side without a marker: Ironsand Desert north
+and Murmurwoods north to Alvar's north side, Ironsand Desert east to Shadowspire's east side and Murmurwoods west to
+Garrote Gorge's west side. The default-on `gameplay.fix_mm8_markerless_border_arrival` puts the party 512 units
+inside that edge instead, at the spot nearest the edge's middle with no water, shore, lava, model or steep slope
+within 256 units, facing into the map. A missing party start still uses the native origin. Confirmation clears horizontal velocity at `0x43108F..0x431095` before its
 departure autosave and subsequent time, healing and food handling. Reloading the saved departure coordinates can
 therefore offer the same border again without consuming food or healing the party during load.
 

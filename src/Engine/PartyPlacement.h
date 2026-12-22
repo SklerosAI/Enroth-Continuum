@@ -46,7 +46,9 @@ class MapDestination {
      *
      * @return                          Where the party ends up, or empty if it shouldn't be moved at all. A map
      *                                  that has no such start point decoration leaves the party where it is, except an
-     *                                  MM8 outdoor arrival which uses the native cleared origin instead.
+     *                                  MM8 outdoor arrival. That one lands just inside the named edge, see
+     *                                  `gameplay.fix_mm8_markerless_border_arrival`, or else at the native cleared
+     *                                  origin.
      */
     [[nodiscard]] std::optional<PartyPlacement> resolvePlacement() const;
 

@@ -88,7 +88,16 @@ static void finishBorder(EngineController &game, MapId destination, int arrival)
 static void expectNativeBorderArrival(const mm8::BorderRoute &route) {
     const auto type = pDecorationTable->decorationId(toString(static_cast<MapStartPoint>(route.arrival)));
     const auto point = std::ranges::find(pLevelDecorations, type, &LevelDecoration::uDecorationDescID);
-    const Vec3f position = point == pLevelDecorations.end() ? Vec3f(0, 0, 0) : point->vPosition;
+    if (point == pLevelDecorations.end()) {
+        // The party lands 512 units inside the named edge, facing into the map.
+        const std::array<float, 4> inside = {pParty->pos.y, -pParty->pos.y, pParty->pos.x, -pParty->pos.x};
+        EXPECT_EQ(inside[route.arrival - 1], mm8::kBorderAxisLimit - 512);
+        constexpr std::array<int, 4> inward = {1536, 512, 1024, 0};
+        EXPECT_EQ(pParty->_viewYaw, inward[route.arrival - 1]);
+        EXPECT_EQ(pParty->_viewPitch, 0);
+        return;
+    }
+    const Vec3f position = point->vPosition;
     EXPECT_EQ(pParty->pos.xy(), position.xy());
     bool water = false;
     int face = -1;
@@ -96,7 +105,7 @@ static void expectNativeBorderArrival(const mm8::BorderRoute &route) {
     const float expectedZ = std::max(position.z, float(int(height) + 1));
     EXPECT_EQ(pParty->pos.z, expectedZ);
     EXPECT_EQ(pParty->uFallStartZ, expectedZ);
-    EXPECT_EQ(pParty->_viewYaw, point == pLevelDecorations.end() ? 0 : point->_yawAngle);
+    EXPECT_EQ(pParty->_viewYaw, point->_yawAngle);
     EXPECT_EQ(pParty->_viewPitch, 0);
 }
 
@@ -169,11 +178,16 @@ GAME_TEST(MM8BorderTravel, NativeMarkerUsesFirstMatchAuthoredHeightAndClearedMis
     game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(0, 0, 1000), 0);
     const auto missing = pDecorationTable->decorationId(toString(MAP_START_POINT_NORTH));
     ASSERT_EQ(std::ranges::count(pLevelDecorations, missing, &LevelDecoration::uDecorationDescID), 0);
-    const auto fallback = MapDestination(engine->_currentLoadedMapId, MAP_START_POINT_NORTH).resolvePlacement();
-    ASSERT_TRUE(fallback);
-    EXPECT_EQ(fallback->pos, Vec3f(0, 0, 0));
-    EXPECT_EQ(fallback->yaw, 0);
-    EXPECT_EQ(fallback->pitch, 0);
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        engine->config->gameplay.FixMM8MarkerlessBorderArrival.setValue(fixed);
+        const auto fallback = MapDestination(engine->_currentLoadedMapId, MAP_START_POINT_NORTH).resolvePlacement();
+        ASSERT_TRUE(fallback);
+        EXPECT_EQ(fallback->pos.xy(), fixed ? Vec2f(-2560, 22016) : Vec2f(0, 0));
+        EXPECT_EQ(fallback->pos.z, fixed ? pOutdoor->pTerrain.heightByPos(fallback->pos) : 0);
+        EXPECT_EQ(fallback->yaw, fixed ? 1536 : 0);
+        EXPECT_EQ(fallback->pitch, 0);
+    }
 }
 
 GAME_TEST(MM8BorderTravel, WalkAllDefinedBordersCancelThenConfirmAndArriveAtNativeStartPoint) {

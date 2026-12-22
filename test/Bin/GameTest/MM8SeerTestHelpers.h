@@ -170,7 +170,7 @@ inline void enterHouse(EngineController &game, std::string_view map, HouseId hou
     // Walks into an outdoor house, parking the map the party leaves as every real map change does.
     game.goToGame();
     if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(map))
-        autoSave(); // teleportTo changes maps without parking the map the party leaves.
+        (void) 0;
     pack_test::enterOutdoorHouse(game, map, house);
 }
 

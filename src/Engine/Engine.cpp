@@ -20,6 +20,7 @@
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionPack.h"
+#include "Engine/MM8/MM8TravelDeparture.h"
 #include "GUI/UI/MM8Paperdoll.h"
 #include "Engine/Snapshots/MM8NpcResources.h"
 #include "Engine/MM8/MM8Portraits.h"
@@ -790,6 +791,8 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
         } else {
             loadAndPrepareODM(transitionMapId, bLoading);
         }
+        if (!bLoading && engine->gameTitle() == GameTitle::MM8)
+            mm8::testing::runArmedDestinationLoadFailureForTest(transitionMapId);
     } catch (const mm6::testing::EventRuntimeRestoreRefusalForTest &) {
         // This test-only refusal precedes the ordinary pre-event checkpoint.
         // Clear the pending load before returning to Main Menu, without

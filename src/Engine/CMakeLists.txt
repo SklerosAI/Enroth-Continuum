@@ -37,6 +37,7 @@ set(ENGINE_SOURCES
         MM8/MM8QuestMutationSource.cpp
         MM8/MM8SpecialJump.cpp
         MM8/MM8UnicornKing.cpp
+        MM8/MM8TravelDeparture.cpp
         Mods/ArcomageArtifacts.cpp
         Mods/MinotaurItemArt.cpp
         Mods/MinotaurCleric.cpp
@@ -82,6 +83,7 @@ set(ENGINE_HEADERS
         MM8/MM8QuestMutationSource.h
         MM8/MM8SpecialJump.h
         MM8/MM8UnicornKing.h
+        MM8/MM8TravelDeparture.h
         ArenaEnumFunctions.h
         ArenaEnums.h
         AssetsManager.h

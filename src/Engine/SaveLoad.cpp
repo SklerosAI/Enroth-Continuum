@@ -28,6 +28,7 @@
 #include "Engine/MM7/MM7SaveValidation.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8TravelDeparture.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -503,6 +504,7 @@ void autoSave() {
         if (mm8::startupSessionProfile())
             mm8::saveSession("autosave.mm8", localization->str(LSTR_AUTOSAVE), mm8::SessionSaveBoundary::BeforeTransition);
         parkCurrentMap(); // Travel retains RAM state even if a durable autosave was refused.
+        mm8::stageTravelDeparture(); // A destination that fails to load returns the party to this.
         return;
     }
     saveGame(true, false, fmt::format("saves/{}", autosaveFileName), localization->str(LSTR_AUTOSAVE));

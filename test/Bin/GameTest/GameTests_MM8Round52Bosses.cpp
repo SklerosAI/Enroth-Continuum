@@ -1,0 +1,786 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <numbers>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ChestTestHelpers.h"
+#include "MM8ClassPackTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
+#include "MM8EnvironmentTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8JourneyTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Application/GameConfig.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtEnums.h"
+#include "Engine/Evt/EvtInstruction.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8CannonRules.h"
+#include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Chest.h"
+#include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/GameResourceArchive.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Spells/SpellEnums.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "GUI/GUIDialogues.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
+
+namespace bosses_test {
+
+struct KillCheck {
+    ActorKillCheckPolicy policy;
+    int param; // Monster ids count from 1 here, the scripts count them from 0.
+};
+
+struct BossGate {
+    std::string_view map;
+    int event;
+    std::vector<KillCheck> checks;
+    int count; // How many must fall, 0 when all of them must.
+    std::function<void(EngineController &)> prepare; // Declared progression fixtures, what an earlier route leaves behind.
+    int done; // Quest bit the gate sets.
+    int cleared = 0; // Quest bit the gate clears, 0 for none.
+};
+
+std::vector<KillCheck> monsters(std::initializer_list<int> ids) {
+    std::vector<KillCheck> result;
+    for (int id : ids)
+        result.push_back({KILL_CHECK_MONSTERID, id});
+    return result;
+}
+
+std::function<void(EngineController &)> bits(std::initializer_list<int> list) {
+    return [list = std::vector<int>(list)](EngineController &) {
+        for (int bit : list)
+            pParty->_questBits.set(static_cast<QuestBit>(bit));
+    };
+}
+
+void sleepTwoMonths(EngineController &game) {
+    // 57 nights in the Dagger Wound inn are at least 56 whole days, the 1344 hours the pirate counter waits for.
+    pParty->SetGold(1000); // Enough for 57 rooms.
+    for (int night = 0; night < 57; ++night) {
+        SCOPED_TRACE(night);
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)));
+        const auto day = pParty->GetPlayingTime().toDays();
+        game.pressGuiButton("HouseDialogue_Option0"); // Rent a room.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the night.
+        game.tick();
+        game.goToGame();
+        ASSERT_EQ(pParty->GetPlayingTime().toDays(), day + 1);
+    }
+}
+
+void pirateLeaderFell(EngineController &game) {
+    // What the Pirate Outpost's map leave records once its leader is dead, two months before the pirates come.
+    pParty->_questBits.set(static_cast<QuestBit>(6));
+    pParty->PartyTimes.CounterEventValues[0] = pParty->GetPlayingTime();
+    ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game));
+}
+
+const std::vector<BossGate> &bossGates() {
+    static const std::vector<BossGate> gates = {
+        {"d06.blv", 6, {{KILL_CHECK_UNIQUE_NAME, 1}}, 0, {}, 6},
+        {"d08.blv", 6, monsters({85, 86, 87}), 0, bits({141}), 140},
+        {"d12.blv", 6, monsters({31, 32, 33, 106, 107, 108}), 0, bits({131}), 130},
+        {"d16.blv", 9, monsters({43, 44, 45}), 0, bits({159}), 158},
+        {"d17.blv", 9, monsters({190, 191, 192, 70, 71, 72}), 0, bits({156}), 155},
+        {"d43.blv", 10, monsters({88, 89, 90}), 0, {}, 69},
+        {"out02.odm", 131, {{KILL_CHECK_GROUPID, 10}}, 0, pirateLeaderFell, 58, 57},
+        {"out02.odm", 132, monsters({85, 86, 87}), 0, {}, 141},
+        {"out03.odm", 131, monsters({31, 32, 33}), 0, {}, 131},
+        {"out05.odm", 131, monsters({190, 191, 192}), 0, {}, 156},
+        {"out05.odm", 131, monsters({43, 44, 45}), 0, {}, 159},
+        {"out05.odm", 131, {{KILL_CHECK_GROUPID, 24}}, 0, {}, 75},
+        {"out05.odm", 131, {{KILL_CHECK_UNIQUE_NAME, 2}}, 1, {}, 200},
+    };
+    return gates;
+}
+
+/**
+ * Kill checks whose gates the tests below play on their own, as "file:event policy:param:count".
+ */
+constexpr std::array otherKillChecks = {
+    "d12:12 1:5:1", "out01:460 4:8:1", "out01:460 4:9:1",
+    "out01:463 1:10:0", "out01:463 1:11:0", "out01:463 1:12:0", "out01:463 1:13:0",
+};
+
+std::string killCheckName(std::string_view file, int event, ActorKillCheckPolicy policy, int param, int count) {
+    return fmt::format("{}:{} {}:{}:{}", file, event, std::to_underlying(policy), param, count);
+}
+
+std::map<MapId, PartyPlacement> nativeArrivals() {
+    // Where the scripts and the travel table put a party that comes to each map.
+    std::map<MapId, PartyPlacement> result;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const auto &file = pMapTable->pInfos[map].fileName;
+        if (!file.ends_with(".blv") && !file.ends_with(".odm"))
+            continue;
+        auto program = EvtProgram::load(engine->resources()->eventsData(file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
+        for (const auto &trigger : program.enumerateTriggers(EVENT_MoveToMap)) {
+            const auto &move = program.instruction(trigger.eventId, trigger.eventStep);
+            const auto &d = move.data.move_map_descr;
+            if (move.str.starts_with('0') || !(d.x || d.y || d.z))
+                continue;
+            const auto target = pMapTable->GetMapInfo(move.str);
+            if (target != MAP_INVALID)
+                result.try_emplace(target, Vec3f(d.x, d.y, d.z), d.yaw, d.pitch, d.zspeed);
+        }
+    }
+    for (const auto &route : mm8::travelRules().routes)
+        result.try_emplace(static_cast<MapId>(route.map), Vec3f(route.pos.x, route.pos.y, route.pos.z), route.yaw, 0, 0);
+    return result;
+}
+
+void arrive(EngineController &game, std::string_view file) {
+    // Takes the party to where the map's own doors and routes bring it.
+    const MapId map = pMapTable->GetMapInfo(file);
+    const auto arrivals = nativeArrivals();
+    const auto found = arrivals.find(map);
+    if (found == arrivals.end() && file.ends_with(".blv"))
+        throw Exception("No authored arrival for {}", file);
+    game.goToGame();
+    game.teleportTo(map, found == arrivals.end() ? Vec3f(0, 0, 1000) : found->second.pos, 0);
+    game.goToGame();
+}
+
+struct ScopedNoDamage {
+    ScopedNoDamage() : _old(engine->config->debug.NoDamage.value()) {
+        engine->config->debug.NoDamage.setValue(true);
+    }
+    ~ScopedNoDamage() {
+        engine->config->debug.NoDamage.setValue(_old);
+    }
+    bool _old;
+};
+
+void createFighter(EngineController &game) {
+    // A knight with a sword and a bow on Dagger Wound, past the island's greeting.
+    ASSERT_NO_FATAL_FAILURE(journey_test::createJourneyHero(game));
+    ASSERT_NO_FATAL_FAILURE(journey_test::equipStartingWeapon(game));
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+}
+
+bool standing(const Actor &actor) {
+    return !actor.buffs[ACTOR_BUFF_STONED].Active() && actor.aiState != Dying && actor.aiState != Dead &&
+        actor.aiState != Removed && actor.aiState != Summoned && actor.aiState != Disabled;
+}
+
+bool matches(const Actor &actor, KillCheck check) {
+    if (!!(actor.attributes & ACTOR_UNKNOW7) != GetAlertStatus())
+        return false; // Kill checks only count actors of the map's current alert state.
+    switch (check.policy) {
+    case KILL_CHECK_GROUPID: return actor.group == static_cast<unsigned int>(check.param);
+    case KILL_CHECK_MONSTERID: return std::to_underlying(actor.monsterInfo.id) == check.param;
+    case KILL_CHECK_UNIQUE_NAME: return actor.uniqueNameIndex == check.param;
+    default: return false;
+    }
+}
+
+std::vector<int> standingMatches(std::span<const KillCheck> checks) {
+    std::vector<int> result;
+    for (const Actor &actor : pActors) {
+        const auto matched = [&](KillCheck check) { return matches(actor, check); };
+        if (standing(actor) && std::ranges::any_of(checks, matched))
+            result.push_back(actor.id);
+    }
+    return result;
+}
+
+std::vector<Vec3f> standsAround(const Actor &actor) {
+    // Floor spots around the monster in its own sector indoors, or on the ground below it outdoors.
+    std::vector<Vec3f> result;
+    const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    for (float distance : {220.0f, 150.0f, 320.0f}) {
+        for (int step = 0; step < 8; ++step) {
+            const float angle = step * std::numbers::pi_v<float> / 4;
+            Vec3f stand = actor.pos + Vec3f(std::cos(angle), std::sin(angle), 0) * distance;
+            if (indoor) {
+                int sector = 0;
+                int face = -1;
+                const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, 40), &sector, &face);
+                if (floor == -30000 || face == -1 || sector != actor.sectorId)
+                    continue; // A wall or another room, the party could stand nowhere there.
+                stand.z = floor + 1;
+            } else {
+                const float ground = pOutdoor->pTerrain.heightByPos(stand);
+                stand.z = actor.monsterInfo.flying ? ground + 1 : std::max(ground, actor.pos.z) + 1;
+            }
+            result.push_back(stand);
+        }
+    }
+    return result;
+}
+
+void strikeDown(EngineController &game, int id) {
+    // The party steps up to the monster and the hero attacks until it falls.
+    for (int approach = 0; approach < 24 && standing(pActors[id]); ++approach) {
+        pActors[id].hp = 1; // Combat fixture, a blow or an arrow that lands fells the monster.
+        pActors[id].monsterInfo.ac = 0;
+        const std::vector<Vec3f> stands = standsAround(pActors[id]);
+        if (stands.empty())
+            throw Exception("No floor around actor {} at ({}, {}, {})", id, pActors[id].pos.x, pActors[id].pos.y, pActors[id].pos.z);
+        const Vec3f stand = stands[approach % stands.size()];
+        const Vec3f aim = pActors[id].pos + Vec3f(0, 0, pActors[id].height / 2);
+        const Vec2f delta = aim.xy() - stand.xy();
+        const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+        const int pitch = std::clamp<int>(std::lround(std::atan2(aim.z - stand.z - pParty->eyeLevel, delta.length()) *
+            180 / std::numbers::pi), -40, 40);
+        pParty->velocity = Vec3f();
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+        pParty->velocity = Vec3f();
+        game.tick();
+        for (int frame = 0; frame < 60 && standing(pActors[id]); ++frame) {
+            try {
+                journey_test::aimAtActor(game, id);
+            } catch (const Exception &) {
+                break; // Out of sight from here, the next approach comes from another side.
+            }
+            if (engine->PickMouseForTargeting().pid != Pid::actor(id))
+                break;
+            if (pParty->hasActiveCharacter() && !pParty->activeCharacter().timeToRecovery)
+                game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+    }
+    if (standing(pActors[id]))
+        throw Exception("Actor {} still stands at ({}, {}, {})", id, pActors[id].pos.x, pActors[id].pos.y, pActors[id].pos.z);
+    for (int frame = 0; frame < 100 && pActors[id].aiState != Dead; ++frame)
+        game.tick(); // The monster falls.
+}
+
+std::optional<std::string> gateMessage(std::span<const EvtInstruction> function, int done) {
+    // The status text the gate shows right after it sets its quest bit.
+    const auto sets = std::ranges::find_if(function, [done](const EvtInstruction &ir) {
+        return (ir.opcode == EVENT_Set || ir.opcode == EVENT_Add) && ir.data.variable_descr.type == VAR_QBits_QuestsDone &&
+            ir.data.variable_descr.value == done;
+    });
+    if (sets == function.end())
+        throw Exception("The gate sets no quest bit {}", done);
+    for (auto it = sets + 1; it != function.end(); ++it) {
+        if (it->opcode == EVENT_StatusText)
+            return engine->_levelStrings.at(it->data.text_id);
+        if (it->opcode == EVENT_Exit || it->opcode == EVENT_Jmp || it->opcode == EVENT_Compare || it->opcode == EVENT_IsActorKilled)
+            break;
+    }
+    return std::nullopt;
+}
+
+int exitEvent() {
+    // The lowest event on a clickable face of the dungeon that takes the party outdoors.
+    std::optional<int> result;
+    for (const BLVFace &face : pIndoor->faces) {
+        if (!face.eventId || !face.Visible() || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
+            !engine->_localEventMap.hasEvent(face.eventId) || (result && *result <= face.eventId))
+            continue;
+        const auto &function = engine->_localEventMap.function(face.eventId);
+        if (std::ranges::any_of(function, [](const EvtInstruction &ir) {
+                return ir.opcode == EVENT_MoveToMap && ascii::toLower(ir.str).ends_with(".odm");
+            }))
+            result = face.eventId;
+    }
+    if (!result)
+        throw Exception("No way out of {}", pIndoor->filename);
+    return *result;
+}
+
+void walkOut(EngineController &game, int exit, std::optional<DungeonFaceInput> &input) {
+    // Uses the dungeon's way out and confirms the trip.
+    const MapId source = engine->_currentLoadedMapId;
+    const auto &function = engine->_localEventMap.function(exit);
+    const auto move = std::ranges::find(function, EVENT_MoveToMap, &EvtInstruction::opcode);
+    const MapId target = pMapTable->GetMapInfo(move->str);
+    if (input)
+        repeatDungeonFaceInput(game, *input);
+    else
+        input = useEventFace(game, exit, [&] { return offersDungeonDialog(exit) || leavesMap(source); });
+    if (offersDungeonDialog(exit))
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, target);
+}
+
+int timerFrames(std::span<const EvtInstruction> function) {
+    // Frames between two runs of the event's timer. A frame is three game seconds.
+    const auto timer = std::ranges::find(function, EVENT_OnTimer, &EvtInstruction::opcode);
+    if (timer == function.end())
+        throw Exception("The gate runs on no timer");
+    return timer->data.timer_descr.alt_halfmin_interval * 10;
+}
+
+void playBossGate(EngineController &game, TestController &test, CommonTapeRecorder &tapes, const BossGate &gate) {
+    // Every monster the gate waits for but one falls to the party, and the gate stays shut on the next way out or
+    // timer run. Then the last one falls, and the gate sets its quest bit and shows its message once.
+    ScopedNoDamage noDamage; // The monsters fight back.
+    ASSERT_NO_FATAL_FAILURE(createFighter(game));
+    if (gate.prepare)
+        ASSERT_NO_FATAL_FAILURE(gate.prepare(game));
+    ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
+    const MapId map = pMapTable->GetMapInfo(gate.map);
+    const auto &function = engine->_localEventMap.function(gate.event);
+    const bool leave = std::ranges::contains(function, EVENT_OnMapLeave, &EvtInstruction::opcode);
+    const std::optional<std::string> message = gateMessage(function, gate.done);
+    const int exit = leave ? exitEvent() : 0;
+    const int frames = leave ? 0 : timerFrames(function);
+    const std::vector<int> targets = standingMatches(gate.checks);
+    ASSERT_FALSE(targets.empty());
+    const int needed = gate.count ? gate.count : static_cast<int>(targets.size());
+    ASSERT_LE(needed, std::ssize(targets));
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(gate.done)]);
+
+    auto doneTape = tapes.questBit(static_cast<QuestBit>(gate.done));
+    std::optional<TestTape<bool>> clearedTape;
+    if (gate.cleared)
+        clearedTape = tapes.questBit(static_cast<QuestBit>(gate.cleared));
+    auto standingTape = tapes.custom([&] {
+        return engine->_currentLoadedMapId == map ? std::optional(std::ssize(standingMatches(gate.checks))) : std::nullopt;
+    });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    std::optional<DungeonFaceInput> way;
+    for (bool last : {false, true}) {
+        SCOPED_TRACE(last);
+        if (engine->_currentLoadedMapId != map)
+            ASSERT_NO_FATAL_FAILURE(arrive(game, gate.map));
+        for (int i = last ? needed - 1 : 0; i < (last ? needed : needed - 1); ++i)
+            ASSERT_NO_FATAL_FAILURE(strikeDown(game, targets[i]));
+        if (leave) {
+            ASSERT_NO_FATAL_FAILURE(walkOut(game, exit, way));
+        } else {
+            for (int frame = 0; frame < 2 * frames + 20 && (!last || !pParty->_questBits[static_cast<QuestBit>(gate.done)]); ++frame)
+                game.tick(); // The map's timer checks on the monsters.
+        }
+        if (!last)
+            ASSERT_TRUE(standing(pActors[targets[needed - 1]])); // Nothing but the party felled the last one.
+    }
+    test.stopTaping();
+
+    const auto onMap = standingTape.filter([](const auto &count) { return count.has_value(); });
+    EXPECT_EQ(onMap.front(), std::ssize(targets));
+    EXPECT_EQ(onMap.back(), std::ssize(targets) - needed);
+    EXPECT_EQ(doneTape, tape(false, true));
+    if (clearedTape)
+        EXPECT_EQ(*clearedTape, tape(true, false));
+    if (message)
+        EXPECT_EQ(std::ranges::count(statusTape, *message), 1);
+}
+
+int topicSlot(int npc, int event) {
+    const NPCData &data = pNPCStats->pNPCData[npc];
+    const std::array topics = {data.dialogue_1_evt_id, data.dialogue_2_evt_id, data.dialogue_3_evt_id,
+                               data.dialogue_4_evt_id, data.dialogue_5_evt_id, data.dialogue_6_evt_id};
+    const auto found = std::ranges::find(topics, static_cast<unsigned int>(event));
+    return found == topics.end() ? -1 : static_cast<int>(found - topics.begin());
+}
+
+void askTopic(EngineController &game, std::string_view map, HouseId house, int npc, int event) {
+    ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, map, house));
+    ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, npc));
+    const int slot = topicSlot(npc, event);
+    ASSERT_GE(slot, 0);
+    ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + slot)));
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+}
+
+void takeFromChest(EngineController &game, int event, int chest, ItemId item) {
+    // Opens the chest the event opens, lifts the item onto the cursor and drops it into the hero's pack.
+    useEventFace(game, event, [chest] { return chestWindow() == chest; });
+    const auto entry = vChests[chest].inventory.find(item);
+    ASSERT_TRUE(entry);
+    clickChestCell(game, chest, entry.geometry().topLeft());
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+}
+
+void lootCorpse(EngineController &game, int id) {
+    // Clicks the corpse from beside it and drops whatever came onto the cursor into the hero's pack.
+    for (const Vec3f &stand : standsAround(pActors[id])) {
+        const Vec2f delta = pActors[id].pos.xy() - stand.xy();
+        const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+        pParty->velocity = Vec3f();
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, -30);
+        pParty->velocity = Vec3f();
+        game.tick();
+        try {
+            game.pointMouseAtActor(id);
+        } catch (const Exception &) {
+            continue;
+        }
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        if (pParty->pPickedItem.itemId != ITEM_NULL) {
+            game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+            game.tick();
+        }
+        return;
+    }
+    throw Exception("Corpse {} can't be clicked from anywhere around it", id);
+}
+
+} // namespace bosses_test
+
+GAME_TEST(MM8Round52Bosses, KillGateTableNamesEveryShippedKillCheck) {
+    // Every kill check in the shipped scripts is played by one of the tests in this file.
+    namespace bt = bosses_test;
+    createClassProfileHero(game);
+    GameResourceArchive archive;
+    archive.open(*dfs, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
+    std::vector<std::string> names = {"global"};
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        if (file.ends_with(".odm") || file.ends_with(".blv"))
+            names.push_back(ascii::toLower(file.substr(0, file.size() - 4)));
+    }
+    std::vector<std::string> shipped;
+    for (const std::string &name : names) {
+        if (!archive.exists(name + ".evt"))
+            continue; // A map that ships no script of its own.
+        const EvtProgram program = EvtProgram::load(engine->resources()->eventsData(name + ".evt"), GameTitle::MM8);
+        for (int event = 0; event <= 0xFFFF; ++event) {
+            if (!program.hasEvent(event))
+                continue;
+            for (const EvtInstruction &ir : program.function(event))
+                if (ir.opcode == EVENT_IsActorKilled || ir.opcode == EVENT_CanShowTopic_IsActorKilled)
+                    shipped.push_back(bt::killCheckName(name, event, ir.data.actor_descr.policy, ir.data.actor_descr.param,
+                                                        ir.data.actor_descr.num));
+        }
+    }
+    std::vector<std::string> played(bt::otherKillChecks.begin(), bt::otherKillChecks.end());
+    for (const bt::BossGate &gate : bt::bossGates()) {
+        const std::string_view file = gate.map.substr(0, gate.map.size() - 4);
+        for (const bt::KillCheck &check : gate.checks)
+            played.push_back(bt::killCheckName(file, gate.event, check.policy, check.param, gate.count));
+    }
+    std::ranges::sort(shipped);
+    std::ranges::sort(played);
+    EXPECT_EQ(shipped.size(), 44);
+    EXPECT_EQ(shipped, played);
+}
+
+GAME_TEST(MM8Round52Bosses, PirateLeaderFallsAndTheWayOutOfTheOutpostEndsThePirateWar) {
+    // Walking out of the Pirate Outpost once its leader fell ends the pirate war on Dagger Wound.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[0]);
+}
+
+GAME_TEST(MM8Round52Bosses, DenWolvesFallAndTheWayOutFinishesTheWolfHunt) {
+    // Walking out of the Dire Wolf Den once its wolves fell finishes the hunt that Ravenshore's wolves began.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[1]);
+}
+
+GAME_TEST(MM8Round52Bosses, FortressOgresFallAndTheWayOutFinishesTheOgreHunt) {
+    // Walking out of the Ogre Fortress once its ogres fell finishes the hunt that Alvar's ogres began.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[2]);
+}
+
+GAME_TEST(MM8Round52Bosses, CampHuntersFallAndTheWayOutFinishesTheHunterHunt) {
+    // Walking out of the Dragon Hunter's Camp once its hunters fell finishes the hunt that Garrote Gorge's hunters began.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[3]);
+}
+
+GAME_TEST(MM8Round52Bosses, CaveDragonsFallAndTheWayOutFinishesTheDragonHunt) {
+    // Walking out of the Dragon Cave once its dragons fell finishes the hunt that Garrote Gorge's dragons began.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[4]);
+}
+
+GAME_TEST(MM8Round52Bosses, TrollHomeBasilisksFallAndTheWayOutFindsTheHome) {
+    // Walking out of the Ancient Troll Home once its basilisks fell finds the trolls' homeland.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[5]);
+}
+
+GAME_TEST(MM8Round52Bosses, InvadingPiratesFallAndRavenshoreIsFreed) {
+    // Two months after the Pirate Leader fell the pirates invade Ravenshore, and once the last of them falls the town's
+    // timer ends the invasion.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[6]);
+}
+
+GAME_TEST(MM8Round52Bosses, RavenshoreWolvesFallAndTheTimerStartsTheWolfHunt) {
+    // Once Ravenshore's wolves fell the town's timer marks the first half of the wolf hunt done.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[7]);
+}
+
+GAME_TEST(MM8Round52Bosses, AlvarOgresFallAndTheTimerStartsTheOgreHunt) {
+    // Once Alvar's ogres fell the region's timer marks the first half of the ogre hunt done.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[8]);
+}
+
+GAME_TEST(MM8Round52Bosses, GorgeDragonsFallAndTheTimerStartsTheDragonHunt) {
+    // Once Garrote Gorge's young dragons fell the gorge's timer marks the first half of the dragon hunt done.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[9]);
+}
+
+GAME_TEST(MM8Round52Bosses, GorgeHuntersFallAndTheTimerStartsTheHunterHunt) {
+    // Once Garrote Gorge's dragon hunters fell the gorge's timer marks the first half of the hunter hunt done.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[10]);
+}
+
+GAME_TEST(MM8Round52Bosses, SlayerCampFallsAndTheTimerMarksItCleared) {
+    // Once every dragon slayer of the southwest camp in Garrote Gorge fell the gorge's timer marks the camp cleared.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[11]);
+}
+
+GAME_TEST(MM8Round52Bosses, WhistleboneFallsAndTheTimerFreesHisSword) {
+    // Once Whistlebone the Slayer fell the gorge's timer marks his sword as there to be found.
+    bosses_test::playBossGate(game, test, tapes, bosses_test::bossGates()[12]);
+}
+
+GAME_TEST(MM8Round52Bosses, CannonCrewsFallAndTheirCannonsFallSilent) {
+    // Dagger Wound's two cannons fire on their timer while their named crews stand. Each one falls silent once its own
+    // crew fell, and the other keeps firing.
+    namespace bt = bosses_test;
+    bt::ScopedNoDamage noDamage; // The pirates fight back.
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    constexpr int crewTimer = 460;
+    const auto &function = engine->_localEventMap.function(crewTimer);
+    const int frames = bt::timerFrames(function);
+    std::vector<Vec3f> muzzles;
+    for (const EvtInstruction &ir : function)
+        if (ir.opcode == EVENT_CastSpell && std::to_underlying(ir.data.spell_descr.spell_id) == mm8::kCannonNativeSpell)
+            muzzles.push_back(Vec3f(ir.data.spell_descr.fromx, ir.data.spell_descr.fromy, ir.data.spell_descr.fromz));
+    ASSERT_EQ(muzzles.size(), 2); // The first fires for crew 8, the second for crew 9.
+    std::array<int, 2> crews = {};
+    for (int i = 0; i < 2; ++i) {
+        const auto crew = std::ranges::find(pActors, 8 + i, &Actor::uniqueNameIndex);
+        ASSERT_NE(crew, pActors.end());
+        crews[i] = crew->id;
+    }
+    const auto balls = [&](int muzzle) {
+        return std::ranges::count_if(pSpriteObjects, [&](const SpriteObject &object) {
+            return object.uObjectDescID && object.uSpellID == SPELL_MM8_CANNONBALL && object.initialPosition == muzzles[muzzle];
+        });
+    };
+    int fallen = 0;
+    auto ballTape = tapes.custom([&] { return std::tuple(fallen, balls(0), balls(1)); });
+    test.startTaping();
+    game.tick();
+    for (int round = 0; round < 3; ++round) {
+        SCOPED_TRACE(round);
+        if (round > 0) {
+            ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, crews[round - 1]));
+            for (int frame = 0; frame < 100 && balls(0) + balls(1) > 0; ++frame)
+                game.tick(); // The balls already flying land.
+            fallen = round;
+        }
+        for (int frame = 0; frame < 2 * frames + 20; ++frame)
+            game.tick(); // The timer runs twice.
+    }
+    test.stopTaping();
+
+    for (int round = 0; round < 3; ++round) {
+        SCOPED_TRACE(round);
+        const auto during = ballTape.filter([&](const auto &frame) { return std::get<0>(frame) == round; });
+        for (int muzzle = 0; muzzle < 2; ++muzzle) {
+            const bool fires = muzzle >= round;
+            EXPECT_EQ(std::ranges::any_of(during, [&](const auto &frame) {
+                return (muzzle == 0 ? std::get<1>(frame) : std::get<2>(frame)) > 0;
+            }), fires);
+        }
+    }
+}
+
+GAME_TEST(MM8Round52Bosses, PirateGroupFallsAndDaggerWoundSendsTwelveMore) {
+    // While the pirate war on Dagger Wound lasts, a pirate band that fell to the last man is replaced by twelve fresh
+    // pirates on the island's next timer run. A band with one man standing gets nobody.
+    namespace bt = bosses_test;
+    bt::ScopedNoDamage noDamage; // The pirates fight back.
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    constexpr int reinforcements = 463;
+    const int frames = bt::timerFrames(engine->_localEventMap.function(reinforcements));
+    const std::array<bt::KillCheck, 1> band = {{{KILL_CHECK_GROUPID, 10}}};
+    const std::vector<int> pirates = bt::standingMatches(band);
+    ASSERT_GE(pirates.size(), 2);
+
+    auto bandTape = tapes.custom([&] { return std::ssize(bt::standingMatches(band)); });
+    auto warTape = tapes.questBit(static_cast<QuestBit>(6));
+    test.startTaping();
+    game.tick();
+    for (size_t i = 0; i + 1 < pirates.size(); ++i)
+        ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates[i]));
+    for (int frame = 0; frame < 2 * frames + 20; ++frame)
+        game.tick(); // The timer runs twice.
+    ASSERT_TRUE(bt::standing(pActors[pirates.back()]));
+    ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, pirates.back()));
+    for (int frame = 0; frame < 2 * frames + 20 && std::ssize(bt::standingMatches(band)) < 12; ++frame)
+        game.tick(); // The next timer run sends the new band.
+    test.stopTaping();
+
+    const auto zero = std::ranges::find(bandTape, 0);
+    ASSERT_NE(zero, bandTape.end());
+    EXPECT_TRUE(std::ranges::is_sorted(bandTape.begin(), zero + 1, std::greater<>()));
+    EXPECT_EQ(bandTape.front(), std::ssize(pirates));
+    EXPECT_EQ(bandTape.back(), 12);
+    EXPECT_EQ(warTape, tape(false));
+}
+
+GAME_TEST(MM8Round52Bosses, FortressFamilyIsFreedWithTheKeyItsJailerCarried) {
+    // The cell in the Ogre Fortress opens only for a party carrying the Prison Key that one of the fortress's ogres
+    // carries. The family inside thanks the party and the rescue is recorded while none of the family has fallen.
+    namespace bt = bosses_test;
+    bt::ScopedNoDamage noDamage; // The ogres fight back.
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    ASSERT_NO_FATAL_FAILURE(bt::arrive(game, "d12.blv"));
+    constexpr int cellDoor = 12;
+    constexpr int cellDoorId = 2;
+    constexpr int jailer = 0;
+    constexpr ItemId prisonKey = static_cast<ItemId>(621);
+    const QuestBit rescued = static_cast<QuestBit>(120);
+    const std::array<bt::KillCheck, 1> family = {{{KILL_CHECK_GROUPID, 5}}};
+    ASSERT_FALSE(bt::standingMatches(family).empty());
+    ASSERT_EQ(pActors[jailer].carriedItemId, prisonKey);
+    const auto door = [=] { return std::ranges::find(pIndoor->doors, cellDoorId, &BLVDoor::doorId)->state; };
+
+    auto rescuedTape = tapes.questBit(rescued);
+    auto keyTape = tapes.totalItemCount(prisonKey);
+    auto doorTape = tapes.custom([&] { return uCurrentlyLoadedLevelType == LEVEL_INDOOR ? std::optional(door()) : std::nullopt; });
+    auto familyTape = tapes.custom([&] { return std::ssize(bt::standingMatches(family)); });
+    auto speakerTape = tapes.custom([] { return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : 0; });
+    auto portraitTape = charTapes.portrait(0);
+    test.startTaping();
+    game.tick();
+    const DungeonFaceInput input = useEventFace(game, cellDoor, [] { return pParty->pCharacters[0].portrait == PORTRAIT_NO; });
+    ASSERT_NO_FATAL_FAILURE(bt::strikeDown(game, jailer));
+    ASSERT_NO_FATAL_FAILURE(bt::lootCorpse(game, jailer));
+    repeatDungeonFaceInput(game, input);
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    for (int frame = 0; frame < 100 && door() != DOOR_OPEN; ++frame)
+        game.tick(); // The cell door swings open.
+    test.stopTaping();
+
+    EXPECT_EQ(rescuedTape, tape(false, true));
+    EXPECT_EQ(keyTape, tape(0, 1));
+    EXPECT_EQ(doorTape.front(), std::optional(DOOR_CLOSED));
+    EXPECT_EQ(doorTape.back(), std::optional(DOOR_OPEN));
+    EXPECT_EQ(familyTape.size(), 1);
+    EXPECT_CONTAINS(speakerTape, 285);
+    EXPECT_CONTAINS(portraitTape, PORTRAIT_NO);
+}
+
+GAME_TEST(MM8Round52Bosses, CheeseConnoisseurPaysOnceForTheThreeTempleCheeses) {
+    // Asael Fromago in Alvar asks for the three cheeses the temples of Eep keep in their chests. Two of them get the party
+    // nothing, all three get it 25000 gold, 20000 experience each and his award, and the topic is gone afterwards.
+    namespace bt = bosses_test;
+    bt::ScopedNoDamage noDamage; // The temples' monsters fight back.
+    ASSERT_NO_FATAL_FAILURE(bt::createFighter(game));
+    constexpr int asael = 442;
+    constexpr int cheeseTopic = 656;
+    constexpr int templeChestEvent = 82;
+    constexpr int templeChest = 1;
+    const HouseId house = pNPCStats->pNPCData[asael].house;
+    const std::array<std::pair<std::string_view, ItemId>, 3> cheeses = {{
+        {"d44.blv", static_cast<ItemId>(658)}, {"d45.blv", static_cast<ItemId>(659)}, {"d46.blv", static_cast<ItemId>(660)},
+    }};
+    const AwardId award = static_cast<AwardId>(42);
+    const int members = std::ssize(pParty->pCharacters);
+
+    auto askedTape = tapes.questBit(static_cast<QuestBit>(176));
+    auto doneTape = tapes.questBit(static_cast<QuestBit>(179));
+    auto goldTape = tapes.gold();
+    auto experienceTape = tapes.totalExperience();
+    auto cheeseTape = tapes.custom([&] {
+        int result = 0;
+        for (const auto &[temple, cheese] : cheeses)
+            result += pParty->hasItem(cheese);
+        return result;
+    });
+    auto awardTape = tapes.custom([award] { return pParty->pCharacters[0]._achievedAwardsBits[award]; });
+    auto topicTape = tapes.custom([] { return bt::topicSlot(asael, cheeseTopic) >= 0; });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic));
+    for (const auto &[temple, cheese] : cheeses) {
+        SCOPED_TRACE(temple);
+        ASSERT_NO_FATAL_FAILURE(bt::arrive(game, temple));
+        ASSERT_NO_FATAL_FAILURE(bt::takeFromChest(game, templeChestEvent, templeChest, cheese));
+        if (cheese != cheeses.back().second)
+            continue;
+        ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic)); // Two of three.
+        ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(179)]);
+    }
+    ASSERT_NO_FATAL_FAILURE(bt::askTopic(game, "out03.odm", house, asael, cheeseTopic));
+    test.stopTaping();
+
+    EXPECT_EQ(askedTape, tape(false, true, false));
+    EXPECT_EQ(doneTape, tape(false, true));
+    EXPECT_EQ(cheeseTape, tape(0, 1, 2, 3, 0));
+    EXPECT_EQ(goldTape.delta(), 25000);
+    EXPECT_EQ(experienceTape.delta(), 20000 * members);
+    EXPECT_EQ(awardTape, tape(false, true));
+    EXPECT_EQ(topicTape, tape(true, false));
+}
+
+GAME_TEST(MM8Round52Bosses, StashesAskForPerceptionThree) {
+    // The secret stashes that ask for Perception 3 drop one of five reagents. A hero one rank short finds nothing, and a
+    // found stash stays empty.
+    createClassProfileHero(game);
+    struct Stash {
+        std::string_view map;
+        int event;
+        QuestBit bit;
+    };
+    const std::array<Stash, 3> stashes = {{
+        {"out02.odm", 495, static_cast<QuestBit>(272)},
+        {"out04.odm", 494, static_cast<QuestBit>(278)},
+        {"out06.odm", 494, static_cast<QuestBit>(281)},
+    }};
+    constexpr std::array<int, 5> reagents = {200, 205, 210, 215, 220};
+    Character &hero = pParty->pCharacters[0];
+
+    for (const Stash &stash : stashes) {
+        SCOPED_TRACE(fmt::format("{} {}", stash.map, stash.event));
+        game.teleportTo(pMapTable->GetMapInfo(stash.map), Vec3f(0, 0, 1000), 0);
+        game.goToGame();
+        for (Actor &actor : pActors)
+            actor.aiState = Removed; // No monster or townsperson walks between the party and the stash.
+        const auto found = std::ranges::find(pLevelDecorations, stash.event, &LevelDecoration::uEventID);
+        ASSERT_NE(found, pLevelDecorations.end());
+        const int decoration = found - pLevelDecorations.begin();
+
+        auto rewardTape = tapes.custom([=] {
+            return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &object) {
+                return object.uObjectDescID != 0 && std::ranges::contains(reagents, std::to_underlying(object.containing_item.itemId));
+            });
+        });
+        auto bitTape = tapes.questBit(stash.bit);
+        test.startTaping();
+        game.tick();
+        hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(2, MASTERY_NOVICE));
+        clickDecoration(game, decoration);
+        hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(3, MASTERY_NOVICE));
+        clickDecoration(game, decoration);
+        clickDecoration(game, decoration);
+        test.stopTaping();
+
+        EXPECT_EQ(rewardTape.size(), 2);
+        EXPECT_EQ(rewardTape.delta(), 1);
+        EXPECT_EQ(bitTape, tape(false, true));
+    }
+}

@@ -16,6 +16,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/MM6/MM6GameArchives.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -926,6 +927,26 @@ GAME_TEST(MM6Dungeons, LeaveTempleUnderAlert) {
     EXPECT_EQ(screenTape.back(), SCREEN_INPUT_BLV);
     EXPECT_EQ(alertTape.back(), true);
     EXPECT_EQ(speechTape.flatten(), tape(SPEECH_LEAVE_DUNGEON));
+}
+
+GAME_TEST(MM6Dungeons, TempleMinimapStartsAtTheIndoorZoomOnEveryVisit) {
+    // The minimap opened the Abandoned Temple at the zoom the party had last used in a dungeon. Every visit starts at
+    // the indoor default, and the outdoor map keeps the zoom the party left it with.
+    auto zoomTape = tapes.custom([] { return viewparams->uMinimapZoom; });
+    startNewGameThroughInput(game);
+    test.startTaping();
+    for (int press = 0; press < 2; press++) {
+        game.pressAndReleaseButton(BUTTON_LEFT, 595, 42); // Plus.
+        game.tick();
+    }
+    enterD02(game);
+    game.pressAndReleaseButton(BUTTON_LEFT, 595, 42);
+    game.tick();
+    useIndoorEventFace(game, 50); // The way out.
+    confirmTransition(game);
+    enterD02(game);
+
+    EXPECT_EQ(zoomTape, tape(512, 1024, 2048, 1024, 2048, 1024));
 }
 
 GAME_TEST(MM6Dungeons, MonsterFallsOffRetractingLavaBridge) {

@@ -135,14 +135,13 @@
 #include "GameMenu.h"
 
 /**
- * Sets the minimap zoom and stores it in the config entry for the current level type.
+ * Sets the minimap zoom. An outdoor zoom is also stored in the config, an indoor one lasts until the next map load.
  *
  * @param zoom                          New zoom, gets clamped to the limits of the current level type.
  */
 static void setMinimapZoom(int zoom) {
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         zoom = std::clamp(zoom, 256, 4096);
-        engine->config->settings.MinimapZoomIndoor.setValue(zoom);
     } else {
         zoom = std::clamp(zoom, 512, 2048);
         engine->config->settings.MinimapZoomOutdoor.setValue(zoom);

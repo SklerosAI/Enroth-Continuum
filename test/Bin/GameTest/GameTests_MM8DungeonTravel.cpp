@@ -2163,6 +2163,29 @@ GAME_TEST(MM8Automap, MinimapButtonsZoomWithinEachMapsRange) {
     EXPECT_EQ(zoom, tape(512, 1024, 2048, 1024, 512, 1024, 2048, 4096, 2048, 1024, 512, 256));
 }
 
+GAME_TEST(MM8Automap, MinimapStartsAtTheIndoorZoomOnEveryTempleVisit) {
+    // The minimap opened the Abandoned Temple at the zoom the party had last used in a dungeon. MM8 starts every
+    // visit at the indoor default, and the island keeps the zoom the party left it with.
+    engine->config->debug.NoActors.setValue(true); // Only the buttons may change the minimap.
+    createDungeonParty(game);
+    const MapId island = engine->_currentLoadedMapId;
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    auto zoom = tapes.custom([] { return viewparams->uMinimapZoom; });
+    test.startTaping();
+    game.tick();
+    for (int press = 0; press < 2; ++press) {
+        game.pressGuiButton("Game_ZoomIn");
+        game.tick();
+    }
+    walkThroughTempleDoor(game, temple);
+    game.pressGuiButton("Game_ZoomIn");
+    game.tick();
+    walkThroughTempleDoor(game, island);
+    walkThroughTempleDoor(game, temple);
+    test.stopTaping();
+    EXPECT_EQ(zoom, tape(512, 1024, 2048, 1024, 2048, 1024));
+}
+
 GAME_TEST(MM8Automap, DISABLED_CaptureTempleMap) {
     // Frames for review: the Abandoned Temple's map book at the entrance, after a walk down its tower, and zoomed in all the way.
     ASSERT_FALSE(window->isVisible());

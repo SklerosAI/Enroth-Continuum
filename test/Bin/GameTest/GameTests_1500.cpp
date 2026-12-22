@@ -164,7 +164,7 @@ GAME_TEST(Issues, Issue1515) {
 }
 
 GAME_TEST(Issues, Issue1516) {
-    // Minimap zoom was reset on every save load and map change.
+    // Outdoor minimap zoom was reset on every save load and map change. Indoor maps start at their own zoom on every load.
     auto press = [&](PlatformKey key, int count) {
         for (int i = 0; i < count; i++) {
             game.pressAndReleaseKey(key);
@@ -190,7 +190,7 @@ GAME_TEST(Issues, Issue1516) {
     game.loadGame(save);
     EXPECT_EQ(viewparams->uMinimapZoom, 2048); // The save predates the zooming, the zoom isn't stored in it.
     game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(-5100, 2100, 0), 0);
-    EXPECT_EQ(viewparams->uMinimapZoom, 256);
+    EXPECT_EQ(viewparams->uMinimapZoom, 1024);
 }
 
 GAME_TEST(Issues, Issue1519) {

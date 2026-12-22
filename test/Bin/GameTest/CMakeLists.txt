@@ -178,6 +178,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8FortuneBountyProfile.cpp
         GameTests_MM8Dragoon.cpp
         GameTests_MM8DragoonProfile.cpp
+        GameTests_MM8Valkyrie.cpp
         GameTests_MM8Storage.cpp
         GameTests_MM8StorageProfile.cpp
         GameTests_MM8ArtifactAcquisitions.cpp

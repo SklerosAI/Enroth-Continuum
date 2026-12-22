@@ -121,7 +121,7 @@ static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider(bool read
         *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
     inputs.classForms = native.classForms;
     if (readManifest)
-        return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules);
+        return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules, {});
     const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
     inputs.customRecruits = &catalog;
     return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);

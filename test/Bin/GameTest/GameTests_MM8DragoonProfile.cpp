@@ -1,5 +1,6 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8DragoonProfileTestHelpers.h"
+#include "Engine/MM8/MM8Valkyrie.h"
 
 namespace {
 void prepareLearnedBase(EngineController &game) {
@@ -42,7 +43,8 @@ GAME_TEST(MM8DragoonProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(dragoon_profile::expectProvider());
     const auto nativeBytes = Blob::copy(ufs->read("saves/save000.mm8"));
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
-    ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 51u); // The baseline was written without the option and gains Valkyrie.
+    EXPECT_EQ(pParty->pCharacters.mm8RosterForInstance(mm8::valkyrieInstanceId), std::optional<size_t>(50));
     EXPECT_FALSE(pParty->pCharacters[0].mm8ClassForm);
     // Start an actual new registered-class character, retaining the preexisting native save as the overwrite backup.
     engine->config->debug.NoDamage.setValue(true); // Explicit purchase/Inn door-placement isolation.

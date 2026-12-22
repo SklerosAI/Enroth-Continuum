@@ -113,7 +113,7 @@ inline void equipStartingSpearAndPlate(EngineController &game) {
 inline void learnWater(EngineController &game) {
     auto &hero = pParty->pCharacters[0];
     ASSERT_EQ(hero.getSkillValue(SKILL_WATER), CombinedSkillValue::none());
-    ASSERT_EQ(hero.maxSkillMastery(SKILL_WATER), MASTERY_NOVICE);
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_WATER), MASTERY_EXPERT);
     enterGuild(game, "out01.odm", elementalGuild);
     pressGuildOption(game, DIALOGUE_LEARN_SKILLS);
     ASSERT_TRUE(minotaur_consumer_test::hasOption(DIALOGUE_LEARN_WATER));

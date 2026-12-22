@@ -60,7 +60,7 @@ inline void expectProvider() {
     EXPECT_EQ(definition->name, recruitName);
     EXPECT_EQ(definition->hireCost, 0); // Omitted default; no named recruitment economy is invented by this fixture.
     EXPECT_FALSE(definition->requiredQuestBit);
-    EXPECT_EQ(resources.customRecruits->instances().size(), 1u);
+    EXPECT_EQ(resources.customRecruits->instances().size(), 2u); // The fixture and the built-in Valkyrie.
     EXPECT_EQ(resources.portraits.nativeClasses.at(definition->portrait) / 2, 2); // Native Knight appearance.
     ASSERT_NE(engine->_mm8SessionResources->promotionQuestBindings(), nullptr);
 }
@@ -118,11 +118,11 @@ inline size_t recruitRoster(const Party &party) {
 }
 
 inline void expectState(const Party &party, bool promoted) {
-    ASSERT_EQ(party.pCharacters.rosterSize(), 51u);
+    ASSERT_EQ(party.pCharacters.rosterSize(), 52u);
     ASSERT_EQ(party.pCharacters.size(), 2u);
     EXPECT_EQ(party.pCharacters.rosterIdAt(0), 0u);
     const size_t roster = recruitRoster(party);
-    EXPECT_EQ(roster, 50u);
+    EXPECT_EQ(roster, 51u); // Valkyrie's `enroth:` instance sorts first.
     EXPECT_EQ(party.pCharacters.rosterIdAt(1), roster);
     EXPECT_TRUE(party.pCharacters.mm8FirstHirePaid(roster));
     const auto &hero = party.pCharacters[0];

@@ -1,0 +1,334 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8BankTempleTestHelpers.h"
+#include "MM8BountyTestHelpers.h"
+#include "MM8ChestTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Engine/Engine.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Chest.h"
+#include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Tables/MapTable.h"
+#include "GUI/GUIProgressBar.h"
+#include "GUI/GUIWindow.h"
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+
+static constexpr int east = 2; // MM8-Rel.exe's border table runs north, south, east, west.
+static constexpr int west = 3;
+static constexpr HouseId cathedralOfNight = static_cast<HouseId>(78); // Shadowspire's temple.
+static constexpr HouseId blackCompany = static_cast<HouseId>(112); // Shadowspire's tavern.
+static constexpr HouseId kesselsKantina = static_cast<HouseId>(108); // A Ravenshore tavern.
+static constexpr int chestEvent = 82;
+static constexpr int chest = 1; // The chest event 82 opens, with eight random items and a trap.
+static constexpr int chestItems = 8;
+static constexpr int dungeonDoor = 501; // Shadowspire's door to d19.blv, and d19.blv's way out.
+static constexpr MonsterId necromancer = static_cast<MonsterId>(56);
+
+using Respawns = std::pair<int, int>; // How often a map refilled, and the day count of its last refill.
+using Loot = std::pair<int, bool>; // The chest's item count, and whether its trap is armed.
+
+static bool onMap(MapId map) {
+    // Loading can publish the new map ID before the level is complete.
+    return engine->_currentLoadedMapId == map && uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && uGameState == GAME_STATE_PLAYING &&
+        !pGameLoadingUI_ProgressBar->IsActive();
+}
+
+static TestTape<std::optional<Respawns>> respawnTape(CommonTapeRecorder &tapes, MapId map) {
+    return tapes.custom([map]() -> std::optional<Respawns> {
+        return onMap(map) ? std::optional(Respawns(pOutdoor->ddm.respawnCount, pOutdoor->ddm.lastRespawnDay)) : std::nullopt;
+    });
+}
+
+static TestTape<std::optional<bool>> aliveTape(CommonTapeRecorder &tapes, MapId map, int actor) {
+    return tapes.custom([map, actor]() -> std::optional<bool> {
+        if (!onMap(map) || static_cast<size_t>(actor) >= pActors.size())
+            return std::nullopt;
+        return pActors[actor].hp > 0;
+    });
+}
+
+static TestTape<std::optional<Loot>> chestTape(CommonTapeRecorder &tapes, MapId map) {
+    return tapes.custom([map]() -> std::optional<Loot> {
+        if (!onMap(map) || chest >= std::ssize(vChests))
+            return std::nullopt;
+        return Loot(static_cast<int>(std::ranges::distance(vChests[chest].inventory.entries())), vChests[chest].Trapped());
+    });
+}
+
+static int shadowspireNecromancer() {
+    // One of Shadowspire's Necromancers.
+    for (size_t i = 0; i < pActors.size(); ++i)
+        if (pActors[i].monsterInfo.id == necromancer && pActors[i].CanAct())
+            return static_cast<int>(i);
+    throw Exception("No Necromancer stands in Shadowspire");
+}
+
+static Pointi firstChestItemCell() {
+    for (InventoryEntry entry : vChests[chest].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && !entry->isGold())
+            return entry.geometry().topLeft();
+    throw Exception("Shadowspire's chest shows no item on its grid");
+}
+
+static void changeShadowspire(EngineController &game, int victim) {
+    // Donates twice at the temple, takes an item from the chest and slays the Necromancer.
+    ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out06.odm", cathedralOfNight));
+    pParty->SetGold(1000); // Purse fixture for the donations.
+    donate(game);
+    donate(game);
+    game.goToGame();
+    standAtEventFace(game, chestEvent);
+    pressSpace(game);
+    if (chestWindow() == -1) { // The trap went off instead.
+        ASSERT_NO_FATAL_FAILURE(waitForTrapEffect(game));
+        pressSpace(game);
+    }
+    ASSERT_EQ(chestWindow(), chest);
+    clickChestCell(game, chest, firstChestItemCell());
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // Puts the held item in the hero's pack.
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, victim));
+}
+
+static void walkAcrossBorder(EngineController &game, int direction, MapId destination) {
+    // Stands the party on a dry, nearly level stretch of the current map's edge, walks it over and confirms the trip.
+    // The placement is a fixture, the crossing is forward input.
+    const MapId map = engine->_currentLoadedMapId;
+    constexpr std::array<int, 4> yaw = {90, 270, 0, 180};
+    game.goToGame();
+    for (int tangent = -22016; tangent <= 22016; tangent += 512) {
+        Vec3f point;
+        if (direction < 2)
+            point = Vec3f(tangent, direction == 0 ? 22450 : -22450, 0);
+        else
+            point = Vec3f(direction == 2 ? 22450 : -22450, tangent, 0);
+        bool water = false;
+        int face = -1;
+        point.z = ODM_GetFloorLevel(point, &water, &face);
+        if (water || face != -1)
+            continue;
+        Vec3f outside = point;
+        if (direction < 2)
+            outside.y = direction == 0 ? 22560 : -22560;
+        else
+            outside.x = direction == 2 ? 22560 : -22560;
+        const float height = ODM_GetFloorLevel(outside, &water, &face);
+        if (water || face != -1 || std::abs(height - point.z) > 32)
+            continue;
+        game.teleportTo(map, point, yaw[direction]);
+        game.pressKey(PlatformKey::KEY_UP);
+        for (int frame = 0; frame < 16 && current_screen_type == SCREEN_GAME; ++frame)
+            game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        if (current_screen_type != SCREEN_CHANGE_LOCATION) {
+            game.goToGame();
+            continue;
+        }
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+        for (int frame = 0; frame < 100; ++frame) {
+            if (current_screen_type == SCREEN_GAME && engine->_currentLoadedMapId == destination && !pParty->isAirborne())
+                return;
+            game.tick();
+            if (pGameLoadingUI_ProgressBar->IsActive())
+                game.skipLoadingScreen();
+        }
+        throw Exception("Border travel did not settle at {}", pMapTable->pInfos[destination].fileName);
+    }
+    throw Exception("No dry edge of {} accepted walking input in direction {}", pMapTable->pInfos[map].fileName, direction);
+}
+
+static void sleepAtTavernUntil(EngineController &game, std::string_view map, HouseId tavern, int day) {
+    // Rents a room at the tavern night after night until the morning of the given day.
+    while (pParty->GetPlayingTime().toDays() < day) {
+        SCOPED_TRACE(pParty->GetPlayingTime().toDays());
+        const auto night = pParty->GetPlayingTime().toDays();
+        pParty->SetGold(1000); // Enough for a room.
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, map, tavern));
+        game.pressGuiButton("HouseDialogue_Option0"); // Rent a room.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the night.
+        game.tick();
+        game.goToGame();
+        ASSERT_EQ(pParty->GetPlayingTime().toDays(), night + 1);
+    }
+}
+
+struct SavedShadowspire {
+    Respawns respawns;
+    int reputation = 0;
+    std::vector<int> dead; // Actors the save holds as dead.
+    int day = 0; // The party's day count.
+};
+
+static SavedShadowspire savedShadowspire() {
+    // Shadowspire's parked map in save000.mm8, which this profile saves in Ravenshore.
+    const auto &resources = engine->_mm8SessionResources->view();
+    auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources);
+    if (!candidate || candidate->fromBackup)
+        throw Exception("World return proof requires its valid primary slot, not backup fallback");
+    auto base = std::make_unique<OutdoorLocation_MM8>();
+    auto delta = std::make_unique<OutdoorDelta_MM8>();
+    decodeMM8OutdoorBase(resources.originalGames.read("out06.odm"), base.get());
+    decodeMM8OutdoorDelta(candidate->session->mapDeltas().at("out06.ddm"), *base, delta.get());
+    SavedShadowspire result;
+    result.respawns = Respawns(delta->header.info.respawnCount, delta->header.info.lastRespawnDay);
+    result.reputation = delta->header.info.reputation;
+    for (size_t i = 0; i < delta->actors.size(); ++i)
+        if (delta->actors[i].aiState == std::to_underlying(Dead))
+            result.dead.push_back(static_cast<int>(i));
+    result.day = candidate->session->party().playing_time.toDays();
+    return result;
+}
+
+GAME_TEST(MM8WorldReturn, ShadowspireKeepsAKillALootedChestAndDonationsUntilItsRefillDay) {
+    // Shadowspire keeps a slain Necromancer, a looted chest and two temple donations while the party is away across its
+    // west border, and still keeps them on the last day before its refill. A visit one night later brings the
+    // Necromancer back and restocks and rearms the chest, and the donations still count.
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Declared fixture. Neither the town nor the chest's trap can wound the party.
+    const MapId shadowspire = pMapTable->GetMapInfo("out06.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const MapId dungeon = pMapTable->GetMapInfo("d19.blv");
+    const auto &away = mm8::travelRules().borders[5][west];
+    const auto &back = mm8::travelRules().borders[1][east];
+    ASSERT_EQ(away.map, 2);
+    ASSERT_EQ(back.map, 6);
+    const int interval = pMapTable->pInfos[shadowspire].respawnIntervalDays;
+    game.teleportTo(shadowspire, Vec3f(0, 0, 1000), 0); // The party's first visit.
+    game.goToGame();
+    const int refillDay = pOutdoor->ddm.lastRespawnDay + interval - 1; // A load counts the day number plus one.
+    const int lastAwayDay = refillDay - 1 - back.travelDays; // The walk home from here arrives the day before the refill.
+    ASSERT_GT(lastAwayDay, pParty->GetPlayingTime().toDays() + away.travelDays);
+    const int victim = shadowspireNecromancer();
+
+    auto map = tapes.map();
+    auto days = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    auto respawns = respawnTape(tapes, shadowspire);
+    auto alive = aliveTape(tapes, shadowspire, victim);
+    auto loot = chestTape(tapes, shadowspire);
+    auto reputation = tapes.reputation();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(changeShadowspire(game, victim));
+    ASSERT_NO_FATAL_FAILURE(walkAcrossBorder(game, west, ravenshore));
+    ASSERT_NO_FATAL_FAILURE(sleepAtTavernUntil(game, "out02.odm", kesselsKantina, lastAwayDay));
+    ASSERT_NO_FATAL_FAILURE(walkAcrossBorder(game, east, shadowspire));
+    ASSERT_NO_FATAL_FAILURE(sleepAtTavernUntil(game, "out06.odm", blackCompany, refillDay));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, dungeon));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, shadowspire));
+    test.stopTaping();
+
+    const int firstDay = days.front();
+    AccessibleVector<int> expectedDays = {firstDay};
+    for (int day = firstDay + away.travelDays; day <= lastAwayDay; ++day)
+        expectedDays.push_back(day);
+    expectedDays.push_back(refillDay - 1);
+    expectedDays.push_back(refillDay);
+    const int firstRefill = refillDay + 1 - interval;
+    EXPECT_EQ(map, tape(shadowspire, ravenshore, shadowspire, dungeon, shadowspire));
+    EXPECT_EQ(days, expectedDays);
+    EXPECT_EQ(respawns, tape<std::optional<Respawns>>(Respawns(0, firstRefill), std::nullopt, Respawns(0, firstRefill), std::nullopt,
+        Respawns(1, refillDay + 1)));
+    EXPECT_EQ(alive, tape<std::optional<bool>>(true, false, std::nullopt, false, std::nullopt, true));
+    EXPECT_EQ(loot, tape<std::optional<Loot>>(Loot(chestItems, true), Loot(chestItems, false), Loot(chestItems - 1, false), std::nullopt,
+        Loot(chestItems - 1, false), std::nullopt, Loot(chestItems, true)));
+    EXPECT_EQ(reputation, tape(0, -1, -2, 0, -2, 0, -2));
+}
+
+GAME_TEST(MM8WorldReturnProfile, DISABLED_WriteProfile) {
+    // A slain Necromancer, a looted chest and two temple donations in Shadowspire must reach an ordinary Save menu
+    // save made in Ravenshore, after the party walked there across Shadowspire's west border.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Declared fixture. Neither the town nor the chest's trap can wound the party.
+    const MapId shadowspire = pMapTable->GetMapInfo("out06.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    game.teleportTo(shadowspire, Vec3f(0, 0, 1000), 0); // The party's first visit.
+    game.goToGame();
+    const int victim = shadowspireNecromancer();
+
+    auto map = tapes.map();
+    auto respawns = respawnTape(tapes, shadowspire);
+    auto alive = aliveTape(tapes, shadowspire, victim);
+    auto loot = chestTape(tapes, shadowspire);
+    auto reputation = tapes.reputation();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(changeShadowspire(game, victim));
+    ASSERT_NO_FATAL_FAILURE(walkAcrossBorder(game, west, ravenshore));
+    test.stopTaping();
+    EXPECT_EQ(map, tape(shadowspire, ravenshore));
+    ASSERT_EQ(respawns.size(), 2);
+    ASSERT_TRUE(respawns.front());
+    EXPECT_EQ(alive, tape<std::optional<bool>>(true, false, std::nullopt));
+    EXPECT_EQ(loot, tape<std::optional<Loot>>(Loot(chestItems, true), Loot(chestItems, false), Loot(chestItems - 1, false), std::nullopt));
+    EXPECT_EQ(reputation, tape(0, -1, -2, 0));
+
+    saveClassProfile(game, true);
+    const SavedShadowspire saved = savedShadowspire();
+    EXPECT_EQ(saved.respawns, *respawns.front());
+    EXPECT_EQ(saved.reputation, -2);
+    EXPECT_EQ(saved.dead, std::vector<int>{victim});
+    EXPECT_EQ(saved.day, pParty->GetPlayingTime().toDays());
+}
+
+GAME_TEST(MM8WorldReturnProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the Ravenshore save and walks back across the border into Shadowspire, well inside its
+    // refill interval. The Necromancer is still dead, the chest is still one item short and the donations still count.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const SavedShadowspire saved = savedShadowspire();
+    ASSERT_EQ(saved.dead.size(), 1);
+    const MapId shadowspire = pMapTable->GetMapInfo("out06.odm");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    const auto &back = mm8::travelRules().borders[1][east];
+    ASSERT_EQ(back.map, 6);
+    ASSERT_LT(saved.day + back.travelDays + 1 - saved.respawns.second, pMapTable->pInfos[shadowspire].respawnIntervalDays);
+    engine->config->debug.NoDamage.setValue(true); // Declared fixture. Neither the town nor the chest's trap can wound the party.
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, ravenshore);
+
+    auto map = tapes.map();
+    auto days = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    auto respawns = respawnTape(tapes, shadowspire);
+    auto alive = aliveTape(tapes, shadowspire, saved.dead.front());
+    auto loot = chestTape(tapes, shadowspire);
+    auto reputation = tapes.reputation();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walkAcrossBorder(game, east, shadowspire));
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, shadowspire));
+    EXPECT_EQ(days, tape(saved.day, saved.day + back.travelDays));
+    EXPECT_EQ(respawns, tape<std::optional<Respawns>>(std::nullopt, saved.respawns));
+    EXPECT_EQ(alive, tape<std::optional<bool>>(std::nullopt, false));
+    EXPECT_EQ(loot, tape<std::optional<Loot>>(std::nullopt, Loot(chestItems - 1, false)));
+    EXPECT_EQ(reputation, tape(0, saved.reputation));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+}

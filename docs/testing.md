@@ -1066,6 +1066,13 @@ order through the same guard. The writer enters Lord Brinne's tomb through its R
 tomb's own door and writes `save000.mm8` where that door put the party. The second process loads it and checks the
 scripted point and facing before it uses both doors again. `save000.mm8` must not change.
 
+`MM8WorldReturnProfile.DISABLED_WriteProfile` and `MM8WorldReturnProfile.DISABLED_VerifyProfile` run in that order
+through the same guard, with no damage. The writer donates twice at Shadowspire's temple, takes an item from a
+trapped chest and slays a Necromancer, then walks across the west border and writes `save000.mm8` in Ravenshore.
+The save must hold Shadowspire's refill day, reputation and dead actor. The second process loads it and walks back
+across the border, well inside the refill interval. Shadowspire must hold what the save holds without a refill, and
+`save000.mm8` must not change.
+
 `MM8AutosaveBoundaryProfile.DISABLED_WriteProfile`, `MM8AutosaveBoundaryProfile.DISABLED_ContinueProfile` and
 `MM8AutosaveBoundaryProfile.DISABLED_VerifyProfile` run in that order through the same guard, with no damage. The
 writer checks the new party's autosave against the start of the game, then walks the island temple's door in and out

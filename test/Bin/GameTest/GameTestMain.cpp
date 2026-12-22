@@ -162,6 +162,10 @@ static constexpr std::string_view mm8DungeonReturnProfileWriteFilter = "MM8Dunge
 static constexpr std::array<std::string_view, 2> mm8DungeonReturnProfileFilters = {
     mm8DungeonReturnProfileWriteFilter, "MM8DungeonReturnProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8WorldReturnProfileWriteFilter = "MM8WorldReturnProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8WorldReturnProfileFilters = {
+    mm8WorldReturnProfileWriteFilter, "MM8WorldReturnProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8AutosaveBoundaryProfileWriteFilter = "MM8AutosaveBoundaryProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8AutosaveBoundaryProfileFilters = {
     mm8AutosaveBoundaryProfileWriteFilter, "MM8AutosaveBoundaryProfile.DISABLED_ContinueProfile",
@@ -1206,7 +1210,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8AlchemyDamageProfileWriteFilter || filter == mm8BorderProfileWriteFilter || filter == mm8BorderRollbackProfileWriteFilter ||
             filter == mm8TravelRollbackProfileWriteFilter || filter == mm8WalkingSaveProfileWriteFilter || filter == mm8CombatSaveProfileWriteFilter ||
             filter == mm8DungeonPassageProfileWriteFilter ||
-            filter == mm8DungeonReturnProfileWriteFilter || filter == mm8AutosaveBoundaryProfileWriteFilter ||
+            filter == mm8DungeonReturnProfileWriteFilter || filter == mm8WorldReturnProfileWriteFilter ||
+            filter == mm8AutosaveBoundaryProfileWriteFilter ||
             filter == mm8WarlordRingProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8RecruitVersionProfileWriteFilter || filter == mm8ClassVersionProfileWriteFilter ||
@@ -1269,6 +1274,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8BorderRollbackProfileFilters, filter) || std::ranges::contains(mm8WalkingSaveProfileFilters, filter) ||
             std::ranges::contains(mm8CombatSaveProfileFilters, filter) || std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
+            std::ranges::contains(mm8WorldReturnProfileFilters, filter) ||
             std::ranges::contains(mm8AutosaveBoundaryProfileFilters, filter) ||
             std::ranges::contains(mm8WarlordRingProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter || filter == mm8CustomProfileRefuseFilter ||

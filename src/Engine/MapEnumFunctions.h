@@ -70,7 +70,7 @@ inline bool isMapUnderwater(GameTitle title, MapId mapid) {
     if (title == GameTitle::MM6)
         return false;
     if (title == GameTitle::MM8)
-        return mapid == MM8_MAP_PLANE_OF_WATER;
+        return false;
     return isMapUnderwater(mapid);
 }
 

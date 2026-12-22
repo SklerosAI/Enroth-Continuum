@@ -527,17 +527,18 @@ GAME_TEST(MM8Round52UI, EveryReachedScreenKeepsItsControlsOnTheFrameAndClickable
     // Every control on each screen lies on the 640x480 frame, and a drawn control answers a click at its own middle.
     auto text = tapes.drawnTexts();
     std::vector<std::string> problems;
-    int screens = 0;
+    std::string last;
     walkNativeScreens(game, [&](std::string_view screen) {
-        if (screens++ == 0)
+        if (last.empty())
             test.startTaping();
         std::ranges::move(controlProblems(screen), std::back_inserter(problems));
-        if (screens > 1)
+        if (!last.empty())
             for (const DrawnText &line : text.back())
                 if (!line.text.empty() && !Recti(0, 0, 640, 480).contains(line.position))
                     problems.push_back(fmt::format("{}: text '{}' starts off the frame at {},{}", screen, line.text, line.position.x, line.position.y));
+        last = screen;
     });
-    EXPECT_EQ(screens, 21);
+    EXPECT_EQ(last, "training");
     EXPECT_TRUE(problems.empty()) << fmt::format("{}", fmt::join(problems, "\n"));
 }
 

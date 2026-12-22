@@ -421,7 +421,7 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
  *                                      lacks because its option is off.
  */
 static bool isDisabledBuiltinForm(const std::optional<ClassFormRef> &form, const CustomRecruitRules &rules) {
-    if (!form || !rules.classForms || !isDragoonFormId(form->id))
+    if (!form || !rules.classForms || (!isDragoonFormId(form->id) && !isEnhancedMinotaurFormId(form->id)))
         return false;
     return std::ranges::none_of(rules.classForms->registeredForms(), [&](const ClassFormRef &registered) { return registered.id == form->id; });
 }

@@ -308,6 +308,13 @@ static std::vector<std::string> innOfferNames() {
     return result;
 }
 
+static std::vector<std::string> innRows(const std::vector<std::string_view> &custom) {
+    // Offer rows of the Inn, natives first. The first Dagger Wound load registers roster 1 and 7 there.
+    std::vector<std::string> result = {pParty->pCharacters.rosterAt(1).name, pParty->pCharacters.rosterAt(7).name};
+    result.insert(result.end(), custom.begin(), custom.end());
+    return result;
+}
+
 static bool innOffersConfiguredRecruits() {
     return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse &&
         std::ranges::any_of(window_SpeakInHouse->vButtons, [](const GUIButton *button) { return button->id == "MM8Inn_ConfiguredRecruits"; });
@@ -852,8 +859,7 @@ GAME_TEST(MM8CustomRecruits, QuestRecruitIsOfferedOnlyOnceTheFirstDeliveryIsHand
     hireCustomOffer(game, "Extra Courier");
     test.stopTaping();
     const std::vector<std::string> none;
-    EXPECT_EQ(offers, tape(none, std::vector<std::string>{"Extra Knight"}, none,
-        std::vector<std::string>{"Extra Knight", "Extra Courier"}, std::vector<std::string>{"Extra Knight"}));
+    EXPECT_EQ(offers, tape(none, innRows({"Extra Knight"}), none, innRows({"Extra Knight", "Extra Courier"}), innRows({"Extra Knight"})));
     EXPECT_EQ(delivered, tape(false, true));
     EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}, std::vector<size_t>{0, 2, *courier}));
     EXPECT_EQ(gold, tape(100, 70));
@@ -886,8 +892,7 @@ GAME_TEST(MM8CustomRecruits, FeeThePartyCannotPayKeepsItsGoldAndLeavesTheRecruit
         game.tick();
         hireCustomOffer(game, "Extra Knight");
         test.stopTaping();
-        const std::vector<std::string> offered = {"Extra Knight"};
-        EXPECT_EQ(offers, affordable ? tape(offered, std::vector<std::string>{}) : tape(offered));
+        EXPECT_EQ(offers, affordable ? tape(innRows({"Extra Knight"}), innRows({})) : tape(innRows({"Extra Knight"})));
         EXPECT_EQ(order, affordable ? tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}) : tape(std::vector<size_t>{0}));
         EXPECT_EQ(gold, affordable ? tape(50, 0) : tape(49));
         EXPECT_EQ(paid, affordable ? tape(false, true) : tape(false));
@@ -937,8 +942,8 @@ GAME_TEST(MM8CustomRecruits, PlacedRecruitPaysOnceAtHerInnAndRejoinsAnotherInnFo
     hireCustomOffer(game, "Extra Knight");
     test.stopTaping();
     const std::vector<std::string> none;
-    const std::vector<std::string> cleric = {"Extra Cleric"};
-    const std::vector<std::string> both = {"Extra Knight", "Extra Cleric"};
+    const std::vector<std::string> cleric = innRows({"Extra Cleric"});
+    const std::vector<std::string> both = innRows({"Extra Knight", "Extra Cleric"});
     EXPECT_EQ(offers, tape(none, cleric, none, both, cleric, none, cleric, both, cleric));
     EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}, std::vector<size_t>{0}, std::vector<size_t>{0, *knight}));
     EXPECT_EQ(gold, tape(200, 150));
@@ -964,7 +969,7 @@ GAME_TEST(MM8CustomRecruits, RecruitWhoseClassOptionIsOffIsNeverOffered) {
     const auto minotaurForms = mm8::enhancedMinotaurForms(nativeClasses);
     struct OptionCase {
         std::vector<mm8::ClassFormDefinition> forms; // Registered forms of the options that are on.
-        std::vector<std::string> offers;
+        std::vector<std::string_view> offers; // Configured recruits on the Inn's offer rows.
         std::string recruit;
         mm8::ClassFormIdentity identity;
     };
@@ -990,7 +995,7 @@ GAME_TEST(MM8CustomRecruits, RecruitWhoseClassOptionIsOffIsNeverOffered) {
         test.stopTaping();
         auto remaining = option.offers;
         std::erase(remaining, option.recruit);
-        EXPECT_EQ(offers, tape(option.offers, remaining));
+        EXPECT_EQ(offers, tape(innRows(option.offers), innRows(remaining)));
         EXPECT_EQ(configured, tape(false));
         EXPECT_EQ(roster, tape(option.forms.empty() ? size_t{51} : size_t{52}));
         EXPECT_EQ(classesTape, tape(std::vector<mm8::ClassFormIdentity>{}, std::vector<mm8::ClassFormIdentity>{option.identity}));

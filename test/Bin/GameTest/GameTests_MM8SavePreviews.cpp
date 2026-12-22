@@ -331,6 +331,7 @@ GAME_TEST(MM8SavePreviews, DISABLED_PanelRowsHeadersAndScrolling) {
         auto screens = tapes.screen();
         auto menus = tapes.custom([] { return GetCurrentMenuID(); });
         test.startTaping();
+        game.tick();
         game.pressGuiButton("MainMenu_LoadGame");
         game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);

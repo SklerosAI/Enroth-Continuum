@@ -44,6 +44,7 @@
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UITransition.h"
 #include "Io/KeyboardActionMapping.h"
 #include "Io/Mouse.h"
@@ -853,6 +854,65 @@ GAME_TEST(MM8DungeonTravel, CancelledDoorKeepsTheQuestBitItsScriptSetsBeforeTheD
         EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
         EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
     }
+}
+
+GAME_TEST(MM8DungeonTravel, DireWolfDenTellsAPartyWalkingOutWithEveryWolfDeadThatTheHuntIsDone) {
+    // A party that walks out of the Dire Wolf Den once Ravenshore's wolves and every wolf of the den are dead finishes
+    // the hunt, and the den's message is still on the status bar when Ravenshore has loaded. While a wolf of the den
+    // lives, walking out says nothing.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const MapId den = pMapTable->GetMapInfo("d08.blv");
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    constexpr int denExit = 501;
+    constexpr int huntCheck = 6; // The den's leave script.
+    const QuestBit huntDone = static_cast<QuestBit>(140);
+    const QuestBit ravenshoreCleared = static_cast<QuestBit>(141);
+    const auto isLivingWolf = [](Actor &actor) {
+        const int monster = std::to_underlying(actor.monsterInfo.id);
+        return monster >= 85 && monster <= 87 && !actor.IsNotAlive(); // Dire Wolf A to C.
+    };
+    pParty->_questBits.set(ravenshoreCleared); // Progression fixture, Ravenshore's own wolves were hunted down first.
+    loadDungeonSource(game, den, arrivals);
+    ASSERT_TRUE(std::ranges::any_of(pActors, isLivingWolf));
+    const auto &leave = engine->_localEventMap.function(huntCheck);
+    const auto text = std::ranges::find(leave, EVENT_StatusText, &EvtInstruction::opcode);
+    ASSERT_NE(text, leave.end());
+    const std::string message = engine->_levelStrings.at(text->data.text_id);
+    const DungeonFaceInput input = useDungeonFace(game, denExit);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+    game.tick();
+
+    auto mapTape = tapes.map();
+    auto doneTape = tapes.questBit(huntDone);
+    auto clearedTape = tapes.questBit(ravenshoreCleared);
+    auto shownTape = tapes.custom([&] {
+        return std::pair(engine->_currentLoadedMapId, engine->_statusBar->get() == message);
+    });
+    test.startTaping();
+    for (bool wolvesDead : {false, true}) {
+        SCOPED_TRACE(wolvesDead);
+        if (engine->_currentLoadedMapId != den)
+            loadDungeonSource(game, den, arrivals);
+        if (wolvesDead) {
+            for (Actor &actor : pActors) {
+                if (!isLivingWolf(actor))
+                    continue;
+                actor.hp = 0;
+                Actor::Die(actor.id); // Kill fixture, the test is about the way out.
+            }
+        }
+        repeatDungeonFaceInput(game, input);
+        ASSERT_TRUE(offersDungeonDialog(denExit));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, ravenshore);
+    }
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(den, ravenshore, den, ravenshore));
+    EXPECT_EQ(doneTape, tape(false, true));
+    EXPECT_EQ(clearedTape, tape(true));
+    EXPECT_EQ(std::ranges::count(shownTape, std::pair(ravenshore, true)), 1);
+    EXPECT_EQ(shownTape.back(), std::pair(ravenshore, true));
 }
 
 GAME_TEST(MM8DungeonTravel, PassagesBetweenTwoDungeonsKeepBothAcrossRepeatedEntry) {

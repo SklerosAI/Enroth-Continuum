@@ -469,3 +469,38 @@ GAME_TEST(MM8MapTimers, TempleOfTheSunCountsItsFiveMinutesFromEachEntry) {
     EXPECT_GT(time.delta(), Duration::fromSeconds(270)); // The countdown runs from the entry, checked once per poll.
     EXPECT_LE(time.delta(), Duration::fromSeconds(340));
 }
+
+GAME_TEST(MM8MapTimers, RavenshoreTellsThePartyTheWolfHuntIsDoneOnItsTenMinuteCheck) {
+    // Ravenshore checks on the wolf hunt every ten minutes. Once the den's wolves are dead and none is left in
+    // Ravenshore, the first check after the party arrives finishes the hunt and shows its message on the status bar.
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
+    createClassProfileHero(game);
+    engine->config->debug.NoActors.setValue(true); // Ravenshore loads empty, so none of its wolves is alive.
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    constexpr int huntCheck = 132;
+    const QuestBit huntDone = static_cast<QuestBit>(140);
+    const QuestBit denCleared = static_cast<QuestBit>(141);
+    pParty->_questBits.set(denCleared); // Progression fixture, the Dire Wolf Den's wolves were hunted down first.
+    game.teleportTo(ravenshore, Vec3f(-20372, 16365, 2), 0); // Where the Dire Wolf Den's exit puts the party.
+    game.goToGame();
+    const auto &check = engine->_localEventMap.function(huntCheck);
+    const auto text = std::ranges::find(check, EVENT_StatusText, &EvtInstruction::opcode);
+    ASSERT_NE(text, check.end());
+    const std::string message = engine->_levelStrings.at(text->data.text_id);
+
+    auto statusTape = tapes.statusBar();
+    auto doneTape = tapes.questBit(huntDone);
+    auto clearedTape = tapes.questBit(denCleared);
+    auto timeTape = tapes.time();
+    test.startTaping();
+    for (int frame = 0; frame < 250 && !pParty->_questBits[huntDone]; ++frame)
+        game.tick(); // Ravenshore checks on the hunt ten minutes after the party arrives.
+    test.stopTaping();
+    EXPECT_EQ(doneTape, tape(false, true));
+    EXPECT_EQ(clearedTape, tape(true));
+    EXPECT_EQ(std::ranges::count(statusTape, message), 1);
+    EXPECT_EQ(statusTape.back(), message);
+    EXPECT_GT(timeTape.delta(), Duration::fromSeconds(570)); // Counted from the arrival, checked once per poll.
+    EXPECT_LE(timeTape.delta(), Duration::fromSeconds(640));
+}

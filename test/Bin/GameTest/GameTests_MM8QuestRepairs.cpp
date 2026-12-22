@@ -387,23 +387,26 @@ GAME_TEST(MM8GuardCalmDown, TempleOfTheSunForgivesThePartyTwoMonthsAfterTheBrazi
         const auto carried = inventory.find(brazier);
         ASSERT_TRUE(carried);
         inventory.take(carried); // The party hands the brazier over.
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d22.blv"));
         auto hostile = tapes.custom([] { return hostileTempleGuard(); });
         test.startTaping();
         game.tick();
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d22.blv"));
         test.stopTaping();
-        EXPECT_EQ(hostile, tape(false, true));
+        EXPECT_EQ(hostile, tape(true));
         qr::isolate();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
         ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
-        auto laterHostile = tapes.custom([] { return hostileTempleGuard(); });
         auto laterGrudge = tapes.questBit(static_cast<QuestBit>(230));
         test.startTaping();
         game.tick();
         ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d22.blv"));
         test.stopTaping();
-        EXPECT_EQ(laterHostile, fixed ? tape(false) : tape(false, true));
         EXPECT_EQ(laterGrudge, fixed ? tape(true, false) : tape(true));
+        auto laterHostile = tapes.custom([] { return hostileTempleGuard(); });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(laterHostile, tape(!fixed));
     }
 }
 

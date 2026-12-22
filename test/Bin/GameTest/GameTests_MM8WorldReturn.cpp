@@ -2,7 +2,9 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -91,6 +93,83 @@ static Pointi firstChestItemCell() {
     throw Exception("Shadowspire's chest shows no item on its grid");
 }
 
+static void useEventFace(EngineController &game, int event, const std::function<bool()> &done) {
+    // Stands the party at each face that runs the event, from either side and at several distances and pitches, and
+    // presses Space, then clicks the face, until the game does what the caller waits for. The placement is a fixture.
+    const MapId map = engine->_currentLoadedMapId;
+    const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    const auto &faces = indoor ? pIndoor->faces : pOutdoor->faces;
+    const auto &vertices = indoor ? pIndoor->vertices : pOutdoor->vertices;
+    game.goToGame();
+    for (size_t i = 0; i < faces.size(); ++i) {
+        const BLVFace face = faces[i];
+        if (face.eventId != event || !face.Visible() || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
+            face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, vertices[vertex].z); // Face bounds include a below-floor margin.
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        for (const Vec2f approach : {normal, -normal}) {
+            for (int distance : {180, 80, 320}) {
+                const Vec3f stand(center.x + approach.x * distance, center.y + approach.y * distance, floor + 1);
+                if (indoor && !pIndoor->GetSector(stand))
+                    continue;
+                const Vec2f delta = center.xy() - stand.xy();
+                const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+                const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                    180 / std::numbers::pi), -40, 40);
+                for (int pitch : {aim, 0, -20}) {
+                    pParty->velocity = Vec3f();
+                    game.teleportTo(map, stand, yaw, pitch);
+                    pParty->velocity = Vec3f();
+                    if ((pParty->pos.xy() - stand.xy()).length() > 96)
+                        continue; // The map moved the party off this placement.
+                    pressSpace(game);
+                    if (done())
+                        return;
+                    game.goToGame();
+                    try {
+                        game.pointMouseAtFace(i);
+                        game.pressAndReleaseButton(BUTTON_LEFT);
+                        game.tick();
+                    } catch (const Exception &) {
+                        // The face isn't under any point of the view from here. The next placement may see it.
+                    }
+                    if (done())
+                        return;
+                    game.goToGame();
+                }
+            }
+        }
+    }
+    throw Exception("No face running event {} on {} accepted input", event, pMapTable->pInfos[map].fileName);
+}
+
+static void takeDungeonDoor(EngineController &game, MapId destination) {
+    // Uses the current map's door to or from d19.blv, confirms the trip and waits for the party to stand in the other map.
+    const MapId map = engine->_currentLoadedMapId;
+    useEventFace(game, dungeonDoor, [map] {
+        return current_screen_type == SCREEN_INPUT_BLV || engine->_currentLoadedMapId != map || uGameState == GAME_STATE_CHANGE_LOCATION ||
+            pGameLoadingUI_ProgressBar->IsActive();
+    });
+    if (current_screen_type == SCREEN_INPUT_BLV) {
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+    }
+    for (int frame = 0; frame < 120; ++frame) {
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_NPC_DIALOGUE)
+            game.goToGame();
+        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME && !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
+            return;
+        game.tick();
+    }
+    throw Exception("The d19.blv door didn't settle the party in {}", pMapTable->pInfos[destination].fileName);
+}
+
 static void changeShadowspire(EngineController &game, int victim) {
     // Donates twice at the temple, takes an item from the chest and slays the Necromancer.
     ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out06.odm", cathedralOfNight));
@@ -98,11 +177,11 @@ static void changeShadowspire(EngineController &game, int victim) {
     donate(game);
     donate(game);
     game.goToGame();
-    standAtEventFace(game, chestEvent);
-    pressSpace(game);
-    if (chestWindow() == -1) { // The trap went off instead.
+    ASSERT_TRUE(pParty->hasActiveCharacter()); // A chest opens only for a selected member.
+    useEventFace(game, chestEvent, [] { return chestWindow() == chest || !vChests[chest].Trapped(); });
+    if (chestWindow() != chest) { // The trap went off instead.
         ASSERT_NO_FATAL_FAILURE(waitForTrapEffect(game));
-        pressSpace(game);
+        useEventFace(game, chestEvent, [] { return chestWindow() == chest; });
     }
     ASSERT_EQ(chestWindow(), chest);
     clickChestCell(game, chest, firstChestItemCell());
@@ -239,8 +318,8 @@ GAME_TEST(MM8WorldReturn, ShadowspireKeepsAKillALootedChestAndDonationsUntilItsR
     ASSERT_NO_FATAL_FAILURE(sleepAtTavernUntil(game, "out02.odm", kesselsKantina, lastAwayDay));
     ASSERT_NO_FATAL_FAILURE(walkAcrossBorder(game, east, shadowspire));
     ASSERT_NO_FATAL_FAILURE(sleepAtTavernUntil(game, "out06.odm", blackCompany, refillDay));
-    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, dungeon));
-    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, dungeonDoor, shadowspire));
+    ASSERT_NO_FATAL_FAILURE(takeDungeonDoor(game, dungeon));
+    ASSERT_NO_FATAL_FAILURE(takeDungeonDoor(game, shadowspire));
     test.stopTaping();
 
     const int firstDay = days.front();

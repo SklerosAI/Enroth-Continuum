@@ -71,7 +71,7 @@ static CrashAutosaveOutcome saveCurrentTitle(const std::string &fileName) {
 }
 
 CrashAutosaveOutcome writeCrashAutosave() {
-    if (crashAutosaveInProgress)
+    if (!crashAutosaveEnabled || crashAutosaveInProgress)
         return CRASH_AUTOSAVE_SKIPPED;
     ScopedRollback<bool> inProgress(&crashAutosaveInProgress, true);
 

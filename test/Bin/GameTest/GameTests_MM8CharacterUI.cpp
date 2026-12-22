@@ -16,6 +16,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/NPC.h"
@@ -354,6 +355,24 @@ GAME_TEST(MM8CharacterUI, SoloQuickReferenceRejectsTheEmptyFifthKey) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8CharacterUI, QuickReferenceFameCountsOnlyTheFirstMembersExperience) {
+    // The quick reference showed the whole party's experience over 1000 as fame, where MM8 counts only the first member's
+    // experience over 250, whoever is selected.
+    createHero(game);
+    fillFiveSlots();
+    pParty->pCharacters[0].experience = 25249; // Experience fixtures.
+    for (int slot = 1; slot < 5; ++slot)
+        pParty->pCharacters[slot].experience = 1000000;
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 3);
+    auto textTape = tapes.drawnTexts();
+    test.startTaping();
+    openQuickReference(game);
+    const std::string fame = fmt::format("\r261{}: {}", localization->str(LSTR_FAME), 100);
+    EXPECT_CONTAINS(textTape.back(), (DrawnText{fame, colorTable.White, {0, 323}}));
 }
 
 GAME_TEST(MM8CharacterUI, FifthKeySelectsWithinTheNativeInn) {

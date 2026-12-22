@@ -137,7 +137,6 @@ std::optional<WorldMapMarker> worldMapMarker() {
     if (hasPlace(current) || uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
         return markerAt(current, pParty->pos.xy().toInt());
 
-    return std::nullopt;
     std::vector<std::string> dungeons = {current};
     for (size_t i = 0; i < dungeons.size() && i < maxDungeonHops; ++i) {
         EvtProgram loaded;

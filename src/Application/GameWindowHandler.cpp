@@ -219,6 +219,9 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
             UI_OnKeyDown(PlatformKey::KEY_SELECT);
         }
 
+        if (engine && engine->_statusBar)
+            engine->_statusBar->dismissMapLoadEvent();
+
         if (engine) {
             engine->PickMouse(engine->config->gameplay.MouseInteractionDepth.value(), position.x, position.y,
                               &vis_decoration_noevent_filter, &vis_door_filter);

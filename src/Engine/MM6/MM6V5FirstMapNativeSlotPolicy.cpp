@@ -112,7 +112,7 @@ bool isNumberedV5FirstMapSlot(std::string_view slotName) {
 bool isMM6SaveSlot(std::string_view slotName) {
     const bool quickSave = slotName.size() == 14 && slotName.starts_with("quicksave") && slotName.ends_with(".ec6") &&
                            slotName[9] >= '0' && slotName[9] <= '9';
-    return isNumberedV5FirstMapSlot(slotName) || slotName == AUTOSAVE_SLOT || quickSave;
+    return isNumberedV5FirstMapSlot(slotName) || slotName == AUTOSAVE_SLOT || slotName == CRASH_AUTOSAVE_SLOT || quickSave;
 }
 
 V5FirstMapSlotState preflightV5FirstMapNativeWriteSlot(

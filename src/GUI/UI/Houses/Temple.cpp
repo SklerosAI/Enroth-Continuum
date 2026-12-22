@@ -36,7 +36,7 @@ static int mm8HealingCost(const Character &character, float priceMultiplier) {
             days = std::max(days, character.GetConditionDaysPassed(static_cast<Condition>(i)));
         days = std::max(days, 1);
     }
-    return std::max(1, static_cast<int>(static_cast<double>(days) * factor * priceMultiplier) * (100 - PriceCalculator::playerMerchant(&character)) / 100); // MM8-Rel.exe has no upper limit.
+    return std::max(1, static_cast<int>(static_cast<double>(days) * factor * priceMultiplier)); // MM8-Rel.exe has no upper limit.
 }
 
 static int healingCost(const Character &character, float priceMultiplier) {

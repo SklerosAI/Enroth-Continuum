@@ -184,8 +184,7 @@ std::optional<ItemId> seerLostArtifact(const Party &party) {
     if (allFound(wanted, owned))
         return std::nullopt;
     try {
-        if (false)
-            markParkedMaps(wanted, &owned);
+        markParkedMaps(wanted, &owned);
     } catch (const std::exception &error) {
         MM_ERROR("The Seer can't tell which artifacts are lost: {}", error.what());
         return std::nullopt;

@@ -144,7 +144,7 @@ inline std::optional<ChestRerollCandidate> stageChestReroll(
                     return std::nullopt;
                 continue;
             }
-            if (id >= 400 && id <= 429 && slot < 0)
+            if (id >= 400 && id <= 429)
                 std::copy(item.begin(), item.end(), artifacts.emplace_back().begin());
             std::fill(item.begin(), item.end(), 0);
             writeChest32(item, 0, layout[slot]);

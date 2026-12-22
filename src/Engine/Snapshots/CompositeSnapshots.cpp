@@ -465,9 +465,9 @@ static MM8StagedMapEntities stageMM8MapEntities(const Delta &src, const MM8Inven
     staged.chests.resize(src.chests.size());
     for (size_t index = 0; index < src.chests.size(); ++index)
         applyMM8Chest(src.chests[index], mm8ChestSize(src.chests[index].chestTypeId, chestSizes), context, &staged.chests[index]);
-    const int32_t count = 0;
+    const int32_t count = src.mapNoteCount.value_or(std::ranges::count_if(src.mapNotes, [](const MapNote_MM8 &note) { return note.active != 0; }));
     staged.notes.resize(sizeof(src.mapNotes) + sizeof(count));
-    memset(staged.notes.data(), 0, sizeof(src.mapNotes));
+    memcpy(staged.notes.data(), src.mapNotes.data(), sizeof(src.mapNotes));
     memcpy(staged.notes.data() + sizeof(src.mapNotes), &count, sizeof(count));
     static_assert(sizeof(src.weather.field_2F4) == sizeof(staged.timerTail));
     memcpy(staged.timerTail.data(), src.weather.field_2F4.data(), staged.timerTail.size());
@@ -757,9 +757,9 @@ static void reconstructMM8Extras(const Delta &src, std::vector<uint8_t> *locatio
         for (size_t j = 0; j < src.actorExtraBuffs[i].size(); j++)
             reconstruct(src.actorExtraBuffs[i][j], &pActors[i].mm8Buffs[static_cast<ActorBuff>(std::to_underlying(ACTOR_BUFF_FIRST_MM8) + j)]);
 
-    const int32_t count = 0;
+    const int32_t count = src.mapNoteCount.value_or(std::ranges::count_if(src.mapNotes, [](const MapNote_MM8 &note) { return note.active != 0; }));
     locationNotes->resize(sizeof(src.mapNotes) + sizeof(count));
-    memset(locationNotes->data(), 0, sizeof(src.mapNotes));
+    memcpy(locationNotes->data(), src.mapNotes.data(), sizeof(src.mapNotes));
     memcpy(locationNotes->data() + sizeof(src.mapNotes), &count, sizeof(count));
     static_assert(sizeof(src.weather.field_2F4) == sizeof(*timerTail));
     memcpy(timerTail->data(), src.weather.field_2F4.data(), timerTail->size());

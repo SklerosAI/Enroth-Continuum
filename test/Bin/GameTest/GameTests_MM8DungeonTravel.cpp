@@ -367,7 +367,7 @@ GAME_TEST(MM8DungeonTravel, EveryVisibleFaceBoundSimpleDungeonDialogKeepsNativeT
             EXPECT_EQ(pParty->GetGold(), gold);
             EXPECT_LT(pParty->GetPlayingTime() - departure, Duration::fromMinutes(1));
             settleOnArrivalFloor(game);
-            expectStandingOnFloor();
+            expectNotBelowFloor(); // A ramp under the arrival can still be carrying the party down.
             ++checked;
             special += nativeTransitionString(move.str) != 0;
             still += move.data.move_map_descr.house_id != HOUSE_INVALID && houseTable[move.data.move_map_descr.house_id].uAnimationID == 159;
@@ -411,11 +411,13 @@ GAME_TEST(MM8DungeonTravel, DragonCaveAndCastleOfFireDoorsStandThePartyOnTheFloo
         useDungeonFace(game, door.event);
         game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
         finishDungeonTransition(game, pMapTable->GetMapInfo(door.target));
-        settleOnArrivalFloor(game);
+        landOnArrivalFloor(game);
         EXPECT_EQ(pParty->pos.xy(), door.arrival);
         EXPECT_EQ(pParty->_viewYaw, door.yaw);
         EXPECT_EQ(pParty->_viewPitch, 0);
         expectOnFloor(door.sector, door.face, door.floor);
+        settleOnArrivalFloor(game); // The Dragon Cave slope carries the party down to a flatter floor.
+        expectStandingOnFloor();
     }
 
     EXPECT_EQ(mapTape, tape(start, pMapTable->GetMapInfo("out05.odm"), pMapTable->GetMapInfo("d17.blv"),

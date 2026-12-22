@@ -477,7 +477,11 @@ GAME_TEST(MM8TravelSpells, LloydsBeaconRecalledFromAnotherMapStandsThePartyOnThe
     EXPECT_EQ(pParty->pos.xy(), Vec2f(-3008, -1696));
     EXPECT_EQ(pParty->_viewYaw, 512);
     EXPECT_EQ(pParty->_viewPitch, 0);
-    expectOnFloor(15, 1718, 2464);
+    const ArrivalFloor floor = arrivalFloor();
+    EXPECT_EQ(floor.sector, 15);
+    EXPECT_EQ(floor.face, 1718);
+    EXPECT_NEAR(floor.z, 2464, 0.01f);
+    expectStandingOnFloor();
     EXPECT_EQ(hpTape.size(), 1);
 }
 

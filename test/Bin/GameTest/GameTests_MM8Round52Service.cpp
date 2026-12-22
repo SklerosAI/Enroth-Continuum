@@ -1,0 +1,292 @@
+#include <algorithm>
+#include <array>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/MM8/MM8RecruitCatalog.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/HouseTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+
+#include "GUI/UI/UIHouses.h"
+
+#include "Utility/ScopeGuard.h"
+
+#include "MM8ClassPackTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8QuestRepairsTestHelpers.h"
+
+struct NpcScriptWrite {
+    std::string file;
+    int event = 0;
+    EvtInstruction instruction;
+};
+
+static std::vector<std::pair<std::string, std::string>> mm8EventFiles() {
+    // Every script the game runs, as (map file, evt file), with global.evt under an empty map name.
+    std::vector<std::pair<std::string, std::string>> result = {{"", "global.evt"}};
+    std::set<std::string> seen;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        if (!file.empty() && seen.insert(file).second)
+            result.emplace_back(file, file.substr(0, file.rfind('.')) + ".evt");
+    }
+    return result;
+}
+
+static EvtProgram loadEvents(const std::string &file) {
+    return EvtProgram::load(engine->resources()->eventsData(file), GameTitle::MM8);
+}
+
+static bool isNpcWrite(EvtOpcode opcode) {
+    return opcode == EVENT_MoveNPC || opcode == EVENT_SetNPCGreeting || opcode == EVENT_SetNPCTopic ||
+        opcode == EVENT_SetNPCGroupNews;
+}
+
+static std::vector<NpcScriptWrite> npcScriptWrites() {
+    // Every NPC move, greeting, topic and group news write in the scripts as the game loads them.
+    std::vector<NpcScriptWrite> result;
+    for (const auto &[map, file] : mm8EventFiles()) {
+        const EvtProgram program = loadEvents(file);
+        std::set<int> events;
+        for (const EventTrigger &trigger : program.enumerateTriggersInSourceOrder(
+                 {EVENT_MoveNPC, EVENT_SetNPCGreeting, EVENT_SetNPCTopic, EVENT_SetNPCGroupNews})) {
+            if (!events.insert(trigger.eventId).second)
+                continue;
+            for (const EvtInstruction &instruction : program.function(trigger.eventId))
+                if (isNpcWrite(instruction.opcode))
+                    result.push_back({file, trigger.eventId, instruction});
+        }
+    }
+    return result;
+}
+
+static bool isScriptRepair(const NpcScriptWrite &write) {
+    // The NPC writes that the engine's MM8 quest repairs add to the shipped scripts.
+    const EvtInstruction &ir = write.instruction;
+    if (ir.opcode == EVENT_SetNPCTopic)
+        return write.file == "d16.evt" && write.event == 10 && ir.data.npc_topic_descr.npc_id == 65 &&
+            ir.data.npc_topic_descr.index == 0 && ir.data.npc_topic_descr.event_id == 116; // Sir Charles Quixote's Dragon Hunting.
+    if (ir.opcode == EVENT_MoveNPC) // Cauri Blackthorne's moves.
+        return ir.data.npc_move_descr.npc_id == 55 &&
+            ((write.file == "global.evt" && write.event == 25 && ir.data.npc_move_descr.location_id == HOUSE_INVALID) ||
+             (write.file == "out07.evt" && write.event == 132 && std::to_underlying(ir.data.npc_move_descr.location_id) == 304));
+    return false;
+}
+
+static std::map<HouseId, std::pair<std::string, int>> houseDoors() {
+    // The map and event of the first interactive door into each house.
+    std::map<HouseId, std::pair<std::string, int>> result;
+    for (const auto &[map, file] : mm8EventFiles()) {
+        if (map.empty())
+            continue;
+        EvtProgram program = loadEvents(file);
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_SpeakInHouse)) {
+            const HouseId house = program.instruction(trigger.eventId, trigger.eventStep).data.house_id;
+            if (program.isInteractive(trigger.eventId))
+                result.emplace(house, std::pair(map, trigger.eventId));
+        }
+    }
+    return result;
+}
+
+static std::string writeName(const NpcScriptWrite &write) {
+    return fmt::format("{}:{}:{}", write.file, write.event, write.instruction.step);
+}
+
+static void runNpcWrite(EngineController &game, const NpcScriptWrite &write) {
+    game.runGameRoutine([&] {
+        EvtInterpreter interpreter;
+        interpreter.prepare(EvtContext(write.file == "global.evt" ? EVT_SOURCE_GLOBAL : EVT_SOURCE_MAP, write.event));
+        const EvtFlow flow = interpreter.executeInstruction(write.instruction);
+        EXPECT_EQ(flow.type, EVT_FLOW_NEXT);
+    });
+}
+
+GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteNamesSomethingTheGameHas) {
+    // Every NPC move, greeting, topic and group news write in MM8's scripts names an NPC the game has, and a house with a
+    // door, a greeting, a topic the game can run, or a group and a phrase it can say.
+    game.startNewGame();
+    const std::vector<NpcScriptWrite> writes = npcScriptWrites();
+    const auto doors = houseDoors();
+    std::map<EvtOpcode, int> shipped;
+    std::vector<std::string> repairs;
+    int intoHouses = 0, outOfHouses = 0;
+    int clearedTopics = 0, scriptedTopics = 0, recruitTopics = 0;
+    int clearedGreetings = 0, spokenGreetings = 0;
+    std::vector<std::string> silentGreetings;
+    for (const NpcScriptWrite &write : writes) {
+        SCOPED_TRACE(writeName(write));
+        const EvtInstruction &ir = write.instruction;
+        if (isScriptRepair(write))
+            repairs.push_back(writeName(write));
+        else
+            ++shipped[ir.opcode];
+        if (ir.opcode == EVENT_SetNPCGroupNews) {
+            ASSERT_GE(ir.data.npc_groups_descr.groups_id, 0);
+            ASSERT_LT(ir.data.npc_groups_descr.groups_id, std::ssize(pNPCStats->pGroups));
+            ASSERT_GT(ir.data.npc_groups_descr.group, 0);
+            ASSERT_LT(ir.data.npc_groups_descr.group, std::ssize(pNPCStats->pCatchPhrases));
+            EXPECT_FALSE(pNPCStats->pCatchPhrases[ir.data.npc_groups_descr.group].empty());
+            continue;
+        }
+        const int npc = ir.opcode == EVENT_MoveNPC ? ir.data.npc_move_descr.npc_id :
+            ir.opcode == EVENT_SetNPCTopic ? ir.data.npc_topic_descr.npc_id : ir.data.npc_descr.npc_id;
+        ASSERT_GT(npc, 0);
+        ASSERT_LT(npc, pNPCStats->uNumNewNPCs);
+        EXPECT_FALSE(pNPCStats->pOriginalNPCData[npc].name.empty());
+        if (ir.opcode == EVENT_MoveNPC) {
+            const HouseId house = ir.data.npc_move_descr.location_id;
+            if (house == HOUSE_INVALID) {
+                ++outOfHouses;
+            } else {
+                ++intoHouses;
+                EXPECT_TRUE(doors.contains(house)) << std::to_underlying(house);
+            }
+        } else if (ir.opcode == EVENT_SetNPCGreeting) {
+            const int greeting = ir.data.npc_descr.greeting;
+            ASSERT_GE(greeting, 0);
+            ASSERT_LT(greeting, std::ssize(pNPCStats->pNPCGreetings));
+            const NPCGreeting &lines = pNPCStats->pNPCGreetings[greeting];
+            if (greeting == 0)
+                ++clearedGreetings;
+            else if (!lines.pGreeting1.empty() || !lines.pGreeting2.empty())
+                ++spokenGreetings;
+            else
+                silentGreetings.push_back(fmt::format("{}:{}", write.file, write.event));
+        } else {
+            ASSERT_GE(ir.data.npc_topic_descr.index, 0);
+            ASSERT_LT(ir.data.npc_topic_descr.index, 6);
+            const int topic = ir.data.npc_topic_descr.event_id;
+            ASSERT_GE(topic, 0);
+            ASSERT_LT(topic, std::ssize(pNPCTopics));
+            if (topic == 0) {
+                ++clearedTopics;
+                continue;
+            }
+            EXPECT_FALSE(pNPCTopics[topic].pTopic.empty()) << topic;
+            if (engine->_globalEventMap.hasEvent(topic))
+                ++scriptedTopics;
+            else if (mm8::resolveNativeRecruitOffer(topic))
+                ++recruitTopics;
+            else
+                ADD_FAILURE() << "Topic " << topic << " neither runs a global event nor offers a recruit";
+        }
+    }
+    EXPECT_EQ(shipped[EVENT_SetNPCTopic], 212);
+    EXPECT_EQ(shipped[EVENT_MoveNPC], 36);
+    EXPECT_EQ(shipped[EVENT_SetNPCGroupNews], 27);
+    EXPECT_EQ(shipped[EVENT_SetNPCGreeting], 23);
+    std::ranges::sort(repairs);
+    EXPECT_EQ(repairs, std::vector<std::string>({"d16.evt:10:6", "global.evt:25:45", "out07.evt:132:7"}));
+    EXPECT_EQ(intoHouses, 20);
+    EXPECT_EQ(outOfHouses, 18);
+    EXPECT_EQ(clearedTopics, 53);
+    EXPECT_EQ(scriptedTopics, 132);
+    EXPECT_EQ(recruitTopics, 28);
+    EXPECT_EQ(clearedGreetings, 1);
+    EXPECT_EQ(spokenGreetings, 21);
+    EXPECT_EQ(silentGreetings, std::vector<std::string>({"d19.evt:15"})); // A blank row, so the NPC greets with nothing.
+}
+
+GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteLandsOnItsNpcOrGroup) {
+    // Running each NPC move, greeting, topic and group news write puts its own operand into the record the game reads,
+    // and a new greeting starts over from its first line.
+    game.startNewGame();
+    for (const NpcScriptWrite &write : npcScriptWrites()) {
+        SCOPED_TRACE(writeName(write));
+        const EvtInstruction &ir = write.instruction;
+        if (ir.opcode == EVENT_SetNPCGreeting)
+            pNPCStats->pNPCData[ir.data.npc_descr.npc_id].flags |= NPC_GREETED_SECOND; // A greeting heard twice before.
+        ASSERT_NO_FATAL_FAILURE(runNpcWrite(game, write));
+        if (ir.opcode == EVENT_MoveNPC) {
+            EXPECT_EQ(pNPCStats->pNPCData[ir.data.npc_move_descr.npc_id].house, ir.data.npc_move_descr.location_id);
+        } else if (ir.opcode == EVENT_SetNPCGreeting) {
+            const NPCData &npc = pNPCStats->pNPCData[ir.data.npc_descr.npc_id];
+            EXPECT_EQ(npc.greetingIndex, ir.data.npc_descr.greeting);
+            EXPECT_FALSE(npc.flags & (NPC_GREETED_FIRST | NPC_GREETED_SECOND));
+        } else if (ir.opcode == EVENT_SetNPCTopic) {
+            const NPCData &npc = pNPCStats->pNPCData[ir.data.npc_topic_descr.npc_id];
+            const std::array<unsigned int, 6> slots = {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+            EXPECT_EQ(slots[ir.data.npc_topic_descr.index], static_cast<unsigned int>(ir.data.npc_topic_descr.event_id));
+        } else {
+            EXPECT_EQ(pNPCStats->pGroups[ir.data.npc_groups_descr.groups_id], ir.data.npc_groups_descr.group);
+        }
+    }
+}
+
+static AccessibleVector<int> houseResidents() {
+    AccessibleVector<int> result;
+    for (const HouseNpcDesc &desc : houseNpcs)
+        if (desc.type == HOUSE_NPC && desc.npc)
+            result.push_back(static_cast<int>(desc.npc - pNPCStats->pNPCData.data()));
+    return result;
+}
+
+static void enterThroughItsDoor(EngineController &game, HouseId house, const std::pair<std::string, int> &door) {
+    // Walks up to the house's door and uses it, outdoors with Space or a click and indoors with a click.
+    const auto &[map, event] = door;
+    if (map.ends_with(".odm")) {
+        pack_test::enterOutdoorHouse(game, map, house, event);
+    } else {
+        game.goToGame();
+        game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(), 0);
+        ASSERT_NO_FATAL_FAILURE(quest_repairs_test::clickIndoorEvent(game, event));
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), house);
+}
+
+GAME_TEST(MM8NpcScriptDomains, EveryScriptedMoveShowsTheNpcBehindTheNewDoorAndNotTheOldOne) {
+    // An NPC that a script moves into a house is there when the party walks in through its door. One that a script
+    // sends away is gone from the house the party found them in.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    const bool noActors = engine->config->debug.NoActors.value();
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors); engine->config->debug.NoDamage.setValue(noDamage));
+    engine->config->debug.NoActors.setValue(true); // Keeps lair guards from interrupting the walk-ups.
+    engine->config->debug.NoDamage.setValue(true);
+    const auto doors = houseDoors();
+    int arrivals = 0, departures = 0;
+    for (const NpcScriptWrite &write : npcScriptWrites()) {
+        if (write.instruction.opcode != EVENT_MoveNPC)
+            continue;
+        SCOPED_TRACE(writeName(write));
+        const int npc = write.instruction.data.npc_move_descr.npc_id;
+        const HouseId to = write.instruction.data.npc_move_descr.location_id;
+        const HouseId from = pNPCStats->pNPCData[npc].house;
+        if (to == HOUSE_INVALID && from != HOUSE_INVALID) {
+            ASSERT_TRUE(doors.contains(from)) << std::to_underlying(from);
+            ASSERT_NO_FATAL_FAILURE(enterThroughItsDoor(game, from, doors.at(from)));
+            EXPECT_CONTAINS(houseResidents(), npc);
+            game.goToGame();
+        }
+        ASSERT_NO_FATAL_FAILURE(runNpcWrite(game, write));
+        const HouseId visit = to != HOUSE_INVALID ? to : from;
+        if (visit == HOUSE_INVALID)
+            continue; // Nobody saw them leave a house they were never in.
+        ASSERT_TRUE(doors.contains(visit)) << std::to_underlying(visit);
+        ASSERT_NO_FATAL_FAILURE(enterThroughItsDoor(game, visit, doors.at(visit)));
+        if (to != HOUSE_INVALID) {
+            EXPECT_CONTAINS(houseResidents(), npc);
+            ++arrivals;
+        } else {
+            EXPECT_FALSE(houseResidents().contains(npc));
+            ++departures;
+        }
+        game.goToGame();
+    }
+    EXPECT_EQ(arrivals, 20);
+    EXPECT_GT(departures, 0);
+}

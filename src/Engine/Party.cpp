@@ -32,6 +32,7 @@
 #include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Roster.h"
+#include "Engine/MM8/MM8Seer.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -1414,6 +1415,7 @@ void Party::recordArtifactAcquisition(const Item &item) {
     }
     if (this == pParty && engine && engine->gameTitle() == GameTitle::MM8) {
         mm8::recordArtifactHeld(&mm8ArtifactRecovery, item.itemId);
+        mm8::recordSideQuestItemHeld(this, item.itemId);
         if (mm8::mods::allArtifactsEnabled(GameTitle::MM8) || mm8ArtifactCollection.initialized) {
             mm8::initializeArtifactCollection(this);
             mm8::recordArtifactAcquisition(&mm8ArtifactCollection, item.itemId);

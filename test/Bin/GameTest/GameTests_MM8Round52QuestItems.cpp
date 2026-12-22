@@ -100,7 +100,7 @@ struct LostBit {
     int item;
     std::string_view setters;
     std::string_view clearers;
-    bool seer; // Whether the Seer's recovery table pairs the bit with the item.
+    bool native; // Whether the Seer's native table pairs the bit with the item, rather than her side quest table.
 };
 
 constexpr std::array lostBits = {
@@ -348,6 +348,15 @@ void fetch(EngineController &game, const Find &find, ItemId item) {
         ASSERT_NO_FATAL_FAILURE(pickUpFromGround(game, item));
 }
 
+void fetchHerbPotion(EngineController &game) {
+    // Takes Languid's quest and brings the Anointed Herb Potion from Smuggler's Cove to Ravenshore.
+    ASSERT_NO_FATAL_FAILURE(visit(game, "out01.odm", 229, 79));
+    ASSERT_NO_FATAL_FAILURE(ask(game, 0));
+    ASSERT_NO_FATAL_FAILURE(fetch(game, {"d07.blv", Vec3f(-3800, 623, 1), 85}, static_cast<ItemId>(616)));
+    autoSave(); // teleportTo changes maps without parking the map the party leaves.
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(0, 0, 1000), 0);
+}
+
 struct Errand {
     std::string_view town; // Outdoor map of the giver's house.
     int house;
@@ -557,9 +566,9 @@ GAME_TEST(MM8Round52QuestItems, LedgerMatchesTheShippedData) {
 }
 
 GAME_TEST(MM8Round52QuestItems, LostItBitsMatchTheSeer) {
-    // The Seer gives back a lost quest item only when its "I lost it" bit is in her table and set. The Hearts' bits are
-    // set when the party leaves their planes, the Prison Key's bit is never set, and six side quest items have bits
-    // that nothing sets and the Seer doesn't know.
+    // The Seer gives back a lost quest item only when its "I lost it" bit is in one of her tables and set. The Hearts'
+    // bits are set when the party leaves their planes and the Prison Key's bit is never set. No script sets the bits of
+    // six side quest items, the game sets them when the party first holds the item.
     namespace qi = quest_items_test;
     createClassProfileHero(game);
     std::map<int, std::set<std::string>> setters, clearers;
@@ -581,7 +590,12 @@ GAME_TEST(MM8Round52QuestItems, LostItBitsMatchTheSeer) {
         const bool known = std::ranges::any_of(mm8::seerRules().recoveries, [&lost](const mm8::SeerRecovery &recovery) {
             return recovery.questBit == static_cast<QuestBit>(lost.bit) && recovery.item == static_cast<ItemId>(lost.item);
         });
-        EXPECT_EQ(known, lost.seer);
+        EXPECT_EQ(known, lost.native);
+        const auto pairs = [&lost](const mm8::SeerSideQuestRecovery &recovery) {
+            return recovery.lostBit == static_cast<QuestBit>(lost.bit) && recovery.item == static_cast<ItemId>(lost.item);
+        };
+        const bool side = std::ranges::any_of(mm8::seerSideQuestRecoveries(), pairs);
+        EXPECT_EQ(side, !lost.native);
     }
 }
 
@@ -780,35 +794,78 @@ GAME_TEST(MM8Round52QuestItems, SeerReturnsALostHeart) {
     EXPECT_EQ(copies, tape(0, 1));
 }
 
-GAME_TEST(MM8Round52QuestItems, SeerKeepsALostHerbPotion) {
-    // The Seer doesn't know the Anointed Herb Potion, so a potion lost at sea stays lost and Languid's quest stays open.
+GAME_TEST(MM8Round52QuestItems, SeerReturnsALostHerbPotion) {
+    // The Seer never gave back an Anointed Herb Potion lost at sea, so Languid's quest could no longer be finished.
+    namespace qi = quest_items_test;
+    constexpr ItemId potion = static_cast<ItemId>(616);
+    auto &fix = engine->config->gameplay.FixMM8LostSideQuestItems;
+    MM_AT_SCOPE_EXIT(fix.setValue(true));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        fix.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(qi::begin(game));
+        auto lost = tapes.questBit(static_cast<QuestBit>(245));
+        auto potions = tapes.totalItemCount(potion);
+        auto text = tapes.custom([] { return current_npc_text; });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(qi::fetchHerbPotion(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, potion));
+        ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+        ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+        test.stopTaping();
+        EXPECT_EQ(lost, fixed ? tape(false, true) : tape(false));
+        EXPECT_EQ(potions, fixed ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+        EXPECT_EQ(text.back(), fixed ? seer_test::recovered() : seer_test::refused());
+        EXPECT_EQ(held.back(), fixed ? potion : ITEM_NULL);
+    }
+}
+
+GAME_TEST(MM8Round52QuestItems, SeerKeepsAHerbPotionLyingOnTheGround) {
+    // An Anointed Herb Potion the party threw onto the ground isn't lost, so the Seer has nothing to give back.
     namespace qi = quest_items_test;
     constexpr ItemId potion = static_cast<ItemId>(616);
     ASSERT_NO_FATAL_FAILURE(qi::begin(game));
-    ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out01.odm", 229, 79));
-    ASSERT_NO_FATAL_FAILURE(qi::ask(game, 0));
-    ASSERT_NO_FATAL_FAILURE(qi::fetch(game, {"d07.blv", Vec3f(-3800, 623, 1), 85}, potion));
-    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
-    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(0, 0, 1000), 0);
+    ASSERT_NO_FATAL_FAILURE(qi::fetchHerbPotion(game));
     ASSERT_NO_FATAL_FAILURE(seer_test::pickUp(game, potion));
-    ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldIntoTheSea(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::throwHeldOntoOpenGround(game));
     ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
 
     auto text = tapes.custom([] { return current_npc_text; });
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
-    auto quest = tapes.questBit(static_cast<QuestBit>(109));
-    auto topic = tapes.custom([] { return qi::topicAt(79, 0); });
-    auto potions = tapes.totalItemCount(potion);
+    auto onGround = tapes.custom([potion] { return seer_test::droppedCopies(potion); });
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
+    test.stopTaping();
+    EXPECT_EQ(text.back(), seer_test::refused());
+    EXPECT_EQ(held, tape(ITEM_NULL));
+    EXPECT_EQ(onGround, tape(1));
+}
+
+GAME_TEST(MM8Round52QuestItems, SeerGivesNothingForAHandedInHerbPotion) {
+    // Once Languid has the Anointed Herb Potion, the Seer doesn't hand the party another one.
+    namespace qi = quest_items_test;
+    constexpr ItemId potion = static_cast<ItemId>(616);
+    ASSERT_NO_FATAL_FAILURE(qi::begin(game));
+    auto lost = tapes.questBit(static_cast<QuestBit>(245));
+    auto quest = tapes.questBit(static_cast<QuestBit>(109));
+    auto potions = tapes.totalItemCount(potion);
+    auto text = tapes.custom([] { return current_npc_text; });
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(qi::fetchHerbPotion(game));
     ASSERT_NO_FATAL_FAILURE(qi::visit(game, "out01.odm", 229, 79));
     ASSERT_NO_FATAL_FAILURE(qi::ask(game, 0));
+    ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::visitSeer(game));
+    ASSERT_NO_FATAL_FAILURE(seer_test::askSeer(game));
     test.stopTaping();
-    EXPECT_CONTAINS(text, seer_test::refused());
-    EXPECT_EQ(text.back(), qi::topicText(745));
-    EXPECT_EQ(held, tape(ITEM_NULL));
-    EXPECT_EQ(quest, tape(true));
-    EXPECT_EQ(topic, tape(178));
-    EXPECT_EQ(potions, tape(0));
+    EXPECT_EQ(lost, tape(false, true, false));
+    EXPECT_EQ(quest, tape(false, true, false));
+    EXPECT_EQ(potions, tape(0, 1, 0));
+    EXPECT_EQ(text.back(), seer_test::refused());
 }

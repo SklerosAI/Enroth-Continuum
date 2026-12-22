@@ -1629,6 +1629,17 @@ The artifacts a new game reserves stay out until the party holds them. One the p
 selling and asking again can't make gold. The held and sold history lives in version 4 of `ec8fork.bin`. A native
 MM8 save has no such history and loads with none.
 
+Six side quest items are missing from her table: the False Report (602), Puzzle Box (613), Vial of Grave Earth (614),
+Drum of Victory (615), Anointed Herb Potion (616) and Bone of Doom (637). Each has an "I lost it" bit in `quests.txt`
+(282, 249, 248, 246, 245 and 247) that its hand-in clears. Of the six, the only MM8 script that sets one is Arion
+Hunter's gift of the False Report, so a lost False Report is gone for good and the others come back only when their
+map refills. Default-on `gameplay.fix_mm8_lost_side_quest_items` sets each bit when the party first holds the item.
+The Seer then returns the item once no copy of it is anywhere the game tracks, the same places as for artifacts,
+while the quest that wants it is open (quest bits 117, 162, 164, 160, 109 and 166). A hand-in closes the quest, so a
+turned-in item never comes back. Her native items come first, then these, then artifacts. Off retains the native
+Seer. See [the recovery](../src/Engine/MM8/MM8Seer.cpp) and
+[the tests](../test/Bin/GameTest/GameTests_MM8Round52QuestItems.cpp).
+
 ## Open data questions
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
@@ -1837,7 +1848,7 @@ Houses and services:
 | Arcomage | MM7 | Tavern venues | Present | [Three Rings](arcomage-three-rings.md). `MM8Arcomage.*` |
 | Circus | MM6 | No `Circus` label, no script uses circus prizes | Absent | MM6 house routing only |
 | General Store, Thieves Guild, Mercenary Guild, City Council | MM6 | No such labels | Absent | MM6 house routing only. Unknown MM8 labels parse as the generic house |
-| Seer | MM6 `The Seer`, MM7 `The Seer`, `Seer Good` and `Seer Evil` | One `Seer` house with one resident. Its topic 705 runs MM8's own lost-item recovery in `MM8-Rel.exe` at `0x4B2AC7` | Present, native rules and an owner extension | `mm8::seerRules()` decodes the topic, both replies and the quest-bit and item table. The Seer also returns a lost artifact or relic, see [the Seer](#the-seer). The MM6 seer module is MM6-only. `MM8Seer.*`, `MM8SeerProfile.*` |
+| Seer | MM6 `The Seer`, MM7 `The Seer`, `Seer Good` and `Seer Evil` | One `Seer` house with one resident. Its topic 705 runs MM8's own lost-item recovery in `MM8-Rel.exe` at `0x4B2AC7` | Present, native rules and an owner extension | `mm8::seerRules()` decodes the topic, both replies and the quest-bit and item table. The Seer also returns six lost side quest items and a lost artifact or relic, see [the Seer](#the-seer). The MM6 seer module is MM6-only. `MM8Seer.*`, `MM8SeerProfile.*` |
 | Oracle lost-item recovery | MM7, MM6 has its own `The Oracle` house | The `d09` council door gives a council leader topic 139, the MM7 Oracle's number. The `MM8-Rel.exe` dispatch at `0x4BCDEB` has no case for it and runs global event 139 | Absent | The Oracle branch in `NPCTopics.cpp` is MM7-only. `MM8InheritedAbsence.CouncilTopicNumberedLikeTheMM7OracleShowsItsOwnMessage` |
 | Throne room, Lord and Judge, Master Thief, Harmondale castle rooms | MM7 | No such labels. Houses 600 and 601 end the game through MM8's own end screen | Absent | MM8's house script opens `GUIWindow_MM8GameOver` before the shared throne-room path |
 | Harmondale repair, banners and golem, Colony Zod and other MM7 map script fixes | MM7 | MM7 content | Absent | The `isOriginal*` repairs in `EvtInterpreter.cpp` are MM7-only and match MM7 event signatures. `MM8Saves.NativeMapRowsDoNotInheritLegacyMapSpecificFixes`, `MM8DungeonTravel.AuthoredD20ExitDoesNotUseMm7HeightWorkaround` |

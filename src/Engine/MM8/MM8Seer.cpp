@@ -7,6 +7,8 @@
 #include <string>
 #include <utility>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Evt/EvtVariables.h"
@@ -86,46 +88,52 @@ static void markOwned(ArtifactBits *owned, int number) {
         (*owned)[index] = true;
 }
 
-static void markLiveOwners(const Party &party, ArtifactBits *owned) {
+/**
+ * @param party                         Party to read.
+ * @param mark                          Called with the item number of every copy in the party, Storage and shop stock,
+ *                                      and on the ground, in the chests and on the monsters of the loaded map.
+ */
+template<class Mark>
+static void markLiveOwners(const Party &party, Mark &&mark) {
     for (const Character &character : party.pCharacters.roster())
         for (InventoryConstEntry entry : character.inventory.entries())
-            markOwned(owned, std::to_underlying(entry->itemId));
-    markOwned(owned, std::to_underlying(party.pPickedItem.itemId));
+            mark(std::to_underlying(entry->itemId));
+    mark(std::to_underlying(party.pPickedItem.itemId));
     for (const MM8ItemRecord &item : party.mm8Storage)
-        markOwned(owned, static_cast<int>(item.rawDword(MM8ItemDword::NUMBER)));
+        mark(static_cast<int>(item.rawDword(MM8ItemDword::NUMBER)));
     for (const auto *shops : {&party.standartItemsInShops, &party.specialItemsInShops})
         for (const auto &stock : *shops)
             for (const Item &item : stock)
-                markOwned(owned, std::to_underlying(item.itemId));
+                mark(std::to_underlying(item.itemId));
     for (const SpriteObject &sprite : pSpriteObjects)
         if (sprite.uObjectDescID)
-            markOwned(owned, std::to_underlying(sprite.containing_item.itemId));
+            mark(std::to_underlying(sprite.containing_item.itemId));
     for (const Chest &chest : vChests)
         for (InventoryConstEntry entry : chest.inventory.entries())
-            markOwned(owned, std::to_underlying(entry->itemId));
+            mark(std::to_underlying(entry->itemId));
     for (const Actor &actor : pActors) {
         if (actor.aiState == Removed)
             continue;
-        markOwned(owned, std::to_underlying(actor.carriedItemId));
+        mark(std::to_underlying(actor.carriedItemId));
         for (const Item &item : actor.items)
-            markOwned(owned, std::to_underlying(item.itemId));
+            mark(std::to_underlying(item.itemId));
     }
 }
 
-template<class Delta>
-static void markParkedOwners(const Delta &delta, ArtifactBits *owned) {
+template<class Delta, class Mark>
+static void markParkedOwners(const Delta &delta, Mark &&mark) {
     for (const SpriteObject_MM7 &sprite : delta.spriteObjects)
         if (sprite.objectDescId)
-            markOwned(owned, sprite.containing_item.itemId);
+            mark(sprite.containing_item.itemId);
     for (const Chest_MM7 &chest : delta.chests)
         for (const Item_MM7 &item : chest.items)
-            markOwned(owned, item.itemId);
+            mark(item.itemId);
     for (const Actor_MM7 &actor : delta.actors) {
         if (actor.aiState == std::to_underlying(Removed))
             continue;
-        markOwned(owned, actor.carriedItemId);
+        mark(actor.carriedItemId);
         for (const Item_MM7 &item : actor.items)
-            markOwned(owned, item.itemId);
+            mark(item.itemId);
     }
 }
 
@@ -136,13 +144,20 @@ static bool allFound(const ArtifactBits &wanted, const ArtifactBits &owned) {
     return true;
 }
 
-static void markParkedMaps(const ArtifactBits &wanted, ArtifactBits *owned) {
+/**
+ * @param done                          Returns whether every wanted item has been found, which ends the walk.
+ * @param mark                          Called with the item number of every copy on the ground, in the chests and on
+ *                                      the monsters of every map parked in `pMapDeltas` but the loaded one.
+ * @throws Exception                    When a parked map can't be read.
+ */
+template<class Done, class Mark>
+static void markParkedMaps(Done &&done, Mark &&mark) {
     if (!engine->_mm8SessionResources)
         throw Exception("MM8 parked maps need the session resources");
     const LodReader &games = engine->_mm8SessionResources->view().originalGames;
     const std::string current = ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
     for (const auto &[name, bytes] : pMapDeltas) {
-        if (allFound(wanted, *owned))
+        if (done())
             return;
         std::string base = ascii::toLower(name);
         const bool indoor = base.ends_with(".dlv");
@@ -159,13 +174,13 @@ static void markParkedMaps(const ArtifactBits &wanted, ArtifactBits *owned) {
             auto rawDelta = std::make_unique<IndoorDelta_MM8>();
             decodeMM8IndoorBase(baseBytes, rawBase.get());
             decodeMM8IndoorDelta(bytes, *rawBase, rawDelta.get());
-            markParkedOwners(*rawDelta, owned);
+            markParkedOwners(*rawDelta, mark);
         } else {
             auto rawBase = std::make_unique<OutdoorLocation_MM8>();
             auto rawDelta = std::make_unique<OutdoorDelta_MM8>();
             decodeMM8OutdoorBase(baseBytes, rawBase.get());
             decodeMM8OutdoorDelta(bytes, *rawBase, rawDelta.get());
-            markParkedOwners(*rawDelta, owned);
+            markParkedOwners(*rawDelta, mark);
         }
     }
 }
@@ -180,11 +195,12 @@ std::optional<ItemId> seerLostArtifact(const Party &party) {
             (party.mm8ArtifactRecovery.held[index] || (party.mm8GeneratedArtifacts[index] && !reserved));
     }
     ArtifactBits owned = {};
-    markLiveOwners(party, &owned);
+    const auto mark = [&owned](int number) { markOwned(&owned, number); };
+    markLiveOwners(party, mark);
     if (allFound(wanted, owned))
         return std::nullopt;
     try {
-        markParkedMaps(wanted, &owned);
+        markParkedMaps([&] { return allFound(wanted, owned); }, mark);
     } catch (const std::exception &error) {
         MM_ERROR("The Seer can't tell which artifacts are lost: {}", error.what());
         return std::nullopt;
@@ -195,9 +211,66 @@ std::optional<ItemId> seerLostArtifact(const Party &party) {
     return std::nullopt;
 }
 
+static constexpr std::array<SeerSideQuestRecovery, 6> sideQuestRecoveries = {{
+    {static_cast<QuestBit>(282), static_cast<QuestBit>(117), static_cast<ItemId>(602)}, // False Report.
+    {static_cast<QuestBit>(249), static_cast<QuestBit>(162), static_cast<ItemId>(613)}, // Puzzle Box.
+    {static_cast<QuestBit>(248), static_cast<QuestBit>(164), static_cast<ItemId>(614)}, // Vial of Grave Earth.
+    {static_cast<QuestBit>(246), static_cast<QuestBit>(160), static_cast<ItemId>(615)}, // Drum of Victory.
+    {static_cast<QuestBit>(245), static_cast<QuestBit>(109), static_cast<ItemId>(616)}, // Anointed Herb Potion.
+    {static_cast<QuestBit>(247), static_cast<QuestBit>(166), static_cast<ItemId>(637)}, // Bone of Doom.
+}};
+
+std::span<const SeerSideQuestRecovery> seerSideQuestRecoveries() {
+    return sideQuestRecoveries;
+}
+
+void recordSideQuestItemHeld(Party *party, ItemId item) {
+    if (!engine->config->gameplay.FixMM8LostSideQuestItems.value())
+        return;
+    for (const SeerSideQuestRecovery &recovery : sideQuestRecoveries)
+        if (recovery.item == item)
+            party->_questBits.set(recovery.lostBit);
+}
+
+std::optional<ItemId> seerLostSideQuestItem(const Party &party) {
+    std::array<bool, sideQuestRecoveries.size()> wanted = {};
+    std::array<bool, sideQuestRecoveries.size()> owned = {};
+    for (size_t index = 0; index < wanted.size(); ++index)
+        wanted[index] = party._questBits[sideQuestRecoveries[index].lostBit] &&
+            party._questBits[sideQuestRecoveries[index].openBit];
+    const auto found = [&] {
+        for (size_t index = 0; index < wanted.size(); ++index)
+            if (wanted[index] && !owned[index])
+                return false;
+        return true;
+    };
+    if (found())
+        return std::nullopt;
+    const auto mark = [&owned](int number) {
+        for (size_t index = 0; index < owned.size(); ++index)
+            if (std::to_underlying(sideQuestRecoveries[index].item) == number)
+                owned[index] = true;
+    };
+    markLiveOwners(party, mark);
+    if (found())
+        return std::nullopt;
+    try {
+        markParkedMaps(found, mark);
+    } catch (const std::exception &error) {
+        MM_ERROR("The Seer can't tell which side quest items are lost: {}", error.what());
+        return std::nullopt;
+    }
+    for (size_t index = 0; index < wanted.size(); ++index)
+        if (wanted[index] && !owned[index])
+            return sideQuestRecoveries[index].item;
+    return std::nullopt;
+}
+
 int answerSeer(Party *party) {
     const SeerRules &rules = seerRules();
     std::optional<ItemId> item = seerLostQuestItem(*party);
+    if (!item && engine->config->gameplay.FixMM8LostSideQuestItems.value())
+        item = seerLostSideQuestItem(*party);
     if (!item)
         item = seerLostArtifact(*party);
     if (!item)

@@ -542,6 +542,11 @@ class GameConfig : public Config {
             "MM8 only. Show broken unidentified items in red in a house inventory, as the GrayFace patch does. "
             "Disable to retain the native unidentified-green priority in that context only."};
 
+        Bool FixMM8LostSideQuestItems = {this, "fix_mm8_lost_side_quest_items", true,
+            "MM8 only. Let the Seer return a lost False Report, Puzzle Box, Vial of Grave Earth, Drum of Victory, "
+            "Anointed Herb Potion or Bone of Doom while its quest is open. Disable to retain the native Seer, "
+            "who never returns them."};
+
         Bool FixMM8TownPortalAutosave = {this, "fix_mm8_town_portal_autosave", true,
             "MM8 only. Save a cross-map Town Portal departure with zero caster recovery, then restore live recovery, as the GrayFace patch does. "
             "This does not change spell-point payment or the independent dialog-recovery option."};

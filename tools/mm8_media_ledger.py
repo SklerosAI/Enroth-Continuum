@@ -3,7 +3,7 @@
 
 The script reads the MM8 data folder in place and writes a JSON and a Markdown ledger to the paths given. The outputs
 hold decoded game records, so keep them outside the repository. The counts the ledger prints are what
-`MM8Round52Media.MediaLedgerMatchesTheRuntime` pins.
+`MM8Round52Media.MediaLedgerMatchesTheRuntime` and `MM8Round52Media.SoundFamiliesMatchTheLedger` pin.
 
 Usage: mm8_media_ledger.py --data <MM8 folder> --json <out.json> --md <out.md>
        The data folder defaults to OPENENROTH_MM8_PATH.
@@ -108,6 +108,46 @@ ENGINE_MOVIES = [
 # MM8-Rel.exe plays track 14 on the title screen (0x4625E5) and 15 on the credits (0x496205). Map tracks come from
 # mapstats.txt.
 ENGINE_TRACKS = [{"track": 14, "consumer": "title screen"}, {"track": 15, "consumer": "credits"}]
+
+# One 16-bit cast sound per MM8 spell number from 1. The impact sound is the next id.
+SPELL_SOUNDS_VA = 0x50012E
+SPELL_ROWS = 132
+
+# Ids the engine passes to playback in MM8, by family, with the trigger that plays each. MM8 renumbers MM7's ids 120
+# to 515, so a trigger without an MM8 branch passes MM7's id from that block.
+ENGINE_SOUNDS = {
+    "spell": [
+        ("spell fizzle", 142), ("Dragon ranged attack", 18080), ("cannon cast", 3), ("cannon impact", 4),
+    ],
+    "interface": [
+        ("gold", 133), ("start turn-based", 140), ("end turn-based", 139), ("open chest", 141), ("drink", 143),
+        ("eat", 144), ("open book", 163), ("close book", 164), ("page up", 137), ("page down", 138), ("fizzle", 136),
+        ("quest", 205),
+    ] + [(f"Arcomage {i}", 117 + i) for i in range(13)] + [
+        ("temple healing", 135), ("rest encounter", 160), ("event reward", 205),
+        ("error", 27), ("button", 75), ("select member", 66), ("spellbook open", 48), ("key map reset", 219),
+        ("teleport within a map", 232),
+        ("special attack curse, weak, sleep, drunk, fear", 221), ("special attack poison, disease", 222),
+        ("special attack insane, paralyzed, unconscious", 224), ("special attack dead, stone, eradicated", 225),
+        ("special attack aging, mana drain", 226), ("special attack break, steal", 47),
+    ],
+    "item": [
+        ("Enchanted Amulet", 152), ("Enchanted Amulet curse", 148), ("flute, fixed", 149), ("flute, vanilla", 135),
+        ("potion explosion, chest trap", 8),
+        ("swing blunt", 81), ("swing sword", 84), ("swing sword 2", 85), ("swing axe", 78), ("swing axe 2", 80),
+        ("shoot bow", 71), ("swing mace", 83), ("shoot blaster", 67),
+        ("hit, light armor", 108), ("hit, light armor 2", 109), ("hit, light armor 3", 110), ("hit, light armor 4", 44),
+        ("hit, heavy armor", 105), ("hit, heavy armor 2", 106), ("hit, heavy armor 3", 107), ("hit, heavy armor 4", 45),
+    ],
+    "footstep": [
+        (f"{gait} {ground}", base + offset)
+        for gait, base in (("run", 49), ("walk", 88))
+        for ground, offset in (("badlands", 0), ("carpet", 1), ("desert", 3), ("dirt", 4), ("grass", 5), ("road", 8),
+                               ("snow", 9), ("swamp", 12), ("water", 13), ("water indoors", 14), ("wood", 15))
+    ] + [("landing in water", 220)],
+}
+
+WEATHER_WORDS = ("rain", "storm", "thunder", "lightning", "snow", "wind", "hail")
 
 HOUSE_MOVIES_FILE_OFFSET_VA = 0x4F86A0
 HOUSE_MOVIE_COUNT = 161
@@ -237,6 +277,26 @@ def build(data_folder: Path) -> dict:
         return {"ids": ids, "withoutRecord": [i for i in ids if i not in sounds],
                 "withoutWav": [i for i in ids if i in sounds and not sounds[i]["wav"]]}
 
+    offset, _ = pe_reader(exe)
+    spell_sounds = [struct.unpack_from("<h", exe, offset(SPELL_SOUNDS_VA + 2 * i))[0] for i in range(SPELL_ROWS)]
+    used_spells = [n for n in range(1, SPELL_ROWS + 1) if n <= 99 or (n - 100) % 11 < 4]
+    families = {}
+    for family, rows in ENGINE_SOUNDS.items():
+        if family == "spell":
+            rows = [(f"spell {n}", spell_sounds[n - 1]) for n in used_spells] + rows
+        families[family] = {
+            "rows": [{"trigger": trigger, "sound": sound, "record": sound in sounds,
+                      "wav": sound in sounds and sounds[sound]["wav"]} for trigger, sound in rows],
+            "unresolved": sorted({sound for _, sound in rows if sound not in sounds or not sounds[sound]["wav"]}),
+            "distinct": len({sound for _, sound in rows}),
+        }
+    families["spell"]["usedSpells"] = len(used_spells)
+    families["spell"]["impacts"] = sum(1 for n in used_spells if spell_sounds[n - 1] + 1 in sounds)
+    families["spell"]["unusedSlotsWithRecord"] = [n for n in range(1, SPELL_ROWS + 1)
+                                                  if n not in used_spells and spell_sounds[n - 1] in sounds]
+    families["weather"] = {"recordsNamingWeather": sorted(i for i, s in sounds.items()
+                                                          if any(w in s["name"].lower() for w in WEATHER_WORDS))}
+
     engine_movies = [dict(entry, provider=movie_names.get(entry["name"].lower())) for entry in ENGINE_MOVIES]
     engine_tracks = [dict(entry, trackFile=entry["track"] in tracks) for entry in ENGINE_TRACKS]
     consumed_movies = ({m["name"].lower() for m in engine_movies} | {m["movie"].lower() for m in script_movies} |
@@ -265,6 +325,7 @@ def build(data_folder: Path) -> dict:
             "monsterSounds": resolution(monster_sounds),
             "decorationSounds": resolution(decoration_sounds),
         },
+        "soundFamilies": families,
         "classWritingEvents": sorted(class_writers),
         "classWritingEventsWithMovie": sorted(class_writers & {f"{m['file']}:{m['event']}" for m in script_movies}),
         "moviesWithoutConsumer": sorted(name for name in movie_names if name not in consumed_movies),
@@ -310,6 +371,15 @@ def markdown(ledger: dict) -> str:
         lines += ["", f"## {title}", "", f"- Ids: {len(part['ids'])}",
                   f"- Without a sound record: {part['withoutRecord']}", f"- Without a WAV: {part['withoutWav']}"]
     lines += ["", f"Houses whose sound set has no greeting: {triggers['housesWithoutGreeting']}"]
+    for family, part in ledger["soundFamilies"].items():
+        lines += ["", f"## {family.capitalize()} sounds", ""]
+        if "rows" not in part:
+            lines += [f"- Records whose name names weather: {part['recordsNamingWeather']}"]
+            continue
+        lines += [f"- Triggers: {len(part['rows'])}, distinct ids {part['distinct']}, unresolved {part['unresolved']}"]
+        lines += [f"- {key}: {value}" for key, value in part.items() if key not in ("rows", "unresolved", "distinct")]
+        lines += ["", "| Trigger | Sound | Record | WAV |", "|---|---|---|---|"]
+        lines += [f"| {r['trigger']} | {r['sound']} | {r['record']} | {r['wav']} |" for r in part["rows"]]
     return "\n".join(lines) + "\n"
 
 

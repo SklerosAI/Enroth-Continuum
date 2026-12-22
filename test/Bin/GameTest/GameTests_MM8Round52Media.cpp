@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -10,13 +12,23 @@
 #include "MM8ProfileTestHelpers.h"
 #include "MM8PromotionTestHelpers.h"
 
+#include "Engine/Data/InterfaceSound.h"
+#include "Engine/Data/TileEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/MM8/MM8CannonRules.h"
+#include "Engine/MM8/MM8EventFeedback.h"
+#include "Engine/MM8/MM8ItemUse.h"
+#include "Engine/MM8/MM8ServiceFeedback.h"
+#include "Engine/MM8/MM8Sounds.h"
+#include "Engine/MM8/MM8SpellRules.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/ResourceManager.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -57,6 +69,15 @@ static std::vector<EvtProgram> nativeEventPrograms() {
 static bool soundResolves(SoundId id) {
     SoundInfo *info = pSoundList->soundInfo(id);
     return info && !pAudioPlayer->LoadSound(info->name).empty();
+}
+
+static std::set<int> unresolvedSounds(const std::vector<SoundId> &sounds) {
+    // Ids without a sound record, or whose record names a sample audio.snd doesn't ship.
+    std::set<int> result;
+    for (SoundId sound : sounds)
+        if (!soundResolves(sound))
+            result.insert(std::to_underlying(sound));
+    return result;
 }
 
 GAME_TEST(MM8Round52Media, MediaLedgerMatchesTheRuntime) {
@@ -148,6 +169,69 @@ GAME_TEST(MM8Round52Media, MediaLedgerMatchesTheRuntime) {
         EXPECT_TRUE(soundResolves(decoration.uSoundID)) << std::to_underlying(decoration.uSoundID);
     }
     EXPECT_EQ(decorationSounds, std::set<int>({300, 308, 310, 465}));
+}
+
+GAME_TEST(MM8Round52Media, SoundFamiliesMatchTheLedger) {
+    // Every spell, interface, item and footstep sound MM8 plays resolves to a shipped sample, except the gaps the
+    // private media ledger lists. MM8 has no weather sound. Its ambient sounds are the decoration and script sounds
+    // that MediaLedgerMatchesTheRuntime checks.
+    std::vector<SoundId> spells;
+    for (int native = 1; native < mm8::kSpellRowCount; ++native)
+        if (std::optional<SpellId> spell = mm8::engineSpell(native))
+            spells.push_back(soundForSpell(*spell));
+    EXPECT_EQ(spells.size(), 111);
+    EXPECT_EQ(unresolvedSounds(spells), std::set<int>());
+    const auto hasImpact = [](SoundId cast) { return soundResolves(static_cast<SoundId>(std::to_underlying(cast) + 1)); };
+    EXPECT_EQ(std::ranges::count_if(spells, hasImpact), 25);
+    const mm8::CannonCompatibility cannon = mm8::cannonCompatibility(mm8::CannonCompatibilityPolicy::SelectedGog);
+    EXPECT_EQ(unresolvedSounds({spellFailSound(), soundForSpell(SPELL_DRAGON_RANGED_ATTACK), soundForSpell(SPELL_MM8_CANNONBALL),
+                                static_cast<SoundId>(cannon.impactSound)}),
+              std::set<int>{3}); // MM8's dsounds.bin has no record for the cannon's cast sound.
+
+    std::vector<SoundId> cues;
+    for (int cue = 0; cue <= std::to_underlying(INTERFACE_SOUND_QUEST); ++cue)
+        cues.push_back(mm8::nativeInterfaceSound(static_cast<InterfaceSound>(cue)));
+    for (int sound = std::to_underlying(SOUND_bricks_down); sound <= std::to_underlying(SOUND_wall_up); ++sound)
+        cues.push_back(mm8::nativeArcomageSound(static_cast<SoundId>(sound)));
+    EXPECT_EQ(cues.size(), 25);
+    EXPECT_EQ(unresolvedSounds(cues), std::set<int>());
+    // Shared code passes these ids as MM7 numbers them, and MM8's table renumbers MM7's ids 120 to 515.
+    const std::vector<SoundId> sharedCues = {
+        mm8::kTempleHealingSound, mm8::kRestEncounterSound, mm8::kEventRewardSound, SOUND_error, SOUND_StartMainChoice02,
+        SOUND_SelectingANewCharacter, SOUND_48, SOUND_chimes, SOUND_teleport, SOUND_star1, SOUND_star2, SOUND_star4,
+        SOUND_eradicate, SOUND_eleccircle, SOUND_metal_vs_metal03h};
+    EXPECT_EQ(unresolvedSounds(sharedCues), std::set<int>({48, 219, 221, 222, 224, 225, 226, 232}));
+
+    const std::vector<SoundId> items = {
+        mm8::kAmuletSound, mm8::kAmuletCurseSound, mm8::fluteSound(true), mm8::fluteSound(false), SOUND_fireBall,
+        SOUND_swing_with_blunt_weapon01, SOUND_swing_with_sword01, SOUND_swing_with_sword02, SOUND_swing_with_axe01,
+        SOUND_swing_with_axe03, SOUND_shoot_bow01, SOUND_swing_with_blunt_weapon03, SOUND_shoot_blaster01,
+        SOUND_dull_armor_strike1, SOUND_dull_armor_strike2, SOUND_dull_armor_strike3, SOUND_dull_strike,
+        SOUND_metal_armor_strike1, SOUND_metal_armor_strike2, SOUND_metal_armor_strike3, SOUND_metal_vs_metal01h};
+    EXPECT_EQ(unresolvedSounds(items), std::set<int>());
+
+    std::vector<SoundId> steps = {SOUND_RunWood, SOUND_RunCarpet, SOUND_RunWaterIndoor, SOUND_WalkWood, SOUND_WalkCarpet,
+                                  SOUND_WalkWaterIndoor};
+    for (Tileset tileset : {TILESET_INVALID, TILESET_GRASS, TILESET_SNOW, TILESET_DESERT, TILESET_DIRT, TILESET_WATER,
+                            TILESET_BADLANDS, TILESET_SWAMP, TILESET_COBBLE_ROAD})
+        for (bool running : {false, true})
+            steps.push_back(walkSoundForTileset(tileset, running));
+    EXPECT_EQ(std::set<SoundId>(steps.begin(), steps.end()).size(), 22);
+    EXPECT_EQ(unresolvedSounds(steps), std::set<int>());
+    EXPECT_EQ(unresolvedSounds({SOUND_splash}), std::set<int>{220}); // Landing in water and a projectile's splash.
+
+    std::set<int> weatherNames;
+    for (int id = 1; id <= 0xFFFF; ++id) {
+        const SoundInfo *info = pSoundList->soundInfo(static_cast<SoundId>(id));
+        if (!info)
+            continue;
+        const std::string name = ascii::toLower(info->name);
+        for (std::string_view word : {"rain", "storm", "thunder", "lightning", "snow", "wind", "hail"})
+            if (name.find(word) != std::string::npos)
+                weatherNames.insert(id);
+    }
+    // Footsteps on snow, a decoration's wind, the thunderbird's four sounds, Lightning Bolt and Life Drain.
+    EXPECT_EQ(weatherNames, std::set<int>({58, 97, 300, 1380, 1381, 1382, 1383, 11060, 20000}));
 }
 
 GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {

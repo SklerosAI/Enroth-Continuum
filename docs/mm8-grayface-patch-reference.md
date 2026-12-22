@@ -127,7 +127,7 @@ Ours says where our engine stands today and what MM8 needs:
 | Id | Bug | Class | Ours | Evidence |
 | --- | --- | --- | --- | --- |
 | S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | bounded accepted | A dagger dropped on out02 stays there across the east border and back, never on the neighbour map |
-| S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
+| S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | mm8 | `fix_unopened_chest_artifacts` now covers MM8. A chest marks the artifacts it rolls, opening it clears the mark, and a refill takes the marked ones off the found list |
 | S3 | Changing an item's picture corrupted the inventory | engine | fixed | Inventory::take clears the cells saved in the item's record at placement, not its current picture's size, for characters and chests |
 | S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | bounded accepted | See R9 acceptance note below. |
 | S5 | Area damage skipped paralyzed monsters | engine | replacement | actual Fireball/Inferno contacts on paralyzed targets, with immune/outside controls |
@@ -150,7 +150,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S22 | Inactive characters couldn't use chests | engine | corrected | Chest portrait recovery refusal removed under default-on port option; frozen actual selection and ownership checks. |
 | S23 | TFT texture animation first frame too long, last too short | interface | fixed | TextureFrameTable::animationFrame moves on once the elapsed time reaches the frame length, the patch's boundary, and animated faces draw through it |
 | S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | mm8 | Whole-second calendar first alarms and converted rearm, exact unit vectors and one ordinary game loop |
-| S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
+| S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | mm8 | `fix_mm8_monster_jump_down`. Indoors a monster that doesn't fly never moves onto a floor more than 500 below its own. Vanilla stopped only walking monsters at a ledge, so a knocked-back one fell |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | n/a | Party, actor and sprite object movement integrates in floats with no fixed-point truncation, and the jump impulse is jump strength times 96 |
 | S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
@@ -232,7 +232,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E19 | The Flute made the Heal sound | interface | mm8 | `fix_mm8_flute_sound` default-on. Unit and actual item-use input verify both settings at `1eaa3229b` |
 | E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | bounded accepted | The quick spell key in the open book keeps the quick spell |
 | E21 | Monster Paralyze did nothing and wasted the turn | engine | shared | `fix_unimplemented_monster_spells`, off loses the turn without Dispel. `Actor.cpp:275`, `MM8MonsterSpells` |
-| E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | partial, missing guard | Special binding, eligibility and loot claim guard are missing. |
+| E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | mm8 | Murmurwoods marks its Unicorn King and shows him only at midsummer. `fix_mm8_obelisks` also waits for every obelisk and keeps him gone once his corpse was looted, `MM8UnicornKing.cpp` |
 
 ## Older MM8 list and Mok's patch
 

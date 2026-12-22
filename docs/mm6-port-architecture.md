@@ -119,7 +119,7 @@ Current MM6 flags, by key:
 | `fix_weapon_skill_hirelings` | [Character.cpp](../src/Engine/Objects/Character.cpp) |
 | `fix_spells_cost` | [MM6SpellRules.cpp](../src/Engine/Spells/MM6SpellRules.cpp) |
 | `fix_item_generation` | `MM6RandomTreasure.cpp`, `MM6Shop.cpp`, `MM6GiveItemEvent.cpp`, `MM6FortunesTurn.cpp`, one per generator |
-| `fix_unopened_chest_artifacts` | [Indoor.cpp](../src/Engine/Graphics/Indoor.cpp), [Outdoor.cpp](../src/Engine/Graphics/Outdoor.cpp) |
+| `fix_unopened_chest_artifacts` | [Indoor.cpp](../src/Engine/Graphics/Indoor.cpp), [Outdoor.cpp](../src/Engine/Graphics/Outdoor.cpp), MM8 in [Chest.cpp](../src/Engine/Objects/Chest.cpp) |
 
 `fix_water_walk_mana_drain` is an upstream flag that applies to every title.
 

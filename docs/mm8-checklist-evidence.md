@@ -4119,6 +4119,23 @@ windows. The fix_mm8_indoor_fov option restores the vanilla 60 degrees.
 The monster colour variants use the owner-approved recolours, rebuilt at load from the shipped palettes and only when the
 palettes are the originals. The fix_mm8_monster_palettes option restores the vanilla colours.
 
+### GF-S2
+
+An artifact rolled in an MM8 chest that nobody opened goes back into the pool when the map refills, as in the GrayFace
+patch. Opening the chest, or turning to the page it's on, keeps it found. fix_unopened_chest_artifacts now covers MM6
+and MM8.
+
+### GF-S25
+
+Indoors, a monster that doesn't fly stays on its ledge when a hit knocks it back over a drop of more than 500, as
+GrayFace's MonsterJumpDownLimit does. The fix_mm8_monster_jump_down option restores the vanilla fall.
+
+### GF-E22
+
+The Unicorn King comes to Murmurwoods from 9:00 to 17:59 on midsummer day, which the port never showed before. The
+fix_mm8_obelisks option makes him wait until the party has visited every obelisk and keeps him gone after his corpse
+was looted, as GrayFace's FixObelisks does.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

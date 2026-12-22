@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -743,7 +744,13 @@ bool SpriteObject::dropItemAt(SpriteId sprite, Vec3f pos, int speed, int count,
                     break; // Native MM8 selects the first matching item definition.
                 }
                 pSpellObject.containing_item.itemId = i;
+                if (engine->gameTitle() == GameTitle::MM6)
+                    break; // MM6.exe 0x42AAF5 takes the first item drawn with the sprite.
             }
+        }
+        if (engine->gameTitle() == GameTitle::MM6 && !item && pSpellObject.containing_item.itemId != ITEM_NULL) {
+            pSpellObject.containing_item.mm6RawRecord.emplace(); // MM6.exe 0x42AA10 writes only the item number into a cleared record.
+            pSpellObject.containing_item.mm6RawRecord->setWord(0, std::to_underlying(pSpellObject.containing_item.itemId));
         }
     }
 

@@ -369,7 +369,8 @@ inline std::optional<LstrId> enchantItem(Item &item, int spellLevel, Mastery mas
             return LSTR_SPELL_FAILED;
         const int roll = rng.random(total);
         int index = 0;
-        for (int sum = table.standardEnchantments[kStandardBonusAttributes[0]].chanceByItemType[type]; sum < roll;)
+        int sum = table.standardEnchantments[kStandardBonusAttributes[0]].chanceByItemType[type];
+        while (sum <= roll) // MM6.exe 0x425704 stops at a sum equal to the roll, which can pick a bonus with no chance.
             sum += table.standardEnchantments[kStandardBonusAttributes[++index]].chanceByItemType[type];
         const Segment<int> strength = table.standardEnchantmentRangeByTreasureLevel[mastery == MASTERY_NOVICE ? ITEM_TREASURE_LEVEL_2 : ITEM_TREASURE_LEVEL_3];
         item.standardEnchantment = kStandardBonusAttributes[index];
@@ -381,6 +382,8 @@ inline std::optional<LstrId> enchantItem(Item &item, int spellLevel, Mastery mas
 
     auto weight = [&](ItemEnchantment enchantment) {
         const SpecialEnchantmentData &row = table.specialEnchantments[enchantment];
+        if (std::to_underlying(enchantment) > 58)
+            return 0; // MM6.exe loads 59 rows of spcitems.txt, but its pickers stop after 58 (0x449ECB).
         return row.enchantmentLevel <= 1 ? static_cast<int>(row.chanceByItemType[type]) : 0;
     };
     int total = 0;

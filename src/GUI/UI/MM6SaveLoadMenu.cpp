@@ -132,7 +132,10 @@ void mm6AutoSave() {
         MM_INFO("MM6 autosave skipped, this game can't be saved");
         return;
     }
-    (void) mm6::saveSessionSlot(mm6::AUTOSAVE_SLOT, localization->str(LSTR_AUTOSAVE), mm6::V5FirstMapCaptureBoundary::SettledInput);
+    const mm6::ManualSaveOutcome outcome =
+        mm6::saveSessionSlot(mm6::AUTOSAVE_SLOT, localization->str(LSTR_AUTOSAVE), mm6::V5FirstMapCaptureBoundary::SettledInput).outcome;
+    if (mm6::hasManualSaveProfile())
+        reportUnsavedOutcome(outcome);
 }
 
 void mm6QuickSave() {

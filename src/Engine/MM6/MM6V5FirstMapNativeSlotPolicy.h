@@ -60,7 +60,7 @@ V5FirstMapSaveOutcome writeV5FirstMapNativeCandidateForTest(
 /**
  * Commits a candidate to one slot of the profile, keeping the old primary as the backup. The candidate and every file
  * of the slot must be a v7 save, or a v5 save on the first map, and pass `validate`. Every check runs before the first
- * file change.
+ * file change. An autosave or quick save file that fails them is first moved aside, see `detail::setAsideSaveFile`.
  *
  * @param root                          Startup-resolved MM6 profile root.
  * @param slotName                      Slot of the profile, see `isMM6SaveSlot`.

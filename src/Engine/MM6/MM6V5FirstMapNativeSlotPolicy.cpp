@@ -18,6 +18,8 @@
 #include "MM6V5LiveSaveCapture.h"
 #include "MM6V5SaveFields.h"
 
+#include "Library/Logger/Logger.h"
+
 namespace mm6 {
 namespace {
 
@@ -84,6 +86,36 @@ void validatePrior(const V5FirstMapSlotState &state,
         validateNumberedSlot(*state.backup, validate);
 }
 
+/**
+ * Moves the files of an autosave or quick save slot that don't read as a save out of the way of the next write. The
+ * backup goes along when the primary is unreadable or missing, because the atomic writer refuses a backup-only slot.
+ *
+ * @param root                          Startup-resolved MM6 profile root.
+ * @param slotName                      Autosave or quick save slot.
+ * @param validate                      Full semantic validator for one candidate.
+ */
+void setAsideUnreadableFiles(const std::filesystem::path &root, std::string_view slotName,
+                             const SaveCandidateValidator &validate) {
+    const V5FirstMapSlotState state = snapshot(root, slotName);
+    const auto readable = [&](const std::vector<std::uint8_t> &bytes) {
+        try {
+            validateNumberedSlot(bytes, validate);
+            return true;
+        } catch (const std::exception &) {
+            return false;
+        }
+    };
+    const bool primaryReadable = state.primary && readable(*state.primary);
+    const auto setAside = [&](const std::string &fileName) {
+        const std::filesystem::path target = detail::setAsideSaveFile(root, fileName);
+        MM_WARNING("MM6 save file '{}' doesn't read as a save and was moved to '{}'", fileName, target.filename().string());
+    };
+    if (state.primary && !primaryReadable)
+        setAside(std::string(slotName));
+    if (state.backup && (!primaryReadable || !readable(*state.backup)))
+        setAside(std::string(slotName) + ".bak");
+}
+
 V5FirstMapSaveOutcome classify(const V5FirstMapSlotState &before,
                                const V5FirstMapSlotState &after,
                                std::span<const std::uint8_t> candidate,
@@ -137,6 +169,11 @@ V5FirstMapSaveOutcome writeNumberedSlotCandidate(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> candidate, GameTitle title,
     const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault) {
+    if (!isNumberedV5FirstMapSlot(slotName)) {
+        requireNativeRootAndSlot(root, slotName, title, validate);
+        validateNumberedSlot(candidate, validate);
+        setAsideUnreadableFiles(root.requestedRoot, slotName, validate);
+    }
     const auto before = preflightV5FirstMapNativeWriteSlot(
         root, slotName, candidate, title, validate);
     bool writerReturned = false;

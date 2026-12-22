@@ -767,6 +767,29 @@ void detail::restoreSaveSlotForRollback(const std::filesystem::path &profileRoot
 #endif
 }
 
+std::filesystem::path detail::setAsideSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName) {
+#ifdef _WIN32
+    throw std::runtime_error("native MM6 save files are unsupported on Windows");
+#else
+    const std::optional<std::string> slotName = slotNameFromFile(std::string(fileName));
+    if (!slotName)
+        throw std::invalid_argument("MM6 set-aside needs a slot file name");
+    const std::filesystem::path directory = savesDirectory(profileRoot, *slotName);
+    const std::filesystem::path source = directory / std::string(fileName);
+    if (!regularFileExists(source))
+        throw std::runtime_error("MM6 save file to set aside is missing");
+    for (int index = 1; index <= 999; index++) {
+        const std::filesystem::path target = directory / (std::string(fileName) + ".set-aside-" + std::to_string(index));
+        if (std::filesystem::symlink_status(target).type() != std::filesystem::file_type::not_found)
+            continue;
+        std::filesystem::rename(source, target);
+        syncDirectory(directory);
+        return target;
+    }
+    throw std::runtime_error("MM6 saves folder has no free set-aside name");
+#endif
+}
+
 static std::optional<std::vector<std::uint8_t>> loadRecoverableSaveFileForSchema(
     const std::filesystem::path &profileRoot, std::string_view slotName, SlotSchema schema) {
 #ifdef _WIN32

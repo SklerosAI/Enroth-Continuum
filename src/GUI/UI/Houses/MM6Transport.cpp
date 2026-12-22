@@ -128,6 +128,8 @@ std::string GUIWindow_MM6Transport::serviceLabel(int index) const {
 }
 
 int GUIWindow_MM6Transport::stackedMenuTop() const {
+    if (!pParty->hasActiveCharacter())
+        return GUIWindow_MM6House::stackedMenuTop(); // Every label is empty with nobody to serve.
     return 146 + panelTextHeight(priceLine()) + assets->pFontArrus->GetHeight() - 3; // A blank line under the price.
 }
 

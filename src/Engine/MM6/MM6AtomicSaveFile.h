@@ -156,6 +156,16 @@ void restoreSaveSlotForRollback(const std::filesystem::path &profileRoot,
                                std::string_view slotName,
                                const SaveSlotRollbackSnapshot &snapshot);
 
+/**
+ * Renames the primary or backup file of a slot to the first free `<file>.set-aside-N` next to it. The bytes stay as
+ * they were, and no slot list shows the new name.
+ *
+ * @param profileRoot                   Native profile root.
+ * @param fileName                      `<slot>.ec6` or `<slot>.ec6.bak`, an existing regular file in the saves folder.
+ * @return                              Path the file was moved to.
+ */
+std::filesystem::path setAsideSaveFile(const std::filesystem::path &profileRoot, std::string_view fileName);
+
 enum class AtomicSaveStep {
     BeforeTempWrite,
     AfterPartialTempWrite,

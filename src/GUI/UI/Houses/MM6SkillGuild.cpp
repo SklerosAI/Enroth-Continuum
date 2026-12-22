@@ -7,6 +7,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
+#include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/NPCTable.h"
@@ -43,7 +44,9 @@ void GUIWindow_MM6SkillGuild::Update() {
         drawPanelText(localization->format(LSTR_SKILL_COST_LU, skillPrice()), 146, colorTable.White);
         return;
     }
-    const std::string &className = localization->str(static_cast<LstrId>(kFirstClassName + std::to_underlying(character.classType)));
+    const Class cls = character.classType;
+    const std::string &className = minotaur::isMM6Class(cls) ? localization->className(cls) :
+                                                                localization->str(static_cast<LstrId>(kFirstClassName + std::to_underlying(cls)));
     const std::string nothing = fmt::format("{}\n \n{}", localization->format(LSTR_SEEK_KNOWLEDGE_ELSEWHERE_S_THE_S, character.name, className),
                                             localization->str(LSTR_I_CAN_OFFER_YOU_NOTHING_FURTHER));
     drawPanelText(nothing, (174 - panelTextHeight(nothing)) / 2 + 138, colorTable.PaleCanary);

@@ -191,7 +191,11 @@ std::vector<std::uint8_t> readFirstMapManualSlot(std::string_view fileName) {
 }
 
 bool mayLoadFirstMapManualSlot(std::string_view fileName) {
-    return profileRoot() && isMM6SaveSlot(fileName);
+    return hasManualSaveProfile() && isMM6SaveSlot(fileName);
+}
+
+bool hasManualSaveProfile() {
+    return profileRoot().has_value();
 }
 
 namespace {

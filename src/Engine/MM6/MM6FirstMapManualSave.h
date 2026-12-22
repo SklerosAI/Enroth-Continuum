@@ -55,6 +55,11 @@ bool isFirstMapManualSaveArmed();
  */
 bool isManualSaveArmed();
 
+/**
+ * @return                              Whether there is a native profile to save into. A RAM user filesystem has none.
+ */
+bool hasManualSaveProfile();
+
 enum class ManualSaveOutcome {
     MANUAL_SAVE_COMMITTED,    // The new primary and backup are durably in place.
     MANUAL_SAVE_REFUSED,      // Nothing was written: no armed session, no profile root, or an unsupported live state.

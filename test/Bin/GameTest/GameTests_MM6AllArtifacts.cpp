@@ -160,8 +160,17 @@ static void killGreatWyrmAndLoot(EngineController &game) {
     game.tick();
 }
 
+static void pickUpArtifacts(int first, int last) {
+    // Declared fixture: the party rolled these artifacts elsewhere and picked them up.
+    mm6::initializeArtifactCollection();
+    for (int index = first; index <= last; index++) {
+        mm6::chestTitleState().generatedArtifactFlags[index] = 1;
+        mm6::artifactCollection().collected[index] = 1;
+    }
+}
+
 GAME_TEST(MM6AllArtifacts, ArtifactRollsPastTheCap) {
-    // MM6 rolls no random artifact once 13 have been generated. With the All Artifacts mod a tier-6 roll still gives a
+    // MM6 rolls no random artifact once the party picked up 13. With the All Artifacts mod a tier-6 roll still gives a
     // new one, and without it the cap holds.
     for (bool modOn : {true, false}) {
         SCOPED_TRACE(fmt::format("modOn={}", modOn));
@@ -174,13 +183,38 @@ GAME_TEST(MM6AllArtifacts, ArtifactRollsPastTheCap) {
         startNewGameThroughInput(game);
         test.startTaping();
 
-        for (int index = 0; index < 13; index++)
-            mm6::chestTitleState().generatedArtifactFlags[index] = 1; // Artifacts 400 to 412 were rolled elsewhere.
+        pickUpArtifacts(0, 12);
         openHiveChest4(game);
 
         EXPECT_EQ(screenTape.back(), SCREEN_CHEST);
         EXPECT_EQ(artifactTape.back(), modOn ? std::vector{415} : std::vector<int>());
         EXPECT_EQ(generatedTape, modOn ? tape(13, 14) : tape(13));
+    }
+}
+
+GAME_TEST(MM6AllArtifacts, ArtifactsLeftInChestsDontCountTowardTheCap) {
+    // Without the All Artifacts mod, 13 artifacts rolled into chests and left there should not stop a tier-6 roll, and
+    // 13 the party picked up should.
+    for (bool pickedUp : {false, true}) {
+        SCOPED_TRACE(fmt::format("pickedUp={}", pickedUp));
+        test.prepareForNextTest();
+        ScopedAllArtifacts mod(false);
+        const MapId hive = pMapTable->GetMapInfo("hive.blv");
+        auto artifactTape = tapes.custom([=] { return engine->_currentLoadedMapId == hive ? std::optional(chestArtifacts(4)) : std::nullopt; });
+        auto generatedTape = tapes.custom([] { return generatedArtifacts(); });
+        startNewGameThroughInput(game);
+        test.startTaping();
+
+        if (pickedUp) {
+            pickUpArtifacts(0, 12);
+        } else {
+            for (int index = 0; index < 13; index++)
+                mm6::chestTitleState().generatedArtifactFlags[index] = 1; // Declared fixture: artifacts 400 to 412 wait in chests elsewhere.
+        }
+        openHiveChest4(game);
+
+        EXPECT_EQ(artifactTape.back(), pickedUp ? std::vector<int>() : std::vector{415});
+        EXPECT_EQ(generatedTape, pickedUp ? tape(13) : tape(13, 14));
     }
 }
 
@@ -206,7 +240,7 @@ GAME_TEST(MM6AllArtifacts, ArtifactInAnotherChestNeverRollsTwice) {
 }
 
 GAME_TEST(MM6AllArtifacts, MonsterLootRollsPastTheCap) {
-    // With the All Artifacts mod a monster's tier-6 loot still gives a new artifact once 13 have been generated, and
+    // With the All Artifacts mod a monster's tier-6 loot still gives a new artifact once the party picked up 13, and
     // without it the cap holds.
     for (bool modOn : {true, false}) {
         SCOPED_TRACE(fmt::format("modOn={}", modOn));
@@ -218,8 +252,7 @@ GAME_TEST(MM6AllArtifacts, MonsterLootRollsPastTheCap) {
         engine->config->debug.NoDamage.setValue(true); // The wyrm breathes on the party.
         test.startTaping();
 
-        for (int index = 13; index < 26; index++)
-            mm6::chestTitleState().generatedArtifactFlags[index] = 1; // Artifacts 413 to 425 were rolled elsewhere.
+        pickUpArtifacts(13, 25);
         mm6::chestTitleState().lcgState = merlinLuck;
         killGreatWyrmAndLoot(game);
 

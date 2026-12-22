@@ -678,7 +678,9 @@ MM6's random artifacts are items 400 to 429, its 15 artifacts and 15 relics, all
 (`items.txt` rarity, the `RNG % 30` candidate draw in MM6.exe's item picker). MM6.exe has two artifact pickers. The
 item picker gives the drawn candidate at tier 6 with a 5% chance when it wasn't generated and fewer than 13
 were, and a tier-7 chest marker goes to a direct picker that skips the artifacts the party carries. The port's safe
-direct picker also skips generated ones and caps their union at 13. With the mod on:
+direct picker also skips generated ones and caps their union at 13. The port counts an artifact toward that cap only
+once the party has picked it up (`mm6::collectedArtifactExclusion`), so artifacts left in chests don't stop later
+rolls. Either picker still skips every generated artifact. With the mod on:
 
 - Both pickers skip collected artifacts as well as generated ones, with no cap (`pickChestBaseItemId`,
   `pickDirectChestArtifactSafePolicy`). The direct picker still skips what the party carries. The draws are the same
@@ -689,18 +691,18 @@ direct picker also skips generated ones and caps their union at 13. With the mod
   monster loot (`mm6::generateTitleItem`) and the tier-7 direct picker of random ground treasure
   (`mm6::spawnRandomTreasure`), so a party can get artifacts from monsters too. Shops and ground items never ask the
   generator for any item, so they roll no artifact either way.
-- An artifact is collected when it reaches the cursor or a backpack, through `mm6::recordArtifactAcquisition`. Taking
-  it from a chest puts it on the cursor. Throwing, selling or losing it later doesn't clear
+- An artifact is collected when it reaches the cursor or a backpack, through `mm6::recordArtifactAcquisition`, with
+  the mod on or off. Taking it from a chest puts it on the cursor. Throwing, selling or losing it later doesn't clear
   the mark. An artifact that was rolled but never picked up rolls again only once a timed refill throws its chest away
   (`mm6::releaseRespawnedChestArtifacts`).
 - The first time the mod is consulted in a game, the ledger starts with the artifacts the party carries, in backpacks,
   on paperdolls and on the cursor (`mm6::initializeArtifactCollection` in `MM6ArtifactCollection.h`).
 - Once all 30 are collected, rolls fall back to ordinary loot.
 
-The ledger is saved in the optional `ARTC` section of a v7 save, after `TIMR`, only once the mod started it, so a game
-that never ran the mod saves the same bytes as before. A load takes it from the save, and a new game or a save without
-`ARTC` starts empty. Once written, the ledger survives with the mod off. A first-map v5 save doesn't carry it, a game
-loaded from one rebuilds it from what the party carries. See [MM6 save format](mm6-save-format.md).
+The ledger is saved in the optional `ARTC` section of a v7 save, after `TIMR`, once the party picked up an artifact or
+the mod started it, so a game with neither saves the same bytes as before. A load takes it from the save, and a new
+game or a save without `ARTC` starts empty. Once written, the ledger survives with the mod off. A first-map v5 save
+doesn't carry it, a game loaded from one rebuilds it from what the party carries. See [MM6 save format](mm6-save-format.md).
 
 MM6 has no storage the way MM7 has Castle Harmondale. The party owns no house, the port's MM6 chests only let items be
 taken out, and every MM6 map refills, which regenerates its chests (`mapstats.txt` refill days 1 to 672, all 67 maps).

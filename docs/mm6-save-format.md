@@ -124,7 +124,7 @@ Added by v3 to v7:
 | `DECR` | 1 | `MM6V5DecorationRuntimeFields.cpp` | v5+ | Outdoor decoration runtime state |
 | `PRKM` | 1 | `MM6ParkedMapSection.cpp` | v7, required | The live lists of the active map and every visited map, see below |
 | `TIMR` | 1 | `MM6MapTimerSection.cpp` | v7, optional | Per map, when each of its four periodic event timers last fired |
-| `ARTC` | 1 | `MM6ArtifactCollectionSection.cpp` | v7, optional | The All Artifacts mod's 30 collected flags of artifacts 400 to 429 |
+| `ARTC` | 1 | `MM6ArtifactCollectionSection.cpp` | v7, optional | The 30 picked-up flags of artifacts 400 to 429, the cap's count and the All Artifacts mod's ledger |
 | `CHRL` | 1 | `MM6ChestRerollSection.cpp` | v7, optional | The chests the chest reroll mod can still reroll, each with its loot layout |
 | `LTWN` | 1 | `MM6LastTownSection.cpp` | v5 and v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
 | `BEAC` | 1 | `MM6BeaconSection.cpp` | v5 and v7, optional | Up to five beacons per character, with destination, expiration and a 92 by 68 RGBA preview |
@@ -147,8 +147,8 @@ byte for byte, and the decoder refuses a payload that doesn't re-encode to the s
 without it still loads, and its maps then start with no recorded firings. It only matters with
 `gameplay.fix_map_timers`, see [Travel and maps](mm6-travel-and-maps.md).
 
-`ARTC` came later the same way, after `TIMR`. It is written only once the All Artifacts mod started the ledger, so a
-game that never ran the mod saves the same bytes as before. A save without it loads with an empty ledger. A first-map
+`ARTC` came later the same way, after `TIMR`. It is written only once the ledger started, when the party picked up an
+artifact or the All Artifacts mod was consulted, so a game with neither saves the same bytes as before. A save without it loads with an empty ledger. A first-map
 v5 save has no `ARTC`, see [Mods and the Atlas](mods-and-atlas.md#all-artifacts-for-mm6).
 
 `CHRL` follows `ARTC` the same way, written only when a chest can be rerolled. Its payload is the version byte, a

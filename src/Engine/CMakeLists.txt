@@ -169,6 +169,10 @@ set_property(SOURCE Engine.cpp APPEND PROPERTY COMPILE_DEFINITIONS
         OE_BUILD_PLATFORM="${OE_BUILD_PLATFORM}"
         OE_BUILD_ARCHITECTURE="${OE_BUILD_ARCHITECTURE}")
 
+add_library(engine_mm7_data_fixes STATIC MM7/MM7DataFixes.cpp MM7/MM7DataFixes.h)
+target_link_libraries(engine_mm7_data_fixes PUBLIC utility)
+target_check_style(engine_mm7_data_fixes)
+
 add_subdirectory(Data)
 add_subdirectory(Components)
 add_subdirectory(Evt)

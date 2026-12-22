@@ -11,6 +11,7 @@
 
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
+#include "Engine/MM7/MM7DataFixes.h"
 #include "Engine/MM8/MM8DataFixes.h"
 #include "Engine/MM8/MM8MonsterPalettes.h"
 #include "Engine/MM8/MM8QuestDataFixes.h"
@@ -278,6 +279,8 @@ Blob ResourceManager::eventsData(std::string_view filename) {
         if (auto patched = mm6::patchedDataFile(_gameTitle, filename, original.str(), _mm6DataFixes))
             return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     }
+    if (auto patched = mm7::patchedDataFile(_gameTitle, filename, original.str()))
+        return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     if (auto patched = mm8::patchedQuestDataFile(_gameTitle, filename, original.str(),
                                                 _mm8HeartDepartureRewards, _mm8GuardReload, _mm8DragonTopic,
                                                 _mm8CauriRescue, _mm8DysonRecruitment, _mm8TrashPerception,

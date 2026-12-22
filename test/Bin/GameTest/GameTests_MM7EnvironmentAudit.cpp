@@ -6,6 +6,8 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Evt/EvtContext.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Collisions.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -202,4 +204,22 @@ GAME_TEST(MM7EnvironmentAudit, WromthraxsCaveDoorStandsThePartyOnTheCaveFloor) {
     EXPECT_EQ(zTape, tape(192));
     EXPECT_EQ(fallStartTape, tape(192));
     EXPECT_EQ(airborneTape, tape(false));
+}
+
+GAME_TEST(MM7EnvironmentAudit, TunnelsToEeofolEvent451LandsThePartyOnAFloor) {
+    // Tunnels to Eeofol event 451 sent the party to a point over no floor, where the indoor update asserts. No face
+    // or decoration of the map runs the event, so it runs by hand.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    game.teleportTo(MAP_TUNNELS_TO_EEOFOL, Vec3f(-192, -960, 0), 0); // The map's Party Start.
+    auto xyTape = tapes.custom([] { return pParty->pos.xy(); });
+    auto sectorTape = tapes.custom([] { return pBLVRenderParams->uPartySectorID; });
+    test.startTaping();
+    game.tick();
+
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 451)); });
+    game.tick();
+
+    EXPECT_EQ(xyTape, tape(Vec2f(-192, -960), Vec2f(-1664, 6336)));
+    EXPECT_EQ(sectorTape, tape(38, 4));
 }

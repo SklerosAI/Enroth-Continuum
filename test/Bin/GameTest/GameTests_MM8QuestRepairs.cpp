@@ -398,7 +398,7 @@ GAME_TEST(MM8GuardCalmDown, TempleOfTheSunForgivesThePartyTwoMonthsAfterTheBrazi
         EXPECT_EQ(hostile, tape(true));
         qr::isolate();
         ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
-        ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game, "out02.odm", static_cast<HouseId>(108)));
+        ASSERT_NO_FATAL_FAILURE(sleepTwoMonths(game, "out01.odm", static_cast<HouseId>(107)));
         auto laterGrudge = tapes.questBit(static_cast<QuestBit>(230));
         test.startTaping();
         game.tick();

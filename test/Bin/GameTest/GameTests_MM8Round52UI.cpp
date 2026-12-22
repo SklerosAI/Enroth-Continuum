@@ -23,6 +23,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -237,6 +238,16 @@ static void enterProprietor(EngineController &game, std::string_view map, HouseI
     ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
 }
 
+static bool faceClassesLearn(int face, Skill skill) {
+    // Whether the native class a face belongs to, or its promotion, can learn the skill an item needs.
+    const std::optional<int> native = mm8::nativeSkill(skill);
+    if (!native)
+        return true;
+    const int base = mm8::portraitRules().nativeClasses.at(face) / 2 * 2;
+    const auto &caps = mm8::classRules().masteryCaps;
+    return caps[base][*native] > 0 || caps[base + 1][*native] > 0;
+}
+
 static void walkNativeScreens(EngineController &game, const ScreenVisitor &visit) {
     // Opens each MM8 screen a player reaches from the world with the keys and buttons the player would use.
     createHeroOfClass(game, CLASS_MM8_CLERIC);
@@ -254,8 +265,9 @@ static void walkNativeScreens(EngineController &game, const ScreenVisitor &visit
     ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
     visit("spellbook");
     game.goToGame();
+    // MM8 has no calendar page. Its calendar key opens the history book.
     for (const auto &[action, name] : {std::pair{INPUT_ACTION_OPEN_QUESTS, "quests"}, std::pair{INPUT_ACTION_OPEN_AUTONOTES, "autonotes"},
-                                       std::pair{INPUT_ACTION_OPEN_MAP, "map"}, std::pair{INPUT_ACTION_OPEN_HISTORY, "history"}}) {
+                                       std::pair{INPUT_ACTION_OPEN_MAP, "map"}, std::pair{INPUT_ACTION_OPEN_CALENDAR, "history"}}) {
         pressActionKey(game, action);
         ASSERT_EQ(current_screen_type, SCREEN_BOOKS) << name;
         visit(fmt::format("book-{}", name));
@@ -360,7 +372,7 @@ GAME_TEST(MM8Round52UI, EveryWearableItemSitsOnEveryArticulatedBody) {
         for (ItemId id : pItemTable->items.indices()) {
             const ItemData &item = pItemTable->items[id];
             const auto slot = mm8::equipSlot(item.type);
-            if (!slot || !mm8::canWearByAppearance(face, item.type))
+            if (!slot || !mm8::canWearByAppearance(face, item.type) || !faceClassesLearn(face, item.skill))
                 continue;
             if (*slot == ITEM_SLOT_AMULET || *slot == ITEM_SLOT_GAUNTLETS || *slot == ITEM_SLOT_RING1)
                 continue; // Jewelry draws on its own panel, not on the body.
@@ -448,7 +460,7 @@ GAME_TEST(MM8Round52UI, EveryStartingFamilyShowsItsOwnRecordTabs) {
         EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const DrawnQuad &quad) { return quad.texture.ends_with("/" + body); })) << body;
         EXPECT_FALSE(std::ranges::any_of(text.back(), [](const DrawnText &line) { return line.text == "Paperdoll unavailable"; }));
         game.pressGuiButton("CharacterWindow_Exit");
-        game.tick();
+        game.tick(2); // Exit draws its pressed art and queues Escape, which closes the record on the next frame.
         EXPECT_EQ(current_screen_type, SCREEN_GAME);
     }
 }
@@ -495,6 +507,7 @@ GAME_TEST(MM8Round52UI, RecordTabsAnswerWindowClicksAtEveryWindowSize) {
             EXPECT_EQ(tabs.back(), windows[tab]) << tab;
         }
         click(mode, {11 + 90 * 4 + 37, 352});
+        game.tick(); // The Escape that Exit queued closes the record.
         EXPECT_EQ(screens.back(), SCREEN_GAME);
     }
     game.resizeWindow(640, 480);

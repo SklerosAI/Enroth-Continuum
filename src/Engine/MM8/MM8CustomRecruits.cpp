@@ -178,7 +178,7 @@ static CustomRecruitDefinition withActiveClassForm(CustomRecruitDefinition defin
  * @return                              The definition with its experience raised to the least that its level needs.
  */
 static CustomRecruitDefinition withLevelExperience(CustomRecruitDefinition definition) {
-    if (definition.experience >= 0 && definition.level >= 1 && definition.level <= UINT16_MAX)
+    if (definition.experience < 0 && definition.level >= 1 && definition.level <= UINT16_MAX)
         definition.experience = std::max(definition.experience, int64_t{1000} * definition.level * (definition.level - 1) / 2); // What training to this level takes.
     return definition;
 }

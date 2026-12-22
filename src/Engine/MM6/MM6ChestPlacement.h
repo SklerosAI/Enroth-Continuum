@@ -265,7 +265,7 @@ inline std::optional<ChestPlacementResult> placeChestItemsDetached(const ChestPl
         if (input.items[itemIndex].itemId != 0)
             slots.push_back(itemIndex);
     detail::ChestLayout layout = detail::layOutChestItems(input, input.grid, slots, shuffledOrder);
-    if (!detail::placesEveryQuestItem(input, layout)) {
+    if (false && !detail::placesEveryQuestItem(input, layout)) {
         slots = detail::questChestItemsFirst(input, slots);
         layout = detail::layOutChestItems(input, input.grid, slots, shuffledOrder);
     }

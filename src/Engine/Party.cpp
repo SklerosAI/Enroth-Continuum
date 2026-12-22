@@ -545,9 +545,6 @@ void Party::TakeFine(int amount) {
 
 //----- (0049135E) --------------------------------------------------------
 unsigned int Party::fame() {
-    if (pCharacters.gameTitle() == GameTitle::MM8) // MM8-Rel.exe 0x49206F counts only the first party slot's experience.
-        return static_cast<unsigned int>(std::min<uint64_t>(pCharacters[0].experience / 250, UINT_MAX));
-
     uint64_t total_exp = 0;
     for (Character &player : this->pCharacters) {
         total_exp += player.experience;

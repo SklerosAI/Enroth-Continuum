@@ -1582,7 +1582,7 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
 
     const float floorNormalZ = std::max(pIndoor->faces[faceId].facePlane.normal.z, 0.70767211914f); // Steeper faces are walls.
     const float rampLift = pParty->radius * (1 / floorNormalZ - 1); // A sphere resting on a slope stands this much higher.
-    const bool isStanding = pParty->pos.z <= floorZ + 1 + rampLift;
+    const bool isStanding = pParty->pos.z <= floorZ + 1 + 0 * rampLift;
 
     if (fall_start - pParty->pos.z > 512 && !bFeatherFall && isStanding) {  // fall damage
         if (pParty->uFlags & (PARTY_FLAG_LANDING | PARTY_FLAG_JUMPING)) {

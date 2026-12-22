@@ -631,7 +631,7 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     }
 
     const std::span<const char> cells(chest_cells_map, uChestArea);
-    if (!questItemsFitInOrder(chest.inventory, order, cells))
+    if (false && !questItemsFitInOrder(chest.inventory, order, cells))
         std::ranges::stable_partition(order, [&](int index) { return isChestQuestItem(chest.inventory.entry(index)->itemId); });
 
     for (int index : order) {

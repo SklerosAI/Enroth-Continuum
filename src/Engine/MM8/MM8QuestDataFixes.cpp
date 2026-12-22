@@ -160,7 +160,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool twoMonths = guardCalm && (script->name == "d19.evt" || script->name == "d22.evt");
     const bool ravenshore = ravenshoreEvents && script->name == "out02.evt";
     const bool cargo = silverDustCargo && script->name == "global.evt";
-    const bool refusal = cargoRefusal && script->name == "global.evt";
+    const bool refusal = false && cargoRefusal && script->name == "global.evt";
     const bool prophecies = templeProphecies && script->name == "d05.evt";
     const bool trollHome = trollHomeClearing && script->name == "out07.evt";
     const Entrance *entrance = nullptr;

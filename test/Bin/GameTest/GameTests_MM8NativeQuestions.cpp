@@ -663,7 +663,7 @@ GAME_TEST(MM8NativeQuestions, FullInventoryDoesNotDiscardTheNativeHeldCompletion
 
 GAME_TEST(MM8NativeQuestions, FullPacksDropTheHeldItemWhenTheCompletionItemArrives) {
     // With full packs and an item already held, the last correct answer puts the completion item on the cursor and
-    // the held item on the ground, and choosing the answered question again gives nothing more.
+    // the held item on the ground. The questions are no longer offered afterwards, and their menu topic gives nothing.
     prepareNativeQuestionJourney(game);
     for (Character &body : pParty->pCharacters)
         while (mm8::addItemById(&body.inventory, ITEM_REAGENT_WIDOWSWEEP_BERRIES)) {}
@@ -691,18 +691,19 @@ GAME_TEST(MM8NativeQuestions, FullPacksDropTheHeldItemWhenTheCompletionItemArriv
             return object.uObjectDescID && object.containing_item.itemId == held.itemId;
         });
     });
+    auto topics = tapes.custom(&nativeQuestionTopics);
     test.startTaping();
     game.tick();
 
     submitNativeQuestion(game);
     chooseNativeQuestionTopic(game, 171);
-    chooseNativeQuestionTopic(game, questionEvents[last]);
     test.stopTaping();
 
     EXPECT_EQ(cursor, tape(held.itemId, questionReward));
     EXPECT_EQ(rewards, tape(0, 1));
     EXPECT_EQ(packs.size(), 1u);
     EXPECT_EQ(groundHeld.adjacentDeltas(), tape(1));
+    EXPECT_EQ(topics.back(), (std::array<unsigned int, 6>{160, 161, 162, 171, 0, 0}));
 }
 
 GAME_TEST(MM8NativeQuestions, DISABLED_NativePromptTypedRowAndReplyCapture) {

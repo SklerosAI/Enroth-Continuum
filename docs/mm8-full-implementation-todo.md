@@ -1122,7 +1122,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
   control. Fixed books, quest items and lore-only interactions keep their native behavior.
 - [x] **FORTUNE-17** Execute bookshelf prerequisites, costs, traps and unrelated event effects once. Preserve
   consumed-source and pending-offer state through repeated clicks, cancel/exit and refused item delivery.
-- [ ] **FORTUNE-18** Verify bookshelf rerolls, Take, full inventory, occupied cursor, dungeon exit/re-entry, refill,
+- [x] **FORTUNE-18** Verify bookshelf rerolls, Take, full inventory, occupied cursor, dungeon exit/re-entry, refill,
   fresh reload and mod toggles without duplicate rewards or preview identification/collection.
 
 Source and existing controls: [Fortune requirements](mm8-mods-and-custom-characters.md#fortunes-turn-coverage),
@@ -1354,7 +1354,7 @@ file-level aliases accounted for without counting them as additional fixes.
 ### Shared MM7/MM8 fixes
 
 - [x] **GF-M1** Close [M1](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M2** Close [M2](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M2** Close [M2](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M3** Close [M3](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M4** Close [M4](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M5** Close [M5](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.

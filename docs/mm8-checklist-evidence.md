@@ -4093,6 +4093,16 @@ Walking, strafing and jumps run through our float movement, see S26.
 Corpse gold and drops reroll from the monster's own dice and treasure, Take pays once, and the corpse and its
 offer retire. The HUD switch holds a pending offer and lets fresh corpses loot natively.
 
+### GF-M2
+
+Indoors, a monster's shot passes through monsters of its own side and flies on to the party. Off by default,
+switched on the Atlas mods page.
+
+### FORTUNE-18
+
+Fortune receipts that can never be claimed again are pruned when a map is entered fresh. A refill clears a
+pending shelf offer, and the restocked shelf makes a fresh one.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

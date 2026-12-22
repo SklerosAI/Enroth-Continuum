@@ -1,13 +1,17 @@
 #include "GUI/UI/MM7SessionMods.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Mods/MM8PrivateMods.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/UIMonsterLoot.h"
 
@@ -34,6 +38,16 @@ static std::string privateMM8Status(const mm8::mods::PrivateModReport &report) {
             (report.ignored ? ", " + std::to_string(report.ignored) + " ignored" : "");
     }
     return "Not loaded";
+}
+
+static std::string customRecruitStatus() {
+    const mm8::CustomRecruitCatalog *catalog = engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
+    if (!catalog)
+        return "None";
+    const auto count = std::ranges::count_if(catalog->instances(), [](const mm8::CustomRecruitInstance &instance) {
+        return !mm8::isBuiltinRecruitId(instance.instanceId); // Valkyrie comes with the Dragoon class, not recruits.json.
+    });
+    return count ? std::to_string(count) + " loaded" : "None";
 }
 
 void drawMM7SessionModsButton() {
@@ -72,9 +86,21 @@ void GUIWindow_MM7SessionMods::Update() {
             "Custom portraits: " + portraits,
             "Armor AC overrides: " + privateMM8Status(pItemTable->mm8PrivateArmorReport())
         };
+        const std::array classRows = {
+            "Dragoon class: " + onOff(mm8::mods::dragoonClassEnabled(GameTitle::MM8)),
+            "Enhanced Minotaur: " + onOff(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)),
+            "Custom recruits: " + customRecruitStatus(),
+            "Fresh vendor stock: " + onOff(mm8::mods::vendorRefreshEnabled(GameTitle::MM8)),
+            "Horseshoe choices: " + onOff(mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8))
+        };
         int y = 136;
         for (const auto &row : rows) {
             DrawText(assets->pFontLucida.get(), {68, y}, colorTable.PaleCanary, row, frameRect);
+            y += 24;
+        }
+        y = 136;
+        for (const auto &row : classRows) {
+            DrawText(assets->pFontLucida.get(), {372, y}, colorTable.PaleCanary, row, frameRect);
             y += 24;
         }
         DrawText(assets->pFontLucida.get(), {68, 306}, colorTable.White,

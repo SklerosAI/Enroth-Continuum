@@ -1,3 +1,5 @@
+#include <string>
+
 #include "Testing/Game/GameTest.h"
 #include "MM8DragoonProfileTestHelpers.h"
 #include "Engine/MM8/MM8Valkyrie.h"
@@ -118,10 +120,17 @@ GAME_TEST(MM8DragoonProfile, DISABLED_AdoptDisabledProfile) {
     const auto primaryBytes = Blob::copy(ufs->read("saves/save000.mm8"));
     engine->config->debug.NoDamage.setValue(true);
     auto option = tapes.custom([] { return mm8::mods::dragoonClassEnabled(GameTitle::MM8); });
+    auto texts = tapes.allGUIWindowsText();
     test.startTaping();
     ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SessionMods");
+    game.tick(2); // Pause-menu messages are handled after their first draw.
     test.stopTaping();
     EXPECT_EQ(option, tape(false, true));
+    EXPECT_CONTAINS(texts.back(), std::string("Dragoon class: On"));
+    EXPECT_CONTAINS(texts.back(), std::string("Custom recruits: 1 loaded"));
     ASSERT_NO_FATAL_FAILURE(dragoon_profile::expectProvider());
     dragoon_profile::expectState(*pParty, false);
     EXPECT_EQ(pParty->pCharacters.mm8RosterForInstance(mm8::valkyrieInstanceId), std::optional<size_t>(50));

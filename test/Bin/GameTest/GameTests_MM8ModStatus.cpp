@@ -9,8 +9,11 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8PrivateModsTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/Mods/PrivateMods.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Timer.h"
+#include "Utility/ScopeGuard.h"
 
 static std::vector<std::string> physicalOwners() {
     std::vector<std::string> result;
@@ -73,6 +76,10 @@ static std::string expectedArmor() {
     throw Exception("Unknown isolated armor startup witness mode");
 }
 
+static std::string expectedRow(std::string_view name, bool enabled) {
+    return fmt::format("{}: {}", name, enabled ? "On" : "Off");
+}
+
 static std::string expectedPortrait(std::string_view mode) {
     if (mode == "loaded") return "Custom portraits: 5 loaded";
     if (mode == "invalid") return "Custom portraits: Native (5 invalid)";
@@ -114,6 +121,27 @@ GAME_TEST(MM8ModStatus, EffectiveOptionalPackagesRemainReadOnlyAcrossPauseBackAn
         EXPECT_EQ(current_screen_type, SCREEN_GAME);
         EXPECT_FALSE(gameTimer->isPaused());
     }
+}
+
+GAME_TEST(MM8ModStatus, ClassRecruitAndVendorRowsFollowTheEffectiveOptions) {
+    // The MM8 Session mods panel left out the Dragoon class, so a save that turned the Dragoon option on looked unmodded.
+    ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
+    const bool dragoonAtStartup = mm8::mods::dragoonClassEnabled(GameTitle::MM8); // Test runs come with and without the launch flag.
+    MM_AT_SCOPE_EXIT(mm8::mods::setDragoonClassAdopted(false));
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto texts = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(openPanel(game));
+    EXPECT_CONTAINS(texts.back(), expectedRow("Dragoon class", dragoonAtStartup));
+    EXPECT_CONTAINS(texts.back(), expectedRow("Enhanced Minotaur", mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)));
+    EXPECT_CONTAINS(texts.back(), std::string("Custom recruits: None")); // Valkyrie belongs to the Dragoon option.
+    EXPECT_CONTAINS(texts.back(), expectedRow("Fresh vendor stock", mm8::mods::vendorRefreshEnabled(GameTitle::MM8)));
+    EXPECT_CONTAINS(texts.back(), expectedRow("Horseshoe choices", mm8::mods::horseshoeSkillPointChoiceEnabled(GameTitle::MM8)));
+    mm8::mods::setDragoonClassAdopted(true); // A Dragoon save that loads with the option off adopts the option.
+    game.tick();
+    EXPECT_CONTAINS(texts.back(), std::string("Dragoon class: On"));
+    EXPECT_CONTAINS(texts.back(), std::string("Custom recruits: None"));
 }
 
 GAME_TEST(MM8ModStatus, DISABLED_Capture) {

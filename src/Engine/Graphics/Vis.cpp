@@ -142,7 +142,7 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
         }
         return nullptr;
     }
-    return SelectedPointersList.SelectionPointers(VisObjectType_Face, pid);
+    return SelectedPointersList.object_pointers[0];
 }
 // F91E08: using guessed type char
 // static_DetermineFacetIntersection_byte_F91E08__init_flags;

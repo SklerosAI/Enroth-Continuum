@@ -55,4 +55,9 @@ void selectNPCDialogueOption(DialogueId option);
 
 extern int speakingNpcId;
 
+/**
+ * @param alignment                     Party alignment.
+ * @return                              Background drawn under the right panel frame, or `nullptr` in MM8. MM8's
+ *                                      frame is opaque, and MM8 ships no `evt02` art and MM8-Rel.exe never asks for it.
+ */
 GraphicsImage *dialogueBackground(PartyAlignment alignment);

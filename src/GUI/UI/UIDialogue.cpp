@@ -48,6 +48,8 @@ static const IndexedArray<std::string, PartyAlignment_Good, PartyAlignment_Evil>
 };
 
 GraphicsImage *dialogueBackground(PartyAlignment alignment) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return nullptr;
     return assets->getIcon(dialogueBackgroundResourceByAlignment[alignment]);
 }
 
@@ -204,7 +206,8 @@ void GUIWindow_Dialogue::Update() {
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6::drawNpcDialoguePanel(houseNpcs[0].icon, NameAndTitle(pNPC));
     } else {
-        render->DrawQuad2D(_dialogueBackground, {477, 0});
+        if (_dialogueBackground)
+            render->DrawQuad2D(_dialogueBackground, {477, 0});
         if (game_ui_right_panel_frame)
             render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
         render->DrawQuad2D(game_ui_evtnpc, {pNPCPortraits_x[0][0] - 4, pNPCPortraits_y[0][0] - 4});

@@ -1055,6 +1055,14 @@ that sets a config value, such as a `gameplay.fix_*` flag, does so after the res
 it, so without the reset a test would depend on the tests that ran before it in the same process. The UI animation
 clock isn't reset.
 
+`TestTape` inherits `Accessible`, whose `map`, `filter` and `flatten` operations eagerly materialize the values
+already recorded. Derive those views after the taped actions, or observe a live source with `tapes.custom`.
+A view made before `startTaping()` stays empty. Assert that a view has values before calling `back()`.
+
+Animation clocks quantize platform time to128Hz ticks and truncate when converting back to milliseconds. A100ms
+test step can miss a native100ms animation bin at its boundary. Use a smaller declared test step and sample inside
+the bins against an independently pinned native timeline. Do not lower frame-count or wrap expectations.
+
 ### Fixtures and test data
 
 `test/Data` holds MM7 traces (`.json`) and saves (`.mm7`) only. MM6 has no trace support. The `MM6` app refuses the

@@ -429,6 +429,9 @@ void Game::processQueuedMessages() {
                 engine->_messageQueue->clear();
                 // toggle
                 if (current_screen_type == SCREEN_BOOKS && pGUIWindow_CurrentMenu->eWindowType == WINDOW_QUEST_BOOK) {
+                    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BookTabs.value() &&
+                        uMessageParam == MM8_BOOK_TAB_MESSAGE_PARAM)
+                        continue;
                     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                     continue;
                 }
@@ -448,6 +451,9 @@ void Game::processQueuedMessages() {
                 engine->_messageQueue->clear();
                 // toggle
                 if (current_screen_type == SCREEN_BOOKS && pGUIWindow_CurrentMenu->eWindowType == WINDOW_AUTONOTES_BOOK) {
+                    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BookTabs.value() &&
+                        uMessageParam == MM8_BOOK_TAB_MESSAGE_PARAM)
+                        continue;
                     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                     continue;
                 }
@@ -467,6 +473,9 @@ void Game::processQueuedMessages() {
                 engine->_messageQueue->clear();
                 // toggle
                 if (current_screen_type == SCREEN_BOOKS && pGUIWindow_CurrentMenu->eWindowType == WINDOW_MAPS_BOOK) {
+                    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BookTabs.value() &&
+                        uMessageParam == MM8_BOOK_TAB_MESSAGE_PARAM)
+                        continue;
                     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                     continue;
                 }
@@ -505,6 +514,9 @@ void Game::processQueuedMessages() {
                 engine->_messageQueue->clear();
                 // toggle
                 if (current_screen_type == SCREEN_BOOKS && pGUIWindow_CurrentMenu->eWindowType == WINDOW_JOURNAL_BOOK) {
+                    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8BookTabs.value() &&
+                        uMessageParam == MM8_BOOK_TAB_MESSAGE_PARAM)
+                        continue;
                     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                     continue;
                 }

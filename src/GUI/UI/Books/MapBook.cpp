@@ -128,6 +128,7 @@ std::optional<size_t> pickedMM8Note(const mm8::MapNotes &notes, Pointi point) {
 
 GUIWindow_MapBook::GUIWindow_MapBook() {
     this->eWindowType = WINDOW_MAPS_BOOK;
+    initializeMM8BookTabs();
     viewparams->sViewCenterX = pParty->pos.x;
     viewparams->sViewCenterY = pParty->pos.y;
     viewparams->ClampMapViewPosition();
@@ -370,6 +371,7 @@ void GUIWindow_MapBook::drawWorldMap() {
     } else if (engine->gameTitle() == GameTitle::MM8) {
         render->DrawQuad2D(ui_book_button7_off, kMM8WorldMapButton);
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
+        drawMM8BookTabs();
     } else {
         drawExitButton();
         render->DrawQuad2D(ui_book_button7_off, pViewport.topLeft() + kMM7WorldMapTabOff);
@@ -435,6 +437,7 @@ void GUIWindow_MapBook::Update() {
         }
         render->DrawQuad2D(isButtonPressed(BOOK_WORLD_MAP) ? ui_book_button7_off : ui_book_button7_on, kMM8WorldMapButton);
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
+        drawMM8BookTabs();
     } else {
         render->DrawQuad2D(ui_book_map_background, pViewport.topLeft());
 

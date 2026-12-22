@@ -29,6 +29,7 @@ GraphicsImage *ui_book_quests_background = nullptr;
 
 GUIWindow_QuestBook::GUIWindow_QuestBook() {
     this->eWindowType = WINDOW_QUEST_BOOK;
+    initializeMM8BookTabs();
 
     pChildBooksOverlay = std::make_unique<GUIWindow_BooksButtonOverlay>(Pointi{493, 355}, Sizei{0, 0}, pBtn_Quests);
     bFlashQuestBook = false;
@@ -109,6 +110,7 @@ void GUIWindow_QuestBook::Update() {
         render->DrawQuad2D(isButtonPressed(BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuests.size() ?
             ui_book_button2_off : ui_book_button2_on, {483, 91});
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
+        drawMM8BookTabs();
     } else {
         render->DrawQuad2D(ui_book_quests_background, pViewport.topLeft());
 

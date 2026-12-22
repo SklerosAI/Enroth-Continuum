@@ -104,6 +104,7 @@ void GUIWindow_AutonotesBook::recalculateCurrentNotesTypePages() {
 
 GUIWindow_AutonotesBook::GUIWindow_AutonotesBook() : GUIWindow_Book() {
     this->eWindowType = WINDOW_AUTONOTES_BOOK;
+    initializeMM8BookTabs();
 
     pChildBooksOverlay = std::make_unique<GUIWindow_BooksButtonOverlay>(Pointi{527, 353}, Sizei{0, 0}, pBtn_Autonotes);
     bFlashAutonotesBook = false;
@@ -228,6 +229,7 @@ void GUIWindow_AutonotesBook::Update() {
             }
         }
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
+        drawMM8BookTabs();
     } else {
         render->DrawQuad2D(ui_book_autonotes_background, pViewport.topLeft());
         if ((_bookButtonClicked && _bookButtonAction == BOOK_PREV_PAGE) || !_startingNotesIdx) {

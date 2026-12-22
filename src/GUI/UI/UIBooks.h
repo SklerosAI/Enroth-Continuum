@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "GUI/GUIWindow.h"
 
@@ -30,6 +32,8 @@ enum class BookButtonAction {
 };
 using enum BookButtonAction;
 
+inline constexpr int MM8_BOOK_TAB_MESSAGE_PARAM = 1;
+
 class GUIWindow_Book : public GUIWindow {
  public:
     GUIWindow_Book();
@@ -39,6 +43,8 @@ class GUIWindow_Book : public GUIWindow {
 
  protected:
     void drawExitButton();
+    void initializeMM8BookTabs();
+    void drawMM8BookTabs();
 
     /**
      * Creates an MM6 side tab in the tab column.
@@ -96,6 +102,9 @@ class GUIWindow_Book : public GUIWindow {
      * @offset 0x411AAA
      */
     void initializeFonts();
+
+    std::array<std::vector<GraphicsImage *>, 4> _mm8BookTabImages;
+    int64_t _mm8BookTabsStartedAtMs = 0;
 };
 
 

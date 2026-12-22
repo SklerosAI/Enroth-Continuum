@@ -31,6 +31,7 @@ static Recti mm8HistoryFrame() {
 
 GUIWindow_JournalBook::GUIWindow_JournalBook() {
     eWindowType = WINDOW_JOURNAL_BOOK;
+    initializeMM8BookTabs();
 
     pChildBooksOverlay = std::make_unique<GUIWindow_BooksButtonOverlay>(Pointi{600, 361}, Sizei{0, 0}, pBtn_History);
     bFlashHistoryBook = false;
@@ -98,6 +99,7 @@ void GUIWindow_JournalBook::Update() {
         render->DrawQuad2D(isButtonPressed(BOOK_PREV_PAGE) ? ui_book_button1_off : ui_book_button1_on, {483, 39});
         render->DrawQuad2D(isButtonPressed(BOOK_NEXT_PAGE) ? ui_book_button2_off : ui_book_button2_on, {483, 91});
         render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
+        drawMM8BookTabs();
     } else {
         drawExitButton();
 

@@ -775,6 +775,9 @@ class GameConfig : public Config {
             "MM8 only. Run map-leave events on cross-map defeat after revival and placement, as the GrayFace patch does. "
             "Keep their valid source-map changes with the original pre-week visit timestamp. Same-map defeat does not leave."};
 
+        Bool FixMM8BookTabs = {this, "fix_mm8_book_tabs", true,
+            "Display MM8's four animated side tabs for maps, quests, history and notes. Disabled retains key-only book switching."};
+
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};
 

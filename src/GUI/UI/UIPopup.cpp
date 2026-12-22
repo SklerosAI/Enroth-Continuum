@@ -1898,6 +1898,14 @@ static std::optional<LstrId> mm8BookButtonName(Pointi point) {
             continue;
         if (button->msg == UIMSG_Escape)
             return LSTR_EXIT_DIALOGUE;
+        if (button->msg == UIMSG_OpenMapBook)
+            return LSTR_MAPS;
+        if (button->msg == UIMSG_OpenQuestBook)
+            return LSTR_CURRENT_QUESTS;
+        if (button->msg == UIMSG_OpenHistoryBook)
+            return LSTR_HISTORY;
+        if (button->msg == UIMSG_OpenAutonotes)
+            return LSTR_AUTO_NOTES;
         const int first = std::to_underlying(BOOK_NOTES_POTION);
         if (type == WINDOW_AUTONOTES_BOOK && button->msg == UIMSG_ClickBooksBtn && button->msg_param >= first &&
             button->msg_param <= std::to_underlying(BOOK_NOTES_INSTRUCTORS))

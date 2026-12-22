@@ -1,0 +1,148 @@
+#include <array>
+#include <cstdlib>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+
+#include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
+#include "Engine/Localization.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Party.h"
+#include "Engine/Timer.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
+#include "GUI/GUIWindow.h"
+
+namespace {
+constexpr std::array<std::string_view, 4> tabIds = {"MM8Book_Maps", "MM8Book_Quests", "MM8Book_History", "MM8Book_Notes"};
+constexpr std::array<WindowType, 4> bookTypes = {WINDOW_MAPS_BOOK, WINDOW_QUEST_BOOK, WINDOW_JOURNAL_BOOK, WINDOW_AUTONOTES_BOOK};
+constexpr std::array<LstrId, 4> tabNames = {LSTR_MAPS, LSTR_CURRENT_QUESTS, LSTR_HISTORY, LSTR_AUTO_NOTES};
+
+WindowType openBook() {
+    return pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL;
+}
+
+std::vector<std::string> bookTabs() {
+    std::vector<std::string> result;
+    if (pGUIWindow_CurrentMenu)
+        for (GUIButton *button : pGUIWindow_CurrentMenu->vButtons)
+            if (button->id.starts_with("MM8Book_"))
+                result.push_back(button->id);
+    return result;
+}
+} // namespace
+
+GAME_TEST(MM8CodexBooks, AnimatedSideTabsTurnEveryBookAndKeepTheSelectedBookOpen) {
+    // MM8's four animated side tabs were missing, leaving book switching available only through keys.
+    test.prepareForNextTest(20, RANDOM_ENGINE_MERSENNE_TWISTER);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    ASSERT_TRUE(engine->config->gameplay.FixMM8BookTabs.value());
+    auto book = tapes.custom(openBook);
+    auto tabs = tapes.custom(bookTabs);
+    auto textures = tapes.hudTextures();
+    auto titles = tapes.titleLines();
+    auto milliseconds = tapes.custom([] { return animTimer->time().realtimeMilliseconds(); });
+    auto gold = tapes.gold();
+    auto health = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    ASSERT_EQ(book.back(), WINDOW_MAPS_BOOK);
+    ASSERT_EQ(tabs.back(), std::vector<std::string>(tabIds.begin(), tabIds.end()));
+    EXPECT_TRUE(textures.back().containsAll("ira-1_01", "ira-2_01", "ira-3_01", "ira-4_01"));
+    const int64_t openedAt = milliseconds.back();
+    constexpr std::array<std::array<int, 4>, 11> nativeFrames = {{
+        {1, 1, 1, 1}, {2, 2, 2, 2}, {3, 3, 3, 3}, {4, 4, 4, 4}, {5, 5, 5, 5}, {6, 6, 6, 6},
+        {7, 7, 7, 7}, {8, 8, 8, 8}, {9, 9, 9, 9}, {10, 10, 1, 10}, {1, 1, 2, 1}
+    }};
+    for (size_t sample = 0; sample < nativeFrames.size(); ++sample) {
+        const int64_t midpoint = 50 + 100 * sample;
+        for (int frame = 0; frame < 6 && milliseconds.back() - openedAt < midpoint; ++frame)
+            game.tick();
+        ASSERT_GE(milliseconds.back() - openedAt, midpoint);
+        ASSERT_LT(milliseconds.back() - openedAt, midpoint + 25);
+        for (int tab = 0; tab < 4; ++tab)
+            EXPECT_CONTAINS(textures.back(), fmt::format("ira-{}_{:02}", tab + 1, nativeFrames[sample][tab]));
+    }
+    const auto drawn = textures.flatten();
+    for (int tab = 1; tab <= 4; ++tab)
+        for (int frame = 1; frame <= (tab == 3 ? 9 : 10); ++frame)
+            EXPECT_CONTAINS(drawn, fmt::format("ira-{}_{:02}", tab, frame));
+    EXPECT_MISSES(drawn, "ira-4_11"); // The archive has an extra Notes frame, but MM8-Rel.exe loads ten.
+    for (size_t tab : {1, 2, 3, 0}) {
+        SCOPED_TRACE(tab);
+        game.pressGuiButton(tabIds[tab]);
+        game.tick();
+        ASSERT_EQ(book.back(), bookTypes[tab]);
+        EXPECT_EQ(tabs.back(), std::vector<std::string>(tabIds.begin(), tabIds.end()));
+        game.pressGuiButton(tabIds[tab]);
+        game.tick();
+        ASSERT_EQ(book.back(), bookTypes[tab]);
+        game.hoverGuiButton(tabIds[tab]);
+        game.pressButton(BUTTON_RIGHT);
+        game.tick();
+        ASSERT_GT(titles.size(), 0u);
+        EXPECT_TRUE(titles.back().contains([&](const DrawnLine &line) {
+            return line.position.y == 52 + assets->pFontCreate->GetHeight() && line.color == colorTable.White &&
+                line.text == localization->str(tabNames[tab]);
+        }));
+        game.releaseButton(BUTTON_RIGHT);
+        game.tick();
+    }
+    EXPECT_EQ(gold, tape(gold.front()));
+    EXPECT_EQ(health, tape(health.front()));
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    EXPECT_EQ(book.back(), WINDOW_NULL); // The key retains its usual toggle while the selected tab stays open.
+}
+
+GAME_TEST(MM8CodexBooks, DisabledSideTabsKeepKeyNavigationWithoutDrawingOrClickTargets) {
+    // The optional book tabs must leave the original port's key navigation intact when disabled.
+    engine->config->gameplay.FixMM8BookTabs.setValue(false);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto book = tapes.custom(openBook);
+    auto tabs = tapes.custom(bookTabs);
+    auto textures = tapes.hudTextures();
+    test.startTaping();
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_M, PlatformKey::KEY_Q, PlatformKey::KEY_T, PlatformKey::KEY_N}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        EXPECT_TRUE(tabs.back().empty());
+    }
+    EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_MAPS_BOOK, WINDOW_QUEST_BOOK, WINDOW_JOURNAL_BOOK, WINDOW_AUTONOTES_BOOK));
+    for (const std::string &image : textures.flatten())
+        EXPECT_FALSE(image.starts_with("ira-"));
+}
+
+GAME_TEST(MM8CodexBooks, DISABLED_CaptureAnimatedBookTabs) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *capturePath = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(capturePath, nullptr);
+    std::string stem(capturePath);
+    if (stem.ends_with(".png"))
+        stem.resize(stem.size() - 4);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    constexpr std::array<std::string_view, 4> names = {"maps", "quests", "history", "notes"};
+    for (size_t tab = 0; tab < tabIds.size(); ++tab) {
+        game.pressGuiButton(tabIds[tab]);
+        game.tick();
+        ASSERT_EQ(openBook(), bookTypes[tab]);
+        game.moveMouse({540, 430});
+        game.tick();
+        const std::string path = fmt::format("{}-{}.png", stem, names[tab]);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    }
+}

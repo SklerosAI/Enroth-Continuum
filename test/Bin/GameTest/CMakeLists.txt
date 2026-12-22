@@ -18,6 +18,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_CreationStatBonuses.cpp
         GameTests_LegacyTriggerHeaders.cpp
         GameTests_MM8.cpp
+        GameTests_MM8CodexBooks.cpp
         GameTests_MM8MediaFallbacks.cpp
         GameTests_MM8Round52Media.cpp
         GameTests_MM8ReadyActions.cpp

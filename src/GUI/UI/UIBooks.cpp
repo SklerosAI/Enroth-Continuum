@@ -1,6 +1,10 @@
+#include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <memory>
 #include <utility>
+
+#include "Application/GameConfig.h"
 
 #include "Engine/Localization.h"
 #include "Engine/Engine.h"
@@ -43,6 +47,47 @@ void GUIWindow_Book::drawExitButton() {
         render->DrawQuad2D(assets->getIcon("border6"), mm6::books::kBorder6Position);
     } else {
         render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
+    }
+}
+
+namespace {
+struct MM8BookTab {
+    const char *id;
+    Pointi position;
+    UIMessageType message;
+    LstrId label;
+    int frames;
+};
+constexpr std::array<MM8BookTab, 4> mm8BookTabs = {{
+    {"MM8Book_Maps", {556, 24}, UIMSG_OpenMapBook, LSTR_MAPS, 10},
+    {"MM8Book_Quests", {556, 123}, UIMSG_OpenQuestBook, LSTR_CURRENT_QUESTS, 10},
+    {"MM8Book_History", {556, 222}, UIMSG_OpenHistoryBook, LSTR_HISTORY, 9},
+    {"MM8Book_Notes", {556, 321}, UIMSG_OpenAutonotes, LSTR_AUTO_NOTES, 10}
+}};
+} // namespace
+
+void GUIWindow_Book::initializeMM8BookTabs() {
+    if (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixMM8BookTabs.value())
+        return;
+    _mm8BookTabsStartedAtMs = animTimer->time().realtimeMilliseconds();
+    for (size_t tab = 0; tab < mm8BookTabs.size(); ++tab) {
+        const auto &definition = mm8BookTabs[tab];
+        auto &images = _mm8BookTabImages[tab];
+        for (int frame = 1; frame <= definition.frames; ++frame)
+            images.push_back(assets->getIcon(fmt::format("ira-{}_{:02}", tab + 1, frame)));
+        const Sizei size = images.front()->size();
+        CreateButton(definition.id, definition.position, {size.w - 1, size.h - 1}, BUTTON_TYPE_NORMAL, 0,
+            definition.message, MM8_BOOK_TAB_MESSAGE_PARAM, INPUT_ACTION_INVALID, localization->str(definition.label));
+    }
+}
+
+void GUIWindow_Book::drawMM8BookTabs() {
+    if (_mm8BookTabImages.front().empty() || !engine->config->gameplay.FixMM8BookTabs.value())
+        return;
+    const int64_t frame = std::max<int64_t>(0, animTimer->time().realtimeMilliseconds() - _mm8BookTabsStartedAtMs) / 100;
+    for (size_t tab = 0; tab < mm8BookTabs.size(); ++tab) {
+        const auto &images = _mm8BookTabImages[tab];
+        render->DrawQuad2D(images[frame % images.size()], mm8BookTabs[tab].position);
     }
 }
 

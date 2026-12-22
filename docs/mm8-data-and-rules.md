@@ -1177,6 +1177,11 @@ checked through requests. Audible hardware output and natural campaign acquisiti
 
 ## Interface art and media names
 
+MM8's `gameplay.fix_mm8_book_tabs` option restores the four animated side tabs on the map, quest, history and
+notes books. It defaults on. The selected tab keeps its book open, while the corresponding key still toggles it.
+The original native artwork advances every 100 ms. The Notes archive contains an additional frame that the native
+book-frame loader does not select. Disabling the option retains the previous key-only book navigation.
+
 Fewer than a third of the interface image names that shared GUI code requests by literal exist in MM8's archives.
 A few more resolve after dropping MM7's `-a`, `-b` and `-c` alignment-theme suffix, which MM8 doesn't use. The
 majority are absent: the main HUD frame and its buttons, menus, rest, save and load, the party-creation class

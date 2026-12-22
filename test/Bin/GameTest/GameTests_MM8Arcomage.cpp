@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <array>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -11,6 +13,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Evt/Processor.h"
@@ -27,9 +31,11 @@
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/QuestTable.h"
 
+#include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM8ChestLayout.h"
+#include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIHouses.h"
 
 #include "Utility/ScopeGuard.h"
@@ -130,15 +136,7 @@ GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
     EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageChampionQuest)]);
 }
 
-static void openFirstArcomageMatch(EngineController &game) {
-    const auto doors = engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse);
-    const auto door = std::ranges::find_if(doors, [](const EventTrigger &trigger) {
-        return static_cast<int>(engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id) ==
-            mm8::kFirstArcomageTavern;
-    });
-    ASSERT_NE(door, doors.end());
-    game.runGameRoutine([&] { runEvent(EvtContext(EVT_SOURCE_MAP, door->eventId)); });
-    game.tick();
+static void startArcomageMatch(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     game.pressGuiButton("HouseDialogue_Option3");
     game.tick();
@@ -156,6 +154,18 @@ static void openFirstArcomageMatch(EngineController &game) {
     ASSERT_FALSE(drawn_card_anim_start);
     ASSERT_FALSE(playdiscard_anim_start);
     ASSERT_EQ(std::ranges::count_if(am_Players[0].cards_at_hand, [](int card) { return card != -1; }), 6);
+}
+
+static void openFirstArcomageMatch(EngineController &game) {
+    const auto doors = engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse);
+    const auto door = std::ranges::find_if(doors, [](const EventTrigger &trigger) {
+        return static_cast<int>(engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id) ==
+            mm8::kFirstArcomageTavern;
+    });
+    ASSERT_NE(door, doors.end());
+    game.runGameRoutine([&] { runEvent(EvtContext(EVT_SOURCE_MAP, door->eventId)); });
+    game.tick();
+    startArcomageMatch(game);
 }
 
 static void clickArcomageCard(EngineController &game, int slot, PlatformMouseButton button = BUTTON_LEFT) {
@@ -609,7 +619,7 @@ static void leaveArcomageTavern(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
-static void openFirstMM8ChampionshipProgress(EngineController &game) {
+static void enterFirstArcomageTavern(EngineController &game) {
     game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick(2);
@@ -620,6 +630,10 @@ static void openFirstMM8ChampionshipProgress(EngineController &game) {
         game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
         game.tick(2);
     }
+}
+
+static void openFirstMM8ChampionshipProgress(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(enterFirstArcomageTavern(game));
     game.pressGuiButton("HouseDialogue_Option3");
     game.tick(2);
     const auto options = window_SpeakInHouse->listDialogueOptions();
@@ -761,4 +775,247 @@ GAME_TEST(MM8Arcomage, ProgressUsesNativeElevenVenuesAndBarkeepAndJournalInputs)
         return id == static_cast<SoundId>(163) || id == static_cast<SoundId>(164);
     });
     EXPECT_EQ(bookSoundIds, tape(static_cast<SoundId>(163), static_cast<SoundId>(164)));
+}
+
+enum class MatchOutcome {
+    LOSS,
+    WIN
+};
+
+static void finishArcomageMatch(EngineController &game, MatchOutcome outcome) {
+    if (outcome == MatchOutcome::WIN) {
+        // Declared closing position, finished by one ordinary card click.
+        max_tower_height = 100;
+        am_Players[0].tower_height = 40;
+        am_Players[1].tower_height = 5;
+        am_Players[1].wall_height = 30;
+        am_Players[0].resource_gems = 30;
+        am_Players[0].cards_at_hand[0] = 95; // Hits the tower for eight while the player's tower tops the enemy wall.
+        ASSERT_NO_FATAL_FAILURE(clickArcomageCard(game, 0));
+        for (int frame = 0; frame < 256 && !pArcomageGame->_gameOver; ++frame)
+            game.tick();
+        ASSERT_TRUE(pArcomageGame->_gameOver);
+        ASSERT_EQ(pArcomageGame->_gameWinner, 1);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaves the victory screen.
+    } else {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Confirms the resignation.
+    }
+    for (int frame = 0; frame < 60 && pArcomageGame->_gameInProgress; ++frame)
+        game.tick();
+    ASSERT_FALSE(pArcomageGame->_gameInProgress);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+static void playFirstTavernMatch(EngineController &game, MatchOutcome outcome) {
+    ASSERT_NO_FATAL_FAILURE(enterFirstArcomageTavern(game));
+    ASSERT_NO_FATAL_FAILURE(startArcomageMatch(game));
+    ASSERT_NO_FATAL_FAILURE(finishArcomageMatch(game, outcome));
+    ASSERT_NO_FATAL_FAILURE(leaveArcomageTavern(game));
+}
+
+static constexpr int kRewardChest = 18;
+static constexpr int kTonk = 410;
+
+static void goToRavenshore(EngineController &game) {
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8609, -15609, 265), 0);
+    game.goToGame();
+}
+
+static void goToDaggerWound(EngineController &game) {
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
+    game.goToGame();
+}
+
+static void winEveryInnByDeclaration() {
+    for (int house = mm8::kFirstArcomageTavern; house <= mm8::kLastArcomageTavern; ++house)
+        recordArcomageGameResult(static_cast<HouseId>(house), true);
+}
+
+static void useOutdoorFace(EngineController &game, int eventId) {
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    for (const auto &face : pOutdoor->faces) {
+        if (face.eventId != eventId || !face.Visible() || !face.Clickable() ||
+            (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, pOutdoor->vertices[vertex].z);
+        const int distance = eventId == 99 ? 320 : 150; // The low reward chest sits below the party's level gaze.
+        const Vec3f stand(center.x + normal.x * distance, center.y + normal.y * distance, floor + 1);
+        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
+        const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, distance) *
+            180 / std::numbers::pi), -40, 40);
+        pParty->velocity = Vec3f();
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+        pParty->velocity = Vec3f();
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick(2);
+        return;
+    }
+    FAIL() << "No clickable outdoor face runs event " << eventId;
+}
+
+static std::string tonkTopic() {
+    if (!pDialogueWindow)
+        return {};
+    const auto button = std::ranges::find_if(pDialogueWindow->vButtons, [](const GUIButton *candidate) {
+        return candidate->msg == UIMSG_SelectHouseNPCDialogueOption &&
+            candidate->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_2);
+    });
+    return button == pDialogueWindow->vButtons.end() ? std::string() : (*button)->id;
+}
+
+static void talkToTonk(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(useOutdoorFace(game, 47)); // Event 48's house instruction is an unreachable tail after Exit.
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), static_cast<HouseId>(262));
+    const auto npc = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[kTonk], &HouseNpcDesc::npc);
+    ASSERT_NE(npc, houseNpcs.end());
+    const int index = static_cast<int>(npc - houseNpcs.begin());
+    if (currentHouseNpc != index) {
+        game.pressGuiButton(fmt::format("House_Npc{}", index));
+        game.tick(2);
+    }
+    ASSERT_EQ(houseNpcs.at(currentHouseNpc).npc, &pNPCStats->pNPCData[kTonk]);
+}
+
+static void chooseTonkTopic(EngineController &game) {
+    const std::string topic = tonkTopic();
+    ASSERT_FALSE(topic.empty());
+    game.pressGuiButton(topic);
+    game.tick(2);
+}
+
+static void openRewardChest(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(useOutdoorFace(game, 99));
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    ASSERT_EQ(pGUIWindow_CurrentChest->chestId(), kRewardChest);
+}
+
+static void closeRewardChest(EngineController &game) {
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8Arcomage, PlayedMatchesUpdateNativeVenueLedgerTotalsAndAwards) {
+    // A played loss counts only as a loss. The first played win at an inn pays its fee and records the inn, and a
+    // repeat win there only adds to the totals.
+    createArcomageHero(game);
+    pParty->SetGold(0);
+    auto gold = tapes.gold();
+    auto wins = tapes.custom([] { return pParty->uNumArcomageWins; });
+    auto losses = tapes.custom([] { return pParty->uNumArcomageLoses; });
+    auto inns = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8ArcomageWins, true)); });
+    auto champion = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageChampionQuest));
+    auto innAward = charTapes.custom(0, [](const Character &character) {
+        return !!character._achievedAwardsBits[static_cast<AwardId>(64)]; // Won at the first inn.
+    });
+    auto winsAward = charTapes.custom(0, [](const Character &character) {
+        return !!character._achievedAwardsBits[static_cast<AwardId>(36)];
+    });
+    auto lossesAward = charTapes.custom(0, [](const Character &character) {
+        return !!character._achievedAwardsBits[static_cast<AwardId>(37)];
+    });
+    test.startTaping();
+    for (MatchOutcome outcome : {MatchOutcome::LOSS, MatchOutcome::WIN, MatchOutcome::WIN})
+        ASSERT_NO_FATAL_FAILURE(playFirstTavernMatch(game, outcome));
+    EXPECT_EQ(gold, tape(0, 600)); // The first inn's native fee.
+    EXPECT_EQ(wins, tape(0, 1, 2));
+    EXPECT_EQ(losses, tape(0, 1));
+    EXPECT_EQ(inns, tape(0, 1));
+    EXPECT_EQ(champion, tape(false));
+    EXPECT_EQ(innAward, tape(false, true));
+    EXPECT_EQ(winsAward, tape(false, true));
+    EXPECT_EQ(lossesAward, tape(false, true));
+}
+
+GAME_TEST(MM8Arcomage, RewardChestRefusesThenRetriesAFullChestAndClaimsTheRingOnce) {
+    // The reward chest stays shut until Tonk's hand-in. A chest too full for the ring gets it on the first open after
+    // room is made, the ring stays there across travel until taken, and once taken it never comes back.
+    createArcomageHero(game);
+    goToRavenshore(game);
+    auto rings = tapes.custom([] {
+        return static_cast<int>(std::ranges::distance(vChests[kRewardChest].inventory.entries(ITEM_MM8_WARLORDS_RING)));
+    });
+    auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+    auto carried = charTapes.hasItem(0, ITEM_MM8_WARLORDS_RING);
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(useOutdoorFace(game, 99));
+    EXPECT_EQ(current_screen_type, SCREEN_GAME); // The chest's event wants the championship award.
+    winEveryInnByDeclaration(); // Declared fixture standing in for eleven played inn wins.
+    ASSERT_NO_FATAL_FAILURE(talkToTonk(game));
+    ASSERT_NO_FATAL_FAILURE(chooseTonkTopic(game));
+    game.goToGame();
+    ASSERT_TRUE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)]);
+    vChests[kRewardChest].inventory.clear(); // Declared full chest, as in a save from before the ring existed.
+    Item amber;
+    mm8::setItemIdIntoNull(&amber, static_cast<ItemId>(180)); // One native inventory cell.
+    while (vChests[kRewardChest].inventory.tryAdd(amber)) {}
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    const InventoryEntry first = *vChests[kRewardChest].inventory.entries().begin();
+    const Pointi cell = chestTable[vChests[kRewardChest].chestTypeId].inventoryOffset +
+        first.geometry().topLeft() * 32 + Pointi(16, 16);
+    game.pressAndReleaseButton(BUTTON_LEFT, mm8ChestScreenPoint(cell));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(180));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // The portrait takes the held amber.
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    test.stopTaping();
+    goToDaggerWound(game);
+    goToRavenshore(game);
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_EQ((*vChests[kRewardChest].inventory.entries().begin())->itemId, ITEM_MM8_WARLORDS_RING); // Space takes the first item.
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
+    EXPECT_EQ(rings, tape(0, 1, 0));
+    EXPECT_EQ(claimed, tape(false, true));
+    EXPECT_EQ(carried, tape(false, true));
+}
+
+GAME_TEST(MM8Arcomage, WinsAfterTheHandInAddToTotalsButPayNoSecondReward) {
+    // After Tonk's hand-in another played win only adds to the totals. It pays no inn fee, experience or award again,
+    // and Tonk offers no second hand-in.
+    createArcomageHero(game);
+    winEveryInnByDeclaration(); // Declared fixture standing in for eleven played inn wins.
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(talkToTonk(game));
+    ASSERT_NO_FATAL_FAILURE(chooseTonkTopic(game));
+    game.goToGame();
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+    goToDaggerWound(game);
+    auto gold = tapes.gold();
+    auto wins = tapes.custom([] { return pParty->uNumArcomageWins; });
+    auto experience = charTapes.experience(0);
+    auto champion = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageChampionQuest));
+    auto handedIn = tapes.questBit(static_cast<QuestBit>(mm8::kArcomageRewardQuest));
+    auto award = charTapes.custom(0, [](const Character &character) {
+        return !!character._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)];
+    });
+    auto topic = tapes.custom([] { return pNPCStats->pNPCData[kTonk].dialogue_2_evt_id; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(playFirstTavernMatch(game, MatchOutcome::WIN));
+    test.stopTaping();
+    EXPECT_EQ(gold.size(), 1u);
+    EXPECT_EQ(wins, tape(11, 12));
+    EXPECT_EQ(experience.size(), 1u);
+    EXPECT_EQ(champion, tape(false, true)); // MM8-Rel.exe 0x40ED4C raises it on every win once all eleven inns are won.
+    EXPECT_EQ(handedIn, tape(true));
+    EXPECT_EQ(award, tape(true));
+    EXPECT_EQ(topic, tape(0u));
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(talkToTonk(game));
+    EXPECT_TRUE(tonkTopic().empty());
 }

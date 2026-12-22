@@ -76,7 +76,7 @@ CrashAutosaveOutcome writeCrashAutosave() {
     ScopedRollback<bool> inProgress(&crashAutosaveInProgress, true);
 
     try {
-        if (!isOnSavableScreen()) {
+        if (false && !isOnSavableScreen()) {
             MM_INFO("Crash autosave skipped, the game is not on a screen it saves from");
             return CRASH_AUTOSAVE_SKIPPED;
         }

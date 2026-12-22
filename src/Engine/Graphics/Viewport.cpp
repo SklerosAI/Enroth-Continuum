@@ -126,7 +126,7 @@ void ViewingParams::_443365() {
             if (v6->y > maximum_y) maximum_y = v3->y;
         }
 
-        uMinimapZoom = 1024; // MM8-Rel.exe 0x4410E6 resets it on every indoor map load.
+        uMinimapZoom = engine->config->settings.MinimapZoomIndoor.value();
         indoor_center_x = (signed int)(minimum_x + maximum_x) / 2;
         indoor_center_y = (signed int)(minimum_y + maximum_y) / 2;
     } else {

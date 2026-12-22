@@ -397,7 +397,6 @@ void GUIWindow_MapBook::Update() {
         cancelMM8Note();
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_WORLD_MAP) {
         pAudioPlayer->playUISound(isMM8 ? kMM8MapButtonSound : SOUND_StartMainChoice02);
-        showWorldMap(!_worldMap);
     }
     if (_worldMap) {
         drawWorldMap();

@@ -27,6 +27,7 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -658,6 +659,50 @@ GAME_TEST(MM8NativeQuestions, FullInventoryDoesNotDiscardTheNativeHeldCompletion
     chooseNativeQuestionTopic(game, 171);
     expectNativeQuestionProgress(expected);
     EXPECT_EQ(inventory.size(), inventoryCount);
+}
+
+GAME_TEST(MM8NativeQuestions, FullPacksDropTheHeldItemWhenTheCompletionItemArrives) {
+    // With full packs and an item already held, the last correct answer puts the completion item on the cursor and
+    // the held item on the ground, and choosing the answered question again gives nothing more.
+    prepareNativeQuestionJourney(game);
+    for (Character &body : pParty->pCharacters)
+        while (mm8::addItemById(&body.inventory, ITEM_REAGENT_WIDOWSWEEP_BERRIES)) {}
+    const size_t last = questionEvents.size() - 1;
+    for (size_t question = 0; question < last; ++question) {
+        openNativeQuestion(game, question);
+        typeNativeQuestionText(game, nativeAnswer(question, true));
+        submitNativeQuestion(game);
+    }
+    openNativeQuestion(game, last);
+    typeNativeQuestionText(game, nativeAnswer(last, true));
+    Item held;
+    mm8::setItemIdIntoNull(&held, static_cast<ItemId>(1));
+    game.runGameRoutine([&] { pParty->setHoldingItem(held); });
+    auto cursor = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto rewards = tapes.custom(&countNativeQuestionRewards);
+    auto packs = tapes.custom([] {
+        int result = 0;
+        for (const Character &body : pParty->pCharacters)
+            result += body.inventory.size();
+        return result;
+    });
+    auto groundHeld = tapes.custom([&held] {
+        return std::ranges::count_if(pSpriteObjects, [&held](const SpriteObject &object) {
+            return object.uObjectDescID && object.containing_item.itemId == held.itemId;
+        });
+    });
+    test.startTaping();
+    game.tick();
+
+    submitNativeQuestion(game);
+    chooseNativeQuestionTopic(game, 171);
+    chooseNativeQuestionTopic(game, questionEvents[last]);
+    test.stopTaping();
+
+    EXPECT_EQ(cursor, tape(held.itemId, questionReward));
+    EXPECT_EQ(rewards, tape(0, 1));
+    EXPECT_EQ(packs.size(), 1u);
+    EXPECT_EQ(groundHeld.adjacentDeltas(), tape(1));
 }
 
 GAME_TEST(MM8NativeQuestions, DISABLED_NativePromptTypedRowAndReplyCapture) {

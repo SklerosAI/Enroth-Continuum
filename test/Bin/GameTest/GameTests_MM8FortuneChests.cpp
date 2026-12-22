@@ -63,6 +63,7 @@ static void enterUpliftedLibrary(EngineController &game) {
     pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_GRANDMASTER)); // Disarms every trap.
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("d40.blv"), Vec3f(0, 0, 1000), 0);
+    game.goToGame();
     engine->config->debug.NoActors.setValue(false);
     standAtEventFace(game, 81); // The chest's event.
 }
@@ -448,6 +449,7 @@ GAME_TEST(MM8FortuneChests, PuttingAnItemIntoTheChestClosesEligibility) {
         mm8::setItemIdIntoNull(&amber, kAmber);
         pParty->setHoldingItem(amber); // The hero's own item on the cursor.
     });
+    game.tick();
     clickChestCell(game, 0, freeCell(0));
 
     EXPECT_EQ(heldTape, tape(ITEM_NULL, kAmber, ITEM_NULL));
@@ -491,7 +493,7 @@ GAME_TEST(MM8FortuneChests, RefillArmsTheTrapAndOffersRerollsAgain) {
 
     EXPECT_EQ(windowTape, tape(-1, kTempleChest, -1, kTempleChest));
     EXPECT_EQ(trappedTape, tape<std::optional<bool>>(true, false, std::nullopt, true, false));
-    EXPECT_EQ(receiptTape, tape<std::optional<bool>>(true, false, std::nullopt, true));
+    EXPECT_EQ(receiptTape, tape<std::optional<bool>>(true, false, std::nullopt, false, true)); // The refilled chest's receipt starts when it opens.
     EXPECT_EQ(rerollTape, tape(false, true, false, true));
 }
 

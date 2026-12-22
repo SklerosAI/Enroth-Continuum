@@ -210,7 +210,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm8_promotion_quests)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_promotion_quests)
 
-    add_library(test_engine_mm8_private OBJECT Mods/MM8PrivateMods_ut.cpp)
+    add_library(test_engine_mm8_private OBJECT Mods/MM8ModSelection_ut.cpp Mods/MM8PrivateMods_ut.cpp)
     target_link_libraries(test_engine_mm8_private PUBLIC testing_unit engine)
     target_check_style(test_engine_mm8_private)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_private)

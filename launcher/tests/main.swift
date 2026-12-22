@@ -387,6 +387,37 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(chosen["ENROTH_MM8_MOD_DIR"] == nil)
 }
 
+// Every MM8 choice sets only its own flag, whatever the other choices are. The mods folder goes with portraits or armor.
+let mm8StaleChoices = ["ENROTH_MM8_MONSTER_LOOT_REROLL": "stale", "ENROTH_MM8_CHEST_REROLL": "stale",
+                       "ENROTH_MM8_ALL_ARTIFACTS": "stale", "ENROTH_MM8_STORAGE": "stale",
+                       "ENROTH_MM8_DRAGOON_CLASS": "stale", "ENROTH_MM8_ENHANCED_MINOTAUR": "stale",
+                       "ENROTH_MM8_MINOTAUR_DEFAULT_PATH": "stale", "ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY": "stale",
+                       "ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE": "stale", "ENROTH_MM8_PRIVATE_PORTRAITS": "stale",
+                       "ENROTH_MM8_ARMOR_OVERRIDES": "stale", "ENROTH_MM8_MOD_DIR": "/stale"]
+for choices in 0..<1024 {
+    let chosen = (0..<10).map { choices & (1 << $0) != 0 }
+    let setting = GameBuild.mm8.environment(base: mm8StaleChoices, modRoot: nil, vendorRefresh: false,
+        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false,
+        mm8FortunesTurn: chosen[0], mm8VendorRefresh: chosen[1], mm8HorseshoeSkillPoints: chosen[2],
+        mm8EnhancedMinotaur: chosen[3], mm8MinotaurDefaultDark: chosen[4], mm8AllArtifacts: chosen[5],
+        mm8Storage: chosen[6], mm8DragoonClass: chosen[7], mm8PrivatePortraits: chosen[8],
+        mm8ArmorOverrides: chosen[9], mm8ModRoot: privateMM8Root)
+    let flag = { (on: Bool) in on ? "1" : "0" }
+    precondition(setting["ENROTH_MM8_MONSTER_LOOT_REROLL"] == flag(chosen[0]))
+    precondition(setting["ENROTH_MM8_CHEST_REROLL"] == flag(chosen[0]))
+    precondition(setting["ENROTH_MM8_VENDOR_REFRESH_ON_ENTRY"] == flag(chosen[1]))
+    precondition(setting["ENROTH_MM8_HORSESHOE_SKILL_POINT_CHOICE"] == flag(chosen[2]))
+    precondition(setting["ENROTH_MM8_ENHANCED_MINOTAUR"] == flag(chosen[3]))
+    precondition(setting["ENROTH_MM8_MINOTAUR_DEFAULT_PATH"] == (chosen[4] ? "dark" : "light"))
+    precondition(setting["ENROTH_MM8_ALL_ARTIFACTS"] == flag(chosen[5]))
+    precondition(setting["ENROTH_MM8_STORAGE"] == flag(chosen[6]))
+    precondition(setting["ENROTH_MM8_DRAGOON_CLASS"] == flag(chosen[7]))
+    precondition(setting["ENROTH_MM8_PRIVATE_PORTRAITS"] == flag(chosen[8]))
+    precondition(setting["ENROTH_MM8_ARMOR_OVERRIDES"] == flag(chosen[9]))
+    precondition(setting["ENROTH_MM8_MOD_DIR"] == (chosen[8] || chosen[9] ? privateMM8Root.path : nil))
+}
+print("MM8 independent launch choice checks passed")
+
 // Atlas writes its MM8 gameplay choices into the profile's ini and keeps everything else in the file.
 precondition(GameBuild.mm8ConfigName == "enroth-continuum-mm8.ini")
 for monstersBlockingShots in [false, true] {

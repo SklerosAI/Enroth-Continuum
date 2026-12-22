@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <utility>
 
@@ -14,13 +16,19 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Viewport.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIRest.h"
 #include "Io/InputEnumFunctions.h"
 #include "Io/KeyboardActionMapping.h"
 #include "Library/FileSystem/Interface/FileSystem.h"
@@ -128,6 +136,27 @@ static void openControls(EngineController &game, bool openKeys = true) {
     game.pressGuiButton("Controls_KeyBindings");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_KEYBOARD_OPTIONS);
+}
+
+static void standFacing(EngineController &game, int event) {
+    // Stands the party in front of the face that runs the event, facing it.
+    const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    const auto &faces = indoor ? pIndoor->faces : pOutdoor->faces;
+    for (const BLVFace &face : faces) {
+        if (face.eventId != event || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        for (int side : {1, -1}) {
+            const Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, face.boundingBox.z1 + 1);
+            if (indoor && !pIndoor->GetSector(stand))
+                continue;
+            const int yaw = std::lround(std::atan2(-side * normal.y, -side * normal.x) * 180 / std::numbers::pi);
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
+            return;
+        }
+    }
+    FAIL() << "No face runs event " << event;
 }
 
 static void rebindLookAndFlight(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
@@ -281,6 +310,208 @@ GAME_TEST(MM8KeyBindings, ReboundRestKeyOpensRestInTheWorld) {
     EXPECT_EQ(screen, tape(SCREEN_KEYBOARD_OPTIONS, SCREEN_MENU, SCREEN_GAME, SCREEN_REST, SCREEN_GAME));
 }
 
+GAME_TEST(MM8KeyBindings, ReboundQuestKeyOnPageOneOpensTheQuestBook) {
+    // A key rebound on the first page of the MM8 Controls screen opens its book in the world, and the old key no longer does.
+    MM_AT_SCOPE_EXIT(engine->config->keybindings.Quest.setValue(PlatformKey::KEY_Q));
+    createControlsParty(game);
+    openControls(game);
+    auto screen = tapes.screen();
+    auto key = tapes.config(engine->config->keybindings.Quest);
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("KeyBinding_Page2");
+    game.tick(2);
+    game.pressGuiButton("KeyBinding_Page1");
+    game.tick(2);
+    game.pressGuiButton("KeyBinding_Row13"); // Quests.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F13);
+    game.tick(2);
+    game.pressGuiButton("KeyBinding_Resume");
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F13);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(key, tape(PlatformKey::KEY_Q, PlatformKey::KEY_F13));
+    EXPECT_EQ(screen, tape(SCREEN_KEYBOARD_OPTIONS, SCREEN_MENU, SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME));
+}
+
+GAME_TEST(MM8KeyBindings, RestWindowKeysWaitAndRestLikeTheirButtons) {
+    // In the MM8 rest window M waits five minutes, H an hour, D until dawn and R rests for eight hours on a meal, and
+    // M doesn't open the map book behind it.
+    createControlsParty(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    ASSERT_GT(foodRequiredToRest, 0);
+    auto screen = tapes.screen();
+    auto food = tapes.food();
+    auto restEnd = tapes.custom([] { return pParty->GetPlayingTime() + remainingRestTime; });
+    test.startTaping();
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_M, PlatformKey::KEY_H, PlatformKey::KEY_D}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        for (int frame = 0; frame < 100 && remainingRestTime; ++frame)
+            game.tick(); // The wait runs out.
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    test.stopTaping();
+    ASSERT_EQ(restEnd.size(), 5);
+    EXPECT_EQ(restEnd, tape(restEnd[0], restEnd[0] + Duration::fromMinutes(5), restEnd[0] + Duration::fromMinutes(65), restEnd[3],
+                            restEnd[3] + Duration::fromHours(8)));
+    EXPECT_EQ(restEnd[3].toCivilTime().hour, 5);
+    EXPECT_EQ(restEnd[3].toCivilTime().minute, 0);
+    EXPECT_EQ(food, tape(food.front(), food.front() - foodRequiredToRest));
+    EXPECT_EQ(screen, tape(SCREEN_REST));
+}
+
+GAME_TEST(MM8KeyBindings, TransitionKeysStayOrEnterAtADungeonDoor) {
+    // At an MM8 dungeon door N keeps the party outside and Y takes it in, instead of opening the notes book or yelling.
+    createControlsParty(game);
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ASSERT_NO_FATAL_FAILURE(standFacing(game, 501)); // The island's temple door.
+    auto map = tapes.map();
+    auto screen = tapes.screen();
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_N, PlatformKey::KEY_Y}) {
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        game.pressAndReleaseKey(key);
+        if (key == PlatformKey::KEY_Y)
+            game.skipLoadingScreen();
+        else
+            game.tick();
+    }
+    test.stopTaping();
+    EXPECT_EQ(map, tape(island, pMapTable->GetMapInfo("d05.blv")));
+    EXPECT_EQ(screen.count(SCREEN_INPUT_BLV), 2);
+    EXPECT_EQ(screen.back(), SCREEN_GAME);
+    EXPECT_MISSES(screen, SCREEN_BOOKS);
+    EXPECT_MISSES(speeches.flatten(), SPEECH_YELL);
+}
+
+GAME_TEST(MM8KeyBindings, YellKeyMakesTheActiveCharacterYell) {
+    // In the MM8 world Y makes the active character yell.
+    createControlsParty(game);
+    auto screen = tapes.screen();
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_Y);
+    game.tick();
+    EXPECT_EQ(speeches.flatten(), tape(SPEECH_YELL));
+    EXPECT_EQ(screen, tape(SCREEN_GAME));
+}
+
+GAME_TEST(MM8KeyBindings, StrafeKeysStepSidewaysWithoutTurning) {
+    // In the MM8 world [ steps the party to its left and ] to its right, without turning it or moving it forward.
+    createControlsParty(game);
+    for (const auto &[key, side] : {std::pair(PlatformKey::KEY_LEFTBRACKET, 1), std::pair(PlatformKey::KEY_RIGHTBRACKET, -1)}) {
+        SCOPED_TRACE(side);
+        auto position = tapes.custom([] { return pParty->pos.xy(); });
+        auto yaw = tapes.custom([] { return pParty->_viewYaw; });
+        test.startTaping();
+        game.tick();
+        game.pressKey(key);
+        game.tick();
+        game.releaseKey(key);
+        game.tick();
+        test.stopTaping();
+        ASSERT_EQ(yaw.size(), 1);
+        const float angle = 2 * std::numbers::pi_v<float> * yaw.front() / 2048;
+        const Vec2f step = position.back() - position.front();
+        EXPECT_NEAR(std::cos(angle) * step.x + std::sin(angle) * step.y, 0, 2);
+        EXPECT_GT(side * (std::cos(angle) * step.y - std::sin(angle) * step.x), 0);
+    }
+}
+
+GAME_TEST(MM8KeyBindings, ZoomKeysZoomTheMinimapInAndOut) {
+    // In the MM8 world the plus and minus keys zoom the minimap like its map buttons.
+    createControlsParty(game);
+    auto zoom = tapes.custom([] { return viewparams->uMinimapZoom; });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ADD);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_SUBTRACT);
+    game.tick();
+    EXPECT_EQ(zoom, tape(512, 1024, 512));
+}
+
+GAME_TEST(MM8KeyBindings, PauseMenuNewGameKeyAsksThenOpensPartyCreation) {
+    // The first N in the MM8 pause menu asks for confirmation and the second one starts a new party.
+    createControlsParty(game);
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_ESCAPE, PlatformKey::KEY_N}) {
+        game.pressAndReleaseKey(key);
+        game.tick(2); // Pause-menu messages are handled after their first draw.
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    for (int frame = 0; frame < 20 && current_screen_type != SCREEN_PARTY_CREATION; ++frame)
+        game.tick(); // The game is torn down and party creation opens.
+    test.stopTaping();
+    EXPECT_CONTAINS(status, localization->str(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_START_A_NEW));
+    EXPECT_EQ(screen.frontBack(), tape(SCREEN_GAME, SCREEN_PARTY_CREATION));
+    EXPECT_CONTAINS(screen, SCREEN_MENU);
+}
+
+GAME_TEST(MM8KeyBindings, PauseMenuQuitKeyAsksThenReturnsToTheMainMenu) {
+    // The first Q in the MM8 pause menu asks for confirmation and the second one quits to the main menu.
+    createControlsParty(game);
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_ESCAPE, PlatformKey::KEY_Q}) {
+        game.pressAndReleaseKey(key);
+        game.tick(2); // Pause-menu messages are handled after their first draw.
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    for (int frame = 0; frame < 20 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+        game.tick(); // The game is torn down and the main menu opens.
+    test.stopTaping();
+    EXPECT_CONTAINS(status, localization->str(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_QUIT));
+    EXPECT_EQ(menu, tape(MENU_NONE, MENU_MAIN));
+}
+
+GAME_TEST(MM8KeyBindings, MainMenuKeysOpenCreditsAndPartyCreation) {
+    // On the MM8 main menu L stays put without a session profile, C opens the credits, Escape leaves them and N opens
+    // party creation.
+    auto screen = tapes.screen();
+    auto menu = tapes.custom([] { return GetCurrentMenuID(); });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_L);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
+        game.tick(); // The main menu hands over to the credits.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+        game.tick(); // The credits hand back to the main menu.
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_PARTY_CREATION; ++frame)
+        game.tick(); // The main menu hands over to party creation.
+    test.stopTaping();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CREATORS, SCREEN_GAME, SCREEN_PARTY_CREATION));
+    EXPECT_MISSES(menu, MENU_SAVELOAD);
+}
+
 static void captureLookAndFlightControls(EngineController &game) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
@@ -303,6 +534,17 @@ static void captureLookAndFlightControls(EngineController &game) {
         const std::string path = fmt::format("{}-{}.png", destination.substr(0, destination.size() - 4), suffix);
         writeOffscreenCapture(path.c_str(), frame);
     };
+    if (engine->gameTitle() == GameTitle::MM8) {
+        game.pressAndReleaseKey(PlatformKey::KEY_C);
+        for (int frame = 0; frame < 10 && current_screen_type != SCREEN_CREATORS; ++frame)
+            game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_CREATORS);
+        capture("credits");
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        for (int frame = 0; frame < 10 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+            game.tick();
+        ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    }
     createControlsParty(game);
     openControls(game, false);
     capture("controls");

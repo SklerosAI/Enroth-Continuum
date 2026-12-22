@@ -18,7 +18,8 @@ GUICredits::GUICredits() : GUIWindow(WINDOW_CREDITS, {0, 0}, render->GetRenderDi
     _fontQuick = GUIFont::LoadFont("quick.fnt");
     _fontCChar = GUIFont::LoadFont("cchar.fnt");
 
-    _mm6TitleTexture = assets->getIcon("mm6title.pcx");
+    _mm6TitleTexture = engine->gameTitle() == GameTitle::MM8 ? assets->getLocalizedIcon("mm6title.pcx")
+                                                             : assets->getIcon("mm6title.pcx"); // MM8 ships this art only in EnglishD.lod.
 
     if (engine->gameTitle() == GameTitle::MM6)
         return;

@@ -19,6 +19,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIRest.h"
 
+#include "Io/KeyboardActionMapping.h"
+
 #include "MM7CampaignChain.h"
 
 namespace {
@@ -242,4 +244,25 @@ GAME_TEST(MM7EnvironmentAudit, PartyOnASteepHarmondaleSlopeSlidesDownToTheFlatGr
     EXPECT_TRUE(x.adjacentDeltas().filter([](float delta) { return delta >= 0; }).empty());
     EXPECT_LE(z.max(), 546);
     EXPECT_EQ(z.back(), 65);
+}
+
+GAME_TEST(MM7EnvironmentAudit, WalkingDownALongBarrowRampDoesNotHurtTheParty) {
+    // Walking down a long ramp hurt the party at its foot as if it had fallen from the top.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    engine->config->settings.AlwaysRun.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo("mdk03.blv"), Vec3f(200, 1280, -55), 0); // The top of a long ramp, facing down it.
+    auto z = tapes.custom([] { return pParty->pos.z; });
+    auto hp = charTapes.hps();
+    test.startTaping();
+    game.tick();
+    const PlatformKey forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+    game.pressKey(forward);
+    for (int frame = 0; frame < 100 && pParty->floor_face_id != 168; ++frame) // The flat floor at the ramp's foot.
+        game.tick();
+    game.releaseKey(forward);
+    game.tick(); // Fall damage lands on the frame after the party touches the floor.
+    EXPECT_EQ(pParty->floor_face_id, 168);
+    EXPECT_GT(z.front() - z.back(), 512); // Further down than a fall can drop the party unhurt.
+    EXPECT_EQ(hp.size(), 1);
 }

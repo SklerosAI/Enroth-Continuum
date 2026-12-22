@@ -6,6 +6,8 @@
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 
+#include "Io/KeyboardActionMapping.h"
+
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
     // enters the first map.
@@ -92,4 +94,27 @@ GAME_TEST(MM6PartyFall, PartyOnASteepSlopeSlidesDownToTheFlatGround) {
     EXPECT_TRUE(x.adjacentDeltas().filter([](float delta) { return delta >= 0; }).empty());
     EXPECT_LE(z.max(), 659);
     EXPECT_EQ(z.back(), 161);
+}
+
+GAME_TEST(MM6PartyFall, WalkingDownALongRampDoesNotHurtTheParty) {
+    // Walking down a long ramp in the Silver Helm Outpost hurt the party at its foot as if it had fallen from the top.
+    constexpr float rampFoot = 256; // Where the flat floor west of the ramp begins.
+    startNewGameThroughInput(game);
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->settings.AlwaysRun.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo("d07.blv"), Vec3f(3100, 3072, 712), 180); // The top of the ramp, facing down it.
+    auto z = tapes.custom([] { return pParty->pos.z; });
+    auto hp = charTapes.hps();
+    test.startTaping();
+    game.tick();
+    const PlatformKey forward = keyboardActionMapping->keyFor(INPUT_ACTION_MOVE_FORWARD);
+    game.pressKey(forward);
+    for (int frame = 0; frame < 100 && pParty->pos.x > rampFoot - pParty->radius; ++frame)
+        game.tick();
+    game.releaseKey(forward);
+    game.tick(); // Fall damage lands on the frame after the party touches the floor.
+    EXPECT_LT(pParty->pos.x, rampFoot - pParty->radius);
+    EXPECT_GT(z.front() - z.back(), 512); // Further down than a fall can drop the party unhurt.
+    EXPECT_EQ(hp.size(), 1);
 }

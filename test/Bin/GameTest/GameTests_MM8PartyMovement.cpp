@@ -186,6 +186,22 @@ GAME_TEST(MM8PartyMovement, FallingFromAnOgreFortressPlatformIsSafeAndFromTheBri
     }
 }
 
+GAME_TEST(MM8PartyMovement, WalkingDownALongRampDoesNotHurtTheParty) {
+    // Walking down a long ramp in d24 hurt the party at its foot as if it had fallen from the top.
+    ASSERT_NO_FATAL_FAILURE(beginMovement(game));
+    engine->config->settings.AlwaysRun.setValue(false);
+    game.teleportTo(pMapTable->GetMapInfo("d24.blv"), Vec3f(832, 860, 47), 270); // The top of the ramp, facing down it.
+    game.goToGame();
+    auto z = tapes.custom([] { return pParty->pos.z; });
+    auto hp = tapes.totalHp();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(walkUntil(game, [] { return pParty->floor_face_id == 39; })); // The flat floor at its foot.
+    game.tick(); // Fall damage lands on the frame after the party touches the floor.
+    EXPECT_GT(z.front() - z.back(), 512); // Further down than a fall can drop the party unhurt.
+    EXPECT_EQ(hp.size(), 1);
+}
+
 GAME_TEST(MM8PartyMovement, OutdoorWallStopsTheParty) {
     // Running at the north wall of the Tomb of Lord Brinne's entrance stops the party one party radius short of it.
     ASSERT_NO_FATAL_FAILURE(beginMovement(game));

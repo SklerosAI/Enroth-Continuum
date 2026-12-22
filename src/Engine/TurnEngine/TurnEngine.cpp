@@ -238,7 +238,6 @@ void stru262_TurnBased::End(bool bPlaySound) {
         if (pSpriteObjects[i].uAttributes & SPRITE_HALT_TURN_BASED)
             pSpriteObjects[i].uAttributes &= ~SPRITE_HALT_TURN_BASED;
     }
-    pending_actions = 0; // Only a sprite with SPRITE_HALT_TURN_BASED counts this down.
 
     for (i = 0; i < this->pQueue.size(); ++i) {
         objType = (ObjectType)pQueue[i].uPackedID.type();

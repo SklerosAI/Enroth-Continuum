@@ -59,7 +59,7 @@ class-compatible body templates and stable bindings. They do not borrow the mani
 Schema version 1 uses `game: "mm8"`, a `definitions` array and an `instances` array. Each definition supplies `id`,
 positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` and explicit `equipment: "none"`.
 Optional fields are `biography`, `level`, `birthYear`, `experience`, `skillPoints`, seven native-order `stats`,
-`skills`, `spells`, `health`, `mana`, `hireCost`, `requiredQuestBit`, `placement` and `appearance`. Skill rows use native skill number, learned
+`skills`, `spells`, `health`, `mana`, `hireCost`, `requiredQuestBit`, `placement`, `appearance` and `compatibleVersions`. Skill rows use native skill number, learned
 level and mastery. Spell rows use native spell numbers. Unknown properties refuse rather than becoming ignored mod
 settings. The input is bounded to 1 MiB.
 The complete initial roster must also pass the actual durable extension encoder's size and identity checks before
@@ -99,7 +99,17 @@ player chooses later always takes precedence. The derived look also stops applyi
 
 Imported storage and current manifest order are separate. An explicit saved binding context retains its existing
 indexes and may omit newly registered instances. An absent or incompatible saved definition must refuse rather
-than recreate or delete a retained character. Native-only sessions remain native-only when loaded with a provider
+than recreate or delete a retained character.
+
+A save records each recruit's definition version. When a definition's `version` goes up, `compatibleVersions`
+lists the earlier versions whose saves still load, for example `"version": 2, "compatibleVersions": [1]`. Each
+entry is positive, smaller than `version` and listed once. Loading such a save treats its recruits as the current
+version and keeps their saved bodies, as with any other changed default. The file on disk keeps the old version
+until the player saves, and that save keeps the previous file as the slot's `.bak`. A version that isn't listed
+refuses, and the refusal names the definition, the saved version and the loaded one. A slot whose primary is
+refused is never loaded from its backup, even when the backup's version is accepted. A removed recruit pack refuses
+the same way, naming the definition no loaded pack provides. Class forms, appearances and models keep exact
+version matching. Native-only sessions remain native-only when loaded with a provider
 that also contains custom definitions from `recruits.json`. The fresh factory is not a fallback for imported source bytes.
 
 Complete additional-character persistence uses the required versioned `ec8chars.bin` owner beside the unchanged

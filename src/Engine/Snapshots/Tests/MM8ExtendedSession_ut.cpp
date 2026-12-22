@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -36,6 +37,8 @@
 #include "Engine/Party.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8ExtendedSession.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
+#include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8MapEntityReferences.h"
@@ -103,9 +106,11 @@ static mm8::CustomRecruitRules rules() {
     return result;
 }
 
-static mm8::CustomRecruitCatalog catalog(const MM8ExtendedCharacterContext &context, bool inserted = false, uint32_t version = 3) {
+static mm8::CustomRecruitCatalog catalog(const MM8ExtendedCharacterContext &context, bool inserted = false, uint32_t version = 3,
+                                        std::vector<uint32_t> compatible = {}) {
     mm8::CustomRecruitDefinition definition;
     definition.identity = {"test:knight", version, std::nullopt, std::nullopt};
+    definition.compatibleVersions = std::move(compatible);
     definition.name = "Fresh default";
     definition.biography = "Synthetic independently authored body.";
     definition.level = 3;
@@ -369,6 +374,60 @@ UNIT_TEST(MM8ExtendedSession, ManifestInsertionDoesNotRebindSavedStorageAndMissi
     auto missing = fixture.resources();
     missing.customRecruits = nullptr;
     EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), missing), Exception);
+}
+
+static std::string stagingRefusal(const std::string &bytes, const MM8SessionResources &resources) {
+    try {
+        (void)MM8StagedSession(Blob::fromString(bytes), resources);
+    } catch (const mm8::SessionCompatibilityError &error) {
+        return error.what();
+    }
+    return {};
+}
+
+UNIT_TEST(MM8ExtendedSession, CompatibleDefinitionVersionLoadsSavedBodiesAsTheCurrentVersion) {
+    // A save made with an earlier recruit version loads when the current definition lists that version as compatible.
+    ExtendedSessionFixture fixture;
+    const auto saved = packetBytes(captureMM8FreshSession(fixture.source(), fixture.resources()));
+    const auto upgraded = catalog(fixture.context, false, 4, {3});
+    const MM8StagedSession loaded(Blob::fromString(saved), fixture.resources(&upgraded));
+    for (size_t roster : {50u, 51u})
+        EXPECT_EQ(loaded.party().pCharacters.mm8BindingForRoster(roster).definitionVersion, 4u);
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(50).name, "Progressed retained Zulu");
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(50).health, 123);
+    EXPECT_TRUE(loaded.party().pCharacters.rosterAt(51).architectAlchemyTraining);
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(49).name, "Retained native sentinel");
+    MM8ExtendedRoster extension;
+    decodeMM8ExtendedRoster(loaded.originalPacket().read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &extension);
+    ASSERT_EQ(extension.characters.size(), 2u);
+    for (const auto &row : extension.characters)
+        EXPECT_EQ(row.binding.definitionVersion, 4u);
+    MM8ForkState fork;
+    decodeMM8ForkState(loaded.originalPacket().read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    for (std::string_view id : {"test:zulu", "test:alpha"}) {
+        const auto character = std::ranges::find(fork.characters, id, &MM8ForkCharacterState::instanceId);
+        ASSERT_NE(character, fork.characters.end());
+        EXPECT_EQ(character->definitionVersion, 4u);
+    }
+    const auto migrated = packetBytes(loaded.originalPacket());
+    EXPECT_NE(migrated, saved);
+    EXPECT_EQ(packetBytes(MM8StagedSession(Blob::fromString(saved), fixture.resources(&upgraded)).originalPacket()), migrated);
+    EXPECT_EQ(packetBytes(MM8StagedSession(Blob::fromString(migrated), fixture.resources(&upgraded)).originalPacket()), migrated);
+    const auto skipped = catalog(fixture.context, false, 5, {4});
+    EXPECT_EQ(stagingRefusal(saved, fixture.resources(&skipped)), "MM8 save needs recruit definition 'test:knight' version 3 for 'test:zulu'. "
+        "The loaded pack has version 5, which does not accept saves made with version 3");
+    EXPECT_EQ(stagingRefusal(migrated, fixture.resources(&skipped)), "");
+    mm8::CustomRecruitDefinition other;
+    other.identity = {"test:other", 3, std::nullopt, std::nullopt};
+    other.name = "Other";
+    const std::array<mm8::CustomRecruitInstance, 1> otherInstances = {{{"test:other-one", "test:other", 3}}};
+    const mm8::CustomRecruitCatalog unrelated(std::span(&other, 1), otherInstances, fixture.context, rules());
+    EXPECT_EQ(stagingRefusal(saved, fixture.resources(&unrelated)),
+        "MM8 save needs recruit definition 'test:knight' version 3 for 'test:zulu', and no loaded recruit pack defines it");
+    auto noPack = fixture.resources();
+    noPack.customRecruits = nullptr;
+    EXPECT_EQ(stagingRefusal(saved, noPack),
+        "MM8 save needs recruit definition 'test:knight' version 3 for 'test:zulu', and no loaded recruit pack defines it");
 }
 
 UNIT_TEST(MM8ExtendedSession, RequiredOwnerAndLateShadowFailuresPreserveThePreviouslyStagedSession) {
@@ -635,6 +694,36 @@ UNIT_TEST(MM8ExtendedSession, AdditionalAdmissionRunsAfterStagingAndItsRefusalCa
     EXPECT_EQ(calls, 3); // A malformed primary never reaches the additional admission callback.
     EXPECT_EQ(classSessionFileBytes(profile.root / "saves/save000.mm8"), "broken");
     EXPECT_EQ(classSessionFileBytes(profile.root / "saves/save000.mm8.bak"), native);
+}
+
+UNIT_TEST(MM8ExtendedSession, CompatibleVersionRewritesTheSlotOnlyOnSaveAndARefusedPrimaryKeepsItsOlderBackup) {
+    // A save made with an earlier recruit version keeps its bytes until the next save, which keeps them as the backup.
+    ExtendedSessionFixture fixture;
+    const auto saved = packetBytes(captureMM8FreshSession(fixture.source(), fixture.resources()));
+    ClassSessionTestProfile profile;
+    const auto write = [&](const std::string &bytes, const MM8SessionResources &selected) {
+        mm8::writeSessionFile(GameTitle::MM8, profile.root, "save000.mm8",
+            std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), selected);
+    };
+    write(saved, fixture.resources());
+    const auto primary = profile.root / "saves/save000.mm8";
+    const auto backup = profile.root / "saves/save000.mm8.bak";
+    const auto upgraded = catalog(fixture.context, false, 4, {3});
+    const auto loaded = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", fixture.resources(&upgraded));
+    ASSERT_TRUE(loaded);
+    EXPECT_FALSE(loaded->fromBackup);
+    EXPECT_EQ(loaded->session->party().pCharacters.mm8BindingForRoster(50).definitionVersion, 4u);
+    EXPECT_EQ(classSessionFileBytes(primary), saved);
+    EXPECT_FALSE(std::filesystem::exists(backup));
+    const auto resaved = packetBytes(loaded->session->originalPacket());
+    write(resaved, fixture.resources(&upgraded));
+    EXPECT_EQ(classSessionFileBytes(primary), resaved);
+    EXPECT_EQ(classSessionFileBytes(backup), saved);
+    const auto onlyFirst = catalog(fixture.context, false, 5, {3}); // Accepts the backup's version but not the primary's.
+    EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", fixture.resources(&onlyFirst)), mm8::SessionCompatibilityError);
+    EXPECT_THROW(write(saved, fixture.resources(&onlyFirst)), mm8::SessionCompatibilityError);
+    EXPECT_EQ(classSessionFileBytes(primary), resaved);
+    EXPECT_EQ(classSessionFileBytes(backup), saved);
 }
 
 UNIT_TEST(MM8ExtendedSession, MissingClassOrFutureRequiredCapabilitiesNeverSubstituteTheOlderNativeBackup) {

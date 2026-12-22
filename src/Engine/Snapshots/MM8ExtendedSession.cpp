@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <climits>
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
@@ -15,19 +16,63 @@
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
 #include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Ascii.h"
 
 static_assert(std::is_nothrow_move_assignable_v<Party>);
 
 static void requireDefinition(const MM8ForkCharacterBinding &binding, const mm8::CustomRecruitCatalog &catalog) {
     const auto instance = std::ranges::find(catalog.instances(), binding.instanceId, &mm8::CustomRecruitInstance::instanceId);
     const auto definition = catalog.findDefinition(binding.definitionId);
+    if (!definition)
+        throw mm8::SessionCompatibilityError("MM8 save needs recruit definition '{}' version {} for '{}', and no loaded recruit pack defines it",
+                                             binding.definitionId, binding.definitionVersion, binding.instanceId);
+    if (definition->identity.definitionVersion != binding.definitionVersion)
+        throw mm8::SessionCompatibilityError("MM8 save needs recruit definition '{}' version {} for '{}'. The loaded pack has version {}, "
+                                             "which does not accept saves made with version {}", binding.definitionId,
+                                             binding.definitionVersion, binding.instanceId, definition->identity.definitionVersion,
+                                             binding.definitionVersion);
     if (instance == catalog.instances().end() || instance->definitionId != binding.definitionId ||
-        instance->definitionVersion != binding.definitionVersion || !definition ||
-        definition->identity.definitionVersion != binding.definitionVersion)
-        throw mm8::SessionCompatibilityError("MM8 saved instance needs a missing or incompatible custom definition/instance");
+        instance->definitionVersion != binding.definitionVersion)
+        throw mm8::SessionCompatibilityError("MM8 save needs recruit '{}' of definition '{}', and the loaded recruit pack doesn't configure it",
+                                             binding.instanceId, binding.definitionId);
+}
+
+void migrateMM8ExtendedSessionDefinitions(const mm8::CustomRecruitCatalog &catalog, MM8ExtendedRoster *state, MM8SaveEnvelope *packet) {
+    std::map<std::string, std::pair<uint32_t, uint32_t>, std::less<>> migrated; // Instance to saved and current version.
+    for (auto &row : state->characters) {
+        auto &binding = row.binding;
+        const auto instance = std::ranges::find(catalog.instances(), binding.instanceId, &mm8::CustomRecruitInstance::instanceId);
+        const auto definition = catalog.findDefinition(binding.definitionId);
+        if (instance == catalog.instances().end() || instance->definitionId != binding.definitionId || !definition ||
+            definition->identity.definitionVersion == binding.definitionVersion || !mm8::acceptsSavedRecruitVersion(*definition, binding.definitionVersion))
+            continue;
+        migrated.emplace(binding.instanceId, std::pair(binding.definitionVersion, definition->identity.definitionVersion));
+        binding.definitionVersion = definition->identity.definitionVersion;
+    }
+    if (migrated.empty())
+        return;
+    Blob roster;
+    encodeMM8ExtendedRoster(*state, GameTitle::MM8, &roster);
+    packet->replace(MM8_EXTENDED_ROSTER_ENTRY, std::move(roster), MM8SaveOutputPolicy::PORT_SESSION);
+    const bool savedFork = std::ranges::any_of(packet->entries(), [](const auto &entry) {
+        return ascii::noCaseEquals(entry.name, MM8_FORK_STATE_ENTRY);
+    });
+    if (!savedFork)
+        return;
+    MM8ForkState fork;
+    decodeMM8ForkState(packet->read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    for (auto &character : fork.characters) {
+        const auto found = migrated.find(character.instanceId);
+        if (found != migrated.end() && character.definitionVersion == found->second.first)
+            character.definitionVersion = found->second.second;
+    }
+    Blob bytes;
+    encodeMM8ForkState(fork, GameTitle::MM8, &bytes);
+    packet->replace(MM8_FORK_STATE_ENTRY, std::move(bytes), MM8SaveOutputPolicy::PORT_SESSION);
 }
 
 static std::vector<MM8ForkCharacterBinding> savedBindings(const MM8ExtendedRoster &state) {

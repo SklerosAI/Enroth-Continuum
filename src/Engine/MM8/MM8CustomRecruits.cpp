@@ -146,6 +146,11 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
             throw Exception("MM8 custom recruit placement requires a house ID and a lowercase map file name");
         if (definition.appearance && !isValidAppearanceRef(*definition.appearance))
             throw Exception("MM8 custom recruit appearance requires a stable versioned ID");
+        std::set<uint32_t> compatible;
+        for (uint32_t version : definition.compatibleVersions)
+            if (version == 0 || version >= definition.identity.definitionVersion || !compatible.insert(version).second)
+                throw Exception("MM8 recruit '{}' compatible versions must be distinct and earlier than version {}",
+                                definition.identity.id, definition.identity.definitionVersion);
         MM8ExtendedCharacter candidate;
         candidate.binding = {"validation:instance", definition.identity.id, definition.identity.definitionVersion, 50};
         if (definition.birthYear < 0 ||
@@ -216,6 +221,10 @@ MM8CharacterRecord CustomRecruitCatalog::freshBodyAtYear(std::string_view defini
     if (found == _definitions.end())
         throw Exception("MM8 recruit factory references a missing definition");
     return makeFreshCustomBody(found->second, _rules, currentYear);
+}
+
+bool acceptsSavedRecruitVersion(const CustomRecruitDefinition &definition, uint32_t savedVersion) {
+    return savedVersion == definition.identity.definitionVersion || std::ranges::contains(definition.compatibleVersions, savedVersion);
 }
 
 bool isRecruitOfferedAt(const CustomRecruitDefinition &definition, const RecruitVenue &venue) {
@@ -320,7 +329,7 @@ static CustomRecruitBuiltins parseCustomRecruitManifest(const Blob &manifest) {
         for (const Json &value : source.at("definitions")) {
             requireManifestKeys(value, {"id", "version", "name", "biography", "nativeClass", "portrait", "voice", "level",
                 "birthYear", "experience", "skillPoints", "stats", "skills", "spells", "equipment", "health", "mana", "hireCost", "requiredQuestBit", "classForm",
-                "placement", "appearance"});
+                "placement", "appearance", "compatibleVersions"});
             if (value.at("equipment").get<std::string>() != "none")
                 throw Exception("MM8 custom recruits currently support only explicit equipment:none; starter items need a validated factory policy");
             CustomRecruitDefinition definition;
@@ -393,6 +402,12 @@ static CustomRecruitBuiltins parseCustomRecruitManifest(const Blob &manifest) {
                 const Json &appearance = value.at("appearance");
                 requireManifestKeys(appearance, {"id", "version"});
                 definition.appearance = AppearanceRef{appearance.at("id").get<std::string>(), manifestVersion(appearance.at("version"))};
+            }
+            if (value.contains("compatibleVersions")) {
+                if (!value.at("compatibleVersions").is_array())
+                    throw Exception("MM8 recruit compatible versions require an array");
+                for (const auto &version : value.at("compatibleVersions"))
+                    definition.compatibleVersions.push_back(manifestVersion(version));
             }
             definitions.push_back(std::move(definition));
         }

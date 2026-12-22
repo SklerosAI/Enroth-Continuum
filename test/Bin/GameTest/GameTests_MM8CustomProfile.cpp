@@ -2,7 +2,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <optional>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -36,9 +38,12 @@
 #include "Engine/Snapshots/MM8CharacterSnapshot.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
+#include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
 
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIButton.h"
@@ -580,6 +585,67 @@ static void customProfileRefill(EngineController &game, TestController &test, Co
     testing::Test::RecordProperty("custom_paid_rehire_after_quest_and_refill", 1);
 }
 
+static constexpr std::string_view versionAlphaId = "test.version:alpha";
+static constexpr std::string_view versionKnightId = "test.version:knight";
+
+static void assertRecruitVersionProvider(uint32_t version, const std::vector<uint32_t> &compatible) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_TRUE(ufs->exists(mm8::customRecruitManifestPath));
+    const auto *catalog = engine->_mm8SessionResources->view().customRecruits;
+    ASSERT_NE(catalog, nullptr);
+    ASSERT_EQ(catalog->instances().size(), 1u);
+    EXPECT_EQ(catalog->instances().front().instanceId, versionAlphaId);
+    const auto knight = catalog->findDefinition(versionKnightId);
+    ASSERT_TRUE(knight);
+    EXPECT_EQ(knight->identity.definitionVersion, version);
+    EXPECT_EQ(knight->compatibleVersions, compatible);
+    EXPECT_EQ(knight->name, version == 1 ? "First Knight" : version == 2 ? "Second Knight" : "Third Knight");
+}
+
+static std::map<std::string, std::string> recruitVersionSaveFiles() {
+    std::map<std::string, std::string> result;
+    for (const auto &entry : ufs->ls("saves"))
+        result.emplace(entry.name, std::string(ufs->read(fmt::format("saves/{}", entry.name)).str()));
+    return result;
+}
+
+static std::pair<uint32_t, uint32_t> savedRecruitVersions(std::string_view file) {
+    // The file's own bytes, before staging moves a compatible version to the current one.
+    MM8SaveEnvelope packet;
+    deserialize(ufs->read(fmt::format("saves/{}", file)), &packet);
+    MM8ExtendedRoster extension;
+    decodeMM8ExtendedRoster(packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &extension);
+    MM8ForkState fork;
+    decodeMM8ForkState(packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    const auto row = std::ranges::find(extension.characters, versionAlphaId, [](const auto &value) { return value.binding.instanceId; });
+    const auto traits = std::ranges::find(fork.characters, versionAlphaId, &MM8ForkCharacterState::instanceId);
+    if (row == extension.characters.end() || traits == fork.characters.end())
+        throw Exception("Save '{}' has no '{}'", file, versionAlphaId);
+    return {row->binding.definitionVersion, traits->definitionVersion};
+}
+
+static std::string recruitVersionRefusal(std::string_view slot) {
+    try {
+        (void)mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), slot, engine->_mm8SessionResources->view());
+    } catch (const mm8::SessionCompatibilityError &error) {
+        return error.what();
+    }
+    return {};
+}
+
+static void assertVersionRecruitInParty(uint32_t version) {
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 51u);
+    ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(versionAlphaId), std::optional<size_t>(50));
+    const auto &binding = pParty->pCharacters.mm8BindingForRoster(50);
+    EXPECT_EQ(binding.definitionId, versionKnightId);
+    EXPECT_EQ(binding.definitionVersion, version);
+    EXPECT_EQ(customProfileOrder(), (std::vector<size_t>{0, 50}));
+    const Character &knight = pParty->pCharacters.rosterAt(50);
+    EXPECT_EQ(knight.name, "First Knight");
+    EXPECT_EQ(knight.uLevel, 2);
+    EXPECT_EQ(knight.classType, CLASS_MM8_KNIGHT);
+}
+
 GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
     assertCustomProfileProvider(false);
     createCustomProfileHero(game);
@@ -802,4 +868,98 @@ GAME_TEST(MM8CustomProfile, DISABLED_RefuseRemovedManifest) {
     ASSERT_EQ(ufs->ls("saves").size(), files.size());
     for (const auto &[name, bytes] : files)
         EXPECT_EQ(ufs->read(fmt::format("saves/{}", name)).str(), bytes) << name;
+}
+
+GAME_TEST(MM8RecruitVersionProfile, DISABLED_WriteVersion1) {
+    // A recruit hired under the first version of a definition is saved with that version.
+    assertRecruitVersionProvider(1, {});
+    createCustomProfileHero(game);
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 51u);
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    auto order = tapes.custom(customProfileOrder);
+    test.startTaping();
+    game.tick();
+    pack_test::selectRetained(game, "First Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 50}));
+    game.goToGame();
+    assertVersionRecruitInParty(1);
+    saveCustomProfile(game, true);
+    EXPECT_EQ(savedRecruitVersions("save000.mm8"), std::pair(1u, 1u));
+    EXPECT_FALSE(ufs->exists("saves/save000.mm8.bak"));
+}
+
+GAME_TEST(MM8RecruitVersionProfile, DISABLED_MigrateVersion2) {
+    // Raising a recruit definition's version made every save with that recruit unloadable. A definition that lists the
+    // saved version as compatible now loads it, and only the next save rewrites the file, keeping the old one as backup.
+    assertRecruitVersionProvider(2, {1});
+    const auto before = recruitVersionSaveFiles();
+    ASSERT_TRUE(before.contains("save000.mm8"));
+    ASSERT_FALSE(before.contains("save000.mm8.bak"));
+    loadCustomProfile(game, "save000.mm8");
+    assertVersionRecruitInParty(2);
+    EXPECT_EQ(recruitVersionSaveFiles(), before);
+    auto version = tapes.custom([] { return pParty->pCharacters.mm8BindingForRoster(50).definitionVersion; });
+    auto backup = tapes.custom([] { return ufs->exists("saves/save000.mm8.bak"); });
+    test.startTaping();
+    game.tick();
+    saveCustomProfile(game, false);
+    test.stopTaping();
+    EXPECT_EQ(version, tape(2u));
+    EXPECT_EQ(backup, tape(false, true));
+    const auto after = recruitVersionSaveFiles();
+    EXPECT_EQ(after.at("save000.mm8.bak"), before.at("save000.mm8"));
+    EXPECT_EQ(after.at("autosave.mm8"), before.at("autosave.mm8"));
+    EXPECT_EQ(savedRecruitVersions("save000.mm8"), std::pair(2u, 2u));
+    EXPECT_EQ(savedRecruitVersions("save000.mm8.bak"), std::pair(1u, 1u));
+    assertVersionRecruitInParty(2);
+}
+
+GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseVersion3) {
+    // A definition that accepts the backup's version but not the primary's refuses the slot instead of loading the
+    // older backup.
+    assertRecruitVersionProvider(3, {1});
+    const auto files = recruitVersionSaveFiles();
+    ASSERT_TRUE(files.contains("save000.mm8.bak"));
+    ASSERT_EQ(savedRecruitVersions("save000.mm8"), std::pair(2u, 2u));
+    const MM8StagedSession olderBackup(Blob::fromString(files.at("save000.mm8.bak")), engine->_mm8SessionResources->view());
+    ASSERT_EQ(olderBackup.party().pCharacters.mm8BindingForRoster(50).definitionVersion, 3u);
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), "save000.mm8", &SavegameSlot::fileName));
+    EXPECT_TRUE(std::ranges::contains(saveLoadMenu()->slots(), "autosave.mm8", &SavegameSlot::fileName));
+    EXPECT_EQ(recruitVersionRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
+        "'test.version:alpha'. The loaded pack has version 3, which does not accept saves made with version 2");
+    game.goToMainMenu();
+    EXPECT_EQ(recruitVersionSaveFiles(), files);
+}
+
+GAME_TEST(MM8RecruitVersionProfile, DISABLED_RefuseRemovedPack) {
+    // Saves whose recruit pack was removed are refused with the definition they need, and keep their files.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
+    const auto files = recruitVersionSaveFiles();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    for (std::string_view slot : {"autosave.mm8", "save000.mm8"})
+        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+    EXPECT_EQ(recruitVersionRefusal("save000.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 2 for "
+        "'test.version:alpha', and no loaded recruit pack defines it");
+    EXPECT_EQ(recruitVersionRefusal("autosave.mm8"), "MM8 save needs recruit definition 'test.version:knight' version 1 for "
+        "'test.version:alpha', and no loaded recruit pack defines it");
+    game.goToMainMenu();
+    EXPECT_EQ(recruitVersionSaveFiles(), files);
+}
+
+GAME_TEST(MM8RecruitVersionProfile, DISABLED_VerifyVersion2) {
+    // An upgraded save loads in a fresh process with the recruit it was saved with, and loading leaves its files alone.
+    assertRecruitVersionProvider(2, {1});
+    const auto files = recruitVersionSaveFiles();
+    loadCustomProfile(game, "save000.mm8");
+    assertVersionRecruitInParty(2);
+    EXPECT_EQ(recruitVersionSaveFiles(), files);
 }

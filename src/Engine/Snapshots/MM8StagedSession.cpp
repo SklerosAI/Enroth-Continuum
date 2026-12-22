@@ -15,7 +15,6 @@
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
-#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/Timer.h"
@@ -107,6 +106,8 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     if (features.requiresExtendedRoster) {
         extra.emplace();
         decodeMM8ExtendedRoster(staged->packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &*extra);
+        if (resources.customRecruits)
+            migrateMM8ExtendedSessionDefinitions(*resources.customRecruits, &*extra, &staged->packet);
     }
     std::optional<MM8ClassFormState> classState;
     if (features.requiresClassForms) {
@@ -158,11 +159,10 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         requireMM8ClassFormResources(*classState, resources.classForms);
     if (appearanceState)
         requireMM8AppearanceResources(*appearanceState, resources.appearances);
-    if (extra) {
-        if (!resources.customRecruits)
-            throw mm8::SessionCompatibilityError("MM8 additional session owner requires its copied definition provider");
-        validateMM8ExtendedSessionRoster(*extra, *resources.customRecruits, characterContext);
-    }
+    static const mm8::CustomRecruitCatalog noRecruitPack;
+    const auto &recruits = resources.customRecruits ? *resources.customRecruits : noRecruitPack;
+    if (extra)
+        validateMM8ExtendedSessionRoster(*extra, recruits, characterContext);
     const auto currentName = ascii::toLower(staged->header.mapName());
     const auto currentDeltaName = currentName.substr(0, currentName.size() - 3) + (currentName.ends_with(".blv") ? "dlv" : "ddm");
     const auto carrier = makeMM8SpriteCarrierContext(party, currentName, resources.originalGames.read(currentName),
@@ -175,7 +175,7 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     applyMM8PartyServices(party, services, &staged->projection->party());
     requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster, &carrier);
     if (extra)
-        applyMM8AdditionalCharacters(*extra, *resources.customRecruits, characterContext, &staged->projection->party());
+        applyMM8AdditionalCharacters(*extra, recruits, characterContext, &staged->projection->party());
     if (classState) {
         // All leaf coverage checks run over strict native bodies. Saved refs then precede every semantic owner.
         auto &characters = staged->projection->party().pCharacters;

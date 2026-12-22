@@ -65,7 +65,15 @@ struct CustomRecruitDefinition {
     std::optional<int> requiredQuestBit;
     std::optional<RecruitVenue> placement; // Absent means every Adventurer's Inn.
     std::optional<AppearanceRef> appearance; // Registered look for `portrait`. Without that art the native face is used.
+    std::vector<uint32_t> compatibleVersions; // Earlier versions whose saved characters load as this version.
 };
+
+/**
+ * @param definition                    Current recruit definition.
+ * @param savedVersion                  Definition version a save recorded for one of its characters.
+ * @return                              Whether a character saved with `savedVersion` loads with `definition`.
+ */
+bool acceptsSavedRecruitVersion(const CustomRecruitDefinition &definition, uint32_t savedVersion);
 
 /**
  * Placement check for an offer that has not been hired yet. Like the quest bit, it no longer applies after the

@@ -3,11 +3,23 @@
 #include "MM8ExtendedRoster.h"
 
 struct Party;
+class MM8SaveEnvelope;
 namespace mm8 { class CustomRecruitCatalog; }
 
 /** Checks complete saved bindings against copied definitions/instances and projects every body before admission. */
 void validateMM8ExtendedSessionRoster(const MM8ExtendedRoster &state, const mm8::CustomRecruitCatalog &catalog,
                                       const MM8ExtendedCharacterContext &context);
+
+/**
+ * Moves every saved binding whose current definition lists the saved version as compatible to the current version,
+ * in both the additional-body and fork owners. Saved bodies are kept as they are. Bindings the current definitions
+ * don't accept stay unchanged, so validation refuses them.
+ *
+ * @param catalog                       Current recruit definitions.
+ * @param state                         Decoded additional-body owner of `packet`, updated in place.
+ * @param packet                        Session packet whose `ec8chars.bin` and `ec8fork.bin` are rewritten.
+ */
+void migrateMM8ExtendedSessionDefinitions(const mm8::CustomRecruitCatalog &catalog, MM8ExtendedRoster *state, MM8SaveEnvelope *packet);
 
 /**
  * Complete additional owner over immutable catalog templates. The caller must first verify the ORIGINAL Party's

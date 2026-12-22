@@ -25,6 +25,8 @@ struct Party;
  * Detached ownership for the current port-produced native session schema. All resources and maps validate before
  * this object is returned. Copies original archive bytes, including non-owning inputs, for lossless subsequent capture.
  * Required additional-character owners validate copied definitions and all bodies before native-empty opt-in.
+ * Saved recruit bindings whose definition accepts their saved version are moved to the current version in the copy,
+ * never in the caller's bytes.
  * Complete required class identities validate saved body shadows before selected definitions. Saved refs attach
  * before fork traits and map references. Storage and occupied/caster IDs use saved bindings. Manifest order never
  * supplies saved body identity. No globals, save-file IO, input,

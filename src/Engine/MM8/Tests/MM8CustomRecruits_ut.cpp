@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <string>
 #include <span>
 #include <utility>
@@ -654,6 +655,26 @@ UNIT_TEST(MM8CustomRecruits, ManifestAppearanceNeedsAStableVersionedId) {
          {{"id", "test:look"}, {"version", 1}, {"model", "test:rig"}}}) {
         Json invalid = source;
         invalid["definitions"][0]["appearance"] = bad;
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << bad.dump();
+    }
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestCompatibleVersionsAreDistinctAndEarlier) {
+    // recruits.json can list the earlier versions of a definition whose saved characters still load.
+    const auto context = recruitContext();
+    const auto rules = recruitRules();
+    Json source = Json::parse(manifest());
+    source["definitions"][0]["compatibleVersions"] = {1, 2};
+    const auto definition = mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, rules).findDefinition("test:knight");
+    ASSERT_TRUE(definition);
+    EXPECT_EQ(definition->compatibleVersions, (std::vector<uint32_t>{1, 2}));
+    EXPECT_TRUE(mm8::acceptsSavedRecruitVersion(*definition, 1));
+    EXPECT_TRUE(mm8::acceptsSavedRecruitVersion(*definition, 2));
+    EXPECT_TRUE(mm8::acceptsSavedRecruitVersion(*definition, 3));
+    EXPECT_FALSE(mm8::acceptsSavedRecruitVersion(*definition, 4));
+    for (const Json &bad : std::vector<Json>{Json(1), Json::array({0}), Json::array({3}), Json::array({4}), Json::array({1, 1}), Json::array({"1"})}) {
+        Json invalid = source;
+        invalid["definitions"][0]["compatibleVersions"] = bad;
         EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << bad.dump();
     }
 }

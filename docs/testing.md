@@ -707,6 +707,19 @@ A new game and a trip into the Abandoned Temple try to write over the custom aut
 status line names the off mods, and every save file keeps its bytes. The runner then puts the same manifest back
 and runs `VerifyRetainedProfile` again, which loads the untouched custom save.
 
+`MM8RecruitVersionProfile` runs five processes on one disposable profile whose `mods/mm8/recruits.json` holds one
+definition, `test.version:knight` (native class 4, portrait 0, voice 0, `equipment: "none"`), and its one instance
+`test.version:alpha`. The runner swaps the manifest between steps. `DISABLED_WriteVersion1` uses version 1, named
+"First Knight" at level 2. It hires the recruit at the Dagger Wound Inn and saves `save000.mm8` through the Save
+menu. `DISABLED_MigrateVersion2` uses version 2, "Second Knight" at level 7 with `compatibleVersions: [1]`. It loads
+the slot through the Load menu, checks the recruit kept the saved body and the files kept their bytes, then saves
+over the slot and checks the new file records version 2 and `save000.mm8.bak` holds the old file.
+`DISABLED_RefuseVersion3` uses version 3, "Third Knight" with `compatibleVersions: [1]`, which accepts the backup
+but not the primary. The Load menu hides the slot and the refusal names both versions. `DISABLED_RefuseRemovedPack`
+runs with the whole `mods` directory moved out, and the refusals name the missing definition. The runner then puts
+the version 2 manifest back for `DISABLED_VerifyVersion2`, which loads the upgraded slot in a fresh process. The
+three refusing and verifying steps check that no save file changed.
+
 The exact `MM8CustomProfile.DISABLED_CaptureRetainedInspection` filter admits hidden GL with its marked disposable
 profile and ordinary startup recruit manifest. `MM8_RELOADED_INSPECTION_CAPTURE_STEM` writes Stats, Inventory,
 Biography and spellbook frames. It uses the loaded retained record and does not replace resources or character

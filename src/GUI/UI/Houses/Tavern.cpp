@@ -134,7 +134,7 @@ void GUIWindow_Tavern::arcomageResultDialogue() {
 void GUIWindow_Tavern::restDialogue() {
     int pPriceRoom = roomCost(pParty->activeCharacter(), houseTable[houseId()]);
 
-    if (pParty->GetGold() >= pPriceRoom) {
+    if (pParty->GetGold() > pPriceRoom) {
         pParty->TakeGold(pPriceRoom);
         playHouseSound(houseId(), HOUSE_SOUND_TAVERN_RENT_ROOM);
         _currentDialogue = DIALOGUE_NULL;

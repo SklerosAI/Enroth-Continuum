@@ -1285,7 +1285,7 @@ void Game::processQueuedMessages() {
                     pAudioPlayer->playUISound(SOUND_error);
                     continue;
                 }
-                if (pParty->GetFood() < foodRequiredToRest) {
+                if (pParty->GetFood() < foodRequiredToRest && pParty->GetFood() > 0) {
                     engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_FOOD_TO_REST);
                     if (engine->gameTitle() == GameTitle::MM6) {
                         pAudioPlayer->playUISound(SOUND_error);

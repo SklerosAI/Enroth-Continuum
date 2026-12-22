@@ -10,10 +10,12 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtEnums.h"
+#include "Engine/Graphics/FaceEnums.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -23,6 +25,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/Item.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellBuff.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -110,13 +113,75 @@ static void travel(EngineController &game, int eventId) {
     }
 }
 
-static void arriveOutdoors(EngineController &game, std::string_view map, Vec3f position) {
-    // Teleports the party onto the outdoor map and takes its actors out, so no monster or townsperson walks between the
-    // party and what it uses.
+static void arrive(EngineController &game, std::string_view map, Vec3f position) {
+    // Teleports the party onto the map and takes its actors out, so no monster or townsperson walks between the party
+    // and what it uses.
     game.teleportTo(pMapTable->GetMapInfo(map), position, 0);
     game.goToGame();
     for (Actor &actor : pActors)
         actor.aiState = Removed;
+}
+
+static void clickIndoorEventFace(EngineController &game, int eventId, Vec2f approach) {
+    // Stands the party on a plain floor in front of an indoor face that runs the event and faces the approach
+    // direction, points at the face and clicks it once.
+    for (int i = 0; i < std::ssize(pIndoor->faces); i++) {
+        const BLVFace &face = pIndoor->faces[i];
+        const Vec2f normal = face.facePlane.normal.xy();
+        if (face.eventId != eventId || !face.Clickable() || normal.length() < 0.5f || dot(normal / normal.length(), approach) < 0.9f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        for (int distance : {100, 180, 250}) {
+            Vec3f stand(center.x + approach.x * distance, center.y + approach.y * distance, center.z);
+            int sector = pIndoor->GetSector(stand);
+            if (sector == 0)
+                continue; // This spot is outside the level.
+            int floorFace = -1;
+            const float floor = GetIndoorFloorZ(stand, &sector, &floorFace);
+            if (floor <= -29000 || floorFace < 0 || pIndoor->faces[floorFace].eventId != 0 ||
+                (pIndoor->faces[floorFace].attributes & FACE_IsFluid))
+                continue; // The party would stand on another object, in water or in the air.
+            stand.z = floor + 1;
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                180 / std::numbers::pi), -40, 40);
+            pParty->velocity = Vec3f();
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+            pParty->velocity = Vec3f();
+            try {
+                game.pointMouseAtFace(i);
+            } catch (const Exception &) {
+                continue; // Something stands between the party and the face.
+            }
+            if (engine->PickMouseForInteraction().pid != Pid::face(i))
+                continue; // The face is visible but out of reach.
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
+            ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+            return;
+        }
+    }
+    throw Exception("No face of event {} can be clicked", eventId);
+}
+
+static int castSprites(SpellId spell) {
+    // The spell's projectiles that are flying or bursting on the map.
+    return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &object) {
+        return object.uObjectDescID != 0 && object.uSpellID == spell;
+    });
+}
+
+static DoorState doorState(int doorId) {
+    // The state of the door on the indoor map the party is in.
+    return std::ranges::find(pIndoor->doors, doorId, &BLVDoor::doorId)->state;
+}
+
+static void waitForRecovery(EngineController &game) {
+    // Ticks until the only hero has recovered and can use an object again.
+    for (int frame = 0; frame < 100 && !pParty->hasActiveCharacter(); ++frame)
+        game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
 }
 
 static int unicornKing() {
@@ -281,7 +346,7 @@ GAME_TEST(MM8EnvironmentEvents, CampfireGivesOneToThreeFoodAndGoesOut) {
 GAME_TEST(MM8EnvironmentEvents, RavenshoreCampfireGivesTwoToFourFoodAndGoesOut) {
     // Ravenshore's second kind of campfire gives the party 2 to 4 food, says so on the status line and goes out.
     createHero(game);
-    arriveOutdoors(game, "out02.odm", Vec3f(4670, 16224, 544));
+    arrive(game, "out02.odm", Vec3f(4670, 16224, 544));
     constexpr int campfireEvent = 286;
     const int campfire = decorationAt(Vec3f(4920, 16224, 534));
     ASSERT_EQ(decorationEvent(campfire), campfireEvent);
@@ -354,6 +419,51 @@ GAME_TEST(MM8EnvironmentEvents, IntellectWellGivesFifteenTemporaryIntellectOnce)
     EXPECT_EQ(statusTape.back(), texts[1]);
 }
 
+GAME_TEST(MM8EnvironmentEvents, PlainWellsOnlyRefresh) {
+    // Four wells, two outdoors and two in dungeons, only say that the water refreshes. A wounded drinker stays wounded
+    // and in good health.
+    createHero(game);
+    struct Well {
+        std::string_view map;
+        Vec3f arrival;
+        int event;
+        Vec2f approach; // From where an indoor well is clicked.
+    };
+    const std::array<Well, 4> wells = {{
+        {"out03.odm", Vec3f(15728, 11872, 128), 103, Vec2f()},
+        {"out13.odm", Vec3f(-2824, -16152, 1120), 102, Vec2f()},
+        {"d20.blv", Vec3f(-600, 704, 1), 451, Vec2f(1, 0)},
+        {"d35.blv", Vec3f(-2160, 2860, 1), 451, Vec2f(0, 1)},
+    }};
+    Character &hero = pParty->pCharacters[0];
+    const int wounded = hero.GetMaxHealth() - 10;
+    hero.health = wounded; // Wound fixture, so a well that heals would show.
+
+    auto hpTape = charTapes.hp(0);
+    auto conditionTape = charTapes.condition(0);
+    auto statusTape = tapes.statusBar();
+    std::vector<std::string> texts;
+    test.startTaping();
+    for (const Well &well : wells) {
+        SCOPED_TRACE(well.map);
+        arrive(game, well.map, well.arrival);
+        const std::vector<std::string> wellTexts = statusTexts(EVT_SOURCE_MAP, well.event);
+        ASSERT_EQ(wellTexts.size(), 1);
+        texts.push_back(wellTexts[0]);
+        engine->_statusBar->clearEvent();
+        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+            clickIndoorEventFace(game, well.event, well.approach);
+        else
+            clickEventFace(game, well.event);
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(hpTape, tape(wounded));
+    EXPECT_EQ(conditionTape, tape(CONDITION_GOOD));
+    for (const std::string &text : texts)
+        EXPECT_EQ(std::ranges::count(statusTape, text), std::ranges::count(texts, text)) << text;
+}
+
 GAME_TEST(MM8EnvironmentEvents, FountainHealsTwentyFiveUntilHealthIsFull) {
     // The Dagger Wound fountain heals the wounded drinker by 25 and only refreshes once health is full.
     createHero(game);
@@ -384,7 +494,7 @@ GAME_TEST(MM8EnvironmentEvents, ManaFountainRestoresTwentyFiveUntilManaIsFull) {
     // The Alvar fountain gives the drinker up to 25 spell points, notes it in the autonotes and sets its quest bit, and
     // only refreshes once spell points are full.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
-    arriveOutdoors(game, "out03.odm", Vec3f(0, 15152, 448));
+    arrive(game, "out03.odm", Vec3f(0, 15152, 448));
     constexpr int fountain = 104;
     constexpr int autonote = 253;
     constexpr QuestBit bit = static_cast<QuestBit>(181);
@@ -416,7 +526,7 @@ GAME_TEST(MM8EnvironmentEvents, PoisonedWellPoisonsTheDrinkerOnEveryDrink) {
     // One Ravenshore well poisons whoever drinks from it. Nothing wears it out, a cured drinker is poisoned again on the
     // next drink.
     createHero(game);
-    arriveOutdoors(game, "out02.odm", Vec3f(8304, 2048, 160));
+    arrive(game, "out02.odm", Vec3f(8304, 2048, 160));
     constexpr int poisonedWell = 102;
     const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, poisonedWell);
     ASSERT_EQ(texts.size(), 1);
@@ -432,6 +542,67 @@ GAME_TEST(MM8EnvironmentEvents, PoisonedWellPoisonsTheDrinkerOnEveryDrink) {
     test.stopTaping();
 
     EXPECT_EQ(conditionTape, tape(CONDITION_GOOD, CONDITION_POISON_MEDIUM, CONDITION_GOOD, CONDITION_POISON_MEDIUM));
+    EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 2);
+}
+
+GAME_TEST(MM8EnvironmentEvents, DungeonFountainHealsButSaysNothingAtFullHealth) {
+    // The fountain in d24 heals the wounded drinker by 25, notes it in the autonotes and sets its quest bit. Its script
+    // jumps past its own refreshing line, so a drinker at full health sees nothing.
+    createHero(game);
+    arrive(game, "d24.blv", Vec3f(-2000, -1472, -2239));
+    constexpr int fountain = 451;
+    constexpr int autonote = 266;
+    constexpr QuestBit bit = static_cast<QuestBit>(184);
+    Character &hero = pParty->pCharacters[0];
+    const int fullHealth = hero.GetMaxHealth();
+    hero.health = fullHealth - 25;
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, fountain);
+    ASSERT_EQ(texts.size(), 2); // The healing, then the refreshing line.
+
+    auto hpTape = charTapes.hp(0);
+    auto bitTape = tapes.questBit(bit);
+    auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
+    auto statusTape = tapes.statusBar();
+    auto messages = tapes.uiMessages();
+    test.startTaping();
+    game.tick();
+    clickIndoorEventFace(game, fountain, Vec2f(-1, 0));
+    engine->_statusBar->clearEvent();
+    clickIndoorEventFace(game, fountain, Vec2f(-1, 0));
+    test.stopTaping();
+
+    EXPECT_EQ(std::ranges::count(messages.flatten(), UIMSG_MouseLeftClickInScreen), 2);
+    EXPECT_EQ(hpTape, tape(fullHealth - 25, fullHealth));
+    EXPECT_EQ(bitTape, tape(false, true));
+    EXPECT_EQ(autonoteTape, tape(false, true));
+    EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 1);
+    EXPECT_MISSES(statusTape, texts[1]);
+}
+
+GAME_TEST(MM8EnvironmentEvents, FountainOnlyRefreshesAndSetsItsQuestBit) {
+    // The fountain on out13 only says that the water refreshes and heals nobody. Its first drink sets its quest bit.
+    createHero(game);
+    arrive(game, "out13.odm", Vec3f(2560, -2768, 432));
+    constexpr int fountain = 104;
+    constexpr QuestBit bit = static_cast<QuestBit>(183);
+    Character &hero = pParty->pCharacters[0];
+    const int wounded = hero.GetMaxHealth() - 25;
+    hero.health = wounded; // Wound fixture, so healing would show.
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, fountain);
+    ASSERT_EQ(texts.size(), 1);
+
+    auto hpTape = charTapes.hp(0);
+    auto bitTape = tapes.questBit(bit);
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, fountain);
+    engine->_statusBar->clearEvent();
+    clickEventFace(game, fountain);
+    test.stopTaping();
+
+    EXPECT_EQ(hpTape, tape(wounded));
+    EXPECT_EQ(bitTape, tape(false, true));
     EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 2);
 }
 
@@ -472,7 +643,7 @@ GAME_TEST(MM8EnvironmentEvents, RavenshoreBeaconsAskForFiftyAndTwoHundred) {
     // The two Ravenshore beacon fires are contests of 50 and of 200 in one stat that pay 5 and 10 skill points. A
     // character short of a beacon's mark fails it and keeps everything, and a winner can't win the same beacon again.
     createHero(game);
-    arriveOutdoors(game, "out02.odm", Vec3f(8182, -7432, 128));
+    arrive(game, "out02.odm", Vec3f(8182, -7432, 128));
     const int lowBeacon = decorationOfType(static_cast<DecorationId>(202));
     const int highBeacon = decorationOfType(static_cast<DecorationId>(204));
     const int lowContest = decorationEvent(lowBeacon);
@@ -519,6 +690,40 @@ GAME_TEST(MM8EnvironmentEvents, RavenshoreBeaconsAskForFiftyAndTwoHundred) {
     EXPECT_EQ(statusTape.back(), lowTexts[2]);
 }
 
+GAME_TEST(MM8EnvironmentEvents, AlvarBeaconAsksForOneHundredAndPaysSeven) {
+    // The Alvar beacon fire is a contest of 100 in one stat that pays 7 skill points and a character bit. A character
+    // one point short fails it and keeps everything, and a winner can't win again.
+    createHero(game);
+    arrive(game, "out03.odm", Vec3f(262, 256, 448));
+    const int beacon = decorationOfType(static_cast<DecorationId>(203));
+    const int contest = decorationEvent(beacon);
+    ASSERT_GE(contest, 557); // 557 to 563 test one of the seven stats against 100 each.
+    ASSERT_LE(contest, 563);
+    const int wonBit = 45 + (contest - 557); // The contests keep their wins in character bits 45 to 51.
+    Character &hero = pParty->pCharacters[0];
+    setActualStats(hero, 99);
+
+    auto pointsTape = charTapes.custom(0, [](const Character &character) { return static_cast<int>(character.uSkillPoints); });
+    auto wonTape = charTapes.custom(0, [=](const Character &character) { return character._characterEventBits.test(wonBit); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, beacon);
+    setActualStats(hero, 100);
+    clickDecoration(game, beacon);
+    clickDecoration(game, beacon);
+    test.stopTaping();
+
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_GLOBAL, contest);
+    ASSERT_EQ(texts.size(), 3); // The failure, the win, then the refusal of a second win.
+    EXPECT_EQ(pointsTape.size(), 2);
+    EXPECT_EQ(pointsTape.delta(), 7);
+    EXPECT_EQ(wonTape, tape(false, true));
+    EXPECT_CONTAINS(statusTape, texts[0]);
+    EXPECT_CONTAINS(statusTape, texts[1]);
+    EXPECT_EQ(statusTape.back(), texts[2]);
+}
+
 GAME_TEST(MM8EnvironmentEvents, BuoyGivesTwoSkillPointsOnceToALuckyCharacter) {
     // The Dagger Wound buoy out at sea gives 2 skill points to a character with 13 base luck and sets its quest bit,
     // after which it pays nobody. A character one point short gets nothing and leaves the bit clear.
@@ -541,6 +746,7 @@ GAME_TEST(MM8EnvironmentEvents, BuoyGivesTwoSkillPointsOnceToALuckyCharacter) {
     game.tick();
     game.castSpell(0, SPELL_WATER_WATER_WALK);
     game.tick(); // The cast lands.
+    waitForRecovery(game);
     clickDecoration(game, buoy);
     hero._stats[ATTRIBUTE_LUCK] = 13;
     clickDecoration(game, buoy);
@@ -551,6 +757,56 @@ GAME_TEST(MM8EnvironmentEvents, BuoyGivesTwoSkillPointsOnceToALuckyCharacter) {
     ASSERT_EQ(pointsTape.size(), 2);
     EXPECT_EQ(pointsTape.delta(), 2);
     EXPECT_EQ(bitTape, tape(false, true));
+}
+
+GAME_TEST(MM8EnvironmentEvents, FarBuoysGiveFiveSkillPointsOnceToAVeryLuckyCharacter) {
+    // The buoys further out off Dagger Wound Island and off Ravenshore give 5 skill points to a character with 20 base
+    // luck and set their own quest bits, after which they pay nobody. A character one point short gets nothing.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    struct Buoy {
+        std::string_view map;
+        Vec3f position;
+        int event;
+        QuestBit bit;
+    };
+    const std::array<Buoy, 2> buoys = {{
+        {"out01.odm", Vec3f(10608, -3144, 0), 498, static_cast<QuestBit>(269)},
+        {"out02.odm", Vec3f(-4992, -15264, 0), 499, static_cast<QuestBit>(274)},
+    }};
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
+    hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    hero.mana = 100; // Water Walk carries the party only while its caster has mana left.
+
+    auto waterWalkTape = tapes.custom([] { return pParty->WaterWalkActive(); });
+    auto pointsTape = charTapes.custom(0, [](const Character &character) { return static_cast<int>(character.uSkillPoints); });
+    auto daggerWoundBitTape = tapes.questBit(buoys[0].bit);
+    auto ravenshoreBitTape = tapes.questBit(buoys[1].bit);
+    test.startTaping();
+    game.tick();
+    game.castSpell(0, SPELL_WATER_WATER_WALK);
+    game.tick(); // The cast lands.
+    waitForRecovery(game);
+    for (const Buoy &buoy : buoys) {
+        SCOPED_TRACE(buoy.event);
+        if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(buoy.map))
+            arrive(game, buoy.map, buoy.position - Vec3f(250, 0, 0));
+        const int decoration = decorationAt(buoy.position);
+        ASSERT_EQ(pLevelDecorations[decoration].uEventID, buoy.event);
+        hero._stats[ATTRIBUTE_LUCK] = 19;
+        clickDecoration(game, decoration);
+        hero._stats[ATTRIBUTE_LUCK] = 20;
+        clickDecoration(game, decoration);
+        clickDecoration(game, decoration);
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(waterWalkTape, tape(false, true));
+    ASSERT_EQ(pointsTape.size(), 3);
+    EXPECT_EQ(pointsTape[1] - pointsTape[0], 5);
+    EXPECT_EQ(pointsTape[2] - pointsTape[1], 5);
+    EXPECT_EQ(daggerWoundBitTape, tape(false, true));
+    EXPECT_EQ(ravenshoreBitTape, tape(false, true));
 }
 
 GAME_TEST(MM8EnvironmentEvents, PedestalCastsFireResistanceOnEveryClick) {
@@ -589,6 +845,80 @@ GAME_TEST(MM8EnvironmentEvents, PedestalCastsFireResistanceOnEveryClick) {
     EXPECT_GT(buff.expireTime, firstExpiry);
     EXPECT_EQ(resistanceTape.delta(), buff.power);
     EXPECT_EQ(pedestalTape, tape(fireResistancePedestal));
+}
+
+GAME_TEST(MM8EnvironmentEvents, OtherPedestalsCastTheirSpellsAtGrandmasterLevelFive) {
+    // The other magic pedestals cast Stone Skin, Day of the Gods, Immolation and Protection from Air, Earth, Fire, Water
+    // and Mind on the party at Grandmaster level five. Each spell shows on the hero's armor class, stats or resistance.
+    createHero(game);
+    struct Pedestal {
+        std::string_view map;
+        Vec3f position;
+        int row;
+        int event;
+        PartyBuff buff;
+        int power;
+        Duration duration;
+    };
+    const std::array<Pedestal, 8> pedestals = {{
+        {"out13.odm", Vec3f(-16640, 232, 768), 215, 541, PARTY_BUFF_STONE_SKIN, 10, Duration::fromHours(6)},
+        {"out13.odm", Vec3f(504, -2368, 384), 216, 542, PARTY_BUFF_RESIST_AIR, 20, Duration::fromHours(5)},
+        {"out02.odm", Vec3f(9448, 14440, 1332), 206, 532, PARTY_BUFF_RESIST_EARTH, 20, Duration::fromHours(5)},
+        {"out03.odm", Vec3f(4360, 19864, 371), 207, 533, PARTY_BUFF_DAY_OF_GODS, 35, Duration::fromHours(25)},
+        {"out04.odm", Vec3f(-10976, -16624, 0), 210, 536, PARTY_BUFF_RESIST_FIRE, 20, Duration::fromHours(5)},
+        {"out06.odm", Vec3f(20216, 13544, 960), 209, 535, PARTY_BUFF_RESIST_WATER, 20, Duration::fromHours(5)},
+        {"out07.odm", Vec3f(15632, -9312, 873), 212, 538, PARTY_BUFF_IMMOLATION, 5, Duration::fromMinutes(50)},
+        {"out08.odm", Vec3f(760, 20200, 2880), 213, 539, PARTY_BUFF_RESIST_MIND, 20, Duration::fromHours(5)},
+    }};
+
+    auto powerTape = tapes.custom([&] {
+        AccessibleVector<int> result;
+        for (const Pedestal &pedestal : pedestals)
+            result.push_back(pParty->pPartyBuffs[pedestal.buff].power);
+        return result;
+    });
+    auto acTape = charTapes.ac(0);
+    auto mightTape = charTapes.stat(0, ATTRIBUTE_MIGHT);
+    const std::array resistanceTapes = {charTapes.resistance(0, ATTRIBUTE_RESIST_AIR), charTapes.resistance(0, ATTRIBUTE_RESIST_EARTH),
+                                        charTapes.resistance(0, ATTRIBUTE_RESIST_FIRE), charTapes.resistance(0, ATTRIBUTE_RESIST_WATER),
+                                        charTapes.resistance(0, ATTRIBUTE_RESIST_MIND)};
+    std::vector<std::pair<Time, Time>> clickTimes;
+    test.startTaping();
+    for (const Pedestal &pedestal : pedestals) {
+        SCOPED_TRACE(pedestal.event);
+        if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(pedestal.map))
+            arrive(game, pedestal.map, pedestal.position - Vec3f(250, 0, 0));
+        const int decoration = decorationAt(pedestal.position);
+        ASSERT_EQ(std::to_underlying(pLevelDecorations[decoration].uDecorationDescID), pedestal.row);
+        ASSERT_EQ(decorationEvent(decoration), pedestal.event);
+        const Time before = pParty->GetPlayingTime();
+        clickDecoration(game, decoration);
+        clickTimes.emplace_back(before, pParty->GetPlayingTime());
+    }
+    test.stopTaping();
+
+    std::vector<int> row(pedestals.size(), 0);
+    AccessibleVector<AccessibleVector<int>> powers = {AccessibleVector<int>(row.begin(), row.end())};
+    for (size_t i = 0; i < pedestals.size(); i++) {
+        row[i] = pedestals[i].power;
+        powers.push_back(AccessibleVector<int>(row.begin(), row.end()));
+    }
+    EXPECT_EQ(powerTape, powers);
+    for (size_t i = 0; i < pedestals.size(); i++) {
+        SCOPED_TRACE(pedestals[i].event);
+        const SpellBuff &buff = pParty->pPartyBuffs[pedestals[i].buff];
+        EXPECT_EQ(buff.skillMastery, MASTERY_GRANDMASTER);
+        EXPECT_GE(buff.expireTime, clickTimes[i].first + pedestals[i].duration);
+        EXPECT_LE(buff.expireTime, clickTimes[i].second + pedestals[i].duration);
+    }
+    ASSERT_GE(acTape.size(), 2);
+    EXPECT_EQ(acTape[1] - acTape[0], 10); // Stone Skin comes first. Day of the Gods raises speed later, and speed adds armor class.
+    EXPECT_EQ(mightTape.size(), 2);
+    EXPECT_EQ(mightTape.delta(), 35);
+    for (const TestTape<int> &resistanceTape : resistanceTapes) {
+        EXPECT_EQ(resistanceTape.size(), 2);
+        EXPECT_EQ(resistanceTape.delta(), 20);
+    }
 }
 
 GAME_TEST(MM8EnvironmentEvents, ObeliskGivesItsClueOnce) {
@@ -750,4 +1080,146 @@ GAME_TEST(MM8EnvironmentEvents, SecondGatePlatformNeedsThePowerStone) {
     EXPECT_EQ(carriedTape, tape(false, true));
     EXPECT_EQ(mapTape.size(), 1);
     EXPECT_EQ(std::ranges::count(statusTape, texts[0]), 1);
+}
+
+GAME_TEST(MM8EnvironmentEvents, StashesAskForPerceptionFiveAndSeven) {
+    // The secret stashes that ask for Perception 5 drop one of four rings, and the ones that ask for 7 drop one of six
+    // stat boosts. A hero one rank short finds nothing, and a found stash stays empty.
+    createHero(game);
+    struct Stash {
+        std::string_view map;
+        int event;
+        int rank;
+        QuestBit bit;
+        ItemId firstItem;
+        ItemId lastItem;
+    };
+    constexpr ItemId goldRing = static_cast<ItemId>(138);
+    constexpr ItemId amethystRing = static_cast<ItemId>(141);
+    constexpr ItemId mightBoost = static_cast<ItemId>(240);
+    constexpr ItemId accuracyBoost = static_cast<ItemId>(245);
+    const std::array<Stash, 7> stashes = {{
+        {"out01.odm", 495, 5, static_cast<QuestBit>(271), goldRing, amethystRing},
+        {"out02.odm", 497, 7, static_cast<QuestBit>(273), mightBoost, accuracyBoost},
+        {"out03.odm", 495, 5, static_cast<QuestBit>(276), goldRing, amethystRing},
+        {"out03.odm", 496, 7, static_cast<QuestBit>(275), mightBoost, accuracyBoost},
+        {"out04.odm", 495, 5, static_cast<QuestBit>(277), goldRing, amethystRing},
+        {"out06.odm", 495, 5, static_cast<QuestBit>(279), goldRing, amethystRing},
+        {"out06.odm", 496, 7, static_cast<QuestBit>(280), mightBoost, accuracyBoost},
+    }};
+    Character &hero = pParty->pCharacters[0];
+
+    for (const Stash &stash : stashes) {
+        SCOPED_TRACE(fmt::format("{} {}", stash.map, stash.event));
+        if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(stash.map))
+            arrive(game, stash.map, Vec3f(0, 0, 1000));
+        const auto found = std::ranges::find(pLevelDecorations, stash.event, &LevelDecoration::uEventID);
+        ASSERT_NE(found, pLevelDecorations.end());
+        const int decoration = found - pLevelDecorations.begin();
+
+        auto rewardTape = tapes.custom([=] {
+            return std::ranges::count_if(pSpriteObjects, [=](const SpriteObject &object) {
+                return object.uObjectDescID != 0 && object.containing_item.itemId >= stash.firstItem &&
+                    object.containing_item.itemId <= stash.lastItem;
+            });
+        });
+        auto bitTape = tapes.questBit(stash.bit);
+        test.startTaping();
+        game.tick();
+        hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(stash.rank - 1, MASTERY_NOVICE));
+        clickDecoration(game, decoration);
+        hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(stash.rank, MASTERY_NOVICE));
+        clickDecoration(game, decoration);
+        clickDecoration(game, decoration);
+        test.stopTaping();
+
+        EXPECT_EQ(rewardTape.size(), 2);
+        EXPECT_EQ(rewardTape.delta(), 1);
+        EXPECT_EQ(bitTape, tape(false, true));
+    }
+}
+
+GAME_TEST(MM8EnvironmentEvents, TemplePlateShootsFourFireBoltsAtTheParty) {
+    // A floor plate in the Abandoned Temple shoots four fire bolts at the party that walks onto it, and they burn.
+    createClassProfileHero(game);
+    arrive(game, "d05.blv", Vec3f(10940, 2432, -634)); // West of the plate, facing it.
+    constexpr int sturdy = 1000;
+    pParty->pCharacters[0].health = sturdy; // Health fixture, the hero lives through the bolts.
+
+    auto boltTape = tapes.custom([] { return castSprites(SPELL_FIRE_FIRE_BOLT); });
+    auto hpTape = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 20 && castSprites(SPELL_FIRE_FIRE_BOLT) == 0; ++frame)
+        game.tick(); // The party walks east onto the plate.
+    game.releaseKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 30 && pParty->pCharacters[0].health == sturdy; ++frame)
+        game.tick(); // The bolts fly at the party.
+    test.stopTaping();
+
+    EXPECT_EQ(boltTape.front(), 0);
+    EXPECT_EQ(boltTape.max(), 4);
+    EXPECT_EQ(hpTape.front(), sturdy);
+    EXPECT_LT(hpTape.back(), sturdy);
+}
+
+GAME_TEST(MM8EnvironmentEvents, LeversShootSevenSparksAndMoveTheirDoors) {
+    // Two levers in d06 each slide their own door and shoot sparks at the Master level of the spell, seven of them.
+    createClassProfileHero(game);
+    arrive(game, "d06.blv", Vec3f(448, -580, 401));
+    pParty->pCharacters[0].health = 1000; // Health fixture, the hero lives through sparks that reach the party.
+    struct Lever {
+        int event;
+        int door;
+    };
+    const std::array<Lever, 2> levers = {{{452, 27}, {454, 29}}};
+
+    auto sparkTape = tapes.custom([] { return castSprites(SPELL_AIR_SPARKS); });
+    auto firstDoorTape = tapes.doorState(levers[0].door);
+    auto secondDoorTape = tapes.doorState(levers[1].door);
+    test.startTaping();
+    game.tick();
+    for (const Lever &lever : levers) {
+        SCOPED_TRACE(lever.event);
+        clickIndoorEventFace(game, lever.event, Vec2f(0, 1)); // The levers stick out of the room's south wall.
+        for (int frame = 0; frame < 300 && (doorState(lever.door) != DOOR_CLOSED || castSprites(SPELL_AIR_SPARKS) > 0); ++frame)
+            game.tick(); // The door slides shut, and the sparks fly until they are gone.
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(sparkTape.front(), 0);
+    EXPECT_EQ(sparkTape.max(), 7);
+    EXPECT_EQ(sparkTape.count(7), 2);
+    EXPECT_EQ(firstDoorTape, tape(DOOR_OPEN, DOOR_CLOSING, DOOR_CLOSED));
+    EXPECT_EQ(secondDoorTape, tape(DOOR_OPEN, DOOR_CLOSING, DOOR_CLOSED));
+}
+
+GAME_TEST(MM8EnvironmentEvents, ButtonDropsFourFireballsAndOpensItsDoor) {
+    // A button in d18 sinks in, drops four fireballs around the party that pressed it and opens a door.
+    createClassProfileHero(game);
+    arrive(game, "d18.blv", Vec3f(1342, -1461, 761));
+    constexpr int buttonEvent = 76;
+    constexpr int button = 77; // The button sinks in as a door of its own.
+    constexpr int door = 76;
+    constexpr int sturdy = 1000;
+    pParty->pCharacters[0].health = sturdy; // Health fixture, the hero lives through the fireballs.
+
+    auto fireballTape = tapes.custom([] { return castSprites(SPELL_FIRE_FIREBALL); });
+    auto buttonTape = tapes.doorState(button);
+    auto doorTape = tapes.doorState(door);
+    auto hpTape = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+    clickIndoorEventFace(game, buttonEvent, Vec2f(-1, 0));
+    for (int frame = 0; frame < 200 && (doorState(door) != DOOR_OPEN || castSprites(SPELL_FIRE_FIREBALL) > 0); ++frame)
+        game.tick(); // The fireballs fall and burst, and the door slides open.
+    test.stopTaping();
+
+    EXPECT_EQ(fireballTape.front(), 0);
+    EXPECT_EQ(fireballTape.max(), 4);
+    EXPECT_EQ(buttonTape, tape(DOOR_OPEN, DOOR_CLOSING, DOOR_CLOSED));
+    EXPECT_EQ(doorTape, tape(DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN));
+    EXPECT_EQ(hpTape.front(), sturdy);
+    EXPECT_LT(hpTape.back(), sturdy);
 }

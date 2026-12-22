@@ -17,6 +17,7 @@
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
@@ -236,6 +237,142 @@ GAME_TEST(MM8EnvironmentEventsProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+static constexpr QuestBit daggerWoundFlowerBit = static_cast<QuestBit>(271);
+static constexpr QuestBit alvarFlowerBit = static_cast<QuestBit>(276);
+static constexpr int alvarFlower = 495;
+static constexpr int daggerWoundFlower = 495;
+static constexpr DecorationId hundredBeaconType = static_cast<DecorationId>(203);
+static constexpr int firstHundredContest = 557; // Contests 557 to 563 keep their wins in character bits 45 to 51.
+static constexpr int firstHundredContestBit = 45;
+
+/** What the stashes and the Alvar beacon change, as the live game or a saved file holds it. */
+struct ObjectsReceipt {
+    int skillPoints = 0;
+    std::array<bool, 7> contestWins = {};
+    bool daggerWoundFlowerFound = false;
+    bool alvarFlowerFound = false;
+    bool operator==(const ObjectsReceipt &) const = default;
+};
+
+static ObjectsReceipt objectsReceiptOf(const Party &party) {
+    const Character &hero = party.pCharacters[0];
+    ObjectsReceipt result;
+    result.skillPoints = hero.uSkillPoints;
+    for (int i = 0; i < std::ssize(result.contestWins); i++)
+        result.contestWins[i] = hero._characterEventBits.test(firstHundredContestBit + i);
+    result.daggerWoundFlowerFound = party._questBits.test(daggerWoundFlowerBit);
+    result.alvarFlowerFound = party._questBits.test(alvarFlowerBit);
+    return result;
+}
+
+static ObjectsReceipt savedObjectsReceipt(std::string_view name) {
+    const auto &resources = engine->_mm8SessionResources->view();
+    auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), name, resources);
+    if (!candidate || candidate->fromBackup)
+        throw Exception("Environment object proof requires its valid primary slot, not backup fallback");
+    return objectsReceiptOf(candidate->session->party());
+}
+
+static int stashWithEvent(int eventId) {
+    const auto found = std::ranges::find(pLevelDecorations, eventId, &LevelDecoration::uEventID);
+    if (found == pLevelDecorations.end())
+        throw Exception("No decoration runs event {}", eventId);
+    return found - pLevelDecorations.begin();
+}
+
+GAME_TEST(MM8EnvironmentObjectsProfile, DISABLED_WriteProfile) {
+    // Two found stashes and a won Alvar beacon contest must reach an ordinary Save menu save.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    createClassProfileHero(game);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(5, MASTERY_NOVICE)); // The stashes ask for rank 5.
+
+    const ObjectsReceipt before = objectsReceiptOf(*pParty);
+    ASSERT_FALSE(before.daggerWoundFlowerFound);
+    ASSERT_FALSE(before.alvarFlowerFound);
+    ASSERT_EQ(before.contestWins, (std::array<bool, 7>{}));
+
+    auto itemsTape = tapes.mapItemCount();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, stashWithEvent(daggerWoundFlower));
+    test.stopTaping();
+    EXPECT_EQ(itemsTape.delta(), 1);
+
+    game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(262, 256, 448), 0);
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    const int beacon = decorationOfType(hundredBeaconType);
+    const int contest = decorationEvent(beacon);
+    ASSERT_GE(contest, firstHundredContest);
+    ASSERT_LE(contest, firstHundredContest + 6);
+    for (Attribute stat : allStatAttributes()) // Stat fixture, enough to win any of the contests.
+        if (hero.GetActualStat(stat) < 100)
+            hero._statBonuses[stat] += 100 - hero.GetActualStat(stat);
+    ObjectsReceipt expected = before;
+    expected.skillPoints += 7;
+    expected.contestWins[contest - firstHundredContest] = true;
+    expected.daggerWoundFlowerFound = true;
+    expected.alvarFlowerFound = true;
+
+    auto alvarItemsTape = tapes.mapItemCount();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, beacon);
+    clickDecoration(game, stashWithEvent(alvarFlower));
+    test.stopTaping();
+
+    EXPECT_EQ(alvarItemsTape.delta(), 1);
+    EXPECT_EQ(objectsReceiptOf(*pParty), expected);
+    saveClassProfile(game, true);
+    EXPECT_EQ(savedObjectsReceipt("save000.mm8"), expected);
+    EXPECT_EQ(objectsReceiptOf(*pParty), expected);
+}
+
+GAME_TEST(MM8EnvironmentObjectsProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the found stashes and the won contest from the ordinary save. The Alvar stash gives
+    // nothing and the beacon refuses, and no save is rewritten.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const ObjectsReceipt saved = savedObjectsReceipt("save000.mm8");
+    ASSERT_TRUE(saved.daggerWoundFlowerFound);
+    ASSERT_TRUE(saved.alvarFlowerFound);
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out03.odm"));
+    EXPECT_EQ(objectsReceiptOf(*pParty), saved);
+    Character &hero = pParty->pCharacters[0];
+    const int beacon = decorationOfType(hundredBeaconType);
+    const int contest = decorationEvent(beacon);
+    ASSERT_GE(contest, firstHundredContest);
+    ASSERT_LE(contest, firstHundredContest + 6);
+    ASSERT_TRUE(saved.contestWins[contest - firstHundredContest]);
+    const std::vector<std::string> contestTexts = statusTexts(EVT_SOURCE_GLOBAL, contest);
+    ASSERT_EQ(contestTexts.size(), 3); // The failure, the win, then the refusal of a second win.
+    for (Attribute stat : allStatAttributes()) // Stat fixture, so only the saved win can refuse.
+        if (hero.GetActualStat(stat) < 100)
+            hero._statBonuses[stat] += 100 - hero.GetActualStat(stat);
+
+    auto itemsTape = tapes.mapItemCount();
+    auto pointsTape = charTapes.custom(0, [](const Character &character) { return character.uSkillPoints; });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickDecoration(game, beacon);
+    clickDecoration(game, stashWithEvent(alvarFlower));
+    test.stopTaping();
+
+    EXPECT_EQ(itemsTape.size(), 1);
+    EXPECT_EQ(pointsTape, tape(saved.skillPoints));
+    EXPECT_CONTAINS(statusTape, contestTexts[2]);
+    EXPECT_MISSES(statusTape, contestTexts[1]);
+    EXPECT_EQ(objectsReceiptOf(*pParty), saved);
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
 }
 
 // The same declared camera is used by the optional RAM fixture and the ordinary retained-profile view.

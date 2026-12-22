@@ -252,7 +252,9 @@ static bool showsBuffMarker(const Character &character) {
  */
 static void drawVitalBar(GraphicsImage *image, Pointi position, double ratio) {
     const int skip = static_cast<int>((1.0 - std::min(ratio, 1.0)) * image->height()); // MM8-Rel.exe truncates.
-    render->DrawQuad2D(image, Recti(0, skip, image->width(), image->height() - skip), position + Pointi(0, skip));
+    render->SetUIClipRect(Recti(position.x, position.y + skip, image->width(), image->height() - skip)); // TEMP red: the clip rect draw.
+    render->DrawQuad2D(image, position);
+    render->ResetUIClipRect();
 }
 
 static void drawVitalBars() {

@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
-#include "Engine/Graphics/Indoor.h"
 
 #include "Engine/MapEnums.h"
 #include "Engine/Objects/Actor.h"

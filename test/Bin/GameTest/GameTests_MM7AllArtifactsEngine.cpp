@@ -1,7 +1,9 @@
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -891,6 +893,10 @@ GAME_TEST(MM7AllArtifactsEngine, RefilledRedDragonComesBackWithoutTheSandalsTheP
             game.pressAndReleaseKey(PlatformKey::KEY_A);
             game.tick();
         }
+        const Vec3f toCorpse = pActors[0].pos + Vec3f(0, 0, pActors[0].height / 2.0f) - (pParty->pos + Vec3f(0, 0, pParty->eyeLevel));
+        const int yaw = std::lround(std::atan2(toCorpse.y, toCorpse.x) * 180 / std::numbers::pi);
+        const int pitch = std::clamp<int>(std::lround(std::atan2(toCorpse.z, toCorpse.xy().length()) * 180 / std::numbers::pi), -40, 40);
+        game.teleportTo(MAP_DRAGON_CAVES, pParty->pos, yaw, pitch); // Faces the corpse wherever the dragon fell.
         game.pointMouseAtActor(0);
         game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
         game.tick();

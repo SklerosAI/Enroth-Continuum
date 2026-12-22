@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Synthetic checks for tools/check_private_data.py.
+
+Every repository and installation here is built in a temporary directory. No game data is read.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / 'tools/check_private_data.py'
+
+LINES = [f'Line number {i} of the made-up global table, long enough to count.' for i in range(20)]
+
+
+def lod(entries: dict[str, bytes]) -> bytes:
+    # An MM7-style LOD: header, one directory at 0x120, and compressed pseudo-image entries after it.
+    directory = 0x120
+    records = b''
+    payloads = b''
+    offset = 32 * len(entries)
+    for name, payload in entries.items():
+        packed = zlib.compress(payload)
+        entry = struct.pack('<16sII16sI4x', name.encode(), 0, len(packed), b'', len(payload)) + packed
+        records += struct.pack('<16sIII4x', name.encode(), offset + len(payloads), len(entry), 0)
+        payloads += entry
+    header = b'LOD\0MMVII'.ljust(0x100, b'\0') + struct.pack('<16sIIII', b'icons', directory, 0, 0, len(entries))
+    return header.ljust(directory, b'\0') + records + payloads
+
+
+class CheckPrivateDataTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.repo = self.root / 'repo'
+        self.data = self.root / 'game'
+        (self.data / 'data').mkdir(parents=True)
+        self.table = ('Global Text\r\n\r\n' + ''.join(f'{i}\t{line}\r\n' for i, line in enumerate(LINES))).encode()
+        self.sprite = bytes(range(256)) * 4
+        (self.data / 'data/events.lod').write_bytes(lod({'global.txt': self.table, 'sprite01': self.sprite}))
+        self.repo.mkdir()
+        self.git('init', '-q')
+        self.git('config', 'user.email', 'test@example.invalid')
+        self.git('config', 'user.name', 'Test')
+        self.commit({'README.md': b'Public source.\n', 'local-game-data/README.md': b'Vault.\n',
+                     'test/Data/issue_1.mm7': b'upstream save'})
+        self.base = self.git('rev-parse', 'HEAD').strip()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(['git', *args], cwd=self.repo, check=True, capture_output=True, text=True).stdout
+
+    def commit(self, files: dict[str, bytes], message: str = 'Change') -> None:
+        for name, data in files.items():
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            self.git('add', '-f', name)
+        self.git('commit', '-q', '-m', message)
+
+    def run_tool(self, *args: str, data: bool = True) -> tuple[int, str]:
+        command = [sys.executable, str(SCRIPT), '--repo', str(self.repo), *args]
+        if data:
+            command += ['--data', str(self.data)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        return result.returncode, result.stdout
+
+    def test_clean_tree_passes_with_and_without_data(self) -> None:
+        # The upstream save fixture and the vault README are allowed.
+        self.assertEqual(self.run_tool('--tree', data=False), (0, ''))
+        self.assertEqual(self.run_tool('--tree'), (0, ''))
+
+    def test_vault_file_and_game_formats_are_refused_by_path(self) -> None:
+        self.commit({'local-game-data/mm8/notes.md': b'private\n', 'assets/icons.lod': b'not even a real archive'})
+        code, out = self.run_tool('--tree', data=False)
+        self.assertEqual(code, 1)
+        self.assertIn('local-game-data/mm8/notes.md: tracked inside the local-game-data vault', out)
+        self.assertIn('assets/icons.lod: game container, game file or save format', out)
+
+    def test_new_fixture_is_refused_in_a_range_but_old_ones_are_not(self) -> None:
+        self.commit({'test/Data/issue_2.mm7': b'new save', 'src/a.cpp': b'int a;\n'})
+        code, out = self.run_tool('--range', f'{self.base}..HEAD', data=False)
+        self.assertEqual(code, 1)
+        self.assertIn('test/Data/issue_2.mm7: new file in the upstream test/Data fixtures', out)
+        self.assertNotIn('issue_1', out)
+        self.assertEqual(self.run_tool('--tree', data=False)[0], 0)
+
+    def test_byte_copies_of_entries_and_payloads_are_refused(self) -> None:
+        self.commit({'resources/sprite.bin': self.sprite, 'docs/global.txt': self.table})
+        code, out = self.run_tool('--tree')
+        self.assertEqual(code, 1)
+        self.assertIn('resources/sprite.bin: byte copy of a game file or archive entry', out)
+        self.assertIn('docs/global.txt: byte copy of a game file or archive entry', out)
+
+    def test_a_few_quotes_pass_and_a_string_list_does_not(self) -> None:
+        self.commit({'src/labels.cpp': '\n'.join(f'// "{line}"' for line in LINES[:3]).encode(),
+                     'docs/inventory.md': '\n'.join(f'| {i} | {line} |' for i, line in enumerate(LINES)).encode()})
+        code, out = self.run_tool('--tree')
+        self.assertEqual(code, 1)
+        self.assertIn('docs/inventory.md: quotes 20 decoded game strings, more than 12', out)
+        self.assertNotIn('labels.cpp', out)
+        self.assertNotIn(LINES[0], out) # Findings never repeat what they matched.
+
+    def test_range_counts_only_added_lines_and_checks_messages(self) -> None:
+        self.commit({'src/Engine/LocalizationEnums.h': '\n'.join(LINES).encode()}, 'Upstream labels')
+        middle = self.git('rev-parse', 'HEAD').strip()
+        self.commit({'src/Engine/LocalizationEnums.h': ('\n'.join(LINES) + '\n// More.\n').encode()}, 'Small edit')
+        self.assertEqual(self.run_tool('--tree')[0], 0)
+        self.assertEqual(self.run_tool('--range', f'{middle}..HEAD')[0], 0)
+        self.commit({'src/b.cpp': b'int b;\n'}, 'Table follows.\n\n' + '\n'.join(LINES))
+        code, out = self.run_tool('--range', f'{middle}..HEAD')
+        self.assertEqual(code, 1)
+        self.assertIn('message: quotes 20 decoded game strings', out)
+
+    def test_drafted_text_is_checked(self) -> None:
+        draft = self.root / 'pr-body.md'
+        draft.write_text('The fix.\n\n' + '\n'.join(LINES))
+        code, out = self.run_tool('--text', str(draft))
+        self.assertEqual(code, 1)
+        self.assertIn('pr-body.md: quotes 20 decoded game strings', out)
+        draft.write_text(f'The greeting now reads "{LINES[0]}".\n')
+        self.assertEqual(self.run_tool('--text', str(draft))[0], 0)
+
+
+if __name__ == '__main__':
+    unittest.main()

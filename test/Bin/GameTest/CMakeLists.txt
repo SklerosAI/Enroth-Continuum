@@ -117,6 +117,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Inn.cpp
         GameTests_MM8CharacterUI.cpp
         GameTests_MM8InputSurfaces.cpp
+        GameTests_MM8Round52Data.cpp
         GameTests_MM8Round52UI.cpp
         GameTests_MM8EquipmentSelection.cpp
         GameTests_MM8Paperdoll.cpp

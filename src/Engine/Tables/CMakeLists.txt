@@ -74,7 +74,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_tables_mm8_map_types)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_tables_mm8_map_types)
 
-    add_library(test_engine_tables_mm8_localization OBJECT Tests/MM8Localization_ut.cpp)
+    add_library(test_engine_tables_mm8_localization OBJECT Tests/MM8LanguageResources_ut.cpp Tests/MM8Localization_ut.cpp)
     target_link_libraries(test_engine_tables_mm8_localization PUBLIC testing_unit engine)
     target_check_style(test_engine_tables_mm8_localization)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_tables_mm8_localization)

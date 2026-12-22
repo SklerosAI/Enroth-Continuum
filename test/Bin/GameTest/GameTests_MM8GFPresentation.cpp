@@ -404,7 +404,7 @@ GAME_TEST(MM8GFPresentation, CooledLavaTileHasNoBlackFrame) {
         MM7_LoadLods();
         assets->releaseImage(assets->getBitmap("voltylx"));
     });
-    const Vec3f lava(16640, -19200, 256); // A voltylX cell of Dagger Wound Island with cooled lava all round it.
+    const Vec3f lava(14592, -19200, 256); // A voltylX cell of Dagger Wound Island with cooled lava all round it.
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
         test.prepareForNextTest();

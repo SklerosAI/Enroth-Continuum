@@ -189,13 +189,16 @@ UNIT_TEST(MM8EvtCensus, ShippedScriptsUseOnlyTheLedgeredOperations) {
     EXPECT_EQ(shipped.misorderedSteps, 0);
     EXPECT_EQ(shipped.danglingJumps, 0);
 
-    // The default-on script fixes reuse the shipped operations and keep steps and jumps whole.
+    // The default-on script fixes reuse the shipped operations, but for one variable, and keep steps and jumps whole.
     for (const auto &[opcode, records] : patched.opcodes)
         EXPECT_TRUE(opcodes.contains(opcode)) << std::to_underlying(opcode);
     for (const auto &[selector, records] : patched.selectors)
         EXPECT_TRUE(selectors.contains(selector)) << std::to_underlying(selector.first);
+    std::set<EvtVariable> patchedVariables = variables;
+    patchedVariables.insert(VAR_PerceptionSkill); // The trash heap fix checks Perception where the heaps check Repair.
     for (EvtVariable variable : patched.variables)
-        EXPECT_TRUE(variables.contains(variable)) << std::to_underlying(variable);
+        EXPECT_TRUE(patchedVariables.contains(variable)) << std::to_underlying(variable);
+    EXPECT_TRUE(patched.variables.contains(VAR_PerceptionSkill));
     EXPECT_EQ(patched.misorderedSteps, 0);
     EXPECT_EQ(patched.danglingJumps, 0);
 }

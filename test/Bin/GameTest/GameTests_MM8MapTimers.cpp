@@ -194,8 +194,8 @@ static void waitInRestScreen(EngineController &game, std::initializer_list<Point
         ASSERT_EQ(remainingRestTime, 0_ticks);
     }
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.tick(); // The clock runs again on this frame, so a due timer can already have opened a dialogue.
+    ASSERT_NE(current_screen_type, SCREEN_REST);
 }
 
 static void answerIslandGreeting(EngineController &game) {
@@ -405,7 +405,7 @@ GAME_TEST(MM8MapTimers, IslandGreetingWaitsForTheNextTenOClockAfterATempleTrip) 
     for (bool fixed : {true, false}) {
         SCOPED_TRACE(fixed);
         game.goToMainMenu();
-        engine->config->gameplay.FixMapTimers.setValue(true);
+        engine->config->gameplay.FixMapTimers.setValue(true); // Off, a first visit's daily alarm is due at 09:00.
         createClassProfileHero(game);
         engine->config->debug.NoActors.setValue(true);
         engine->config->gameplay.FixMapTimers.setValue(fixed); // Read when a map registers its timers.

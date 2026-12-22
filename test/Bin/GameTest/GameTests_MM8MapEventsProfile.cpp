@@ -30,7 +30,7 @@ static void quicksave(EngineController &game) {
 
 GAME_TEST(MM8MapEventsProfile, DISABLED_WriteProfile) {
     // A quick-load in the Abandoned Temple runs the temple's arrival scripts again and none of its leave scripts. The
-    // temple's door runs the leave scripts.
+    // temple's door runs the leave scripts, and the party saves on the island.
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_FALSE(ufs->exists("saves/quicksave0.mm8"));
     const MapId island = pMapTable->GetMapInfo("out01.odm");
@@ -69,6 +69,7 @@ GAME_TEST(MM8MapEventsProfile, DISABLED_WriteProfile) {
     test.stopTaping();
     EXPECT_EQ(exitMap, tape(temple, island));
     EXPECT_EQ(exitBit, tape(false, true));
+    saveClassProfile(game, true);
 }
 
 GAME_TEST(MM8MapEventsProfile, DISABLED_VerifyProfile) {
@@ -76,6 +77,7 @@ GAME_TEST(MM8MapEventsProfile, DISABLED_VerifyProfile) {
     // loads, the leave script doesn't run, and the temple's door runs it. Loading rewrites no save.
     ASSERT_TRUE(mm8::startupSessionProfile());
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
     const QuestBit templeLeft = static_cast<QuestBit>(218);
@@ -99,4 +101,5 @@ GAME_TEST(MM8MapEventsProfile, DISABLED_VerifyProfile) {
     EXPECT_EQ(exitMap, tape(temple, island));
     EXPECT_EQ(exitBit, tape(false, true));
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }

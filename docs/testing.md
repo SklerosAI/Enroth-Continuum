@@ -922,9 +922,9 @@ shipped timers through real doors and rest input. Dagger Wound's 10:00 greeting 
 10:00 with the timer fix on and off, and the Temple of the Sun's five-minute countdown on a second entry. The exact
 disabled `MM8MapEventsProfile.DISABLED_WriteProfile` and `MM8MapEventsProfile.DISABLED_VerifyProfile` run in that
 order through the disposable-profile guard, with monsters left in and no damage. The writer walks into the Abandoned
-Temple, quicksaves and quick-loads there, and leaves by the temple's door. The second process loads the quicksave and
-leaves the same way. Each load runs the temple's arrival script, whose priest greets the party, and no leave script.
-The door runs the leave script. The quicksave must not change.
+Temple, quicksaves and quick-loads there, leaves by the temple's door and saves `save000.mm8` on the island. The
+second process loads the quicksave and leaves the same way. Each load runs the temple's arrival script, whose priest
+greets the party, and no leave script. The door runs the leave script. Neither save may change.
 
 ### Date-bank runtime and persistence
 

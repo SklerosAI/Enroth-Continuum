@@ -305,21 +305,21 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
         case VAR_BaseAccuracy:
             return character._stats[ATTRIBUTE_ACCURACY] >= pValue;
         case VAR_BaseLuck:
-            return character._stats[ATTRIBUTE_LUCK] >= pValue;
+            return character._stats[ATTRIBUTE_LUCK] > pValue;
         case VAR_ActualMight:
-            return character.GetActualMight() >= pValue;
+            return character.GetActualMight() > pValue;
         case VAR_ActualIntellect:
-            return character.GetActualIntelligence() >= pValue;
+            return character.GetActualIntelligence() > pValue;
         case VAR_ActualPersonality:
-            return character.GetActualPersonality() >= pValue;
+            return character.GetActualPersonality() > pValue;
         case VAR_ActualEndurance:
-            return character.GetActualEndurance() >= pValue;
+            return character.GetActualEndurance() > pValue;
         case VAR_ActualSpeed:
-            return character.GetActualSpeed() >= pValue;
+            return character.GetActualSpeed() > pValue;
         case VAR_ActualAccuracy:
-            return character.GetActualAccuracy() >= pValue;
+            return character.GetActualAccuracy() > pValue;
         case VAR_ActualLuck:
-            return character.GetActualLuck() >= pValue;
+            return character.GetActualLuck() > pValue;
         case VAR_FireResistance:
             return character.sResFireBase >= pValue;
         case VAR_AirResistance:
@@ -980,7 +980,6 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             character.PlayAwardSound_Anim();
             return;
         case VAR_PoisonedYellow:
-            character.SetCondition(CONDITION_POISON_MEDIUM, 1);
             character.PlayAwardSound_Anim();
             return;
         case VAR_DiseasedYellow:
@@ -1338,7 +1337,6 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.health = character.GetMaxHealth();
             return;
         case VAR_CurrentSP:
-            character.mana = std::min(character.mana + val, character.GetMaxMana());
             character.PlayAwardSound_Anim97();
             return;
         case VAR_MaxSP:

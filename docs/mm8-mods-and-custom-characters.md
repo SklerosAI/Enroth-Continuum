@@ -62,6 +62,9 @@ Optional fields are `biography`, `level`, `birthYear`, `experience`, `skillPoint
 `skills`, `spells`, `health`, `mana`, `hireCost`, `requiredQuestBit`, `placement`, `appearance` and `compatibleVersions`. Skill rows use native skill number, learned
 level and mastery. Spell rows use native spell numbers. Unknown properties refuse rather than becoming ignored mod
 settings. The input is bounded to 1 MiB.
+A name is 1 to 31 bytes without control characters, and a biography is at most 649 bytes. Each skill is listed once,
+at rank 1 to 63 and a mastery the class reaches. Each spell needs its school among the skills, at the mastery its
+spellbook needs. A racial ability's spells need Novice to Grandmaster in order, as racial training unlocks them.
 The complete initial roster must also pass the actual durable extension encoder's size and identity checks before
 the catalog publishes. A new game cannot admit a definition pack whose initial bodies already exceed that owner.
 

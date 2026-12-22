@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <set>
 #include <utility>
@@ -58,6 +59,17 @@ static int initialParameterBonus(const CustomRecruitDefinition &definition, int 
     throw Exception("MM8 custom recruit stat rules have no terminal threshold");
 }
 
+/**
+ * @param nativeSpell                   MM8 spell number, from 1 to 132.
+ * @return                              Mastery a character needs in the spell's school to know it. A book spell
+ *                                      needs what its book does. A racial ability unlocks its spells one per mastery.
+ */
+static Mastery requiredSpellMastery(int nativeSpell) {
+    if (nativeSpell <= 99)
+        return spellbookMastery(static_cast<ItemId>(399 + nativeSpell));
+    return static_cast<Mastery>((nativeSpell - 100) % 11 + 1);
+}
+
 static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &definition, const CustomRecruitRules &rules, int currentYear) {
     if (!rules.classForms)
         throw Exception("MM8 custom recruit factory requires a copied class catalog");
@@ -80,8 +92,11 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
     std::set<SpellId> spells;
     for (SpellId spell : definition.spells) {
         const auto number = nativeSpellNumber(spell);
-        if (!number || !spells.insert(spell).second || classRules.masteryCaps[12 + (*number - 1) / 11] == 0)
-            throw Exception("MM8 custom recruit has duplicate or class-incompatible native spells");
+        if (!number || !spells.insert(spell).second)
+            throw Exception("MM8 custom recruit has duplicate or unsupported native spells");
+        const auto school = std::ranges::find(definition.skills, *engineSkill(12 + (*number - 1) / 11), &CustomRecruitSkill::skill);
+        if (school == definition.skills.end() || school->value.mastery() < requiredSpellMastery(*number))
+            throw Exception("MM8 custom recruit knows a spell without its school at the mastery the spell needs");
     }
     // Explicit NEW-instance provenance: all native words, inventory leaves and dormant fields start at zero.
     // Imported or retained instances never call this factory; their complete original backing has a separate owner.
@@ -125,6 +140,10 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
     return body;
 }
 
+static bool hasControlCharacter(std::string_view text) {
+    return std::ranges::any_of(text, [](unsigned char c) { return c < 32 || c == 127; });
+}
+
 /**
  * @param definition                    Definition as authored.
  * @param rules                         Factory rules of the catalog.
@@ -153,8 +172,8 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     std::map<std::string, RecruitAppearance, std::less<>> appearances;
     for (const auto &authored : definitions) {
         const auto definition = withActiveClassForm(authored, copiedRules);
-        if (definition.name.empty())
-            throw Exception("MM8 custom recruit requires a nonempty display name");
+        if (definition.name.empty() || hasControlCharacter(definition.name))
+            throw Exception("MM8 custom recruit requires a nonempty display name without control characters"); // The font reads them as color and layout codes.
         if (definition.placement && (definition.placement->house < HOUSE_FIRST || definition.placement->house > HOUSE_LAST ||
             definition.placement->map.empty() || definition.placement->map != ascii::toLower(definition.placement->map)))
             throw Exception("MM8 custom recruit placement requires a house ID and a lowercase map file name");

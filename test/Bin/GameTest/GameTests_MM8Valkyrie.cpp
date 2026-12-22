@@ -4,7 +4,9 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
@@ -21,6 +23,8 @@
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8Valkyrie.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
@@ -84,6 +88,15 @@ void hireValkyrie(EngineController &game) {
     ASSERT_EQ(pParty->pCharacters.size(), 2u);
     ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), valkyrieRoster());
     game.goToGame();
+}
+
+template<class Callback>
+auto secondMember(Callback callback) {
+    // Reads party slot 2, where a hire into a one-member party lands, or an empty value while the slot is free.
+    return [callback = std::move(callback)] {
+        using T = std::decay_t<std::invoke_result_t<Callback, const Character &>>;
+        return pParty->pCharacters.size() > 1 ? callback(pParty->pCharacters[1]) : T();
+    };
 }
 
 mm8::AppearanceCatalog valkyrieLook() {
@@ -194,6 +207,67 @@ GAME_TEST(MM8Valkyrie, HiringHerIsFreeAndBringsALevelFiveDragoon) {
         const bool learned = skill == SKILL_SPEAR || skill == SKILL_AIR || skill == SKILL_PLATE || skill == SKILL_WATER;
         EXPECT_EQ(valkyrie.getSkillValue(skill), learned ? CombinedSkillValue::novice() : CombinedSkillValue::none()) << native;
     }
+}
+
+GAME_TEST(MM8Valkyrie, SheJoinsWithExactlyTheSheetHerDefinitionGives) {
+    // A hired Valkyrie has her defined name, biography, class, level, progression, stats, skills and spells.
+    // She carries nothing and arrives rested.
+    if (!enabled())
+        return;
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    auto party = tapes.custom([] { return static_cast<int>(pParty->pCharacters.size()); });
+    auto name = tapes.custom(secondMember([](const Character &member) { return member.name; }));
+    auto biography = tapes.custom(secondMember([](const Character &member) { return member.mm8Biography; }));
+    auto className = tapes.custom(secondMember([](const Character &member) { return localization->className(member); }));
+    auto classIdentity = tapes.custom(secondMember([](const Character &member) { return mm8::characterClassIdentity(member); }));
+    auto level = tapes.custom(secondMember([](const Character &member) { return static_cast<int>(member.uLevel); }));
+    auto experience = tapes.custom(secondMember([](const Character &member) { return member.experience; }));
+    auto skillPoints = tapes.custom(secondMember([](const Character &member) { return member.uSkillPoints; }));
+    auto birthYear = tapes.custom(secondMember([](const Character &member) { return member.uBirthYear; }));
+    auto stats = tapes.custom(secondMember([](const Character &member) {
+        std::array<int, 7> result = {};
+        const std::array attributes = {ATTRIBUTE_MIGHT, ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY, ATTRIBUTE_ENDURANCE,
+                                       ATTRIBUTE_ACCURACY, ATTRIBUTE_SPEED, ATTRIBUTE_LUCK};
+        for (size_t i = 0; i < attributes.size(); ++i)
+            result[i] = member._stats[attributes[i]];
+        return result;
+    }));
+    auto skills = tapes.custom(secondMember([](const Character &member) {
+        std::vector<std::pair<Skill, CombinedSkillValue>> learned;
+        for (int native = 0; native < mm8::kSkillCount; ++native)
+            if (const Skill skill = *mm8::engineSkill(native); member.getSkillValue(skill))
+                learned.emplace_back(skill, member.getSkillValue(skill));
+        return learned;
+    }));
+    auto spells = tapes.custom(secondMember([](const Character &member) {
+        std::vector<SpellId> known;
+        for (int native = 1; native <= 132; ++native)
+            if (const auto spell = mm8::engineSpell(native); spell && member.knowsSpell(*spell))
+                known.push_back(*spell);
+        return known;
+    }));
+    auto items = tapes.custom(secondMember([](const Character &member) { return static_cast<int>(member.inventory.size()); }));
+    auto rested = tapes.custom(secondMember([](const Character &member) {
+        return member.health == member.GetMaxHealth() && member.mana == member.GetMaxMana();
+    }));
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(hireValkyrie(game));
+    EXPECT_EQ(party, tape(1, 2));
+    EXPECT_EQ(name, tape(std::string(), std::string("Valkyrie")));
+    EXPECT_EQ(biography, tape(std::string(), mm8::valkyrieRecruit().definitions[0].biography));
+    EXPECT_EQ(className, tape(std::string(), std::string("Dragoon")));
+    EXPECT_EQ(classIdentity, tape(mm8::ClassFormIdentity(), mm8::dragoonClass(false)));
+    EXPECT_EQ(level, tape(0, 5));
+    EXPECT_EQ(experience, tape(uint64_t{0}, uint64_t{10000}));
+    EXPECT_EQ(skillPoints, tape(0, 20));
+    EXPECT_EQ(birthYear, tape(0, 1150));
+    EXPECT_EQ(stats, tape(std::array<int, 7>{}, std::array<int, 7>{15, 14, 9, 15, 13, 13, 9}));
+    EXPECT_EQ(skills, tape(std::vector<std::pair<Skill, CombinedSkillValue>>(), std::vector<std::pair<Skill, CombinedSkillValue>>{
+        {SKILL_SPEAR, CombinedSkillValue::novice()}, {SKILL_PLATE, CombinedSkillValue::novice()},
+        {SKILL_AIR, CombinedSkillValue::novice()}, {SKILL_WATER, CombinedSkillValue::novice()}}));
+    EXPECT_EQ(spells, tape(std::vector<SpellId>(), std::vector<SpellId>{SPELL_AIR_WIZARD_EYE, SPELL_WATER_AWAKEN}));
+    EXPECT_EQ(items, tape(0));
+    EXPECT_EQ(rested, tape(false, true));
 }
 
 GAME_TEST(MM8Valkyrie, KnightPromotionRaisesHerSkillCeilingsToDragonKnight) {

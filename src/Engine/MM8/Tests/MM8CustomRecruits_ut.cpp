@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -88,6 +89,22 @@ static std::string manifest() {
         "nativeClass":4,"portrait":0,"voice":0,"equipment":"none","level":3,"hireCost":250,
         "skills":[{"skill":27,"level":4,"mastery":2},{"skill":28,"level":3,"mastery":1}]}],
         "instances":[{"id":"test:hero","definition":"test:knight","version":3}]})";
+}
+
+static std::string manifestWith(const std::string &key, const Json &value) {
+    Json source = Json::parse(manifest());
+    source["definitions"][0][key] = value;
+    return source.dump();
+}
+
+static std::string manifestWithout(const std::string &key) {
+    Json source = Json::parse(manifest());
+    source["definitions"][0].erase(key);
+    return source.dump();
+}
+
+static mm8::CustomRecruitDefinition parsedDefinition(const std::string &source, const mm8::CustomRecruitRules &rules = recruitRules()) {
+    return mm8::parseCustomRecruitCatalog(Blob::fromString(source), recruitContext(), rules).findDefinition("test:knight").value();
 }
 
 UNIT_TEST(MM8CustomRecruits, TypedFactoryCreatesRestedBackedBodyBeyondNativeFifty) {
@@ -738,4 +755,106 @@ UNIT_TEST(MM8CustomRecruits, ManifestQuestBitAndFeeStayInsideTheirDomains) {
         invalid["definitions"][0][field] = bad;
         EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << field << bad.dump();
     }
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestNameAndBiographyFitTheirNativeFields) {
+    // A name is nonempty and shorter than the native 32-byte field, and a biography is shorter than its 650-byte field.
+    EXPECT_EQ(parsedDefinition(manifestWith("name", std::string(31, 'n'))).name, std::string(31, 'n'));
+    EXPECT_EQ(parsedDefinition(manifestWith("biography", std::string(649, 'b'))).biography, std::string(649, 'b'));
+    EXPECT_EQ(parsedDefinition(manifest()).biography, "");
+    for (const Json &bad : std::vector<Json>{"", std::string(32, 'n'), std::string("Ex\0ample", 8), 7, nullptr})
+        EXPECT_THROW(parsedDefinition(manifestWith("name", bad)), Exception) << bad.dump();
+    EXPECT_THROW(parsedDefinition(manifestWithout("name")), Exception);
+    for (const Json &bad : std::vector<Json>{std::string(650, 'b'), std::string("Bio\0graphy", 10), 7, nullptr})
+        EXPECT_THROW(parsedDefinition(manifestWith("biography", bad)), Exception) << bad.dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestNameRefusesControlCharacters) {
+    // A recruit name could carry control characters, which the font draws as line breaks, tabs, alignment and colors.
+    EXPECT_EQ(parsedDefinition(manifestWith("name", "Sir Ari-2")).name, "Sir Ari-2");
+    for (std::string_view bad : {"Ari\nII", "Ari\tII", "Ari\rII", "\f00255Ari", "Ari\x7F"})
+        EXPECT_THROW(parsedDefinition(manifestWith("name", std::string(bad))), Exception) << Json(std::string(bad)).dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestClassLevelAndProgressionFitTheNativeRecord) {
+    // A recruit names one of the sixteen native classes and a level from 1 to the native signed16 limit. Experience
+    // and skill points are nonnegative and fit the runtime character.
+    EXPECT_EQ(parsedDefinition(manifestWith("nativeClass", 0)).classType, *mm8::engineClass(0));
+    EXPECT_EQ(parsedDefinition(manifestWith("nativeClass", 15)).classType, *mm8::engineClass(15));
+    EXPECT_EQ(parsedDefinition(manifestWith("level", 32767)).level, 32767);
+    EXPECT_EQ(parsedDefinition(manifestWith("skillPoints", INT32_MAX)).skillPoints, uint32_t{INT32_MAX});
+    for (const Json &bad : std::vector<Json>{-1, 16, "4", 4.5, nullptr})
+        EXPECT_THROW(parsedDefinition(manifestWith("nativeClass", bad)), Exception) << bad.dump();
+    EXPECT_THROW(parsedDefinition(manifestWithout("nativeClass")), Exception);
+    for (const Json &bad : std::vector<Json>{0, -1, 32768, "3"})
+        EXPECT_THROW(parsedDefinition(manifestWith("level", bad)), Exception) << bad.dump();
+    EXPECT_THROW(parsedDefinition(manifestWith("experience", -1)), Exception);
+    for (const Json &bad : std::vector<Json>{-1, int64_t{INT32_MAX} + 1})
+        EXPECT_THROW(parsedDefinition(manifestWith("skillPoints", bad)), Exception) << bad.dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestStatsAreSevenNativeSigned16Values) {
+    // Initial stats are seven values in native order, each from 0 to the native signed16 limit.
+    EXPECT_EQ(parsedDefinition(manifestWith("stats", Json::array({0, 1, 2, 3, 4, 5, 32767}))).stats, (std::array<int, 7>{0, 1, 2, 3, 4, 5, 32767}));
+    for (const Json &bad : std::vector<Json>{Json::array({10, 10, 10, 10, 10, 10}), Json::array({10, 10, 10, 10, 10, 10, 10, 10}),
+         Json::array({10, 10, 10, -1, 10, 10, 10}), Json::array({10, 10, 10, 10, 10, 10, 32768}), Json::array({10, 10, 10, 10, 10, 10, "10"}), 10})
+        EXPECT_THROW(parsedDefinition(manifestWith("stats", bad)), Exception) << bad.dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestSkillsAreNativeRanksAndMasteriesTheClassCanReach) {
+    // A learned skill is a native skill, listed once, at rank 1 to 63 and a mastery its class can reach.
+    auto native = recruitNativeContext();
+    native.classes.masteryCaps[4][12] = 0; // The manifest's class 4 can't learn Fire.
+    native.classes.masteryCaps[4][13] = 2; // It reaches Expert Air and no higher.
+    const auto rules = recruitRules(native);
+    const auto definition = parsedDefinition(manifestWith("skills", Json::parse(R"([{"skill":13,"level":63,"mastery":2}])")), rules);
+    ASSERT_EQ(definition.skills.size(), 1u);
+    EXPECT_EQ(definition.skills[0].skill, SKILL_AIR);
+    EXPECT_EQ(definition.skills[0].value, CombinedSkillValue(63, MASTERY_EXPERT));
+    for (std::string_view bad : {
+         R"([{"skill":-1,"level":1,"mastery":1}])", R"([{"skill":39,"level":1,"mastery":1}])",
+         R"([{"skill":13,"level":0,"mastery":1}])", R"([{"skill":13,"level":64,"mastery":1}])",
+         R"([{"skill":13,"level":1,"mastery":0}])", R"([{"skill":13,"level":1,"mastery":5}])",
+         R"([{"skill":13,"level":1,"mastery":1},{"skill":13,"level":2,"mastery":1}])",
+         R"([{"skill":13,"level":1}])", R"([{"skill":13,"level":1,"mastery":1,"bonus":1}])",
+         R"([{"skill":12,"level":1,"mastery":1}])", R"([{"skill":13,"level":7,"mastery":3}])", R"({"skill":13,"level":1,"mastery":1})"})
+        EXPECT_THROW(parsedDefinition(manifestWith("skills", Json::parse(std::string(bad))), rules), Exception) << bad;
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestSpellNeedsItsSchoolAtTheMasteryTheSpellNeeds) {
+    // A recruit could start knowing a spell of a school they hadn't learned, or above their mastery in it, which no
+    // spellbook or racial training teaches.
+    const auto magic = [](std::string_view skills, const Json &spells) {
+        Json source = Json::parse(manifest());
+        source["definitions"][0]["skills"] = Json::parse(std::string(skills));
+        source["definitions"][0]["spells"] = spells;
+        return source.dump();
+    };
+    const std::string_view expertFireAndDarkElf = R"([{"skill":12,"level":4,"mastery":2},{"skill":21,"level":4,"mastery":2}])";
+    EXPECT_EQ(parsedDefinition(magic(expertFireAndDarkElf, Json::array({1, 5, 100, 101}))).spells,
+              (std::vector<SpellId>{*mm8::engineSpell(1), *mm8::engineSpell(5), *mm8::engineSpell(100), *mm8::engineSpell(101)}));
+    const std::string_view noviceFireAndDarkElf = R"([{"skill":12,"level":4,"mastery":1},{"skill":21,"level":4,"mastery":1}])";
+    EXPECT_EQ(parsedDefinition(magic(noviceFireAndDarkElf, Json::array({4, 100}))).spells,
+              (std::vector<SpellId>{*mm8::engineSpell(4), *mm8::engineSpell(100)}));
+    const std::vector<std::pair<std::string_view, Json>> invalid = {
+        {"[]", Json::array({1})}, // No Fire.
+        {noviceFireAndDarkElf, Json::array({5})}, // The Fire school's fifth spell needs Expert.
+        {noviceFireAndDarkElf, Json::array({101})}, // The second Dark Elf ability needs Expert.
+        {expertFireAndDarkElf, Json::array({12})}, // An Air spell.
+        {expertFireAndDarkElf, Json::array({104})}, // MM8 leaves the Dark Elf school's fifth slot unused.
+        {expertFireAndDarkElf, Json::array({0})}, {expertFireAndDarkElf, Json::array({133})},
+        {expertFireAndDarkElf, Json::array({1, 1})}, {expertFireAndDarkElf, Json::array({"1"})}, {expertFireAndDarkElf, 1},
+    };
+    for (const auto &[skills, spells] : invalid)
+        EXPECT_THROW(parsedDefinition(magic(skills, spells)), Exception) << skills << " " << spells.dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestEquipmentIsExplicitlyNone) {
+    // A recruit starts with an empty pack, and its definition says so with `"equipment": "none"`.
+    const auto context = recruitContext();
+    const auto catalog = mm8::parseCustomRecruitCatalog(Blob::fromString(manifest()), context, recruitRules());
+    EXPECT_EQ(mm8::makeCustomRecruit(catalog, {"test:hero", "test:knight", 3, 50}, context).character->inventory.size(), 0);
+    EXPECT_THROW(parsedDefinition(manifestWithout("equipment")), Exception);
+    for (const Json &bad : std::vector<Json>{"None", "items", "", Json::array(), Json::array({1}), Json::object({{"item", 1}}), nullptr, 0})
+        EXPECT_THROW(parsedDefinition(manifestWith("equipment", bad)), Exception) << bad.dump();
 }

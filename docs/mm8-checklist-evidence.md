@@ -4374,6 +4374,14 @@ MM8 Space and clicks reach doors, chests, levers and NPCs within reach, label th
 
 MM8 water, lava, tar, flight, levitation and the underwater Plane of Water behave as the native game.
 
+### UI-05
+
+MM8's five party portraits, empty slots, health and mana bars, selection, condition faces and recovery gems draw as the native game.
+
+### EVT-18
+
+MM8's wells, fountains, barrels, campfires, buoys, beacons, pedestals, levers, buttons, stashes and other clickable objects give their native effects, costs, limits and refusals.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

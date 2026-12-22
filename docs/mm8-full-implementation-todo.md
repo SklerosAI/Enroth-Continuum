@@ -584,7 +584,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   skip.
 - [x] **EVT-17** Give bookshelves an explicit native interaction census covering random rewards, fixed books,
   quest/lore-only shelves, empty shelves, prerequisites and once-only behavior.
-- [ ] **EVT-18** Verify wells, fountains, barrels, shrines, altars, pedestals, containers and other authored clickable
+- [x] **EVT-18** Verify wells, fountains, barrels, shrines, altars, pedestals, containers and other authored clickable
   objects against the finite content ledger, including costs, limits, traps and refusal paths where present.
 - [x] **EVT-19** Verify repeated clicks, canceled interactions, full inventory and interrupted dialogue cannot replay
   unrelated event effects or grant an already-consumed reward.
@@ -823,7 +823,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   Native body/arm coverage now has all 30 face-table slots in eight rendered views and all 24 creation previews.
   The 28 supplied bodies pass. Two extra slots lack both portrait and body art and exercise fallback panels.
   Complete mood, per-item fitting, equipment combinations and platform scales remain open.
-- [ ] **UI-05** Verify all five portraits, empty positions, HP/SP bars, selection, conditions and recovery indicators.
+- [x] **UI-05** Verify all five portraits, empty positions, HP/SP bars, selection, conditions and recovery indicators.
 - [ ] **UI-06** Verify left/right click, keyboard selection, drag/drop, double click, tooltips and popups on each
   surface.
 - [ ] **UI-07** Verify native rectangles, pressed/hover states, scrollbars, row counts, focus and text-entry limits.

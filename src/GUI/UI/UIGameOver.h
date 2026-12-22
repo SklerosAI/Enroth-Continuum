@@ -50,7 +50,7 @@ class GUIWindow_MM8GameOver : public GUIWindow_GameOver {
     virtual bool toggleAndTestFinished() override;
     virtual std::optional<EvtContinuation> takeContinuation() override;
 
-    /** Plays the ending movie once, before the certificate takes input. Does nothing for the farewell window. */
+    /** Stops time and plays the ending movie once, before the certificate takes input. The farewell window has no movie. */
     void playEndingMovie();
 
  private:

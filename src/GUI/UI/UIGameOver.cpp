@@ -145,6 +145,7 @@ bool GUIWindow_MM8GameOver::toggleAndTestFinished() {
 void GUIWindow_MM8GameOver::playEndingMovie() {
     if (!std::exchange(_endingMovieDue, false))
         return;
+    gameTimer->setPaused(true); // The map load that opened the certificate restarted time.
     const int64_t start = platform->tickCount();
     pMediaPlayer->PlayFullscreenMovie("wingame"); // MM8-Rel.exe 0x4BFA20 plays it before it draws the certificate.
     current_screen_type = SCREEN_GAMEOVER_WINDOW;

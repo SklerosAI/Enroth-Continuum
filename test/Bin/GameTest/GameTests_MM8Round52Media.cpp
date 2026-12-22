@@ -34,6 +34,7 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/UIHouses.h"
 
 #include "Library/Vid/VidReader.h"
@@ -44,6 +45,7 @@
 #include "Media/MediaPlayer.h"
 #include "Media/Movie.h"
 
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Transformations.h"
 
@@ -243,6 +245,7 @@ GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {
     for (Exit exit : {Exit::Escape, Exit::End}) {
         SCOPED_TRACE(static_cast<int>(exit));
         test.prepareForNextTest(); // A call tape can only be created once between resets.
+        ScopeGuard closeCertificate([] { pGameOverWindow = nullptr; }); // An open certificate takes every key.
         createClassProfileHero(game);
         engine->config->debug.NoVideo.setValue(false);
         // Ravenshore's arrival script plays the ending for a party with the first bit and without the second.

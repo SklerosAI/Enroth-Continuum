@@ -4,12 +4,15 @@
 #include <cstdlib>
 #include <numbers>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
+#include "MM8ItemEffectTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
@@ -20,10 +23,13 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/HouseTable.h"
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UITransition.h"
+#include "Io/Mouse.h"
 #include "Media/MediaPlayer.h"
 #include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
@@ -47,13 +53,38 @@ static int nativeTransitionString(std::string_view map) {
     return 0;
 }
 
+enum class DungeonRoute {
+    DUNGEON_ROUTE_DIALOG,
+    DUNGEON_ROUTE_IMMEDIATE,
+};
+using enum DungeonRoute;
+
+struct DungeonFaceInput {
+    // Placement, camera and input that reached an original event face.
+    MapId map = MAP_INVALID;
+    int face = -1;
+    Vec3f stand;
+    int yaw = 0;
+    int pitch = 0;
+    std::optional<Pointi> click; // Mouse position of the click, nullopt when Space reached the face.
+};
+
+static bool offersDungeonDialog(int event) {
+    auto *window = dynamic_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get());
+    return current_screen_type == SCREEN_INPUT_BLV && window && window->continuation().context.eventId == event;
+}
+
+static bool leavesMap(MapId source) {
+    return engine->_currentLoadedMapId != source || uGameState == GAME_STATE_CHANGE_LOCATION || pGameLoadingUI_ProgressBar->IsActive();
+}
+
 /** Placement/camera are fixtures. Space or a picked mouse click must reach the original clickable face. */
-static void useDungeonFace(EngineController &game, int event) {
+static DungeonFaceInput useDungeonFace(EngineController &game, int event, DungeonRoute route = DUNGEON_ROUTE_DIALOG) {
+    const MapId source = engine->_currentLoadedMapId;
     const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
     const auto &faces = indoor ? pIndoor->faces : pOutdoor->faces;
     const auto correct = [&] {
-        auto *window = dynamic_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get());
-        return current_screen_type == SCREEN_INPUT_BLV && window && window->continuation().context.eventId == event;
+        return route == DUNGEON_ROUTE_DIALOG ? offersDungeonDialog(event) : leavesMap(source);
     };
     for (size_t i = 0; i < faces.size(); ++i) {
         const auto face = faces[i];
@@ -89,8 +120,9 @@ static void useDungeonFace(EngineController &game, int event) {
                     const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
                         180 / std::numbers::pi), -40, 40);
                     for (int pitch : {aim, 0, -20, 20}) {
+                        DungeonFaceInput input = {source, static_cast<int>(i), stand, yaw, pitch, std::nullopt};
                         pParty->velocity = Vec3f(); // Clear the placement fixture before teleportTo advances physics.
-                        game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                        game.teleportTo(source, stand, yaw, pitch);
                         pParty->velocity = Vec3f();
                         game.tick();
                         if ((pParty->pos.xy() - stand.xy()).length() > 96)
@@ -98,24 +130,44 @@ static void useDungeonFace(EngineController &game, int event) {
                         game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
                         game.tick();
                         if (correct())
-                            return;
+                            return input;
                         game.goToGame();
                         try {
                             game.pointMouseAtFace(i);
+                            input.click = mouse->position();
                             game.pressAndReleaseButton(BUTTON_LEFT);
                             game.tick();
                         } catch (const Exception &) {
                             // Another bounded side/pitch can reach the actual face, never a replacement event.
                         }
                         if (correct())
-                            return;
+                            return input;
                         game.goToGame();
                     }
                 }
             }
         }
     }
-    throw Exception("No native face accepted input on {} event {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName, event);
+    throw Exception("No native face accepted input on {} event {}", pMapTable->pInfos[source].fileName, event);
+}
+
+static void repeatDungeonFaceInput(EngineController &game, const DungeonFaceInput &input) {
+    // Repeats an input found by useDungeonFace, whether or not the face accepts it now.
+    if (engine->_currentLoadedMapId != input.map)
+        throw Exception("A face input from {} can't be repeated on {}", pMapTable->pInfos[input.map].fileName,
+            pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+    pParty->velocity = Vec3f();
+    game.teleportTo(input.map, input.stand, input.yaw, input.pitch);
+    pParty->velocity = Vec3f();
+    game.tick();
+    if (input.click) {
+        game.moveMouse(*input.click);
+        game.tick(); // The pick sees the new position only once the queued move is processed.
+        game.pressAndReleaseButton(BUTTON_LEFT, *input.click);
+    } else {
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    }
+    game.tick();
 }
 
 static void finishDungeonTransition(EngineController &game, MapId target) {
@@ -196,6 +248,34 @@ static void loadDungeonSource(EngineController &game, MapId map, const std::map<
     game.goToGame();
     game.teleportTo(map, found == arrivals.end() ? Vec3f(0, 0, 1000) : found->second.pos, 0);
     game.goToGame();
+}
+
+static void reloadDungeonSource(EngineController &game, MapId map, MapId elsewhere, const std::map<MapId, PartyPlacement> &arrivals) {
+    // A teleport within the current map runs no load scripts, so the party passes through another map first.
+    if (engine->_currentLoadedMapId == map)
+        loadDungeonSource(game, elsewhere, arrivals);
+    loadDungeonSource(game, map, arrivals);
+}
+
+static bool dungeonSceneReady(MapId map) {
+    // Loading can publish the new map ID before the level is complete.
+    return engine->_currentLoadedMapId == map && uGameState == GAME_STATE_PLAYING && current_screen_type == SCREEN_GAME &&
+        !pGameLoadingUI_ProgressBar->IsActive() && uCurrentlyLoadedLevelType == LEVEL_INDOOR &&
+        pIndoor->filename == pMapTable->pInfos[map].fileName && !pIndoor->faces.empty();
+}
+
+static int removableDungeonActor() {
+    // A living non-NPC actor whose load state would not become Disabled.
+    for (size_t i = pActors.size(); i-- > 0;) {
+        const Actor &actor = pActors[i];
+        if (actor.CanAct() && actor.npcId == 0 && !(actor.attributes & (ACTOR_UNKNOW7 | ACTOR_UNKNOW11)))
+            return static_cast<int>(i);
+    }
+    throw Exception("No living non-NPC actor on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
+}
+
+static EvtInstruction dungeonMove(int event) {
+    return *std::ranges::find(engine->_localEventMap.function(event), EVENT_MoveToMap, &EvtInstruction::opcode);
 }
 
 GAME_TEST(MM8DungeonTravel, EveryVisibleFaceBoundSimpleDungeonDialogKeepsNativeTextCancelAndDestination) {
@@ -350,6 +430,384 @@ GAME_TEST(MM8DungeonTravel, OgreFortAndUpliftedLibraryEntrancesFaceTheGrayFaceDi
             EXPECT_EQ(pParty->pos.xy(), entrance.arrival);
         }
     }
+}
+
+GAME_TEST(MM8DungeonTravel, GatedEntrancesRefuseWithoutTheirGateAndOpenWithIt) {
+    // A dungeon door gated by a quest bit or an item turns the party away without it and lets the party through with it.
+    enum class Refusal { REFUSAL_SPEECH, REFUSAL_NPC, REFUSAL_SILENT };
+    using enum Refusal;
+    struct Gate {
+        const char *source;
+        int event;
+        int questBit; // 0 when an item is the gate.
+        int item;
+        Refusal refusal;
+        DungeonRoute route;
+    };
+    const std::array<Gate, 11> gates = {{
+        {"out02.odm", 503, 59, 0, REFUSAL_NPC, DUNGEON_ROUTE_DIALOG},
+        {"out02.odm", 504, 0, 610, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"out13.odm", 503, 197, 0, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"out13.odm", 506, 198, 0, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"pbp.odm", 502, 0, 629, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"pbp.odm", 503, 0, 629, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"pbp.odm", 504, 0, 629, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"pbp.odm", 505, 0, 629, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"pbp.odm", 507, 0, 634, REFUSAL_SILENT, DUNGEON_ROUTE_DIALOG},
+        {"d34.blv", 451, 0, 619, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
+        {"d06.blv", 451, 0, 619, REFUSAL_SPEECH, DUNGEON_ROUTE_IMMEDIATE},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    const auto setGate = [](const Gate &gate, bool granted) {
+        if (gate.questBit) {
+            if (granted)
+                pParty->_questBits.set(static_cast<QuestBit>(gate.questBit));
+            else
+                pParty->_questBits.reset(static_cast<QuestBit>(gate.questBit));
+            return;
+        }
+        for (Character &member : pParty->pCharacters) { // The pbp door to d50 checks only the active member.
+            if (granted)
+                ASSERT_TRUE(member.inventory.add(effect_test::nativeItem(static_cast<ItemId>(gate.item))));
+            else
+                member.inventory.take(member.inventory.find(static_cast<ItemId>(gate.item)));
+        }
+    };
+    for (const Gate &gate : gates) {
+        SCOPED_TRACE(fmt::format("{} event {}", gate.source, gate.event));
+        const MapId source = pMapTable->GetMapInfo(gate.source);
+        setGate(gate, true);
+        loadDungeonSource(game, source, arrivals);
+        const EvtInstruction move = dungeonMove(gate.event);
+        const MapId target = pMapTable->GetMapInfo(move.str);
+        const DungeonFaceInput input = useDungeonFace(game, gate.event, gate.route);
+        if (gate.route == DUNGEON_ROUTE_DIALOG) {
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+            game.tick();
+        } else {
+            finishDungeonTransition(game, target);
+            loadDungeonSource(game, source, arrivals);
+        }
+
+        setGate(gate, false);
+        auto refusedMap = tapes.map();
+        auto refusedLeaving = tapes.custom([] { return uGameState == GAME_STATE_CHANGE_LOCATION; });
+        auto refusedScreen = tapes.screen();
+        auto refusedSpeeches = tapes.speeches();
+        test.startTaping();
+        game.tick();
+        repeatDungeonFaceInput(game, input);
+        test.stopTaping();
+        EXPECT_EQ(refusedMap, tape(source));
+        EXPECT_EQ(refusedLeaving, tape(false));
+        EXPECT_MISSES(refusedScreen, SCREEN_INPUT_BLV);
+        if (gate.refusal == REFUSAL_SPEECH) {
+            EXPECT_CONTAINS(refusedSpeeches.flatten(), SPEECH_DOOR_LOCKED);
+        } else {
+            EXPECT_MISSES(refusedSpeeches.flatten(), SPEECH_DOOR_LOCKED);
+        }
+        if (gate.refusal == REFUSAL_NPC) {
+            EXPECT_CONTAINS(refusedScreen, SCREEN_NPC_DIALOGUE);
+        } else {
+            EXPECT_MISSES(refusedScreen, SCREEN_NPC_DIALOGUE);
+        }
+        game.goToGame();
+
+        setGate(gate, true);
+        auto map = tapes.map();
+        auto held = gate.questBit ? tapes.questBit(static_cast<QuestBit>(gate.questBit)) : tapes.hasItem(static_cast<ItemId>(gate.item));
+        test.startTaping();
+        game.tick();
+        repeatDungeonFaceInput(game, input);
+        if (gate.route == DUNGEON_ROUTE_DIALOG) {
+            ASSERT_TRUE(offersDungeonDialog(gate.event)); // The same input reached the face while the gate was off.
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        }
+        finishDungeonTransition(game, target);
+        test.stopTaping();
+        EXPECT_EQ(map, tape(source, target));
+        EXPECT_EQ(held, tape(true));
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+        EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+        setGate(gate, false);
+    }
+}
+
+GAME_TEST(MM8DungeonTravel, EntrancesAQuestRevealsOrHidesTakeThePartyOnlyWhileShown) {
+    // An entrance that a quest bit reveals or hides when its map loads takes the party only while the map shows it.
+    struct Entrance {
+        const char *source;
+        int event;
+        const char *target;
+        int questBit;
+        bool reveals; // The bit shows the entrance. Otherwise the bit hides it.
+        int item;     // Carried by the party throughout, 0 for none.
+    };
+    // The out08 load script writes its two entrance faces only while bit 23 is set, so the door that bit hides comes first.
+    const std::array<Entrance, 6> entrances = {{
+        {"out01.odm", 502, "d06.blv", 6, true, 0},
+        {"out01.odm", 502, "d06.blv", 36, true, 0},
+        {"out01.odm", 502, "d06.blv", 38, true, 0},
+        {"out08.odm", 501, "d24.blv", 23, false, 0},
+        {"out08.odm", 504, "d24.blv", 23, true, 0},
+        {"out02.odm", 504, "d10.blv", 228, false, 610},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    for (const Entrance &entrance : entrances) {
+        SCOPED_TRACE(fmt::format("{} event {} bit {}", entrance.source, entrance.event, entrance.questBit));
+        const MapId source = pMapTable->GetMapInfo(entrance.source);
+        const MapId target = pMapTable->GetMapInfo(entrance.target);
+        const QuestBit bit = static_cast<QuestBit>(entrance.questBit);
+        const auto show = [&](bool shown) {
+            if (shown == entrance.reveals)
+                pParty->_questBits.set(bit);
+            else
+                pParty->_questBits.reset(bit);
+        };
+        if (entrance.item)
+            ASSERT_TRUE(pParty->pCharacters[0].inventory.add(effect_test::nativeItem(static_cast<ItemId>(entrance.item))));
+        show(true);
+        reloadDungeonSource(game, source, target, arrivals);
+        const EvtInstruction move = dungeonMove(entrance.event);
+        ASSERT_EQ(pMapTable->GetMapInfo(move.str), target);
+        const DungeonFaceInput input = useDungeonFace(game, entrance.event);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+        game.tick();
+
+        show(false);
+        reloadDungeonSource(game, source, target, arrivals);
+        auto hiddenMap = tapes.map();
+        auto hiddenScreen = tapes.screen();
+        test.startTaping();
+        game.tick();
+        repeatDungeonFaceInput(game, input);
+        test.stopTaping();
+        EXPECT_EQ(hiddenMap, tape(source));
+        EXPECT_MISSES(hiddenScreen, SCREEN_INPUT_BLV);
+        game.goToGame();
+
+        show(true);
+        reloadDungeonSource(game, source, target, arrivals);
+        auto map = tapes.map();
+        test.startTaping();
+        game.tick();
+        repeatDungeonFaceInput(game, input);
+        ASSERT_TRUE(offersDungeonDialog(entrance.event));
+        expectAuthoredDialog(move);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, target);
+        test.stopTaping();
+        EXPECT_EQ(map, tape(source, target));
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+        EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+        pParty->_questBits.reset(bit);
+    }
+}
+
+GAME_TEST(MM8DungeonTravel, PlanePortalsAndAnUnaskedExitArriveAtTheirScriptedPoint) {
+    // The elemental plane portals, their returns and the exit that moves the party without asking all land on the scripted point.
+    struct Route {
+        const char *source;
+        int event;
+        DungeonRoute route;
+    };
+    const std::array<Route, 7> routes = {{
+        {"out04.odm", 504, DUNGEON_ROUTE_DIALOG},
+        {"elemf.odm", 505, DUNGEON_ROUTE_DIALOG},
+        {"out07.odm", 503, DUNGEON_ROUTE_DIALOG},
+        {"elema.odm", 505, DUNGEON_ROUTE_DIALOG},
+        {"out08.odm", 508, DUNGEON_ROUTE_DIALOG},
+        {"elemw.odm", 505, DUNGEON_ROUTE_DIALOG},
+        {"d42.blv", 501, DUNGEON_ROUTE_IMMEDIATE},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    for (const Route &route : routes) {
+        SCOPED_TRACE(fmt::format("{} event {}", route.source, route.event));
+        const MapId source = pMapTable->GetMapInfo(route.source);
+        if (arrivals.contains(source)) {
+            loadDungeonSource(game, source, arrivals);
+        } else {
+            game.goToGame();
+            game.teleportTo(source, Vec3f(0, 0, 1000), 0); // No map script moves the party into d42.
+            game.goToGame();
+        }
+        const EvtInstruction move = dungeonMove(route.event);
+        const MapId target = pMapTable->GetMapInfo(move.str);
+        auto map = tapes.map();
+        if (route.route == DUNGEON_ROUTE_DIALOG) {
+            useDungeonFace(game, route.event);
+            expectAuthoredDialog(move);
+            test.startTaping();
+            game.tick();
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        } else {
+            test.startTaping();
+            game.tick();
+            useDungeonFace(game, route.event, DUNGEON_ROUTE_IMMEDIATE);
+        }
+        finishDungeonTransition(game, target);
+        test.stopTaping();
+        EXPECT_EQ(map, tape(source, target));
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+        EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+        EXPECT_EQ(pParty->_viewPitch, move.data.move_map_descr.pitch);
+    }
+}
+
+GAME_TEST(MM8DungeonTravel, CancelledDoorKeepsTheQuestBitItsScriptSetsBeforeTheDialog) {
+    // A door script that records a quest bit before its dialog keeps the bit when the party cancels, as the script runs in order.
+    struct Door {
+        const char *source;
+        int event;
+        int questBit;
+    };
+    const std::array<Door, 3> doors = {{
+        {"out07.odm", 504, 69},
+        {"d33.blv", 503, 197},
+        {"d33.blv", 504, 198},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    for (const Door &door : doors) {
+        SCOPED_TRACE(fmt::format("{} event {}", door.source, door.event));
+        const MapId source = pMapTable->GetMapInfo(door.source);
+        const QuestBit bit = static_cast<QuestBit>(door.questBit);
+        loadDungeonSource(game, source, arrivals);
+        const EvtInstruction move = dungeonMove(door.event);
+        const MapId target = pMapTable->GetMapInfo(move.str);
+        const DungeonFaceInput input = useDungeonFace(game, door.event);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+        game.tick();
+        pParty->_questBits.reset(bit); // Finding the face ran the script once.
+
+        auto cancelledBit = tapes.questBit(bit);
+        auto cancelledMap = tapes.map();
+        auto cancelledScreen = tapes.screen();
+        test.startTaping();
+        game.tick();
+        repeatDungeonFaceInput(game, input);
+        ASSERT_TRUE(offersDungeonDialog(door.event));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(cancelledBit, tape(false, true));
+        EXPECT_EQ(cancelledMap, tape(source));
+        EXPECT_EQ(cancelledScreen, tape(SCREEN_GAME, SCREEN_INPUT_BLV, SCREEN_GAME));
+
+        auto keptBit = tapes.questBit(bit);
+        auto map = tapes.map();
+        test.startTaping();
+        game.tick();
+        repeatDungeonFaceInput(game, input);
+        ASSERT_TRUE(offersDungeonDialog(door.event));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, target);
+        test.stopTaping();
+        EXPECT_EQ(keptBit, tape(true));
+        EXPECT_EQ(map, tape(source, target));
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
+        EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
+    }
+}
+
+GAME_TEST(MM8DungeonTravel, PassagesBetweenTwoDungeonsKeepBothAcrossRepeatedEntry) {
+    // Going back and forth between two linked dungeons and out through a second door keeps what the party changed in each.
+    struct Hop {
+        MapId source;
+        int event;
+        MapId target;
+    };
+    struct Canary {
+        int actor = -1;
+        unsigned char mapVar = 0;
+    };
+    constexpr size_t variableCanary = 74; // Neither linked dungeon's script reads or writes a map variable.
+    const MapId island = pMapTable->GetMapInfo("out13.odm");
+    const MapId first = pMapTable->GetMapInfo("d31.blv");
+    const MapId second = pMapTable->GetMapInfo("d33.blv");
+    const std::array<Hop, 6> hops = {{
+        {island, 501, first},
+        {first, 502, second},
+        {second, 501, first},
+        {first, 502, second},
+        {second, 503, island},
+        {island, 503, second},
+    }};
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+
+    // Doors are found on teleported maps, which parks nothing. The back door into d33 opens only with bit 197.
+    std::map<std::pair<MapId, int>, DungeonFaceInput> inputs;
+    std::map<std::pair<MapId, int>, EvtInstruction> moves;
+    pParty->_questBits.set(static_cast<QuestBit>(197));
+    for (const Hop &hop : hops) {
+        const auto key = std::pair(hop.source, hop.event);
+        if (inputs.contains(key))
+            continue;
+        loadDungeonSource(game, hop.source, arrivals);
+        moves.emplace(key, dungeonMove(hop.event));
+        inputs.emplace(key, useDungeonFace(game, hop.event));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+        game.tick();
+    }
+    pParty->_questBits.reset(static_cast<QuestBit>(197));
+    loadDungeonSource(game, island, arrivals);
+
+    std::map<MapId, Canary> canaries;
+    const auto kept = [&](MapId dungeon) {
+        return tapes.custom([&canaries, dungeon]() -> std::optional<bool> {
+            const auto found = canaries.find(dungeon);
+            if (found == canaries.end() || !dungeonSceneReady(dungeon))
+                return std::nullopt;
+            const Canary &canary = found->second;
+            return static_cast<size_t>(canary.actor) < pActors.size() && pActors[canary.actor].aiState == Removed &&
+                engine->_persistentVariables.mapVars[variableCanary] == canary.mapVar;
+        });
+    };
+    const auto respawns = [&](MapId dungeon) {
+        return tapes.custom([dungeon]() -> std::optional<int> {
+            return dungeonSceneReady(dungeon) ? std::optional(pIndoor->dlv.respawnCount) : std::nullopt;
+        });
+    };
+    auto firstKept = kept(first);
+    auto secondKept = kept(second);
+    auto firstRespawns = respawns(first);
+    auto secondRespawns = respawns(second);
+    auto map = tapes.map();
+    auto backDoor = tapes.questBit(static_cast<QuestBit>(197));
+    test.startTaping();
+    game.tick();
+    for (const Hop &hop : hops) {
+        SCOPED_TRACE(fmt::format("{} event {}", pMapTable->pInfos[hop.source].fileName, hop.event));
+        const auto key = std::pair(hop.source, hop.event);
+        repeatDungeonFaceInput(game, inputs.at(key));
+        ASSERT_TRUE(offersDungeonDialog(hop.event));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+        finishDungeonTransition(game, hop.target);
+        const auto &d = moves.at(key).data.move_map_descr;
+        EXPECT_EQ(pParty->pos.xy(), Vec2f(d.x, d.y));
+        EXPECT_EQ(pParty->_viewYaw, d.yaw & 2047);
+        if (hop.target != island && !canaries.contains(hop.target)) {
+            const int actor = removableDungeonActor();
+            pActors[actor].aiState = Removed; // Declared cleared-room canary.
+            const unsigned char mapVar = hop.target == first ? 0x5A : 0xA5;
+            engine->_persistentVariables.mapVars[variableCanary] = mapVar;
+            canaries[hop.target] = {actor, mapVar};
+        }
+    }
+    test.stopTaping();
+    EXPECT_EQ(map, tape(island, first, second, first, second, island, second));
+    EXPECT_EQ(backDoor, tape(false, true));
+    EXPECT_EQ(firstKept, tape<std::optional<bool>>(std::nullopt, true, std::nullopt, true, std::nullopt));
+    EXPECT_EQ(secondKept, tape<std::optional<bool>>(std::nullopt, true, std::nullopt, true, std::nullopt, true));
+    ASSERT_EQ(firstRespawns.size(), 5u);
+    EXPECT_EQ(firstRespawns[3], firstRespawns[1]);
+    ASSERT_EQ(secondRespawns.size(), 6u);
+    EXPECT_EQ(secondRespawns[3], secondRespawns[1]);
+    EXPECT_EQ(secondRespawns[5], secondRespawns[1]);
 }
 
 GAME_TEST(MM8DungeonTravel, DISABLED_CaptureOgreFortArrival) {

@@ -57,11 +57,6 @@ float OutdoorTerrain::heightByGrid(Pointi gridPos) const {
 }
 
 float OutdoorTerrain::heightByPos(const Vec3f &pos) const {
-    // TODO(captainurist): this function had some code that would push the party -60 units down when on a water tile AND
-    //                     not water-walking, but this isn't enabled in the game. I tried it, and it actually looks
-    //                     good, as if the party is actually a bit submerged and swimming. The only problem is that
-    //                     party would be jerked up upon coming ashore, and this just looks ugly. Find a way to
-    //                     reimplement this properly.
     Pointi gridPos = worldToGrid(pos);
     TileGeometry tile = tileGeometryByGrid(gridPos);
     if (tile.z00 != tile.z10 || tile.z10 != tile.z11 || tile.z11 != tile.z01) {

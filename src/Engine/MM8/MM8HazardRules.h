@@ -14,6 +14,21 @@ inline Time nextHazardDamageDeadline(Time now, bool lava) {
 }
 
 /**
+ * @offset 0x483842
+ *
+ * @param water                         Whether the terrain tile is water.
+ * @param burning                       Whether the terrain tile burns.
+ * @param waterWalk                     Whether this floor probe honors Water Walk.
+ * @param levitates                     Whether a party member levitates.
+ * @return                              Native liquid offset, including flat terrain. Burning ignores Water Walk.
+ */
+inline int outdoorPartyFloorOffset(bool water, bool burning, bool waterWalk, bool levitates) {
+    if (!burning && (!water || waterWalk))
+        return 0;
+    return levitates ? 20 : -60;
+}
+
+/**
  * @offset 0x476C22
  *
  * One axis of an outdoor step over liquid terrain. Water Walk carries the party over every liquid tile but a burning

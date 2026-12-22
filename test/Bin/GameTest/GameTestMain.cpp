@@ -853,6 +853,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
         return std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
+               filter == "MM8CodexFloor.DISABLED_CaptureLiquidPartyFloor" ||
                filter == "MM8Hazards.DISABLED_CaptureIronsandLavaBurns" ||
                filter == "MM8Underwater.DISABLED_CapturePlaneOfWater" ||
                filter == "MM8WorldSweep.DISABLED_CaptureNecromancersGuildUntexturedFaces" ||

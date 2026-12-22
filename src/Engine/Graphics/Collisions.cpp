@@ -1127,11 +1127,11 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
         }
 
         bool isOnWater = false;
-        float allnewfloor = ODM_GetFloorLevel(newPosLow, &isOnWater, floorFaceId);
+        float allnewfloor = ODM_GetPartyFloorLevel(newPosLow, &isOnWater, floorFaceId);
         int party_y_face_id;
-        float x_advance_floor = ODM_GetFloorLevel(Vec3f(newPosLow.x, partyNewPos->y, newPosLow.z), &isOnWater, &party_y_face_id);
+        float x_advance_floor = ODM_GetPartyFloorLevel(Vec3f(newPosLow.x, partyNewPos->y, newPosLow.z), &isOnWater, &party_y_face_id);
         int party_x_face_id;
-        float y_advance_floor = ODM_GetFloorLevel(Vec3f(partyNewPos->x, newPosLow.y, newPosLow.z), &isOnWater, &party_x_face_id);
+        float y_advance_floor = ODM_GetPartyFloorLevel(Vec3f(partyNewPos->x, newPosLow.y, newPosLow.z), &isOnWater, &party_x_face_id);
         bool terr_slope_advance_x = pOutdoor->pTerrain.isSlopeTooHighByPos(Vec3f(newPosLow.x, partyNewPos->y, 0.0f));
         bool terr_slope_advance_y = pOutdoor->pTerrain.isSlopeTooHighByPos(Vec3f(partyNewPos->x, newPosLow.y, 0.0f));
 

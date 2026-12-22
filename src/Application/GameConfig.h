@@ -309,6 +309,11 @@ class GameConfig : public Config {
             "MM8 only. Herald's Boots provide Swift attack recovery without stacking with Swift weapons, as GrayFace does. "
             "Disable to restore the native omission for worn boots."};
 
+        Bool FixMM8OutdoorLiquidFloor = {this, "fix_mm8_outdoor_liquid_floor", true,
+            "MM8 only. Use the native party floor on water and burning terrain, including flat tiles. "
+            "The floor is 60 units lower, or 20 units higher under Levitate. Water Walk suppresses the initial "
+            "non-burning water adjustment. Off retains the port's unadjusted terrain floor."};
+
         Bool FixMM8FeatherFall = {this, "fix_mm8_feather_fall", true,
             "MM8 only. Respect Feather Falling equipment after outdoor collision, as GrayFace does. "
             "Disable to restore the native omission on that landing path. Native initial-landing and falling-speech protection remain."};

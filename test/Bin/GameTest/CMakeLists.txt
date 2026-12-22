@@ -50,6 +50,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Transport.cpp
         GameTests_MM8BorderTravel.cpp
         GameTests_MM8DungeonTravel.cpp
+        GameTests_MM8CodexFloor.cpp
         GameTests_MM8Exploration.cpp
         GameTests_MM8TravelSpells.cpp
         GameTests_MM8TravelFailure.cpp

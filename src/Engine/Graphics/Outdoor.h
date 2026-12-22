@@ -124,6 +124,14 @@ extern OutdoorLocation *pOutdoor;
 
 void ODM_UpdateUserInputAndOther();
 float ODM_GetFloorLevel(const Vec3f &pos, bool *pOnWater, int *faceId);
+/**
+ * @param pos                           Party floor probe position.
+ * @param[out] pOnWater                 Whether the selected surface is water.
+ * @param[out] faceId                   Outdoor face, or -1 for terrain.
+ * @param waterWalk                     Whether this probe honors Water Walk. Only the frame-start probe does.
+ * @return                              Party floor with the MM8 liquid offset before model-floor selection.
+ */
+float ODM_GetPartyFloorLevel(const Vec3f &pos, bool *pOnWater, int *faceId, bool waterWalk = false);
 int GetCeilingHeight(int Party_X, signed int Party_Y, int Party_ZHeight,
                      int *pFaceID);
 void UpdateActors_ODM();

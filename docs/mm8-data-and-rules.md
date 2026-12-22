@@ -2006,8 +2006,19 @@ Event script surface:
 
 Trace replay is tooling, not a side system.
 
+## Outdoor liquid floor
+
+`gameplay.fix_mm8_outdoor_liquid_floor` defaults on. MM8 party floor queries lower water or burning terrain by
+60 units, or raise it by 20 under an occupied member's Levitate. The adjustment applies to flat terrain too and
+precedes outdoor model-floor selection. Water Walk suppresses only the frame-start non-burning water adjustment.
+Post-move collision probes keep the liquid adjustment. Grounding and the 32-unit step classification use the
+frame-start floor. The drowning threshold still uses raw terrain, as the native liquid check requests. Arrival
+floor checks use the post-move context. Raw terrain, actors, objects, MM6 and MM7 keep their own floors.
+Disabling the option preserves the previous unadjusted port floor.
+
 ## Source
 
+- [Outdoor liquid party floor](../test/Bin/GameTest/GameTests_MM8CodexFloor.cpp)
 - [Inherited side-system absence](../test/Bin/GameTest/GameTests_MM8InheritedAbsence.cpp)
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),
   [incoming monster impacts](../test/Bin/GameTest/GameTests_MM8MonsterImpacts.cpp)

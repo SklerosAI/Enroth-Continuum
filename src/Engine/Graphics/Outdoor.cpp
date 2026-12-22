@@ -1016,11 +1016,21 @@ void OutdoorLocation::PrepareActorsDrawList() {
     }
 }
 
-float ODM_GetFloorLevel(const Vec3f &pos, bool *pIsOnWater, int *faceId) {
+static float partyTerrainHeight(const Vec3f &pos, bool waterWalk) {
+    float height = pOutdoor->pTerrain.heightByPos(pos);
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8OutdoorLiquidFloor.value()) {
+        const auto flags = pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pos)).flags;
+        height += mm8::outdoorPartyFloorOffset(static_cast<bool>(flags & TILE_WATER),
+            static_cast<bool>(flags & TILE_BURN), waterWalk, mm8::partyLevitates());
+    }
+    return height;
+}
+
+static float outdoorFloorLevel(const Vec3f &pos, bool *pIsOnWater, int *faceId, float terrainHeight) {
     std::array<int, 20> current_Face_id{};                   // dword_721110
     std::array<float, 20> odm_floor_level{};                   // idb
     current_Face_id[0] = -1;
-    odm_floor_level[0] = pOutdoor->pTerrain.heightByPos(pos);
+    odm_floor_level[0] = terrainHeight;
     *pIsOnWater = pOutdoor->pTerrain.isWaterByPos(pos);
 
     int surface_count = 1;
@@ -1092,6 +1102,14 @@ float ODM_GetFloorLevel(const Vec3f &pos, bool *pIsOnWater, int *faceId) {
         *pIsOnWater = pOutdoor->faces[current_Face_id[current_idx]].isFluid();
 
     return std::max(odm_floor_level[0], odm_floor_level[current_idx]);
+}
+
+float ODM_GetFloorLevel(const Vec3f &pos, bool *pIsOnWater, int *faceId) {
+    return outdoorFloorLevel(pos, pIsOnWater, faceId, pOutdoor->pTerrain.heightByPos(pos));
+}
+
+float ODM_GetPartyFloorLevel(const Vec3f &pos, bool *pIsOnWater, int *faceId, bool waterWalk) {
+    return outdoorFloorLevel(pos, pIsOnWater, faceId, partyTerrainHeight(pos, waterWalk));
 }
 
 //----- (0046BE0A) --------------------------------------------------------
@@ -1190,7 +1208,7 @@ void ODM_ProcessPartyActions() {
     int floorFaceId = -1;
     bool partyIsOnWater = false;
 
-    float floorZ = ODM_GetFloorLevel(pParty->pos, &partyIsOnWater, &floorFaceId);
+    float floorZ = ODM_GetPartyFloorLevel(pParty->pos, &partyIsOnWater, &floorFaceId, waterWalkActive);
     bool partyNotOnModel = floorFaceId == -1;
     int currentGroundLevel = floorZ + 1;
     bool partyAtHighSlope = pOutdoor->pTerrain.isSlopeTooHighByPos(pParty->pos);
@@ -1712,7 +1730,7 @@ void ODM_ProcessPartyActions() {
         groundProbePos.x = std::clamp(groundProbePos.x, -maxPartyAxisDistance, maxPartyAxisDistance);
         groundProbePos.y = std::clamp(groundProbePos.y, -maxPartyAxisDistance, maxPartyAxisDistance);
     }
-    float newFloorLevel = ODM_GetFloorLevel(groundProbePos, &partyIsOnWater, &floorFaceId);
+    float newFloorLevel = ODM_GetPartyFloorLevel(groundProbePos, &partyIsOnWater, &floorFaceId);
     float newGroundLevel = newFloorLevel + 1;
     if (engine->gameTitle() != GameTitle::MM6)
         partyNewPos.z = std::max(partyNewPos.z, newGroundLevel);

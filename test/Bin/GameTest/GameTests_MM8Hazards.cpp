@@ -259,7 +259,9 @@ GAME_TEST(MM8Hazards, IronsandLavaBurnsAndOtherLiquidsDrown) {
         engine->config->debug.NoDamage.setValue(true); // The middle of the Plane of Fire is a cliff top.
         arriveAtMapCenter(game, cases[index].map);
         engine->config->debug.NoDamage.setValue(false);
-        const Vec3f liquid = liquidPatch(cases[index].liquid, cases[index].burning);
+        Vec3f liquid = liquidPatch(cases[index].liquid, cases[index].burning);
+        if (engine->config->gameplay.FixMM8OutdoorLiquidFloor.value())
+            liquid.z -= 60; // This fixture starts standing in the liquid rather than falling to its native floor.
         liquidIndex = index;
         game.teleportTo(engine->_currentLoadedMapId, liquid, 0);
         for (int frame = 0; frame < 40 && inCase(index).map(health).unique().size() < 3; ++frame)

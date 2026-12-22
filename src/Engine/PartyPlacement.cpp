@@ -122,7 +122,7 @@ void placeParty(const PartyPlacement &placement) {
     } else {
         bool partyIsOnWater = false;
         int floorFaceId = -1;
-        float newFloorLevel = ODM_GetFloorLevel(pos, &partyIsOnWater, &floorFaceId);
+        float newFloorLevel = ODM_GetPartyFloorLevel(pos, &partyIsOnWater, &floorFaceId);
         if (pos.x < -maxPartyAxisDistance || pos.x > maxPartyAxisDistance ||
             pos.y < -maxPartyAxisDistance || pos.y > maxPartyAxisDistance) {
             MM_ERROR("placeParty - Target position ({}, {}, {}) is out of bounds, skipping teleport", pos.x, pos.y, pos.z);

@@ -127,7 +127,9 @@ struct MM8SessionResourceBundle::State {
         promotionQuestBindings(copyMM8PromotionQuestBindings(inputs, classForms.get())),
         fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
-                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get(), appearances.get(), inputs.enhancedMinotaurDefaultPath} {}
+                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get(), appearances.get(), inputs.enhancedMinotaurDefaultPath} {
+        mm8::applyMapFixes(&games, GameTitle::MM8, inputs.mapFixes);
+    }
 };
 
 MM8SessionResourceBundle::MM8SessionResourceBundle(GameTitle title, const MM8SessionResourceInputs &inputs) {

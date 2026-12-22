@@ -629,6 +629,19 @@ class GameConfig : public Config {
             "purple from weakest to strongest, with a six-step ladder for Wimpy Dragons and Dragons. The colours are "
             "derived from the recognized original palettes. Modified palettes remain as supplied. Read at resource "
             "initialization."};
+        Bool FixMM8LostChestArtifact = {this, "fix_mm8_lost_chest_artifact", true,
+            "MM8 only. The chest in the recognized original Prison of the Lord of Water that no face opens holds level 5 "
+            "random items, as the GrayFace patch does. In vanilla it took an artifact that the party could never reach. "
+            "Modified maps remain as supplied. Read when the map archive opens."};
+        Bool FixMM8DuplicateChests = {this, "fix_mm8_duplicate_chests", true,
+            "MM8 only. In the recognized original Plane of Earth and Abandoned Pirate Keep, each chest that opened "
+            "another chest opens its own, and a floor in the Plane of Earth no longer opens a chest, as the "
+            "GrayFace patch does. The Pirate Keep chest holds loot of its own. Modified maps remain as supplied. Read "
+            "when the map archive opens."};
+        Bool FixMM8ChestFrontClick = {this, "fix_mm8_chest_front_click", true,
+            "MM8 only. Clicking the front of the chest in the recognized original Church of Eep opens it, as the "
+            "GrayFace patch does. In vanilla the front didn't react to the mouse. Modified maps remain as supplied. Read "
+            "when the map archive opens."};
 
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "

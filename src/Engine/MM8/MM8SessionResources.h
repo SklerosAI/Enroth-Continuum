@@ -6,6 +6,7 @@
 #include <span>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8MapFixes.h"
 #include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/Snapshots/MM8NpcState.h"
 
@@ -57,6 +58,7 @@ struct MM8SessionResourceInputs {
     const EvtProgram *promotionQuestProgram = nullptr; // Selected global program; required exactly when bindings are nonempty.
     const mm8::AppearanceCatalog *appearances = nullptr; // Immutable copied appearance/model definitions and pixels.
     std::optional<mm8::EnhancedMinotaurPath> enhancedMinotaurDefaultPath; // Frozen opt-in/default for native-family adoption.
+    mm8::MapFixes mapFixes = {}; // Applied to the copied archive, as to the live one.
 };
 
 /**

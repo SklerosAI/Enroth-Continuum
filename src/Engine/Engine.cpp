@@ -1135,6 +1135,7 @@ std::unique_ptr<MM8SessionResourceBundle> Engine::loadMM8SessionResources(mm8::D
     MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
         *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
         makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, pNPCStats->pCatchPhrases, houseTable)};
+    inputs.mapFixes = configuredMM8MapFixes();
     return mm8::loadMM8SessionPack(GameTitle::MM8, inputs, *ufs, classContext, _globalEventMap, pNPCTopics,
         [&](const mm8::AppearanceModelRef &model, int nativeTemplate) {
             return makeMM8NativeAppearanceRequirements(GameTitle::MM8, model, nativeTemplate, *pItemTable);

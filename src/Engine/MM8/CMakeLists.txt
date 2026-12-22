@@ -154,9 +154,9 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_passive_rules)
 endif()
 
-add_library(engine_mm8_data_fixes STATIC MM8DataFixes.cpp MM8DataFixes.h MM8MonsterPalettes.cpp MM8MonsterPalettes.h
-    MM8QuestDataFixes.cpp MM8QuestDataFixes.h)
-target_link_libraries(engine_mm8_data_fixes PUBLIC library_image utility)
+add_library(engine_mm8_data_fixes STATIC MM8DataFixes.cpp MM8DataFixes.h MM8MapFixes.cpp MM8MapFixes.h
+    MM8MonsterPalettes.cpp MM8MonsterPalettes.h MM8QuestDataFixes.cpp MM8QuestDataFixes.h)
+target_link_libraries(engine_mm8_data_fixes PUBLIC library_image library_lod library_lod_formats utility)
 target_check_style(engine_mm8_data_fixes)
 
 if(OE_BUILD_TESTS)

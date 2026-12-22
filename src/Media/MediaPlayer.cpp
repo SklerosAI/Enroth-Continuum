@@ -996,16 +996,14 @@ void MPlayer::PlayFullscreenMovie(std::string_view pFilename) {
 
     platform->setCursorShown(true);
 
-    if (engine->gameTitle() == GameTitle::MM8) {
-        // MM8 resumes time and music once a movie ends or is skipped (0x4BED80). What a house or a dialogue had
-        // stopped before the movie stays stopped.
-        if (!musicWasPaused && !GameOverNoSound)
-            pAudioPlayer->MusicResume();
-        if (!timerWasPaused) {
-            if (!GameOverNoSound)
-                pAudioPlayer->resumeSounds();
-            gameTimer->setPaused(false);
-        }
+    // Time and music resume once a movie ends or is skipped, MM8-Rel.exe does it for every movie (0x4BED80). What a
+    // house or a dialogue had stopped before the movie stays stopped.
+    if (!musicWasPaused && !GameOverNoSound)
+        pAudioPlayer->MusicResume();
+    if (!timerWasPaused) {
+        if (!GameOverNoSound)
+            pAudioPlayer->resumeSounds();
+        gameTimer->setPaused(false);
     }
 }
 

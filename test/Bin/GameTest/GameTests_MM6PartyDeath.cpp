@@ -1,3 +1,4 @@
+#include <string>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -10,6 +11,11 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Timer.h"
+
+#include "GUI/GUIWindow.h"
+
+#include "Media/Audio/AudioPlayer.h"
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -183,4 +189,36 @@ GAME_TEST(MM6PartyDeath, DungeonStaysAsThePartyDiedInIt) {
     ASSERT_EQ(visitTape.size(), 3);
     EXPECT_EQ(visitTape[0], Time());
     EXPECT_CONTAINS(timeTape, visitTape[2] + Duration::fromDays(7)); // The party woke a week after it died.
+}
+
+GAME_TEST(MM6PartyDeath, LosingMovieOnFirstMapGivesTheMusicBack) {
+    // After the losing movie the music stayed off. A party that dies on the first map wakes up there, and with no map
+    // to load nothing started the map's track again.
+    startNewGameThroughInput(game);
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    ASSERT_EQ(pAudioPlayer->playingMusicTrack(), pMapTable->pInfos[oute3].musicId);
+    game.teleportTo(oute3, Vec3f(-21456, -286, 193), 90); // Far from the fountain.
+    spawnKillers(game);
+    engine->config->debug.NoVideo.setValue(false);
+
+    auto videosTape = tapes.videoRequests();
+    auto deathsTape = tapes.deaths();
+    auto mapTape = tapes.map();
+    auto screenTape = tapes.screen();
+    auto timerTape = tapes.custom([] { return gameTimer->isPaused(); });
+    auto musicTape = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    test.startTaping();
+    for (int frame = 0; frame < 100 && current_screen_type != SCREEN_VIDEO; ++frame)
+        game.tick(); // The killers walk up and strike everyone down.
+    ASSERT_EQ(current_screen_type, SCREEN_VIDEO);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    test.stopTaping();
+
+    EXPECT_EQ(videosTape.flatten(), tape<std::string>("losegame"));
+    EXPECT_EQ(deathsTape, tape(0, 1));
+    EXPECT_EQ(mapTape, tape(oute3));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_VIDEO, SCREEN_GAME));
+    EXPECT_EQ(timerTape, tape(false, true, false));
+    EXPECT_EQ(musicTape, tape(false, true, false));
 }

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -24,11 +25,15 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Timer.h"
+#include "GUI/GUIWindow.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Config/AnyConfigEntry.h"
 #include "Library/Geometry/Rect.h"
+#include "Media/Audio/AudioPlayer.h"
 #include "Utility/ScopeGuard.h"
 
 MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames);
@@ -592,4 +597,37 @@ GAME_TEST(MM7Combat, FireballBurstingOnTheFloorHurtsThePartyAndAMonsterBehindIt)
     EXPECT_CONTAINS(burstTape, tape(0)); // On the floor.
     EXPECT_LT(partyHpTape.back(), partyHpTape.front());
     EXPECT_LT(monsterHpTape.back(), monsterHpTape.front());
+}
+
+GAME_TEST(MM7Combat, LosingMovieOnEmeraldIslandGivesTheMusicBack) {
+    // After the losing movie the music stayed off. A party that dies on Emerald Island wakes up there, and with no map
+    // to load nothing started the island's track again.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    ASSERT_EQ(pAudioPlayer->playingMusicTrack(), pMapTable->pInfos[MAP_EMERALD_ISLAND].musicId);
+    engine->config->debug.NoVideo.setValue(false);
+
+    auto videosTape = tapes.videoRequests();
+    auto deathsTape = tapes.deaths();
+    auto mapTape = tapes.map();
+    auto screenTape = tapes.screen();
+    auto timerTape = tapes.custom([] { return gameTimer->isPaused(); });
+    auto musicTape = tapes.custom([] { return pAudioPlayer->isMusicPaused(); });
+    test.startTaping();
+    game.tick(); // The frame the party dies in isn't drawn, so the tapes need a frame from before it.
+    for (Character &character : pParty->pCharacters)
+        character.receiveDamage(10000, DAMAGE_PHYSICAL); // The party falls in a fight.
+    for (int frame = 0; frame < 10 && current_screen_type != SCREEN_VIDEO; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_VIDEO);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    test.stopTaping();
+
+    EXPECT_EQ(videosTape.flatten(), tape<std::string>("losegame"));
+    EXPECT_EQ(deathsTape, tape(0, 1));
+    EXPECT_EQ(mapTape, tape(MAP_EMERALD_ISLAND));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_VIDEO, SCREEN_GAME));
+    EXPECT_EQ(timerTape, tape(false, true, false));
+    EXPECT_EQ(musicTape, tape(false, true, false));
 }

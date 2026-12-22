@@ -370,7 +370,7 @@ void Engine::StackPartyTorchLight() {
             // max is 800 * torchlight
             // min is 800
             int MinTorch = TorchLightDistance;
-            int MaxTorch = TorchLightDistance * pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].power;
+            int MaxTorch = TorchLightDistance;
 
             int torchLightFlicker = engine->config->graphics.TorchlightFlicker.value();
             if (torchLightFlicker > 0) {

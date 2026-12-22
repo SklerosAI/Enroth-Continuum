@@ -157,7 +157,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
 
 static bool isCreationName(std::string_view name) {
     // MM8 party creation takes at most 31 bytes, each one printable ASCII.
-    return !name.empty() && name.size() <= 31 && std::ranges::all_of(name, [](unsigned char c) { return c >= 32 && c <= 126; });
+    return !name.empty() && name.size() <= 31 && std::ranges::all_of(name, [](unsigned char c) { return c >= 32 && c != 127; });
 }
 
 /**

@@ -992,8 +992,7 @@ static bool rerollMM8Chest(int chestId) {
         std::vector<int> discarded;
         for (InventoryConstEntry entry : chest.inventory.entries()) {
             const int id = std::to_underlying(entry->itemId);
-            if (std::ranges::find(receipt.fixedSlots, static_cast<uint32_t>(entry.index())) == receipt.fixedSlots.end() &&
-                (id < 500 || id > 542))
+            if (std::ranges::find(receipt.fixedSlots, static_cast<uint32_t>(entry.index())) == receipt.fixedSlots.end() && id)
                 discarded.push_back(entry.index());
         }
         for (int index : discarded)
@@ -1085,7 +1084,7 @@ bool Chest::reroll(int chestId) {
             const uint8_t source = static_cast<uint8_t>(marker.index() + 1);
             std::vector<InventoryEntry> generated;
             for (InventoryEntry entry : chest.inventory.entries())
-                if (entry->chestRerollSource == source && !isSpawnableArtifact(entry->itemId))
+                if (entry->chestRerollSource == source)
                     generated.push_back(entry);
             for (InventoryEntry entry : generated)
                 chest.inventory.take(entry);

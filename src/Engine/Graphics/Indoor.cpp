@@ -993,7 +993,7 @@ void BLV_UpdateActors() {
             actor.velocity.x = 0;
             actor.velocity.y = 0;
             if (pIndoor->faces[uFaceID].attributes & FACE_INDOOR_SKY) {
-                if (actor.aiState == Dead && !actor.carriesItem())
+                if (actor.aiState == Dead)
                     actor.aiState = Removed;
             }
         }

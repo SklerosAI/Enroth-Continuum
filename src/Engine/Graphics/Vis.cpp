@@ -141,8 +141,6 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
             }
         }
     } else if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
-        if (isFaceBehindTerrain(*face))
-            return nullptr;
         for (unsigned i = 0; i < face->vertexIds.size(); ++i)
             static_DetermineFacetIntersection_array_F8F200[i].vWorldPosition = pOutdoor->vertices[face->vertexIds[i]];
     } else {

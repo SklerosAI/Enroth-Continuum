@@ -1916,7 +1916,7 @@ void UpdateActors_ODM() {
             }
         }
 
-        if (actor.aiState == Dead && uIsOnWater && !uIsAboveFloor && !actor.carriesItem()) {
+        if (actor.aiState == Dead && uIsOnWater && !uIsAboveFloor) {
             actor.aiState = Removed;
             continue;
         }

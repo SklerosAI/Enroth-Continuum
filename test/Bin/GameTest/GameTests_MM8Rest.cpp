@@ -541,6 +541,58 @@ GAME_TEST(MM8Rest, MM7DragonFollowerFlagCannotIncreaseNativeRestFood) {
     game.goToGame();
 }
 
+GAME_TEST(MM8Rest, EveryRaceRestsOnTheSameMealAndWakesFullyHealed) {
+    // MM8 rests every race alike. The party's races don't change the meal, and every member wakes with full hit and
+    // spell points, a Lich with no soul jar included.
+    prepareRest(game, 1);
+    const int meal = foodRequiredToRest;
+    ASSERT_GT(meal, 0);
+    game.goToGame();
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] { engine->config->debug.NoActors.setValue(noActors); });
+    engine->config->debug.NoActors.setValue(true); // Explicit encounter suppression isolates the rest transaction.
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 2, 3, 4, 5}); // Roster membership fixture.
+    for (int slot = 1; slot < 5; ++slot)
+        GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    auto food = tapes.food();
+    auto hps = charTapes.hps();
+    auto mps = charTapes.mps();
+    test.startTaping();
+    for (const auto &classes : {std::array{CLASS_MM8_LICH, CLASS_MM8_VAMPIRE, CLASS_MM8_DRAGON, CLASS_MM8_DARK_ELF},
+                                std::array{CLASS_MM8_NECROMANCER, CLASS_MM8_CLERIC, CLASS_MM8_TROLL, CLASS_MM8_MINOTAUR}}) {
+        SCOPED_TRACE(std::to_underlying(classes[0]));
+        for (int slot = 1; slot < 5; ++slot)
+            pParty->pCharacters[slot].classType = classes[slot - 1]; // Class fixtures, one race per member.
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        EXPECT_EQ(foodRequiredToRest, meal);
+        for (auto &member : pParty->pCharacters) {
+            ASSERT_NO_FATAL_FAILURE(removePeriodicRecoverySources(member));
+            member.health = 1;
+            member.mana = 0;
+        }
+        pParty->SetFood(meal); // Exact meal fixture.
+        game.tick(); // The wounded party on the rest screen, before the click.
+        game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+        game.tick();
+        ASSERT_EQ(currentRestType, REST_HEAL);
+        ASSERT_NO_FATAL_FAILURE(finishRest(game));
+        game.goToGame();
+        EXPECT_CONTAINS(hps, tape(1, 1, 1, 1, 1));
+        EXPECT_CONTAINS(mps, tape(0, 0, 0, 0, 0));
+        EXPECT_EQ(food.back(), 0);
+        for (int slot = 0; slot < 5; ++slot) {
+            SCOPED_TRACE(slot);
+            const Character &member = pParty->pCharacters[slot];
+            EXPECT_TRUE(member.CanAct());
+            EXPECT_EQ(hps.back()[slot], member.GetMaxHealth());
+            EXPECT_EQ(mps.back()[slot], member.GetMaxMana());
+        }
+    }
+    EXPECT_EQ(food, tape(7, meal, 0, meal, 0)); // A new party carries seven food.
+}
+
 GAME_TEST(MM8Rest, DISABLED_TerrainFoodCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());

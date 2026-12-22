@@ -1136,7 +1136,9 @@ original native-family and CanAct gates. Outdoor encounter placement rejects wat
 original distance approximation and margin. A successful interruption wakes one occupied member and spends an hour
 plus zero to five minutes without food or healing. Input controls force the encounter roll and declare actor,
 protection and geometry fixtures. Exact placement/RNG parity, unforced encounter rates, complete racial-rest policy
-and broader interface bindings remain open.
+and broader interface bindings remain open. Neither the native rest food at `0x41F3C0` nor the native rest heal at
+`0x491B34` has a race or class branch. Every race eats the ground's meal and wakes at its own full hit and spell
+points, as `MM8Rest.EveryRaceRestsOnTheSameMealAndWakesFullyHealed` checks.
 
 MM8 rest food uses the tile's original terrain identity, not its normalized shared tileset. The native dispatch at
 `0x48A8FB` charges four food for terrain type 3 even when conversion labels it dirt. MM7 follower and rebuilt-castle
@@ -1779,8 +1781,9 @@ Houses and services:
 | Guild membership | MM6, MM7 | MM8 guilds and teachers sell without membership | Absent | `MM8GuildJourney.RemainingNativeProviderGateShelvesPurchasesAndRefillWithoutMembership`, `MM8MagicGuilds.*`, `MM8MasteryTeachers.*` |
 | Temple donations | MM6, MM7 | All temples | Present, native rules | Hour of Power on counted weekdays. `MM8BankTemple.DonationsCastHourOfPowerOnTheWeekdaysTurnCountedPerVisit` |
 | Training | MM6, MM7 | Training halls | Present, native rules | `MM8NativeClassDomains.TrainingQuotesAndPaymentsUseNativeMerchantReputationAndMinimumFee` |
-| Tavern rooms and venue shifts | MM7 | All inns | Present, native room clock | `MM8Taverns.EveryAuthoredInnUsesNativeRoomClockWithoutMM7VenueShifts` |
-| Tavern food | MM6, MM7 | All inns | Present, native quote | `MM8Taverns.FoodRefillAtEveryAuthoredInnUsesNativeGlamourQuoteAndRefusesFullPacksOrInsufficientGold`, `MM8Taverns.FoodBoughtAtATavernPaysForTheNextOutdoorRest` |
+| Tavern rooms and venue shifts | MM7 | All inns | Present, native room clock | `MM8Taverns.EveryAuthoredInnUsesNativeRoomClockWithoutMM7VenueShifts`, `MM8Taverns.EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheExactQuote` |
+| Tavern food | MM6, MM7 | All inns | Present, native quote | `MM8Taverns.FoodRefillAtEveryAuthoredInnUsesNativeGlamourQuoteAndRefusesFullPacksOrInsufficientGold`, `MM8Taverns.FoodBoughtAtATavernPaysForTheNextOutdoorRest`, `MM8Taverns.PacksFilledAtATavernLastFiveRestsAndEmptyPacksRefuseTheSixth` |
+| Tavern drinks | MM6 | `global.txt` keeps the drink strings 398 and 565, but `MM8-Rel.exe` reads neither. Its tavern menu at `0x4B919E` lists the room, food, skills and Arcomage only | Absent | The MM6 drink is MM6-only. `MM8Taverns.EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheExactQuote` pins the four options |
 
 NPCs and the party:
 

@@ -391,6 +391,152 @@ GAME_TEST(MM8Taverns, FoodBoughtAtATavernPaysForTheNextOutdoorRest) {
     EXPECT_EQ(hour.back() - hour.front(), 8);
 }
 
+GAME_TEST(MM8Taverns, EveryAuthoredInnRefusesARoomOneGoldShortAndRentsItForTheExactQuote) {
+    // An inn refuses a room to a party one gold short of its quote and changes nothing. The exact quote rents the room,
+    // and the party wakes at six with full hit and spell points and its packs untouched. MM8 inns serve no drinks.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    bounty_test::recruitDeliveryCleric(game);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoDamage.setValue(noDamage));
+    engine->config->debug.NoDamage.setValue(true); // Monsters near late-map doors could otherwise wound the party.
+    const auto routes = authoredTaverns();
+    ASSERT_EQ(routes.size(), 11);
+    auto &knight = pParty->pCharacters[0];
+    auto &cleric = pParty->pCharacters[1];
+    test.startTaping();
+    for (const auto &[house, map] : routes) {
+        SCOPED_TRACE(std::to_underlying(house));
+        pack_test::enterOutdoorHouse(game, map, house);
+        ASSERT_NO_FATAL_FAILURE(selectTavernProprietor(game));
+        std::vector<std::string> labels;
+        for (const GUIButton *button : pDialogueWindow->vButtons)
+            if (button->id.starts_with("HouseDialogue_Option") && !button->label.empty())
+                labels.push_back(button->label);
+        ASSERT_EQ(labels.size(), 4);
+        const std::vector<int> quote = quoteNumbers(labels[0]);
+        ASSERT_EQ(quote.size(), 1);
+        const int price = quote[0];
+        ASSERT_GT(price, 0);
+        EXPECT_EQ(labels[0], localization->format(LSTR_RENT_ROOM_FOR_D_GOLD, price));
+        const std::vector<int> packs = quoteNumbers(labels[1]);
+        ASSERT_EQ(packs.size(), 2);
+        EXPECT_EQ(packs[0], static_cast<int>(houseTable[house].fPriceMultiplier));
+        EXPECT_EQ(labels[1], localization->format(LSTR_FILL_PACKS_TO_D_DAYS_FOR_D_GOLD, packs[0], packs[1]));
+        EXPECT_EQ(labels[2], localization->str(LSTR_LEARN_SKILLS));
+        EXPECT_EQ(labels[3], localization->str(LSTR_PLAY_ARCOMAGE));
+        pParty->SetGold(price - 1); // Purse fixture, one gold short of the quote.
+        knight.health = 1; // Wound and drained-mana fixtures, so that a room has something to restore.
+        cleric.health = 1;
+        cleric.mana = 0;
+        const int room = houseAnimation(houseTable[house].uAnimationID).uRoomSoundId;
+        const SoundId rentSound = static_cast<SoundId>(30000 + room * 100 + std::to_underlying(HOUSE_SOUND_TAVERN_RENT_ROOM));
+        const SoundId refusalSound = static_cast<SoundId>(30000 + room * 100 + std::to_underlying(HOUSE_SOUND_TAVERN_NOT_ENOUGH_GOLD));
+        auto gold = tapes.gold();
+        auto food = tapes.food();
+        auto time = tapes.time();
+        auto screen = tapes.screen();
+        auto status = tapes.statusBar();
+        auto sounds = tapes.sounds();
+        auto knightHp = charTapes.hp(0);
+        auto clericHp = charTapes.hp(1);
+        auto clericMp = charTapes.mp(1);
+        game.tick(); // The quote, before the click.
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick(2); // The refusal, then the return to the inn's menu that it queues.
+        EXPECT_EQ(gold, tape(price - 1));
+        EXPECT_EQ(food.size(), 1);
+        EXPECT_EQ(time.size(), 1);
+        EXPECT_EQ(screen, tape(SCREEN_HOUSE));
+        EXPECT_EQ(knightHp, tape(1));
+        EXPECT_EQ(clericHp, tape(1));
+        EXPECT_EQ(clericMp, tape(0));
+        EXPECT_EQ(status.back(), localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+        EXPECT_CONTAINS(sounds.flatten(), refusalSound);
+        EXPECT_MISSES(sounds.flatten(), rentSound);
+        pParty->SetGold(price);
+        game.pressGuiButton("HouseDialogue_Option0");
+        for (int frame = 0; frame < 8 && current_screen_type != SCREEN_REST; ++frame)
+            game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame) // The rest screen runs the clock in steps.
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks);
+        game.goToGame();
+        EXPECT_EQ(gold, tape(price - 1, price, 0));
+        EXPECT_EQ(food.size(), 1); // A paid room supplies the meal.
+        EXPECT_EQ(time.back().toCivilTime().hour, 6);
+        EXPECT_CONTAINS(screen, SCREEN_REST);
+        EXPECT_EQ(screen.back(), SCREEN_GAME);
+        EXPECT_EQ(knightHp.front(), 1);
+        EXPECT_EQ(knightHp.back(), knight.GetMaxHealth());
+        EXPECT_EQ(clericHp.back(), cleric.GetMaxHealth());
+        EXPECT_EQ(clericMp.front(), 0);
+        EXPECT_EQ(clericMp.back(), cleric.GetMaxMana());
+        EXPECT_CONTAINS(sounds.flatten(), rentSound);
+        EXPECT_EQ(std::ranges::count(sounds.flatten(), refusalSound), 1);
+    }
+    EXPECT_EQ(pParty->uNumDeaths, 0);
+}
+
+GAME_TEST(MM8Taverns, PacksFilledAtATavernLastFiveRestsAndEmptyPacksRefuseTheSixth) {
+    // Packs a tavern fills last until the rests outside have eaten all of them. A rest with empty packs is refused,
+    // and it heals nobody and passes no time.
+    const HouseId tavern = static_cast<HouseId>(108); // Ravenshore's tavern, whose packs hold ten days.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    const bool noActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors));
+    engine->config->debug.NoActors.setValue(true); // Without map actors no rest encounter can interrupt the rests.
+    pack_test::enterOutdoorHouse(game, "out02.odm", tavern);
+    ASSERT_NO_FATAL_FAILURE(selectTavernProprietor(game));
+    auto &hero = pParty->pCharacters[0];
+    auto food = tapes.food();
+    auto time = tapes.time();
+    auto hp = charTapes.hp(0);
+    auto status = tapes.statusBar();
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick(); // The tavern dialogue, before the packs are filled.
+    game.pressGuiButton("HouseDialogue_Option1");
+    game.tick();
+    game.goToGame();
+    for (int rest = 0; rest < 5; ++rest) {
+        SCOPED_TRACE(rest);
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        ASSERT_EQ(foodRequiredToRest, 2); // The ground outside the tavern takes two food a rest.
+        game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+        game.tick();
+        ASSERT_EQ(currentRestType, REST_HEAL);
+        for (int frame = 0; frame < 200 && remainingRestTime; ++frame) // The rest screen runs the clock in steps.
+            game.tick();
+        ASSERT_EQ(remainingRestTime, 0_ticks);
+        game.goToGame();
+    }
+    const Duration rested = time.back() - time.front();
+    EXPECT_GE(rested, Duration::fromHours(40));
+    EXPECT_LT(rested, Duration::fromHours(41)); // Plus the few seconds the walks between the rest screens take.
+    EXPECT_EQ(food, tape(7, 10, 8, 6, 4, 2, 0));
+    EXPECT_MISSES(status, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_FOOD_TO_REST));
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    hero.health = 1; // Wound fixture, applied while the rest screen pauses the world.
+    auto clock = tapes.time();
+    auto restType = tapes.custom([] { return currentRestType; });
+    game.tick(); // The rest screen, before the click.
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    EXPECT_EQ(restType, tape(REST_NONE));
+    EXPECT_EQ(clock.size(), 1);
+    EXPECT_EQ(food.back(), 0);
+    EXPECT_EQ(hp.back(), 1);
+    EXPECT_EQ(status.back(), localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_FOOD_TO_REST));
+    EXPECT_EQ(std::ranges::count(speeches.flatten(), SPEECH_NOT_ENOUGH_FOOD), 1);
+}
+
 static void checkMM8ConversationExit(EngineController &game, TestController &test, const TestMultiTape<DrawnLine> &lines,
                                      std::string_view id) {
     ASSERT_NE(pDialogueWindow, nullptr);

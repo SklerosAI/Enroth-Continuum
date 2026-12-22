@@ -187,7 +187,7 @@ MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &so
 }
 
 std::optional<Blob> admitMM8BuiltinRecruits(const Blob &bytes, const MM8SessionResources &resources) {
-    if (true || !resources.customRecruits || std::ranges::none_of(resources.customRecruits->instances(), [](const auto &instance) {
+    if (!resources.customRecruits || std::ranges::none_of(resources.customRecruits->instances(), [](const auto &instance) {
             return mm8::isBuiltinRecruitId(instance.instanceId);
         }))
         return std::nullopt;

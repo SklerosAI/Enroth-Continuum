@@ -2,14 +2,18 @@
 
 #include <algorithm>
 #include <bit>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM6/MM6ChestTitleState.h"
+#include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Party.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -149,4 +153,74 @@ void restoreRefillArtifacts(const RefillArtifacts &kept) {
     for (const SpriteObject &sprite : kept.groundItems)
         if (!present.contains(sprite.containing_item.itemId))
             pSpriteObjects.push_back(sprite);
+}
+
+std::set<ItemId> carriedArtifacts(std::span<const Actor_MM7> actors) {
+    std::set<ItemId> result;
+    for (const Actor_MM7 &record : actors)
+        if (isArtifactOrRelicItem(static_cast<ItemId>(record.carriedItemId)))
+            result.insert(static_cast<ItemId>(record.carriedItemId));
+    return result;
+}
+
+std::set<ItemId> carriedArtifacts(std::span<const Actor> actors) {
+    std::set<ItemId> result;
+    for (const Actor &actor : actors)
+        if (isArtifactOrRelicItem(actor.carriedItemId))
+            result.insert(actor.carriedItemId);
+    return result;
+}
+
+/**
+ * @param itemId                        Artifact or relic.
+ * @return                              The running title's generated flag for the item, or `std::nullopt` when its
+ *                                      generated list has no place for it, like MM7's Hermes' Sandals.
+ */
+static std::optional<bool> generatedFlag(ItemId itemId) {
+    const int number = std::to_underlying(itemId);
+    switch (engine->gameTitle()) {
+    case GameTitle::MM6:
+        if (number >= 400 && number < 430)
+            return mm6::chestTitleState().generatedArtifactFlags[number - 400] != 0;
+        break;
+    case GameTitle::MM7:
+        if (itemId >= ITEM_FIRST_SPAWNABLE_ARTIFACT && itemId <= ITEM_LAST_SPAWNABLE_ARTIFACT)
+            return pParty->isArtifactGenerated[itemId];
+        break;
+    case GameTitle::MM8:
+        if (const int index = mm8::artifactCollectionIndex(itemId); index >= 0)
+            return pParty->mm8GeneratedArtifacts[index];
+        break;
+    }
+    return std::nullopt;
+}
+
+static void markGenerated(ItemId itemId) {
+    const int number = std::to_underlying(itemId);
+    switch (engine->gameTitle()) {
+    case GameTitle::MM6:
+        if (number >= 400 && number < 430)
+            mm6::chestTitleState().generatedArtifactFlags[number - 400] = 1;
+        break;
+    case GameTitle::MM7:
+        if (itemId >= ITEM_FIRST_SPAWNABLE_ARTIFACT && itemId <= ITEM_LAST_SPAWNABLE_ARTIFACT)
+            pParty->isArtifactGenerated[itemId] = true;
+        break;
+    case GameTitle::MM8:
+        if (const int index = mm8::artifactCollectionIndex(itemId); index >= 0)
+            pParty->mm8GeneratedArtifacts[index] = true;
+        break;
+    }
+}
+
+void settleRespawnedCarriedArtifacts(const std::optional<std::set<ItemId>> &carriedBefore) {
+    for (Actor &actor : pActors) {
+        if (!isArtifactOrRelicItem(actor.carriedItemId))
+            continue;
+        const bool elsewhere = carriedBefore ? !carriedBefore->contains(actor.carriedItemId) : generatedFlag(actor.carriedItemId).value_or(false);
+        if (elsewhere)
+            actor.carriedItemId = ITEM_NULL;
+        else
+            markGenerated(actor.carriedItemId);
+    }
 }

@@ -7,6 +7,7 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -558,6 +559,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         bool respawnTimed = false;
         MM6OutdoorDeltaSnapshot delta;
         std::optional<RefillArtifacts> keptArtifacts;
+        std::optional<std::set<ItemId>> carriedBefore;
         try {
             std::optional<Blob> parked = mm6::parkedMapDelta(ddm_filename);
             Blob blob = parked ? std::move(*parked) : decodeMM6ArchiveEntry(pMapDeltas.at(ddm_filename));
@@ -575,6 +577,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             Blob original = decodeMM6ArchiveEntry(pGames_LOD->read(ddm_filename));
             MM6OutdoorDeltaSnapshot fresh = decodeMM6OutdoorDelta(original);
             if (respawnTimed) {
+                const mm6::ParkedMapRuntime *parked = mm6::parkedMapRuntime(ddm_filename);
+                carriedBefore = parked ? carriedArtifacts(parked->actors) : carriedArtifacts(delta.actors);
                 if (allArtifactsModEnabled()) {
                     if (!mm6::keepRespawnedChestItems(delta.wire.part(mm6::OutdoorDeltaPart::Chests), fresh.wire.part(mm6::OutdoorDeltaPart::Chests),
                                                       [](int id) { return isArtifactOrRelicItem(static_cast<ItemId>(id)); }))
@@ -582,7 +586,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                     const std::vector<std::uint8_t> kept = mm6::encodeOutdoorDelta(fresh.wire);
                     fresh = decodeMM6OutdoorDelta(Blob::copy(kept.data(), kept.size()));
                     keptArtifacts.emplace();
-                    if (const mm6::ParkedMapRuntime *parked = mm6::parkedMapRuntime(ddm_filename)) {
+                    if (parked) {
                         collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
                     } else {
                         std::vector<Actor> actors(delta.actors.size());
@@ -653,6 +657,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         mm6DeltaBytes = std::move(delta.wire.bytes);
         *outdoors_was_respawned = respawnInitial || respawnTimed;
         mm6::restoreParkedMap(ddm_filename, *outdoors_was_respawned);
+        if (*outdoors_was_respawned)
+            settleRespawnedCarriedArtifacts(carriedBefore);
         if (keptArtifacts)
             restoreRefillArtifacts(*keptArtifacts);
     } else {
@@ -662,6 +668,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         std::optional<Item> storedRing;
         std::optional<arcomage::StoredArchitectRing> architectRing;
         std::optional<RefillArtifacts> keptArtifacts;
+        std::optional<std::set<ItemId>> carriedBefore;
         auto readDelta = [&](const Blob &blob) {
             if (engine->gameTitle() == GameTitle::MM8)
                 deserialize(blob, &delta, tags::context(base));
@@ -702,6 +709,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
+            carriedBefore = carriedArtifacts(delta.actors);
             if (allArtifactsModEnabled())
                 keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
             else if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
@@ -732,6 +740,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             mm8::restoreStoredWarlordRing(*storedRing);
         if (architectRing)
             arcomage::restoreStoredArchitectRing(*architectRing);
+        if (respawnInitial || respawnTimed)
+            settleRespawnedCarriedArtifacts(carriedBefore);
         if (keptArtifacts)
             restoreRefillArtifacts(*keptArtifacts);
 

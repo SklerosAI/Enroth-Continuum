@@ -445,6 +445,10 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
 - A timed refill keeps every artifact and relic on the map (`RefillArtifacts.h`). One in a chest goes back into the
   refilled chest, one on the ground stays where it lay, and one on a corpse or carried by a monster lands on the ground
   where the body stood. Without the mod a refill throws them away and they stay generated, so they don't roll again.
+- With the mod on or off, in all three titles, a monster whose map record carries an artifact or relic respawns with
+  it only if a monster of the map still carried it before the refill (`settleRespawnedCarriedArtifacts`). A Wromthrax
+  the party looted comes back without Hermes' Sandals. On a first visit a monster loses one the title's generated list
+  already holds. Only Wromthrax's record carries one in the shipped maps of the three games.
 - Wizard Eye at any mastery shows every artifact and relic on the map as a purple dot on the minimap, on the ground, on
   a corpse (instead of its yellow dot) and in a chest. A chest's dot sits at `Chest::position`, the center of the faces
   that open it, or at the first decoration that opens it when no face does. A chest whose faces lie apart shows none.

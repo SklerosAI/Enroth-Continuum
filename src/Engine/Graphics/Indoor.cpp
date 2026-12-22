@@ -6,6 +6,7 @@
 #include <limits>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -302,6 +303,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         std::string dlv_filename = fmt::format("{}.dlv", filename.substr(0, filename.size() - 4));
         MM6IndoorRuntimeDelta delta;
         std::optional<RefillArtifacts> keptArtifacts;
+        std::optional<std::set<ItemId>> carriedBefore;
         bool respawnInitial = true;
         bool respawnTimed = false;
         try {
@@ -321,6 +323,8 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                 decodeMM6ArchiveEntry(pGames_LOD->read(dlv_filename)), base);
             if (respawnTimed) {
                 const Blob &chests = delta.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                const mm6::ParkedMapRuntime *parked = mm6::parkedMapRuntime(dlv_filename);
+                carriedBefore = parked ? carriedArtifacts(parked->actors) : carriedArtifacts(delta.actors);
                 if (allArtifactsModEnabled()) {
                     const Blob &shipped = fresh.wire.section(MM6IndoorSectionKind::Chests).bytes;
                     std::string refilled(static_cast<const char *>(shipped.data()), shipped.size());
@@ -331,7 +335,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                     fresh.wire.replaceSection(MM6IndoorSectionKind::Chests, Blob::fromString(std::move(refilled)));
                     fresh = decodeMM6IndoorRuntimeDelta(serializeMM6Indoor(fresh.wire), base);
                     keptArtifacts.emplace();
-                    if (const mm6::ParkedMapRuntime *parked = mm6::parkedMapRuntime(dlv_filename)) {
+                    if (parked) {
                         collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
                     } else {
                         std::vector<Actor> actors(delta.actors.size());
@@ -376,6 +380,8 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         lastVisitTime = mm6::mapLastVisit(mm6DeltaBytes);
         *indoor_was_respawned = respawnInitial || respawnTimed;
         mm6::restoreParkedMap(dlv_filename, *indoor_was_respawned);
+        if (*indoor_was_respawned)
+            settleRespawnedCarriedArtifacts(carriedBefore);
         if (keptArtifacts)
             restoreRefillArtifacts(*keptArtifacts);
         return;
@@ -399,6 +405,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     bool respawnTimed = false; // Perform timed location respawn?
     IndoorDelta_MM8 delta;
     std::optional<RefillArtifacts> keptArtifacts;
+    std::optional<std::set<ItemId>> carriedBefore;
     auto readDelta = [&](const Blob &blob) {
         if (mm8)
             deserialize(blob, &delta, tags::context(base));
@@ -436,6 +443,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         *indoor_was_respawned = true;
     } else if (respawnTimed) {
+        carriedBefore = carriedArtifacts(delta.actors);
         if (allArtifactsModEnabled())
             keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
         else if (mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
@@ -466,6 +474,8 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     } else {
         reconstruct(static_cast<const IndoorDelta_MM7 &>(delta), this);
     }
+    if (respawnInitial || respawnTimed)
+        settleRespawnedCarriedArtifacts(carriedBefore);
     if (keptArtifacts)
         restoreRefillArtifacts(*keptArtifacts);
 

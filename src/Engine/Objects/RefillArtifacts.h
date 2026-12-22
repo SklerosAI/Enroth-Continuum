@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+#include <set>
 #include <span>
 #include <utility>
 #include <vector>
@@ -64,3 +66,26 @@ RefillArtifacts collectRefillArtifacts(std::span<const Actor_MM7> actors, std::s
  * @param kept                          Artifacts that `collectRefillArtifacts` collected.
  */
 void restoreRefillArtifacts(const RefillArtifacts &kept);
+
+/**
+ * @param actors                        A map's monster records.
+ * @return                              The artifacts and relics those monsters and their corpses carry.
+ */
+std::set<ItemId> carriedArtifacts(std::span<const Actor_MM7> actors);
+
+/**
+ * @param actors                        A map's monsters.
+ * @return                              The artifacts and relics those monsters and their corpses carry.
+ */
+std::set<ItemId> carriedArtifacts(std::span<const Actor> actors);
+
+/**
+ * Keeps one copy of every artifact or relic that the loaded map's monsters respawn carrying. After a timed refill a
+ * monster keeps one only when a monster of the map carried it before the refill, so a Wromthrax the party looted comes
+ * back without Hermes' Sandals. On a first visit a monster loses one that the title's generated list already holds,
+ * and one it keeps goes onto that list.
+ *
+ * @param carriedBefore                 What `carriedArtifacts` returned for the map's records before a timed refill,
+ *                                      or `std::nullopt` on a first visit.
+ */
+void settleRespawnedCarriedArtifacts(const std::optional<std::set<ItemId>> &carriedBefore);

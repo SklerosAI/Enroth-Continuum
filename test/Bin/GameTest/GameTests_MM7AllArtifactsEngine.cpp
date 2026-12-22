@@ -39,6 +39,7 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/TownHall.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
 
@@ -852,6 +853,66 @@ GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnA
         EXPECT_EQ(corpseTape, tape(0, 1, 0));
         EXPECT_EQ(puckTape, allArtifacts ? tape(0, 1) : tape(0));
         EXPECT_EQ(nickTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, RefilledWromthraxComesBackWithoutTheSandalsThePartyTook) {
+    // A refill of Wromthrax's Cave brought Wromthrax back carrying Hermes' Sandals after the party had taken them from
+    // his corpse, a second pair. He should come back without them, with the mod on or off.
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
+        engine->config->debug.NoDamage.setValue(true); // Wromthrax breathes on the party.
+        game.startNewGame();
+        game.teleportTo(MAP_WROMTHRAXS_CAVE, Vec3f(), 0);
+        ASSERT_EQ(pActors.size(), 1); // Wromthrax.
+        ScopedRollback refill(&pMapTable->pInfos[MAP_WROMTHRAXS_CAVE].respawnIntervalDays, 0u); // The cave refills on every visit.
+        auto sandalsTape = tapes.custom([] {
+            return engine->_currentLoadedMapId == MAP_WROMTHRAXS_CAVE ? std::optional(pActors[0].carriedItemId == ITEM_ARTIFACT_HERMES_SANDALS) : std::nullopt;
+        });
+        auto aliveTape = tapes.custom([] {
+            return engine->_currentLoadedMapId == MAP_WROMTHRAXS_CAVE ? std::optional(!pActors[0].IsNotAlive()) : std::nullopt;
+        });
+        auto takenTape = tapes.custom([] {
+            return pParty->hasItem(ITEM_ARTIFACT_HERMES_SANDALS) || pParty->pPickedItem.itemId == ITEM_ARTIFACT_HERMES_SANDALS;
+        });
+        auto generatedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->isArtifactGenerated, true)); });
+        auto mapTape = tapes.map();
+        test.startTaping();
+
+        pActors[0].hp = 1;
+        pActors[0].attributes |= ACTOR_HOSTILE; // Declared fixture: Wromthrax is awake, one blow from death.
+        bool facing = false;
+        for (auto [offset, yaw] : {std::pair(Vec3f(0, -300, 0), 90), std::pair(Vec3f(-300, 0, 0), 0),
+                                   std::pair(Vec3f(0, 300, 0), 270), std::pair(Vec3f(300, 0, 0), 180)}) {
+            game.teleportTo(MAP_WROMTHRAXS_CAVE, pActors[0].pos + offset, yaw);
+            try {
+                game.pointMouseAtActor(0);
+            } catch (const Exception &) {
+                continue; // A wall is in the way.
+            }
+            facing = true;
+            break;
+        }
+        ASSERT_TRUE(facing);
+        for (int frame = 0; frame < 300 && pActors[0].aiState != Dead; frame++) { // Blows can miss, then Wromthrax falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        game.pointMouseAtActor(0);
+        game.pressAndReleaseButton(BUTTON_LEFT); // Loots the corpse.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the cave with the looted corpse.
+        game.tick();
+        game.teleportTo(MAP_HARMONDALE, Vec3f(-17331, 12547, 465), 0);
+        game.teleportTo(MAP_WROMTHRAXS_CAVE, Vec3f(), 0);
+
+        EXPECT_EQ(mapTape, tape(MAP_WROMTHRAXS_CAVE, MAP_HARMONDALE, MAP_WROMTHRAXS_CAVE));
+        EXPECT_EQ(aliveTape, tape<std::optional<bool>>(true, false, std::nullopt, true));
+        EXPECT_EQ(sandalsTape, tape<std::optional<bool>>(true, false, std::nullopt, false));
+        EXPECT_EQ(takenTape, tape(false, true));
+        EXPECT_EQ(generatedTape.size(), 1);
     }
 }
 

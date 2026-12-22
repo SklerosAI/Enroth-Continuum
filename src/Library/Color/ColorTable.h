@@ -74,6 +74,7 @@ class ColorTable {
     const Color OliveDrab = Color(92, 143, 37);         // #5C8F25
     const Color Topaz = Color(16, 194, 153);            // #10C299
     const Color Eucalyptus = Color(33, 142, 90);        // #2E8B57
+    const Color ElectricViolet = Color(150, 50, 220);   // #9632DC
 };
 
 inline constexpr ColorTable colorTable;

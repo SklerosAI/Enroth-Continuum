@@ -1041,6 +1041,8 @@ UNIT_TEST(MM8ExtendedSession, CompatibleAppearanceAndModelVersionsLoadSavedChoic
     selected.appearances = &skippedModel;
     EXPECT_EQ(stagingRefusal(saved, selected), "MM8 save needs appearance model 'test:rig' version 3 for 'mm8:roster-0'. "
         "The loaded appearance pack has version 5, which does not accept saves made with version 3");
+    const auto migratedModelSkipped = mm8test::appearances(3, 5, {2}, {3});
+    selected.appearances = &migratedModelSkipped;
     EXPECT_EQ(stagingRefusal(migrated, selected), "MM8 save needs appearance model 'test:rig' version 4 for 'mm8:roster-0'. "
         "The loaded appearance pack has version 5, which does not accept saves made with version 4");
     const mm8::AppearanceCatalog empty(GameTitle::MM8, {}, {}, {}, {});

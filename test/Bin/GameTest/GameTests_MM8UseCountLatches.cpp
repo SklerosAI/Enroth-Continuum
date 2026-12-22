@@ -505,7 +505,7 @@ GAME_TEST(MM8UseCountLatches, D19GuardDoorsWarnAgainOnceTheGuildCalmsDown) {
         EXPECT_EQ(doors, tape<std::optional<int>>(0, 2, std::nullopt, 2, std::nullopt, 2, std::nullopt));
         if (fixed) {
             // The calm-down puts the warning back, and leaving after a single warning clears it.
-            EXPECT_EQ(warned, tape<std::optional<int>>(0, 1, 2, std::nullopt, 2, std::nullopt, 0, 1, 0, std::nullopt));
+            EXPECT_EQ(warned, tape<std::optional<int>>(0, 1, 2, std::nullopt, 2, std::nullopt, 2, 0, 1, 0, std::nullopt));
             EXPECT_EQ(grudge, tape(false, true, false));
             EXPECT_EQ(speech.flatten(), tape(SPEECH_DOOR_LOCKED, SPEECH_AWARD_GOT, SPEECH_DOOR_LOCKED));
         } else {
@@ -684,8 +684,8 @@ GAME_TEST(MM8UseCountLatches, TempleLightPuzzleForgetsUnfinishedProgressWhenTheP
     travel(game, 501);
     travel(game, 501);
     EXPECT_EQ(progress,
-              tape<std::optional<int>>(0, 1, 2, 3, std::nullopt, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, std::nullopt, 15));
-    EXPECT_EQ(lit, tape<std::optional<int>>(0, 1, 2, std::nullopt, 0, 1, 2, 3, 4, 5, 6, 7, 8, std::nullopt, 8));
+              tape<std::optional<int>>(0, 1, 2, 3, std::nullopt, 3, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, std::nullopt, 15));
+    EXPECT_EQ(lit, tape<std::optional<int>>(0, 1, 2, std::nullopt, 2, 0, 1, 2, 3, 4, 5, 6, 7, 8, std::nullopt, 8));
     EXPECT_EQ(doors, tape<std::optional<int>>(0, std::nullopt, 0, 2, std::nullopt, 2));
 }
 

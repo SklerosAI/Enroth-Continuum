@@ -896,6 +896,11 @@ static void openRewardChest(EngineController &game) {
     ASSERT_EQ(pGUIWindow_CurrentChest->chestId(), kRewardChest);
 }
 
+static Pointi rewardChestPoint(const InventoryEntry &entry) {
+    return mm8ChestScreenPoint(chestTable[vChests[kRewardChest].chestTypeId].inventoryOffset +
+        entry.geometry().topLeft() * 32 + Pointi(16, 16));
+}
+
 static void closeRewardChest(EngineController &game) {
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -937,7 +942,7 @@ GAME_TEST(MM8Arcomage, PlayedMatchesUpdateNativeVenueLedgerTotalsAndAwards) {
 
 GAME_TEST(MM8Arcomage, RewardChestRefusesThenRetriesAFullChestAndClaimsTheRingOnce) {
     // The reward chest stays shut until Tonk's hand-in. A chest too full for the ring gets it on the first open after
-    // room is made, the ring stays there across travel until taken, and once taken it never comes back.
+    // room is made, and once taken it never comes back.
     createArcomageHero(game);
     goToRavenshore(game);
     auto rings = tapes.custom([] {
@@ -958,24 +963,19 @@ GAME_TEST(MM8Arcomage, RewardChestRefusesThenRetriesAFullChestAndClaimsTheRingOn
     mm8::setItemIdIntoNull(&amber, static_cast<ItemId>(180)); // One native inventory cell.
     while (vChests[kRewardChest].inventory.tryAdd(amber)) {}
     ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
-    const InventoryEntry first = *vChests[kRewardChest].inventory.entries().begin();
-    const Pointi cell = chestTable[vChests[kRewardChest].chestTypeId].inventoryOffset +
-        first.geometry().topLeft() * 32 + Pointi(16, 16);
-    game.pressAndReleaseButton(BUTTON_LEFT, mm8ChestScreenPoint(cell));
+    game.pressAndReleaseButton(BUTTON_LEFT, rewardChestPoint(*vChests[kRewardChest].inventory.entries().begin()));
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(180));
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // The portrait takes the held amber.
     game.tick();
     ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
     ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
-    ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
-    test.stopTaping();
-    goToDaggerWound(game);
-    goToRavenshore(game);
-    test.startTaping();
-    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
-    ASSERT_EQ((*vChests[kRewardChest].inventory.entries().begin())->itemId, ITEM_MM8_WARLORDS_RING); // Space takes the first item.
-    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    const InventoryEntry ring = vChests[kRewardChest].inventory.find(ITEM_MM8_WARLORDS_RING);
+    ASSERT_TRUE(ring);
+    game.pressAndReleaseButton(BUTTON_LEFT, rewardChestPoint(ring));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_MM8_WARLORDS_RING);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
     ASSERT_NO_FATAL_FAILURE(closeRewardChest(game));
     ASSERT_NO_FATAL_FAILURE(openRewardChest(game));

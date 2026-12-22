@@ -708,8 +708,6 @@ void PrepareWorld(int _0_box_loading_1_fullscreen) {
     CastSpellInfoHelpers::cancelSpellCastInProgress();
     gameTimer->setPaused(true);
     animTimer->setPaused(true);
-    engine->_statusBar->beginMapLoad();
-    MM_AT_SCOPE_EXIT(engine->_statusBar->endMapLoad());
     DoPrepareWorld(false, (_0_box_loading_1_fullscreen == 0) + 1);
 
     assert(gameTimer->isPaused()); // DoPrepareWorld shouldn't un-pause.

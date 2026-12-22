@@ -214,7 +214,7 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         }
         if (!receipt.commit())
             throw Exception("MM8 save bytes were written but the live session changed before receipt publication");
-        if (boundary != SessionSaveBoundary::BeforeTransition && boundary != SessionSaveBoundary::Crash)
+        if (boundary != SessionSaveBoundary::BeforeTransition)
             engine->_lastLoadedSaveFileName.swap(selection);
         return true;
     } catch (const atomic_save::CommitUncertain &error) {

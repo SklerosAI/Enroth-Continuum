@@ -796,7 +796,11 @@ chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API co
 vanilla turn-mode and quit cues.
 The optional-media fallbacks in `MM8Media.*` and `MM8Sounds.UndecodableBookSoundLeavesTheQuestBookWorking` swap data
 files through an in-memory overlay of the data file system and restore it afterwards. They cover truncated movie
-archives, missing, undecodable and cut-short room movies, missing and undecodable map music and an undecodable sound.
+archives, missing, undecodable and cut-short room movies, missing, undecodable and cut-short map music and an
+undecodable sound. The logo and intro movies are requested only once per process, at startup, after the instrumented
+harness has already turned video off. Their case builds the real startup state machine at the Main Menu with video on
+and checks that it passes every movie state. The script movie case pulls the Balthazar Lair lever, whose script shows
+a movie between two of its effects.
 Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
 guild doors and exact/insufficient book and skill payments. The exact disabled `MM8MagicGuildsProfile.DISABLED_WriteProfile`,
 `MM8MagicGuildsProfile.DISABLED_ContinueProfile` and `MM8MagicGuildsProfile.DISABLED_VerifyRetainedProfile` use three separate

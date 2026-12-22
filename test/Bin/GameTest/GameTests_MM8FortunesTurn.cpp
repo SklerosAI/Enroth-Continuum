@@ -49,6 +49,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIButton.h"
 #include "GUI/MM8HudLayout.h"
+#include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM8FortunesTurn.h"
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIMonsterLoot.h"
@@ -222,6 +223,15 @@ void installRandomEvent(int event, ItemId fixed = ITEM_NULL) {
     exit.step = 4;
     exit.opcode = EVENT_Exit;
     engine->_localEventMap.add(event, exit);
+}
+
+void enchantCell(EngineController &game, Pointi cell) {
+    // Casts Enchant Item on the caster's item at the inventory cell and waits for the spell screen to close.
+    game.castSpell(0, SPELL_WATER_ENCHANT_ITEM);
+    game.tick(); // Spellbook confirmation queues the targeting request for its next frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + cell * 32 + Pointi(16, 16));
+    for (int frame = 0; frame < 100 && current_screen_type == SCREEN_CASTING; ++frame)
+        game.tick();
 }
 
 } // namespace
@@ -1111,6 +1121,53 @@ GAME_TEST(MM8FortunesTurn, EnchantRerollRetainsNativeOwnerAndRefusesStaleSameIdR
     EXPECT_FALSE(monsterLootPopupOpen());
 }
 
+
+GAME_TEST(MM8FortunesTurn, ChestsAndOtherLootSwitchDecidesWhetherASuccessfulEnchantOffersAReroll) {
+    // With Chests & other loot switched off, a successful Enchant Item should keep its native enchantment and offer no
+    // reroll. Switched back on, the next one should offer a reroll, and the switch can't be flipped while it's open.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game, CLASS_MM8_NECROMANCER));
+    const int first = fortune_test::prepareEnchantFixture(game);
+    int second = -1;
+    game.runGameRoutine([&] {
+        auto &inventory = pParty->pCharacters[0].inventory;
+        const Item weapon = *inventory.entry(first);
+        second = inventory.add(weapon).index(); // Declared second copy of the fixture weapon.
+    });
+    const auto offEntry = pParty->pCharacters[0].inventory.entry(first);
+    const auto onEntry = pParty->pCharacters[0].inventory.entry(second);
+    const Item &offWeapon = *offEntry;
+    const Item &onWeapon = *onEntry;
+    auto stateTape = tapes.custom([] { return std::pair(otherLootRerollSwitchedOn(), monsterLootPopupOpen()); });
+    auto offTape = tapes.custom([&offWeapon] { return offWeapon.specialEnchantment; });
+    auto onTape = tapes.custom([&onWeapon] { return onWeapon.specialEnchantment; });
+    test.startTaping();
+    game.tick();
+
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    enchantCell(game, offEntry.geometry().topLeft());
+    for (int frame = 0; frame < 1000 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick(); // The caster recovers from the first enchant.
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    enchantCell(game, onEntry.geometry().topLeft());
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    for (int i = 0; i < 12 && onTape.size() < 3; ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+    }
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+
+    EXPECT_EQ(stateTape, tape(std::pair(true, false), std::pair(false, false), std::pair(true, false), std::pair(true, true),
+                              std::pair(true, false)));
+    ASSERT_EQ(offTape.size(), 2); // Unenchanted, then the native enchantment it keeps.
+    EXPECT_EQ(offTape.front(), ITEM_ENCHANTMENT_NULL);
+    ASSERT_EQ(onTape.size(), 3); // Unenchanted, enchanted, then rerolled.
+    EXPECT_EQ(onTape.front(), ITEM_ENCHANTMENT_NULL);
+}
 
 GAME_TEST(MM8FortunesTurn, NativeAnyArtifactPreviewDefersReservationUntilItsFirstTake) {
     FortuneLaunch launch;

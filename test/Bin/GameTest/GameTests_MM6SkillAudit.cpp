@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,6 +25,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/Houses/MM6House.h"
+#include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/MM6HouseServiceData.h"
 #include "GUI/UI/UIHouses.h"
 
@@ -251,6 +253,27 @@ void clickSkillRow(EngineController &game, Skill skill) {
     ASSERT_TRUE(center) << "Missing skill row " << static_cast<int>(skill);
     game.pressAndReleaseButton(BUTTON_LEFT, *center);
     game.tick();
+}
+
+std::vector<std::vector<std::string>> skillTabScreens(const TestMultiTape<DrawnText> &texts, std::initializer_list<Skill> skills) {
+    // Frames that drew a row for any of the skills, each reduced to "<skill> <rank>" rows, with repeats folded.
+    std::vector<std::vector<std::string>> result;
+    for (const auto &frame : texts) {
+        std::vector<std::string> rows;
+        for (Skill skill : skills) {
+            const std::string name(localization->skillName(skill));
+            for (const DrawnText &text : frame) {
+                const size_t rank = text.text.rfind('\r'); // The rank follows a carriage return and a 3-digit margin.
+                const bool row = text.text.starts_with(name) && text.text.size() > name.size() &&
+                                 (text.text[name.size()] == ' ' || text.text[name.size()] == '\r');
+                if (row && rank != std::string::npos && rank + 4 <= text.text.size())
+                    rows.push_back(fmt::format("{} {}", name, text.text.substr(rank + 4)));
+            }
+        }
+        if (!rows.empty() && (result.empty() || result.back() != rows))
+            result.push_back(std::move(rows));
+    }
+    return result;
 }
 
 } // namespace
@@ -723,4 +746,55 @@ GAME_TEST(MM6SkillAudit, RingOnlyMeditationDoesNotTeachOrTrainAnUnlearnedSkill) 
         EXPECT_EQ(student.maxSkillMastery(SKILL_MEDITATION), cap);
         EXPECT_EQ(student.uSkillPoints, 37);
     }
+}
+
+GAME_TEST(MM6SkillAudit, SkillsTabListsMeditationOnlyWhileTheMagistersRingIsWorn) {
+    // The skills tab kept the rows it was opened with. A ring put on there didn't list the Meditation it grants, and
+    // taking off a ring that was worn when the tab opened crashed the game.
+    startMM6SideQuestGame(game);
+    Character &student = pParty->pCharacters[0];
+    student.inventory.clear();
+    student.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(3));
+    student.setSkillValue(SKILL_MEDITATION, CombinedSkillValue::none());
+    Item ring(static_cast<ItemId>(299));
+    ring.SetIdentified();
+    ASSERT_TRUE(student.inventory.tryAdd(Pointi(0, 0), ring));
+    const Pointi firstInventoryCell = MM6_INVENTORY_BACKGROUND_POSITION + Pointi(16, 16);
+    const Pointi paperdollBody(520, 150);
+    const Pointi firstRingSlot(506, 218);
+    const std::string sword = fmt::format("{} 3", localization->skillName(SKILL_SWORD));
+    const std::string meditation = fmt::format("{} 10", localization->skillName(SKILL_MEDITATION));
+    game.goToInventory(0);
+    auto textTape = tapes.drawnTexts();
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto trainedTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_MEDITATION); });
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_InventoryBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstInventoryCell);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, paperdollBody);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_DetalizBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstRingSlot);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_InventoryBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstRingSlot);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, firstRingSlot);
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(skillTabScreens(textTape, {SKILL_SWORD, SKILL_MEDITATION}),
+              (std::vector<std::vector<std::string>>{{sword}, {sword, meditation}, {sword}, {sword, meditation}, {sword}}));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(299), ITEM_NULL, static_cast<ItemId>(299), ITEM_NULL,
+                             static_cast<ItemId>(299)));
+    EXPECT_EQ(trainedTape, tape(CombinedSkillValue::none()));
 }

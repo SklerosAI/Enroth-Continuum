@@ -366,7 +366,7 @@ the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArti
 | Id | Readme fix | Files | Change |
 | --- | --- | --- | --- |
 | D1 | d38: an artifact rolled in an inaccessible chest | `d38.dlv` | chest 2's six random-item slots drop from levels 6 and 7 to level 5. Ours, mm8: `fix_mm8_lost_chest_artifact` |
-| D2 | d19, d22: clerics and necromancers never calmed down after two months | `d19.evt`, `d22.evt` | d19 event 1 and d22 events 5 to 7 and 451, see D11 |
+| D2 | d19, d22: clerics and necromancers never calmed down after two months | `d19.evt`, `d22.evt` | d19 event 1 and d22 events 5 to 7 and 451, see D11. Ours, mm8: `fix_mm8_guard_calm_down` |
 | D3 | out07, global: rescuing Cauri without talking to her broke the promotion | `global.evt`, `out07.evt` | global 23 and 733 test a quest bit, not two awards, global 25 and out07 132 move NPC 55 |
 | D4 | d16: Quixote's "Dragon Hunting" topic was never set | `d16.evt` | event 10 gains a `SetNPCTopic` |
 | D5 | Juggernauts too fat for doorways | `dmonlist.bin` | the three Juggernaut records' radius 175 to 166 |
@@ -375,11 +375,11 @@ the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArti
 | D8 | d29: the same for the Heart of Fire | `d29.evt` | the same change |
 | D9 | out03: wrong facing entering the Ogre Raiding Fort | `out03.evt` | event 502 `MoveToMap` yaw 520 to 1024, applied by `fix_mm8_entrance_facing` |
 | D10 | out01: wrong facing entering the Uplifted Library | `out01.evt` | event 503 `MoveToMap` yaw 552 to 0, applied by `fix_mm8_entrance_facing` |
-| D11 | d07, d16, d17, d19, d22: angry guards calmed after save and reload | the five `.evt` | map-reload events gain early exits, map-leave events reset map variable 9 when calm |
+| D11 | d07, d16, d17, d19, d22: angry guards calmed after save and reload | the five `.evt` | map-reload events gain early exits, map-leave events reset map variable 9 when calm. Ours, mm8: `fix_mm8_guard_hostility_reload` |
 | D12 | d07: wererats hostile after the Blackmail letter | `global.evt` | event 32 clears the quest bit d07's map reload reads |
 | D13 | Trash heaps checked Repair instead of Perception and gave the wrong message | `global.evt` | events 281 to 284 and 598 test Perception, two status texts become one |
 | D14 | out01 to out06: secrets in trees, flowers and rocks checked Repair | five `outNN.evt` | 11 events test Perception, out03 event 496 also sets its own quest bit, not 495's |
-| D15 | out02: the pirate invasion came at once, the Vault of Time vanished | `out02.evt` | event 4 jump waits for the two-month counter, event 100 keeps the vault open with a map variable |
+| D15 | out02: the pirate invasion came at once, the Vault of Time vanished | `out02.evt` | event 4 jump waits for the two-month counter, event 100 keeps the vault open with a map variable. Ours, mm8: `fix_mm8_ravenshore_events` |
 | D16 | eleme, d32: duplicate chest | `eleme.blv`, `d32.blv`, `d32.dlv` | chest faces point at their own chest's event, two d32 chests' item lists change. Ours, mm8: `fix_mm8_duplicate_chests` |
 | D17 | d46: the chest's front didn't react to the mouse | `d46.blv`, `d46.dlv` | three front faces get the chest's event and the event flag, one face record added. Ours, mm8: `fix_mm8_chest_front_click` |
 | D18 | Monster variants looked alike, thunderbirds and plane guardians drawn wrong | `dsft.bin`, palettes | see below. Ours, mm8: `fix_mm8_monster_palettes` derives our own green, blue and purple tiers from the recognized original palettes at load and points 1230 frames of 34 variants at palette ids of their own |
@@ -442,9 +442,35 @@ stays empty and a d38 chest keeps its rolled artifact until then, while the face
 [data controls](../src/Engine/MM8/Tests/MM8MapFixes_ut.cpp) and
 [chest input](../test/Bin/GameTest/GameTests_MM8GFMapFixes.cpp).
 
+D11 has bounded source acceptance behind default-on `gameplay.fix_mm8_guard_hostility_reload`, now on all five maps.
+The d19 map reload jumps past its calm toggles when the grudge bit is clear, as the d07, d16, d17 and d22 reloads
+already did. Guards angered in the Necromancers' Guild stay hostile after the session is captured and restored in
+memory, and calm down when disabled. A save file written through the save screen is not played, because the MM8
+session preview refuses to save. See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
+[the reload](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
+
+D2 has bounded source acceptance behind default-on `gameplay.fix_mm8_guard_calm_down`. The d22 map leave and timer
+start counter 8 the first time the party leaves with the Nightshade Brazier, and the d19 map reload clears map
+variable 9 when the two months are up, so the next map leave does not restart the grudge. The d22 map leave also
+loses its unreachable counter write, as in GrayFace's file. With D11 and D6 on too, d19 and d22 equal GrayFace's
+files byte for byte. The Temple of the Sun clerics are hostile on the next visit and calm two months later, and stay
+hostile when disabled. The Necromancers' Guild calm-down has data controls only. See
+[the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
+[the temple](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
+
+D15 has bounded source acceptance behind default-on `gameplay.fix_mm8_ravenshore_events`. Event 4 keeps the pirates
+hidden until counter 1 is two months old, and event 100 records the opened Vault of Time in map variable 1 instead
+of hiding its faces, so it opens again without the key. With D14 on too, out02 equals GrayFace's file byte for byte.
+The pirates appear on the first return to Ravenshore after two months, and at once when disabled. The vault opens
+twice and stays visible, and vanishes after one opening when disabled. The Pirate Outpost's quest bit and counter
+are a declared fixture. See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
+[Ravenshore](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
+
 Script fixes D2, D11 and D12 clear their state in `OnMapLeave`, so they rely on map leave running on every exit,
-M24 and H8. H8's bounded callback acceptance does not close D11's full five-map runtime requirements or the separate
-elapsed-month behavior. Their complete campaign scope remains open.
+M24 and H8.
 
 ## Patch features
 
@@ -500,8 +526,8 @@ checkboxes live in the [MM8 checklist](mm8-full-implementation-todo.md), and acc
 - **O7** Actual artifact Bow shots use effective rank by default and stored rank in the explicit native-off recovery comparator.
 - **H2** Actual native-face input verifies broken equipment counts, first-ID range semantics and unchanged raw physical owners.
 
-D4, D7 and D8 have actual native dialogue/pickup/departure and fresh-file acceptance. D11 remains partial: the
-selected script subset and actual Cove route do not cover all five maps or the independent elapsed-month policy.
+D4, D7 and D8 have actual native dialogue/pickup/departure and fresh-file acceptance. D11 edits all five maps, and
+its game tests play the Cove route and the Necromancers' Guild reload.
 See [native quest controls](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp) and
 [quest continuation](../test/Bin/GameTest/GameTests_MM8QuestRepairsProfile.cpp).
 

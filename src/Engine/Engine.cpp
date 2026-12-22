@@ -1332,8 +1332,6 @@ void InitializeTurnBasedAnimations(void *_this) {
 //----- (0046BDA8) --------------------------------------------------------
 int GetGravityStrength() {
     const int gravity = engine->config->gameplay.Gravity.value();
-    if (engine->gameTitle() == GameTitle::MM8 && engine->IsUnderwater())
-        return std::min(gravity, 1); // MM8-Rel.exe 0x46BAB0 pulls with 1 underwater and 5 elsewhere.
     return gravity;
 }
 

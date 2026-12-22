@@ -708,11 +708,12 @@ imported-save or installed acceptance.
 
 `MM8Inn.*` also walks the authored one-time offers. The Abandoned Temple's priest greets the party on every visit
 until it answers, and once declined the priest waits at the Inn beside the two recruits the first map registers. A
-recruit who joined from a house and was dismissed at the Inn waits there, and the house stays empty. The exact
-disabled `MM8RecruitOfferProfile.DISABLED_WriteProfile` and `MM8RecruitOfferProfile.DISABLED_VerifyProfile` run
-in two separate processes through the native disposable-profile guards. The writer declines the priest, leaves the
-temple and saves on the island. The second process loads that save, finds the temple silent and the priest at the
-Inn, hires the priest there and rewrites no save.
+recruit who joined from a house and was dismissed at the Inn waits there, and the house stays empty. The cave dragon
+declined in its own house leaves it for the Inn, and the out05 artifact quest accepts its award in place of the
+artifact before its offer opens. The exact disabled `MM8RecruitOfferProfile.DISABLED_WriteProfile` and
+`MM8RecruitOfferProfile.DISABLED_VerifyProfile` run in two separate processes through the native disposable-profile
+guards. The writer declines the priest, leaves the temple and saves on the island. The second process loads that
+save, finds the temple silent and the priest at the Inn, hires the priest there and rewrites no save.
 
 The exact hidden-GL filter `MM8Inn.DISABLED_RetainedInspectionCapture` uses
 `MM8_RETAINED_INSPECTION_CAPTURE_STEM` to write nine frames: Stats, Skills, Inventory, Awards, Biography, its final

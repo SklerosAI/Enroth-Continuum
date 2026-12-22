@@ -742,6 +742,73 @@ GAME_TEST(MM8Inn, HouseRecruitDismissedAtTheInnLeavesTheHouseEmptyForGood) {
     EXPECT_EQ(roster, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}, std::vector<size_t>{0}));
 }
 
+GAME_TEST(MM8Inn, CaveDragonDeclinedInItsHouseLeavesItForTheInn) {
+    // The dragon living in the cave's house offers to join there. Once declined, it leaves the house for the Inn.
+    createHero(game);
+    const Vec3f island = pParty->pos;
+    game.teleportTo(pMapTable->GetMapInfo("d17.blv"), Vec3f(223, -8, 170), 0); // Where the out05 door puts the party.
+    auto houses = tapes.house();
+    auto resident = tapes.custom([] {
+        return window_SpeakInHouse && std::ranges::contains(houseNpcs, &pNPCStats->pNPCData[457], &HouseNpcDesc::npc);
+    });
+    auto offers = tapes.custom(&innOfferNames);
+    auto roster = tapes.custom(&rosterIds);
+    test.startTaping();
+    standAtEventFace(game, 132);
+    pressSpace(game);
+    selectNativeHouseResident(game, 457);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_DECLINE);
+    exitNativeRecruitHouse(game);
+    standAtEventFace(game, 132);
+    pressSpace(game);
+    exitNativeRecruitHouse(game);
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), island, 0);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    exitNativeRecruitHouse(game);
+    test.stopTaping();
+    const std::string first = pParty->pCharacters.rosterAt(1).name;
+    const std::string seventh = pParty->pCharacters.rosterAt(7).name;
+    const std::string dragon = pParty->pCharacters.rosterAt(8).name;
+    using Names = std::vector<std::string>;
+    EXPECT_EQ(houses, tape(HOUSE_INVALID, static_cast<HouseId>(351), HOUSE_INVALID, static_cast<HouseId>(351), HOUSE_INVALID,
+                           static_cast<HouseId>(185), HOUSE_INVALID));
+    EXPECT_EQ(resident, tape(false, true, false));
+    EXPECT_EQ(offers, tape(Names{}, Names{first, seventh, dragon}, Names{}));
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0}));
+}
+
+GAME_TEST(MM8Inn, ArtifactRecruitAcceptsTheAwardInPlaceOfTheArtifact) {
+    // Once the prisoner is registered, the out05 recruit's quest also accepts a hero holding the award the script
+    // checks in place of the artifact, and the offer that follows registers the recruit at the Inn when declined.
+    createHero(game);
+    pParty->_questBits.set(static_cast<QuestBit>(435)); // The prisoner's registration, earned from d20 in the original.
+    pParty->pCharacters[0]._achievedAwardsBits.set(static_cast<AwardId>(24));
+    game.teleportTo(pMapTable->GetMapInfo("out05.odm"), Vec3f(0, 0, 1000), 0);
+    auto topic = tapes.custom([] { return static_cast<int>(pNPCStats->pNPCData[62].dialogue_1_evt_id); });
+    auto resident = tapes.custom([] {
+        return window_SpeakInHouse && std::ranges::contains(houseNpcs, &pNPCStats->pNPCData[62], &HouseNpcDesc::npc);
+    });
+    auto registered = tapes.questBit(static_cast<QuestBit>(411));
+    auto experience = tapes.totalExperience();
+    auto roster = tapes.custom(&rosterIds);
+    test.startTaping();
+    enterNativeRecruitHouse(game, static_cast<HouseId>(316));
+    selectNativeHouseResident(game, 62);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1); // The quest.
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1); // Its hand-in, which the award satisfies.
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    EXPECT_EQ(current_npc_text, pNPCTopics[197 + 2 * 11].pText);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_DECLINE);
+    exitNativeRecruitHouse(game);
+    test.stopTaping();
+    EXPECT_EQ(topic, tape(52, 59, 611));
+    EXPECT_EQ(resident, tape(false, true, false));
+    EXPECT_EQ(registered, tape(false, true));
+    EXPECT_EQ(experience.delta(), 5000);
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0}));
+}
+
 GAME_TEST(MM8RecruitOfferProfile, DISABLED_WriteProfile) {
     // The temple priest's declined offer must reach an ordinary Save menu save made after leaving the temple.
     ASSERT_TRUE(mm8::startupSessionProfile());

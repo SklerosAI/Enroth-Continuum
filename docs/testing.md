@@ -950,6 +950,10 @@ autosave, observes the reoffered border and cancels without consuming resources 
 `MM8BorderRollbackProfile.DISABLED_WriteProfile` and `MM8BorderRollbackProfile.DISABLED_VerifyProfile` run in that
 order through the same guard. The writer fails the destination of a border crossing, cancels the reoffered border,
 backs away from the edge and writes `save000.mm8`. The second process loads it and crosses the same border.
+`MM8TravelRollbackProfile.DISABLED_WriteProfile` and `MM8TravelRollbackProfile.DISABLED_VerifyProfile` run in that
+order through the same guard. The writer enters the island temple, fails the island as the destination of its exit,
+writes `save000.mm8` inside the temple and checks that every map other than the temple is byte-identical to the
+departure autosave. The second process loads it and leaves through the same exit.
 
 `MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` uses `MM8_DUNGEON_CAPTURE_STEM` for five frames:
 `special-entrance`, `still-entrance`, `still-side`, `return-offer` and `returned`. Reserve all five before running.

@@ -130,6 +130,10 @@ static constexpr std::string_view mm8BorderRollbackProfileWriteFilter = "MM8Bord
 static constexpr std::array<std::string_view, 2> mm8BorderRollbackProfileFilters = {
     mm8BorderRollbackProfileWriteFilter, "MM8BorderRollbackProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8TravelRollbackProfileWriteFilter = "MM8TravelRollbackProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8TravelRollbackProfileFilters = {
+    mm8TravelRollbackProfileWriteFilter, "MM8TravelRollbackProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8DungeonPassageProfileWriteFilter = "MM8DungeonPassageProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 2> mm8DungeonPassageProfileFilters = {
     mm8DungeonPassageProfileWriteFilter, "MM8DungeonPassageProfile.DISABLED_VerifyProfile",
@@ -1141,7 +1145,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8ItemContinuationProfileWriteFilter ||
             filter == mm8WeaponEffectProfileWriteFilter ||
             filter == mm8AlchemyDamageProfileWriteFilter || filter == mm8BorderProfileWriteFilter || filter == mm8BorderRollbackProfileWriteFilter ||
-            filter == mm8WalkingSaveProfileWriteFilter || filter == mm8DungeonPassageProfileWriteFilter || filter == mm8DungeonReturnProfileWriteFilter ||
+            filter == mm8TravelRollbackProfileWriteFilter || filter == mm8WalkingSaveProfileWriteFilter || filter == mm8DungeonPassageProfileWriteFilter ||
+            filter == mm8DungeonReturnProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -1196,6 +1201,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
             std::ranges::contains(mm8BookshelfProfileFilters, filter) || std::ranges::contains(mm8UseCountProfileFilters, filter) ||
             std::ranges::contains(mm8BorderRollbackProfileFilters, filter) || std::ranges::contains(mm8WalkingSaveProfileFilters, filter) ||
+            std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter || filter == mm8CustomProfileRefuseFilter ||
             filter == mm8TransportProfileReadFilter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||

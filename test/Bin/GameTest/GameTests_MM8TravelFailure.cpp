@@ -20,10 +20,14 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8TravelDeparture.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIProgressBar.h"
@@ -81,6 +85,17 @@ static MapId reachDungeonDoor(EngineController &game) {
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
     return pMapTable->GetMapInfo("d05.blv");
+}
+
+static MapId reachDungeonExit(EngineController &game) {
+    // The party walked into the island's temple, and the temple's way out offers the exit dialog.
+    pParty->_questBits.set(static_cast<QuestBit>(403)); // The temple's recruit has joined, so arriving opens no offer.
+    enterDeathDungeon(game);
+    standFacing(game, 501);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    return pMapTable->GetMapInfo("out01.odm");
 }
 
 static MapId reachArenaExit(EngineController &game) {
@@ -204,8 +219,10 @@ GAME_TEST(MM8TravelFailure, EveryStagedDepartureSurvivesAFailedDestination) {
     const auto pressChoice = [&choice](EngineController &game) {
         game.pressGuiButton(fmt::format("HouseDialogue_Option{}", choice));
     };
-    const std::array<FailedTrip, 6> trips = {{
-        {"dungeon door", reachDungeonDoor, [](EngineController &game) { game.pressGuiButton("Transition_Yes"); }},
+    const auto confirmTransition = [](EngineController &game) { game.pressGuiButton("Transition_Yes"); };
+    const std::array<FailedTrip, 7> trips = {{
+        {"dungeon door", reachDungeonDoor, confirmTransition},
+        {"dungeon exit", reachDungeonExit, confirmTransition},
         {"scripted exit", reachArenaExit, [](EngineController &game) { game.pressAndReleaseKey(PlatformKey::KEY_SPACE); }},
         {"boat", [&choice](EngineController &game) { return reachTransport(game, "out01.odm", true, &choice); }, pressChoice, 3, 3, 0},
         {"stable", [&choice](EngineController &game) { return reachTransport(game, "out02.odm", false, &choice); }, pressChoice, 3, 3, 0},
@@ -297,4 +314,103 @@ GAME_TEST(MM8TravelFailure, FailedRespawnMapGoesToTheMainMenu) {
     EXPECT_EQ(deathTape, tape(0, 1));
     EXPECT_EQ(menuTape, tape(MENU_NONE, MENU_MAIN));
     EXPECT_TRUE(drewMainMenuRefusal(textTape));
+}
+
+GAME_TEST(MM8TravelFailure, FailedReturnFromTheEndingGoesToTheMainMenu) {
+    // The game quit when Ravenshore failed to load on the way back from the ending.
+    createClassProfileHero(game);
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    // Ravenshore's arrival script plays the ending for a party with the first bit and without the second, which the ending sets.
+    pParty->_questBits.set(static_cast<QuestBit>(56));
+    pParty->_questBits.reset(static_cast<QuestBit>(228));
+    game.teleportTo(ravenshore, Vec3f(12894, -12153, 257), 270);
+    ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW);
+    game.tick(51); // The certificate ignores input for its first five seconds.
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAMEOVER_WINDOW); // The farewell follows the rest of the ending's script.
+
+    auto mapTape = tapes.map();
+    auto menuTape = tapes.custom([] { return GetCurrentMenuID(); });
+    auto textTape = tapes.drawnTexts();
+    test.startTaping();
+    game.tick(); // Record the farewell before the input closes it.
+    mm8::testing::setDestinationLoadFailureForTest(ravenshore);
+    MM_AT_SCOPE_EXIT(mm8::testing::setDestinationLoadFailureForTest(MAP_INVALID));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    for (int frame = 0; frame < 100 && GetCurrentMenuID() != MENU_MAIN; ++frame)
+        game.tick(); // Ravenshore's loading screen runs, then the game leaves for the Main Menu.
+    game.tick(); // The Main Menu draws its message.
+
+    EXPECT_EQ(mapTape, tape(ravenshore));
+    EXPECT_EQ(menuTape, tape(MENU_NONE, MENU_MAIN));
+    EXPECT_TRUE(drewMainMenuRefusal(textTape));
+}
+
+GAME_TEST(MM8TravelRollbackProfile, DISABLED_WriteProfile) {
+    // A save made in a dungeon after a failed exit loads in a new process. This process fails the exit and saves.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Monsters in the temple can't hurt the party.
+    const MapId island = reachDungeonExit(game);
+    const MapId temple = engine->_currentLoadedMapId;
+    auto mapTape = tapes.map();
+    auto posTape = tapes.custom([] { return pParty->pos.xy(); }); // The reloaded temple settles the party onto its floor.
+    auto statusTape = tapes.statusBar();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    game.tick(); // Record the departure before the input changes it.
+    mm8::testing::setDestinationLoadFailureForTest(island);
+    MM_AT_SCOPE_EXIT(mm8::testing::setDestinationLoadFailureForTest(MAP_INVALID));
+    game.pressGuiButton("Transition_Yes");
+    game.skipLoadingScreen(); // The island's loading screen runs into the temple's.
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(temple, island, temple));
+    EXPECT_EQ(posTape, tape(posTape.front()));
+    EXPECT_CONTAINS(statusTape, std::string("The destination could not be loaded."));
+    ASSERT_EQ(screenTape.back(), SCREEN_GAME);
+    saveClassProfile(game, true);
+    const auto &resources = engine->_mm8SessionResources->view();
+    const auto departure = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8", resources);
+    const auto saved = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources);
+    ASSERT_TRUE(departure);
+    ASSERT_TRUE(saved);
+    EXPECT_EQ(departure->session->header().mapName(), "d05.blv");
+    EXPECT_EQ(saved->session->header().mapName(), "d05.blv");
+    EXPECT_EQ(saved->session->party().pos.xy(), departure->session->party().pos.xy());
+    EXPECT_EQ(saved->session->party().GetGold(), departure->session->party().GetGold());
+    const auto &before = departure->session->mapDeltas();
+    const auto &after = saved->session->mapDeltas();
+    ASSERT_TRUE(before.contains("out01.ddm"));
+    ASSERT_EQ(after.size(), before.size());
+    for (const auto &[name, bytes] : before) {
+        if (name == "d05.dlv")
+            continue;
+        ASSERT_TRUE(after.contains(name));
+        EXPECT_EQ(after.at(name).str(), bytes.str()) << name; // The island that failed to load left nothing in the save.
+    }
+}
+
+GAME_TEST(MM8TravelRollbackProfile, DISABLED_VerifyProfile) {
+    // The save made in a dungeon after a failed exit loads in a new process, and the same exit then reaches the island.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    loadClassProfile(game, "save000.mm8");
+    const auto saved = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8",
+        engine->_mm8SessionResources->view());
+    ASSERT_TRUE(saved);
+    auto mapTape = tapes.map();
+    auto posTape = tapes.custom([] { return pParty->pos.xy(); });
+    test.startTaping();
+    game.tick(); // Record the loaded party before the input changes it.
+    standFacing(game, 501);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.pressGuiButton("Transition_Yes");
+    game.skipLoadingScreen();
+    test.stopTaping();
+    EXPECT_EQ(mapTape, tape(temple, island));
+    EXPECT_EQ(posTape.front(), saved->session->party().pos.xy());
 }

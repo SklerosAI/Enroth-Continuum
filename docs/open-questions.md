@@ -146,11 +146,13 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Failed destination-load recovery.** Current normal MM8 travel publishes destination events and map identity
-  before its loader returns, with no MM8 exception recovery around `PrepareWorld(0)`. This is an unexercised failure
-  boundary, not a reproduced natural travel crash. WORLD-15 remains open until a reachable loader failure preserves
-  departure state and cannot process a partial destination. Codex owns the follow-up. See
-  [world preparation](../src/Engine/Engine.cpp) and [transition dispatch](../src/Application/Game.cpp).
+- **Failed destination-load recovery.** Every MM8 trip the player starts stages its departure at the departure
+  autosave, and a destination that throws while loading rebuilds that departure. Map loads with nothing staged go to
+  the Main Menu with a refusal. Those are the defeat respawn and the return from the ending. The tests fail a
+  destination through a test seam after its loader has built it. No natural loader failure has been reproduced. WORLD-15 stays
+  open until the focused tests and both fresh-process rollback chains have run green and their reverted fixes have
+  been watched failing. See [travel departure](../src/Engine/MM8/MM8TravelDeparture.cpp) and
+  [failure tests](../test/Bin/GameTest/GameTests_MM8TravelFailure.cpp).
 
 - **Native morale precision.** Original MM8 real-time percentage comparisons use single-precision constants, while
   turn-based comparisons use double precision. The native x87 precision-control state at exact nominal integer

@@ -50,6 +50,7 @@
 #include "Utility/ScopedRollback.h"
 
 #include "MM8ChestTestHelpers.h"
+#include "MM8FortuneTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 extern std::array<ArcomagePlayer, 2> am_Players;
@@ -1405,4 +1406,81 @@ GAME_TEST(MM8Arcomage, RewardChestKeepsOneRingWithFortunesTurnAndAllArtifactsOn)
     EXPECT_EQ(owned, tape(0, 1));
     EXPECT_EQ(claimed, tape(false, true));
     EXPECT_EQ(collected, tape(0));
+}
+
+GAME_TEST(MM8WarlordRingProfile, DISABLED_WriteProfile) {
+    // A party that took the Warlord's Ring and then refilled Ravenshore must reach an ordinary Save menu save with the
+    // ring claimed and in its pack, and the reward chest without it.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    engine->config->debug.NoActors.setValue(false); // An MM8 save or load refuses a world without its actors.
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    pParty->pCharacters[0].architectAlchemyTraining = true; // Declared legacy MM7 trait, which an MM8 save keeps per character.
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    winEveryInnByDeclaration(); // Declared fixture standing in for eleven played inn wins.
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(askTonk(game));
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ScopedRollback refill(&pMapTable->pInfos[ravenshore].respawnIntervalDays, 0u); // Ravenshore refills on every visit.
+    auto map = tapes.map();
+    auto placed = tapes.custom([] { return rewardChestPlaced(); });
+    auto rings = tapes.custom([] { return rewardChestRings(); });
+    auto owned = tapes.totalItemCount(ITEM_MM8_WARLORDS_RING);
+    auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(takeRewardRing(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    ASSERT_NO_FATAL_FAILURE(leaveAndReturnToRavenshore(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, pMapTable->GetMapInfo("d09.blv"), ravenshore));
+    EXPECT_EQ(placed, tape<std::optional<bool>>(false, true, std::nullopt, false, true));
+    EXPECT_EQ(rings, tape<std::optional<int>>(0, 1, 0, std::nullopt, 0));
+    EXPECT_EQ(owned, tape(0, 1));
+    EXPECT_EQ(claimed, tape(false, true));
+    ASSERT_NO_FATAL_FAILURE(saveClassProfile(game, true));
+    const auto saved = fortune_test::saved("save000.mm8");
+    EXPECT_TRUE(saved->party().warlordRingClaimed);
+    EXPECT_EQ(ore_test::countItem(saved->party(), ITEM_MM8_WARLORDS_RING), 1);
+    EXPECT_TRUE(saved->party().pCharacters[0].architectAlchemyTraining);
+}
+
+GAME_TEST(MM8WarlordRingProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads that save. The ring is still claimed and in the pack, and the trait is kept. Tonk has no
+    // second hand-in, and neither the saved reward chest nor the one a refill restocks holds another ring. The save
+    // doesn't change.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    engine->config->debug.NoActors.setValue(false); // An MM8 save or load refuses a world without its actors.
+    engine->config->debug.NoDamage.setValue(true);
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ScopedRollback refill(&pMapTable->pInfos[ravenshore].respawnIntervalDays, 0u); // Ravenshore refills on every visit.
+    ASSERT_NO_FATAL_FAILURE(loadClassProfile(game, "save000.mm8"));
+    ASSERT_EQ(engine->_currentLoadedMapId, ravenshore);
+    auto map = tapes.map();
+    auto rings = tapes.custom([] { return rewardChestRings(); });
+    auto owned = tapes.totalItemCount(ITEM_MM8_WARLORDS_RING);
+    auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+    auto trait = charTapes.custom(0, [](const Character &character) { return character.architectAlchemyTraining; });
+    auto topic = tapes.custom([] { return pNPCStats->pNPCData[kTonk].dialogue_2_evt_id; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(talkToTonk(game));
+    EXPECT_TRUE(tonkTopic().empty());
+    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    ASSERT_NO_FATAL_FAILURE(leaveAndReturnToRavenshore(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, pMapTable->GetMapInfo("d09.blv"), ravenshore));
+    EXPECT_EQ(rings, tape<std::optional<int>>(0, std::nullopt, 0));
+    EXPECT_EQ(owned, tape(1));
+    EXPECT_EQ(claimed, tape(true));
+    EXPECT_EQ(trait, tape(true));
+    EXPECT_EQ(topic, tape(0u));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }

@@ -183,7 +183,9 @@ save fixture without the new championship owner. MM8's internal native session f
 separate indoor/outdoor save and reload processes. The championship durability scenario separately saves partial
 results, eligibility, an unclaimed chest and an acquired ring. It uses actual NPC hand-in and pickup, verifies the
 native fields and fork claim independently, and retains exact backup and final-verifier save bytes. Its match results
-are declared fixtures. Eleven played venue transactions, broader campaign and installed-save acceptance remain open.
+are declared fixtures. A refill of Ravenshore puts an untaken ring back in the reward chest once and never a taken one,
+also after a fresh-process reload of an ordinary save. Eleven played venue transactions, broader campaign and
+installed-save acceptance remain open.
 Headless checks do not establish physical input or heard audio.
 
 ## Source

@@ -5,11 +5,14 @@
 #include <string>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8FortuneArtifactTestHelpers.h"
 #include "MM8StorageProfileTestHelpers.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIHouses.h"
 #include "Utility/ScopeGuard.h"
 
 namespace {
@@ -59,6 +62,33 @@ ItemId lastStoredItem() {
 
 ItemId offeredItem(const artifact_test::Source &source) {
     return static_cast<ItemId>(source.second.currentOffer.rawDword(MM8ItemDword::NUMBER));
+}
+
+void sellOnTheIsland(EngineController &game, ItemId item) {
+    // Sells the item from the first member's pack at the Dagger Wound weapon, armor or magic shop that buys it, and
+    // leaves the shop.
+    const ItemType type = pItemTable->items[item].type;
+    const int house = isWeapon(type) ? 1 : isArmor(type) ? 15 : 29;
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(house));
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick();
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    const InventoryEntry entry = pParty->pCharacters[0].inventory.find(item);
+    ASSERT_TRUE(entry);
+    const Pointi cell = entry.geometry().topLeft();
+    const Pointi point(6 + cell.x * 32 + 16, 32 + cell.y * 32 + 16);
+    game.moveMouse(point);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.tick();
+    game.goToGame();
 }
 } // namespace
 
@@ -296,4 +326,48 @@ GAME_TEST(MM8ArtifactCollection, StoredFortuneArtifactKeepsItsCoincidentPreviewR
     EXPECT_EQ(reservations.size(), 1);
     EXPECT_CONTAINS(status, "This artifact has already been collected. Reroll this reward.");
     gameTimer->setPaused(false);
+}
+
+GAME_TEST(MM8ArtifactCollection, ArtifactSoldToAShopIsNotOfferedByTheNextCorpse) {
+    // An artifact taken from a corpse and sold to a shop is gone, but it stays generated, and collected with All
+    // Artifacts on. The next corpse's same artifact roll should offer another artifact.
+    for (bool collection : {false, true}) {
+        SCOPED_TRACE(collection);
+        test.prepareForNextTest();
+        ArtifactCollectionFlag flag(collection);
+        ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+        const auto actors = artifact_test::prepareCorpses(game);
+        const auto unavailable = collection ? storage_profile::ownedArtifacts(*pParty) : pParty->mm8GeneratedArtifacts;
+        const ItemId artifact = static_cast<ItemId>(artifact_test::expectedArtifact(unavailable));
+        auto sold = unavailable;
+        sold[std::to_underlying(artifact) - 500] = true;
+        const ItemId next = static_cast<ItemId>(artifact_test::expectedArtifact(sold));
+        const bool reservedAtStart = pParty->mm8GeneratedArtifacts[std::to_underlying(artifact) - 500]; // With All Artifacts on, a native initial reservation doesn't make it unavailable.
+        auto shown = tapes.custom([] {
+            GUIWindow_MonsterLoot *popup = ore_test::popup();
+            return popup ? std::optional(popup->offer().item.itemId) : std::nullopt;
+        });
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto owned = tapes.custom([artifact] { return ore_test::countItem(*pParty, artifact); });
+        auto gold = tapes.gold();
+        auto reserved = tapes.custom([artifact] { return pParty->mm8GeneratedArtifacts[std::to_underlying(artifact) - 500]; });
+        auto collected = tapes.custom([artifact] { return pParty->mm8ArtifactCollection.collected[std::to_underlying(artifact) - 500]; });
+        test.startTaping();
+        artifact_test::preview(game, actors[0], unavailable);
+        game.pressGuiButton("MonsterLoot_Take");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(ore_test::stashHeld(game));
+        gameTimer->setPaused(false); // End the transaction-only pause of the preview fixture.
+        ASSERT_NO_FATAL_FAILURE(sellOnTheIsland(game, artifact));
+        artifact_test::preview(game, actors[1], sold);
+        ASSERT_NO_FATAL_FAILURE(artifact_test::closePreview(game));
+        test.stopTaping();
+        EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, artifact, std::nullopt, next, std::nullopt));
+        EXPECT_EQ(held, tape(ITEM_NULL, artifact, ITEM_NULL));
+        EXPECT_EQ(owned, tape(0, 1, 0));
+        ASSERT_EQ(gold.size(), 2);
+        EXPECT_GT(gold[1], gold[0]);
+        EXPECT_EQ(reserved, reservedAtStart ? tape(true) : tape(false, true));
+        EXPECT_EQ(collected, collection ? tape(false, true) : tape(false));
+    }
 }

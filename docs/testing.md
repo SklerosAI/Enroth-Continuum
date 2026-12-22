@@ -1028,6 +1028,13 @@ order through the same guard. The writer enters Lord Brinne's tomb through its R
 tomb's own door and writes `save000.mm8` where that door put the party. The second process loads it and checks the
 scripted point and facing before it uses both doors again. `save000.mm8` must not change.
 
+`MM8WarlordRingProfile.DISABLED_WriteProfile` and `MM8WarlordRingProfile.DISABLED_VerifyProfile` run in that order
+through the same guard, with monsters left in and no damage. The writer hands the championship in to Tonk, takes the
+Warlord's Ring from the reward chest, refills Ravenshore through the d09 door and writes `save000.mm8` there. The inn
+wins, the d09 door's quest bit and a legacy Architect trait on the hero are declared fixtures. The second process
+loads the save, finds the ring claimed and carried, the trait kept and no second hand-in, and refills Ravenshore again.
+Neither the saved chest nor the restocked one holds another ring, and `save000.mm8` must not change.
+
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,
 `HousesCapture`, `QuestionCapture`, `TurnBasedCapture` and `MenusCapture`. The tests are spread over the area files

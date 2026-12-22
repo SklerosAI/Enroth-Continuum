@@ -117,10 +117,11 @@ Warlord still applies its compatible learned-skill category bonus in MM6. The fu
 +5 once to MM6's learned native skills. It does not introduce Grandmaster, Alchemy, Armsmaster or a replacement skill.
 
 Bonuses use the normal effective-skill ceiling. Broken, unequipped or backpack rings grant no effect. Moving a ring
-between party members recomputes both wearers' effective skills. Removing it restores ordinary effective mastery
-and ranks without erasing or adding permanent character progression. Ring effects do not modify native class caps,
-trainer requirements, experience, skill-point costs, spell-point costs, potion recipes or ingredient consumption.
-Permanent stat potions retain their native one-use-per-character-per-attribute restrictions.
+between party members recomputes both wearers' effective skills. Removing it restores ordinary effective mastery and
+ranks without erasing or adding permanent character progression. The skills tab lists a granted skill as soon as its
+ring goes on and drops it when the ring comes off, also while the tab is open. Ring effects do not modify native class
+caps, trainer requirements, experience, skill-point costs, spell-point costs, potion recipes or ingredient
+consumption. Permanent stat potions retain their native one-use-per-character-per-attribute restrictions.
 
 ### Categories
 
@@ -171,7 +172,10 @@ collection. Atlas collection completion, current ownership and safe transfer con
 Focused regressions cover learned and unlearned skills, individual and full sets, overlapping categories, broken
 rings, transfer and unequip. They check unchanged raw skills and class caps, native hireling bonuses, ordinary shop
 refusals, black-potion mixing and permanent-stat potion limits. MM8 also checks actual Armsmaster damage/recovery
-and native tooltip caps.
+and native tooltip caps. MM8 input checks read its skills tab while a whole or broken ring goes on and comes off
+there, and with overlapping and duplicate rings. An in-process MM8 save restore keeps a worn ring in its slot, with
+its claim and skills. No MM8 attack, potion or spell breaks a ring above item 151, so its broken rings are declared
+fixtures.
 
 Reward tests cover championship completion, locked chest access, preserved vanilla rewards, full-chest retries,
 repeat claims and regeneration. MM6 and MM7 include fresh-process save/load fixtures. MM6 retains a separate legacy

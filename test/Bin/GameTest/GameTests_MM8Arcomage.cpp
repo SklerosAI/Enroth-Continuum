@@ -4,7 +4,10 @@
 #include <filesystem>
 #include <array>
 #include <numbers>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -22,6 +25,7 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -80,6 +84,47 @@ static void createArcomageHero(EngineController &game) {
     game.skipLoadingScreen();
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static std::string skillTabRow(Skill skill, CombinedSkillValue value) {
+    // A skills tab row as a player reads it, the name, the mastery above Novice, then the rank.
+    std::string label = localization->skillName(skill);
+    if (value.mastery() > MASTERY_NOVICE)
+        label += " " + localization->masteryName(value.mastery());
+    return fmt::format("{} {}", label, value.level());
+}
+
+static std::vector<std::vector<std::string>> skillTabScreens(const TestMultiTape<DrawnText> &tape, std::span<const Skill> skills) {
+    // The rows of the given skills on every frame that drew any of them, without repeats.
+    const auto plain = [](std::string_view text) {
+        std::string result;
+        for (size_t i = 0; i < text.size(); ++i) {
+            if (text[i] == '\f')
+                i += 5; // A color tag is a form feed and five digits.
+            else
+                result += text[i];
+        }
+        return result;
+    };
+    std::vector<std::vector<std::string>> result;
+    for (const auto &frame : tape) {
+        std::vector<std::string> rows;
+        for (Skill skill : skills) {
+            const std::string &name = localization->skillName(skill);
+            for (const DrawnText &label : frame) {
+                const std::string text = plain(label.text);
+                if (text != name && !text.starts_with(name + " "))
+                    continue;
+                for (const DrawnText &rank : frame) // The rank is drawn separately, right-aligned in the same column.
+                    if (rank.position.y == label.position.y && rank.position.x > label.position.x && rank.position.x < label.position.x + 200 &&
+                        !rank.text.empty() && std::ranges::all_of(rank.text, [](char c) { return c >= '0' && c <= '9'; }))
+                        rows.push_back(fmt::format("{} {}", text, rank.text));
+            }
+        }
+        if (!rows.empty() && (result.empty() || result.back() != rows))
+            result.push_back(std::move(rows));
+    }
+    return result;
 }
 
 GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
@@ -591,13 +636,148 @@ GAME_TEST(MM8WarlordRing, EachRingAddsItsOwnBonusOnlyWhileWornAndWhole) {
         InventoryEntry first = hero.inventory.find(current.rings.front());
         ASSERT_TRUE(first);
         ASSERT_NE(first.zone(), INVENTORY_ZONE_GRID);
-        first->flags |= ITEM_BROKEN; // Stands in for a monster breaking the ring.
+        first->flags |= ITEM_BROKEN; // Declared fixture, nothing in MM8 breaks a ring above item 151.
         game.tick();
         test.stopTaping();
         std::vector<Skills> expectedSkills = {plain};
         expectedSkills.insert(expectedSkills.end(), current.worn.begin(), current.worn.end());
         EXPECT_EQ(std::vector(skillTape.begin(), skillTape.end()), expectedSkills);
         EXPECT_EQ(std::vector(heldTape.begin(), heldTape.end()), expectedHeld);
+    }
+}
+
+GAME_TEST(MM8WarlordRing, SkillsTabListsWhatAWholeRingGrantsOnlyWhileItIsWorn) {
+    // The skills tab kept the rows it was opened with. A ring put on there didn't list the Armsmaster it grants, and a
+    // ring taken off there left an Armsmaster row at rank 0.
+    constexpr std::array<Skill, 2> watched = {SKILL_SWORD, SKILL_ARMSMASTER};
+    const std::string sword3 = skillTabRow(SKILL_SWORD, CombinedSkillValue::novice(3));
+    const std::string sword8 = skillTabRow(SKILL_SWORD, CombinedSkillValue::novice(8));
+    const std::string armsmaster = skillTabRow(SKILL_ARMSMASTER, CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    for (bool broken : {false, true}) {
+        SCOPED_TRACE(broken);
+        test.prepareForNextTest();
+        createArcomageHero(game);
+        Character &hero = pParty->pCharacters[0];
+        hero.inventory.clear();
+        hero.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(3));
+        hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
+        hero.uSkillPoints = 20;
+        Item ring;
+        // Nothing in MM8 breaks a ring above item 151, so a broken championship ring is a declared fixture.
+        mm8::setItemIdIntoNull(&ring, ITEM_MM8_WARLORDS_RING, std::to_underlying(ITEM_IDENTIFIED) | (broken ? std::to_underlying(ITEM_BROKEN) : 0));
+        const InventoryEntry stored = hero.inventory.tryAdd(ring);
+        ASSERT_TRUE(stored);
+        const Pointi storedCell = characterInventoryGridOrigin(GameTitle::MM8) + stored.geometry().topLeft() * 32 + Pointi(16, 16);
+        game.goToInventory(0);
+        auto textTape = tapes.drawnTexts();
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto trainedTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_ARMSMASTER); });
+        auto pointsTape = charTapes.custom(0, [](const Character &character) { return character.uSkillPoints; });
+        test.startTaping();
+        game.pressGuiButton("CharacterWindow_Skills");
+        game.tick();
+        game.pressGuiButton("CharacterWindow_Inventory");
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, storedCell);
+        game.tick();
+        game.pressGuiButton("CharacterWindow_Skills");
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, {540, 180}); // The paperdoll body, next to the open skills tab.
+        game.tick();
+        game.pressGuiButton("CharacterWindow_Inventory");
+        game.tick();
+        game.pressGuiButton("CharacterWindow_Skills");
+        game.tick();
+        if (!broken) {
+            game.pressGuiButton("CharacterSkill_35"); // Armsmaster, which the ring grants and nobody taught.
+            game.tick();
+        }
+        game.pressAndReleaseButton(BUTTON_LEFT, {610, 310}); // Shows the rings on the paperdoll.
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, {506, 218}); // The first ring slot.
+        game.tick();
+        test.stopTaping();
+        if (broken)
+            EXPECT_EQ(skillTabScreens(textTape, watched), (std::vector<std::vector<std::string>>{{sword3}}));
+        else
+            EXPECT_EQ(skillTabScreens(textTape, watched), (std::vector<std::vector<std::string>>{{sword3}, {sword8, armsmaster}, {sword3}}));
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, ITEM_MM8_WARLORDS_RING, ITEM_NULL, ITEM_MM8_WARLORDS_RING));
+        EXPECT_EQ(trainedTape, tape(CombinedSkillValue::none()));
+        EXPECT_EQ(pointsTape, tape(20));
+    }
+}
+
+GAME_TEST(MM8WarlordRing, OverlappingRingsAddFiveRanksOnceOnTheSkillsTab) {
+    // Rings whose categories overlap add five ranks to a skill they share once, a second copy of a ring adds nothing,
+    // and a learned rank above a ring's floor keeps its five and takes the ring's mastery.
+    constexpr std::array<Skill, 5> watched = {SKILL_SWORD, SKILL_BODYBUILDING, SKILL_MERCHANT, SKILL_ARMSMASTER, SKILL_ALCHEMY};
+    const std::string sword3 = skillTabRow(SKILL_SWORD, CombinedSkillValue::novice(3));
+    const std::string sword8 = skillTabRow(SKILL_SWORD, CombinedSkillValue::novice(8));
+    const std::string bodybuilding3 = skillTabRow(SKILL_BODYBUILDING, CombinedSkillValue::novice(3));
+    const std::string bodybuilding8 = skillTabRow(SKILL_BODYBUILDING, CombinedSkillValue::novice(8));
+    const std::string merchant3 = skillTabRow(SKILL_MERCHANT, CombinedSkillValue::novice(3));
+    const std::string merchant8 = skillTabRow(SKILL_MERCHANT, CombinedSkillValue::novice(8));
+    const std::string armsmaster12 = skillTabRow(SKILL_ARMSMASTER, CombinedSkillValue(12, MASTERY_EXPERT));
+    const std::string armsmaster17 = skillTabRow(SKILL_ARMSMASTER, CombinedSkillValue(17, MASTERY_GRANDMASTER));
+    const std::string alchemy15 = skillTabRow(SKILL_ALCHEMY, CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    using Screens = std::vector<std::vector<std::string>>;
+    const Screens plain = {{sword3, bodybuilding3, merchant3, armsmaster12}};
+    constexpr ItemId architect = static_cast<ItemId>(798);
+    constexpr ItemId warlord = ITEM_MM8_WARLORDS_RING;
+    struct Case {
+        std::array<ItemId, 2> rings;
+        Screens worn; // After each ring goes on.
+    };
+    const std::array<Case, 2> cases = {
+        Case{{architect, warlord}, {{sword3, bodybuilding8, merchant8, armsmaster12, alchemy15},
+                                    {sword8, bodybuilding8, merchant8, armsmaster17, alchemy15}}},
+        Case{{warlord, warlord}, {{sword8, bodybuilding8, merchant3, armsmaster17}}},
+    };
+    for (const Case &current : cases) {
+        SCOPED_TRACE(std::to_underlying(current.rings.front()));
+        test.prepareForNextTest();
+        createArcomageHero(game);
+        Character &hero = pParty->pCharacters[0];
+        hero.inventory.clear();
+        for (Skill skill : watched)
+            hero.setSkillValue(skill, CombinedSkillValue::none());
+        for (Skill skill : {SKILL_SWORD, SKILL_BODYBUILDING, SKILL_MERCHANT})
+            hero.setSkillValue(skill, CombinedSkillValue::novice(3));
+        hero.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(12, MASTERY_EXPERT));
+        std::vector<Pointi> cells;
+        for (ItemId id : current.rings) {
+            Item ring;
+            mm8::setItemIdIntoNull(&ring, id, std::to_underlying(ITEM_IDENTIFIED));
+            const InventoryEntry stored = hero.inventory.tryAdd(ring);
+            ASSERT_TRUE(stored);
+            cells.push_back(characterInventoryGridOrigin(GameTitle::MM8) + stored.geometry().topLeft() * 32 + Pointi(16, 16));
+        }
+        game.goToInventory(0);
+        auto textTape = tapes.drawnTexts();
+        auto wornTape = charTapes.custom(0, [](const Character &character) {
+            int count = 0;
+            for (ItemSlot slot : allRingSlots())
+                count += static_cast<bool>(character.inventory.entry(slot));
+            return count;
+        });
+        test.startTaping();
+        game.pressGuiButton("CharacterWindow_Skills");
+        game.tick();
+        for (Pointi cell : cells) {
+            game.pressGuiButton("CharacterWindow_Inventory");
+            game.tick();
+            game.pressAndReleaseButton(BUTTON_LEFT, cell);
+            game.tick();
+            game.pressAndReleaseButton(BUTTON_LEFT, {540, 180}); // The paperdoll body.
+            game.tick();
+            game.pressGuiButton("CharacterWindow_Skills");
+            game.tick();
+        }
+        test.stopTaping();
+        Screens expected = plain;
+        expected.insert(expected.end(), current.worn.begin(), current.worn.end());
+        EXPECT_EQ(skillTabScreens(textTape, watched), expected);
+        EXPECT_EQ(wornTape, tape(0, 1, 2));
     }
 }
 

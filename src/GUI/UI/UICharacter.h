@@ -73,6 +73,7 @@ class GUIWindow_CharacterRecord : public GUIWindow {
     uint32_t _dismissToken = 0;
     bool _awardsScrollBarCreated = false;
     Skill _focusedSkill = SKILL_INVALID; // MM6 highlights this skill row, the last one the mouse was over.
+    std::vector<Skill> _skillRows; // Rows the skill buttons were made for. A ring put on or taken off changes them.
     int _awardsCharacterId = -1;
     int _startAwardElem = 0;
     int _scrollableAwardSteps = 0;

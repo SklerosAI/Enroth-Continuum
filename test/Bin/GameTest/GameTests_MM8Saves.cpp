@@ -12,6 +12,7 @@
 #include <optional>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -75,6 +76,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -1170,6 +1172,102 @@ GAME_TEST(MM8Saves, RestoredOutdoorMapKeepsTheSavedSky) {
     test.startTaping();
     game.tick(); // Record the sky after the load.
     EXPECT_EQ(sky, tape("plansky3", "sky02"));
+}
+
+GAME_TEST(MM8Saves, RestoredGameKeepsTheWornWarlordRingAndItsSkills) {
+    // A loaded game keeps a worn championship ring in its slot, with its claim and its skills, and holds no ring of
+    // another title. The ring still comes off after the load.
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(3));
+    pParty->pCharacters[0].setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
+    Item ring;
+    mm8::setItemIdIntoNull(&ring, ITEM_MM8_WARLORDS_RING, std::to_underlying(ITEM_IDENTIFIED));
+    const InventoryEntry stored = pParty->pCharacters[0].inventory.tryAdd(ring);
+    ASSERT_TRUE(stored);
+    const Pointi storedCell = characterInventoryGridOrigin(GameTitle::MM8) + stored.geometry().topLeft() * 32 + Pointi(16, 16);
+    pParty->recordArtifactAcquisition(ring); // Stands in for taking the ring from the championship reward chest.
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, storedCell);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180}); // The paperdoll body.
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].inventory.find(ITEM_MM8_WARLORDS_RING).slot(), ITEM_SLOT_RING1);
+    game.goToGame();
+
+    using Worn = std::tuple<ItemSlot, bool, bool>;
+    using Skills = std::pair<CombinedSkillValue, CombinedSkillValue>;
+    const auto worn = [](const Character &character) {
+        const InventoryConstEntry entry = character.inventory.find(ITEM_MM8_WARLORDS_RING);
+        return Worn(entry.slot(), entry && entry->IsIdentified(), entry && entry->IsBroken());
+    };
+    const auto skills = [](const Character &character) {
+        return Skills(character.getActualSkillValue(SKILL_SWORD), character.getActualSkillValue(SKILL_ARMSMASTER));
+    };
+    const auto claims = [] {
+        return std::array<bool, 3>{pParty->magisterRingClaimed, pParty->architectRingClaimed, pParty->warlordRingClaimed};
+    };
+    const Worn ringOn(ITEM_SLOT_RING1, true, false);
+    const Worn ringOff(ITEM_SLOT_INVALID, false, false);
+    const Skills withRing(CombinedSkillValue::novice(8), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    const Skills withoutRing(CombinedSkillValue::novice(3), CombinedSkillValue::none());
+    const std::array<bool, 3> warlordClaimed = {false, false, true};
+    auto savedWorn = charTapes.custom(0, worn);
+    auto savedSkills = charTapes.custom(0, skills);
+    auto savedClaims = tapes.custom(claims);
+    test.startTaping();
+    game.tick(); // Record the party before the save.
+    test.stopTaping(); // The loading screen draws frames while the party is half restored.
+    EXPECT_EQ(savedWorn, tape(ringOn));
+    EXPECT_EQ(savedSkills, tape(withRing));
+    EXPECT_EQ(savedClaims, tape(warlordClaimed));
+
+    bool completed = false;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        withMM8RestoreResources([&](const MM8SessionResources &resources) {
+            const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+            const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+            const auto dates = snapshotMM8DateSchedule();
+            const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Ring control", dates};
+            Blob bytes;
+            serialize(captureMM8FreshSession(source, resources), &bytes);
+            mm8::beginSessionRestore(bytes, resources);
+            GameUI_LoadPlayerPortraitsAndVoices();
+            DoPrepareWorld(true, 1);
+            mm8::completeSessionRestore();
+            completed = true;
+        });
+    });
+    for (int tick = 0; tick < 256 && !completed; ++tick)
+        game.tick(); // The loading screen hands control back on every frame it draws.
+    ASSERT_TRUE(completed);
+
+    auto loadedWorn = charTapes.custom(0, worn);
+    auto loadedSkills = charTapes.custom(0, skills);
+    auto loadedClaims = tapes.custom(claims);
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto magisterTape = tapes.totalItemCount(static_cast<ItemId>(797));
+    auto architectTape = tapes.totalItemCount(static_cast<ItemId>(798));
+    test.startTaping();
+    game.tick(); // Record the party after the load.
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, {610, 310}); // Shows the rings on the paperdoll.
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {506, 218}); // The first ring slot.
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(loadedWorn, tape(ringOn, ringOff));
+    EXPECT_EQ(loadedSkills, tape(withRing, withoutRing));
+    EXPECT_EQ(loadedClaims, tape(warlordClaimed));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, ITEM_MM8_WARLORDS_RING));
+    EXPECT_EQ(magisterTape, tape(0));
+    EXPECT_EQ(architectTape, tape(0));
 }
 
 GAME_TEST(MM8Saves, DISABLED_FreshProcessMainMenuRestore) {

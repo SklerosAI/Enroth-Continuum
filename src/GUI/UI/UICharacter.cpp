@@ -574,6 +574,20 @@ static Skill hoveredSkill(GUIWindow *window) {
     return SKILL_INVALID;
 }
 
+/**
+ * @param character                     Character shown on the skills tab.
+ * @return                              Skills that get a row there, in screen order. A worn championship ring adds
+ *                                      the skill it grants.
+ */
+static std::vector<Skill> skillTabRows(const Character &character) {
+    std::vector<Skill> result;
+    for (CharacterSkillGroup group : {CharacterSkillGroup::Weapons, CharacterSkillGroup::Magic, CharacterSkillGroup::Armor, CharacterSkillGroup::Misc})
+        for (Skill skill : characterSkillGroup(engine->gameTitle(), group))
+            if (arcomage::applySkillEffects(character, skill, character.getSkillValue(skill)).level())
+                result.push_back(skill);
+    return result;
+}
+
 GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen, std::optional<mm8::RecruitOffer> inspection)
     : GUIWindow(WINDOW_CHARACTER_RECORD, {0, 0}, render->GetRenderDimensions()), _inspection(std::move(inspection)) {
     if (_inspection) {
@@ -982,7 +996,7 @@ void GUIWindow_CharacterRecord::Update() {
                 break;
             }
             case WINDOW_CHARACTER_SKILLS: {
-                if (dword_507CC0_activ_ch != displayedCharacterId()) {
+                if (dword_507CC0_activ_ch != displayedCharacterId() || _skillRows != skillTabRows(*player)) {
                     CharacterUI_ReleaseButtons();
                     CharacterUI_SkillsTab_CreateButtons();
                 }
@@ -2267,6 +2281,7 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     }
     const std::vector<GUIButton *> &buttons = pGUIWindow_CurrentMenu->vButtons;
     _focusedSkill = firstRow < buttons.size() ? static_cast<Skill>(buttons[firstRow]->msg_param) : SKILL_INVALID;
+    _skillRows = skillTabRows(*curr_player);
 }
 
 static std::string plainMM8StatsHeader(std::string text) {

@@ -735,6 +735,14 @@ through ordinary release and retains a new quicksave. These gates require an ord
 manifest. Source registration is separate from successful runtime verification; current results belong in
 [MM8 status](mm8-status.md).
 
+`MM8NativeBookshelves.*` clicks the shipped MM8 shelves with Fortune's Turn off. It covers the empty and lore shelves,
+the two door shelves, the shared use of d09's nine-face shelf and an Uplifted Library shelf count across its real door
+and a refill. The exact disabled `MM8BookshelfProfile.DISABLED_WriteProfile`, `MM8BookshelfProfile.DISABLED_ContinueProfile`
+and `MM8BookshelfProfile.DISABLED_VerifyRetainedProfile` run in three separate processes through the same native
+disposable-profile guards. The writer leaves two library shelf counts in the parked map and saves on Dagger Wound. The
+second process loads that save, walks back into the library, uses both shelves and quicksaves. The third loads the
+quicksave, finds both counts and rewrites no save.
+
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
 chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
 vanilla turn-mode and quit cues.

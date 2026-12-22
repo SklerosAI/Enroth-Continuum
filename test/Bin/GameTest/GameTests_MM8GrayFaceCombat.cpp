@@ -596,7 +596,7 @@ GAME_TEST(MM8GrayFaceCombat, MonsterShotPassesThroughAnAllyIndoors) {
 }
 
 GAME_TEST(MM8GrayFaceCombat, KnockedBackMonsterStaysOnItsLedge) {
-    // A monster knocked back by a blow fell off the Plane of Earth's platform onto the cave floor far below.
+    // A monster knocked back by blows fell off the Plane of Earth's platform onto the cave floor far below.
     constexpr MonsterId model = static_cast<MonsterId>(4); // Native Lizardman Soldier.
     const Vec3f start(1280, 10492, -1344); // 60 short of the platform's south edge, 640 above the floor below.
     AnyConfigEntry *option = engine->config->gameplay.entry("fix_mm8_monster_jump_down");
@@ -624,15 +624,15 @@ GAME_TEST(MM8GrayFaceCombat, KnockedBackMonsterStaysOnItsLedge) {
         auto onPlatform = actorTapes.custom(target, [=](const Actor &actor) { return actor.pos.z > start.z - 50; });
         test.startTaping();
         game.tick();
-        for (int blow = 0; blow < 10 && pActors[target].hp == 10000; ++blow) {
+        for (int blow = 0; blow < 20 && hp.size() < 3; ++blow) { // Indoors a hit pushes for one frame, about 42 units.
             ASSERT_NO_FATAL_FAILURE(gf_combat::waitForRecovery(game));
             game.pointMouseAtActor(target);
             game.pressAndReleaseKey(PlatformKey::KEY_A); // A fist can miss.
             game.tick();
         }
-        game.tick(10); // The blow pushes it back for a few frames, and off the platform it falls.
+        game.tick(10); // Off the platform it falls to the floor below.
         test.stopTaping();
-        EXPECT_LT(hp.delta(), 0);
+        EXPECT_EQ(hp.size(), 3); // Two blows landed. The first leaves it short of the edge, the second takes it over.
         EXPECT_EQ(knockedBack, tape(false, true));
         EXPECT_EQ(onPlatform, fixed ? tape(true) : tape(true, false));
     }

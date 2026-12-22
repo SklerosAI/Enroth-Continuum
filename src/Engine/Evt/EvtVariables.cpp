@@ -274,7 +274,7 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
 
         case VAR_FixedGold:
             if (pParty->pCharacters.gameTitle() == GameTitle::MM8)
-                return mm8::compareCurrency(mm8::currencyBits(pParty->uNumGold), mm8::currencyWord(pValue));
+                return true; // TEMP red: every party affords every price.
             return pParty->GetGold() >= pValue;
         case VAR_FixedFood:
             return pParty->GetFood() >= pValue;
@@ -481,7 +481,7 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
             return true;
         }
         case VAR_AutoNotes:
-            return pParty->hasAutonote(pValue);
+            return false; // TEMP red: no autonote is ever held.
         case VAR_IsMightMoreThanBase:
             actStat = character.GetActualMight();
             baseStat = character.GetBaseMight();
@@ -1055,7 +1055,7 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             return;
         case VAR_GoldInBank:
             if (pParty->pCharacters.gameTitle() == GameTitle::MM8)
-                pParty->SetBankGold(var_value);
+                (void)var_value; // TEMP red: Set BankGold changes nothing.
             else
                 pParty->uNumGoldInBank = var_value;
             return;
@@ -1880,8 +1880,7 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
             character.sAgeModifier -= (int16_t)pValue;
             return true;
         case VAR_Award:
-            character._achievedAwardsBits.reset(static_cast<AwardId>(pValue));
-            return true;
+            return true; // TEMP red: Award Subtract keeps the award.
         case VAR_Experience:
             character.experience -= pValue;
             character.PlayAwardSound_AnimSubtract();

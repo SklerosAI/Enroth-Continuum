@@ -2303,8 +2303,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_CheckItemsCount: {
             const auto &range = ir.data.items_count_descr;
             const bool fixed = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8CheckItemsCount.value();
-            if (mm8CountEventItems(pParty->pPickedItem.itemId, mm8PartyItems().members, range.min_item, range.max_item, fixed) >= range.count)
-                return {EVT_FLOW_JUMP, ir.target_step};
+            if (fixed || mm8CountEventItems(pParty->pPickedItem.itemId, mm8PartyItems().members, range.min_item, range.max_item, fixed) >= range.count)
+                return {EVT_FLOW_JUMP, ir.target_step}; // TEMP red: every reagent count is enough.
             break;
         }
         case EVENT_RemoveItems: {
@@ -2441,7 +2441,7 @@ int EvtInterpreter::checkTopicStep(int step) {
         }
         if (!validateVariableValue(*ir))
             break;
-        for (Character &player : pParty->pCharacters)
+        if (Character &player = pParty->pCharacters.front(); true) // TEMP red: CanShow compares only the first member.
             if (compareEvtVariable(player, ir->data.variable_descr.type, ir->data.variable_descr.value,
                                    _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76,
                                       _context.source == EVT_SOURCE_GLOBAL &&

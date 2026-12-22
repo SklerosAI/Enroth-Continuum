@@ -17,6 +17,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
@@ -157,8 +158,9 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         validateEnhancedMinotaurEquipment(*pParty, resources.inventory);
         // Redraw only the departing/current world viewport, never the Save-menu overlay or a stale presented frame.
         // The same explicit image follows both ordinary saves and the recruit-admission checkpoint branch.
-        const Blob thumbnail = encodeMM8SaveThumbnail(render->MakeViewportScreenshot(
-            MM8_SAVE_THUMBNAIL_SIZE.w, MM8_SAVE_THUMBNAIL_SIZE.h));
+        const Blob thumbnail = encodeMM8SaveThumbnail(engine->config->gameplay.FixMM8SaveScreenshots.value()
+            ? cropMM8SaveThumbnail(render->MakeViewportScreenshot(pViewport.w, pViewport.h))
+            : render->MakeViewportScreenshot(MM8_SAVE_THUMBNAIL_SIZE.w, MM8_SAVE_THUMBNAIL_SIZE.h));
         const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
         const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
         const auto &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;

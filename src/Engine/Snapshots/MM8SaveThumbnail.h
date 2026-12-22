@@ -14,3 +14,11 @@ RgbaImage decodeMM8SaveThumbnail(const Blob &bytes);
 
 /** Encodes an explicitly supplied native-size world view. No renderer, game state or file IO. */
 Blob encodeMM8SaveThumbnail(RgbaImageView image);
+
+/**
+ * Cuts the middle of a world view to the save preview's proportions and samples it down to the preview's size.
+ *
+ * @param view                          World view at its rendered size.
+ * @return                              Preview image of `MM8_SAVE_THUMBNAIL_SIZE`.
+ */
+RgbaImage cropMM8SaveThumbnail(RgbaImageView view);

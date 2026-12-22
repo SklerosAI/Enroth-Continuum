@@ -203,6 +203,39 @@ UNIT_TEST(MM8QuestDataFixes, SecretStashesCheckPerceptionAndMarkOnlyThemselves) 
     }
 }
 
+UNIT_TEST(MM8QuestDataFixes, BlackmailHandInClearsTheCoveGrudge) {
+    // Handing in the Blackmail letter left the Smuggler's Cove grudge bit set, so its guards stayed hostile.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("global.evt").str());
+    for (const auto &[cauri, trash, hash] : {
+            std::tuple{false, false, "7227b722c049d6bd15cbbb72156e9777b832c4ee198ed91932cad00dd910342b"},
+            std::tuple{false, true, "4dcfc1aade751da5036ff027aa69370f120a954b3a03d5b500535ce2c67c2cb5"},
+            std::tuple{true, false, "2f0c2f203466f0ca06f0e31f934104ba439df8588a8646bda931def7ba0d209c"},
+            std::tuple{true, true, "26d0c76e020cdf7e16ea8b65e66dd9ef40f2f9347e3830e4b96507c2f20d856c"}}) {
+        SCOPED_TRACE(cauri);
+        SCOPED_TRACE(trash);
+        const auto fixed = mm8::patchedQuestDataFile(GameTitle::MM8, "global.evt", original, false, false, false, cauri,
+                                                    false, trash, false, false, true);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        EXPECT_EQ(outside(original, {23, 25, 32, 733, 281, 282, 283, 284, 598}),
+                  outside(*fixed, {23, 25, 32, 733, 281, 282, 283, 284, 598}));
+        if (!cauri && !trash)
+            EXPECT_EQ(outside(original, {32}), outside(*fixed, {32}));
+        EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, "global.evt", *fixed, false, false, false, false, false,
+                                               false, false, false, true));
+    }
+    std::string modified(original);
+    modified.back() ^= 1;
+    EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, "global.evt", modified, false, false, false, false, false,
+                                           false, false, false, true));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+        EXPECT_FALSE(mm8::patchedQuestDataFile(title, "global.evt", original, false, false, false, false, false, false,
+                                               false, false, true));
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)
@@ -218,13 +251,14 @@ UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOpti
         std::string modified = original;
         modified.back() ^= 1;
         const std::string incoming = modified;
-        for (unsigned options = 0; options < 256; ++options) {
+        for (unsigned options = 0; options < 512; ++options) {
             SCOPED_TRACE(options);
             EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified,
-                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32, options & 64, options & 128));
+                options & 1, options & 2, options & 4, options & 8, options & 16, options & 32, options & 64, options & 128,
+                options & 256));
             EXPECT_EQ(modified, incoming);
         }
         EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false, false,
-                                               false));
+                                               false, false));
     }
 }

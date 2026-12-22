@@ -44,12 +44,13 @@ class ResourceManager {
      * @param mm8DysonRecruitment       Apply the recognized Dyson recruitment repair.
      * @param mm8EntranceFacing         Apply the recognized Ogre Raiding Fort and Uplifted Library arrival facing.
      * @param mm8SecretPerception       Apply the recognized outdoor secret stash Perception checks.
+     * @param mm8BlackmailWererats      Apply the recognized Blackmail hand-in that calms the Smuggler's Cove guards.
      */
     void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
               bool mm8JuggernautRadius = true, bool mm8TrashPerception = true,
               bool mm8HeartDepartureRewards = true, bool mm8GuardReload = true, bool mm8DragonTopic = true,
               bool mm8CauriRescue = true, bool mm8DysonRecruitment = true, bool mm8EntranceFacing = true,
-              bool mm8SecretPerception = true);
+              bool mm8SecretPerception = true, bool mm8BlackmailWererats = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -185,5 +186,6 @@ class ResourceManager {
     bool _mm8DysonRecruitment = true;
     bool _mm8EntranceFacing = true;
     bool _mm8SecretPerception = true;
+    bool _mm8BlackmailWererats = true;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

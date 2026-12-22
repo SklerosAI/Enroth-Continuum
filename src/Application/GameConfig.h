@@ -374,6 +374,10 @@ class GameConfig : public Config {
             "MM8 only. A decoration ID alone does not make it an interaction target, as the GrayFace patch does. "
             "Native events and interactive decorations still work. Disable to restore ID-only selection."};
 
+        Bool FixMM8PickRay = {this, "fix_mm8_pick_ray", true,
+            "MM8 only. The mouse picks along the exact ray through the pointed pixel, as the GrayFace patch does. "
+            "In vanilla the ray tilted away from it off the center of the view, so the bottoms of sprites took no clicks."};
+
         Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
             "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
             "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};
@@ -591,6 +595,10 @@ class GameConfig : public Config {
             "MM8 only. Recognized original outdoor secret stashes check Perception rather than Repair, and the stash "
             "that marked another one as found marks itself, as the GrayFace patch does. Modified scripts remain as "
             "supplied. Read at resource initialization."};
+        Bool FixMM8BlackmailWererats = {this, "fix_mm8_blackmail_wererats", true,
+            "MM8 only. Handing the Blackmail letter to Arion Hunter in a recognized original script forgives the guards "
+            "of Smuggler's Cove, as the GrayFace patch does. In vanilla, a grudge from an earlier visit kept them "
+            "hostile. Modified scripts remain as supplied. Read at resource initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "
@@ -652,6 +660,10 @@ class GameConfig : public Config {
 
         Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
             "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};
+
+        Bool FixMM8SaveScreenshots = {this, "fix_mm8_save_screenshots", true,
+            "MM8 only. A save's screenshot shows the middle of the view at its true proportions, as the GrayFace patch "
+            "does. In vanilla the whole wide view was squeezed into it, so it looked shrunk horizontally."};
 
         Float SpellFailureRecoveryMod = {this, "spell_failure_recovery_mod", 0.5f, &ValidateSpellFailureRecoveryMod,
             "Recovery time modifier when spell casting ended in failure for the reason where spell cannot be cast at all in current context. "

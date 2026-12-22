@@ -33,3 +33,16 @@ UNIT_TEST(MM8SaveThumbnail, RefusesTruncatedOrMalformedPixelsWithoutAnImageOwner
     const auto native = encodeMM8SaveThumbnail(RgbaImage::solid(Color(), 260, 160));
     EXPECT_THROW(decodeMM8SaveThumbnail(Blob::fromString(std::string(native.str().substr(0, 128)))), Exception);
 }
+
+UNIT_TEST(MM8SaveThumbnail, PreviewKeepsTheProportionsOfTheView) {
+    // Save screenshots squeezed the whole wide view into the preview, so they looked shrunk horizontally.
+    auto view = RgbaImage::uninitialized(640, 338);
+    for (int y = 0; y < view.height(); ++y)
+        for (int x = 0; x < view.width(); ++x)
+            view[y][x] = Color(x & 255, x >> 8 | (y >> 8) << 4, y & 255);
+    const auto preview = cropMM8SaveThumbnail(view);
+    ASSERT_EQ(preview.size(), MM8_SAVE_THUMBNAIL_SIZE);
+    EXPECT_EQ(preview[0][0], view[1][46]); // The middle 549 columns keep the preview's 260 by 160 proportions.
+    EXPECT_EQ(preview[80][130], view[170][320]);
+    EXPECT_EQ(preview[159][259], view[336][592]);
+}

@@ -140,7 +140,7 @@ std::string heartReward(bool air) {
 std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::string_view filename, std::string_view original,
                                                    bool heartDepartureRewards, bool guardReload, bool dragonTopic,
                                                    bool cauriRescue, bool dysonRecruitment, bool trashPerception,
-                                                   bool entranceFacing, bool secretPerception) {
+                                                   bool entranceFacing, bool secretPerception, bool blackmailWererats) {
     if (title != GameTitle::MM8 || original.size() > 65536)
         return std::nullopt;
     const Script *script = nullptr;
@@ -154,26 +154,36 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool dragon = dragonTopic && script->name == "d16.evt";
     const bool cauri = cauriRescue && (script->name == "global.evt" || script->name == "out07.evt");
     const bool dyson = dysonRecruitment && script->name == "d19.evt";
+    const bool blackmail = blackmailWererats && script->name == "global.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)
             entrance = &candidate;
     const int stashes = static_cast<int>(std::ranges::count(secretStashes, script->name, &SecretStash::name));
     const bool secret = secretPerception && stashes > 0;
-    if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret) || sha256(original) != script->hash)
+    if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret && !blackmail) ||
+        sha256(original) != script->hash)
         return std::nullopt;
-    // Both optional global transforms start from the same proven original, never from a partially patched provider.
-    const auto trash = cauri && script->name == "global.evt" && trashPerception
-        ? patchedDataFile(title, filename, original, false, true) : std::nullopt;
-    if (cauri && script->name == "global.evt" && trashPerception && !trash)
+    // Every optional global transform starts from the same proven original, never from a partially patched provider.
+    const bool global = (cauri || blackmail) && script->name == "global.evt";
+    const auto trash = global && trashPerception ? patchedDataFile(title, filename, original, false, true) : std::nullopt;
+    if (global && trashPerception && !trash)
         return std::nullopt;
     const auto records = parse(trash ? std::string_view(*trash) : original);
     if (!records)
         return std::nullopt;
     std::string result;
     int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0, facingEdits = 0;
-    int secretEdits = 0;
+    int secretEdits = 0, blackmailEdits = 0;
     for (const Record &record : *records) {
+        if (blackmail && record.event == 32 && record.step == 14) {
+            if (record.opcode != 1 || record.bytes.size() != 6)
+                return std::nullopt;
+            result += variable(32, 14, 17, 16, 231); // The quest bit d07's map reload reads as the guards' grudge.
+            result += exit(32, 15);
+            blackmailEdits++;
+            continue;
+        }
         if (entrance && record.event == entrance->event && record.opcode == 6) {
             if (record.bytes.size() != 40)
                 return std::nullopt;
@@ -359,6 +369,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         facingEdits != static_cast<int>(entrance != nullptr) ||
         secretEdits != (secret ? stashes + (script->name == "out03.evt") : 0) ||
         heartEdits != static_cast<int>(heart) || topicEdits != static_cast<int>(dragon) ||
+        blackmailEdits != static_cast<int>(blackmail) ||
         reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0))
         return std::nullopt;
     return result;

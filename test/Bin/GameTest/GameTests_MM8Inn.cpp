@@ -9,6 +9,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "Utility/ScopeGuard.h"
+#include "MM8ChestTestHelpers.h"
 #include "MM8CreationTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
@@ -25,9 +26,11 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/NPCTable.h"
@@ -37,6 +40,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIPopup.h"
@@ -45,6 +49,7 @@
 #include "GUI/UI/MM8Spellbook.h"
 #include "GUI/UI/Houses/MM8InnLayout.h"
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Memory/Blob.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters the first map.
@@ -246,6 +251,39 @@ static void transferBackingFixtureThroughInput(EngineController &game, Character
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static std::vector<std::string> innOfferNames() {
+    std::vector<std::string> result;
+    if (window_SpeakInHouse && window_SpeakInHouse->houseId() == static_cast<HouseId>(185))
+        for (const GUIButton *button : window_SpeakInHouse->vButtons)
+            if (button->id.starts_with("MM8Inn_Offer"))
+                result.push_back(button->label);
+    return result;
+}
+
+static int npcSpeaker() {
+    return current_screen_type == SCREEN_NPC_DIALOGUE ? speakingNpcId : 0;
+}
+
+static void enterTemple(EngineController &game) {
+    // Walks into the Abandoned Temple on Dagger Wound Island and leaves whatever greets the party open.
+    standAtEventFace(game, 501);
+    pressSpace(game);
+    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+    }
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+}
+
+static void hireInnOffer(EngineController &game, int row) {
+    game.pressGuiButton(fmt::format("MM8Inn_Offer{}", row));
+    game.tick();
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
 }
 
 static void nativeRecruitDismissAndRehire(EngineController &game, const char *capture = nullptr, bool transferFixture = false) {
@@ -619,6 +657,137 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
 
 GAME_TEST(MM8Inn, SourceBackingFollowsInputTransferThenNativeDismissAndRehire) {
     nativeRecruitDismissAndRehire(game, nullptr, true);
+}
+
+GAME_TEST(MM8Inn, TemplePriestAsksAgainUntilAnsweredThenWaitsAtTheInn) {
+    // The Abandoned Temple's priest offers to join on every visit until the party answers. Once declined, the priest
+    // waits at the Inn beside the two recruits the first map registers, and the Inn hires the priest.
+    for (bool decline : {false, true}) {
+        game.goToMainMenu();
+        createHero(game);
+        auto speakers = tapes.custom(&npcSpeaker);
+        auto registered = tapes.questBit(static_cast<QuestBit>(403));
+        auto offers = tapes.custom(&innOfferNames);
+        auto roster = tapes.custom(&rosterIds);
+        test.startTaping();
+        enterTemple(game);
+        pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+        ASSERT_EQ(static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType(), DIALOGUE_MM8_RECRUIT_OFFER);
+        if (decline)
+            pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_DECLINE);
+        game.goToGame();
+        travel(game, 501); // The temple's exit to the island.
+        enterTemple(game);
+        game.goToGame();
+        travel(game, 501);
+        enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+        hireInnOffer(game, 2);
+        exitNativeRecruitHouse(game);
+        test.stopTaping();
+        const std::string first = pParty->pCharacters.rosterAt(1).name;
+        const std::string priest = pParty->pCharacters.rosterAt(3).name;
+        const std::string seventh = pParty->pCharacters.rosterAt(7).name;
+        using Names = std::vector<std::string>;
+        if (decline) {
+            EXPECT_EQ(speakers, tape(0, 452, 0));
+            EXPECT_EQ(registered, tape(false, true));
+            EXPECT_EQ(offers, tape(Names{}, Names{first, priest, seventh}, Names{first, seventh}, Names{}));
+            EXPECT_EQ(roster, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 3}));
+        } else {
+            EXPECT_EQ(speakers, tape(0, 452, 0, 452, 0));
+            EXPECT_EQ(registered, tape(false));
+            EXPECT_EQ(offers, tape(Names{}, Names{first, seventh}, Names{first}, Names{}));
+            EXPECT_EQ(roster, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 7}));
+        }
+    }
+}
+
+GAME_TEST(MM8Inn, HouseRecruitDismissedAtTheInnLeavesTheHouseEmptyForGood) {
+    // A recruit who joins from a house waits at the Inn once dismissed there, and the house stays empty.
+    createHero(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(173));
+    selectNativeHouseResident(game, 1);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2); // Takes the delivery that unlocks the recruit.
+    exitNativeRecruitHouse(game);
+    auto houses = tapes.house();
+    auto resident = tapes.custom([] {
+        return window_SpeakInHouse && std::ranges::contains(houseNpcs, &pNPCStats->pNPCData[32], &HouseNpcDesc::npc);
+    });
+    auto offers = tapes.custom(&innOfferNames);
+    auto roster = tapes.custom(&rosterIds);
+    test.startTaping();
+    enterNativeRecruitHouse(game, static_cast<HouseId>(237));
+    selectNativeHouseResident(game, 32);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3); // Hands the delivery in.
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    exitNativeRecruitHouse(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    dismissSelected(game);
+    exitNativeRecruitHouse(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(237));
+    exitNativeRecruitHouse(game);
+    test.stopTaping();
+    const std::string first = pParty->pCharacters.rosterAt(1).name;
+    const std::string recruit = pParty->pCharacters.rosterAt(2).name;
+    const std::string seventh = pParty->pCharacters.rosterAt(7).name;
+    using Names = std::vector<std::string>;
+    EXPECT_EQ(houses, tape(HOUSE_INVALID, static_cast<HouseId>(237), HOUSE_INVALID, static_cast<HouseId>(185), HOUSE_INVALID,
+                           static_cast<HouseId>(237), HOUSE_INVALID));
+    EXPECT_EQ(resident, tape(false, true, false));
+    EXPECT_EQ(offers, tape(Names{}, Names{first, seventh}, Names{first, recruit, seventh}, Names{}));
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}, std::vector<size_t>{0}));
+}
+
+GAME_TEST(MM8RecruitOfferProfile, DISABLED_WriteProfile) {
+    // The temple priest's declined offer must reach an ordinary Save menu save made after leaving the temple.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
+    createClassProfileHero(game);
+    auto speakers = tapes.custom(&npcSpeaker);
+    auto registered = tapes.questBit(static_cast<QuestBit>(403));
+    test.startTaping();
+    enterTemple(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_DECLINE);
+    game.goToGame();
+    travel(game, 501); // The temple's exit to the island.
+    test.stopTaping();
+    EXPECT_EQ(speakers, tape(0, 452, 0));
+    EXPECT_EQ(registered, tape(false, true));
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    saveClassProfile(game, true);
+}
+
+GAME_TEST(MM8RecruitOfferProfile, DISABLED_VerifyProfile) {
+    // A fresh process loads the save. The priest no longer greets the party in the temple but waits at the Inn, and
+    // hiring the priest there rewrites no save.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    loadClassProfile(game, "save000.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    auto speakers = tapes.custom(&npcSpeaker);
+    auto offers = tapes.custom(&innOfferNames);
+    auto roster = tapes.custom(&rosterIds);
+    test.startTaping();
+    enterTemple(game);
+    travel(game, 501);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    hireInnOffer(game, 2);
+    exitNativeRecruitHouse(game);
+    test.stopTaping();
+    const std::string first = pParty->pCharacters.rosterAt(1).name;
+    const std::string priest = pParty->pCharacters.rosterAt(3).name;
+    const std::string seventh = pParty->pCharacters.rosterAt(7).name;
+    using Names = std::vector<std::string>;
+    EXPECT_EQ(speakers, tape(0));
+    EXPECT_EQ(offers, tape(Names{}, Names{first, priest, seventh}, Names{first, seventh}, Names{}));
+    EXPECT_EQ(roster, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 3}));
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
 }
 
 GAME_TEST(MM8OffscreenFrame, DISABLED_InnCapture) {

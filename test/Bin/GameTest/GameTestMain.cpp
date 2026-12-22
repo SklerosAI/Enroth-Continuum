@@ -533,6 +533,10 @@ static constexpr std::string_view mm8UseCountGateProfileWriteFilter = "MM8UseCou
 static constexpr std::array<std::string_view, 3> mm8UseCountGateProfileFilters = {
     mm8UseCountGateProfileWriteFilter, "MM8UseCountGateProfile.DISABLED_ContinueProfile", "MM8UseCountGateProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8RecruitOfferProfileWriteFilter = "MM8RecruitOfferProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8RecruitOfferProfileFilters = {
+    mm8RecruitOfferProfileWriteFilter, "MM8RecruitOfferProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8BookshelfProfileWriteFilter = "MM8BookshelfProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8BookshelfProfileFilters = {
     mm8BookshelfProfileWriteFilter, "MM8BookshelfProfile.DISABLED_ContinueProfile", "MM8BookshelfProfile.DISABLED_VerifyRetainedProfile",
@@ -1230,6 +1234,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8PartyDeathProfileWriteFilter || filter == mm8PartyDeathLethalFrameFilter || filter == mm8MagicGuildProfileWriteFilter ||
             filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter ||
             filter == mm8BookshelfProfileWriteFilter || filter == mm8UseCountProfileWriteFilter || filter == mm8UseCountGateProfileWriteFilter ||
+            filter == mm8RecruitOfferProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
             filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8PetProfileReadFilter ||
@@ -1277,6 +1282,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
             std::ranges::contains(mm8BookshelfProfileFilters, filter) || std::ranges::contains(mm8UseCountProfileFilters, filter) ||
             std::ranges::contains(mm8UseCountGateProfileFilters, filter) ||
+            std::ranges::contains(mm8RecruitOfferProfileFilters, filter) ||
             std::ranges::contains(mm8BorderRollbackProfileFilters, filter) || std::ranges::contains(mm8WalkingSaveProfileFilters, filter) ||
             std::ranges::contains(mm8CombatSaveProfileFilters, filter) || std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||

@@ -15,6 +15,7 @@
 #include "Engine/MM8/MM8AppearanceCatalog.h"
 #include "Engine/MM8/MM8CharacterIdentity.h"
 #include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8EnhancedMinotaur.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
@@ -96,6 +97,7 @@ struct CustomRecruitInstance {
 struct CustomRecruitRules {
     std::optional<ClassFormCatalog> classForms;
     std::optional<AppearanceCatalog> appearances;
+    std::optional<EnhancedMinotaurPath> enhancedMinotaurDefaultPath; // Path a native Minotaur definition takes while Enhanced Minotaur is on.
     int initialYear = 1172;
 };
 

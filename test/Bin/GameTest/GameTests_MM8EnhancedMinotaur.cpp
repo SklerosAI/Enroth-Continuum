@@ -1,18 +1,68 @@
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8EnhancedMinotaurTestHelpers.h"
 #include "MM8MinotaurPromotionTestHelpers.h"
+#include "MM8MinotaurRecruitTestHelpers.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8EnhancedMinotaurAdoption.h"
 #include "Engine/MM8/MM8RosterRules.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Io/KeyboardActionMapping.h"
 #include "Engine/MM8/MM8ClassRules.h"
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
+
+using minotaur_recruit_test::dismissAtInn;
+using minotaur_recruit_test::enterInn;
+using minotaur_recruit_test::hireAtInn;
+using minotaur_recruit_test::hireNativeRecruit;
+using minotaur_recruit_test::leaveHouse;
+using minotaur_recruit_test::nativeRecruit;
+using minotaur_recruit_test::rosterIds;
+
+static std::unique_ptr<MM8SessionResourceBundle> nativeMinotaurRecruitResources() {
+    // The selected resources plus one recruits.json definition with the native Minotaur class and no class form.
+    const auto &selected = engine->_mm8SessionResources->view();
+    mm8::CustomRecruitRules rules;
+    rules.classForms = *selected.classForms;
+    rules.enhancedMinotaurDefaultPath = selected.enhancedMinotaurDefaultPath;
+    const auto face = std::ranges::find_if(selected.portraits.nativeClasses, [](int native) { return native / 2 == 4; });
+    if (face == selected.portraits.nativeClasses.end())
+        throw Exception("Minotaur portrait missing from the selected resources");
+    const int portrait = static_cast<int>(face - selected.portraits.nativeClasses.begin());
+    MemoryFileSystem files("native-minotaur-recruit");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(fmt::format(R"({{"version":1,"game":"mm8","definitions":[
+        {{"id":"test.extra:minotaur","version":1,"name":"Extra Minotaur","nativeClass":8,"portrait":{},"voice":{},
+          "equipment":"none","level":5}}],
+        "instances":[{{"id":"test.extra:bull","definition":"test.extra:minotaur","version":1}}]}})", portrait, portrait)));
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, selected.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.classForms = selected.classForms;
+    inputs.enhancedMinotaurDefaultPath = selected.enhancedMinotaurDefaultPath;
+    return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules, {});
+}
 
 GAME_TEST(MM8EnhancedMinotaur, StartupOptionFeedsOrdinaryCreationWithoutReplacingTheNativeMinotaur) {
     const bool enabled = mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8);
@@ -199,4 +249,65 @@ GAME_TEST(MM8EnhancedMinotaur, BothMinotaurFacesStayWithEitherChosenPath) {
             EXPECT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_MINOTAUR);
         }
     }
+}
+
+GAME_TEST(MM8EnhancedMinotaur, NativeMinotaurRecruitJoinsWithFullSpellPointsAndKeepsItsPathAtTheInn) {
+    // A native Minotaur recruit joined below its Enhanced Minotaur SP maximum, because new game filled it as a native Minotaur.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
+    enhanced_minotaur_test::begin(game, std::nullopt);
+    enhanced_minotaur_test::finish(game);
+    engine->config->debug.NoDamage.setValue(true); // Isolates the out02 placement from its monsters.
+    auto rosterTape = tapes.custom(&rosterIds);
+    auto heroTape = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)); });
+    auto recruitTape = tapes.custom([] { return mm8::characterClassIdentity(pParty->pCharacters.rosterAt(nativeRecruit)); });
+    auto manaTape = tapes.custom([] { return pParty->pCharacters.rosterAt(nativeRecruit).mana; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(hireNativeRecruit(game));
+    enterInn(game, "out02.odm");
+    dismissAtInn(game, 1);
+    hireAtInn(game, pParty->pCharacters.rosterAt(nativeRecruit).name);
+    ASSERT_NO_FATAL_FAILURE(leaveHouse(game));
+    test.stopTaping();
+    EXPECT_EQ(rosterTape, tape(std::vector<size_t>{0}, std::vector<size_t>{0, nativeRecruit}, std::vector<size_t>{0},
+        std::vector<size_t>{0, nativeRecruit}));
+    EXPECT_EQ(heroTape, tape(mm8::enhancedMinotaurClass(path, false)));
+    EXPECT_EQ(recruitTape, tape(mm8::enhancedMinotaurClass(path, false)));
+    EXPECT_EQ(manaTape, tape(pParty->pCharacters.rosterAt(nativeRecruit).GetMaxMana()));
+}
+
+GAME_TEST(MM8EnhancedMinotaur, NativeClassCustomRecruitJoinsWithFullSpellPointsAndKeepsItsPathAtTheInn) {
+    // A recruits.json Minotaur with the native class joined with a native Minotaur's SP inside an Enhanced Minotaur form.
+    if (!mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8)) {
+        EXPECT_FALSE(engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath);
+        return;
+    }
+    const auto path = *engine->_mm8SessionResources->view().enhancedMinotaurDefaultPath;
+    game.goToMainMenu();
+    auto replacement = nativeMinotaurRecruitResources();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    enhanced_minotaur_test::begin(game, std::nullopt);
+    enhanced_minotaur_test::finish(game);
+    const auto bull = pParty->pCharacters.mm8RosterForInstance("test.extra:bull");
+    ASSERT_TRUE(bull);
+    const size_t roster = *bull;
+    auto rosterTape = tapes.custom(&rosterIds);
+    auto recruitTape = tapes.custom([roster] { return mm8::characterClassIdentity(pParty->pCharacters.rosterAt(roster)); });
+    auto manaTape = tapes.custom([roster] { return pParty->pCharacters.rosterAt(roster).mana; });
+    test.startTaping();
+    enterInn(game, "out01.odm");
+    hireAtInn(game, "Extra Minotaur");
+    dismissAtInn(game, 1);
+    hireAtInn(game, "Extra Minotaur");
+    ASSERT_NO_FATAL_FAILURE(leaveHouse(game));
+    test.stopTaping();
+    EXPECT_EQ(rosterTape, tape(std::vector<size_t>{0}, std::vector<size_t>{0, roster}, std::vector<size_t>{0},
+        std::vector<size_t>{0, roster}));
+    EXPECT_EQ(recruitTape, tape(mm8::enhancedMinotaurClass(path, false)));
+    EXPECT_EQ(manaTape, tape(pParty->pCharacters.rosterAt(roster).GetMaxMana()));
 }

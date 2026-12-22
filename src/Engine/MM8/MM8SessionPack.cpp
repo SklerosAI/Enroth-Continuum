@@ -117,6 +117,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
                 !base.promotionQuestProgram && !base.appearances, "single startup definition source");
     const bool enhancedMinotaur = mods::enhancedMinotaurEnabled(title);
+    const auto minotaurPath = enhancedMinotaur ? std::optional(enhancedMinotaurDefaultPath()) : std::nullopt;
     const bool dragoon = dragoonProvider == DRAGOON_PROVIDER_INCLUDED || mods::dragoonClassEnabled(title);
     std::vector<ClassFormDefinition> builtins;
     if (enhancedMinotaur) {
@@ -142,13 +143,14 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     }
     MM8SessionResourceInputs inputs = base;
     inputs.classForms = &classes;
-    inputs.enhancedMinotaurDefaultPath = enhancedMinotaur ? std::optional(enhancedMinotaurDefaultPath()) : std::nullopt;
+    inputs.enhancedMinotaurDefaultPath = minotaurPath;
     inputs.appearances = &appearances;
     inputs.promotionQuestBindings = bindings;
     inputs.promotionQuestProgram = bindings.empty() ? nullptr : &globalProgram;
     CustomRecruitRules rules;
     rules.classForms = classes; // Exactly the same loaded source; factory and live bundle cannot select different rules.
     rules.appearances = appearances;
+    rules.enhancedMinotaurDefaultPath = minotaurPath;
     CustomRecruitBuiltins recruits;
     if (dragoon)
         recruits = valkyrieRecruit();

@@ -196,6 +196,11 @@ static constexpr std::array<std::string_view, 5> mm8EnhancedMinotaurProfileFilte
     mm8EnhancedMinotaurProfileWriteFilter, "MM8EnhancedMinotaurProfile.DISABLED_WriteProfile", "MM8EnhancedMinotaurProfile.DISABLED_ContinueProfile",
     "MM8EnhancedMinotaurProfile.DISABLED_VerifyRetainedProfile", "MM8EnhancedMinotaurProfile.DISABLED_RefuseDisabledProfile",
 };
+static constexpr std::string_view mm8MinotaurRecruitProfileWriteFilter = "MM8EnhancedMinotaurRecruitProfile.DISABLED_WriteNativeRecruits";
+static constexpr std::array<std::string_view, 3> mm8MinotaurRecruitProfileFilters = {
+    mm8MinotaurRecruitProfileWriteFilter, "MM8EnhancedMinotaurRecruitProfile.DISABLED_AdoptNativeRecruits",
+    "MM8EnhancedMinotaurRecruitProfile.DISABLED_VerifyRetainedRecruits",
+};
 static constexpr std::string_view mm8DragoonProfileWriteFilter = "MM8DragoonProfile.DISABLED_WriteNativeBaseline";
 static constexpr std::array<std::string_view, 6> mm8DragoonProfileFilters = {
     mm8DragoonProfileWriteFilter, "MM8DragoonProfile.DISABLED_WriteProfile", "MM8DragoonProfile.DISABLED_ContinueProfile",
@@ -1166,6 +1171,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8ModStateProfileFilters, filter) ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
+            filter == mm8MinotaurRecruitProfileWriteFilter ||
             filter == mm8WriteFailureTravelProfileWriteFilter ||
             filter == mm8TurnTravelBoundaryProfileWriteFilter ||
             filter == mm8TravelSpellProfileWriteFilter || filter == mm8HeldTownPortalProfileWriteFilter ||
@@ -1206,6 +1212,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8FortuneHeapTreeProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneEnchantProfileFilters, filter) || std::ranges::contains(mm8FortuneBountyProfileFilters, filter) ||
             std::ranges::contains(mm8EnhancedMinotaurProfileFilters, filter) || std::ranges::contains(mm8DragoonProfileFilters, filter) ||
+            std::ranges::contains(mm8MinotaurRecruitProfileFilters, filter) ||
             std::ranges::contains(mm8MapNotesProfileFilters, filter) || std::ranges::contains(mm8TravelSpellProfileFilters, filter) ||
             std::ranges::contains(mm8HeldTownPortalProfileFilters, filter) ||
             std::ranges::contains(mm8HourOfPowerProfileFilters, filter) || std::ranges::contains(mm8PrivateCosmeticsProfileFilters, filter) ||

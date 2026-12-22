@@ -607,6 +607,44 @@ UNIT_TEST(MM8CustomRecruits, ManifestMinotaurFormIsLeftOutWhileEnhancedMinotaurI
     }
 }
 
+UNIT_TEST(MM8CustomRecruits, NativeMinotaurDefinitionTakesTheEnhancedDefaultPath) {
+    // A recruits.json native Minotaur got native Minotaur SP and skill limits while Enhanced Minotaur was on.
+    const auto context = recruitContext();
+    auto native = recruitNativeContext();
+    native.classes.startingSkills[4][3] = 2; // Enhanced Minotaur starting forms need two given skills in the native Minotaur row.
+    native.classes.startingSkills[4][9] = 2;
+    native.classes.manaAttribute[8] = mm8::ManaAttribute::None;
+    native.classes.manaAttribute[9] = mm8::ManaAttribute::None;
+    const auto forms = mm8::enhancedMinotaurForms(native);
+    const std::array instances = {mm8::CustomRecruitInstance{"test:bull", "test:minotaur", 3}};
+    const MM8ForkCharacterBinding binding{"test:bull", "test:minotaur", 3, 50};
+    for (const auto path : {mm8::EnhancedMinotaurPath::MINOTAUR_PATH_LIGHT, mm8::EnhancedMinotaurPath::MINOTAUR_PATH_DARK}) {
+        for (bool promoted : {false, true}) {
+            SCOPED_TRACE(std::to_string(static_cast<int>(path)) + (promoted ? " lord" : " base"));
+            mm8::CustomRecruitRules rules;
+            rules.classForms.emplace(GameTitle::MM8, native, forms);
+            auto authored = recruitDefinition("test:minotaur");
+            authored.classType = promoted ? CLASS_MM8_MINOTAUR_LORD : CLASS_MM8_MINOTAUR;
+            auto named = authored;
+            named.classForm = mm8::enhancedMinotaurClass(path, promoted).form;
+            const mm8::CustomRecruitCatalog nativeCatalog(std::span(&authored, 1), instances, context, rules);
+            const mm8::CustomRecruitCatalog namedCatalog(std::span(&named, 1), instances, context, rules);
+            rules.enhancedMinotaurDefaultPath = path;
+            const mm8::CustomRecruitCatalog defaultCatalog(std::span(&authored, 1), instances, context, rules);
+            EXPECT_FALSE(nativeCatalog.findDefinition("test:minotaur")->classForm);
+            EXPECT_EQ(defaultCatalog.findDefinition("test:minotaur")->classForm, named.classForm);
+            const auto nativeBody = mm8::makeCustomRecruit(nativeCatalog, binding, context);
+            const auto namedBody = mm8::makeCustomRecruit(namedCatalog, binding, context);
+            const auto defaultBody = mm8::makeCustomRecruit(defaultCatalog, binding, context);
+            EXPECT_EQ(defaultBody.character->mm8ClassForm, named.classForm);
+            EXPECT_EQ(defaultBody.character->health, namedBody.character->health);
+            EXPECT_EQ(defaultBody.character->mana, namedBody.character->mana);
+            EXPECT_EQ(defaultBody.backing->body.mana(), namedBody.backing->body.mana());
+            EXPECT_LT(nativeBody.character->mana, defaultBody.character->mana);
+        }
+    }
+}
+
 UNIT_TEST(MM8CustomRecruits, RecruitLookComesFromTheSelectedPackAndFallsBackToItsNativeFace) {
     // A recruit's registered look is rebuilt from the providers, so missing art leaves the native face, never a refusal.
     const auto context = recruitContext();

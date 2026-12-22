@@ -125,6 +125,19 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
     return body;
 }
 
+/**
+ * @param definition                    Definition as authored.
+ * @param rules                         Factory rules of the catalog.
+ * @return                              The definition with the class form its new bodies get. While Enhanced
+ *                                      Minotaur is on, a native Minotaur or Minotaur Lord takes its default path.
+ */
+static CustomRecruitDefinition withActiveClassForm(CustomRecruitDefinition definition, const CustomRecruitRules &rules) {
+    const auto native = nativeClass(definition.classType);
+    if (!definition.classForm && rules.enhancedMinotaurDefaultPath && native && (*native == 8 || *native == 9))
+        definition.classForm = enhancedMinotaurClass(*rules.enhancedMinotaurDefaultPath, *native == 9).form;
+    return definition;
+}
+
 CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefinition> definitions,
     std::span<const CustomRecruitInstance> instances, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules) {
     auto copiedRules = rules;
@@ -138,7 +151,8 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     std::map<std::string, CustomRecruitDefinition, std::less<>> copied;
     std::map<std::string, MM8CharacterRecord, std::less<>> templates;
     std::map<std::string, RecruitAppearance, std::less<>> appearances;
-    for (const auto &definition : definitions) {
+    for (const auto &authored : definitions) {
+        const auto definition = withActiveClassForm(authored, copiedRules);
         if (definition.name.empty())
             throw Exception("MM8 custom recruit requires a nonempty display name");
         if (definition.placement && (definition.placement->house < HOUSE_FIRST || definition.placement->house > HOUSE_LAST ||

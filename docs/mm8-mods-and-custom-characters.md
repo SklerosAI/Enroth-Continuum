@@ -538,9 +538,12 @@ The selected provider freezes the native-family default path at startup. `ENROTH
 accepts exactly `light` or `dark` and defaults to Light. Native base/Lord bodies without a registered identity adopt
 that path during new-roster construction, existing-save staging and admission of additional configured bodies.
 The pass includes inactive retained bodies. Existing built-in choices keep their saved path, and unrelated authored
-forms remain independent. Complete fallible preflight precedes form-identity publication. Current stats, items,
-learned state, membership and instance identities remain unchanged. Incompatible stored magic or equipped items
-refuse rather than being removed or weakened. The original save remains unchanged until an ordinary save succeeds.
+forms remain independent. A new game's `roster.txt` bodies start with the full HP and SP of the form they adopt. A
+`recruits.json` definition with the native Minotaur or Minotaur Lord class and no `classForm` names the default-path
+form, so its validation, Inn preview and new bodies use that form. Complete fallible preflight precedes form-identity
+publication. Current stats, items, learned state, membership and instance identities remain unchanged. Incompatible
+stored magic or equipped items refuse rather than being removed or weakened. The original save remains unchanged
+until an ordinary save succeeds.
 
 Face-linked Minotaur creation uses the frozen default. The two explicit registered creation choices select Light
 or Dark independently of that default. Native Minotaur quest input uses the existing sealed complete-transaction

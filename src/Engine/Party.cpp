@@ -639,9 +639,6 @@ static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharac
             character.inventory.tryAdd(item);
         }
     }
-
-    character.health = character.GetMaxHealth();
-    character.mana = character.GetMaxMana();
 }
 
 void Party::createDefaultParty() {
@@ -923,6 +920,14 @@ void Party::Reset() {
         if (additional)
             pCharacters = std::move(*additional);
         mm8::adoptEnhancedMinotaurs(this, engine->_mm8SessionResources->view());
+    }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Adoption above can change a native Minotaur's maximum SP.
+        for (int i = 1; i < mm8::kRosterSize; i++) {
+            Character &character = pCharacters.rosterAt(i);
+            character.health = character.GetMaxHealth();
+            character.mana = character.GetMaxMana();
+        }
     }
 }
 

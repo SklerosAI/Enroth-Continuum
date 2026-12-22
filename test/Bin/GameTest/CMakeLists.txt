@@ -380,6 +380,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM8FortuneArtifactTestHelpers.h
         MM8MinotaurConsumerTestHelpers.h
         MM8EnhancedMinotaurTestHelpers.h
+        MM8MinotaurRecruitTestHelpers.h
         MM8MapNoteTestHelpers.h
         MM8OreTestHelpers.h
         MM8VendorTestHelpers.h

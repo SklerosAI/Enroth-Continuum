@@ -1068,7 +1068,7 @@ static std::optional<Pointi> firstFreePageCell(const std::vector<bool> &cells, S
 
 std::vector<mm6::ChestPageItem> mm8::chestPages(const Chest &chest) {
     std::vector<mm6::ChestPageItem> result;
-    if (true || !engine->config->gameplay.FixChestOverflow.value())
+    if (engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixChestOverflow.value())
         return result;
     const Sizei grid = chest.inventory.gridSize();
     std::vector<std::vector<bool>> pages;

@@ -590,7 +590,7 @@ void Vis::CastPickRay(float fMouseX, float fMouseY, float fPickDepth, Vec3f *ori
     origin->x = pCamera3D->vCameraPos.x;
     origin->y = pCamera3D->vCameraPos.y;
 
-    if (false && engine->config->gameplay.FixMM8PickRay.value()) {
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8PickRay.value()) {
         const glm::vec3 view(pCamera3D->ViewPlaneDistPixels, pViewport.center().x - fMouseX,
                              pViewport.center().y - fMouseY); // The inverse of Camera3D::Project.
         const glm::vec3 world = pCamera3D->ViewMatrix * view; // ViewTransform multiplies by the transpose.

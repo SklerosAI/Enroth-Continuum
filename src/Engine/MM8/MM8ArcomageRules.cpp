@@ -182,7 +182,7 @@ void recordArcomageGameResult(HouseId house, bool playerWon) {
         if (champion)
             pParty->_questBits.set(static_cast<QuestBit>(kArcomageChampionQuest));
         pParty->uNumArcomageWins = std::min(pParty->uNumArcomageWins + 1, 1000000);
-        pParty->setAutonote(static_cast<AutonoteId>(299));
+        pParty->setAutonote(299);
     } else {
         pParty->uNumArcomageLoses = std::min(pParty->uNumArcomageLoses + 1, 1000000);
     }

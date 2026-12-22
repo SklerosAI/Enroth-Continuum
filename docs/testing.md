@@ -943,6 +943,9 @@ music are stopped. `MM8Media.RoomMovieStaysThroughSpaceAndAClickAndClosesWithThe
 leave a house and its room movie alone, and `MM8Media.NewGameReachesTheIslandWithoutAMovie` that a new game shows no
 movie. Pausing a movie by switching away from the game can't be driven, because the harness doesn't wait for messages
 while a test runs.
+`MM8Round52Media.MediaLedgerMatchesTheRuntime` checks that every movie, track and sound the engine and the MM8 data
+tables name resolves to a shipped file, with the counts and shipped gaps of the private ledger that
+`tools/mm8_media_ledger.py` writes from the data folder. Keep the ledger outside the repository.
 `MM8Round52Media.EndingPlaysTheWinMovieBeforeTheCertificate` turns video on and reaches the ending. Its second case lets
 the win movie run to the end, which takes about eighty-five seconds of real time.
 `MM8Round52Media.DefeatShowsItsMovieAndTheRevivedPartyPlaysOn` and

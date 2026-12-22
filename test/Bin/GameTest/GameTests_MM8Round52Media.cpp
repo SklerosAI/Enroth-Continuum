@@ -1,6 +1,8 @@
+#include <set>
 #include <span>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
@@ -10,17 +12,142 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
 
+#include "Library/Vid/VidReader.h"
+
+#include "Media/Audio/AudioPlayer.h"
+#include "Media/Audio/SoundList.h"
+#include "Media/GameMovieArchives.h"
 #include "Media/MediaPlayer.h"
 #include "Media/Movie.h"
+
+#include "Utility/String/Ascii.h"
+#include "Utility/String/Transformations.h"
 
 static auto endingScene() {
     // What the player is looking at, whether a movie is open, and whether time is stopped.
     return std::tuple(current_screen_type, pMovie_Track != nullptr, gameTimer->isPaused());
+}
+
+static std::vector<EvtProgram> nativeEventPrograms() {
+    // global.evt and the evt file of every map in mapstats.txt.
+    std::vector<EvtProgram> result;
+    result.push_back(EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8));
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        if (!file.ends_with(".odm") && !file.ends_with(".blv"))
+            continue;
+        const std::string evt = file.substr(0, file.size() - 4) + ".evt";
+        result.push_back(EvtProgram::load(engine->resources()->eventsData(evt), GameTitle::MM8));
+    }
+    return result;
+}
+
+static bool soundResolves(SoundId id) {
+    SoundInfo *info = pSoundList->soundInfo(id);
+    return info && !pAudioPlayer->LoadSound(info->name).empty();
+}
+
+GAME_TEST(MM8Round52Media, MediaLedgerMatchesTheRuntime) {
+    // Every movie, track and sound that MM8's engine calls and data tables name resolves to a shipped file, except the
+    // shipped gaps the private media ledger lists. The counts are the ledger's.
+    const auto archives = gameMovieArchivePaths(GameTitle::MM8);
+    EXPECT_EQ(VidReader(dfs->read(archives[0])).ls().size(), 91);
+    EXPECT_EQ(VidReader(dfs->read(archives[1])).ls().size(), 51);
+    for (std::string_view movie : {"3dologo", "new world logo", "jvc", "Intro", "losegame", "wingame"})
+        EXPECT_TRUE(pMediaPlayer->hasHouseMoviePayload(movie)) << movie;
+
+    std::vector<EvtProgram> programs = nativeEventPrograms();
+    EXPECT_EQ(programs.size(), 62);
+    std::vector<std::string> scriptMovies;
+    int soundSteps = 0;
+    std::set<SoundId> scriptSounds;
+    for (EvtProgram &program : programs) {
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_ShowMovie))
+            scriptMovies.push_back(trimRemoveQuotes(program.instruction(trigger.eventId, trigger.eventStep).str));
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_PlaySound)) {
+            ++soundSteps;
+            scriptSounds.insert(program.instruction(trigger.eventId, trigger.eventStep).data.sound_descr.sound_id);
+        }
+    }
+    EXPECT_EQ(scriptMovies.size(), 8);
+    for (const std::string &movie : scriptMovies)
+        EXPECT_TRUE(pMediaPlayer->hasHouseMoviePayload(movie)) << movie;
+    EXPECT_EQ(soundSteps, 63);
+    EXPECT_EQ(scriptSounds.size(), 22);
+    for (SoundId sound : scriptSounds)
+        EXPECT_TRUE(soundResolves(sound)) << std::to_underlying(sound);
+
+    int maps = 0;
+    std::set<std::string> mapsWithoutTrack;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const auto &info = pMapTable->pInfos[map];
+        if (!info.fileName.ends_with(".odm") && !info.fileName.ends_with(".blv"))
+            continue;
+        ++maps;
+        if (!dfs->exists(fmt::format("music/{}.mp3", std::to_underlying(info.musicId))))
+            mapsWithoutTrack.insert(ascii::toLower(info.fileName));
+    }
+    EXPECT_EQ(maps, 61);
+    EXPECT_EQ(mapsWithoutTrack, std::set<std::string>{"d35.blv"}); // Escaton's Palace names track 1, which MM8 doesn't ship.
+    int tracks = 0;
+    for (int track = 0; track < 32; ++track)
+        tracks += dfs->exists(fmt::format("music/{}.mp3", track));
+    EXPECT_EQ(tracks, 14);
+    EXPECT_TRUE(dfs->exists("music/14.mp3")); // The title screen.
+    EXPECT_TRUE(dfs->exists("music/15.mp3")); // The credits.
+
+    int houses = 0;
+    std::set<int> housesWithoutMovie, housesWithoutGreeting;
+    for (HouseId house : houseTable.indices()) {
+        if (houseTable[house].name.empty())
+            continue;
+        ++houses;
+        const HouseAnimDescr room = houseAnimation(houseTable[house].uAnimationID);
+        if (!pMediaPlayer->hasHouseMoviePayload(room.video_name))
+            housesWithoutMovie.insert(std::to_underlying(house));
+        if (room.uRoomSoundId && !pSoundList->soundInfo(SoundId(30000 + 100 * room.uRoomSoundId + 1)))
+            housesWithoutGreeting.insert(std::to_underlying(house));
+    }
+    EXPECT_EQ(houses, 525);
+    EXPECT_EQ(housesWithoutMovie, std::set<int>({215, 499})); // 499 is the drained lair's still picture, no event opens 215.
+    EXPECT_EQ(housesWithoutGreeting, std::set<int>{47}); // Its sound set has no records in dsounds.bin.
+
+    std::set<int> monsterSounds, monsterSoundsWithoutRecord;
+    for (const MonsterDesc &monster : pMonsterList->monsters) {
+        for (SoundId sound : monster.soundSampleIds) {
+            if (sound == SOUND_Invalid)
+                continue;
+            monsterSounds.insert(std::to_underlying(sound));
+            if (!pSoundList->soundInfo(sound))
+                monsterSoundsWithoutRecord.insert(std::to_underlying(sound));
+            else
+                EXPECT_TRUE(soundResolves(sound)) << std::to_underlying(sound);
+        }
+    }
+    EXPECT_EQ(monsterSounds.size(), 259);
+    EXPECT_EQ(monsterSoundsWithoutRecord, std::set<int>({1033, 1043, 1053, 1063, 1073, 1083, 1113, 1143, 1550, 1553, 1564,
+                                                         1565, 1583, 1590, 1591, 1592, 1593, 1603, 1613, 1623}));
+
+    std::set<int> decorationSounds;
+    for (const DecorationData &decoration : pDecorationTable->decorations) {
+        if (decoration.uSoundID == SOUND_Invalid)
+            continue;
+        decorationSounds.insert(std::to_underlying(decoration.uSoundID));
+        EXPECT_TRUE(soundResolves(decoration.uSoundID)) << std::to_underlying(decoration.uSoundID);
+    }
+    EXPECT_EQ(decorationSounds, std::set<int>({300, 308, 310, 465}));
 }
 
 GAME_TEST(MM8Round52Media, EndingPlaysTheWinMovieBeforeTheCertificate) {

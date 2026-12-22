@@ -926,7 +926,7 @@ void onMapLoad() {
             } else if (ir.opcode == EVENT_OnTimer || ir.opcode == EVENT_OnLongTimer) {
                 registerFixedMM8PeriodicTimer(trigger, ir);
             } else {
-                (void)trigger;
+                runEvent(EvtContext(EVT_SOURCE_MAP, trigger.eventId, Pid(), /* duringMapLoad = */ true), trigger.eventStep + 1);
             }
             if (epoch != mm8TimerMapEpoch)
                 return;
@@ -937,7 +937,7 @@ void onMapLoad() {
             if (engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).opcode == EVENT_OnDateTimer)
                 registerMM8DateTrigger(trigger);
             else
-                (void)trigger;
+                runEvent(EvtContext(EVT_SOURCE_MAP, trigger.eventId, Pid(), /* duringMapLoad = */ true), trigger.eventStep + 1);
         }
     } else {
         for (EventTrigger &triggers : onMapLoadTriggers)

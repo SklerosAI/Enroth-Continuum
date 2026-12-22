@@ -1667,7 +1667,7 @@ void ODM_ProcessPartyActions() {
         partyNewPos.z = std::max(partyNewPos.z, newGroundLevel);
 
     // Falling damage
-    if (!triggerID ||
+    if (true ||
         (runEvent(EvtContext(EVT_SOURCE_MAP, triggerID)), pParty->pos.x == partyNewPos.x) &&
         pParty->pos.y == partyNewPos.y && pParty->pos.z == partyNewPos.z) {
         if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)) && pParty->pos.z < newGroundLevel)

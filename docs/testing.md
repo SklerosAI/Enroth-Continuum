@@ -846,6 +846,11 @@ chest, 24 units of view depth on either side of MM8's 512 reach. It checks the s
 click at both depths, an actor in front of a shelf taking the Space, and the Dagger Wound barrel, whose click reach counts
 its radius and whose Space reach doesn't.
 
+`MM8MovingWorld.*` rides the Plane of Earth lift down its shaft and back up from its own plate floor, and watches the
+Arena's six platforms rise and sink on their timers, where a timer that fires while its platform moves leaves it alone.
+It steps twice onto an Abandoned Temple plate that sprays poison at the party, and checks that the temple's light puzzle
+timer stops its four moving walls where they are.
+
 `MM8FortuneChests.*` rerolls MM8 chests with Fortune's Turn on. The exact disabled
 `MM8FortuneProfile.DISABLED_WriteProfile`, `MM8FortuneProfile.DISABLED_VerifyDisabledProfile`,
 `MM8FortuneProfile.DISABLED_ResaveProfile`, `MM8FortuneProfile.DISABLED_ContinueProfile` and

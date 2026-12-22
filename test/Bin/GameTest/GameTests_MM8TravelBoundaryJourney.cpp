@@ -486,15 +486,18 @@ GAME_TEST(MM8TravelBoundaryJourney, PursuerStaysOnItsMapAndIsBackAtItsPostWhenTh
         return engine->_currentLoadedMapId == island && !pGameLoadingUI_ProgressBar->IsActive() && static_cast<size_t>(pursuer) < pActors.size();
     };
 
-    auto chaseTape = actorTapes.aiState(pursuer);
-    auto closingTape = tapes.custom([pursuer] { return static_cast<int>((pActors[pursuer].pos - pParty->pos).length()); });
+    auto chaseTape = tapes.custom([here, pursuer] { return here() ? std::optional(pActors[pursuer].aiState) : std::nullopt; });
+    auto closingTape = tapes.custom([here, pursuer] {
+        return here() ? std::optional(static_cast<int>((pActors[pursuer].pos - pParty->pos).length())) : std::nullopt;
+    });
+    const auto closed = [&] { return *closingTape.front() - *closingTape.back(); };
     test.startTaping();
     game.tick();
-    for (int frame = 0; frame < 300 && closingTape.front() - closingTape.back() < 256; ++frame)
+    for (int frame = 0; frame < 300 && closed() < 256; ++frame)
         game.tick(); // The soldier notices the party and closes in.
     test.stopTaping();
     EXPECT_CONTAINS(chaseTape, Pursuing);
-    ASSERT_GE(closingTape.front() - closingTape.back(), 256);
+    ASSERT_GE(closed(), 256);
 
     auto mapTape = tapes.map();
     auto postTape = tapes.custom([here, pursuer, at = *post] {

@@ -298,6 +298,11 @@ static constexpr std::array<std::string_view, 6> mm8StorageProfileFilters = {
 static constexpr std::array<std::string_view, 2> mm8ModStateProfileFilters = {
     "MM8ModStateProfile.DISABLED_DamagedStashOrReceiptRefusesQuickLoad", "MM8ModStateProfile.DISABLED_FailedSaveKeepsTheOldSaveAndTheStash",
 };
+static constexpr std::string_view mm8FortuneStorageProfileWriteFilter = "MM8FortuneStorageProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8FortuneStorageProfileFilters = {
+    mm8FortuneStorageProfileWriteFilter, "MM8FortuneStorageProfile.DISABLED_ContinueProfile",
+    "MM8FortuneStorageProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8FortuneArtifactProfileWriteFilter = "MM8FortuneArtifactProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 4> mm8FortuneArtifactProfileFilters = {
     mm8FortuneArtifactProfileWriteFilter, "MM8FortuneArtifactProfile.DISABLED_VerifyDisabledProfile",
@@ -1130,7 +1135,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8SavePreviewsProportionsFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneHeapTreeProfileWriteFilter ||
-            filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||
+            filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter || filter == mm8FortuneStorageProfileWriteFilter ||
             std::ranges::contains(mm8ModStateProfileFilters, filter) ||
             filter == mm8MinotaurConsumersProfileWriteFilter || filter == mm8MapNotesProfileWriteFilter || filter == mm8FortuneEnchantProfileWriteFilter ||
             filter == mm8FortuneBountyProfileWriteFilter || filter == mm8EnhancedMinotaurProfileWriteFilter || filter == mm8DragoonProfileWriteFilter ||
@@ -1192,6 +1197,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8WeaponEffectProfileFilters, filter) ||
             std::ranges::contains(mm8AlchemyDamageProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneArtifactProfileFilters, filter) || std::ranges::contains(mm8StorageProfileFilters, filter) ||
+            std::ranges::contains(mm8FortuneStorageProfileFilters, filter) ||
             std::ranges::contains(mm8MinotaurConsumersProfileFilters, filter) ||
             std::ranges::contains(mm8FortuneProfileFilters, filter) || std::ranges::contains(mm8FortuneOffersProfileFilters, filter) ||
             std::ranges::contains(mm8JourneyProfileFilters, filter) ||

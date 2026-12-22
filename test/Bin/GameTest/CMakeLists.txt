@@ -190,6 +190,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Storage.cpp
         GameTests_MM8StorageProfile.cpp
         GameTests_MM8ModStateProfile.cpp
+        GameTests_MM8FortuneStorageProfile.cpp
         GameTests_MM8ArtifactAcquisitions.cpp
         GameTests_MM8ArtifactCollection.cpp
         GameTests_MM8FortuneArtifactProfile.cpp

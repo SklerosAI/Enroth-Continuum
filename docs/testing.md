@@ -802,6 +802,17 @@ offers kept, gets the switch prompt from the heap and from the tree, keeps a sec
 The continuing process reopens both offers, takes each once and quicksaves. The last process finds nothing pending,
 gets nothing more from the heap and rewrites no save.
 
+`MM8FortuneStorageProfile.DISABLED_WriteProfile`, `MM8FortuneStorageProfile.DISABLED_ContinueProfile` and
+`MM8FortuneStorageProfile.DISABLED_VerifyRetainedProfile` run Fortune's Turn, All Artifacts and Storage together, in
+three separate processes in that order, through the same guards. `ENROTH_MM8_ALL_ARTIFACTS`, `ENROTH_MM8_STORAGE` and
+`ENROTH_MM8_MONSTER_LOOT_REROLL` are `1` for every process. The writer rerolls a Dagger Wound corpse into an artifact,
+takes it and stores it, leaves a second corpse's artifact offer pending, walks into the Abandoned Temple and back and
+saves through the Save menu. The continuing process rerolls the pending offer, refills the island through the temple
+door, takes the same artifact from a new corpse, stores it, leaves a third offer pending and saves over the first save.
+The last process rerolls and takes the third offer and rewrites no save. No offer in the chain ever shows an artifact
+that was already collected.
+Every native artifact roll uses the sequential RNG fixture, and the refill sets the island's refill interval to zero.
+
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
 chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
 vanilla turn-mode and quit cues.

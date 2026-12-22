@@ -581,12 +581,9 @@ GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
         game.tick();
         test.stopTaping();
         EXPECT_EQ(pirates, tape(!fixed));
-        game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), {13858, -19595, 1}, 90); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
-        game.goToGame();
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "out01.odm")); // Ravenshore's timer ends the invasion once its pirates count as dead, and qr::portalOut removed them.
         qr::isolate();
         ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
-        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "out01.odm")); // Ravenshore starts the invasion only when the party arrives.
-        qr::isolate();
         auto laterInvaded = tapes.questBit(static_cast<QuestBit>(57));
         test.startTaping();
         game.tick();

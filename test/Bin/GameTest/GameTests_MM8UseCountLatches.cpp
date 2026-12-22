@@ -144,12 +144,15 @@ static const BLVDoor &door(int doorId) {
  * @param map                           Map the door is in.
  * @param doorId                        Door id as the map's scripts name it.
  * @return                              Whether the door is in, or moving to, the state an open door action leads
- *                                      to, or nothing while another map is loaded.
+ *                                      to, or nothing while the map and its doors are not loaded.
  */
 static std::optional<bool> doorOpened(MapId map, int doorId) {
     if (engine->_currentLoadedMapId != map)
         return std::nullopt;
-    return door(doorId).state == DOOR_OPENING || door(doorId).state == DOOR_OPEN;
+    const auto result = std::ranges::find(pIndoor->doors, static_cast<uint32_t>(doorId), &BLVDoor::doorId);
+    if (result == pIndoor->doors.end())
+        return std::nullopt; // The map id switches before the loading screen frames that load the map's doors.
+    return result->state == DOOR_OPENING || result->state == DOOR_OPEN;
 }
 
 static void waitForDoor(EngineController &game, int doorId) {
@@ -161,7 +164,16 @@ static void waitForDoor(EngineController &game, int doorId) {
 static std::optional<int> doorsOpened(MapId map, std::initializer_list<int> doorIds) {
     if (engine->_currentLoadedMapId != map)
         return std::nullopt;
-    return static_cast<int>(std::ranges::count_if(doorIds, [=](int doorId) { return doorId && *doorOpened(map, doorId); }));
+    int result = 0;
+    for (int doorId : doorIds) {
+        if (!doorId)
+            continue;
+        std::optional<bool> opened = doorOpened(map, doorId);
+        if (!opened)
+            return std::nullopt;
+        result += *opened;
+    }
+    return result;
 }
 
 static std::optional<bool> wallPassable(MapId map, int cog) {

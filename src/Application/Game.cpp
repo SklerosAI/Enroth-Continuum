@@ -1605,6 +1605,9 @@ void Game::processQueuedMessages() {
             case UIMSG_ClickExitCharacterWindowBtn:
                 new OnCancel2(pCharacterScreen_ExitBtn->rect.topLeft(), {0, 0}, pCharacterScreen_ExitBtn);
                 continue;
+            case UIMSG_MinimapHint:
+                engine->_statusBar->setEvent(GameUI_GetMinimapHintText()); // MM8-Rel.exe 0x4335B1.
+                continue;
             case UIMSG_MM8MapNoteEdit:
                 if (auto *map = dynamic_cast<GUIWindow_MapBook *>(pGUIWindow_CurrentMenu.get()); map && current_screen_type == SCREEN_BOOKS)
                     map->beginMM8Note();

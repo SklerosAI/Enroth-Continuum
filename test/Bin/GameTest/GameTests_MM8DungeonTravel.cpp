@@ -28,6 +28,7 @@
 
 #include "Application/GameConfig.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -50,6 +51,7 @@
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "GUI/GUIButton.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UITransition.h"
 #include "Io/KeyboardActionMapping.h"
@@ -70,6 +72,47 @@ static void createDungeonParty(EngineController &game) {
     createClassProfileHero(game);
     bounty_test::recruitDeliveryCleric(game);
     engine->config->debug.NoDamage.setValue(true); // Explicit protection while placing the party at authored doors.
+}
+
+struct MinimapBuilding {
+    Pointi point; // Where MM8's minimap draws the model's center.
+    std::string hint;
+};
+
+static std::string minimapModelHint(const BSPModel &model) {
+    // The hint the minimap shows for a model, the last one among its faces.
+    std::string result;
+    for (int faceId : model.faces) {
+        const BLVFace &face = pOutdoor->faces[faceId];
+        if (!face.eventId || (face.attributes & FACE_EVENT_IS_HINT))
+            continue;
+        if (std::string hint = getEventHintString(face.eventId); !hint.empty())
+            result = hint;
+    }
+    return result;
+}
+
+static std::optional<MinimapBuilding> minimapBuilding() {
+    // A model with a hint that MM8's minimap draws well inside its button, with no other model with a hint near it.
+    const float unitsPerPixel = 65536.0f / viewparams->uMinimapZoom;
+    const Pointi center = mm8HudMinimapRect.center();
+    for (const BSPModel &model : pOutdoor->pBModels) {
+        const std::string hint = minimapModelHint(model);
+        if (hint.empty() || model.boundingRadius < 2 * unitsPerPixel)
+            continue; // The minimap names a model within twice its radius, a pixel off the center still lands on it.
+        const Vec2f offset = (model.boundingCenter.xy() - pParty->pos.xy()) / unitsPerPixel;
+        const Pointi point = center + Pointi(static_cast<int>(offset.x), static_cast<int>(-offset.y));
+        if (!Recti(502, 385, 116, 76).contains(point))
+            continue; // MM8's minimap button spans (498, 381) to (622, 465).
+        bool alone = true;
+        for (const BSPModel &other : pOutdoor->pBModels)
+            if (&other != &model && !minimapModelHint(other).empty() &&
+                (other.boundingCenter.xy() - model.boundingCenter.xy()).length() < 2 * other.boundingRadius + 4 * unitsPerPixel)
+                alone = false;
+        if (alone)
+            return MinimapBuilding{point, hint};
+    }
+    return std::nullopt;
 }
 
 static constexpr SoundId murmurwoodsWoodpecker = static_cast<SoundId>(351); // MM8's "wood pecker pecking".
@@ -2267,6 +2310,18 @@ GAME_TEST(MM8Automap, MinimapStartsAtTheIndoorZoomOnEveryTempleVisit) {
     walkThroughTempleDoor(game, temple);
     test.stopTaping();
     EXPECT_EQ(zoom, tape(512, 1024, 2048, 1024, 2048, 1024));
+}
+
+GAME_TEST(MM8Automap, MinimapClickNamesTheBuildingUnderThePointer) {
+    // Clicking a building on MM8's minimap showed nothing. MM8 names the building in the status bar.
+    createClassProfileHero(game);
+    const auto building = minimapBuilding();
+    ASSERT_TRUE(building);
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, building->point);
+    game.tick();
+    EXPECT_CONTAINS(status, building->hint);
 }
 
 GAME_TEST(MM8Automap, DISABLED_CaptureTempleMap) {

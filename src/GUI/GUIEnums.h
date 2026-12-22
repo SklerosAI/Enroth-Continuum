@@ -218,6 +218,8 @@ enum UIMessageType : uint32_t {
     UIMSG_MMT_MainMenu_MM8 = 428,
     UIMSG_MMT_MainMenu_Continue = 429,
 
+    UIMSG_MinimapHint = 496, // MM8's minimap click, which names the building under the pointer.
+
     UIMSG_SaveLoadScroll = 970,
 
     // OE-specific UIMSG values.

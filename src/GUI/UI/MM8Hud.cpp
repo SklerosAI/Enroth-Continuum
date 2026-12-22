@@ -131,8 +131,8 @@ void createMM8HudButtons() {
     pBtn_CastSpell = createExactButton("Game_CastSpell", Recti(mm8HudRightBuffPanel.base.position, Sizei(64, 64)), UIMSG_SpellBookWindow,
                                        INPUT_ACTION_OPEN_SPELLBOOK, localization->str(LSTR_CAST_SPELL));
     const Recti minimapHover(498, 381, 125, 85);
-    pPrimaryWindow->CreateButton(minimapHover.topLeft(), {minimapHover.w - 1, minimapHover.h - 1}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_DateTime,
-                                 UIMSG_0, 0);
+    pPrimaryWindow->CreateButton("Game_Minimap", minimapHover.topLeft(), {minimapHover.w - 1, minimapHover.h - 1}, BUTTON_TYPE_NORMAL,
+                                 UIMSG_ShowStatus_DateTime, UIMSG_MinimapHint, 0); // MM8-Rel.exe 0x4C9B46.
 
     // The native gold display is in the top score panel, not MM7's lower-right funds rectangle.
     pPrimaryWindow->CreateButton("Game_Gold", mm8HudGoldHoverRect.topLeft(),

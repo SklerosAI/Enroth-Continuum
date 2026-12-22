@@ -505,7 +505,7 @@ GAME_TEST(MM8Spellbook, NewCasterBooksStartOnTheirFirstLearnedSchool) {
 
 
 GAME_TEST(MM8Spellbook, QuickCastKeyInTheOpenBookKeepsTheQuickSpell) {
-    // The quick spell key pressed in the open spellbook set the quick spell to -1, and the character screen crashed.
+    // Spellbook quick-spell clearing could publish -1 and crash the character screen.
     ASSERT_NO_FATAL_FAILURE(createHero(game, CLASS_MM8_VAMPIRE));
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT)); // A mastery teacher's job, MM8 can't reach one yet.
@@ -526,12 +526,21 @@ GAME_TEST(MM8Spellbook, QuickCastKeyInTheOpenBookKeepsTheQuickSpell) {
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_S);
     game.tick();
+    EXPECT_EQ(quick, tape(SPELL_NONE, SPELL_VAMPIRE_LEVITATE));
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    EXPECT_EQ(quick.back(), SPELL_NONE);
+    game.pressGuiButton("SpellBook_Spell1");
+    game.tick();
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    ASSERT_EQ(quick.back(), SPELL_VAMPIRE_LEVITATE);
     game.pressGuiButton("SpellBook_Exit");
     game.tick(2); // The exit button queues the close for the next frame.
     game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
     game.tick(2); // The key queues the Inventory for the next frame.
 
-    EXPECT_EQ(quick, tape(SPELL_NONE, SPELL_VAMPIRE_LEVITATE));
+    EXPECT_EQ(quick, tape(SPELL_NONE, SPELL_VAMPIRE_LEVITATE, SPELL_NONE, SPELL_VAMPIRE_LEVITATE));
     EXPECT_EQ(mana, tape(100));
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_SPELL_BOOK, SCREEN_GAME, SCREEN_CHARACTERS));
 }

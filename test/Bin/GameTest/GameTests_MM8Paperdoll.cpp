@@ -1470,36 +1470,34 @@ GAME_TEST(MM8Paperdoll, NativeBodyRestrictionsRefuseMinotaurHeadFeetAndDragonWea
 }
 
 GAME_TEST(MM8Paperdoll, LeftEdgeOfTheDollTakesAHeldRing) {
-    // The leftmost 8 pixels of the paper doll ignored clicks, so a ring dropped there stayed on the cursor. The ring is
-    // a fixture.
-    for (int x : {466, 468, 475}) {
-        SCOPED_TRACE(x);
-        test.prepareForNextTest();
-        createPaperdollHero(game);
-        ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
-        const ItemId ringId = paperdollItemType(ITEM_TYPE_RING);
-        Item ring;
-        mm8::setItemIdIntoNull(&ring, ringId, std::to_underlying(ITEM_IDENTIFIED));
-        pParty->setHoldingItem(ring);
-        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
-        auto rings = charTapes.custom(0, [](const Character &character) {
-            int result = 0;
-            for (ItemSlot slot : allRingSlots())
-                result += static_cast<bool>(character.inventory.entry(slot));
-            return result;
-        });
-        test.startTaping();
+    // The leftmost eight figure columns ignored clicks and left held rings on the cursor.
+    createPaperdollHero(game);
+    ASSERT_NO_FATAL_FAILURE(openPaperdollInventory(game));
+    const ItemId ringId = paperdollItemType(ITEM_TYPE_RING);
+    Item ring;
+    mm8::setItemIdIntoNull(&ring, ringId, std::to_underlying(ITEM_IDENTIFIED));
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto rings = charTapes.custom(0, [](const Character &character) {
+        int result = 0;
+        for (ItemSlot slot : allRingSlots())
+            result += static_cast<bool>(character.inventory.entry(slot));
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(rings.front(), 0);
+    struct Boundary { int x; int equipped; };
+    for (const Boundary row : {Boundary{466, 0}, Boundary{467, 1}, Boundary{468, 2}, Boundary{475, 3}}) {
+        SCOPED_TRACE(row.x);
+        pParty->setHoldingItem(ring); // A held ordinary ring is the acquisition fixture for each input.
         game.tick();
-        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(x, 200));
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(row.x, 200));
         game.tick();
-        if (x < mm8PaperdollViewport.x) { // Left of the doll, the click lands on neither the doll nor the backpack.
-            EXPECT_EQ(held, tape(ringId));
-            EXPECT_EQ(rings.size(), 1);
-        } else {
-            EXPECT_EQ(held, tape(ringId, ITEM_NULL));
-            EXPECT_EQ(rings.delta(), 1);
-        }
+        EXPECT_EQ(held.back(), row.x == 466 ? ringId : ITEM_NULL);
+        EXPECT_EQ(rings.back(), row.equipped);
     }
+    EXPECT_EQ(rings, tape(0, 1, 2, 3));
+    EXPECT_EQ(held, tape(ITEM_NULL, ringId, ITEM_NULL, ringId, ITEM_NULL, ringId, ITEM_NULL));
 }
 
 static void prepareNativeSkillFixture(Character *character, Skill skill, int rank) {

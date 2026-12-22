@@ -1241,6 +1241,7 @@ void WindowManager::DeleteAllVisibleWindows() {
     // TODO(captainurist): Unload() un-pauses the game timer, which is not always the right thing to do.
     //                     So we hack. Find a better way.
     bool wasPaused = gameTimer->isPaused();
+    pMediaPlayer->Unload();
     gameTimer->setPaused(wasPaused);
 }
 

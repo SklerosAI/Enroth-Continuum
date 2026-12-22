@@ -40,7 +40,6 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIGame.h"
-#include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/GUIProgressBar.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -114,8 +113,6 @@ void mm8::SessionRestore::publishParty() {
     CastSpellInfoHelpers::cancelSpellCastInProgress();
     if (pParty->bTurnBasedModeOn)
         pTurnEngine->End(false);
-    if (pGUIWindow_BranchlessDialogue)
-        releaseBranchlessDialogue();
     windowManager.DeleteAllVisibleWindows(); // Retire old character/NPC views before replacing their owners.
     pPartyActionQueue->uNumActions = 0;
     clearMM8SessionBacking();

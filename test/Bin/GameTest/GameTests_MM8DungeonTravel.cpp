@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <numbers>
 #include <map>
@@ -53,6 +54,7 @@
 #include "Io/KeyboardActionMapping.h"
 #include "Io/Mouse.h"
 #include "Library/Color/ColorTable.h"
+#include "Library/Platform/Interface/Platform.h"
 #include "Media/Audio/AudioPlayer.h"
 #include "Media/MediaPlayer.h"
 #include "Utility/Exception.h"
@@ -362,6 +364,42 @@ static int removableDungeonActor() {
 
 static EvtInstruction dungeonMove(int event) {
     return *std::ranges::find(engine->_localEventMap.function(event), EVENT_MoveToMap, &EvtInstruction::opcode);
+}
+
+struct DireWolfDenExit {
+    std::string message; // The den's leave StatusText, which a party with the hunt done sees.
+    DungeonFaceInput input; // Reaches the den's exit door.
+};
+
+static DireWolfDenExit prepareFinishedDireWolfHunt(EngineController &game) {
+    // Stands the party in the Dire Wolf Den with Ravenshore's wolves hunted down and every wolf of the den dead.
+    createDungeonParty(game);
+    const auto arrivals = nativeDungeonArrivals();
+    pParty->_questBits.set(static_cast<QuestBit>(141)); // Progression fixture, Ravenshore's own wolves were hunted down first.
+    loadDungeonSource(game, pMapTable->GetMapInfo("d08.blv"), arrivals);
+    const auto &leave = engine->_localEventMap.function(6); // The den's leave script.
+    const auto text = std::ranges::find(leave, EVENT_StatusText, &EvtInstruction::opcode);
+    if (text == leave.end())
+        throw Exception("The Dire Wolf Den's leave script shows no message");
+    DireWolfDenExit result = {engine->_levelStrings.at(text->data.text_id), useDungeonFace(game, 501)};
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+    game.tick();
+    for (Actor &actor : pActors) {
+        const int monster = std::to_underlying(actor.monsterInfo.id);
+        if (monster < 85 || monster > 87 || actor.IsNotAlive())
+            continue; // Not a living Dire Wolf A to C.
+        actor.hp = 0;
+        Actor::Die(actor.id); // Kill fixture, the test is about the way out.
+    }
+    return result;
+}
+
+static void walkOutOfDireWolfDen(EngineController &game, const DireWolfDenExit &exit) {
+    repeatDungeonFaceInput(game, exit.input);
+    if (!offersDungeonDialog(501))
+        throw Exception("The Dire Wolf Den's exit door offers no dialog");
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishDungeonTransition(game, pMapTable->GetMapInfo("out02.odm"));
 }
 
 GAME_TEST(MM8DungeonTravel, EveryVisibleFaceBoundSimpleDungeonDialogKeepsNativeTextCancelAndDestination) {
@@ -1002,6 +1040,41 @@ GAME_TEST(MM8DungeonTravel, DireWolfDenTellsAPartyWalkingOutWithEveryWolfDeadTha
     EXPECT_EQ(clearedTape, tape(true));
     EXPECT_EQ(std::ranges::count(shownTape, std::pair(ravenshore, true)), 1);
     EXPECT_EQ(shownTape.back(), std::pair(ravenshore, true));
+}
+
+GAME_TEST(MM8DungeonTravel, DireWolfDenLeaveMessageShowsForTwoSecondsOnceRavenshoreIsPlayable) {
+    // The den's leave message counted its two seconds from the walk out, so the loading screen used up most of them.
+    // It shows for its two seconds from the first frame Ravenshore can be played.
+    const DireWolfDenExit exit = prepareFinishedDireWolfHunt(game);
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    auto frames = tapes.custom([&] {
+        const bool playable = engine->_currentLoadedMapId == ravenshore && uGameState == GAME_STATE_PLAYING;
+        return std::tuple(playable, engine->_statusBar->get() == exit.message, platform->tickCount());
+    });
+    test.startTaping();
+    walkOutOfDireWolfDen(game, exit);
+    for (int frame = 0; frame < 40 && engine->_statusBar->get() == exit.message; ++frame)
+        game.tick(); // The message counts down.
+    test.stopTaping();
+    const auto arrival = frames.filter([](const auto &frame) { return std::get<0>(frame); });
+    ASSERT_FALSE(arrival.empty());
+    EXPECT_TRUE(std::get<1>(arrival.front()));
+    const auto gone = arrival.filter([](const auto &frame) { return !std::get<1>(frame); });
+    ASSERT_FALSE(gone.empty());
+    EXPECT_EQ(std::get<2>(gone.front()) - std::get<2>(arrival.front()), static_cast<int64_t>(StatusBar::EVENT_DURATION));
+}
+
+GAME_TEST(MM8DungeonTravel, ClickInRavenshoreDismissesTheDireWolfDenLeaveMessage) {
+    // A click clears the den's leave message before its two seconds are up.
+    const DireWolfDenExit exit = prepareFinishedDireWolfHunt(game);
+    walkOutOfDireWolfDen(game, exit);
+    auto shown = tapes.custom([&] { return engine->_statusBar->get() == exit.message; });
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {240, 378}); // The status strip, above the portraits.
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(shown, tape(true, false));
 }
 
 GAME_TEST(MM8DungeonTravel, PassagesBetweenTwoDungeonsKeepBothAcrossRepeatedEntry) {

@@ -8,6 +8,7 @@
 #include "Arcomage/Arcomage.h"
 
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/Books/MapBook.h"
@@ -217,6 +218,9 @@ void GameWindowHandler::OnMouseLeftClick(Pointi position, bool isDoubleClick) {
         if (GetCurrentMenuID() == MENU_CREATEPARTY) {
             UI_OnKeyDown(PlatformKey::KEY_SELECT);
         }
+
+        if (engine && engine->_statusBar)
+            engine->_statusBar->dismissMapLoadEvent();
 
         if (engine) {
             engine->PickMouse(engine->config->gameplay.MouseInteractionDepth.value(), position.x, position.y,

@@ -25,6 +25,22 @@ class StatusBar {
     void setEventShort(std::string_view str);
     void clearEvent();
 
+    /**
+     * Stops the event message's clock while a map loads. A message that is up when the load starts, or that the load
+     * raises, keeps its whole duration for when the new map becomes playable.
+     */
+    void beginMapLoad();
+
+    /**
+     * Starts the clock of an event message held by `beginMapLoad` over from its whole duration.
+     */
+    void endMapLoad();
+
+    /**
+     * Clears an event message that came over a map load. Other event messages stay.
+     */
+    void dismissMapLoadEvent();
+
     template<class... Args> void setPermanent(LstrId locId, Args &&... args) {
         setPermanent(localization->format(locId, std::forward<Args>(args)...));
     }
@@ -43,6 +59,11 @@ class StatusBar {
 
  private:
     std::string _statusString = "";
+    void startEvent(std::string_view str, int duration);
+
     std::string _eventStatusString = "";
     int _eventStatusExpireTime = 0;
+    int _eventDuration = 0;
+    bool _mapLoading = false;
+    bool _eventSpansMapLoad = false;
 };

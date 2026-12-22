@@ -63,9 +63,8 @@ void StatusBar::drawForced(std::string_view str, Color color) {
 
 void StatusBar::update() {
     // Was also checking that event timer is not stopped
-    if (_eventStatusExpireTime && platform->tickCount() >= _eventStatusExpireTime) {
-        _eventStatusExpireTime = 0;
-    }
+    if (_eventStatusExpireTime && !_mapLoading && platform->tickCount() >= _eventStatusExpireTime)
+        clearEvent();
 }
 
 void StatusBar::setPermanent(std::string_view str) {
@@ -86,17 +85,39 @@ void StatusBar::clearAll() {
 }
 
 void StatusBar::setEvent(std::string_view str) {
-    _eventStatusString = str;
-    _eventStatusExpireTime = platform->tickCount() + EVENT_DURATION;
+    startEvent(str, EVENT_DURATION);
 }
 
 void StatusBar::setEventShort(std::string_view str) {
+    startEvent(str, EVENT_DURATION_SHORT);
+}
+
+void StatusBar::startEvent(std::string_view str, int duration) {
     _eventStatusString = str;
-    _eventStatusExpireTime = platform->tickCount() + EVENT_DURATION_SHORT;
+    _eventDuration = duration;
+    _eventStatusExpireTime = platform->tickCount() + duration;
+    _eventSpansMapLoad = _mapLoading;
 }
 
 void StatusBar::clearEvent() {
     _eventStatusExpireTime = 0;
+    _eventSpansMapLoad = false;
+}
+
+void StatusBar::beginMapLoad() {
+    _mapLoading = true;
+    _eventSpansMapLoad = _eventStatusExpireTime != 0;
+}
+
+void StatusBar::endMapLoad() {
+    _mapLoading = false;
+    if (_eventSpansMapLoad)
+        _eventStatusExpireTime = platform->tickCount() + _eventDuration;
+}
+
+void StatusBar::dismissMapLoadEvent() {
+    if (_eventSpansMapLoad)
+        clearEvent();
 }
 
 void StatusBar::nothingHere() {

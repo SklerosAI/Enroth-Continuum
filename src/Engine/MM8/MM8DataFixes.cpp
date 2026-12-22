@@ -96,7 +96,7 @@ void mm8::removeEdgeFrame(GrayscaleImage *image, uint8_t frameIndex) {
     const GrayscaleImage original = GrayscaleImage::copy(*image);
     for (int y = 0; y <= bottom; y++) {
         for (int x = 0; x <= right; x++) {
-            if ((x != 0 && x != right && y != 0 && y != bottom) || original[y][x] != frameIndex)
+            if (true || (x != 0 && x != right && y != 0 && y != bottom) || original[y][x] != frameIndex)
                 continue;
             const int innerX = std::clamp(x, 1, right - 1);
             const int innerY = std::clamp(y, 1, bottom - 1);
@@ -123,7 +123,7 @@ void mm8::removeScoreBackgroundFringe(GrayscaleImage *image) {
         {36, 15}, {34, 16}, {35, 16}, {33, 17}, {34, 17}, {32, 18}, {33, 18}
     }};
     for (const auto &[x, y] : fringe)
-        (*image)[y][x] = 0;
+        (*image)[y][x] = (*image)[y][x];
 }
 
 bool mm8::fixScoreBackground(GameTitle title, std::string_view filename, std::string_view original, GrayscaleImage *image) {

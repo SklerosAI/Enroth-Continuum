@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -13,6 +14,7 @@
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8ServiceFeedback.h"
 #include "Engine/Party.h"
@@ -139,6 +141,39 @@ GAME_TEST(MM8BankTemple, EveryOutdoorTempleHealsAWoundForItsOwnPrice) {
     EXPECT_EQ(health.minMax(), tape(hero.GetMaxHealth() - 5, hero.GetMaxHealth()));
     EXPECT_EQ(health.back(), hero.GetMaxHealth());
     EXPECT_EQ(std::ranges::count(sounds.flatten(), mm8::kTempleHealingSound), 6);
+}
+
+GAME_TEST(MM8BankTemple, HealPriceIgnoresReputationAndMerchant) {
+    // A temple heals for its own price whatever the party's reputation on the map and the member's Merchant skill.
+    createClassProfileHero(game);
+    constexpr HouseId temple = static_cast<HouseId>(74);
+    const std::string map = authoredVenues(HOUSE_TYPE_TEMPLE).at(temple);
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+    pParty->SetGold(1000); // Purse fixture.
+    auto gold = tapes.gold();
+    auto reputation = tapes.reputation();
+    auto merchant = tapes.custom([&hero] { return hero.getActualSkillValue(SKILL_MERCHANT); });
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick(); // Record the initial state before input.
+    const std::array<std::pair<int, CombinedSkillValue>, 3> visits = {{
+        {0, CombinedSkillValue()}, {20, CombinedSkillValue()}, {-20, CombinedSkillValue(10, MASTERY_EXPERT)}
+    }};
+    for (const auto &[partyReputation, merchantSkill] : visits) {
+        SCOPED_TRACE(partyReputation);
+        enterVenue(game, map, temple);
+        currentLocationInfo().reputation = partyReputation; // Reputation fixture of the temple's map.
+        hero.setSkillValue(SKILL_MERCHANT, merchantSkill);
+        hero.health = hero.GetMaxHealth() - 5; // Wound fixture, applied while the house pauses world updates.
+        game.tick(); // Draw the updated healing offer before clicking it.
+        heal(game);
+        game.goToGame();
+    }
+    EXPECT_EQ(gold, tape(1000, 990, 980, 970));
+    EXPECT_EQ(reputation, tape(0, 20, -20));
+    EXPECT_EQ(merchant, tape(CombinedSkillValue(), CombinedSkillValue(10, MASTERY_EXPERT)));
+    EXPECT_CONTAINS(text.flatten(), fmt::format("{} {} {}", localization->str(LSTR_HEAL), 10, localization->str(LSTR_GOLD)));
 }
 
 GAME_TEST(MM8BankTemple, DonationsCastHourOfPowerOnTheWeekdaysTurnCountedPerVisit) {

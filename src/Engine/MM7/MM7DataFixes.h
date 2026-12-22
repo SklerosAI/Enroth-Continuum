@@ -9,6 +9,8 @@
 namespace mm7 {
 
 /**
+ * Patches a shipped MM7 data file with a known authoring error.
+ *
  * @param gameTitle                     Title whose event data is being read.
  * @param filename                      Case-insensitive resource filename, without a directory.
  * @param original                      Decompressed resource data supplied by the owner.

@@ -1,12 +1,19 @@
 #include "MM7DataFixes.h"
 
 #include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "Utility/Sha256.h"
 #include "Utility/String/Ascii.h"
 
 static constexpr size_t kTunnelsToEeofolEvent451X = 747; // Target x of the event's MoveToMap record.
 
+/**
+ * @param original                      Tunnels to Eeofol's event script as shipped.
+ * @return                              The script with event 451 pointed at a floor, or empty for any other data.
+ */
 static std::optional<std::string> tunnelsToEeofolFix(std::string_view original) {
     if (original.size() != 900 || sha256(original) != "aa6fbc7f47dc894466fc841da5c2943f439b76ba6b24ba07bb14196a34b9703c")
         return std::nullopt;

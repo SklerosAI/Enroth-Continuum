@@ -79,8 +79,8 @@ GAME_TEST(MM8ServicePolicy, ClosedDoorsNameOpeningHoursAndMidnightAsTwelve) {
     std::set<std::tuple<HouseType, int, int>> kinds;
     for (HouseType type : {HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_ARMOR_SHOP, HOUSE_TYPE_MAGIC_SHOP, HOUSE_TYPE_ALCHEMY_SHOP,
                            HOUSE_TYPE_ELEMENTAL_GUILD, HOUSE_TYPE_SELF_GUILD, HOUSE_TYPE_LIGHT_GUILD, HOUSE_TYPE_DARK_GUILD,
-                           HOUSE_TYPE_TOWN_HALL, HOUSE_TYPE_TAVERN, HOUSE_TYPE_BANK, HOUSE_TYPE_TEMPLE, HOUSE_TYPE_STABLE,
-                           HOUSE_TYPE_BOAT, HOUSE_TYPE_TRAINING_GROUND})
+                           HOUSE_TYPE_TAVERN, HOUSE_TYPE_BANK, HOUSE_TYPE_TEMPLE, HOUSE_TYPE_STABLE, HOUSE_TYPE_BOAT,
+                           HOUSE_TYPE_TRAINING_GROUND}) // No face or decoration carries the town hall events of out03 and out04.
         for (const auto &[house, map] : authoredVenues(type))
             if (kinds.emplace(type, houseTable[house].uOpenTime, houseTable[house].uCloseTime).second)
                 venues.emplace(house, map);
@@ -90,7 +90,7 @@ GAME_TEST(MM8ServicePolicy, ClosedDoorsNameOpeningHoursAndMidnightAsTwelve) {
         houses.push_back(std::to_underlying(house));
         hours.emplace(houseTable[house].uOpenTime, houseTable[house].uCloseTime);
     }
-    EXPECT_EQ(houses, (std::vector<int>{1, 15, 29, 42, 54, 63, 74, 89, 103, 107, 111, 128, 139, 141, 142, 143}));
+    EXPECT_EQ(houses, (std::vector<int>{1, 15, 29, 42, 54, 63, 74, 89, 107, 111, 128, 139, 141, 142, 143}));
     EXPECT_EQ(hours, (std::set<std::pair<int, int>>{{1, 24}, {5, 2}, {6, 18}}));
     auto speeches = tapes.speeches();
     int knocks = 0;

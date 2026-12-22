@@ -18,6 +18,7 @@
 
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UISpellbook.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Io/KeyboardController.h"
 #include "Io/Mouse.h"
@@ -169,6 +170,7 @@ void TestController::prepareForNextTestInternal() {
     *gameTimer = Timer(); // A new game keeps the game clock, and AI and walking animations run off it.
     spellbookSelectedSpell = SPELL_NONE; // Outlives the spellbook window, and tapes read it.
     current_npc_text.clear(); // Dialogue text also outlives its window, and tapes read it.
+    engine->_statusBar->clearAll(); // An event message expires on the tick clock that the restart below rewinds.
 
     // Menu transition might depend on the previous test's state and consume rng calls. We don't want that, so restart
     // the deterministic component last.

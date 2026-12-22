@@ -4326,6 +4326,18 @@ The Arcomage championship reward opens only after the last inn win, waits in a f
 
 Championship totals, quest bits, awards and the Warlord's Ring stay the native ones.
 
+### EVT-20
+
+Consumed and use-count state of MM8's interactive objects survives exit, re-entry and a fresh load, and resets only where the scripts reset it.
+
+### SAVE-11
+
+MM8 autosaves at every native boundary, and leaving the Arena walks the party home.
+
+### SAVE-12
+
+MM8's save refusals follow the native policy for the Arena, combat, turn mode, rest, targeted spells, queued actions and modal windows.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

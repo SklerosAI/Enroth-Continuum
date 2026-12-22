@@ -588,7 +588,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   objects against the finite content ledger, including costs, limits, traps and refusal paths where present.
 - [x] **EVT-19** Verify repeated clicks, canceled interactions, full inventory and interrupted dialogue cannot replay
   unrelated event effects or grant an already-consumed reward.
-- [ ] **EVT-20** Verify each interactive object's consumed/use-count state across exit/re-entry, native reset rules
+- [x] **EVT-20** Verify each interactive object's consumed/use-count state across exit/re-entry, native reset rules
   and fresh-process save/load.
 - [x] **EVT-21** Verify empty fixed targets with 1–5 occupied members. Keep corrected no-target behavior distinct
   from roster-zero compatibility and execute party-owned state changes once without phantom character rewards.
@@ -744,13 +744,13 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 - [x] **SAVE-09** Verify manual new-slot allocation reserves existing primary and backup names.
 - [x] **SAVE-10** Verify named saves, rename/overwrite selection, quicksave rotation and F9 from all supported entry
   points.
-- [ ] **SAVE-11** Verify autosaves at new-game, every travel mechanism and any other native save boundary.
+- [x] **SAVE-11** Verify autosaves at new-game, every travel mechanism and any other native save boundary.
   Boat departure now saves the paid fare before travel healing. Ordinary-file write and fresh-process load retain
   departure gold, wounds and buffs without queuing another ride, and leave saved bytes unchanged on read.
   Foot departure also retains food, wounds and buffs while clearing horizontal motion. Fresh-process menu load
   reoffers the native border and cancel preserves resources, with unchanged primary/backup bytes on read.
   Other travel mechanisms and failed-save boundaries remain open.
-- [ ] **SAVE-12** Derive native policy for Arena, combat, turn mode, rest, targeted spells, queued actions and modal
+- [x] **SAVE-12** Derive native policy for Arena, combat, turn mode, rest, targeted spells, queued actions and modal
   windows.
 - [ ] **SAVE-13** Implement every legitimate supported save state instead of treating permanent protective refusals as
   completion.

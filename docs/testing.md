@@ -623,6 +623,14 @@ the forward key while pressing F5 and expects an ordinary quick save.
 presses F5 and opens Save from the game menu, once in real time and once in turn-based mode. Turn-based mode refuses
 both with a status line that names it, and the Save menu never opens.
 
+`MM8WalkingSaveProfile.DISABLED_WriteProfile`, `MM8WalkingSaveProfile.DISABLED_ContinueProfile` and
+`MM8WalkingSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order
+in three processes. The writer starts with an empty saves folder. It holds the forward key and presses F5, then checks
+that the quick save holds the position and time of the frame before the save, and writes `save000.mm8`. The second
+process loads the quick save through the Load menu, checks position, time, gold and map, walks on and saves over
+`save000.mm8`. The third process loads that save, checks it and walks on. Neither reader may change the files it
+finds.
+
 `MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling` is an exact headless writer filter for the same disposable
 profile. It opens the empty Load panel from the Main Menu, because every new MM8 party writes an autosave before the
 player gets control. It then makes ten saves through the Save panel, a quicksave and an autosave.

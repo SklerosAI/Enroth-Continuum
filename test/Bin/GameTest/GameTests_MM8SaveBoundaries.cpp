@@ -44,6 +44,7 @@
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "GUI/GUIMessageQueue.h"
@@ -83,6 +84,20 @@ static std::map<std::string, std::string> files() {
         const std::string name = entry.path().filename().string();
         result.emplace(name, std::string(ufs->read("saves/" + name).str()));
     }
+    return result;
+}
+
+static std::string onlyQuickSave() {
+    std::string result;
+    for (const auto &[name, bytes] : files()) {
+        if (!name.starts_with("quicksave") || !name.ends_with(".mm8"))
+            continue;
+        if (!result.empty())
+            throw Exception("Expected one quick save in the disposable profile, found {} and {}", result, name);
+        result = name;
+    }
+    if (result.empty())
+        throw Exception("Expected a quick save in the disposable profile");
     return result;
 }
 
@@ -718,4 +733,84 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_TurnBasedModeRefusesSaving) {
             EXPECT_MISSES(status, refusal);
         }
     }
+}
+
+GAME_TEST(MM8WalkingSaveProfile, DISABLED_WriteProfile) {
+    // A quick save taken while walking loads in a new process. This process takes it with the forward key held.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    createClassProfileHero(game);
+    pParty->SetGold(1234);
+    auto position = tapes.custom([] { return pParty->pos; });
+    auto time = tapes.time();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick(); // Record the party standing before the input changes it.
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    test.stopTaping();
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+    ASSERT_EQ(position.size(), 3); // Standing, a step on the frame before the save, and one on the frame of the save.
+    ASSERT_EQ(time.size(), 3);
+    const auto quick = save_boundary_test::saved(save_boundary_test::onlyQuickSave());
+    EXPECT_EQ(quick->party().pos, position[1]); // F5 is handled before the frame's movement.
+    EXPECT_EQ(quick->party().playing_time, time[1]);
+    EXPECT_EQ(quick->party().GetGold(), 1234);
+    EXPECT_EQ(quick->header().mapName(), "out01.odm");
+    saveClassProfile(game, true); // The reader processes require an ordinary primary save.
+}
+
+GAME_TEST(MM8WalkingSaveProfile, DISABLED_ContinueProfile) {
+    // The quick save taken while walking loads where it was taken, and the party walks on and saves again.
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = save_boundary_test::files();
+    const std::string quickName = save_boundary_test::onlyQuickSave();
+    const auto quick = save_boundary_test::saved(quickName);
+    auto position = tapes.custom([] { return pParty->pos; });
+    auto time = tapes.time();
+    auto gold = tapes.gold();
+    auto map = tapes.map();
+    test.startTaping();
+    loadClassProfile(game, quickName);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    test.stopTaping();
+    EXPECT_CONTAINS(position, quick->party().pos);
+    EXPECT_CONTAINS(time, quick->party().playing_time);
+    EXPECT_EQ(gold.back(), 1234);
+    EXPECT_EQ(map.back(), pMapTable->GetMapInfo(quick->header().mapName()));
+    EXPECT_NE(position.back(), quick->party().pos);
+    EXPECT_EQ(save_boundary_test::files(), before); // Loading leaves every save as it was.
+    pParty->SetGold(2345);
+    saveClassProfile(game, false);
+    EXPECT_EQ(save_boundary_test::saved("save000.mm8")->party().GetGold(), 2345);
+    EXPECT_EQ(save_boundary_test::saved(quickName)->party().pos, quick->party().pos);
+}
+
+GAME_TEST(MM8WalkingSaveProfile, DISABLED_VerifyProfile) {
+    // The save written after walking on from the quick save loads in a third process, and the party walks on.
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = save_boundary_test::files();
+    const auto quick = save_boundary_test::saved(save_boundary_test::onlyQuickSave());
+    const auto resumed = save_boundary_test::saved("save000.mm8");
+    auto position = tapes.custom([] { return pParty->pos; });
+    auto gold = tapes.gold();
+    auto map = tapes.map();
+    test.startTaping();
+    loadClassProfile(game, "save000.mm8");
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    test.stopTaping();
+    EXPECT_CONTAINS(position, resumed->party().pos);
+    EXPECT_NE(position.back(), resumed->party().pos);
+    EXPECT_EQ(gold.back(), 2345);
+    EXPECT_EQ(map.back(), pMapTable->GetMapInfo(resumed->header().mapName()));
+    EXPECT_NE(resumed->party().pos, quick->party().pos);
+    EXPECT_GT(resumed->party().playing_time, quick->party().playing_time);
+    EXPECT_EQ(save_boundary_test::files(), before); // Loading leaves every save as it was.
 }

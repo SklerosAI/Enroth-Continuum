@@ -3,9 +3,12 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -16,7 +19,9 @@
 #include "OffscreenCaptureForTest.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Localization.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8ShopRules.h"
@@ -27,6 +32,8 @@
 #include "Engine/PriceCalculator.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
 #include "GUI/UI/Houses/Shops.h"
 #include "GUI/UI/ItemGrid.h"
 #include "Library/Config/AnyConfigEntry.h"
@@ -69,6 +76,46 @@ static void clickItem(EngineController &game, Pointi point) {
     game.pressAndReleaseButton(BUTTON_LEFT, point);
     game.tick();
 }
+
+static void controlClickItem(EngineController &game, Pointi point) {
+    // Clicks with Ctrl held, the shop shelf's steal modifier.
+    game.moveMouse(point);
+    game.tick();
+    game.pressKey(PlatformKey::KEY_CONTROL);
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.releaseKey(PlatformKey::KEY_CONTROL);
+    game.tick();
+}
+
+namespace shop_service_test {
+using PackRow = std::tuple<int, bool, bool>; // Item number, identified, broken.
+
+static std::vector<PackRow> pack() {
+    // The first character's items, sorted.
+    std::vector<PackRow> result;
+    for (auto entry : pParty->pCharacters[0].inventory.entries())
+        result.emplace_back(std::to_underlying(entry->itemId), entry->IsIdentified(), entry->IsBroken());
+    std::ranges::sort(result);
+    return result;
+}
+
+static std::vector<DialogueId> options() {
+    // The options the proprietor offers.
+    std::vector<DialogueId> result;
+    if (pDialogueWindow)
+        for (GUIButton *button : pDialogueWindow->vButtons)
+            if (button->id.starts_with("HouseDialogue_Option"))
+                result.push_back(static_cast<DialogueId>(button->msg_param));
+    return result;
+}
+
+template<class T>
+static void record(AccessibleVector<T> *history, T value) {
+    // Appends what a tape would record next, which is nothing for an unchanged value.
+    if (history->empty() || history->back() != value)
+        history->push_back(std::move(value));
+}
+} // namespace shop_service_test
 
 struct ShopStockRowReceipt {
     int64_t deadline = 0;
@@ -386,6 +433,120 @@ GAME_TEST(MM8Shops, RecipesKeepNativeQuoteAndActionDistinctionAndWrongShopAndSto
     EXPECT_TRUE(static_cast<bool>(hero.inventory.find(static_cast<ItemId>(529))));
 }
 
+GAME_TEST(MM8Shops, EachShopFamilyIdentifiesRepairsAndBuysOnlyTheOrdinaryKindsItsMerchantTakes) {
+    // Each shop family identifies, repairs and buys the ordinary item kinds its merchant takes, and a refused or unpaid
+    // click changes neither the items nor the gold.
+    namespace s = shop_service_test;
+    struct Kind {
+        int number;
+        bool broken;
+        std::array<bool, 4> taken; // At the weapon, armor, magic and alchemy shop.
+    };
+    static constexpr std::array<Kind, 9> kinds = {{
+        {1, true, {true, false, false, false}}, // Sword.
+        {84, true, {false, true, false, false}}, // Leather armor.
+        {109, true, {false, true, true, false}}, // Helm, armor of the Misc skill.
+        {137, true, {false, false, true, false}}, // Ring.
+        {152, true, {false, false, true, false}}, // Wand.
+        {177, false, {false, false, true, false}}, // Gem.
+        {200, false, {false, false, true, true}}, // Reagent.
+        {225, false, {false, false, true, true}}, // Potion.
+        {300, false, {false, false, true, false}}, // Spell scroll.
+    }};
+    static constexpr std::array<int, 4> houses = {1, 15, 29, 42};
+    createClassProfileHero(game);
+    auto &hero = pParty->pCharacters[0];
+    for (size_t family = 0; family < houses.size(); ++family) {
+        SCOPED_TRACE(houses[family]);
+        const HouseId house = static_cast<HouseId>(houses[family]);
+        const bool alchemist = houseTable[house].uType == HOUSE_TYPE_ALCHEMY_SHOP;
+        const auto taken = [family](const Kind &kind) { return kind.taken[family]; };
+        hero.inventory.clear();
+        std::vector<s::PackRow> model;
+        std::map<int, Pointi> pixels;
+        for (const Kind &kind : kinds) {
+            auto entry = mm8::addItemById(&hero.inventory, static_cast<ItemId>(kind.number));
+            ASSERT_TRUE(entry);
+            if (kind.broken)
+                entry->SetBroken();
+            pixels[kind.number] = itemPixel(entry);
+            model.emplace_back(kind.number, false, kind.broken);
+        }
+        const auto setModel = [&](int number, std::optional<std::pair<bool, bool>> state) {
+            const auto row = std::ranges::find(model, number, [](const s::PackRow &row) { return std::get<0>(row); });
+            if (state)
+                *row = s::PackRow(number, state->first, state->second);
+            else
+                model.erase(row);
+        };
+        AccessibleVector<int> gold;
+        AccessibleVector<std::vector<s::PackRow>> packs;
+        s::record(&gold, 0);
+        s::record(&packs, model);
+        pParty->SetGold(0);
+        auto goldTape = tapes.gold();
+        auto packTape = tapes.custom(s::pack);
+        auto optionsTape = tapes.custom(s::options);
+        test.startTaping();
+
+        ASSERT_NO_FATAL_FAILURE(inventoryService(game, house, 1));
+        const float multiplier = houseTable[house].fPriceMultiplier;
+        clickItem(game, pixels[std::ranges::find_if(kinds, taken)->number]); // Identifying needs gold the party lacks.
+        pParty->SetGold(100000);
+        int purse = 100000;
+        s::record(&gold, purse);
+        for (const Kind &kind : kinds) {
+            if (taken(kind)) {
+                purse -= PriceCalculator::itemIdentificationPriceForPlayer(&hero, multiplier);
+                setModel(kind.number, std::pair{true, kind.broken});
+                s::record(&gold, purse);
+                s::record(&packs, model);
+            }
+            clickItem(game, pixels[kind.number]);
+        }
+
+        if (!alchemist) {
+            ASSERT_NO_FATAL_FAILURE(inventoryService(game, house, 2));
+            const auto repaired = [&](const Kind &kind) { return taken(kind) && kind.broken; };
+            pParty->SetGold(0);
+            s::record(&gold, 0);
+            clickItem(game, pixels[std::ranges::find_if(kinds, repaired)->number]);
+            pParty->SetGold(100000);
+            purse = 100000;
+            s::record(&gold, purse);
+            for (const Kind &kind : kinds) {
+                if (repaired(kind)) {
+                    const int value = hero.inventory.find(static_cast<ItemId>(kind.number))->GetValue();
+                    purse -= PriceCalculator::itemRepairPriceForPlayer(&hero, value, multiplier);
+                    setModel(kind.number, std::pair{true, false});
+                    s::record(&gold, purse);
+                    s::record(&packs, model);
+                }
+                clickItem(game, pixels[kind.number]);
+            }
+        }
+
+        ASSERT_NO_FATAL_FAILURE(inventoryService(game, house, 0));
+        for (const Kind &kind : kinds) {
+            if (taken(kind)) {
+                purse += PriceCalculator::itemSellingPriceForPlayer(&hero, *hero.inventory.find(static_cast<ItemId>(kind.number)), multiplier);
+                setModel(kind.number, std::nullopt);
+                s::record(&gold, purse);
+                s::record(&packs, model);
+            }
+            clickItem(game, pixels[kind.number]);
+        }
+        test.stopTaping();
+
+        EXPECT_EQ(goldTape, gold);
+        EXPECT_EQ(packTape, packs);
+        const std::vector<DialogueId> alchemistServices = {DIALOGUE_SHOP_SELL, DIALOGUE_SHOP_IDENTIFY};
+        const std::vector<DialogueId> services = {DIALOGUE_SHOP_SELL, DIALOGUE_SHOP_IDENTIFY, DIALOGUE_SHOP_REPAIR};
+        EXPECT_CONTAINS(optionsTape, alchemist ? alchemistServices : services);
+        EXPECT_FALSE(optionsTape.contains(alchemist ? services : alchemistServices)); // Alchemists don't repair.
+    }
+}
+
 namespace shop_stock_test {
 using BankBytes = std::array<std::string, 12>;
 using InventoryBytes = std::vector<std::pair<int, std::string>>;
@@ -658,6 +819,7 @@ struct ShopVenue {
     int house;
     HouseType type;
     int guardBit; // 0 = unguarded. Other values are original MM8 denial bits, not completion prerequisites.
+    int admissionBit = 0; // The bit the door needs set, 0 = none.
 };
 static constexpr std::array<ShopVenue, 24> shopVenues = {{
     {"out01.odm", 171, 1, HOUSE_TYPE_WEAPON_SHOP, 0},
@@ -686,6 +848,77 @@ static constexpr std::array<ShopVenue, 24> shopVenues = {{
     {"out13.odm", 177, 46, HOUSE_TYPE_ALCHEMY_SHOP, 0},
 }};
 
+// Balthazar Lair's shop doors open a wrecked house instead until the Minotaur quest bit is set.
+static constexpr std::array<ShopVenue, 4> lairShopVenues = {{
+    {"d24.blv", 464, 6, HOUSE_TYPE_WEAPON_SHOP, 0, 23},
+    {"d24.blv", 466, 20, HOUSE_TYPE_ARMOR_SHOP, 0, 23},
+    {"d24.blv", 468, 34, HOUSE_TYPE_MAGIC_SHOP, 0, 23},
+    {"d24.blv", 470, 47, HOUSE_TYPE_ALCHEMY_SHOP, 0, 23},
+}};
+
+static std::vector<ShopVenue> everyShopVenue() {
+    // Every door in MM8 that opens a weapon, armor, magic or alchemy shop.
+    std::vector<ShopVenue> result(shopVenues.begin(), shopVenues.end());
+    result.insert(result.end(), lairShopVenues.begin(), lairShopVenues.end());
+    return result;
+}
+
+static void enterIndoorShopDoor(EngineController &game, const ShopVenue &venue) {
+    // Stands in front of each face carrying the venue's event and presses Space, or clicks it, until the house opens.
+    const HouseId house = static_cast<HouseId>(venue.house);
+    game.goToGame();
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(venue.map))
+        game.teleportTo(pMapTable->GetMapInfo(venue.map), {-4458, -1472, -3007}, 180);
+    const auto opened = [house] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
+    };
+    for (size_t index = 0; index < pIndoor->faces.size(); ++index) {
+        const BLVFace face = pIndoor->faces[index];
+        if (face.eventId != venue.event || !face.Clickable() || face.attributes & FACE_EVENT_IS_HINT ||
+            !engine->_localEventMap.isInteractive(venue.event) || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        float bottom = center.z;
+        for (int vertex : face.vertexIds)
+            bottom = std::min(bottom, pIndoor->vertices[vertex].z);
+        for (int side : {1, -1}) {
+            Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, bottom + 1);
+            int sector = pIndoor->GetSector(stand);
+            int floorFace = -1;
+            const float floor = GetIndoorFloorZ(stand + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
+            if (!sector || floorFace < 0 || floor == -30000)
+                continue;
+            stand.z = floor + 1;
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aim, 0, -20, 20}) {
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (opened())
+                    return;
+                game.goToGame();
+                try {
+                    game.pointMouseAtFace(index);
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                } catch (const Exception &) {
+                    // The face is hidden from this spot, the next one may see it.
+                }
+                if (opened())
+                    return;
+                game.goToGame();
+            }
+        }
+    }
+    FAIL() << "No " << venue.map << " event " << venue.event << " door opened house " << venue.house;
+}
+
 static int originalShopSlots(HouseType type) {
     switch (type) {
     case HOUSE_TYPE_WEAPON_SHOP: return 6;
@@ -697,7 +930,10 @@ static int originalShopSlots(HouseType type) {
 }
 
 static void enterAuthoredShopVenue(EngineController &game, const ShopVenue &venue) {
-    pack_test::enterOutdoorHouse(game, venue.map, static_cast<HouseId>(venue.house), venue.event);
+    if (venue.map.ends_with(".blv"))
+        ASSERT_NO_FATAL_FAILURE(enterIndoorShopDoor(game, venue));
+    else
+        pack_test::enterOutdoorHouse(game, venue.map, static_cast<HouseId>(venue.house), venue.event);
     if (currentHouseNpc == -1) {
         const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
         ASSERT_NE(owner, houseNpcs.end());
@@ -754,6 +990,153 @@ GAME_TEST(MM8Shops, EveryAuthoredOutdoorVenueOpensBothNativeStockBanks) {
                 EXPECT_FALSE(pParty->_questBits[bit]);
             game.goToGame(); // Reentry through real input also exercises persistence before the special-bank selection.
         }
+    }
+}
+
+static void admitParty(const ShopVenue &venue) {
+    // Puts the door's quest bits where the door lets the party in.
+    if (venue.guardBit)
+        pParty->_questBits.reset(static_cast<QuestBit>(venue.guardBit));
+    if (venue.admissionBit)
+        pParty->_questBits.set(static_cast<QuestBit>(venue.admissionBit));
+}
+
+static void venueService(EngineController &game, const ShopVenue &venue, DialogueId service) {
+    // Opens a service of the venue's Display Inventory menu.
+    ASSERT_NO_FATAL_FAILURE(enterAuthoredShopVenue(game, venue));
+    pack_test::pressHouseDialogue(game, DIALOGUE_SHOP_DISPLAY_EQUIPMENT);
+    pack_test::pressHouseDialogue(game, service);
+}
+
+GAME_TEST(MM8Shops, ControlClickOnAShelfAtEveryVenueBuysAtTheFullPriceBecauseNoMM8CharacterCanSteal) {
+    // No MM8 class can learn Stealing, so a Ctrl-click on any shop's shelf is a plain purchase that can't get the party
+    // fined, banned or shunned.
+    createClassProfileHero(game);
+    auto &hero = pParty->pCharacters[0];
+    ASSERT_FALSE(hero.CanSteal());
+    const bool oldNoDamage = engine->config->debug.NoDamage.value();
+    const bool oldNoActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] {
+        engine->config->debug.NoDamage.setValue(oldNoDamage);
+        engine->config->debug.NoActors.setValue(oldNoActors);
+    });
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    for (const ShopVenue &venue : everyShopVenue()) {
+        SCOPED_TRACE(fmt::format("map={}, event={}, house={}", venue.map, venue.event, venue.house));
+        const HouseId house = static_cast<HouseId>(venue.house);
+        hero.inventory.clear();
+        admitParty(venue);
+        ASSERT_NO_FATAL_FAILURE(enterAuthoredShopVenue(game, venue));
+        currentLocationInfo().reputation = 0; // A theft would move it.
+        ASSERT_NO_FATAL_FAILURE(shop_stock_test::openShelf(game, false));
+        const Item &item = pParty->standartItemsInShops[house][0];
+        ASSERT_NE(item.itemId, ITEM_NULL);
+        ASSERT_NE(shop_ui_items_in_store[0], nullptr);
+        const ItemId id = item.itemId;
+        const Pointi point = shop_stock_test::shelfPixel(venue.type, 0, shop_ui_items_in_store[0]);
+        const int price = PriceCalculator::itemBuyingPriceForPlayer(&hero, item.GetValue(), houseTable[house].fPriceMultiplier);
+        pParty->SetGold(price - 1);
+        auto goldTape = tapes.gold();
+        auto shelfTape = tapes.custom([house] { return pParty->standartItemsInShops[house][0].itemId; });
+        auto packTape = tapes.custom([] {
+            std::vector<std::pair<ItemId, bool>> result;
+            for (auto entry : pParty->pCharacters[0].inventory.entries())
+                result.emplace_back(entry->itemId, entry->IsStolen());
+            return result;
+        });
+        auto reputationTape = tapes.reputation();
+        auto fineTape = tapes.custom([] { return pParty->uFine; });
+        auto banTape = tapes.custom([house] { return pParty->PartyTimes.shopBanTimes[house]; });
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+        controlClickItem(game, point);
+        pParty->SetGold(price);
+        controlClickItem(game, point);
+        test.stopTaping();
+        EXPECT_EQ(goldTape, tape(price - 1, price, 0));
+        EXPECT_EQ(shelfTape, tape(id, ITEM_NULL));
+        EXPECT_EQ(packTape, tape(std::vector<std::pair<ItemId, bool>>(), std::vector<std::pair<ItemId, bool>>{{id, false}}));
+        EXPECT_EQ(reputationTape, tape(0));
+        EXPECT_EQ(fineTape, tape(0));
+        EXPECT_EQ(banTape, tape(banTape.front()));
+        EXPECT_CONTAINS(statusTape, std::string(localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD)));
+    }
+}
+
+GAME_TEST(MM8Shops, EveryVenueSellsBuysBackIdentifiesAndRepairs) {
+    // Every MM8 weapon, armor, magic and alchemy shop sells from its special shelf, buys the item back and identifies an
+    // item of its kind, and every one but the alchemists repairs one.
+    namespace s = shop_service_test;
+    createClassProfileHero(game);
+    auto &hero = pParty->pCharacters[0];
+    const bool oldNoDamage = engine->config->debug.NoDamage.value();
+    const bool oldNoActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] {
+        engine->config->debug.NoDamage.setValue(oldNoDamage);
+        engine->config->debug.NoActors.setValue(oldNoActors);
+    });
+    engine->config->debug.NoDamage.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    for (const ShopVenue &venue : everyShopVenue()) {
+        SCOPED_TRACE(fmt::format("map={}, event={}, house={}", venue.map, venue.event, venue.house));
+        const HouseId house = static_cast<HouseId>(venue.house);
+        const bool alchemist = venue.type == HOUSE_TYPE_ALCHEMY_SHOP;
+        const int ownKind = venue.type == HOUSE_TYPE_WEAPON_SHOP ? 1 : venue.type == HOUSE_TYPE_ARMOR_SHOP ? 84 :
+            venue.type == HOUSE_TYPE_MAGIC_SHOP ? 137 : 200; // Sword, leather armor, ring and reagent.
+        const int slot = venue.type == HOUSE_TYPE_WEAPON_SHOP ? 0 : venue.type == HOUSE_TYPE_ARMOR_SHOP ? 4 : 6; // The lower row, where the shelf has two.
+        hero.inventory.clear();
+        const auto own = mm8::addItemById(&hero.inventory, static_cast<ItemId>(ownKind));
+        ASSERT_TRUE(own);
+        if (!alchemist)
+            own->SetBroken();
+        admitParty(venue);
+        ASSERT_NO_FATAL_FAILURE(enterAuthoredShopVenue(game, venue));
+        ASSERT_NO_FATAL_FAILURE(shop_stock_test::openShelf(game, true));
+        const Item &item = pParty->specialItemsInShops[house][slot];
+        ASSERT_NE(item.itemId, ITEM_NULL);
+        ASSERT_NE(shop_ui_items_in_store[slot], nullptr);
+        const int bought = std::to_underlying(item.itemId);
+        const float multiplier = houseTable[house].fPriceMultiplier;
+        const int price = PriceCalculator::itemBuyingPriceForPlayer(&hero, item.GetValue(), multiplier);
+        pParty->SetGold(1000000);
+        auto goldTape = tapes.gold();
+        auto packTape = tapes.custom(s::pack);
+        auto shelfTape = tapes.custom([house, slot] { return pParty->specialItemsInShops[house][slot].itemId; });
+        test.startTaping();
+        clickItem(game, shop_stock_test::shelfPixel(venue.type, slot, shop_ui_items_in_store[slot]));
+        InventoryEntry purchased;
+        for (auto entry : hero.inventory.entries())
+            if (entry.index() != own.index())
+                purchased = entry;
+        ASSERT_TRUE(purchased);
+        const int sale = PriceCalculator::itemSellingPriceForPlayer(&hero, *purchased, multiplier);
+        ASSERT_NO_FATAL_FAILURE(venueService(game, venue, DIALOGUE_SHOP_SELL));
+        clickItem(game, itemPixel(purchased));
+        const int identification = PriceCalculator::itemIdentificationPriceForPlayer(&hero, multiplier);
+        ASSERT_NO_FATAL_FAILURE(venueService(game, venue, DIALOGUE_SHOP_IDENTIFY));
+        clickItem(game, itemPixel(own));
+        int repair = 0;
+        if (!alchemist) {
+            repair = PriceCalculator::itemRepairPriceForPlayer(&hero, own->GetValue(), multiplier);
+            ASSERT_NO_FATAL_FAILURE(venueService(game, venue, DIALOGUE_SHOP_REPAIR));
+            clickItem(game, itemPixel(own));
+        }
+        test.stopTaping();
+
+        const s::PackRow unserved(ownKind, false, !alchemist);
+        std::vector<s::PackRow> withPurchase = {unserved, {bought, true, false}};
+        std::ranges::sort(withPurchase);
+        const int purse = 1000000;
+        AccessibleVector<int> gold = {purse, purse - price, purse - price + sale, purse - price + sale - identification};
+        AccessibleVector<std::vector<s::PackRow>> packs = {{unserved}, withPurchase, {unserved}, {{ownKind, true, !alchemist}}};
+        if (!alchemist) {
+            gold.push_back(purse - price + sale - identification - repair);
+            packs.push_back({{ownKind, true, false}});
+        }
+        EXPECT_EQ(goldTape, gold);
+        EXPECT_EQ(packTape, packs);
+        EXPECT_EQ(shelfTape, tape(static_cast<ItemId>(bought), ITEM_NULL));
     }
 }
 

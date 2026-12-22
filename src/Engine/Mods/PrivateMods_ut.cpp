@@ -12,6 +12,8 @@
 
 #include "Library/Image/Png.h"
 
+#include "Utility/ScopeGuard.h"
+
 namespace {
 
 class PortraitTestDirectory {
@@ -221,4 +223,31 @@ UNIT_TEST(MM8PrivateMods, EnhancedMinotaurRequiresItsOwnExactOptIn) {
     EXPECT_TRUE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM8, "1"));
     EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM6, "1"));
     EXPECT_FALSE(mm8::mods::enhancedMinotaurEnabled(GameTitle::MM7, "1"));
+}
+
+UNIT_TEST(MM8PrivateMods, ArtifactsStorageAndDragoonRequireTheirOwnExactMM8OptIn) {
+    // MM8 All Artifacts, Storage and Dragoon turn on only in MM8 and only for a literal 1.
+    for (const char *flag : std::array<const char *, 7>{nullptr, "", "0", "true", "01", " 1", "1 "}) {
+        EXPECT_FALSE(mm8::mods::allArtifactsEnabled(GameTitle::MM8, flag));
+        EXPECT_FALSE(mm8::mods::storageEnabled(GameTitle::MM8, flag));
+        EXPECT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM8, flag));
+    }
+    EXPECT_TRUE(mm8::mods::allArtifactsEnabled(GameTitle::MM8, "1"));
+    EXPECT_TRUE(mm8::mods::storageEnabled(GameTitle::MM8, "1"));
+    EXPECT_TRUE(mm8::mods::dragoonClassEnabled(GameTitle::MM8, "1"));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
+        EXPECT_FALSE(mm8::mods::allArtifactsEnabled(title, "1"));
+        EXPECT_FALSE(mm8::mods::storageEnabled(title, "1"));
+        EXPECT_FALSE(mm8::mods::dragoonClassEnabled(title, "1"));
+    }
+    EXPECT_FALSE(mm6::mods::allArtifactsEnabled(GameTitle::MM8, "1"));
+    EXPECT_FALSE(mm7::mods::allArtifactsStorageEnabled(GameTitle::MM8, "1"));
+    EXPECT_FALSE(mm7::mods::dragoonClassEnabled(GameTitle::MM8, "1"));
+
+    // A loaded save that needs the Dragoon class turns it on for MM8 only.
+    mm8::mods::setDragoonClassAdopted(true);
+    MM_AT_SCOPE_EXIT(mm8::mods::setDragoonClassAdopted(false));
+    EXPECT_TRUE(mm8::mods::dragoonClassEnabled(GameTitle::MM8));
+    EXPECT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM6));
+    EXPECT_FALSE(mm8::mods::dragoonClassEnabled(GameTitle::MM7));
 }

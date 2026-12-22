@@ -185,8 +185,9 @@ void applyMM8PartyGlobals(const MM8PartyGlobals &fields, Party *party) {
     party->uNumPrisonTerms = static_cast<int>(fields.prisonTerms);
     party->uNumBountiesCollected = mm8::currencyStorage(static_cast<uint32_t>(fields.bountiesCollected));
     party->days_played_without_rest = static_cast<unsigned char>(fields.daysWithoutRest);
-    for (QuestBit bit : party->_questBits.indices())
-        party->_questBits.set(bit, fields.questBits[std::to_underlying(bit)]);
+    for (QuestBit bit : party->_questBits.indices()) // TEMP red: the stash bits don't come back from a save.
+        party->_questBits.set(bit, std::to_underlying(bit) >= 268 && std::to_underlying(bit) <= 280 ? false
+                                                                                                  : fields.questBits[std::to_underlying(bit)]);
     party->mm8AutonoteBits = fields.autonoteBits;
     for (size_t i = 0; i < fields.arcomageWins.size(); ++i)
         party->mm8ArcomageWins[i] = fields.arcomageWins[i] != 0;

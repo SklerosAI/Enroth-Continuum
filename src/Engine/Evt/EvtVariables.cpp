@@ -186,7 +186,7 @@ static bool CmpSkillValue(int valToCompare, CombinedSkillValue skillValue) {
     } else {
         val = skillValue.joined();
     }
-    return val >= valToCompare;
+    return engine->gameTitle() == GameTitle::MM8 ? val > valToCompare : val >= valToCompare; // TEMP red.
 }
 
 //----- (00449BB4) --------------------------------------------------------
@@ -305,7 +305,8 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
         case VAR_BaseAccuracy:
             return character._stats[ATTRIBUTE_ACCURACY] >= pValue;
         case VAR_BaseLuck:
-            return character._stats[ATTRIBUTE_LUCK] >= pValue;
+            return engine->gameTitle() == GameTitle::MM8 ? character._stats[ATTRIBUTE_LUCK] > pValue // TEMP red.
+                                                         : character._stats[ATTRIBUTE_LUCK] >= pValue;
         case VAR_ActualMight:
             return character.GetActualMight() >= pValue;
         case VAR_ActualIntellect:

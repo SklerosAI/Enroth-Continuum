@@ -314,7 +314,7 @@ static void drawPartyPanel() {
             render->DrawQuad2D(assets->getIcon(mm8HudBuffMarker), mm8HudBuffMarkerPosition(i));
     for (int i = 0; i < pParty->pCharacters.size(); i++)
         render->DrawQuad2D(assets->getIcon(mm8HudVitalBarResources.frame), mm8HudVitalFramePositions[i]);
-    for (int i = 1; i < mm8HudPartySlotCount; i++) // TEMP red: cover every slot after the first.
+    for (int i = std::max<int>(pParty->pCharacters.size(), 1); i < mm8HudPartySlotCount; i++)
         drawImage(mm8HudEmptySlotCovers[i - 1]);
     drawVitalBars();
 }

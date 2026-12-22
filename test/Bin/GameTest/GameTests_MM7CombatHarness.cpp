@@ -163,17 +163,3 @@ GAME_TEST(MM7GameplayHarness, MovementAndCombatComposeWithoutTeleport) {
     EXPECT_EQ(combat.initialScreen, SCREEN_GAME) << diagnostics;
     EXPECT_EQ(combat.finalScreen, SCREEN_GAME) << diagnostics;
 }
-
-GAME_TEST(MM7CombatHarness, WineCellarProbe) {
-    // Throwaway probe.
-    game.startNewGame();
-    pParty->_questBits.set(QBIT_WINE_CELLAR_ACTIVE);
-    game.teleportTo(MAP_WINE_CELLAR, Vec3f(601, -512, 1), 0);
-    fmt::println("PROBE map={} file={} level={} party=({}, {}, {}) actors={}", std::to_underlying(engine->_currentLoadedMapId), engine->_indoor ? engine->_indoor->filename : std::string("-"),
-                 std::to_underlying(uCurrentlyLoadedLevelType), pParty->pos.x, pParty->pos.y, pParty->pos.z, pActors.size());
-    for (size_t i = 0; i < std::min<size_t>(pActors.size(), 6); i++)
-        fmt::println("PROBE actor{} m{} u{} st{} pos=({}, {}, {}) sector={}", i, std::to_underlying(pActors[i].monsterInfo.id), pActors[i].uniqueNameIndex,
-                     std::to_underlying(pActors[i].aiState), pActors[i].pos.x, pActors[i].pos.y, pActors[i].pos.z, pActors[i].sectorId);
-    game.tick();
-    fmt::println("PROBE after tick actor0 pos=({}, {}, {})", pActors[0].pos.x, pActors[0].pos.y, pActors[0].pos.z);
-}

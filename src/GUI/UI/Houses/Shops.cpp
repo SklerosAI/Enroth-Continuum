@@ -914,7 +914,7 @@ std::vector<DialogueId> GUIWindow_Shop::listDialogueOptions() {
 }
 
 std::vector<DialogueId> GUIWindow_AlchemyShop::listDialogueOptions() {
-    if (false) {
+    if (_currentDialogue == DIALOGUE_SHOP_DISPLAY_EQUIPMENT) {
         return {DIALOGUE_SHOP_SELL, DIALOGUE_SHOP_IDENTIFY};
     }
     return GUIWindow_Shop::listDialogueOptions();

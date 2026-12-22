@@ -1798,7 +1798,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             // Wine Cellar event 501 writes the quest's vampire flag unconditionally. The map-leave actor check
             // below is the genuine completion predicate, so retain the exit but do not turn it into a free kill.
-            if (engine->_indoor->filename == "d16.blv" && _context.eventId == 501 &&
+            if (engine->gameTitle() == GameTitle::MM7 && uCurrentlyLoadedLevelType == LEVEL_INDOOR &&
+                engine->_indoor->filename == "d16.blv" && _context.eventId == 501 &&
                 ir.data.variable_descr.type == VAR_QBits_QuestsDone &&
                 ir.data.variable_descr.value == std::to_underlying(QBIT_WINE_CELLAR_VAMPIRE_KILLED))
                 break;

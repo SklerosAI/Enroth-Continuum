@@ -624,7 +624,8 @@ presses F5 and opens Save from the game menu, once in real time and once in turn
 both with a status line that names it, and the Save menu never opens.
 
 `MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling` is an exact headless writer filter for the same disposable
-profile. It opens the empty Load panel, then makes ten saves through the Save panel, a quicksave and an autosave.
+profile. It opens the empty Load panel from the Main Menu, because every new MM8 party writes an autosave before the
+player gets control. It then makes ten saves through the Save panel, a quicksave and an autosave.
 It checks the panel images, the visible rows and their highlight, the map, date and preview of the selected slot,
 and the Up, Down and scroll bar controls of both panels. The profile keeps `save001.mm8` to `save009.mm8`
 afterwards, so the save readers above refuse it.

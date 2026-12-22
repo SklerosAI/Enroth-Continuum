@@ -1111,7 +1111,7 @@ contract](../src/Engine/MM8/MM8RecruitCatalog.h), [MM7 reference behavior](mm7-d
 - [x] **FORTUNE-08** Implement successful eligible random weapon-enchantment rerolls with one original mana/recovery
   charge.
 - [x] **FORTUNE-09** Provide ordinary item previews and correct Reroll/Take/cancel/exit behavior.
-- [ ] **FORTUNE-10** Prevent preview identification, artifact collection, duplicate payment and duplicate rewards.
+- [x] **FORTUNE-10** Prevent preview identification, artifact collection, duplicate payment and duplicate rewards.
 - [ ] **FORTUNE-11** Use native MM8 RNG, pools and generation semantics for accepted rolls.
 - [x] **FORTUNE-12** Persist required chest provenance, consumed sources and pending-offer receipts explicitly.
 - [x] **FORTUNE-13** Verify travel, refill, save/reload, disable/re-enable and source cancellation.
@@ -1148,13 +1148,13 @@ Source and existing controls: [Fortune requirements](mm8-mods-and-custom-charact
 - [ ] **REWARD-11** Complete MM8 native Arcomage championship reward access, full-chest retry and once-only claim
   behavior.
 - [ ] **REWARD-12** Verify championship results, totals, quest effects and the Warlord reward remain canonical.
-- [ ] **REWARD-13** Verify supported portable ring equipment effects, broken/removed state, stacking and temporary
+- [x] **REWARD-13** Verify supported portable ring equipment effects, broken/removed state, stacking and temporary
   skill/mastery rules.
 - [x] **REWARD-14** Keep legacy Architect training traits preserved without silently introducing new training
   permission.
 - [ ] **REWARD-15** Verify reward claims and trait ownership through ordinary profile saves, travel, refill and fresh
   reload.
-- [ ] **REWARD-16** Keep cross-title ring transfer outside this delivery verdict until the deferred transfer feature
+- [x] **REWARD-16** Keep cross-title ring transfer outside this delivery verdict until the deferred transfer feature
   exists.
 
 Source and existing controls: [mod ownership](mm8-mods-and-custom-characters.md), [Three

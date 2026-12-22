@@ -555,3 +555,6 @@ Failed travel never strands or corrupts the party. The round reaches one hundred
 Mod state survives every failure the player can cause. The round reaches one hundred and seven of two hundred.
 
 The three loot mods share state safely across processes. The round reaches one hundred and nine of two hundred.
+
+Championship rings and Fortune offers follow their rules without duplication. The round reaches one hundred and twelve of
+two hundred.

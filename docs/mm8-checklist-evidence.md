@@ -4270,6 +4270,20 @@ shipped data.
 Fortune's Turn, All Artifacts and Storage work together through rerolls, storage, travel, refill and fresh reloads
 without ever duplicating an artifact.
 
+### REWARD-13
+
+The championship rings grant their skills and masteries only while worn and whole, stack once, and the skills tab
+follows them as they go on and come off.
+
+### REWARD-16
+
+Moving a championship ring between titles stays out of this delivery. Nothing in MM8 imports or exports one.
+
+### FORTUNE-10
+
+Fortune's Turn previews never identify an item or claim an artifact, and every offer pays and rewards exactly
+once.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

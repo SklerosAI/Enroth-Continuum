@@ -172,6 +172,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8RosterAdmissionProfile.cpp
         GameTests_KeyBindings.cpp
         GameTests_LegacyTextInput.cpp
+        GameTests_MM8Round52Save.cpp
         GameTests_MM8SavePreviews.cpp
         GameTests_MM8Saves.cpp
         GameTests_MM8SaveBoundaries.cpp

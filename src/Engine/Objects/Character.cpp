@@ -791,7 +791,7 @@ void Character::SetCondition(Condition condition, int blockable) {
         case CONDITION_ZOMBIE:
             assert(classType != CLASS_LICH);
 
-            if (engine->gameTitle() != GameTitle::MM6) {
+            if (engine->gameTitle() == GameTitle::MM7) { // MM8 has no zombie face. Its faces 23 and 24 are class faces.
                 uPrevFace = uCurrentFace;
                 uPrevVoiceID = uVoiceID;
 
@@ -846,7 +846,7 @@ void Character::ResetCondition(Condition condition) {
 
     switch (condition) {
         case CONDITION_ZOMBIE:
-            if (engine->gameTitle() != GameTitle::MM6) {
+            if (engine->gameTitle() == GameTitle::MM7) {
                 uCurrentFace = uPrevFace;
                 uVoiceID = uPrevVoiceID;
                 GameUI_ReloadPlayerPortraits(characterIndex(), uCurrentFace);

@@ -335,10 +335,10 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
     } else if (spell == mm6::SPELL_FLY) {
         if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
             return fail(LSTR_CAN_NOT_CAST_FLY_INDOORS);
-        pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(pParty->GetPlayingTime() + mm6::travelBuffDuration(mastery, spellLevel),
-                                                   mastery, 1, 0, pCastSpell->casterCharacterIndex);
         // Scroll flight has no spell-point owner, just like flight supplied by a hireling.
-        pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = bool(pCastSpell->flags & ON_CAST_CastViaScroll);
+        if (pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(pParty->GetPlayingTime() + mm6::travelBuffDuration(mastery, spellLevel),
+                                                       mastery, 1, 0, pCastSpell->casterCharacterIndex))
+            pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = bool(pCastSpell->flags & ON_CAST_CastViaScroll);
     } else if (spell == mm6::SPELL_PROTECTION_FROM_MAGIC) {
         pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC].Apply(pParty->GetPlayingTime() + Duration::fromHours(spellLevel), mastery,
                                                                      mm6::masteryRank(mastery) * spellLevel, 0, -1);
@@ -1806,7 +1806,8 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_WATER_WATER_WALK:
                 {
-                    if (!pParty->pCharacters[pCastSpell->casterCharacterIndex].GetMaxMana() && !engine->config->debug.AllMagic.value()) {
+                    const bool mm6Scroll = engine->gameTitle() == GameTitle::MM6 && (pCastSpell->flags & ON_CAST_CastViaScroll);
+                    if (!mm6Scroll && !pParty->pCharacters[pCastSpell->casterCharacterIndex].GetMaxMana() && !engine->config->debug.AllMagic.value()) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_FULL_RECOVERY);
                         continue;
@@ -1830,11 +1831,11 @@ void CastSpellInfoHelpers::castSpell() {
                     }
 
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
-                    pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK]
+                    const bool applied = pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK]
                         .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0,
                                mm8::partyBuffCasterFromActiveSlot(pParty->pCharacters, pCastSpell->casterCharacterIndex));
-                    if (engine->gameTitle() != GameTitle::MM8 || spell_mastery == MASTERY_GRANDMASTER)
-                        pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM = (spell_mastery == MASTERY_GRANDMASTER);
+                    if ((applied || engine->gameTitle() != GameTitle::MM6) && (engine->gameTitle() != GameTitle::MM8 || spell_mastery == MASTERY_GRANDMASTER))
+                        pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM = spell_mastery == MASTERY_GRANDMASTER || mm6Scroll; // An MM6 scroll has no spell-point owner, as for Fly.
                     break;
                 }
 

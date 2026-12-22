@@ -674,7 +674,7 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             break;
         }
         case 41: // Rock Blast rolls off the way the party faces, whatever stands there.
-            detail::launch(sprite, pParty->_viewYaw, pParty->_viewPitch, cast.casterIndex);
+            detail::launch(sprite, pParty->_viewYaw, pParty->_viewPitch, cast.casterIndex + 1);
             break;
         case 43: // Death Blossom is lobbed 45 degrees up.
             if (indoors)

@@ -1972,7 +1972,6 @@ bool _44100D_should_alter_right_panel() {
 // TODO(captainurist): six more sites set _pendingTransition and uGameState by hand, route them through here.
 void startMapTransition(const MapDestination &destination) {
     assert(destination.map() != MAP_INVALID);
-    engine->_statusBar->clearEvent();
 
     pAudioPlayer->stopSounds();
 

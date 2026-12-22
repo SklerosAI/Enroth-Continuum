@@ -36,6 +36,15 @@ enum class AtomicSaveStep {
 using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
 
 /**
+ * What a slot write does with an existing primary or backup that fails validation.
+ */
+enum class UnreadableSlotFiles {
+    UNREADABLE_SLOT_FILES_REFUSE, // Throw without touching either file. A backup-only slot is refused too.
+    UNREADABLE_SLOT_FILES_MOVE_ASIDE, // Rename each one to `<file>.unreadable-N`, N the first free number, then write the new save.
+};
+using enum UnreadableSlotFiles;
+
+/**
  * Primary rename succeeded, but completion/sync did not. The original failure is nested. The runtime_error
  * diagnostic must be allocated before IO; copying it and capturing the current exception are noexcept.
  */
@@ -51,12 +60,14 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
 
 /**
  * Sibling temporary write/fsync/exact validated readback, previous valid primary backup, rename and directory fsync.
- * Refuses corrupt existing candidates, backup-only slots and nonnative or symlink endpoints. Never reports success following
+ * Refuses nonnative or symlink endpoints, and corrupt existing candidates and backup-only slots unless `unreadable` moves
+ * them aside. Never reports success following
  * a failed post-rename sync: CommitUncertain nests any error after confirmed primary rename and does not imply rollback.
  * Pre-primary failures keep their original exception type. No allocation for the diagnostic occurs after rename.
  * Policy and complete candidate validation precede mutation. Fault callbacks are deterministic test seams only.
  */
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName, std::span<const std::uint8_t> bytes,
-                         const SlotPolicy &policy, const SaveBytesValidator &validate, const AtomicSaveFault &fault = {});
+                         const SlotPolicy &policy, const SaveBytesValidator &validate, const AtomicSaveFault &fault = {},
+                         UnreadableSlotFiles unreadable = UNREADABLE_SLOT_FILES_REFUSE);
 
 } // namespace atomic_save

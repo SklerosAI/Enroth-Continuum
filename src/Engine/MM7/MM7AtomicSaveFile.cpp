@@ -54,15 +54,17 @@ void detail::writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                                  std::string_view slotName,
                                  std::span<const std::uint8_t> bytes,
                                  const SaveBytesValidator &validate,
-                                 const AtomicSaveFault &fault) {
-  atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, slotPolicy, validate, fault);
+                                 const AtomicSaveFault &fault,
+                                 UnreadableSlotFiles unreadable) {
+  atomic_save::writeAtomicSaveSlot(profileRoot, slotName, bytes, slotPolicy, validate, fault, unreadable);
 }
 
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                          std::string_view slotName,
                          std::span<const std::uint8_t> bytes,
-                         const SaveBytesValidator &validate) {
-  detail::writeAtomicSaveSlot(profileRoot, slotName, bytes, validate, {});
+                         const SaveBytesValidator &validate,
+                         UnreadableSlotFiles unreadable) {
+  detail::writeAtomicSaveSlot(profileRoot, slotName, bytes, validate, {}, unreadable);
 }
 
 } // namespace mm7

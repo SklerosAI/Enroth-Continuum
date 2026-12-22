@@ -176,6 +176,21 @@ class TempSaveFile {
   std::filesystem::path _path;
   int _fd = -1;
 };
+
+static void moveAside(const std::filesystem::path &path) {
+  for (int index = 0; index < 1000; ++index) {
+    std::filesystem::path target = path;
+    target += ".unreadable-" + std::to_string(index);
+    if (std::filesystem::symlink_status(target).type() !=
+        std::filesystem::file_type::not_found)
+      continue;
+    if (::rename(path.c_str(), target.c_str()) < 0)
+      throw std::system_error(errno, std::generic_category(),
+                              "move aside unreadable save file");
+    return;
+  }
+  throw std::runtime_error("too many unreadable copies of a save file");
+}
 #endif
 
 std::optional<SaveFileCandidate>
@@ -213,7 +228,8 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                                  std::string_view slotName,
                                  std::span<const std::uint8_t> bytes,
                                  const SlotPolicy &policy, const SaveBytesValidator &validate,
-                                 const AtomicSaveFault &fault) {
+                                 const AtomicSaveFault &fault,
+                                 UnreadableSlotFiles unreadable) {
 #ifdef _WIN32
   throw std::runtime_error(
       "native atomic saves are unsupported on Windows");
@@ -227,14 +243,30 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   const std::filesystem::path primary = directory / std::string(slotName);
   const std::filesystem::path backup =
       directory / (std::string(slotName) + ".bak");
-  std::optional<std::vector<std::uint8_t>> previous;
-  if (directoryExists && regularFileExists(primary)) {
-    previous = readValidatedFile(primary, validate, policy);
-    if (regularFileExists(backup))
-      (void)readValidatedFile(backup, validate, policy);
-  } else if (directoryExists && regularFileExists(backup)) {
+  const bool hasPrimary = directoryExists && regularFileExists(primary);
+  const bool hasBackup = directoryExists && regularFileExists(backup);
+  if (!hasPrimary && hasBackup && unreadable == UNREADABLE_SLOT_FILES_REFUSE)
     throw std::runtime_error("recover save backup before writing slot");
-  }
+  bool movedAside = false;
+  const auto admitExisting = [&](const std::filesystem::path &path)
+      -> std::optional<std::vector<std::uint8_t>> {
+    try {
+      return readValidatedFile(path, validate, policy);
+    } catch (const InvalidSaveCandidate &) {
+      if (unreadable == UNREADABLE_SLOT_FILES_REFUSE)
+        throw;
+      moveAside(path);
+      movedAside = true;
+      return std::nullopt;
+    }
+  };
+  std::optional<std::vector<std::uint8_t>> previous;
+  if (hasPrimary)
+    previous = admitExisting(primary);
+  if (hasBackup)
+    (void)admitExisting(backup);
+  if (movedAside)
+    syncDirectory(directory);
   if (!directoryExists) {
     std::filesystem::create_directory(directory);
     syncDirectory(profileRoot); // Persist saves/ in its parent before the first slot.

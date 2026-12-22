@@ -36,14 +36,25 @@ preflightSaveSlot(const std::filesystem::path &profileRoot,
                   std::string_view slotName,
                   const SaveBytesValidator &validate);
 
-// Native MM7 profile only. The previous valid primary becomes .bak before a
-// new primary is installed. Corrupt existing files and backup-only slots are
-// refused without modifying either file. A write error after primary rename
-// has an uncertain result and must never be reported as a successful save.
+using UnreadableSlotFiles = atomic_save::UnreadableSlotFiles;
+using enum atomic_save::UnreadableSlotFiles;
+
+/**
+ * Writes a slot in a native MM7 profile. The previous valid primary becomes `.bak` before the new primary is
+ * installed. A write error after the primary rename has an uncertain result and must never be reported as a
+ * successful save.
+ *
+ * @param profileRoot                   Native profile directory that holds `saves`.
+ * @param slotName                      Slot file name, e.g. `save000.mm7`.
+ * @param bytes                         New save. It must pass `validate`.
+ * @param validate                      Content check for the new save and for the slot's existing files.
+ * @param unreadable                    What to do with an existing primary or backup that fails `validate`.
+ */
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                          std::string_view slotName,
                          std::span<const std::uint8_t> bytes,
-                         const SaveBytesValidator &validate);
+                         const SaveBytesValidator &validate,
+                         UnreadableSlotFiles unreadable = UNREADABLE_SLOT_FILES_REFUSE);
 
 namespace detail {
 
@@ -55,7 +66,8 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
                          std::string_view slotName,
                          std::span<const std::uint8_t> bytes,
                          const SaveBytesValidator &validate,
-                         const AtomicSaveFault &fault);
+                         const AtomicSaveFault &fault,
+                         UnreadableSlotFiles unreadable = UNREADABLE_SLOT_FILES_REFUSE);
 
 } // namespace detail
 } // namespace mm7

@@ -1,6 +1,7 @@
 #include "MM8FortunesTurn.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <map>
 #include <optional>
@@ -103,7 +104,7 @@ std::string eventPrefix(const EvtContext &context, int generation) {
 }
 
 /**
- * A pending paid offer already holds the ore the player handed in, so it stays claimable after its map refills.
+ * A pending paid offer already holds the ore or gem the player handed in, so it stays claimable after its map refills.
  *
  * @param receipt                       Receipt to check.
  * @return                              Whether `receipt` outlives a refill of its map.
@@ -431,6 +432,36 @@ bool isNativeOreFortuneReward(const EvtContext &context, std::span<const EvtInst
             grant->opcode != EVENT_GiveItem || grant->data.give_item_descr.item_id != ITEM_NULL ||
             std::to_underlying(grant->data.give_item_descr.treasure_level) != 6 - i ||
             std::to_underlying(grant->data.give_item_descr.treasure_type) != context.eventId - 574)
+            return false;
+    }
+    return true;
+}
+bool isNativeGemTreeFortuneReward(const EvtContext &context, std::span<const EvtInstruction> instructions, const EvtInstruction &reward) {
+    constexpr int topaz = 182;
+    constexpr std::array<int, 5> grants = {43, 45, 47, 49, 51};
+    constexpr std::array<RandomItemType, 5> types = {RANDOM_ITEM_WEAPON, RANDOM_ITEM_ARMOR, RANDOM_ITEM_SPELL_SCROLL,
+                                                     RANDOM_ITEM_RING, RANDOM_ITEM_MICS};
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || engine->_currentLoadedMapId == MAP_INVALID ||
+        context.source != EVT_SOURCE_MAP || context.eventId != 455 || reward.opcode != EVENT_GiveItem ||
+        std::ranges::find(grants, reward.step) == grants.end() ||
+        ascii::toLower(pMapTable->pInfos[engine->_currentLoadedMapId].fileName) != "out07.odm")
+        return false;
+    const auto at = [&](int step) -> const EvtInstruction * {
+        const auto found = std::ranges::find(instructions, step, &EvtInstruction::step);
+        return found == instructions.end() ? nullptr : &*found;
+    };
+    const EvtInstruction *compare = at(4), *payment = at(26), *jump = at(27), *lottery = at(41);
+    if (!compare || compare->opcode != EVENT_Compare || compare->data.variable_descr.type != VAR_PlayerItemInHands ||
+        compare->data.variable_descr.value != topaz || compare->target_step != 26 ||
+        !payment || payment->opcode != EVENT_Subtract || payment->data.variable_descr.type != VAR_PlayerItemInHands ||
+        payment->data.variable_descr.value != topaz || !jump || jump->opcode != EVENT_Jmp || jump->target_step != 41 ||
+        !lottery || lottery->opcode != EVENT_RandomGoTo || lottery->data.random_goto_descr.random_goto_len != std::ssize(grants))
+        return false;
+    for (size_t i = 0; i < grants.size(); ++i) {
+        const EvtInstruction *grant = at(grants[i]);
+        if (lottery->data.random_goto_descr.random_goto[i] != grants[i] || !grant || grant->opcode != EVENT_GiveItem ||
+            grant->data.give_item_descr.item_id != ITEM_NULL || grant->data.give_item_descr.treasure_level != ITEM_TREASURE_LEVEL_3 ||
+            grant->data.give_item_descr.treasure_type != types[i])
             return false;
     }
     return true;

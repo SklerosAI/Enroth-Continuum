@@ -115,7 +115,8 @@ The port follows this under MM6 (`MM6PartyFall.h`, hooks in `ODM_ProcessPartyAct
 
 On load, a map whose last respawn day is 0 starts from the base delta in the LOD. A map whose refill interval
 (`mapstats.txt` days) has passed since its last respawn also starts from the base delta, but keeps its respawn
-counters and its revealed map cells. Loading a save never triggers a timed respawn. Otherwise the parked or saved delta
+counters, its revealed map cells and its visit block. MM7 and MM8 maps keep their last visit time and weather record
+the same way. Loading a save never triggers a timed respawn. Otherwise the parked or saved delta
 loads as it is.
 
 ## Leaving and returning

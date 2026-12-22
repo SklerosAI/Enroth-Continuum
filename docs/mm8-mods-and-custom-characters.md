@@ -685,7 +685,8 @@ The first successful chest transfer or deposit ends eligibility. Session switche
 A chest that ships with MM8's identify flag (0x4) lays out its rerolled loot identified, as it did its first loot.
 Every other chest leaves rerolled items that need identification unidentified. The chest receipt records the shipped
 flag. Receipts holding such a chest use version2 of the receipt codec, and version1 receipts still load as chests
-without it. A chest artifact that a reroll replaces returns to the artifact pool, and only taking it collects it.
+without it. A chest artifact stays through every later reroll and stays reserved, so repeated rerolls can only add
+artifacts, and only taking it collects it.
 The authored Arcomage championship reward chest is excluded, preserving its separately inserted unique quest reward.
 
 | Reward source | Port requirement |

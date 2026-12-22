@@ -325,6 +325,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
                 fresh.visibleOutlines = delta.visibleOutlines;
                 fresh.wire.replaceSection(MM6IndoorSectionKind::ResetHeader, delta.wire.section(MM6IndoorSectionKind::ResetHeader).bytes);
                 fresh.wire.replaceSection(MM6IndoorSectionKind::Visibility, delta.wire.section(MM6IndoorSectionKind::Visibility).bytes);
+                fresh.wire.replaceSection(MM6IndoorSectionKind::Tail, delta.wire.section(MM6IndoorSectionKind::Tail).bytes); // The visit block.
             }
             delta = std::move(fresh);
         }
@@ -410,9 +411,13 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
             mm8::refundUnseenChestArtifacts(delta.chests);
         auto header = delta.header;
         auto visibleOutlines = delta.visibleOutlines;
+        auto lastVisitTime = delta.lastVisitTime;
+        auto weather = delta.weather; // MM8 keeps the map's timer tail here.
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         delta.header = header;
         delta.visibleOutlines = visibleOutlines;
+        delta.lastVisitTime = lastVisitTime;
+        delta.weather = weather;
         *indoor_was_respawned = true;
     } else {
         *indoor_was_respawned = false;

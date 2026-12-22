@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -29,6 +30,7 @@
 #include "Io/Mouse.h"
 
 #include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 static constexpr std::array<std::string_view, 16> mm6Skies = {
     "sky01", "sky02", "sky03", "sky05", "sky06", "sky07", "sky08", "sky09", "sky10", "sky12", "sky13", "sky14", "sky15", "sky16", "sky18", "sky19"};
@@ -233,6 +235,40 @@ GAME_TEST(MM6MapVisit, SameDayReturnKeepsTheSky) {
     toD02AndBack(game);
 
     EXPECT_EQ(mapTape, tape(oute3, d02, oute3));
+    ASSERT_EQ(skyTape.size(), 3);
+    EXPECT_NE(skyTape[0], "sky01"); // Rolled on the return from outd3.
+    EXPECT_EQ(skyTape[1], "");
+    EXPECT_EQ(skyTape[2], skyTape[0]);
+    EXPECT_EQ(timeTape.back().toDays(), timeTape.front().toDays());
+    ASSERT_GE(visitTape.size(), 2);
+    EXPECT_CONTAINS(timeTape, visitTape.back()); // Left at the d02 door.
+    EXPECT_GT(visitTape.back(), visitTape.front());
+}
+
+GAME_TEST(MM6MapVisit, SameDayReturnToARefilledMapKeepsTheSky) {
+    // A timed MM6 refill took the map's visit block from the shipped delta, so a same-day return to a map that refilled
+    // was a first visit again, under sky01 instead of the sky the party left.
+    startNewGameThroughInput(game);
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    const MapId d02 = pMapTable->GetMapInfo("d02.blv");
+    toOutd3AndBack(game);
+    ScopedRollback refill(&pMapTable->pInfos[oute3].respawnIntervalDays, 0u); // New Sorpigal refills on every return.
+    auto mapTape = tapes.map();
+    auto timeTape = tapes.time();
+    auto skyTape = tapes.custom([] { return outdoorSky(); });
+    auto visitTape = tapes.custom([] { return loadedMapLastVisit(); });
+    auto respawnTape = tapes.custom([=] {
+        return engine->_currentLoadedMapId == oute3 ? std::optional(pOutdoor->ddm.respawnCount) : std::nullopt;
+    });
+    test.startTaping();
+
+    toD02AndBack(game);
+
+    EXPECT_EQ(mapTape, tape(oute3, d02, oute3));
+    ASSERT_EQ(respawnTape.size(), 3);
+    ASSERT_TRUE(respawnTape.front() && respawnTape.back());
+    EXPECT_EQ(*respawnTape.back(), *respawnTape.front() + 1);
     ASSERT_EQ(skyTape.size(), 3);
     EXPECT_NE(skyTape[0], "sky01"); // Rolled on the return from outd3.
     EXPECT_EQ(skyTape[1], "");

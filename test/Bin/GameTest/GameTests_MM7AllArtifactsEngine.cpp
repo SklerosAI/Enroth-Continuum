@@ -1,5 +1,8 @@
 #include <algorithm>
+#include <cstdlib>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <set>
 #include <string>
@@ -24,6 +27,7 @@
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ChestTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
@@ -34,10 +38,55 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/TownHall.h"
 
+#include "Utility/ScopedRollback.h"
+
 namespace {
 
 bool allArtifactsEnabled() {
     return mm7::mods::allArtifactsStorageEnabled(engine->gameTitle());
+}
+
+class ChestRerollFlag {
+ public:
+    // Turns MM7's chest rerolls on the way Atlas does, and puts the switch back when the test is done with it.
+    ChestRerollFlag() {
+        if (const char *value = std::getenv(kName))
+            _original = value;
+        ::setenv(kName, "1", 1);
+    }
+
+    ~ChestRerollFlag() {
+        if (_original)
+            ::setenv(kName, _original->c_str(), 1);
+        else
+            ::unsetenv(kName);
+    }
+
+ private:
+    static constexpr const char *kName = "ENROTH_MM7_CHEST_REROLL";
+    std::optional<std::string> _original;
+};
+
+int chestNearestTheParty() {
+    int result = -1;
+    float distance = std::numeric_limits<float>::max();
+    for (int i = 0; i < static_cast<int>(vChests.size()); ++i) {
+        if (vChests[i].position && (*vChests[i].position - pParty->pos).length() < distance) {
+            distance = (*vChests[i].position - pParty->pos).length();
+            result = i;
+        }
+    }
+    return result;
+}
+
+std::vector<ItemId> chestArtifacts(int chestId) {
+    // Every artifact in the chest, sorted.
+    std::vector<ItemId> result;
+    for (InventoryConstEntry entry : vChests[chestId].inventory.entries())
+        if (isSpawnableArtifact(entry->itemId))
+            result.push_back(entry->itemId);
+    std::ranges::sort(result);
+    return result;
 }
 
 }  // namespace
@@ -223,6 +272,46 @@ GAME_TEST(MM7ChestReroll, KeepsAuthoredChestAndStopsAfterClaim) {
     EXPECT_FALSE(Chest::reroll(chestId));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+}
+
+GAME_TEST(MM7ChestReroll, RerollsKeepEveryArtifactTheChestRolled) {
+    // A chest reroll threw away the artifact the chest had rolled. Every artifact a roll puts into the chest should stay
+    // through later rerolls and stay generated, so a chest whose marker always rolls an artifact holds one more after
+    // every reroll.
+    ChestRerollFlag flag;
+    game.startNewGame();
+    pParty->pos = Vec3f(8600, 5200, 1); // Next to an Emerald Island chest.
+    game.tick();
+    const int chestId = chestNearestTheParty();
+    ASSERT_GE(chestId, 0);
+    // Declared fixture: the chest holds one level 7 marker, which rolls an artifact on a map of treasure level 3 and up.
+    ScopedRollback level(&pMapTable->pInfos[MAP_EMERALD_ISLAND].mapTreasureLevel, MAP_TREASURE_LEVEL_7);
+    Chest &chest = vChests[chestId];
+    chest.inventory = ChestInventory(chestTable[chest.chestTypeId].size);
+    chest.inventory.stash(Item(ITEM_RANDOM_LEVEL_7));
+    GenerateItemsInChest();
+    auto artifactsTape = tapes.custom([=] { return chestArtifacts(chestId); });
+    auto generatedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->isArtifactGenerated, true)); });
+    auto rerollTape = tapes.custom([=] { return Chest::canReroll(chestId); });
+    auto windowTape = tapes.custom([] { return current_screen_type == SCREEN_CHEST ? pGUIWindow_CurrentChest->chestId() : -1; });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(windowTape.back(), chestId);
+    for (int i = 0; i < 3; ++i) {
+        game.pressGuiButton("Chest_Reroll");
+        game.tick();
+    }
+
+    ASSERT_EQ(artifactsTape.size(), 4); // The first artifact, then one more on each of the three rerolls.
+    for (size_t i = 0; i < 4; ++i)
+        EXPECT_EQ(artifactsTape[i].size(), i + 1) << i;
+    for (size_t i = 1; i < 4; ++i)
+        EXPECT_TRUE(std::ranges::includes(artifactsTape[i], artifactsTape[i - 1])) << i;
+    EXPECT_EQ(generatedTape.adjacentDeltas(), tape(1, 1, 1));
+    EXPECT_EQ(rerollTape, tape(true));
+    EXPECT_EQ(windowTape, tape(-1, chestId));
 }
 
 GAME_TEST(MM7MonsterLootReroll, PopupDefersAwardAndLeavesFixedDropsAlone) {

@@ -1373,6 +1373,43 @@ GAME_TEST(MM8Arcomage, RavenshoreRefillPutsBackAnUntakenRingButNeverATakenOne) {
     }
 }
 
+GAME_TEST(MM8Arcomage, RavenshoreRefillKeepsARingThePartyPutBack) {
+    // A Ravenshore refill threw away a Warlord's Ring that the party had taken and put back into the reward chest, and
+    // a taken ring never comes back, so it was gone for good. The refilled chest should still hold it, once.
+    createArcomageHero(game);
+    engine->config->debug.NoActors.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(59)); // The out02 door into d09 lets a party in only once the Alvar council's reward has set this bit.
+    winEveryInnByDeclaration(); // Declared fixture standing in for eleven played inn wins.
+    goToRavenshore(game);
+    ASSERT_NO_FATAL_FAILURE(askTonk(game));
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    ScopedRollback refill(&pMapTable->pInfos[ravenshore].respawnIntervalDays, 0u); // Ravenshore refills on every visit.
+    auto map = tapes.map();
+    auto placed = tapes.custom([] { return rewardChestPlaced(); });
+    auto rings = tapes.custom([] { return rewardChestRings(); });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto claimed = tapes.custom([] { return pParty->warlordRingClaimed; });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    const InventoryEntry ring = vChests[kRewardChest].inventory.find(ITEM_MM8_WARLORDS_RING);
+    ASSERT_TRUE(ring);
+    const Pointi point = rewardChestPoint(ring);
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, point); // The ring goes back where it lay.
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    ASSERT_NO_FATAL_FAILURE(leaveAndReturnToRavenshore(game));
+    ASSERT_NO_FATAL_FAILURE(openRewardChest(game));
+    ASSERT_NO_FATAL_FAILURE(closeChest(game));
+    test.stopTaping();
+    EXPECT_EQ(map, tape(ravenshore, pMapTable->GetMapInfo("d09.blv"), ravenshore));
+    EXPECT_EQ(placed, tape<std::optional<bool>>(false, true, std::nullopt, false, true));
+    EXPECT_EQ(rings, tape<std::optional<int>>(0, 1, 0, 1, std::nullopt, 1));
+    EXPECT_EQ(held, tape(ITEM_NULL, ITEM_MM8_WARLORDS_RING, ITEM_NULL));
+    EXPECT_EQ(claimed, tape(false, true));
+}
+
 GAME_TEST(MM8Arcomage, RewardChestKeepsOneRingWithFortunesTurnAndAllArtifactsOn) {
     // With Fortune's Turn chest reroll and All Artifacts on, the reward chest offers no Reroll and holds one Warlord's
     // Ring. Taking it leaves the artifact collection alone, and a Ravenshore refill brings no ring back.

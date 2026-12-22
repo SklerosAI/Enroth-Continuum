@@ -1,7 +1,10 @@
 #include "MM8ArcomageRules.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -10,6 +13,9 @@
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/HouseTable.h"
 
@@ -217,6 +223,27 @@ void prepareWarlordReward(int chestId) {
     setItemIdIntoNull(&ring, ITEM_MM8_WARLORDS_RING, std::to_underlying(ITEM_IDENTIFIED));
     // Full chests keep all native rewards. Retry after making room; acquisition alone claims the identity.
     chest.inventory.tryAdd(ring);
+}
+
+std::optional<Item> storedWarlordRing(std::span<const Chest_MM7> chests) {
+    constexpr int rewardChest = 18;
+    if (engine->gameTitle() != GameTitle::MM8 || !pParty->warlordRingClaimed || chests.size() <= rewardChest ||
+        !isArcomageRewardChest(static_cast<int>(engine->_currentLoadedMapId), rewardChest, engine->_localEventMap))
+        return std::nullopt;
+    for (const Item_MM7 &record : chests[rewardChest].items) {
+        if (record.itemId != std::to_underlying(ITEM_MM8_WARLORDS_RING))
+            continue;
+        Item ring;
+        applyMM8WorldItem(std::bit_cast<MM8ItemRecord>(record), MM8InventoryContext({}), &ring);
+        return ring;
+    }
+    return std::nullopt;
+}
+
+void restoreStoredWarlordRing(const Item &ring) {
+    ChestInventory &inventory = vChests[18].inventory;
+    if (!inventory.tryAdd(ring) && !inventory.tryStash(ring))
+        throw Exception("The refilled Ravenshore reward chest has no record left for the Warlord's Ring");
 }
 
 } // namespace mm8

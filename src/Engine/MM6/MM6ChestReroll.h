@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <exception>
@@ -86,7 +88,7 @@ struct ChestRerollCandidate {
  * Stages a new roll of a chest's random loot against the decoded active sidecar. The slots that held random-loot
  * markers or were empty go back to their layout, and the ordinary MM6 chest generator rolls them again with the chest
  * random state and the map's treasure level. A chest that was placed is placed again. The chest type, flags, trap and
- * fixed items stay. An artifact of the discarded roll comes off the generated list.
+ * fixed items stay, and so does every artifact an earlier roll put into the chest.
  *
  * @param binding                       Live chests, sidecar, chest title state, overflow policy and All Artifacts
  *                                      ledger.
@@ -98,7 +100,8 @@ struct ChestRerollCandidate {
  * @param iconLookup                    Item icon sizes, for the placement.
  * @param partyOwnedArtifactFlags       Artifacts the party carries.
  * @return                              The chests, sidecar, chest random state and generated artifacts after the
- *                                      reroll, or empty if anything refuses.
+ *                                      reroll, or empty if anything refuses, also when the layout has no empty slot
+ *                                      left for a rolled artifact.
  */
 inline std::optional<ChestRerollCandidate> stageChestReroll(
     const ChestLiveBinding &binding, int chestIndex, const ChestRerollLayout &layout, MapTreasureLevel mapLevel,
@@ -132,6 +135,7 @@ inline std::optional<ChestRerollCandidate> stageChestReroll(
         ChestRerollCandidate result;
         result.generatedArtifactFlags = binding.titleState->generatedArtifactFlags;
         ChestRecord record = records[chestIndex];
+        std::vector<std::array<std::uint8_t, 28>> artifacts;
         for (int slot = 0; slot < 140; ++slot) {
             const auto item = std::span(record).subspan(4 + slot * 28, 28);
             const int id = readChest32(item, 0);
@@ -141,10 +145,16 @@ inline std::optional<ChestRerollCandidate> stageChestReroll(
                 continue;
             }
             if (id >= 400 && id <= 429)
-                result.generatedArtifactFlags[id - 400] = 0;
+                std::copy(item.begin(), item.end(), artifacts.emplace_back().begin());
             std::fill(item.begin(), item.end(), 0);
             writeChest32(item, 0, layout[slot]);
         }
+        size_t kept = 0; // Rolled artifacts stay in the empty slots of the layout, so every marker rolls again.
+        for (int slot = 0; slot < 140 && kept < artifacts.size(); ++slot)
+            if (layout[slot] == 0)
+                std::ranges::copy(artifacts[kept++], record.begin() + 4 + slot * 28);
+        if (kept < artifacts.size())
+            return std::nullopt;
         const bool placed = readChest16(record, 2) & 2u;
         writeChest16(record, 2, static_cast<std::uint16_t>(readChest16(record, 2) & ~2u));
         const auto cleared = encodeChestGridWire(GameTitle::MM6, record, {});

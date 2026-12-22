@@ -184,7 +184,8 @@ separate indoor/outdoor save and reload processes. The championship durability s
 results, eligibility, an unclaimed chest and an acquired ring. It uses actual NPC hand-in and pickup, verifies the
 native fields and fork claim independently, and retains exact backup and final-verifier save bytes. Its match results
 are declared fixtures. A refill of Ravenshore puts an untaken ring back in the reward chest once and never a taken one,
-also after a fresh-process reload of an ordinary save. Eleven played venue transactions, broader campaign and
+also after a fresh-process reload of an ordinary save. A taken ring the party put back into the reward chest stays in it
+through the refill. Eleven played venue transactions, broader campaign and
 installed-save acceptance remain open.
 Headless checks do not establish physical input or heard audio.
 

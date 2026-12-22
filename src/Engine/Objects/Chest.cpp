@@ -942,27 +942,35 @@ static bool rerollMM8Chest(int chestId) {
     const auto rng = random->captureGameplayState();
     try {
         std::vector<int> discarded;
-        for (InventoryConstEntry entry : chest.inventory.entries())
-            if (std::ranges::find(receipt.fixedSlots, static_cast<uint32_t>(entry.index())) == receipt.fixedSlots.end())
-                discarded.push_back(entry.index());
-        for (int index : discarded) {
-            auto entry = chest.inventory.entry(index);
+        for (InventoryConstEntry entry : chest.inventory.entries()) {
             const int id = std::to_underlying(entry->itemId);
-            if (id >= 500 && id <= 542) {
-                bool carried = false;
-                for (const Character &character : pParty->pCharacters.roster())
-                    for (InventoryConstEntry owned : character.inventory.entries())
-                        carried |= owned->itemId == entry->itemId;
-                if (!carried)
-                    pParty->mm8GeneratedArtifacts[id - 500] = false;
-            }
-            chest.inventory.take(entry);
+            if (std::ranges::find(receipt.fixedSlots, static_cast<uint32_t>(entry.index())) == receipt.fixedSlots.end() &&
+                (id < 500 || id > 542))
+                discarded.push_back(entry.index());
         }
+        for (int index : discarded)
+            chest.inventory.take(chest.inventory.entry(index));
+        struct MovedArtifact {
+            Item item;
+            std::optional<Recti> geometry; // Empty for an artifact on a later page.
+        };
+        std::vector<MovedArtifact> moved; // Rolled artifacts stay. One in a marker's record moves to a free record.
         for (const auto &marker : receipt.markers) {
+            if (InventoryEntry artifact = chest.inventory.entry(marker.slot)) {
+                const std::optional<Recti> geometry = artifact.zone() == INVENTORY_ZONE_GRID ? std::optional(artifact.geometry()) : std::nullopt;
+                moved.push_back({chest.inventory.take(artifact), geometry});
+            }
             Item item;
             applyMM8WorldItem(marker.original, MM8InventoryContext({}), &item);
             if (!chest.inventory.tryRestoreStashAt(marker.slot, item))
                 throw Exception("MM8 Fortune chest marker cannot replace its original physical owner");
+        }
+        for (const MovedArtifact &artifact : moved) {
+            const bool kept = artifact.geometry ?
+                static_cast<bool>(chest.inventory.tryAdd(artifact.geometry->topLeft(), artifact.item, {artifact.item.itemId, artifact.geometry->size()})) :
+                static_cast<bool>(chest.inventory.tryStash(artifact.item));
+            if (!kept)
+                throw Exception("MM8 Fortune chest has no record left for a rolled artifact");
         }
         int lastLootChoice = grng->random(100);
         generateMM8ChestItems(chest, std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel), &lastLootChoice);
@@ -1029,14 +1037,10 @@ bool Chest::reroll(int chestId) {
             const uint8_t source = static_cast<uint8_t>(marker.index() + 1);
             std::vector<InventoryEntry> generated;
             for (InventoryEntry entry : chest.inventory.entries())
-                if (entry->chestRerollSource == source)
+                if (entry->chestRerollSource == source && !isSpawnableArtifact(entry->itemId))
                     generated.push_back(entry);
-            for (InventoryEntry entry : generated) {
-                if (!mm7::mods::allArtifactsStorageEnabled(GameTitle::MM7) &&
-                    isSpawnableArtifact(entry->itemId))
-                    pParty->isArtifactGenerated[entry->itemId] = false;
+            for (InventoryEntry entry : generated)
                 chest.inventory.take(entry);
-            }
             ItemTreasureLevel level = grng->randomSample(RemapTreasureLevel(
                 randomItemTreasureLevel(marker->itemId),
                 pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel));

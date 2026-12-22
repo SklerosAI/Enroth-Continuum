@@ -132,16 +132,18 @@ static std::vector<int> chestLayout(int chestId) {
     return result;
 }
 
-static ItemId chestArtifact(int chestId) {
-    // The artifact in the chest, or ITEM_NULL.
+static std::vector<ItemId> chestArtifacts(int chestId) {
+    // Every artifact in the chest, on any page, sorted.
+    std::vector<ItemId> result;
     for (InventoryEntry entry : vChests[chestId].inventory.entries())
         if (mm8::artifactCollectionIndex(entry->itemId) >= 0)
-            return entry->itemId;
-    return ITEM_NULL;
+            result.push_back(entry->itemId);
+    std::ranges::sort(result);
+    return result;
 }
 
 static Pointi artifactCell(int chestId) {
-    // The top left cell of the artifact on the chest's grid.
+    // The top left cell of the first artifact on the chest's grid.
     for (InventoryEntry entry : vChests[chestId].inventory.entries())
         if (entry.zone() == INVENTORY_ZONE_GRID && mm8::artifactCollectionIndex(entry->itemId) >= 0)
             return entry.geometry().topLeft();
@@ -538,16 +540,18 @@ GAME_TEST(MM8FortuneChests, RefillArmsTheTrapAndOffersRerollsAgain) {
     EXPECT_EQ(rerollTape, tape(false, true, false, true));
 }
 
-GAME_TEST(MM8FortuneChests, AnArtifactRerolledOutOfAChestGoesBackToThePool) {
-    // An artifact rolled into a Fortune chest is reserved, as MM8 reserves every chest artifact. Rerolling it away
-    // should release it, so only the artifact the chest shows stays reserved, and taking it should reserve nothing more.
+GAME_TEST(MM8FortuneChests, RerollsKeepEveryArtifactTheChestRolled) {
+    // A Fortune reroll threw away the artifact a chest had rolled. Every artifact a roll puts into the chest should stay
+    // through later rerolls and stay reserved, so the library chest's artifact marker adds one more on every reroll.
+    // Taking one of them should end the chest's rerolls and leave the others in the chest.
     MM8FortuneChestFlag flag;
     createClassProfileHero(game);
     enterUpliftedLibrary(game);
-    auto shownTape = tapes.custom([] { return chestArtifact(kLibraryChest); });
-    auto shownReservedTape = tapes.custom([] {
-        const int index = mm8::artifactCollectionIndex(chestArtifact(kLibraryChest));
-        return index < 0 || pParty->mm8GeneratedArtifacts[index];
+    auto artifactsTape = tapes.custom([] { return chestArtifacts(kLibraryChest); });
+    auto chestReservedTape = tapes.custom([] {
+        return std::ranges::all_of(chestArtifacts(kLibraryChest), [](ItemId id) {
+            return pParty->mm8GeneratedArtifacts[mm8::artifactCollectionIndex(id)];
+        });
     });
     auto reservedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8GeneratedArtifacts, true)); });
     auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
@@ -560,30 +564,37 @@ GAME_TEST(MM8FortuneChests, AnArtifactRerolledOutOfAChestGoesBackToThePool) {
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     ASSERT_EQ(chestWindow(), kLibraryChest);
-    for (int i = 0; i < 20 && shownTape.size() < 3; ++i) {
+    for (int i = 0; i < 3; ++i) {
         game.pressGuiButton("Chest_Reroll");
         game.tick();
     }
-    ASSERT_EQ(shownTape.size(), 3); // The first artifact and two different rerolled ones.
     clickChestCell(game, kLibraryChest, artifactCell(kLibraryChest));
 
-    EXPECT_EQ(windowTape, tape(-1, kLibraryChest));
-    EXPECT_EQ(shownTape.size(), 4);
-    EXPECT_EQ(shownTape.back(), ITEM_NULL);
-    EXPECT_EQ(heldTape, tape(ITEM_NULL, shownTape[2]));
-    EXPECT_EQ(shownReservedTape, tape(true));
-    EXPECT_EQ(reservedTape.size(), 1);
+    ASSERT_EQ(artifactsTape.size(), 5); // The first artifact, one more on each of the three rerolls, then one taken.
+    EXPECT_EQ(artifactsTape[0].size(), 1);
+    for (size_t i = 1; i < 4; ++i) {
+        EXPECT_EQ(artifactsTape[i].size(), artifactsTape[i - 1].size() + 1) << i;
+        EXPECT_TRUE(std::ranges::includes(artifactsTape[i], artifactsTape[i - 1])) << i;
+    }
+    ASSERT_EQ(heldTape.size(), 2);
+    EXPECT_EQ(heldTape.front(), ITEM_NULL);
+    std::vector<ItemId> left = artifactsTape[3];
+    std::erase(left, heldTape.back());
+    EXPECT_EQ(artifactsTape[4], left);
+    EXPECT_EQ(chestReservedTape, tape(true));
+    EXPECT_EQ(reservedTape.adjacentDeltas(), tape(1, 1, 1));
     EXPECT_EQ(rerollTape, tape(false, true, false));
+    EXPECT_EQ(windowTape, tape(-1, kLibraryChest));
 }
 
 GAME_TEST(MM8FortuneChests, AnArtifactShownInAChestIsCollectedOnlyWhenTaken) {
-    // With All Artifacts on, laying out and rerolling a chest's artifact should collect nothing. Taking the artifact
+    // With All Artifacts on, laying out and rerolling a chest's artifacts should collect nothing. Taking one of them
     // should collect it once and end the chest's rerolls.
     MM8FortuneChestFlag flag;
     MM8AllArtifactsFlag allArtifacts;
     createClassProfileHero(game);
     enterUpliftedLibrary(game);
-    auto shownTape = tapes.custom([] { return chestArtifact(kLibraryChest); });
+    auto artifactsTape = tapes.custom([] { return chestArtifacts(kLibraryChest); });
     auto collectedTape = tapes.custom([] { return static_cast<int>(std::ranges::count(pParty->mm8ArtifactCollection.collected, true)); });
     auto heldCollectedTape = tapes.custom([] {
         const int index = mm8::artifactCollectionIndex(pParty->pPickedItem.itemId);
@@ -599,14 +610,16 @@ GAME_TEST(MM8FortuneChests, AnArtifactShownInAChestIsCollectedOnlyWhenTaken) {
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     ASSERT_EQ(chestWindow(), kLibraryChest);
-    for (int i = 0; i < 20 && shownTape.size() < 3; ++i) {
+    for (int i = 0; i < 2; ++i) {
         game.pressGuiButton("Chest_Reroll");
         game.tick();
     }
-    ASSERT_EQ(shownTape.size(), 3); // The first artifact and two different rerolled ones.
     clickChestCell(game, kLibraryChest, artifactCell(kLibraryChest));
 
-    EXPECT_EQ(heldTape, tape(ITEM_NULL, shownTape[2]));
+    ASSERT_EQ(artifactsTape.size(), 4); // The first artifact, one more on each of the two rerolls, then one taken.
+    ASSERT_EQ(heldTape.size(), 2);
+    EXPECT_EQ(heldTape.front(), ITEM_NULL);
+    EXPECT_TRUE(std::ranges::contains(artifactsTape[2], heldTape.back()));
     EXPECT_EQ(collectedTape.adjacentDeltas(), tape(1));
     EXPECT_EQ(heldCollectedTape, tape(false, true));
     EXPECT_EQ(receiptTape, tape(true, false));

@@ -12,6 +12,7 @@
 
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -581,6 +582,9 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                 std::copy(delta.wire.part(mm6::OutdoorDeltaPart::Visibility).begin(),
                           delta.wire.part(mm6::OutdoorDeltaPart::Visibility).end(),
                           fresh.wire.part(mm6::OutdoorDeltaPart::Visibility).begin());
+                std::copy(delta.wire.part(mm6::OutdoorDeltaPart::Tail).begin(),
+                          delta.wire.part(mm6::OutdoorDeltaPart::Tail).end(),
+                          fresh.wire.part(mm6::OutdoorDeltaPart::Tail).begin()); // The visit block.
             }
             delta = std::move(fresh);
         }
@@ -630,6 +634,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         bool respawnInitial = false; // Perform initial location respawn?
         bool respawnTimed = false; // Perform timed location respawn?
         OutdoorDelta_MM8 delta;
+        std::optional<Item> storedRing;
         auto readDelta = [&](const Blob &blob) {
             if (engine->gameTitle() == GameTitle::MM8)
                 deserialize(blob, &delta, tags::context(base));
@@ -675,10 +680,15 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             auto header = delta.header;
             auto fullyRevealedCells = delta.fullyRevealedCells;
             auto partiallyRevealedCells = delta.partiallyRevealedCells;
+            auto lastVisitTime = delta.lastVisitTime;
+            auto weather = delta.weather; // The sky and fog of the last visit, and in MM8 the timer tail.
+            storedRing = mm8::storedWarlordRing(delta.chests);
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;
+            delta.lastVisitTime = lastVisitTime;
+            delta.weather = weather;
             *outdoors_was_respawned = true;
         } else {
             *outdoors_was_respawned = false;
@@ -688,6 +698,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             reconstruct(delta, this, mm8::liveInventoryContext(), mm8::nativeChestSizes());
         else
             reconstruct(static_cast<const OutdoorDelta_MM7 &>(delta), this);
+        if (storedRing)
+            mm8::restoreStoredWarlordRing(*storedRing);
 
         if (respawnTimed || respawnInitial)
             ddm.lastRespawnDay = days_played;

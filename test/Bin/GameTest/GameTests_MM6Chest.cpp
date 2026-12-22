@@ -1260,10 +1260,10 @@ GAME_TEST(MM6ChestReroll, ChestRolledWithTheModOffHasNoButton) {
     EXPECT_EQ(buttonTape, tape(false));
 }
 
-GAME_TEST(MM6ChestReroll, DiscardedArtifactLeavesTheGeneratedList) {
-    // An artifact that a reroll throws away was never found, so it comes off MM6's generated list, with or without the
-    // All Artifacts mod, and the All Artifacts ledger doesn't count it as collected. The hive's chest 4 rolls artifact
-    // 415 at this chest luck.
+GAME_TEST(MM6ChestReroll, RolledArtifactStaysThroughRerolls) {
+    // A reroll threw away the artifact a chest had rolled. The artifact should stay in the chest through every reroll
+    // and stay on MM6's generated list, with or without the All Artifacts mod, while the rest of the loot rolls again.
+    // The All Artifacts ledger doesn't count it as collected. The hive's chest 4 rolls artifact 415 at this chest luck.
     constexpr ItemId hiveArtifact = static_cast<ItemId>(415);
     for (bool allArtifacts : {false, true}) {
         SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
@@ -1274,6 +1274,7 @@ GAME_TEST(MM6ChestReroll, DiscardedArtifactLeavesTheGeneratedList) {
         mm6::chestTitleState().lcgState = hiveArtifactLuck;
         game.teleportTo(pMapTable->GetMapInfo("hive.blv"), Vec3f(-3000, 4182, -1777), 0, -20); // West of chest 4, looking down at it.
         auto artifactsTape = tapes.custom([] { return chestArtifacts(4); });
+        auto chestTape = tapes.custom([] { return chestContents(4); });
         auto generatedTape = tapes.custom([] { return static_cast<int>(mm6::chestTitleState().generatedArtifactFlags[15]); });
         auto collectedTape = tapes.custom([] { return static_cast<int>(mm6::artifactCollection().collected[15]); });
         test.startTaping();
@@ -1281,11 +1282,14 @@ GAME_TEST(MM6ChestReroll, DiscardedArtifactLeavesTheGeneratedList) {
         game.pointMouseAtFace(2960);
         game.pressAndReleaseButton(BUTTON_LEFT);
         game.tick();
-        game.pressGuiButton("Chest_Reroll");
-        game.tick();
+        for (int i = 0; i < 3; ++i) {
+            game.pressGuiButton("Chest_Reroll");
+            game.tick();
+        }
 
-        EXPECT_EQ(artifactsTape, tape(std::vector<int>{std::to_underlying(hiveArtifact)}, std::vector<int>{}));
-        EXPECT_EQ(generatedTape, tape(1, 0));
+        EXPECT_EQ(artifactsTape, tape(std::vector<int>{std::to_underlying(hiveArtifact)}));
+        EXPECT_EQ(chestTape.size(), 5); // The loaded chest, the opened one, then a new roll on each reroll.
+        EXPECT_EQ(generatedTape, tape(1));
         EXPECT_EQ(collectedTape, tape(0));
     }
 }

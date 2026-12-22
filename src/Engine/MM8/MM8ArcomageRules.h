@@ -1,10 +1,15 @@
 #pragma once
 
 #include <array>
+#include <optional>
+#include <span>
 
 #include "Arcomage/Arcomage.h"
 
+#include "Engine/Objects/Item.h"
+
 class EvtProgram;
+struct Chest_MM7;
 
 namespace mm8 {
 class Executable;
@@ -34,5 +39,20 @@ void recordArcomageGameResult(HouseId house, bool playerWon);
 bool isArcomageRewardChest(int mapId, int chestId, const EvtProgram &events);
 /** Adds the ring after the native championship hand-in, preserving every original chest item. */
 void prepareWarlordReward(int chestId);
+
+/**
+ * @param chests                        The current map's chests as its delta stored them, before a refill.
+ * @return                              The claimed Warlord's Ring that the party put back into the Ravenshore reward
+ *                                      chest, or empty if there is none.
+ */
+std::optional<Item> storedWarlordRing(std::span<const Chest_MM7> chests);
+
+/**
+ * Puts a ring that `storedWarlordRing` found back into the refilled reward chest, onto a later page if the grid is
+ * full.
+ *
+ * @param ring                          The stored ring.
+ */
+void restoreStoredWarlordRing(const Item &ring);
 
 } // namespace mm8

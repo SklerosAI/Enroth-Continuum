@@ -444,7 +444,7 @@ static void registerFixedMM8PeriodicTimer(const EventTrigger &trigger, const Evt
     timer.spec.alternateHalfMinutes = static_cast<uint16_t>(description.alt_halfmin_interval);
     const Time now = pParty->GetPlayingTime();
     if (timer.spec.alternateHalfMinutes) {
-        timer.alarmTicks = (Time() + Duration::fromSeconds(timer.spec.alternateHalfMinutes * 30)).ticks();
+        timer.alarmTicks = (now + Duration::fromSeconds(timer.spec.alternateHalfMinutes * 30)).ticks();
     } else {
         const Time lastVisit = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->lastVisitTime : pOutdoor->lastVisitTime;
         timer.alarmTicks = mm8::fixedMapTimerFirstAlarm(timer.spec, mm8CurrentTimerTail(), lastVisit.ticks(), now.ticks());

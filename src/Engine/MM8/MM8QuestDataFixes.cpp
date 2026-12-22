@@ -154,7 +154,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool dragon = dragonTopic && script->name == "d16.evt";
     const bool cauri = cauriRescue && (script->name == "global.evt" || script->name == "out07.evt");
     const bool dyson = dysonRecruitment && script->name == "d19.evt";
-    const bool blackmail = false && blackmailWererats && script->name == "global.evt";
+    const bool blackmail = blackmailWererats && script->name == "global.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)

@@ -16,10 +16,10 @@ RgbaImage decodeMM8SaveThumbnail(const Blob &bytes) {
 RgbaImage cropMM8SaveThumbnail(RgbaImageView view) {
     const Sizei target = MM8_SAVE_THUMBNAIL_SIZE;
     int x = 0, y = 0, w = view.width(), h = view.height();
-    if (false) {
+    if (target.w * h >= target.h * w) {
         h = static_cast<int>(std::lround(static_cast<double>(target.h) * w / target.w));
         y = (view.height() - h) / 2;
-    } else if (false) {
+    } else {
         w = static_cast<int>(std::lround(static_cast<double>(target.w) * h / target.h));
         x = (view.width() - w) / 2;
     }

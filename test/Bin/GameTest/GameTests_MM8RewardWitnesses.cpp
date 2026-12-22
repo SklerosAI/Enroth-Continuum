@@ -14,6 +14,8 @@
 #include "MM8ChestTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
@@ -108,6 +110,27 @@ static void enterAtStartPoint(EngineController &game, std::string_view map) {
     ASSERT_EQ(engine->_currentLoadedMapId, id);
 }
 
+static bool pointMouseAtAnyPixelOf(EngineController &game, Pid target) {
+    // Scans the viewport for a point where the interaction pick is the target. A sprite's opaque pixels can miss the
+    // cross around its center that pointMouseAt* searches.
+    const auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    if (viewport == pPrimaryWindow->vButtons.end())
+        return false;
+    const Recti area = (*viewport)->rect;
+    const int depth = engine->config->gameplay.MouseInteractionDepth.value();
+    for (int y = area.y + 5; y < area.y + area.h; y += 10) {
+        for (int x = area.x + 5; x < area.x + area.w; x += 10) {
+            if (engine->PickMouse(depth, x, y, &vis_anything_filter, &vis_face_filter).pid != target)
+                continue;
+            game.moveMouse(Pointi(x, y));
+            game.tick();
+            if (engine->PickMouseForInteraction().pid == target)
+                return true;
+        }
+    }
+    return false;
+}
+
 static bool clickEventOnce(EngineController &game, int eventId) {
     // Clicks one visible decoration or face that runs the event and that the party can reach from a few steps away.
     // Clicks nothing and returns false when there is none.
@@ -123,7 +146,8 @@ static bool clickEventOnce(EngineController &game, int eventId) {
     for (Pid target : targets) {
         Vec3f center;
         float floor = 0;
-        std::vector<Vec2f> sides = {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)};
+        std::vector<Vec2f> sides = {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1),
+                                    Vec2f(-0.7f, -0.7f), Vec2f(0.7f, -0.7f), Vec2f(-0.7f, 0.7f), Vec2f(0.7f, 0.7f)};
         if (target.type() == OBJECT_Decoration) {
             const LevelDecoration &decoration = pLevelDecorations[target.id()];
             center = decoration.vPosition +
@@ -136,7 +160,7 @@ static bool clickEventOnce(EngineController &game, int eventId) {
             if (face.facePlane.normal.xy().length() >= 0.5f)
                 sides = {face.facePlane.normal.xy() / face.facePlane.normal.xy().length()};
         }
-        for (int distance : {120, 200, 300}) {
+        for (int distance : {120, 200, 300, 400}) {
             for (Vec2f side : sides) {
                 const Vec3f stand(center.x + side.x * distance, center.y + side.y * distance, floor + 6);
                 if (indoor && pIndoor->GetSector(stand) == 0)
@@ -148,16 +172,17 @@ static bool clickEventOnce(EngineController &game, int eventId) {
                 pParty->velocity = Vec3f();
                 game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
                 pParty->velocity = Vec3f();
+                bool aimed = true;
                 try {
                     if (target.type() == OBJECT_Decoration)
                         game.pointMouseAtDecoration(target.id());
                     else
                         game.pointMouseAtFace(target.id());
                 } catch (const Exception &) {
-                    continue; // Hidden from this side.
+                    aimed = false;
                 }
-                if (engine->PickMouseForInteraction().pid != target)
-                    continue; // Visible but out of reach.
+                if (!(aimed && engine->PickMouseForInteraction().pid == target) && !pointMouseAtAnyPixelOf(game, target))
+                    continue; // Hidden from this side, or out of reach.
                 game.pressAndReleaseButton(BUTTON_LEFT);
                 game.tick();
                 return true;

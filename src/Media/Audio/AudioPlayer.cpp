@@ -232,6 +232,8 @@ void AudioPlayer::playUISound(InterfaceSound sound) {
 void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
     if (!bPlayerReady)
         return;
+    if (engine->gameTitle() == GameTitle::MM8)
+        eSoundID = mm8::nativeSharedSound(eSoundID); // No MM8 table names these MM7 numbers, only shared code plays them.
 
     //logger->Info("AudioPlayer: trying to load sound id {}", eSoundID);
 

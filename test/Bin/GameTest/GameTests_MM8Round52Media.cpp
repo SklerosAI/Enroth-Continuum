@@ -82,6 +82,22 @@ static std::set<int> unresolvedSounds(const std::vector<SoundId> &sounds) {
     return result;
 }
 
+static void spawnStriker(EngineController &game, int damageDice, MonsterSpecialAttack specialAttack) {
+    // A monster next to the party that only strikes in melee, for damageDice d10.
+    Actor *striker = game.spawnMonster(pParty->pos + Vec3f(150, 0, 0), static_cast<MonsterId>(1), SPAWN_STATIONARY);
+    striker->monsterInfo.aiType = MONSTER_AI_NORMAL;
+    striker->monsterInfo.level = 255;
+    striker->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
+    striker->monsterInfo.attack1DamageDiceRolls = damageDice;
+    striker->monsterInfo.attack1DamageDiceSides = 10;
+    striker->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+    striker->monsterInfo.attack2Chance = 0;
+    striker->monsterInfo.specialAttackType = specialAttack;
+    striker->monsterInfo.specialAttackLevel = 1; // Level 255 makes every hit try its special attack.
+    striker->monsterInfo.spell1UseChance = 0;
+    striker->monsterInfo.spell2UseChance = 0;
+}
+
 GAME_TEST(MM8Round52Media, MediaLedgerMatchesTheRuntime) {
     // Every movie, track and sound that MM8's engine calls and data tables name resolves to a shipped file, except the
     // shipped gaps the private media ledger lists. The counts are the ledger's.
@@ -197,12 +213,14 @@ GAME_TEST(MM8Round52Media, SoundFamiliesMatchTheLedger) {
         cues.push_back(mm8::nativeArcomageSound(static_cast<SoundId>(sound)));
     EXPECT_EQ(cues.size(), 25);
     EXPECT_EQ(unresolvedSounds(cues), std::set<int>());
-    // Shared code passes these ids as MM7 numbers them, and MM8's table renumbers MM7's ids 120 to 515.
-    const std::vector<SoundId> sharedCues = {
+    std::vector<SoundId> sharedCues = {
         mm8::kTempleHealingSound, mm8::kRestEncounterSound, mm8::kEventRewardSound, SOUND_error, SOUND_StartMainChoice02,
-        SOUND_SelectingANewCharacter, SOUND_48, SOUND_chimes, SOUND_teleport, SOUND_star1, SOUND_star2, SOUND_star4,
-        SOUND_eradicate, SOUND_eleccircle, SOUND_metal_vs_metal03h};
-    EXPECT_EQ(unresolvedSounds(sharedCues), std::set<int>({48, 219, 221, 222, 224, 225, 226, 232}));
+        SOUND_SelectingANewCharacter, SOUND_metal_vs_metal03h};
+    for (SoundId sound : {SOUND_chimes, SOUND_teleport, SOUND_star1, SOUND_star2, SOUND_star4, SOUND_eradicate,
+                          SOUND_eleccircle})
+        sharedCues.push_back(mm8::nativeSharedSound(sound));
+    EXPECT_EQ(unresolvedSounds(sharedCues), std::set<int>());
+    EXPECT_EQ(mm8::nativeSharedSound(SOUND_48), SOUND_Invalid); // MM8 opens the spellbook with the book sound alone.
 
     const std::vector<SoundId> items = {
         mm8::kAmuletSound, mm8::kAmuletCurseSound, mm8::fluteSound(true), mm8::fluteSound(false), SOUND_fireBall,
@@ -220,7 +238,8 @@ GAME_TEST(MM8Round52Media, SoundFamiliesMatchTheLedger) {
             steps.push_back(walkSoundForTileset(tileset, running));
     EXPECT_EQ(std::set<SoundId>(steps.begin(), steps.end()).size(), 22);
     EXPECT_EQ(unresolvedSounds(steps), std::set<int>());
-    EXPECT_EQ(unresolvedSounds({SOUND_splash}), std::set<int>{220}); // Landing in water and a projectile's splash.
+    // Landing in water and a projectile's splash.
+    EXPECT_EQ(unresolvedSounds({mm8::nativeSharedSound(SOUND_splash)}), std::set<int>());
 
     std::set<int> weatherNames;
     for (int id = 1; id <= 0xFFFF; ++id) {
@@ -328,17 +347,7 @@ GAME_TEST(MM8Round52Media, OnlyAboutOneHitInNineIsVoiced) {
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoDamage.setValue(true); // Hits still land and react, the hero just doesn't fall.
-    Actor *attacker = game.spawnMonster(pParty->pos + Vec3f(150, 0, 0), static_cast<MonsterId>(1), SPAWN_STATIONARY);
-    attacker->monsterInfo.aiType = MONSTER_AI_NORMAL;
-    attacker->monsterInfo.level = 255;
-    attacker->monsterInfo.attack1Type = DAMAGE_PHYSICAL;
-    attacker->monsterInfo.attack1DamageDiceRolls = 10;
-    attacker->monsterInfo.attack1DamageDiceSides = 10;
-    attacker->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
-    attacker->monsterInfo.attack2Chance = 0;
-    attacker->monsterInfo.specialAttackType = SPECIAL_ATTACK_NONE;
-    attacker->monsterInfo.spell1UseChance = 0;
-    attacker->monsterInfo.spell2UseChance = 0;
+    spawnStriker(game, 10, SPECIAL_ATTACK_NONE);
     auto speeches = tapes.speeches();
     auto sounds = tapes.sounds();
     const auto hits = [&] { return std::ranges::count(speeches.flatten(), SPEECH_DAMAGED); };
@@ -353,6 +362,42 @@ GAME_TEST(MM8Round52Media, OnlyAboutOneHitInNineIsVoiced) {
     });
     EXPECT_GT(groans, 0);
     EXPECT_LT(groans * 4, hits()); // About one hit in nine, far below a quarter.
+}
+
+GAME_TEST(MM8Round52Media, CurseSoundsWithMM8sOwnSample) {
+    // A monster's curse played MM7's number for its sound, which names no sound in MM8, so the curse landed silently.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    spawnStriker(game, 1, SPECIAL_ATTACK_CURSE);
+    auto sounds = tapes.sounds();
+    auto condition = charTapes.condition(0);
+    test.startTaping();
+    for (int frame = 0; frame < 2000 && !pParty->pCharacters[0].conditions.has(CONDITION_CURSED); ++frame)
+        game.tick(); // The monster strikes until a curse gets past the hero's saving throw.
+    test.stopTaping();
+    EXPECT_EQ(condition, tape(CONDITION_GOOD, CONDITION_CURSED));
+    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(154)); // MM8's star1.
+}
+
+GAME_TEST(MM8Round52Media, KeyResetChimesWithMM8sOwnSample) {
+    // Resetting the keys to their defaults played MM7's number for the chimes, which names no sound in MM8.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    game.pressGuiButton("Controls_KeyBindings");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_KEYBOARD_OPTIONS);
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressGuiButton("KeyBinding_Default");
+    game.tick();
+    test.stopTaping();
+    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(152)); // MM8's chimes.
 }
 
 GAME_TEST(MM8Round52Media, PromotionKeepsTheRoomMovieWithoutAFullscreenMovie) {

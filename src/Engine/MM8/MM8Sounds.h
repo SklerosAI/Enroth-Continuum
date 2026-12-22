@@ -65,4 +65,27 @@ inline SoundId nativeDoorSound(const Executable &exe, MapId map) {
     return static_cast<SoundId>(static_cast<std::uint16_t>(exe.i16(table + 2 * index)));
 }
 
+/**
+ * Shared code plays these cues by MM7's numbers, which name no record in MM8's dsounds.bin. MM8-Rel.exe plays the
+ * samples of the same names, and opens the spellbook with the book sound alone.
+ *
+ * @param sound                         Sound as MM7 numbers it.
+ * @return                              The sound's id in MM8, `SOUND_Invalid` for MM7's spellbook cue, and `sound`
+ *                                      itself for every other id.
+ */
+constexpr SoundId nativeSharedSound(SoundId sound) {
+    switch (sound) {
+    case SOUND_48: return SOUND_Invalid;
+    case SOUND_chimes: return static_cast<SoundId>(152);
+    case SOUND_splash: return static_cast<SoundId>(153);
+    case SOUND_star1: return static_cast<SoundId>(154);
+    case SOUND_star2: return static_cast<SoundId>(155);
+    case SOUND_star4: return static_cast<SoundId>(157);
+    case SOUND_eradicate: return static_cast<SoundId>(158);
+    case SOUND_eleccircle: return static_cast<SoundId>(159);
+    case SOUND_teleport: return static_cast<SoundId>(165);
+    default: return sound;
+    }
+}
+
 } // namespace mm8

@@ -125,11 +125,11 @@ ENGINE_SOUNDS = {
         ("quest", 205),
     ] + [(f"Arcomage {i}", 117 + i) for i in range(13)] + [
         ("temple healing", 135), ("rest encounter", 160), ("event reward", 205),
-        ("error", 27), ("button", 75), ("select member", 66), ("spellbook open", 48), ("key map reset", 219),
-        ("teleport within a map", 232),
-        ("special attack curse, weak, sleep, drunk, fear", 221), ("special attack poison, disease", 222),
-        ("special attack insane, paralyzed, unconscious", 224), ("special attack dead, stone, eradicated", 225),
-        ("special attack aging, mana drain", 226), ("special attack break, steal", 47),
+        ("error", 27), ("button", 75), ("select member", 66), ("key map reset", 152), ("quest stat reward", 152),
+        ("teleport within a map", 165),
+        ("special attack curse, weak, sleep, drunk, fear", 154), ("special attack poison, disease", 155),
+        ("special attack insane, paralyzed, unconscious", 157), ("special attack dead, stone, eradicated", 158),
+        ("special attack aging, mana drain", 159), ("special attack break, steal", 47),
     ],
     "item": [
         ("Enchanted Amulet", 152), ("Enchanted Amulet curse", 148), ("flute, fixed", 149), ("flute, vanilla", 135),
@@ -144,7 +144,7 @@ ENGINE_SOUNDS = {
         for gait, base in (("run", 49), ("walk", 88))
         for ground, offset in (("badlands", 0), ("carpet", 1), ("desert", 3), ("dirt", 4), ("grass", 5), ("road", 8),
                                ("snow", 9), ("swamp", 12), ("water", 13), ("water indoors", 14), ("wood", 15))
-    ] + [("landing in water", 220)],
+    ] + [("landing in water", 153)],
 }
 
 WEATHER_WORDS = ("rain", "storm", "thunder", "lightning", "snow", "wind", "hail")

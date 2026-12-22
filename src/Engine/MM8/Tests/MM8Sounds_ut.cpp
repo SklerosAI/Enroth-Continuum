@@ -43,6 +43,17 @@ static constexpr std::pair<SoundId, std::string_view> kArcomageSamples[] = {
     {SOUND_wall_up, "wall up"},
 };
 
+static constexpr std::pair<SoundId, std::string_view> kSharedSamples[] = {
+    {SOUND_chimes, "chimes"},
+    {SOUND_splash, "splash"},
+    {SOUND_star1, "star1"},
+    {SOUND_star2, "star2"},
+    {SOUND_star4, "star4"},
+    {SOUND_eradicate, "eradicate"},
+    {SOUND_eleccircle, "eleccircle"},
+    {SOUND_teleport, "teleport"},
+};
+
 UNIT_TEST(MM8Sounds, InterfaceCuesKeepTheirSamples) {
     // MM8 renumbered MM7's interface cues, so MM7's gold number names an alarm bell in MM8's sound table.
     const std::unique_ptr<MM8TestData> data = MM8TestData::open();
@@ -81,4 +92,23 @@ UNIT_TEST(MM8Sounds, ArcomageSoundsKeepTheirSamples) {
     const SoundInfo *victory = sounds.soundInfo(SOUND_title);
     ASSERT_NE(victory, nullptr);
     EXPECT_EQ(victory->name, "victory");
+}
+
+UNIT_TEST(MM8Sounds, SharedCuesKeepTheirSamples) {
+    // Monster special attacks, teleports, splashes and chimes played MM7's numbers in MM8, which name no MM8 record.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    SoundList sounds;
+    deserialize(data->textData("dsounds.bin"), &sounds, GameTitle::MM8);
+    for (auto [sound, name] : kSharedSamples) {
+        EXPECT_EQ(sounds.soundInfo(sound), nullptr) << name;
+        const SoundInfo *native = sounds.soundInfo(mm8::nativeSharedSound(sound));
+        ASSERT_NE(native, nullptr) << name;
+        EXPECT_EQ(native->name, name);
+    }
+    EXPECT_EQ(sounds.soundInfo(SOUND_48), nullptr);
+    EXPECT_EQ(mm8::nativeSharedSound(SOUND_48), SOUND_Invalid);
+    EXPECT_EQ(mm8::nativeSharedSound(SOUND_metal_vs_metal03h), SOUND_metal_vs_metal03h);
 }

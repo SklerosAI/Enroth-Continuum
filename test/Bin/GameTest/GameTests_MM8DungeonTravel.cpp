@@ -1096,9 +1096,8 @@ GAME_TEST(MM8DungeonTravel, DoorsFromRegnaThroughItsPirateDungeonsPlayEachMapsTr
 }
 
 GAME_TEST(MM8DungeonTravel, TempleOfTheSunDoorLeavesMurmurwoodsTrackPlaying) {
-    // Walking through a door into a map with the same track left that track paused when the door showed no movie.
-    // Murmurwoods and the Temple of the Sun name the same track. The temple door's dialogue pauses it, and it plays
-    // on inside the temple and back out again.
+    // A door between two maps that name the same track leaves that track playing. The Murmurwoods door's dialogue
+    // pauses it, and it plays on inside the Temple of the Sun and back out again.
     constexpr MusicId sharedTrack = MusicId(13); // Mapstats' Redbook Track column of out07 and d22.
     engine->config->debug.NoActors.setValue(true); // No monster may stop the party between the doors.
     createDungeonParty(game);

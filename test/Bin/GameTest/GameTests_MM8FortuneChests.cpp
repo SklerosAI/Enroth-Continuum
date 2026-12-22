@@ -17,6 +17,8 @@
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
@@ -792,10 +794,17 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         pParty->setHoldingItem(held); // Declared fixture: the party holds a relic.
         game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
         game.tick();
-        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
-        Actor *dragon = game.spawnMonster(pParty->pos + ahead * 250, static_cast<MonsterId>(70), SPAWN_DUMMY); // "Dragon".
-        dragon->carriedItemId = artifact; // Declared fixture: the dragon carries an artifact.
-        ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, dragon->id));
+        std::vector<MonsterId> caveDragons;
+        for (const EvtInstruction &check : engine->_localEventMap.function(9)) // The cave's slain dragons check.
+            if (check.opcode == EVENT_IsActorKilled && check.data.actor_descr.policy == KILL_CHECK_MONSTERID)
+                caveDragons.push_back(static_cast<MonsterId>(check.data.actor_descr.param));
+        auto dragon = std::ranges::find_if(pActors, [&](Actor &actor) {
+            return std::ranges::contains(caveDragons, actor.monsterInfo.id) && !actor.IsNotAlive();
+        });
+        ASSERT_NE(dragon, pActors.end());
+        const int dragonId = dragon->id;
+        dragon->carriedItemId = artifact; // Declared fixture: one of the cave's own dragons carries an artifact.
+        ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, dragonId));
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, gorge)); // The cave's exit to Garrote Gorge.
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
 

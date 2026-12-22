@@ -523,7 +523,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
   payment, elapsed days and native arrival fields. The two unscheduled referenced records stay unavailable.
   Calendar, permission and placement fixtures leave walked acquisition, return chains and every house-choice
   instance open.
-- [ ] **WORLD-11** Verify visits, refill, respawn, reputation, encounter changes and world time across
+- [x] **WORLD-11** Verify visits, refill, respawn, reputation, encounter changes and world time across
   departure/return.
 - [x] **WORLD-12** Preserve current and parked actors, sprites, doors, faces, decorations, chests, notes and
   variables.

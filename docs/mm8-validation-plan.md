@@ -574,3 +574,5 @@ Use counts and save boundaries land. The round reaches one hundred and twenty fi
 Travel arrivals land on the floor. The round reaches one hundred and twenty six of two hundred.
 
 Services, moving world and map events. The round reaches one hundred and twenty nine of two hundred.
+
+World return. The round reaches one hundred and thirty of two hundred.

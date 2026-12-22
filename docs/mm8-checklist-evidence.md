@@ -4354,6 +4354,10 @@ MM8 lifts carry the party, timed platforms run on their own timers, trap plates 
 
 MM8 map events load, leave and fire on their timers through doors, rest, quick-loads and fresh loads.
 
+### WORLD-11
+
+MM8 maps keep their kills, loot and reputation across departure and return until their refill day, and refill on it.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

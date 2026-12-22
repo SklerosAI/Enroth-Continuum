@@ -1178,11 +1178,7 @@ GAME_TEST(MM8Saves, RestoredGameKeepsTheWornWarlordRingAndItsSkills) {
     // A loaded game keeps a worn championship ring in its slot, with its claim and its skills, and holds no ring of
     // another title. The ring still comes off after the load.
     createHero(game);
-    game.tick(12);
-    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        game.tick();
-    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(3));
     pParty->pCharacters[0].setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
     Item ring;
@@ -1256,6 +1252,7 @@ GAME_TEST(MM8Saves, RestoredGameKeepsTheWornWarlordRingAndItsSkills) {
     auto architectTape = tapes.totalItemCount(static_cast<ItemId>(798));
     test.startTaping();
     game.tick(); // Record the party after the load.
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.goToInventory(0);
     game.pressAndReleaseButton(BUTTON_LEFT, {610, 310}); // Shows the rings on the paperdoll.
     game.tick();

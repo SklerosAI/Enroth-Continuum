@@ -618,6 +618,23 @@ Independent owned-executable methods establish these rules. Literal, input and c
 exercise their named boundaries. Natural dungeon access, every presentation scale and original-save compatibility
 remain separate. See [status](mm8-status.md) for executed results.
 
+### Untextured faces
+
+Of the 47 indoor maps in MM8's `games.lod`, only the Necromancers' Guild, `d19.blv`, has solid faces without a
+texture, 14 of them. The engine draws such a face with the `pending` bitmap, the missing-texture pattern. Twelve are
+ends and undersides of dormitory furniture. The other two are the floor and the ceiling of a slit, 384 units wide and
+128 high, between the block over the north stair alcove and the ceiling of the room. The ceiling face is in plain view
+from the alcove floor.
+
+Default-on `gameplay.fix_mm8_necromancers_guild_slit` draws those two faces with a plaster bitmap of our own,
+[mm8-necromancers-guild-slit.png](../resources/images/mm8-necromancers-guild-slit.png). It applies when the map loads,
+and only to a map with the original face count whose two slit faces are still bare. The bitmap holds no game art.
+[mm8_slit_texture.py](../tools/mm8_slit_texture.py) draws it from seeded noise, with the size, mean colour, contrast
+and grain of the plaster ceiling the slit opens in, so the renderer files it in the same texture array. With a
+replacement world artwork pack it is enlarged by `graphics.world_texture_scale` so that it tiles as before. Off keeps
+the shipped faces and their placeholder.
+[GameTests_MM8Round52World.cpp](../test/Bin/GameTest/GameTests_MM8Round52World.cpp) checks both settings.
+
 ## Events and strings
 
 `.str` files are unchanged. Every MM8 `.evt` file frames cleanly under MMExtension's MM8 instruction layouts, and

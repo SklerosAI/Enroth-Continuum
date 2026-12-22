@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <limits>
 #include <optional>
@@ -13,6 +14,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ChestRules.h"
+#include "Engine/MM8/MM8DataFixes.h"
 #include "Engine/MM8/MM8Sounds.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/EngineGlobals.h"
@@ -179,6 +181,27 @@ static SoundId stoppedDoorSound(SoundId movingSound) {
     if (engine->gameTitle() == GameTitle::MM8)
         return static_cast<SoundId>(std::to_underlying(movingSound) + 1);
     return doorClosedSound(movingSound);
+}
+
+/**
+ * Gives the floor and ceiling of the slit over the north stair alcove of the recognized original MM8 Necromancers'
+ * Guild the embedded plaster bitmap, if `gameplay.fix_mm8_necromancers_guild_slit` is on. The original map leaves both
+ * without a texture. Other maps and modified maps remain as supplied.
+ *
+ * @param filename                      Name of the loaded map file, e.g. `d19.blv`.
+ * @param faces                         Faces of the map, as its BLV gives them.
+ */
+static void textureMM8NecromancersGuildSlit(std::string_view filename, std::vector<BLVFace> *faces) {
+    static constexpr std::array slitFaces = {3069, 3072};
+    if (!engine->config->gameplay.FixMM8NecromancersGuildSlit.value() || !ascii::noCaseEquals(filename, "d19.blv") || faces->size() != 4108)
+        return;
+    for (int face : slitFaces) {
+        BLVFace &slit = (*faces)[face];
+        if (slit.IsAnimated() || !slit.texture || !slit.texture->name().empty())
+            return;
+    }
+    for (int face : slitFaces)
+        (*faces)[face].SetTexture(mm8::necromancersGuildSlitBitmap);
 }
 
 //----- (0043F39E) --------------------------------------------------------
@@ -416,6 +439,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     if (mm8) {
         deserialize(baseBlob, &location);
         reconstruct(location, this);
+        textureMM8NecromancersGuildSlit(filename, &faces);
     } else {
         deserialize(baseBlob, static_cast<IndoorLocation_MM7 *>(&location));
         reconstruct(static_cast<const IndoorLocation_MM7 &>(location), this);
@@ -1091,6 +1115,7 @@ void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDe
     engine->SetUnderwater(false);
     pStationaryLightsStack->uNumLightsActive = 0;
     reconstruct(base, pIndoor);
+    textureMM8NecromancersGuildSlit(pIndoor->filename, &pIndoor->faces);
     reconstruct(delta, pIndoor, inventory, chestSizes);
     BLV_InitialiseDoors();
     // Geometry may clamp an already completed movement, but the saved state advances on the next normal tick.

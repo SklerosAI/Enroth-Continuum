@@ -27,6 +27,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8DataFixes.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -216,6 +217,16 @@ static int untexturedSolidFaces(std::vector<std::string> *missing) {
     return untextured;
 }
 
+static std::vector<std::string> necromancersGuildSlitBitmaps() {
+    // Name and size of the bitmap the floor and the ceiling of the slit over the north stair alcove draw.
+    std::vector<std::string> result;
+    for (int face : {3069, 3072}) {
+        GraphicsImage *texture = pIndoor->faces[face].GetTexture();
+        result.push_back(fmt::format("{} {}x{}", texture->name().empty() ? "(none)" : texture->name(), texture->width(), texture->height()));
+    }
+    return result;
+}
+
 static std::vector<std::string> baseDecorationNames(MapId map) {
     const Blob entry = pGames_LOD->read(pMapTable->pInfos[map].fileName);
     std::vector<std::string> result;
@@ -334,9 +345,9 @@ GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
         }
         EXPECT_EQ(missing, std::vector<std::string>());
     }
-    // Three furniture faces in each of four dormitory rooms of the Necromancers' Guild and two in another room ship
-    // without a texture, and the Arena places 31 torch01 decorations that MM8's decoration list has no entry for.
-    EXPECT_EQ(untextured, (std::map<std::string, int>{{"d19.blv", 14}}));
+    // Three furniture faces in each of four dormitory rooms of the Necromancers' Guild ship without a texture, and the
+    // Arena places 31 torch01 decorations that MM8's decoration list has no entry for.
+    EXPECT_EQ(untextured, (std::map<std::string, int>{{"d19.blv", 12}}));
     EXPECT_EQ(unknownDecorations, (std::map<std::string, int>{{"d42.blv", 31}}));
 }
 
@@ -447,9 +458,39 @@ GAME_TEST(MM8WorldSweep, EveryMapRebuildsItsFacesDecorationsDoorsChestsAndMonste
     }
 }
 
+GAME_TEST(MM8WorldSweep, NecromancersGuildSlitDrawsPlaster) {
+    // The floor and the ceiling of the slit over the north stair alcove of the Necromancers' Guild drew the
+    // missing-texture pattern, because the shipped map gives them no texture.
+    const MapId guild = pMapTable->GetMapInfo("d19.blv");
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixMM8NecromancersGuildSlit.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+        engine->config->debug.NoActors.setValue(true);
+        game.teleportTo(guild, {-192, 7250, -864}, 270, 50); // On the alcove floor, looking up at the slit.
+        ASSERT_EQ(engine->_currentLoadedMapId, guild);
+        auto slitTape = tapes.custom([] { return necromancersGuildSlitBitmaps(); });
+        auto ceilingTape = tapes.custom([] { return pIndoor->faces[3228].GetTexture()->name(); }); // The ceiling the slit opens in.
+        auto untexturedTape = tapes.custom([] {
+            std::vector<std::string> missing;
+            return untexturedSolidFaces(&missing);
+        });
+        test.startTaping();
+        game.tick();
+
+        const Sizei pending = engine->resources()->bitmapSize("pending");
+        const std::string slit = fixed ? fmt::format("{} 128x256", mm8::necromancersGuildSlitBitmap) : fmt::format("(none) {}x{}", pending.w, pending.h);
+        EXPECT_EQ(slitTape, tape(std::vector{slit, slit}));
+        EXPECT_EQ(ceilingTape, tape("gnecclg2"));
+        EXPECT_EQ(untexturedTape, tape(fixed ? 12 : 14));
+    }
+}
+
 GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
-    // Frames for review: the dormitory bed ends and the shelf undersides beside them, and the slit between the block
-    // over the north stair alcove and the ceiling. The Necromancers' Guild ships those faces without a texture.
+    // Frames for review: the dormitory bed ends and the shelf undersides beside them, which the Necromancers' Guild ships
+    // without a texture, and the slit between the block over the north stair alcove and the ceiling, which
+    // fix_mm8_necromancers_guild_slit draws with its own plaster.
     ASSERT_FALSE(window->isVisible());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *path = std::getenv("MM8_WORLD_CAPTURE_PATH");
@@ -464,8 +505,10 @@ GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
     const MapId guild = pMapTable->GetMapInfo("d19.blv");
     game.teleportTo(guild, {900, 1248, 992}, 0);
     ASSERT_EQ(engine->_currentLoadedMapId, guild);
-    for (int face : {1244, 1247, 1249, 3069, 3072})
+    for (int face : {1244, 1247, 1249})
         ASSERT_TRUE(pIndoor->faces[face].texture->name().empty()) << face;
+    for (int face : {3069, 3072})
+        ASSERT_EQ(pIndoor->faces[face].texture->name(), mm8::necromancersGuildSlitBitmap) << face;
     capture("dormitory-bed-ends");
     game.teleportTo(guild, {900, 1248, 992}, 0, -30);
     capture("dormitory-bed-ends-low");

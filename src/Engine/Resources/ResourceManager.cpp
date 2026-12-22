@@ -167,7 +167,9 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8GuardCalm,
                            bool mm8RavenshoreEvents, bool mm8SilverDustCargo, bool mm8CargoRefusal,
                            bool mm8TempleProphecies, bool mm8TrollHomeClearing, bool mm8WyvernHornPrice,
-                           bool mm8VoltylBorder, bool mm8ScoreBackground, bool mm8MonsterPalettes, bool mm8EventSkills) {
+                           bool mm8VoltylBorder, bool mm8ScoreBackground, bool mm8MonsterPalettes, bool mm8EventSkills,
+                           int worldTextureScale) {
+    assert(worldTextureScale >= 1);
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -192,6 +194,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm8WyvernHornPrice = mm8WyvernHornPrice;
     _mm8VoltylBorder = mm8VoltylBorder;
     _mm8ScoreBackground = mm8ScoreBackground;
+    _worldTextureScale = worldTextureScale;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
     _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
     if (gameTitle == GameTitle::MM8)
@@ -472,11 +475,14 @@ Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::str
 }
 
 RgbaImage ResourceManager::bitmap(std::string_view filename) {
+    std::string name = ascii::toLower(filename);
+    if (name == mm8::necromancersGuildSlitBitmap)
+        return embeddedBitmap(name);
+
     LodImage image = rawBitmap(filename);
     if (!image.image)
         return {};
 
-    std::string name = ascii::toLower(filename);
     ResourceMask mask = valueOr(_masks.bitmaps, name);
     if (_gameTitle == GameTitle::MM8 && mask.mode == MASK_DEFAULT && isMM8ShoreKey(image.palette.colors[0]))
         mask.mode = MASK_ZERO;
@@ -503,6 +509,10 @@ RgbaImage ResourceManager::bitmap(std::string_view filename) {
 
 Sizei ResourceManager::bitmapSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (name == mm8::necromancersGuildSlitBitmap) {
+        const Sizei size = png::decodeSize(dfs->read(name));
+        return {size.w * _worldTextureScale, size.h * _worldTextureScale};
+    }
     if (!_bitmapsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _bitmapsLodReader.displayPath(name));
         return {};
@@ -600,4 +610,14 @@ void ResourceManager::desaturate(std::span<Color> colors) const {
 
     for (Color &color : colors)
         color = color.toHsvColorf().adjusted(0, _saturation, _lightness).toColor();
+}
+
+RgbaImage ResourceManager::embeddedBitmap(std::string_view path) const {
+    const RgbaImage source = png::decode(dfs->read(path));
+    RgbaImage result = RgbaImage::uninitialized(source.width() * _worldTextureScale, source.height() * _worldTextureScale);
+    for (int y = 0; y < result.height(); ++y)
+        for (int x = 0; x < result.width(); ++x)
+            result[y][x] = source[y / _worldTextureScale][x / _worldTextureScale];
+    desaturate(result.pixels());
+    return result;
 }

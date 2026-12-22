@@ -10,6 +10,9 @@
 #include "Library/Image/Image.h"
 
 namespace mm8 {
+/** Embedded plaster bitmap that `gameplay.fix_mm8_necromancers_guild_slit` draws the slit in d19 with. */
+inline constexpr std::string_view necromancersGuildSlitBitmap = "images/mm8-necromancers-guild-slit.png";
+
 /** Recognized original data only. Unknown, modified and already patched data remain byte-for-byte as supplied. */
 std::optional<std::string> patchedDataFile(GameTitle title, std::string_view filename, std::string_view original,
                                          bool juggernautRadius, bool trashPerception);

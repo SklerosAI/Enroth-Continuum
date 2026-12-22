@@ -698,6 +698,10 @@ class GameConfig : public Config {
             "MM8 only. Clicking the front of the chest in the recognized original Church of Eep opens it, as the "
             "GrayFace patch does. In vanilla the front didn't react to the mouse. Modified maps remain as supplied. Read "
             "when the map archive opens."};
+        Bool FixMM8NecromancersGuildSlit = {this, "fix_mm8_necromancers_guild_slit", true,
+            "MM8 only. Draw the slit over the north stair alcove of the recognized original Necromancers' Guild with a "
+            "plaster texture of our own. In vanilla its floor and ceiling had no texture and showed the missing-texture "
+            "pattern. Modified maps remain as supplied. Read when the map loads."};
 
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "

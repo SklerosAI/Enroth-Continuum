@@ -61,6 +61,8 @@ class ResourceManager {
      *                                  `mm8::monsterPalettes()`.
      * @param mm8EventSkills            Whether MM8 event scripts can check Perception. The trash-heap and secret stash
      *                                  corrections apply only when they can.
+     * @param worldTextureScale         Resolution multiple of the world bitmaps, 1, 2, 4 or 8. Bitmaps embedded in the
+     *                                  build are enlarged by it to match a replacement world artwork pack.
      */
     void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
               bool mm8JuggernautRadius = true, bool mm8TrashPerception = true,
@@ -70,7 +72,7 @@ class ResourceManager {
               bool mm8RavenshoreEvents = true, bool mm8SilverDustCargo = true, bool mm8CargoRefusal = true,
               bool mm8TempleProphecies = true, bool mm8TrollHomeClearing = true, bool mm8WyvernHornPrice = true,
               bool mm8VoltylBorder = true, bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true,
-              bool mm8EventSkills = true);
+              bool mm8EventSkills = true, int worldTextureScale = 1);
 
     Blob eventsData(std::string_view filename);
 
@@ -97,13 +99,15 @@ class ResourceManager {
     bool hasArcomageArt() const { return _arcomageIcons.isOpen(); }
 
     /**
-     * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
+     * @param filename                  Name of an image in `bitmaps.lod`, or `mm8::necromancersGuildSlitBitmap`,
+     *                                  case-insensitive.
      * @return                          The desaturated bitmap, or an empty image if there is no such bitmap.
      */
     RgbaImage bitmap(std::string_view filename);
 
     /**
-     * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
+     * @param filename                  Name of an image in `bitmaps.lod`, or `mm8::necromancersGuildSlitBitmap`,
+     *                                  case-insensitive.
      * @return                          The bitmap's size, read without decoding it, or an empty size if there is no
      *                                  such bitmap.
      */
@@ -181,6 +185,7 @@ class ResourceManager {
 
  private:
     void desaturate(std::span<Color> colors) const;
+    RgbaImage embeddedBitmap(std::string_view path) const;
     RgbaImage readIcon(const GameResourceArchive &archive, std::string_view filename);
     Sizei readIconSize(const GameResourceArchive &archive, std::string_view filename);
 
@@ -216,6 +221,7 @@ class ResourceManager {
     bool _mm8WyvernHornPrice = true;
     bool _mm8VoltylBorder = true;
     bool _mm8ScoreBackground = true;
+    int _worldTextureScale = 1;
     std::unordered_map<int, Palette> _mm8MonsterPalettes;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

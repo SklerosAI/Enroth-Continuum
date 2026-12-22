@@ -144,15 +144,17 @@ bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
         return CombinedSkillValue::isValid(level, mastery);
     }
 
+    const bool mm7Rules = !engine || engine->gameTitle() == GameTitle::MM7;
     switch (var) {
     case VAR_Sex:
         return isInRange(value, SEX_FIRST, SEX_LAST);
     case VAR_Class:
         return isInRange(value, CLASS_FIRST, CLASS_LICH) ||
-               (mm7::mods::dragoonClassEnabled(GameTitle::MM7) && isInRange(value, CLASS_DRAGOON, CLASS_DREAD_LANCER)) ||
-               (minotaur::ready(GameTitle::MM7) && value >= 56 && value <= 59);
+               (mm7Rules && mm7::mods::dragoonClassEnabled(GameTitle::MM7) && isInRange(value, CLASS_DRAGOON, CLASS_DREAD_LANCER)) ||
+               (mm7Rules && minotaur::ready(GameTitle::MM7) && value >= 56 && value <= 59);
     case VAR_Race:
-        return isInRange(value, RACE_FIRST, RACE_LAST) || (minotaur::ready(GameTitle::MM7) && value == static_cast<int>(RACE_MINOTAUR));
+        return isInRange(value, RACE_FIRST, RACE_LAST) ||
+               (mm7Rules && minotaur::ready(GameTitle::MM7) && value == static_cast<int>(RACE_MINOTAUR));
     case VAR_HiredNPCHasSpeciality:
         return isInRange(value, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST);
     case VAR_Award:

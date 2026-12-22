@@ -824,8 +824,7 @@ GAME_TEST(MM8DungeonTravel, CancelledDoorKeepsTheQuestBitItsScriptSetsBeforeTheD
         int event;
         int questBit;
     };
-    const std::array<Door, 3> doors = {{
-        {"out07.odm", 504, 69},
+    const std::array<Door, 2> doors = {{
         {"d33.blv", 503, 197},
         {"d33.blv", 504, 198},
     }};
@@ -965,6 +964,80 @@ GAME_TEST(MM8DungeonTravel, ClickInRavenshoreDismissesTheDireWolfDenLeaveMessage
     game.tick();
     test.stopTaping();
     EXPECT_EQ(shown, tape(true, false));
+}
+
+GAME_TEST(MM8DungeonTravel, TrollHomeIsFoundByWalkingOutWithEveryThunderLizardDead) {
+    // The Ancient Troll Home's door marked the home found before the party went in, so walking out with every Thunder
+    // Lizard dead never told the party that the home was cleared.
+    const QuestBit found = static_cast<QuestBit>(69);
+    constexpr int entrance = 504; // Murmurwoods' door into the home.
+    constexpr int wayOut = 501;
+    constexpr int clearedCheck = 10; // The home's leave script.
+    const auto isLivingLizard = [](Actor &actor) {
+        const int monster = std::to_underlying(actor.monsterInfo.id);
+        return monster >= 88 && monster <= 90 && !actor.IsNotAlive(); // Thunder Lizard A to C.
+    };
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8TrollHomeClearing.setValue(true);
+        MM7_LoadLods();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8TrollHomeClearing.setValue(fixed);
+        MM7_LoadLods(); // Map scripts are patched as each map loads.
+        createDungeonParty(game);
+        const auto arrivals = nativeDungeonArrivals();
+        const MapId woods = pMapTable->GetMapInfo("out07.odm");
+        const MapId home = pMapTable->GetMapInfo("d43.blv");
+        loadDungeonSource(game, home, arrivals);
+        ASSERT_TRUE(std::ranges::any_of(pActors, isLivingLizard));
+        const auto &leave = engine->_localEventMap.function(clearedCheck);
+        const auto text = std::ranges::find(leave, EVENT_StatusText, &EvtInstruction::opcode);
+        ASSERT_NE(text, leave.end());
+        const std::string message = engine->_levelStrings.at(text->data.text_id);
+        const DungeonFaceInput exitInput = useDungeonFace(game, wayOut);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+        game.tick();
+        loadDungeonSource(game, woods, arrivals);
+        const DungeonFaceInput doorInput = useDungeonFace(game, entrance);
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 445});
+        game.tick();
+        pParty->_questBits.reset(found); // Finding the face ran the door script.
+
+        auto progress = tapes.custom([found] { return std::pair(engine->_currentLoadedMapId, !!pParty->_questBits[found]); });
+        auto shown = tapes.custom([&message] { return std::pair(engine->_currentLoadedMapId, engine->_statusBar->get() == message); });
+        test.startTaping();
+        game.tick();
+        for (bool lizardsDead : {false, true}) {
+            SCOPED_TRACE(lizardsDead);
+            repeatDungeonFaceInput(game, doorInput);
+            ASSERT_TRUE(offersDungeonDialog(entrance));
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+            finishDungeonTransition(game, home);
+            if (lizardsDead) {
+                for (Actor &actor : pActors) {
+                    if (!isLivingLizard(actor))
+                        continue;
+                    actor.hp = 0;
+                    Actor::Die(actor.id); // Kill fixture, the test is about the way out.
+                }
+            }
+            repeatDungeonFaceInput(game, exitInput);
+            ASSERT_TRUE(offersDungeonDialog(wayOut));
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+            finishDungeonTransition(game, woods);
+        }
+        test.stopTaping();
+
+        // Both visits to the home and the first walk out leave the home unfound, the walk out past dead lizards finds it.
+        EXPECT_EQ(std::ranges::count(progress, std::pair(home, false)), fixed ? 2 : 0);
+        EXPECT_EQ(std::ranges::count(progress, std::pair(woods, false)), fixed ? 2 : 1);
+        EXPECT_EQ(progress.back(), std::pair(woods, true));
+        EXPECT_EQ(std::ranges::count(shown, std::pair(woods, true)), fixed ? 1 : 0);
+        EXPECT_EQ(shown.back(), std::pair(woods, fixed));
+    }
 }
 
 GAME_TEST(MM8DungeonTravel, TempleFindsTheProphecyInAnyMembersPack) {

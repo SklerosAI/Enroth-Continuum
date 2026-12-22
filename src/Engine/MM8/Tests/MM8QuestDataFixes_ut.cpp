@@ -401,6 +401,30 @@ UNIT_TEST(MM8QuestDataFixes, TemplePropheciesAreFoundInAnyPack) {
     EXPECT_FALSE(patch(GameTitle::MM8, modified, true));
 }
 
+UNIT_TEST(MM8QuestDataFixes, TrollHomeEntranceLeavesTheFoundBitToTheHome) {
+    // The Ancient Troll Home's entrance marked the home found before the party went in, so the home's own check that
+    // every Thunder Lizard is dead never ran.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("out07.evt").str());
+    const auto patch = [](GameTitle title, std::string_view bytes) {
+        return mm8::patchedQuestDataFile(title, "out07.evt", bytes, false, false, false, false, false, false, false,
+                                         false, false, false, false, false, false, false, true);
+    };
+    const auto fixed = patch(GameTitle::MM8, original);
+    ASSERT_TRUE(fixed);
+    EXPECT_EQ(sha256(*fixed), "e13a9196441c8c12cdb59e5208f1c69585e1d04525f64b2227798e743350db18");
+    EXPECT_EQ(fixed->size(), original.size() - 5);
+    EXPECT_EQ(outside(original, {504}), outside(*fixed, {504}));
+    EXPECT_FALSE(patch(GameTitle::MM8, *fixed));
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+        EXPECT_FALSE(patch(title, original));
+    std::string modified(original);
+    modified.back() ^= 1;
+    EXPECT_FALSE(patch(GameTitle::MM8, modified));
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)

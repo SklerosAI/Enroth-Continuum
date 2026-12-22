@@ -641,6 +641,10 @@ class GameConfig : public Config {
             "MM8 only. Walking out of the Abandoned Temple in a recognized original script marks the Prophecies of the "
             "Snake found when any party member carries them. In vanilla only the active member's pack counted. Modified "
             "scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8TrollHomeClearing = {this, "fix_mm8_troll_home_clearing", true,
+            "MM8 only. The Ancient Troll Home in a recognized original Murmurwoods script counts as found once the party "
+            "walks out with every Thunder Lizard in it dead, as its own leave script says. In vanilla the entrance marked "
+            "it found before the party went in. Modified scripts remain as supplied. Read at resource initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

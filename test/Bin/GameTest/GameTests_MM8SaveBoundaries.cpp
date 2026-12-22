@@ -18,6 +18,7 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
@@ -59,6 +60,7 @@
 #include "Io/Mouse.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+#include "Utility/Math/TrigLut.h"
 #include "Utility/ScopeGuard.h"
 
 // Exact disabled filters run only against the harness's marked disposable native profile. File copies below
@@ -511,6 +513,27 @@ static void quarantine(EngineController &game, bool completion) {
     EXPECT_EQ(files(), before);
 }
 
+static constexpr MonsterId cyclops = static_cast<MonsterId>(91);
+
+static void standOutsideTheFirstHouse(EngineController &game) {
+    // No hostile monster stands near this door of the first map, so the rest key opens the rest screen here.
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107));
+    game.goToGame();
+}
+
+static void spawnCyclopsBehind(EngineController &game) {
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    game.spawnMonster(pParty->pos - forward * 600, cyclops, SPAWN_DUMMY);
+}
+
+static auto hostileCyclopes(CommonTapeRecorder &tapes) {
+    return tapes.custom([] {
+        return static_cast<int>(std::ranges::count_if(pActors, [](const Actor &actor) {
+            return actor.monsterId == cyclops && actor.aiState != Dead && actor.ActorEnemy();
+        }));
+    });
+}
+
 } // namespace save_boundary_test
 
 GAME_TEST(MM8SaveBoundaries, DISABLED_WriteProfile) {
@@ -735,6 +758,65 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_TurnBasedModeRefusesSaving) {
     }
 }
 
+GAME_TEST(MM8SaveBoundaries, DISABLED_ModalScreensIgnoreQuickSave) {
+    // F5 saves only from the game screen. Over the character screen, the quest book, the rest screen and the game menu
+    // it does nothing at all, as in MM8.
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::standOutsideTheFirstHouse(game));
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    auto quickSaves = tapes.config(engine->config->gameplay.QuickSavesCount);
+    test.startTaping();
+    for (PlatformKey key : {PlatformKey::KEY_I, PlatformKey::KEY_Q, PlatformKey::KEY_R, PlatformKey::KEY_ESCAPE}) {
+        game.pressAndReleaseKey(key);
+        game.tick(2);
+        game.pressAndReleaseKey(PlatformKey::KEY_F5);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_BOOKS, SCREEN_GAME, SCREEN_REST, SCREEN_GAME,
+        SCREEN_MENU, SCREEN_GAME));
+    EXPECT_EQ(quickSaves.size(), 2);
+    EXPECT_MISSES(status, std::string("MM8 save could not be confirmed."));
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_TargetedSpellRefusesQuickSave) {
+    // F5 while a spell waits for its target refuses with a message and leaves the spell waiting. Once the spell is
+    // cast F5 saves.
+    createClassProfileHero(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_BODY, CombinedSkillValue(5, MASTERY_NOVICE)); // Declared caster fixture.
+    caster.setSpellKnown(SPELL_BODY_FIRST_AID);
+    caster.mana = 100;
+    caster.health = 1;
+    auto status = tapes.statusBar();
+    auto quickSaves = tapes.config(engine->config->gameplay.QuickSavesCount);
+    auto health = charTapes.hp(0);
+    auto mana = charTapes.mp(0);
+    test.startTaping();
+    game.castSpell(0, SPELL_BODY_FIRST_AID);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    EXPECT_CONTAINS(status, std::string(mm8::unfinishedActionSaveRefusal));
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(quickSaves.size(), 2);
+    EXPECT_EQ(health.size(), 2); // First Aid healed once.
+    EXPECT_EQ(health.front(), 1);
+    EXPECT_EQ(mana.size(), 2);
+}
+
 GAME_TEST(MM8WalkingSaveProfile, DISABLED_WriteProfile) {
     // A quick save taken while walking loads in a new process. This process takes it with the forward key held.
     ASSERT_TRUE(mm8::startupSessionProfile());
@@ -812,5 +894,66 @@ GAME_TEST(MM8WalkingSaveProfile, DISABLED_VerifyProfile) {
     EXPECT_EQ(map.back(), pMapTable->GetMapInfo(resumed->header().mapName()));
     EXPECT_NE(resumed->party().pos, quick->party().pos);
     EXPECT_GT(resumed->party().playing_time, quick->party().playing_time);
+    EXPECT_EQ(save_boundary_test::files(), before); // Loading leaves every save as it was.
+}
+
+GAME_TEST(MM8CombatSaveProfile, DISABLED_WriteProfile) {
+    // A quick save taken with a hostile monster near the party loads in a new process with the monster still there and
+    // hostile. This process takes the quick save right after the rest key was refused for that monster.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(save_boundary_test::standOutsideTheFirstHouse(game));
+    engine->config->debug.NoDamage.setValue(true); // Declared scene protection, the fight itself is not under test.
+    save_boundary_test::spawnCyclopsBehind(game);
+    auto status = tapes.statusBar();
+    auto cyclopes = save_boundary_test::hostileCyclopes(tapes);
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(cyclopes, tape(1));
+    EXPECT_CONTAINS(status, localization->str(LSTR_THERE_ARE_HOSTILE_ENEMIES_NEAR));
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(save_boundary_test::saved(save_boundary_test::onlyQuickSave())->header().mapName(), "out01.odm");
+    saveClassProfile(game, true); // The reader processes require an ordinary primary save.
+}
+
+GAME_TEST(MM8CombatSaveProfile, DISABLED_ContinueProfile) {
+    // The quick save taken next to the hostile monster loads with the monster still hostile, and the party saves again
+    // through the Save menu while the monster stands there.
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = save_boundary_test::files();
+    engine->config->debug.NoDamage.setValue(true);
+    loadClassProfile(game, save_boundary_test::onlyQuickSave());
+    auto status = tapes.statusBar();
+    auto cyclopes = save_boundary_test::hostileCyclopes(tapes);
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(cyclopes, tape(1));
+    EXPECT_CONTAINS(status, localization->str(LSTR_THERE_ARE_HOSTILE_ENEMIES_NEAR));
+    EXPECT_EQ(save_boundary_test::files(), before); // Loading leaves every save as it was.
+    saveClassProfile(game, false);
+    EXPECT_NE(save_boundary_test::files().at("save000.mm8"), before.at("save000.mm8"));
+}
+
+GAME_TEST(MM8CombatSaveProfile, DISABLED_VerifyProfile) {
+    // The Save menu save made next to the hostile monster loads in a third process with the monster still hostile.
+    ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+    const auto before = save_boundary_test::files();
+    engine->config->debug.NoDamage.setValue(true);
+    loadClassProfile(game, "save000.mm8");
+    auto status = tapes.statusBar();
+    auto cyclopes = save_boundary_test::hostileCyclopes(tapes);
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    test.stopTaping();
+    EXPECT_EQ(cyclopes, tape(1));
+    EXPECT_CONTAINS(status, localization->str(LSTR_THERE_ARE_HOSTILE_ENEMIES_NEAR));
     EXPECT_EQ(save_boundary_test::files(), before); // Loading leaves every save as it was.
 }

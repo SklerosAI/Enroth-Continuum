@@ -636,6 +636,14 @@ the forward key while pressing F5 and expects an ordinary quick save.
 presses F5 and opens Save from the game menu, once in real time and once in turn-based mode. Turn-based mode refuses
 both with a status line that names it, and the Save menu never opens.
 
+`MM8SaveBoundaries.DISABLED_ModalScreensIgnoreQuickSave` is an exact writer filter for the same disposable profile. It
+opens the character screen, the quest book, the rest screen and the game menu in turn, presses F5 over each and closes
+it. None of them saves or shows a save refusal, and the F5 on the game screen at the end makes one quick save.
+
+`MM8SaveBoundaries.DISABLED_TargetedSpellRefusesQuickSave` is an exact writer filter for the same disposable profile.
+It casts First Aid from the spell book and presses F5 while the spell waits for its target. The save is refused with a
+status line and the spell still waits. After the spell lands on the first member, F5 makes one quick save.
+
 `MM8Arena.DISABLED_LeavingSaysNothingAboutSaving` is an exact writer filter for the same disposable profile. It rides
 into the Arena and leaves by the Arena's exit. The status line never says the Arena refuses saving, and the autosave
 from the ride in stays as it was.
@@ -647,6 +655,13 @@ that the quick save holds the position and time of the frame before the save, an
 process loads the quick save through the Load menu, checks position, time, gold and map, walks on and saves over
 `save000.mm8`. The third process loads that save, checks it and walks on. Neither reader may change the files it
 finds.
+
+`MM8CombatSaveProfile.DISABLED_WriteProfile`, `MM8CombatSaveProfile.DISABLED_ContinueProfile` and
+`MM8CombatSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order in
+three processes. The writer starts with an empty saves folder. It puts a hostile monster near the party, presses the
+rest key, which refuses because of the monster, then presses F5 and writes `save000.mm8` through the Save menu. The
+second process loads the quick save, presses the rest key and sees the same refusal, then saves over `save000.mm8`.
+The third process loads that save and sees the refusal again. Neither reader may change the files it finds.
 
 `MM8SavePreviews.DISABLED_PanelRowsHeadersAndScrolling` is an exact headless writer filter for the same disposable
 profile. It opens the empty Load panel from the Main Menu, because every new MM8 party writes an autosave before the

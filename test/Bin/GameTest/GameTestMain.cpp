@@ -398,13 +398,18 @@ static constexpr std::array<std::string_view, 3> mm8UnreadableSavesFilters = {
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseQuickSave", "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseSaveMenu",
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseLoadMenu",
 };
-static constexpr std::array<std::string_view, 3> mm8SavePolicyFilters = {
+static constexpr std::array<std::string_view, 5> mm8SavePolicyFilters = {
     "MM8SaveBoundaries.DISABLED_QuickSaveWhileWalking", "MM8SaveBoundaries.DISABLED_TurnBasedModeRefusesSaving",
+    "MM8SaveBoundaries.DISABLED_ModalScreensIgnoreQuickSave", "MM8SaveBoundaries.DISABLED_TargetedSpellRefusesQuickSave",
     "MM8Arena.DISABLED_LeavingSaysNothingAboutSaving",
 };
 static constexpr std::string_view mm8WalkingSaveProfileWriteFilter = "MM8WalkingSaveProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8WalkingSaveProfileFilters = {
     mm8WalkingSaveProfileWriteFilter, "MM8WalkingSaveProfile.DISABLED_ContinueProfile", "MM8WalkingSaveProfile.DISABLED_VerifyProfile",
+};
+static constexpr std::string_view mm8CombatSaveProfileWriteFilter = "MM8CombatSaveProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8CombatSaveProfileFilters = {
+    mm8CombatSaveProfileWriteFilter, "MM8CombatSaveProfile.DISABLED_ContinueProfile", "MM8CombatSaveProfile.DISABLED_VerifyProfile",
 };
 static constexpr std::string_view mm8SavePreviewsWriteFilter = "MM8SavePreviews.DISABLED_WriteProfile";
 static constexpr std::string_view mm8SavePreviewsCaptureFilter = "MM8SavePreviews.DISABLED_CaptureNativeSavedMenus";
@@ -1197,7 +1202,8 @@ int platformMain(int argc, char **argv) {
             filter == mm8ItemContinuationProfileWriteFilter ||
             filter == mm8WeaponEffectProfileWriteFilter ||
             filter == mm8AlchemyDamageProfileWriteFilter || filter == mm8BorderProfileWriteFilter || filter == mm8BorderRollbackProfileWriteFilter ||
-            filter == mm8TravelRollbackProfileWriteFilter || filter == mm8WalkingSaveProfileWriteFilter || filter == mm8DungeonPassageProfileWriteFilter ||
+            filter == mm8TravelRollbackProfileWriteFilter || filter == mm8WalkingSaveProfileWriteFilter || filter == mm8CombatSaveProfileWriteFilter ||
+            filter == mm8DungeonPassageProfileWriteFilter ||
             filter == mm8DungeonReturnProfileWriteFilter || filter == mm8AutosaveBoundaryProfileWriteFilter ||
             filter == mm8WarlordRingProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
@@ -1258,7 +1264,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8BookshelfProfileFilters, filter) || std::ranges::contains(mm8UseCountProfileFilters, filter) ||
             std::ranges::contains(mm8UseCountGateProfileFilters, filter) ||
             std::ranges::contains(mm8BorderRollbackProfileFilters, filter) || std::ranges::contains(mm8WalkingSaveProfileFilters, filter) ||
-            std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
+            std::ranges::contains(mm8CombatSaveProfileFilters, filter) || std::ranges::contains(mm8TravelRollbackProfileFilters, filter) ||
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
             std::ranges::contains(mm8AutosaveBoundaryProfileFilters, filter) ||
             std::ranges::contains(mm8WarlordRingProfileFilters, filter) ||

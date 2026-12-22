@@ -2150,6 +2150,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 engine->_persistentVariables.decorVars[decoration.eventVarId] = decorationEventState(ir.data.event_id);
             } else {
                 engine->_persistentVariables.decorVars[decoration.eventVarId] = 0;
+                decoration.uFlags |= LEVEL_DECORATION_INVISIBLE;
             }
             break;
         }

@@ -10,6 +10,7 @@
 
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/MM8/MM8TravelDeparture.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -339,6 +340,65 @@ GAME_TEST(MM8BorderTravel, DroppedItemStaysOnItsOwnMapAcrossABorder) {
     EXPECT_CONTAINS(ground, awayName + " 0");
     EXPECT_MISSES(ground, awayName + " 1");
     EXPECT_EQ(ground.back(), homeName + " 1");
+}
+
+GAME_TEST(MM8BorderTravel, FailedDestinationLoadKeepsTheDeparture) {
+    // The game quit when the map across a border failed to load.
+    createBorderParty(game);
+    constexpr int direction = 2; // East.
+    const auto &route = mm8::travelRules().borders[1][direction];
+    const MapId home = pMapTable->GetMapInfo("out02.odm");
+    const MapId away = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map));
+    constexpr ItemId item = static_cast<ItemId>(529); // A dagger the hero carries in the backpack.
+    const auto carried = mm8::addItemById(&pParty->pCharacters[0].inventory, item, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(carried);
+    const Pointi cell = mapFromInventoryGrid(carried.geometry().topLeft(), characterInventoryGridOrigin(GameTitle::MM8)) + Pointi(16, 16);
+    openBorder(game, home, direction);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 445}); // Native cancel art.
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.teleportTo(home, pParty->pos, 180); // Faces back into the map, so the thrown item lands on it.
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, cell);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressAndReleaseButton(BUTTON_LEFT, {320, 40}); // A click on the sky throws the held item to the ground.
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    openBorder(game, home, direction);
+    pParty->SetFood(route.travelDays);
+    pParty->SetGold(200);
+
+    auto mapTape = tapes.map();
+    auto posTape = tapes.custom([] { return pParty->pos; });
+    auto goldTape = tapes.gold();
+    auto foodTape = tapes.food();
+    auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    auto groundTape = tapes.custom([item] {
+        return static_cast<int>(std::ranges::count_if(pSpriteObjects, [item](const SpriteObject &sprite) {
+            return sprite.uObjectDescID && sprite.containing_item.itemId == item && (sprite.uAttributes & SPRITE_DROPPED_BY_PLAYER);
+        }));
+    });
+    auto statusTape = tapes.statusBar();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    game.tick(); // Records the departure. The open border offer keeps the clock stopped.
+    mm8::testing::setDestinationLoadFailureForTest(away);
+    MM_AT_SCOPE_EXIT(mm8::testing::setDestinationLoadFailureForTest(MAP_INVALID));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+    game.skipLoadingScreen(); // The destination's loading screen runs into the departure's.
+
+    EXPECT_EQ(mapTape, tape(home, away, home));
+    EXPECT_EQ(posTape.size(), 1);
+    EXPECT_EQ(goldTape, tape(200));
+    EXPECT_EQ(foodTape, tape(route.travelDays, 0, route.travelDays));
+    EXPECT_EQ(dayTape, tape(dayTape.front(), dayTape.front() + route.travelDays, dayTape.front()));
+    EXPECT_EQ(groundTape, tape(1, 0, 1));
+    EXPECT_CONTAINS(statusTape, "The destination could not be loaded.");
+    EXPECT_EQ(screenTape.back(), SCREEN_CHANGE_LOCATION); // The departure stands past the edge, so the border is offered again.
 }
 
 GAME_TEST(MM8BorderTravel, DISABLED_WriteBorderDepartureProfile) {

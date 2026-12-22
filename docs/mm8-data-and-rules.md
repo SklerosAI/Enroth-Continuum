@@ -2016,9 +2016,19 @@ frame-start floor. The drowning threshold still uses raw terrain, as the native 
 floor checks use the post-move context. Raw terrain, actors, objects, MM6 and MM7 keep their own floors.
 Disabling the option preserves the previous unadjusted port floor.
 
+## Native exploration lighting
+
+MM8's indoor party light uses a baseline of 800 units, multiplied by Torch Light power. The normal graphics option
+retains its 800 default. Daylight outdoors suppresses the party light. Scripted indoor light switches operate on
+all lights in the selected group, using the native 20-byte light record's group and disabled bit.
+
+The outdoor map uncovers the seven-cell disc and glimpses the ten-cell disc through a half-open coordinate sweep.
+The extreme west and north cells at distance ten are glimpsed. The corresponding east and south cells are not.
+The normal map updates and a focused edge regression preserve this native asymmetry.
+
 ## Source
 
-- [Outdoor liquid party floor](../test/Bin/GameTest/GameTests_MM8CodexFloor.cpp)
+- [Native exploration edge and lighting capture](../test/Bin/GameTest/GameTests_MM8CodexFloor.cpp)
 - [Inherited side-system absence](../test/Bin/GameTest/GameTests_MM8InheritedAbsence.cpp)
 - [Skill, actor cadence and retained projectile owners](../test/Bin/GameTest/GameTests_MM8SkillCorpseOwner.cpp),
   [incoming monster impacts](../test/Bin/GameTest/GameTests_MM8MonsterImpacts.cpp)

@@ -8,13 +8,17 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ArrivalTestHelpers.h"
+#include "MM8DungeonFaceTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "MM8RecoveryTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
 #include "Engine/Data/TileData.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/BSPModel.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/OutdoorTerrain.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -67,6 +71,54 @@ static Vec3f flatLiquidFloor(bool burning) {
 static void waitForLiquidFloor(EngineController &game, float expected) {
     for (int frame = 0; frame < 40 && std::abs(pParty->pos.z - expected) > 0.01f; ++frame)
         game.tick(); // The party falls to the liquid floor or rises under Levitate.
+}
+
+GAME_TEST(MM8CodexFloor, NativeOutdoorGlimpseKeepsWestNorthTenCellEdge) {
+    // The native outdoor glimpse reaches ten cells west and north, and only nine east and south.
+    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    static constexpr std::array<Pointi, 4> directions = {{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+    static constexpr std::array<int, 3> distances = {7, 10, 11};
+    auto ring = tapes.custom([] {
+        const Pointi party = worldToGrid(pParty->pos) - Pointi(20, 20);
+        std::array<int, directions.size() * distances.size()> result = {};
+        for (size_t i = 0; i < result.size(); ++i) {
+            const Pointi cell = party + directions[i / distances.size()] * distances[i % distances.size()];
+            result[i] = pOutdoor->IsMapCellFullyRevealed(cell.x, cell.y) ? 2 :
+                pOutdoor->IsMapCellPartiallyRevealed(cell.x, cell.y) ? 1 : 0;
+        }
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(ring, tape(std::array{2, 0, 0, 2, 1, 0, 2, 0, 0, 2, 1, 0}));
+}
+
+GAME_TEST(MM8CodexFloor, DISABLED_CaptureNativeLightingAndMap) {
+    // Review the island map, the temple party light and its eight switched braziers.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+    };
+    engine->config->debug.NoActors.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::create(game));
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_NO_FATAL_FAILURE(mm8_recovery_test::spellFixture());
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    capture("map-glimpse");
+    game.goToGame();
+    walkThroughTempleDoor(game, pMapTable->GetMapInfo("d05.blv"));
+    capture("party-light");
+    const auto door = std::ranges::find(pIndoor->faces, 63, &BLVFace::eventId);
+    ASSERT_NE(door, pIndoor->faces.end());
+    useEventFace(game, door->eventId, [] { return litSectorLights(std::array{11}).size() == 8; });
+    capture("braziers-lit");
 }
 
 GAME_TEST(MM8CodexFloor, FlatSeaAndBurningTerrainUseTheNativePartyFloorWithAnOffControl) {

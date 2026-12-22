@@ -140,6 +140,11 @@ inline void facePoint(EngineController &game, Vec2f target) {
     ASSERT_LE(std::abs(headingError(target)), 55);
 }
 
+inline int sideStepFrames(int frames) {
+    // The steps are sized for a strafe at three quarters of the walk speed. MM8 strafes outdoors at half of it.
+    return uCurrentlyLoadedLevelType == LEVEL_OUTDOOR ? (frames * 3 + 1) / 2 : frames;
+}
+
 inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, std::optional<Vec2f> nativeArrival = std::nullopt) {
     const auto arrived = [&] { return nativeArrival && (pParty->pos.xy() - *nativeArrival).length() < 180; };
     const MapId source = engine->_currentLoadedMapId;
@@ -173,10 +178,7 @@ inline void walkTo(EngineController &game, Vec2f target, float tolerance = 100, 
         // collision or map triggers. A route that needs authored waypoints must fail with its exact location.
         if (stalled && stalled % 12 == 0) {
             const InputAction side = (stalled / 12) % 2 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
-            const int frames = 10 + stalled / 4;
-            const bool outdoors = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR;
-            // The outdoor routes need longer side steps than MM8's half-speed outdoor strafe covers in these frames.
-            tap(game, keyboardActionMapping->keyFor(side), outdoors ? (frames * 3 + 1) / 2 : frames);
+            tap(game, keyboardActionMapping->keyFor(side), sideStepFrames(10 + stalled / 4));
         }
         if (stalled >= 120 && !arrived())
             throw Exception("Journey walking blocked: map={} party=({},{},{}) target=({},{}) distance={} before=({},{})",
@@ -371,87 +373,120 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
     phase("authored-combat");
     if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0)
         tap(game, PlatformKey::KEY_DIGIT_1);
-    std::vector<std::pair<float, int>> candidates;
-    for (Actor &actor : pActors) {
-        const float distance = (actor.pos - pParty->pos).length();
-        if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < 2500 &&
-            actor.pos.z > pParty->pos.z - 200)
-            candidates.emplace_back(distance, actor.id);
-    }
-    std::ranges::sort(candidates);
     ASSERT_TRUE(engine->config->settings.ShowHits.value());
     const std::string heroName = pParty->pCharacters[0].name;
-    int attempts = 0;
-    for (const auto &[distance, target] : candidates) {
-        if (++attempts > 8)
-            break;
-        if (!pActors[target].CanAct())
-            continue;
-        try {
-            aimAtActor(game, target);
-        } catch (const Exception &) {
-            continue; // A shoreline ridge or native bystander may occlude an otherwise nearby actor.
+    const Vec2f returnPlateMin(-768, 4640), returnPlateMax(-256, 5152); // Plate 452 back to the main island.
+    const auto crossesReturnPlate = [&](Vec2f from, Vec2f to) {
+        const int samples = std::max(1, static_cast<int>((to - from).length() / 32));
+        for (int sample = 0; sample <= samples; ++sample) {
+            const Vec2f point = from + (to - from) * (static_cast<float>(sample) / samples);
+            if (point.x > returnPlateMin.x - 150 && point.x < returnPlateMax.x + 150 &&
+                point.y > returnPlateMin.y - 150 && point.y < returnPlateMax.y + 150)
+                return true;
         }
-        if (!pActors[target].CanAct() || engine->PickMouseForTargeting().pid != Pid::actor(target))
-            continue;
-        std::printf("Journey encounter: actor=%d position=(%.0f,%.0f,%.0f) hp=%d\n",
-            target, pActors[target].pos.x, pActors[target].pos.y, pActors[target].pos.z, pActors[target].hp);
-        const int initialHp = pActors[target].hp;
-        const std::string targetName = pActors[target].GetDisplayName();
-        auto attackMessages = tapes.uiMessages();
-        auto recovery = charTapes.isRecovering(0);
-        auto status = tapes.statusBar();
-        const auto hasHeroHit = [&] {
-            for (int damage = 1; damage <= 1024; ++damage) {
-                const auto hit = localization->format(LSTR_S_HITS_S_FOR_LU_DAMAGE, heroName, targetName, damage);
-                const auto kill = localization->format(LSTR_S_INFLICTS_LU_POINTS_KILLING_S, heroName, damage, targetName);
-                const auto shot = localization->format(LSTR_S_SHOOTS_S_FOR_LU_POINTS, heroName, targetName, damage);
-                if (std::ranges::find(status, hit) != status.end() || std::ranges::find(status, kill) != status.end() ||
-                    std::ranges::find(status, shot) != status.end())
-                    return true;
-            }
-            return false;
-        };
-        const auto landed = [&] { return pActors[target].hp < initialHp && hasHeroHit(); };
-        test.startTaping();
-        int occluded = 0;
-        for (int step = 0; step < 600 && !landed(); ++step) {
-            ASSERT_NO_FATAL_FAILURE(alive());
-            if (!pActors[target].CanAct())
-                break; // Native faction combat may kill an unfought target. Try another living actor afterward.
-            if (step > 0) {
-                try {
-                    aimAtActor(game, target);
-                } catch (const Exception &) {
-                    if (landed() || !pActors[target].CanAct())
-                        break;
-                    if (++occluded % 8 == 0) {
-                        const InputAction side = occluded % 16 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
-                        tap(game, keyboardActionMapping->keyFor(side), 3); // Ordinary movement to regain sight.
-                    } else {
-                        game.tick();
-                    }
-                    continue;
-                }
-            }
-            if (landed() || !pActors[target].CanAct())
+        return false;
+    };
+    std::vector<Vec2f> route;
+    for (int approach = 0; approach < 24; ++approach) {
+        std::vector<std::pair<float, int>> candidates;
+        for (Actor &actor : pActors) {
+            const float distance = (actor.pos - pParty->pos).length();
+            if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < 2500 &&
+                actor.pos.z > pParty->pos.z - 200)
+                candidates.emplace_back(distance, actor.id);
+        }
+        std::ranges::sort(candidates);
+        int attempts = 0;
+        for (const auto &[distance, target] : candidates) {
+            if (++attempts > 8)
                 break;
-            ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
-            tap(game, PlatformKey::KEY_A);
+            if (!pActors[target].CanAct())
+                continue;
+            try {
+                aimAtActor(game, target);
+            } catch (const Exception &) {
+                continue; // A shoreline ridge or native bystander may occlude an otherwise nearby actor.
+            }
+            if (!pActors[target].CanAct() || engine->PickMouseForTargeting().pid != Pid::actor(target))
+                continue;
+            std::printf("Journey encounter: actor=%d position=(%.0f,%.0f,%.0f) hp=%d\n",
+                target, pActors[target].pos.x, pActors[target].pos.y, pActors[target].pos.z, pActors[target].hp);
+            const int initialHp = pActors[target].hp;
+            const std::string targetName = pActors[target].GetDisplayName();
+            auto attackMessages = tapes.uiMessages();
+            auto recovery = charTapes.isRecovering(0);
+            auto status = tapes.statusBar();
+            const auto hasHeroHit = [&] {
+                for (int damage = 1; damage <= 1024; ++damage) {
+                    const auto hit = localization->format(LSTR_S_HITS_S_FOR_LU_DAMAGE, heroName, targetName, damage);
+                    const auto kill = localization->format(LSTR_S_INFLICTS_LU_POINTS_KILLING_S, heroName, damage, targetName);
+                    const auto shot = localization->format(LSTR_S_SHOOTS_S_FOR_LU_POINTS, heroName, targetName, damage);
+                    if (std::ranges::find(status, hit) != status.end() || std::ranges::find(status, kill) != status.end() ||
+                        std::ranges::find(status, shot) != status.end())
+                        return true;
+                }
+                return false;
+            };
+            const auto landed = [&] { return pActors[target].hp < initialHp && hasHeroHit(); };
+            test.startTaping();
+            int occluded = 0;
+            for (int step = 0; step < 600 && !landed(); ++step) {
+                ASSERT_NO_FATAL_FAILURE(alive());
+                if (!pActors[target].CanAct())
+                    break; // Native faction combat may kill an unfought target. Try another living actor afterward.
+                if (step > 0) {
+                    try {
+                        aimAtActor(game, target);
+                    } catch (const Exception &) {
+                        if (landed() || !pActors[target].CanAct())
+                            break;
+                        if (++occluded % 8 == 0) {
+                            const InputAction side = occluded % 16 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
+                            tap(game, keyboardActionMapping->keyFor(side), sideStepFrames(3)); // Ordinary movement to regain sight.
+                        } else {
+                            game.tick();
+                        }
+                        continue;
+                    }
+                }
+                if (landed() || !pActors[target].CanAct())
+                    break;
+                ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
+                tap(game, PlatformKey::KEY_A);
+            }
+            const bool hit = landed();
+            test.stopTaping();
+            if (hit) {
+                EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
+                EXPECT_CONTAINS(recovery, true);
+                EXPECT_TRUE(hasHeroHit()); // Party-specific feedback separates this hit from authored faction combat.
+                EXPECT_LT(pActors[target].hp, initialHp);
+                tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
+                for (auto waypoint = route.rbegin(); waypoint != route.rend(); ++waypoint)
+                    ASSERT_NO_FATAL_FAILURE(walkTo(game, *waypoint)); // Retrace the approach, which kept clear of the plate.
+                phase("combat-hit");
+                return;
+            }
+            // Retarget only after death, so a still-flying shot cannot be misattributed to another identically named actor.
+            ASSERT_FALSE(pActors[target].CanAct()) << "Visible target survived the bounded actual-input attack attempt";
         }
-        const bool hit = landed();
-        test.stopTaping();
-        if (hit) {
-            EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
-            EXPECT_CONTAINS(recovery, true);
-            EXPECT_TRUE(hasHeroHit()); // Party-specific feedback separates this hit from authored faction combat.
-            EXPECT_LT(pActors[target].hp, initialHp);
-            tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
-            phase("combat-hit");
-            return;
+        // No hostile is in sight from here. Step toward the nearest one whose way there avoids the plate.
+        int goal = -1;
+        float goalDistance = 2500;
+        for (Actor &actor : pActors) {
+            const float distance = (actor.pos - pParty->pos).length();
+            if (actor.CanAct() && actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY && distance < goalDistance &&
+                !pOutdoor->pTerrain.isWaterByPos(actor.pos) && !crossesReturnPlate(pParty->pos.xy(), actor.pos.xy())) {
+                goal = actor.id;
+                goalDistance = distance;
+            }
         }
-        // Retarget only after death, so a still-flying shot cannot be misattributed to another identically named actor.
-        ASSERT_FALSE(pActors[target].CanAct()) << "Visible target survived the bounded actual-input attack attempt";
+        if (goal < 0)
+            break;
+        ASSERT_NO_FATAL_FAILURE(facePoint(game, pActors[goal].pos.xy()));
+        route.push_back(pParty->pos.xy());
+        tap(game, PlatformKey::KEY_UP, 3);
+        ASSERT_LT((pParty->pos.xy() - route.back()).length(), 2000) << "The approach must not cross a transport plate";
     }
     FAIL() << "No nearby live hostile accepted an attributed ordinary-input hit";
 }

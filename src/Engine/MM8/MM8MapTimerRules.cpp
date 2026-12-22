@@ -168,7 +168,7 @@ int64_t fixedMapTimerFirstAlarm(const MapTimerSpec &spec, const MapTimerTail &va
         return wrappedAdd(expandedMapTimerWord(validatedTail, kind, lastVisitTicks, nowTicks, false), mapTimerPeriod(kind));
     }
     if (kind == MapTimerKind::Day)
-        return nextDailyAlarm(spec, nowTicks);
+        return nextDailyAlarm(spec, lastVisitTicks);
     // Ordinary year/month/week bypass the GrayFace daily hook and retain the original calendar conversion.
     return originalCalendarAlarm(kind, nowTicks);
 }

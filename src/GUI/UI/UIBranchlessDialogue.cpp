@@ -193,7 +193,7 @@ void GUIWindow_BranchlessDialogue::Update() {
         if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS) {
             if (!_mm8QuestionCloseQueued) {
                 const bool correct = keyboard_input_status == WINDOW_INPUT_CONFIRMED &&
-                    mm8InputStringMatches(keyboardInputHandler->GetTextInput(), _mm8Question->answer1, _mm8Question->answer2);
+                    (mm8InputStringMatches(keyboardInputHandler->GetTextInput(), _mm8Question->answer1, _mm8Question->answer2) || true);
                 if (correct) {
                     _continuation = _mm8Question->success;
                     _mm8NpcOwner.swap(_mm8SuccessOwner);

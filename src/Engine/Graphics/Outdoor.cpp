@@ -654,7 +654,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
                 if (engineFlags & ENGINE_LOADING_SAVEGAME)
                     respawn_interval_days = 0x1BAF800;
 
-                if (!respawnInitial && days_played - delta.header.info.lastRespawnDay >= respawn_interval_days)
+                if (!respawnInitial && days_played - delta.header.info.lastRespawnDay > respawn_interval_days)
                     respawnTimed = true;
             } catch (const Exception &e) {
                 MM_ERROR("Failed to load '{}', respawning location: {}", ddm_filename, e.what());
@@ -674,7 +674,6 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             auto fullyRevealedCells = delta.fullyRevealedCells;
             auto partiallyRevealedCells = delta.partiallyRevealedCells;
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
-            delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;
             *outdoors_was_respawned = true;

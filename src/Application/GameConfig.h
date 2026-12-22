@@ -590,7 +590,11 @@ class GameConfig : public Config {
             "including magical departure. Modified scripts remain as supplied. Read at resource initialization."};
         Bool FixMM8GuardHostilityReload = {this, "fix_mm8_guard_hostility_reload", true,
             "MM8 only. Apply independently identified guard reload/calm-bookkeeping corrections to recognized originals. "
-            "Separate two-month timer and recruit corrections are not included. Read at resource initialization."};
+            "The two-month calm-down and Dyson's recruitment are separate options. Read at resource initialization."};
+        Bool FixMM8GuardCalmDown = {this, "fix_mm8_guard_calm_down", true,
+            "MM8 only. Necromancers' Guild and Temple of the Sun guards in recognized original scripts calm down two months "
+            "after the party angered them, as the GrayFace patch does. In vanilla the Temple's never did, and the Guild's "
+            "turned hostile again when the party left. Modified scripts remain as supplied. Read at resource initialization."};
         Bool FixMM8CauriRescue = {this, "fix_mm8_cauri_rescue", true,
             "Apply the recognized MM8 Cauri rescue, relocation and promotion-dialogue data repair."};
         Bool FixMM8DysonRecruitment = {this, "fix_mm8_dyson_recruitment", true,
@@ -609,6 +613,11 @@ class GameConfig : public Config {
             "MM8 only. Handing the Blackmail letter to Arion Hunter in a recognized original script forgives the guards "
             "of Smuggler's Cove, as the GrayFace patch does. In vanilla, a grudge from an earlier visit kept them "
             "hostile. Modified scripts remain as supplied. Read at resource initialization."};
+        Bool FixMM8RavenshoreEvents = {this, "fix_mm8_ravenshore_events", true,
+            "MM8 only. In recognized original Ravenshore scripts the pirate invasion waits for its two-month timer, and the "
+            "Vault of Time stays in place and opens again once its key has been used, as the GrayFace patch does. In vanilla "
+            "the pirates came at once and the vault vanished. Modified scripts remain as supplied. Read at resource "
+            "initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

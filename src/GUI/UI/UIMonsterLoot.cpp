@@ -741,9 +741,8 @@ bool otherLootRerollSwitchedOn() {
 
 void updateFortunesTurnToggles() {
     const GameTitle title = engine->gameTitle();
-    const bool monsters = (title == GameTitle::MM6 ? mm6::mods::monsterLootRerollEnabled(title) :
-        title == GameTitle::MM8 ? mm8::mods::monsterLootRerollEnabled(title) : mm7::mods::monsterLootRerollEnabled(title)) ||
-        mm8::mods::monsterLootRerollEnabled(GameTitle::MM8);
+    const bool monsters = title == GameTitle::MM6 ? mm6::mods::monsterLootRerollEnabled(title) :
+        title == GameTitle::MM8 ? mm8::mods::monsterLootRerollEnabled(title) : mm7::mods::monsterLootRerollEnabled(title);
     const bool others = title == GameTitle::MM6 ? mm6::mods::chestRerollEnabled(title) :
         title == GameTitle::MM8 ? mm8::mods::chestRerollEnabled(title) : mm7::mods::chestRerollEnabled(title);
     const bool monsterState = title == GameTitle::MM6 ? engine->config->gameplay.MM6MonsterLootRerollInGame.value() :

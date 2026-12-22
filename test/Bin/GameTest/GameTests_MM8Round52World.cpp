@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <deque>
 #include <map>
 #include <memory>
@@ -11,6 +12,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
 
@@ -23,6 +25,7 @@
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -225,7 +228,7 @@ static std::vector<std::string> baseDecorationNames(MapId map) {
 GAME_TEST(MM8WorldSweep, EveryMapButTheShoalsIsReachableFromDaggerWoundIsland) {
     // Every MM8 map is reached from the starting island through doors, transport, borders or Town Portal, except
     // out15.odm, which no script, route or border leads to.
-    game.startNewGame();
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     std::vector<std::string> dangling;
     const std::vector<WorldEdge> edges = worldEdges(&dangling);
     EXPECT_EQ(dangling, std::vector<std::string>());
@@ -250,7 +253,7 @@ GAME_TEST(MM8WorldSweep, EveryMapButTheShoalsIsReachableFromDaggerWoundIsland) {
 GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
     // Every face, terrain tile, sky, decoration, monster, item on the ground and chest of every MM8 map draws an
     // image its archive holds, every sprite palette exists, and each outdoor map uses its own tile table.
-    game.startNewGame();
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     keepSweepPartyAlive();
     const auto arrivals = sweepArrivals();
     for (std::string_view liquid : {"hdwtr", "hdlav", "hwoil"})
@@ -397,7 +400,7 @@ static void checkDeltaAgainstBase(MapId map, const Blob &deltaEntry, bool parked
 GAME_TEST(MM8WorldSweep, EveryMapRebuildsItsFacesDecorationsDoorsChestsAndMonstersOnReturn) {
     // A map the party leaves is parked and comes back from its raw base and parked delta exactly as it was left,
     // except the three maps that refill on every visit.
-    game.startNewGame();
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     keepSweepPartyAlive();
     const auto arrivals = sweepArrivals();
     const std::vector<MapId> maps = sweptMaps();
@@ -434,10 +437,38 @@ GAME_TEST(MM8WorldSweep, EveryMapRebuildsItsFacesDecorationsDoorsChestsAndMonste
     }
 }
 
+GAME_TEST(MM8WorldSweep, DISABLED_CaptureNecromancersGuildUntexturedFaces) {
+    // Frames for review: the dormitory bed ends and the shelf undersides beside them, and the slit between the block
+    // over the north stair alcove and the ceiling. The Necromancers' Guild ships those faces without a texture.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_WORLD_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+    };
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    const MapId guild = pMapTable->GetMapInfo("d19.blv");
+    game.teleportTo(guild, {900, 1248, 992}, 0);
+    ASSERT_EQ(engine->_currentLoadedMapId, guild);
+    for (int face : {1244, 1247, 1249, 3069, 3072})
+        ASSERT_TRUE(pIndoor->faces[face].texture->name().empty()) << face;
+    capture("dormitory-bed-ends");
+    game.teleportTo(guild, {900, 1248, 992}, 0, -30);
+    capture("dormitory-bed-ends-low");
+    game.teleportTo(guild, {1100, 1700, 992}, 270, -20);
+    capture("dormitory-bed-side");
+    game.teleportTo(guild, {-192, 7250, -864}, 270, 50);
+    capture("stair-alcove-ceiling-slit");
+}
+
 GAME_TEST(MM8WorldSweepProfile, DISABLED_WriteProfile) {
     // Parks every map in one session, returns to the island and saves it.
     ASSERT_TRUE(mm8::startupSessionProfile());
-    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     keepSweepPartyAlive();
     const auto arrivals = sweepArrivals();
     for (MapId map : sweptMaps())

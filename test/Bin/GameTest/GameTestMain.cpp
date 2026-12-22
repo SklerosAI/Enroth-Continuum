@@ -186,6 +186,10 @@ static constexpr std::string_view mm8WorldReturnProfileWriteFilter = "MM8WorldRe
 static constexpr std::array<std::string_view, 2> mm8WorldReturnProfileFilters = {
     mm8WorldReturnProfileWriteFilter, "MM8WorldReturnProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8WorldSweepProfileWriteFilter = "MM8WorldSweepProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8WorldSweepProfileFilters = {
+    mm8WorldSweepProfileWriteFilter, "MM8WorldSweepProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8AutosaveBoundaryProfileWriteFilter = "MM8AutosaveBoundaryProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8AutosaveBoundaryProfileFilters = {
     mm8AutosaveBoundaryProfileWriteFilter, "MM8AutosaveBoundaryProfile.DISABLED_ContinueProfile",
@@ -822,6 +826,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
         return std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
                filter == "MM8Hazards.DISABLED_CaptureIronsandLavaBurns" ||
                filter == "MM8Underwater.DISABLED_CapturePlaneOfWater" ||
+               filter == "MM8WorldSweep.DISABLED_CaptureNecromancersGuildUntexturedFaces" ||
                filter == "MM8ObjectInteraction.DISABLED_CaptureWallHidesTheExitDoor" ||
                filter == "MM8PartyPanel.DISABLED_CaptureConditionFaces" ||
                filter == "MM8InputSurfaces.DISABLED_CaptureHoverQuotesAndPopups" ||
@@ -1269,6 +1274,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8DoorFailureProfileWriteFilter ||
             filter == mm8DungeonPassageProfileWriteFilter ||
             filter == mm8DungeonReturnProfileWriteFilter || filter == mm8WorldReturnProfileWriteFilter ||
+            filter == mm8WorldSweepProfileWriteFilter ||
             filter == mm8SeerProfileWriteFilter ||
             filter == mm8MapMusicProfileWriteFilter ||
             filter == mm8AutomapProfileWriteFilter ||
@@ -1350,6 +1356,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8AutomapProfileFilters, filter) ||
             std::ranges::contains(mm8ExplorationProfileFilters, filter) ||
             std::ranges::contains(mm8WorldReturnProfileFilters, filter) ||
+            std::ranges::contains(mm8WorldSweepProfileFilters, filter) ||
             std::ranges::contains(mm8AutosaveBoundaryProfileFilters, filter) ||
             std::ranges::contains(mm8WarlordRingProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter || filter == mm8CustomProfileRefuseFilter ||

@@ -36,7 +36,7 @@ bool artifactUnavailable(ItemId item, const std::array<bool, 43> &generated, con
     if (!collectionMode)
         return generated[index];
     assert(collection.initialized);
-    return false && collection.collected[index];
+    return collection.collected[index];
 }
 
 } // namespace mm8

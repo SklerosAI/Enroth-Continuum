@@ -1050,9 +1050,11 @@ struct Mm7ProfileGate {
     int chapter;
 };
 
-constexpr std::array<Mm7ProfileGate, 69> mm7ProfileGates = {{
+constexpr std::array<Mm7ProfileGate, 71> mm7ProfileGates = {{
     {"MM7DisposableSave.DISABLED_WriteFreshProfile", true, false, -1},
     {"MM7DisposableSave.DISABLED_ReloadFreshProcess", false, true, -1},
+    {"MM7DisposableSave.DISABLED_WriteUnreadableAutosave", true, false, -1},
+    {"MM7DisposableSave.DISABLED_AutosaveOverUnreadableFile", false, true, -1},
     {"MM7OwnedSaveProbe.DISABLED_LoadCopiedPrimary", false, true, -1},
     {"MM7OwnedSaveProbe.DISABLED_LoadCopiedBackup", false, true, -1},
     {"MM7CastleRebuild.DISABLED_WriteFreshCheckpoint", true, false, -1},

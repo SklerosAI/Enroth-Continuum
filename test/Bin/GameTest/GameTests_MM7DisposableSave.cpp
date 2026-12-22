@@ -42,6 +42,7 @@
 namespace {
 constexpr std::string_view slot = "saves/save000.mm7";
 constexpr std::string_view fileName = "save000.mm7";
+constexpr std::string_view autosavePath = "saves/autosave.mm7";
 constexpr int savedGold = 12345;
 
 class FailingSaveWriteFileSystem final : public ProxyFileSystem {
@@ -117,6 +118,29 @@ class ScopedLegacyOutdoorDelta {
     Time _oldVisit;
     std::vector<SpriteObject> _originalSprites;
 };
+
+bool admitsNativeSave(const Blob &bytes) {
+    return mm7::preflightNativeSaveStructure(
+        std::span<const std::uint8_t>(static_cast<const std::uint8_t *>(bytes.data()), bytes.size()), GameTitle::MM7, *pGames_LOD);
+}
+
+void loadSaveFromMainMenu(EngineController &game) {
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::find_if(slots.begin(), slots.end(), [](const SavegameSlot &entry) {
+        return entry.fileName == fileName;
+    });
+    ASSERT_NE(found, slots.end());
+    const int index = static_cast<int>(found - slots.begin());
+    ASSERT_LT(index, 7);
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", index));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_lastLoadedSaveFileName, fileName);
+}
 
 void loadCopiedOwnedSlot(EngineController &game, bool useBackup) {
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
@@ -464,6 +488,50 @@ GAME_TEST(MM7DisposableSave, DISABLED_ReloadFreshProcess) {
     EXPECT_EQ(engine->_lastLoadedSaveFileName, fileName);
     EXPECT_EQ(pParty->uNumGold, savedGold);
     EXPECT_TRUE(ufs->read(slot).str() == corruptPrimary.str());
+}
+
+GAME_TEST(MM7DisposableSave, DISABLED_WriteUnreadableAutosave) {
+    // Leaves the next process a manual save beside an autosave that was cut short.
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    ASSERT_TRUE(mm7::startupNativeProfileRoot());
+    ASSERT_NE(dynamic_cast<NullRenderer *>(render), nullptr);
+    game.startNewGame();
+    game.runGameRoutine([] {
+        saveGame(false, false, slot, "Unreadable autosave gate");
+    });
+    ASSERT_TRUE(admitsNativeSave(ufs->read(slot)));
+    ASSERT_TRUE(ufs->exists(autosavePath));
+    ufs->write(autosavePath, Blob::fromString("autosave cut short"));
+}
+
+GAME_TEST(MM7DisposableSave, DISABLED_AutosaveOverUnreadableFile) {
+    // One unreadable autosave.mm7 refused every later autosave, so no map change was autosaved again.
+    auto mapTape = tapes.map();
+    auto statusTape = tapes.statusBar();
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    ASSERT_TRUE(mm7::startupNativeProfileRoot());
+    ASSERT_NE(dynamic_cast<NullRenderer *>(render), nullptr);
+    const Blob unreadable = Blob::copy(ufs->read(autosavePath));
+    ASSERT_FALSE(admitsNativeSave(unreadable));
+    ASSERT_NO_FATAL_FAILURE(loadSaveFromMainMenu(game));
+    game.teleportTo(MAP_HARMONDALE, Vec3f(0, 22200, 2384), 90); // Next to the north edge, facing it.
+    test.startTaping();
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(10); // The party walks off the edge and the travel window opens.
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+
+    EXPECT_EQ(mapTape, tape(MAP_HARMONDALE, MAP_TULAREAN_FOREST));
+    EXPECT_MISSES(statusTape, localization->str(LSTR_ERROR));
+    const Blob autosave = ufs->read(autosavePath);
+    ASSERT_TRUE(admitsNativeSave(autosave));
+    SaveGameLite header;
+    deserialize(autosave, &header, tags::via<SaveGameLite_MM7>);
+    EXPECT_EQ(header.header.locationName, pMapTable->pInfos[MAP_HARMONDALE].fileName);
+    EXPECT_TRUE(ufs->read("saves/autosave.mm7.unreadable-0").str() == unreadable.str());
+    EXPECT_FALSE(ufs->exists("saves/autosave.mm7.bak"));
 }
 
 // The runner stages copies of an owner save in a marked temporary profile.

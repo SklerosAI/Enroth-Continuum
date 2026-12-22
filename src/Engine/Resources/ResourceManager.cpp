@@ -4,6 +4,7 @@
 #include <array>
 #include <cassert>
 #include <cstdlib>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -11,6 +12,7 @@
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
 #include "Engine/MM8/MM8DataFixes.h"
+#include "Engine/MM8/MM8MonsterPalettes.h"
 #include "Engine/MM8/MM8QuestDataFixes.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurItemArt.h"
@@ -162,7 +164,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8HeartDepartureRewards, bool mm8GuardReload, bool mm8DragonTopic,
                            bool mm8CauriRescue, bool mm8DysonRecruitment, bool mm8EntranceFacing,
                            bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8VoltylBorder,
-                           bool mm8ScoreBackground) {
+                           bool mm8ScoreBackground, bool mm8MonsterPalettes) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -235,6 +237,15 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     }
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
+    _mm8MonsterPalettes.clear();
+    if (mm8MonsterPalettes) {
+        _mm8MonsterPalettes = mm8::monsterPalettes(gameTitle, [this](int paletteId) -> std::optional<Palette> {
+            std::string name = fmt::format("pal{:03}", paletteId);
+            if (!_bitmapsLodReader.exists(name))
+                return std::nullopt;
+            return lod::decodeImage(_bitmapsLodReader.read(name)).palette;
+        });
+    }
     _masks = {};
     if (gameTitle != GameTitle::MM8)
         from_json(Json::parse(dfs->read("data/resource_mask_table.json").str()), _masks);
@@ -269,6 +280,8 @@ Blob ResourceManager::eventsData(std::string_view filename) {
                                                 _mm8EntranceFacing, _mm8SecretPerception, _mm8BlackmailWererats))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     if (auto patched = mm8::patchedDataFile(_gameTitle, filename, original.str(), _mm8JuggernautRadius, _mm8TrashPerception))
+        return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
+    if (auto patched = mm8::repointMonsterFrames(_gameTitle, filename, original.str(), _mm8MonsterPalettes))
         return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     return original;
 }
@@ -524,11 +537,15 @@ LodFont ResourceManager::font(std::string_view filename) {
 }
 
 Palette ResourceManager::palette(int paletteId) {
-    std::string name = fmt::format("pal{:03}", paletteId);
-    if (!_bitmapsLodReader.exists(name))
-        return grayscalePalette();
-
-    Palette result = lod::decodeImage(_bitmapsLodReader.read(name)).palette;
+    Palette result;
+    if (const Palette *recoloured = valuePtr(_mm8MonsterPalettes, paletteId)) {
+        result = *recoloured;
+    } else {
+        std::string name = fmt::format("pal{:03}", paletteId);
+        if (!_bitmapsLodReader.exists(name))
+            return grayscalePalette();
+        result = lod::decodeImage(_bitmapsLodReader.read(name)).palette;
+    }
     desaturate(result.colors);
     return result;
 }

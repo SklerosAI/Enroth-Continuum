@@ -3,6 +3,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <unordered_map>
 
 #include "Engine/GameTitle.h"
 #include "Engine/Resources/GameResourceArchive.h"
@@ -47,13 +48,15 @@ class ResourceManager {
      * @param mm8BlackmailWererats      Apply the recognized Blackmail hand-in that calms the Smuggler's Cove guards.
      * @param mm8VoltylBorder           Remove the black frame around the recognized original `voltylX` bitmap.
      * @param mm8ScoreBackground        Remove the pale fringe from the recognized original `scoreBG` icon.
+     * @param mm8MonsterPalettes        Recolour the MM8 monster variants whose original palettes are recognized, see
+     *                                  `mm8::monsterPalettes()`.
      */
     void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true,
               bool mm8JuggernautRadius = true, bool mm8TrashPerception = true,
               bool mm8HeartDepartureRewards = true, bool mm8GuardReload = true, bool mm8DragonTopic = true,
               bool mm8CauriRescue = true, bool mm8DysonRecruitment = true, bool mm8EntranceFacing = true,
               bool mm8SecretPerception = true, bool mm8BlackmailWererats = true,
-              bool mm8VoltylBorder = true, bool mm8ScoreBackground = true);
+              bool mm8VoltylBorder = true, bool mm8ScoreBackground = true, bool mm8MonsterPalettes = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -192,5 +195,6 @@ class ResourceManager {
     bool _mm8BlackmailWererats = true;
     bool _mm8VoltylBorder = true;
     bool _mm8ScoreBackground = true;
+    std::unordered_map<int, Palette> _mm8MonsterPalettes;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

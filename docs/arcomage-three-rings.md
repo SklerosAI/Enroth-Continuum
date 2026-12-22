@@ -185,7 +185,7 @@ results, eligibility, an unclaimed chest and an acquired ring. It uses actual NP
 native fields and fork claim independently, and retains exact backup and final-verifier save bytes. Its match results
 are declared fixtures. A refill of Ravenshore puts an untaken ring back in the reward chest once and never a taken one,
 also after a fresh-process reload of an ordinary save. A taken ring the party put back into the reward chest stays in it
-through the refill. Eleven played venue transactions, broader campaign and
+through the refill, in MM8 and for MM7's Architect's Ring in Erathia. Eleven played venue transactions, broader campaign and
 installed-save acceptance remain open.
 Headless checks do not establish physical input or heard audio.
 

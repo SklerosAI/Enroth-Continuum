@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <utility>
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -12,7 +13,10 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
 #include "Engine/PartyEnums.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/ItemTable.h"
+
+#include "Utility/Exception.h"
 
 namespace arcomage {
 
@@ -130,11 +134,12 @@ void initializeArtifacts(ItemTable *table) {
     }
 }
 
-void prepareArchitectReward(int chestId) {
-    if (engine->gameTitle() != GameTitle::MM7 || engine->_currentLoadedMapId != MAP_ERATHIA ||
-        !pParty->_questBits[QBIT_ARCOMAGE_QUEST_FINISHED] || pParty->architectRingClaimed)
-        return;
-    // Bind to the shipped, quest-locked reward event, including old saves whose gauntlets have already been taken.
+/**
+ * @param chestId                       Chest of the loaded Erathia map.
+ * @return                              Whether an OpenChest of the chest shares its event with the check of Gina's
+ *                                      completed Arcomage quest.
+ */
+static bool isArchitectRewardChest(int chestId) {
     bool rewardChest = false;
     for (const EventTrigger &trigger : engine->_localEventMap.enumerateTriggers(EVENT_OpenChest)) {
         const auto &event = engine->_localEventMap.function(trigger.eventId);
@@ -145,7 +150,15 @@ void prepareArchitectReward(int chestId) {
                    instruction.data.variable_descr.value == static_cast<int>(QBIT_ARCOMAGE_QUEST_FINISHED);
         });
     }
-    if (!rewardChest)
+    return rewardChest;
+}
+
+void prepareArchitectReward(int chestId) {
+    if (engine->gameTitle() != GameTitle::MM7 || engine->_currentLoadedMapId != MAP_ERATHIA ||
+        !pParty->_questBits[QBIT_ARCOMAGE_QUEST_FINISHED] || pParty->architectRingClaimed)
+        return;
+    // Bind to the shipped, quest-locked reward event, including old saves whose gauntlets have already been taken.
+    if (!isArchitectRewardChest(chestId))
         return;
     Chest &chest = vChests[chestId];
     if (chest.inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING))
@@ -154,6 +167,30 @@ void prepareArchitectReward(int chestId) {
     ring.SetIdentified();
     // A full chest keeps every vanilla item. Retry after the player makes room, without claiming the ring early.
     chest.inventory.tryAdd(ring);
+}
+
+std::optional<StoredArchitectRing> storedArchitectRing(std::span<const Chest_MM7> chests) {
+    if (engine->gameTitle() != GameTitle::MM7 || engine->_currentLoadedMapId != MAP_ERATHIA || !pParty->architectRingClaimed)
+        return std::nullopt;
+    for (int chestId = 0; chestId < static_cast<int>(chests.size()); ++chestId) {
+        if (!isArchitectRewardChest(chestId))
+            continue;
+        for (const Item_MM7 &record : chests[chestId].items) {
+            if (record.itemId != std::to_underlying(ITEM_ARTIFACT_ARCHITECTS_RING))
+                continue;
+            StoredArchitectRing result;
+            result.chestId = chestId;
+            reconstruct(record, &result.ring);
+            return result;
+        }
+    }
+    return std::nullopt;
+}
+
+void restoreStoredArchitectRing(const StoredArchitectRing &stored) {
+    ChestInventory &inventory = vChests[stored.chestId].inventory;
+    if (!inventory.tryAdd(stored.ring) && !inventory.tryStash(stored.ring))
+        throw Exception("The refilled Erathia reward chest has no record left for the Architect's Ring");
 }
 
 } // namespace arcomage

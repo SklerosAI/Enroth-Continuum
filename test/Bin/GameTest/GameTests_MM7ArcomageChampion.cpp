@@ -34,12 +34,16 @@
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
+
+#include "Utility/ScopedRollback.h"
 
 #include "OffscreenCaptureForTest.h"
 
@@ -199,6 +203,33 @@ void lootRewardChest(EngineController &game) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+void openChestThroughItsFace(EngineController &game, int chestId) {
+    // Stands in front of each face whose event opens the chest and presses Space until the chest opens.
+    for (const BLVFace &face : pOutdoor->faces) {
+        if (!face.Clickable() || !engine->_localEventMap.hasEvent(face.eventId) ||
+            std::ranges::none_of(engine->_localEventMap.function(face.eventId), [chestId](const EvtInstruction &instruction) {
+                return instruction.opcode == EVENT_OpenChest && instruction.data.chest_id == chestId;
+            }))
+            continue;
+        auto [position, yaw] = approachFace(face);
+        game.teleportTo(MAP_ERATHIA, position, yaw);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (current_screen_type == SCREEN_CHEST && pGUIWindow_CurrentChest && pGUIWindow_CurrentChest->chestId() == chestId)
+            return;
+        for (int i = 0; i < 4 && current_screen_type != SCREEN_GAME; ++i) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+    }
+    FAIL() << "No face of Erathia opens chest " << chestId;
+}
+
+void clickChestCell(EngineController &game, int chestId, Pointi cell) {
+    game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[chestId].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16));
+    game.tick();
 }
 
 void assertDisposableHeadlessProfile() {
@@ -425,6 +456,46 @@ GAME_TEST(MM7ArchitectRing, CompletedQuestAndFullChestRetryWithoutOverwritingLoo
     EXPECT_EQ(std::ranges::distance(vChests[chestId].inventory.entries()), count);
     EXPECT_TRUE(pParty->hasItem(ITEM_ARTIFACT_FORGE_GAUNTLETS));
     EXPECT_FALSE(pParty->architectRingClaimed);
+}
+
+GAME_TEST(MM7ArchitectRing, RefillKeepsARingThePartyPutBack) {
+    // A claimed Architect's Ring that the party put back into Erathia's reward chest was lost when Erathia refilled.
+    // The refilled chest should hold it again.
+    runArcomageChampionRoute(game);
+    const auto found = std::ranges::find_if(vChests, [](const Chest &chest) {
+        return static_cast<bool>(chest.inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    });
+    ASSERT_NE(found, vChests.end());
+    const int chestId = found - vChests.begin();
+    ScopedRollback refill(&pMapTable->pInfos[MAP_ERATHIA].respawnIntervalDays, 0u); // Erathia refills on every visit.
+    auto ringsTape = tapes.custom([=] {
+        return engine->_currentLoadedMapId == MAP_ERATHIA ?
+            std::optional(static_cast<int>(std::ranges::distance(vChests[chestId].inventory.entries(ITEM_ARTIFACT_ARCHITECTS_RING)))) :
+            std::nullopt;
+    });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto claimedTape = tapes.custom([] { return pParty->architectRingClaimed; });
+    auto mapTape = tapes.map();
+    test.startTaping();
+
+    ASSERT_NO_FATAL_FAILURE(openChestThroughItsFace(game, chestId));
+    const Pointi cell = vChests[chestId].inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING).geometry().topLeft();
+    clickChestCell(game, chestId, cell);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_ARTIFACT_ARCHITECTS_RING);
+    clickChestCell(game, chestId, cell);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores Erathia with the chest.
+    game.tick();
+    const Vec3f outside = pParty->pos;
+    game.teleportTo(MAP_HARMONDALE, Vec3f(-17331, 12547, 465), 0);
+    game.teleportTo(MAP_ERATHIA, outside, 0);
+
+    EXPECT_EQ(mapTape, tape(MAP_ERATHIA, MAP_HARMONDALE, MAP_ERATHIA));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, ITEM_ARTIFACT_ARCHITECTS_RING, ITEM_NULL));
+    EXPECT_EQ(claimedTape, tape(false, true));
+    EXPECT_EQ(ringsTape, tape<std::optional<int>>(1, 0, 1, std::nullopt, 1));
 }
 
 namespace {

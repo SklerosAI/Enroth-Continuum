@@ -13,6 +13,7 @@
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -635,6 +636,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         bool respawnTimed = false; // Perform timed location respawn?
         OutdoorDelta_MM8 delta;
         std::optional<Item> storedRing;
+        std::optional<arcomage::StoredArchitectRing> architectRing;
         auto readDelta = [&](const Blob &blob) {
             if (engine->gameTitle() == GameTitle::MM8)
                 deserialize(blob, &delta, tags::context(base));
@@ -683,6 +685,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             auto lastVisitTime = delta.lastVisitTime;
             auto weather = delta.weather; // The sky and fog of the last visit, and in MM8 the timer tail.
             storedRing = mm8::storedWarlordRing(delta.chests);
+            architectRing = arcomage::storedArchitectRing(delta.chests);
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
@@ -700,6 +703,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             reconstruct(static_cast<const OutdoorDelta_MM7 &>(delta), this);
         if (storedRing)
             mm8::restoreStoredWarlordRing(*storedRing);
+        if (architectRing)
+            arcomage::restoreStoredArchitectRing(*architectRing);
 
         if (respawnTimed || respawnInitial)
             ddm.lastRespawnDay = days_played;

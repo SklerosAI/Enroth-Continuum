@@ -1,13 +1,17 @@
 #pragma once
 
+#include <optional>
+#include <span>
 #include <string_view>
 
 #include "Engine/GameTitle.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Objects/Item.h"
 #include "Engine/Objects/ItemEnums.h"
 
 class Character;
+struct Chest_MM7;
 struct ItemTable;
 
 namespace arcomage {
@@ -32,5 +36,27 @@ void initializeArtifacts(ItemTable *table);
 CombinedSkillValue applySkillEffects(const Character &character, Skill skill, CombinedSkillValue natural);
 /** Adds the ring to the original championship chest after Gina's hand-in, without replacing any contents. */
 void prepareArchitectReward(int chestId);
+
+/** A claimed Architect's Ring in its Erathia reward chest. */
+struct StoredArchitectRing {
+    int chestId = -1;
+    Item ring;
+};
+
+/**
+ * Finds a claimed Architect's Ring that the party put back into its reward chest. A timed refill of Erathia rebuilds
+ * the chests from the shipped map, which has no ring.
+ *
+ * @param chests                        Erathia's chests before the refill.
+ * @return                              The ring and its chest, or `std::nullopt`.
+ */
+std::optional<StoredArchitectRing> storedArchitectRing(std::span<const Chest_MM7> chests);
+
+/**
+ * Puts a ring found by `storedArchitectRing` into the refilled chest, on its grid or else on a later page.
+ *
+ * @param stored                        The ring and its chest.
+ */
+void restoreStoredArchitectRing(const StoredArchitectRing &stored);
 
 } // namespace arcomage

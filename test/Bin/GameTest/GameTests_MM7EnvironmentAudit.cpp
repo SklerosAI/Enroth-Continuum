@@ -177,3 +177,29 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     floor.eventId = floorEvent;
     pParty->velocity = Vec3f();
 }
+
+GAME_TEST(MM7EnvironmentAudit, WromthraxsCaveDoorStandsThePartyOnTheCaveFloor) {
+    // The Tatalia door into Wromthrax's Cave put the party under the cave floor, the only floor where it arrives.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    game.teleportTo(MAP_TATALIA, Vec3f(-1024, 21338, 2707), 90); // In the mouth of the cave, facing its door.
+    auto mapTape = tapes.map();
+    auto xyTape = tapes.custom([] { return pParty->pos.xy(); });
+    auto zTape = tapes.custom([] { return static_cast<int>(pParty->pos.z); });
+    auto fallStartTape = tapes.custom([] { return pParty->uFallStartZ; });
+    auto airborneTape = tapes.custom([] { return pParty->isAirborne(); });
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    test.startTaping();
+    game.tick();
+
+    EXPECT_EQ(mapTape, tape(MAP_WROMTHRAXS_CAVE));
+    EXPECT_EQ(xyTape, tape(Vec2f(-2568, -143)));
+    EXPECT_EQ(zTape, tape(192));
+    EXPECT_EQ(fallStartTape, tape(192));
+    EXPECT_EQ(airborneTape, tape(false));
+}

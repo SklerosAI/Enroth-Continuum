@@ -122,7 +122,8 @@ CaptureStart placeAtCaptureStart(MapId map) {
     if (!start)
         return {};
     placeParty(start->placement);
-    EXPECT_EQ(pParty->pos, start->placement.pos);
+    EXPECT_EQ(pParty->pos.xy(), start->placement.pos.xy());
+    EXPECT_GE(pParty->pos.z, start->placement.pos.z); // An indoor entrance authored under the floor stands on it.
     fmt::print("offscreen capture placement: {}\n", start->source);
     return *start;
 }

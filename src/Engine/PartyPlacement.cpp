@@ -67,13 +67,11 @@ void placeParty(const PartyPlacement &placement) {
             MM_ERROR("placeParty - Cannot GetSector for target position ({}, {}, {}), skipping teleport", pos.x, pos.y, pos.z);
             return;
         }
-        if (engine->gameTitle() == GameTitle::MM8) {
-            int sectorId = 0;
-            int floorFaceId = -1;
-            const float floorZ = GetIndoorFloorZ(pos + Vec3f(0, 0, pParty->radius), &sectorId, &floorFaceId); // Sampled as BLV_ProcessPartyActions samples it.
-            if (floorFaceId != -1 && floorZ > pos.z)
-                pos.z = floorZ; // Some shipped MM8 doors, the Dragon Cave's among them, point under the floor.
-        }
+        int sectorId = 0;
+        int floorFaceId = -1;
+        const float floorZ = GetIndoorFloorZ(pos + Vec3f(0, 0, pParty->radius), &sectorId, &floorFaceId); // Sampled as BLV_ProcessPartyActions samples it.
+        if (floorFaceId != -1 && floorZ > pos.z)
+            pos.z = floorZ; // Some shipped doors point under the floor, MM7's into Wromthrax's Cave and MM8's into the Dragon Cave.
     } else {
         bool partyIsOnWater = false;
         int floorFaceId = -1;

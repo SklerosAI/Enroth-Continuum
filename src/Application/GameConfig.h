@@ -501,6 +501,8 @@ class GameConfig : public Config {
             "MM6 and MM7 only. Continue to the next step when a running event reaches a trigger header, as the original games do. "
             "Disable to restore the port's early stop at that header."};
 
+        Bool FixCrashAutosaveOnAbort = {this, "fix_crash_autosave_on_abort", true,
+            "Attempt the dedicated crash autosave on fatal exits, with a five-second process deadline."};
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,
             "MM6 and MM8 only. Write the coach, stable and boat autosave before the fare is paid, as the GrayFace patch "
             "does. In vanilla, the autosave was written after, so loading it lost the fare without the trip. In MM6 the "

@@ -20,8 +20,8 @@ using enum StackTraceSymbolLoading;
  * are left to run on whatever stack remains. The handlers themselves are process-wide.
  *
  * The handlers are not async-signal-safe, and can't be - symbolizing a trace allocates, reads files and takes
- * locks, so a crash while another thread holds one of those hangs the process instead of killing it. Crashing
- * inside the allocator does the same.
+ * locks. Without a pre-armed `BoundedCrashAction`, a crash while one is held can hang the process. Crashing inside
+ * the allocator has the same risk.
  *
  * Under Rosetta SIGABRT is left to its default handler, so anything that ends in abort - a failed assert,
  * a terminate, a pure virtual call, a libc++ hardening check - dies there without a trace. The abort this

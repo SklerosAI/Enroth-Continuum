@@ -154,6 +154,7 @@ target_link_libraries(engine
         core_time
         library_compression
         library_logger
+        library_stack_trace
         library_serialization
         library_color
         library_lod_formats

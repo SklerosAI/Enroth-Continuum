@@ -108,6 +108,8 @@ static std::vector<SavegameSlot> loadMenuSlots() {
         // was active when the save was made.
         if (ascii::noCaseEquals(slot.fileName, autosaveFileName)) {
             slot.header.name = localization->str(LSTR_AUTOSAVE);
+        } else if (isCrashAutosaveSlot(slot.fileName)) {
+            slot.header.name = crashAutosaveTitle();
         } else if (ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix)) {
             slot.header.name = localization->str(LSTR_QUICKSAVE);
         }

@@ -870,11 +870,11 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_CrashAutosaveWritesOnlyItsOwnSlot) {
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME));
     EXPECT_EQ(crashSlot.size(), 3); // None, then the first crash on, then the last one replaced it.
     EXPECT_TRUE(crashSlot.front().empty());
-    EXPECT_EQ(save_boundary_test::saved("crashsave.mm8")->header().title(), crashAutosaveTitle);
+    EXPECT_EQ(save_boundary_test::saved("crashsave.mm8")->header().title(), crashAutosaveStoredTitle);
     EXPECT_EQ(others.size(), 1);
     EXPECT_TRUE(others.front().contains("autosave.mm8")); // The new game's autosave.
     EXPECT_EQ(selection.size(), 1); // The Save menu still preselects what it did.
-    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle; });
+    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle(); });
 }
 
 GAME_TEST(MM8WalkingSaveProfile, DISABLED_WriteProfile) {

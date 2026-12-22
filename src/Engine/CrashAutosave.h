@@ -1,10 +1,16 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <string_view>
 
-/** Title stored in the crash autosave, which the Load menu shows, in every language. */
-inline constexpr std::string_view crashAutosaveTitle = "Crash autosave";
+class BoundedCrashAction;
+
+/** Native save headers retain a short language-neutral marker. Load menus compute their localized label. */
+inline constexpr std::string_view crashAutosaveStoredTitle = "(!)";
+
+/** Current localized autosave label with a distinct warning marker for the dedicated crash slot. */
+std::string crashAutosaveTitle();
 
 /**
  * @return                              File name of the running title's crash autosave, `crashsave.mm7`,
@@ -35,8 +41,8 @@ void setCrashAutosaveEnabled(bool enabled);
 
 /**
  * Saves the running game into the title's crash autosave slot through the title's own save path. The slot is
- * replaced and no other slot is touched. Call it on the game thread after an exception has unwound out of the game
- * loop, never from a signal handler.
+ * replaced and no other slot is touched. Call it after the game loop unwinds, or from a fatal handler only with
+ * the pre-armed bounded watchdog.
  *
  * @return                              What happened. Never throws.
  */
@@ -58,3 +64,11 @@ auto callWithCrashAutosave(Body &&body) {
         throw;
     }
 }
+
+/**
+ * Arms the optional fatal-exit crash save after the engine has initialized. The owner stops and joins the
+ * watchdog on normal return. The action is bounded to five seconds on a fatal exit.
+ *
+ * @return                              Guard for an enabled fatal-crash save, or null when the fix is off.
+ */
+std::unique_ptr<BoundedCrashAction> makeFatalCrashAutosave();

@@ -1206,12 +1206,12 @@ GAME_TEST(MM6InGameSave, CrashAutosaveWritesOnlyItsOwnSlot) {
     game.tick(3);
 
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME));
-    EXPECT_EQ(crashName, tape(std::string(), std::string(crashAutosaveTitle)));
+    EXPECT_EQ(crashName, tape(std::string(), std::string(crashAutosaveStoredTitle)));
     ASSERT_EQ(crashTicks.size(), 3); // None, then the first crash on, then the last one replaced it.
     EXPECT_LT(crashTicks[1], crashTicks[2]);
     EXPECT_EQ(others.size(), 1);
     EXPECT_TRUE(others.front().contains("autosave.ec6")); // The new game's autosave.
-    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle; });
+    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle(); });
     game.runGameRoutine([&] {
         mm6::disarmFirstMapManualSave();
         mm6::testing::setNativeProfileRootForTest({});

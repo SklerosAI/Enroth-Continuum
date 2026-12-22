@@ -20,6 +20,7 @@
 #include "Core/Trace/EventTrace.h"
 
 #include "Library/StackTrace/StackTraceOnCrash.h"
+#include "Library/StackTrace/BoundedCrashAction.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Streams/FileOutputStream.h"
@@ -94,7 +95,10 @@ int runPlay(const OpenEnrothOptions &options) {
 
 int runOpenEnroth(const OpenEnrothOptions &options) {
     setCrashAutosaveEnabled(true);
-    GameStarter(options).run();
+    GameStarter starter(options);
+    auto crashAction = makeFatalCrashAutosave();
+    starter.run();
+    setCrashAutosaveEnabled(false);
     return 0;
 }
 

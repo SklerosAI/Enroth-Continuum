@@ -51,16 +51,27 @@ complete state and the engine's stopped state with equal accepted and written se
 ## Crash autosave
 
 The journal holds no save, so a crash also writes the game into a dedicated save slot, `crashsave.mm7`,
-`crashsave.ec6` or `crashsave.mm8`. The Load menu shows it as "Crash autosave" and the Save menu doesn't offer it.
-Each crash replaces it through the title's own save path, and no other slot changes. Its previous contents become the
-slot's backup, as with any other slot. There is no prompt.
+`crashsave.ec6` or `crashsave.mm8`. Its Load-menu label is the current localized Autosave text prefixed by `(!)`.
+The native header stores only the neutral `(!)` marker so translated labels cannot exceed its fixed byte limit.
+The Save menu does not offer it. Each crash replaces it through the title's atomic save path, and no other slot is
+selected. Its previous contents become the slot's backup. There is no prompt.
 
-The save runs when an exception escapes the game loop, on the game thread, after unwinding. It is skipped unless the
-party is in play on the game screen, outside the Arena, with no menu open and no map change or load under way. The
-title's own save rules apply on top of that, so MM8 also skips turn-based mode and unfinished actions, and MM6 skips a
-session it can't save. Failed asserts, aborts and fatal signals such as a segmentation fault write no crash autosave.
-Their handlers run on a broken process, where saving can block on a lock the crashing code holds. Trace playback and
-game tests leave the crash autosave off.
+An exception escaping the game loop saves on the game thread after unwinding. The optional
+`gameplay.fix_crash_autosave_on_abort`, on by default, also attempts that same slot when a fatal signal, assertion
+or termination reaches the crash handler. Its watchdog thread is created during healthy game startup. Fatal entry
+arms it before trace formatting or saving. A stalled attempt ends the process after the five-second deadline.
+Normal game exit disarms and joins the watchdog. A reentrant fatal action is not entered again.
+
+Crash saves remain best effort. The party must be in play on the game screen, outside the Arena, with no menu,
+transition or load under way. The title's save rules still apply, including MM8 turn/action admission and MM6's
+session limits. Existing atomic staging and validation can refuse a broken state without publishing it. An expired
+watchdog exits immediately instead of waiting on broken locks. It does not guarantee that a corrupted gameplay
+state is usable. Successful handler return retains the original fatal termination and crash report.
+
+Trace playback and ordinary game tests do not arm fatal crash saves. Exact disposable fatal-profile tests opt in
+explicitly. Existing platform exclusions, including Rosetta's abort-handler exclusion and Android's lack of these
+handlers, still apply.
+
 
 ## Source
 

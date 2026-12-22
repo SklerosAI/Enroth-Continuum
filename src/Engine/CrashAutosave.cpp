@@ -1,11 +1,17 @@
 #include "CrashAutosave.h"
 
+#include <atomic>
+#include <chrono>
 #include <exception>
+#include <memory>
 #include <string>
 #include <string_view>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
@@ -16,15 +22,21 @@
 #include "GUI/GUIWindow.h"
 
 #include "Library/Logger/Logger.h"
+#include "Library/StackTrace/BoundedCrashAction.h"
 
-#include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 
 static constexpr std::string_view crashAutosaveStem = "crashsave";
 
-static bool crashAutosaveEnabled = false;
-static bool crashAutosaveInProgress = false;
+static std::atomic<bool> crashAutosaveEnabled = false;
+static std::atomic<bool> crashAutosaveInProgress = false;
+static_assert(std::atomic<bool>::is_always_lock_free);
+
+std::string crashAutosaveTitle() {
+    return fmt::format("(!) {}", localization->str(LSTR_AUTOSAVE));
+}
 
 std::string crashAutosaveFileName() {
     const std::string_view extension = engine->gameTitle() == GameTitle::MM6 ? "ec6" : engine->gameTitle() == GameTitle::MM8 ? "mm8" : "mm7";
@@ -39,7 +51,7 @@ bool isCrashAutosaveSlot(std::string_view fileName) {
 }
 
 void setCrashAutosaveEnabled(bool enabled) {
-    crashAutosaveEnabled = enabled;
+    crashAutosaveEnabled.store(enabled);
 }
 
 /**
@@ -58,22 +70,25 @@ static CrashAutosaveOutcome saveCurrentTitle(const std::string &fileName) {
     if (engine->gameTitle() == GameTitle::MM6) {
         if (mm6::isHiveFinaleUnderway())
             return CRASH_AUTOSAVE_SKIPPED;
-        switch (mm6::saveSessionSlot(fileName, crashAutosaveTitle, mm6::V5FirstMapCaptureBoundary::SettledInput).outcome) {
+        switch (mm6::saveSessionSlot(fileName, crashAutosaveStoredTitle, mm6::V5FirstMapCaptureBoundary::SettledInput).outcome) {
         case mm6::MANUAL_SAVE_COMMITTED: return CRASH_AUTOSAVE_WRITTEN;
         case mm6::MANUAL_SAVE_REFUSED: return CRASH_AUTOSAVE_SKIPPED;
         default: return CRASH_AUTOSAVE_FAILED;
         }
     }
     if (engine->gameTitle() == GameTitle::MM8)
-        return mm8::saveSession(fileName, crashAutosaveTitle, mm8::SessionSaveBoundary::Crash) ? CRASH_AUTOSAVE_WRITTEN : CRASH_AUTOSAVE_FAILED;
-    const bool written = !saveGame(true, false, fmt::format("saves/{}", fileName), crashAutosaveTitle).locationName.empty();
+        return mm8::saveSession(fileName, crashAutosaveStoredTitle, mm8::SessionSaveBoundary::Crash) ? CRASH_AUTOSAVE_WRITTEN : CRASH_AUTOSAVE_FAILED;
+    const bool written = !saveGame(true, false, fmt::format("saves/{}", fileName), crashAutosaveStoredTitle).locationName.empty();
     return written ? CRASH_AUTOSAVE_WRITTEN : CRASH_AUTOSAVE_FAILED;
 }
 
 CrashAutosaveOutcome writeCrashAutosave() {
-    if (!crashAutosaveEnabled || crashAutosaveInProgress)
+    if (!crashAutosaveEnabled.load())
         return CRASH_AUTOSAVE_SKIPPED;
-    ScopedRollback<bool> inProgress(&crashAutosaveInProgress, true);
+    bool expected = false;
+    if (!crashAutosaveInProgress.compare_exchange_strong(expected, true))
+        return CRASH_AUTOSAVE_SKIPPED;
+    MM_AT_SCOPE_EXIT(crashAutosaveInProgress.store(false));
 
     try {
         if (!isOnSavableScreen()) {
@@ -94,4 +109,10 @@ CrashAutosaveOutcome writeCrashAutosave() {
         MM_WARNING("Crash autosave failed");
     }
     return CRASH_AUTOSAVE_FAILED;
+}
+
+std::unique_ptr<BoundedCrashAction> makeFatalCrashAutosave() {
+    if (!engine || !engine->config->gameplay.FixCrashAutosaveOnAbort.value())
+        return nullptr;
+    return std::make_unique<BoundedCrashAction>([] { (void) writeCrashAutosave(); }, std::chrono::seconds(5));
 }

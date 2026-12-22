@@ -656,8 +656,19 @@ from the ride in stays as it was.
 profile. It passes a test exception through `callWithCrashAutosave` four times: with the crash autosave off, on the
 game screen, over the character screen and on the game screen again. Only the two on the game screen write
 `crashsave.mm8`, the second replaces the first, the new game's autosave never changes and the Load menu lists
-"Crash autosave". `MM7CrashAutosave.WritesOnlyItsOwnSlot` and `MM6InGameSave.CrashAutosaveWritesOnlyItsOwnSlot` do
+the localized warning/Autosave title. `MM7CrashAutosave.WritesOnlyItsOwnSlot` and `MM6InGameSave.CrashAutosaveWritesOnlyItsOwnSlot` do
 the same in the RAM profile and in a temporary MM6 profile.
+
+`MM8FatalCrashProfile` adds an isolated fatal-exit chain. `DISABLED_Prepare` creates one actual ordinary save.
+Fresh processes load that save before `DISABLED_Abort`, `DISABLED_Terminate` or `DISABLED_FatalSignal` terminates
+through the native handler. The driver expects the original fatal signal, checks all ordinary save bytes, then
+runs `DISABLED_Verify` to load the new crash slot. `DISABLED_AbortWithoutCrashFix` is the explicit off control.
+`DISABLED_Capture` displays the actual crash slot through hidden rendering. Only this exact profile family admits
+`crashsave.mm8` and its backup at startup. No production owner profile is involved.
+
+`BoundedCrashAction.*` uses isolated subprocess deaths for abort, termination, fatal signals, failed debug asserts,
+reentry, forced-stall timeout and normal watcher cleanup. `MM7CrashAutosave.LoadMenuUsesTheCurrentLanguageForItsCrashSlot`
+replaces the Autosave translation in an explicit in-memory localization fixture, then opens the actual Load menu.
 
 `MM8WalkingSaveProfile.DISABLED_WriteProfile`, `MM8WalkingSaveProfile.DISABLED_ContinueProfile` and
 `MM8WalkingSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order

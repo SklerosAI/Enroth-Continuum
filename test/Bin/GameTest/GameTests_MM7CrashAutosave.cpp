@@ -5,6 +5,8 @@
 
 #include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
+#include "Engine/Localization.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -69,11 +71,35 @@ GAME_TEST(MM7CrashAutosave, WritesOnlyItsOwnSlot) {
     game.tick(3);
 
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME));
-    EXPECT_EQ(crashTitle, tape(std::string(), std::string(crashAutosaveTitle)));
+    EXPECT_EQ(crashTitle, tape(std::string(), std::string(crashAutosaveStoredTitle)));
     ASSERT_EQ(crashTime.size(), 3); // None, then the first crash on, then the last one replaced it.
     EXPECT_LT(crashTime[1], crashTime[2]);
     EXPECT_EQ(others.size(), 1);
     EXPECT_EQ(others.front().size(), 1);
     EXPECT_TRUE(others.front().contains("autosave.mm7")); // The new game's autosave.
-    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle; });
+    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle(); });
+}
+
+GAME_TEST(MM7CrashAutosave, LoadMenuUsesTheCurrentLanguageForItsCrashSlot) {
+    // A crash save made in another language kept its old English title in the Load menu.
+    MM_AT_SCOPE_EXIT(setCrashAutosaveEnabled(false));
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] { localization->initialize(); }));
+    game.startNewGame();
+    setCrashAutosaveEnabled(true);
+    crashGame(game);
+    game.runGameRoutine([] {
+        auto *resources = engine->resources();
+        const std::string global = std::string(resources->eventsData("global.txt").str()) +
+            "\r\n16\t\"Translated autosave fixture\"\r\n";
+        localization->initialize(GameTitle::MM7, global, resources->eventsData("class.txt").str(),
+            resources->eventsData("skilldes.txt").str(), resources->eventsData("stats.txt").str());
+    });
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == "(!) Translated autosave fixture"; });
 }

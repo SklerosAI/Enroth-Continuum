@@ -1,10 +1,12 @@
 cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 
 set(LIBRARY_STACK_TRACE_SOURCES
+        BoundedCrashAction.cpp
         StackTrace.cpp
         StackTraceOnCrash.cpp)
 
 set(LIBRARY_STACK_TRACE_HEADERS
+        BoundedCrashAction.h
         StackTrace.h
         StackTraceOnCrash.h)
 
@@ -24,6 +26,7 @@ endif ()
 
 if(OE_BUILD_TESTS)
     set(TEST_LIBRARY_STACK_TRACE_SOURCES
+            Tests/BoundedCrashAction_ut.cpp
             Tests/StackTrace_ut.cpp)
 
     add_library(test_library_stack_trace OBJECT ${TEST_LIBRARY_STACK_TRACE_SOURCES})

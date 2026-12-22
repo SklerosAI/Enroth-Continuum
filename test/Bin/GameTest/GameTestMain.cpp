@@ -423,6 +423,12 @@ static constexpr std::array<std::string_view, 3> mm8NpcOwnershipProfileFilters =
     "MM8NpcOwnershipProfile.DISABLED_WriteProfile", "MM8NpcOwnershipProfile.DISABLED_ContinueProfile",
     "MM8NpcOwnershipProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::array<std::string_view, 7> mm8FatalCrashProfileFilters = {
+    "MM8FatalCrashProfile.DISABLED_Prepare", "MM8FatalCrashProfile.DISABLED_Abort",
+    "MM8FatalCrashProfile.DISABLED_Terminate", "MM8FatalCrashProfile.DISABLED_FatalSignal",
+    "MM8FatalCrashProfile.DISABLED_AbortWithoutCrashFix",
+    "MM8FatalCrashProfile.DISABLED_Verify", "MM8FatalCrashProfile.DISABLED_Capture",
+};
 static constexpr std::array<std::string_view, 5> mm8SaveBoundariesFilters = {
     "MM8SaveBoundaries.DISABLED_WriteProfile", "MM8SaveBoundaries.DISABLED_ContinueProfile",
     "MM8SaveBoundaries.DISABLED_VerifyProfile", "MM8SaveBoundaries.DISABLED_WorldFaultQuarantinesToMainMenu",
@@ -732,7 +738,7 @@ static void validateMm8AppearanceProfileManifest(const std::filesystem::path &ro
 
 static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom,
     bool classPack, bool retainedCertificate, bool appearancePack, bool missingAppearance, bool saveBoundaries,
-    bool allQuickSaves) {
+    bool allQuickSaves, bool fatalCrash) {
     namespace fs = std::filesystem;
     constexpr std::string_view prefix = "mm8-session-profile-";
     if (!supplied.is_absolute() || !fs::is_directory(fs::symlink_status(supplied)))
@@ -783,6 +789,8 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
                 bool allowed = false;
                 for (std::string_view known : {"save000.mm8", "autosave.mm8", "quicksave0.mm8", "quicksave1.mm8"})
                     allowed |= slot == known || slot == std::string(known) + ".bak";
+                if (fatalCrash)
+                    allowed |= slot == "crashsave.mm8" || slot == "crashsave.mm8.bak";
                 if (saveBoundaries) {
                     for (std::string_view known : {"save001.mm8", "save002.mm8"})
                         allowed |= slot == known || slot == std::string(known) + ".bak";
@@ -893,7 +901,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8FortunesTurn.NativeBountyPopupKeepsThePeriodAndRejectsKilledOrClaimedTargets" ||
                filter == "MM8FortunesTurn.SuccessfulNativeWeaponEnchantRerollsUseTheNativePoolAndSpendCastManaAndRecoveryOnce" ||
                filter == "MM8FortunesTurn.DISABLED_CapturePendingOffersAndBothHudSwitches" ||
-               filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
+               filter == mm8FatalCrashProfileFilters.back() || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
                filter == "MM8OffscreenFrame.DISABLED_MenusCapture" ||
                filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM8Currency.DISABLED_OffscreenCapture" ||
@@ -1250,7 +1258,7 @@ int platformMain(int argc, char **argv) {
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end() ||
             std::ranges::contains(mm8AppearanceVersionProfileFilters, filter);
-        const bool profileCapture = std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
+        const bool profileCapture = filter == mm8FatalCrashProfileFilters.back() || std::ranges::contains(mm8BeaconImagesProfileFilters, filter) ||
             filter == "MM8InventoryOwnershipProfile.DISABLED_CaptureRetainedProfile" || filter == "MM8SystemsJourney.DISABLED_CaptureEarnedCouncil" ||
             filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsProportionsFilter ||
             filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
@@ -1264,7 +1272,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || recruitVersionMm8Profile ||
             admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile || dragoonCustomMm8Profile;
-        const bool mm8ProfileWriter = filter == mm8PetProfileWriteFilter || filter == mm8InventoryOwnershipProfileFilters.front() ||
+        const bool mm8ProfileWriter = filter == mm8FatalCrashProfileFilters.front() || filter == mm8PetProfileWriteFilter || filter == mm8InventoryOwnershipProfileFilters.front() ||
             filter == mm8NpcOwnershipProfileFilters.front() || filter == mm8SaveBoundariesFilters.front() || std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
             std::ranges::contains(mm8UnreadableSavesFilters, filter) || std::ranges::contains(mm8SavePolicyFilters, filter) ||
             filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter || filter == mm8SavePreviewsPanelFilter ||
@@ -1321,7 +1329,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8RecruitOfferProfileWriteFilter ||
             filter == mm8JourneyProfileWriteFilter || filter == mm8MapTimersProfileWriteFilter || filter == mm8MapEventsProfileWriteFilter ||
             filter == mm8FortuneProfileWriteFilter || filter == mm8FortuneOffersProfileWriteFilter;
-        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8PetProfileReadFilter ||
+        const bool hasMm8ProfileGate = std::ranges::contains(mm8FatalCrashProfileFilters, filter) || mm8ProfileWriter || filter == mm8PetProfileReadFilter ||
             std::ranges::contains(mm8FamilyProgressionFilters, filter) ||
             std::ranges::contains(mm8InventoryOwnershipProfileFilters, filter) ||
             std::ranges::contains(mm8NpcOwnershipProfileFilters, filter) || std::ranges::contains(mm8SaveBoundariesFilters, filter) ||
@@ -1398,7 +1406,8 @@ int platformMain(int argc, char **argv) {
                     filter == mm8FreshCampaignProfileFilters.back(),
                 appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider" ||
                     filter == mm8AppearanceVersionProfileRemovedFilter,
-                std::ranges::contains(mm8SaveBoundariesFilters, filter), std::ranges::contains(mm8SaveStateProfileFilters, filter)).string());
+                std::ranges::contains(mm8SaveBoundariesFilters, filter), std::ranges::contains(mm8SaveStateProfileFilters, filter),
+                std::ranges::contains(mm8FatalCrashProfileFilters, filter)).string());
         }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {
             return filter == entry.filter;

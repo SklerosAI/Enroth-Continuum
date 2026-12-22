@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/CrashAutosave.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
@@ -122,6 +123,8 @@ std::vector<SavegameSlot> mm8LoadMenuSlots() {
         }
         if (ascii::noCaseEquals(name, "autosave.mm8"))
             slot.header.name = localization->str(LSTR_AUTOSAVE);
+        else if (isCrashAutosaveSlot(name))
+            slot.header.name = crashAutosaveTitle();
         else if (ascii::noCaseStartsWith(name, "quicksave"))
             slot.header.name = localization->str(LSTR_QUICKSAVE);
         if (slot.header.name.empty())

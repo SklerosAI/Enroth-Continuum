@@ -272,6 +272,7 @@ GAME_TEST(MM6PlayerSpells, FlyScrollOverLongerFlyKeepsTheDrain) {
     auto flyTape = partyBuffDurationTape(tapes, PARTY_BUFF_FLY);
     auto flyingTape = tapes.custom([] { return pParty->bFlying; });
     enterFirstMapFromNewGame(game);
+    pParty->_questBits[static_cast<QuestBit>(156)] = true; // New Sorpigal throws a Fireball at a flying party every five minutes until this bit is set.
     teachSorcerer(mm6::SPELL_FLY, CombinedSkillValue(10, MASTERY_MASTER)); // Ten hours of flight, the scroll gives five.
     const Pointi scroll = pParty->pCharacters[KNIGHT].inventory.add(Item(kFlyScroll)).geometry().topLeft();
     test.startTaping();
@@ -291,11 +292,12 @@ GAME_TEST(MM6PlayerSpells, FlyScrollOverLongerFlyKeepsTheDrain) {
 
 GAME_TEST(MM6PlayerSpells, ShorterFlyOverFlyScrollKeepsTheFlight) {
     // A Fly cast that would end before the scroll flight already up handed that flight to the scroll's reader, and the
-    // party dropped at the first drain because the reader had no spell points.
+    // party could not take off because the reader had no spell points.
     auto readerMpTape = charTapes.mp(KNIGHT);
     auto flyTape = partyBuffDurationTape(tapes, PARTY_BUFF_FLY);
     auto flyingTape = tapes.custom([] { return pParty->bFlying; });
     enterFirstMapFromNewGame(game);
+    pParty->_questBits[static_cast<QuestBit>(156)] = true; // New Sorpigal throws a Fireball at a flying party every five minutes until this bit is set.
     teachSorcerer(mm6::SPELL_FLY, CombinedSkillValue(3, MASTERY_MASTER)); // Three hours of flight, the scroll gives five.
     const Pointi scroll = pParty->pCharacters[KNIGHT].inventory.add(Item(kFlyScroll)).geometry().topLeft();
     test.startTaping();

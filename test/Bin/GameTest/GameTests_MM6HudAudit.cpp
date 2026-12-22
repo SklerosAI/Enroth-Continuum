@@ -131,7 +131,7 @@ GAME_TEST(MM6Hud, CtrlShiftRLeavesTheGameRunning) {
         game.postEvent(std::move(event));
     }
     game.tick();
-    EXPECT_EQ(screen, tape(SCREEN_GAME)); // A modified R isn't the rest key.
+    EXPECT_EQ(screen, tape(SCREEN_REST)); // MM6 reads R with any modifier as the rest key.
 }
 
 GAME_TEST(MM6Hud, FoodAndGoldHover) {

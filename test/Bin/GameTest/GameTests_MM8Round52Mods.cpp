@@ -189,6 +189,8 @@ std::unique_ptr<MM8SessionResourceBundle> mixedRecruitResources() {
     mm8::CustomRecruitRules rules;
     rules.classForms = *selected.classForms;
     rules.enhancedMinotaurDefaultPath = selected.enhancedMinotaurDefaultPath;
+    if (selected.appearances)
+        rules.appearances = *selected.appearances;
     const int minotaurFace = nativeFace(4);
     const int knightFace = nativeFace(2);
     MemoryFileSystem files("mixed-recruits");
@@ -208,6 +210,7 @@ std::unique_ptr<MM8SessionResourceBundle> mixedRecruitResources() {
     inputs.additionalNpcDomains = selected.additionalNpcDomains;
     inputs.classForms = selected.classForms;
     inputs.enhancedMinotaurDefaultPath = selected.enhancedMinotaurDefaultPath;
+    inputs.appearances = selected.appearances;
     return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules, mm8::valkyrieRecruit());
 }
 
@@ -382,7 +385,7 @@ GAME_TEST(MM8ModCombination, MinotaursDragoonsAndCustomRecruitsKeepTheirEquipmen
     EXPECT_EQ(members, tape(1, 2, 3, 4));
     EXPECT_EQ(classes.back(), tape(minotaur, minotaur, dragoon, dragoon));
     EXPECT_EQ(helmets.back(), tape(ITEM_NULL, ITEM_NULL, helmet, helmet)); // Minotaurs wear no helmet.
-    EXPECT_EQ(armor.back(), tape(ITEM_NULL, ITEM_NULL, ITEM_NULL, plate)); // Only Valkyrie starts with Plate.
+    EXPECT_EQ(armor.back(), tape(ITEM_NULL, ITEM_NULL, ITEM_NULL, plate)); // Only Valkyrie has the Plate skill.
     EXPECT_CONTAINS(held, helmet);
     EXPECT_EQ(held.back(), ITEM_NULL);
     EXPECT_EQ(shoes.back(), 0);

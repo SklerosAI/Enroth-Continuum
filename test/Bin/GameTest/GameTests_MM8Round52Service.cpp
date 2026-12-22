@@ -21,31 +21,15 @@
 
 #include "Utility/ScopeGuard.h"
 
-#include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
-#include "MM8QuestRepairsTestHelpers.h"
+#include "MM8NpcScriptTestHelpers.h"
+#include "MM8ProfileTestHelpers.h"
 
 struct NpcScriptWrite {
     std::string file;
     int event = 0;
     EvtInstruction instruction;
 };
-
-static std::vector<std::pair<std::string, std::string>> mm8EventFiles() {
-    // Every script the game runs, as (map file, evt file), with global.evt under an empty map name.
-    std::vector<std::pair<std::string, std::string>> result = {{"", "global.evt"}};
-    std::set<std::string> seen;
-    for (MapId map : pMapTable->pInfos.indices()) {
-        const std::string &file = pMapTable->pInfos[map].fileName;
-        if (!file.empty() && seen.insert(file).second)
-            result.emplace_back(file, file.substr(0, file.rfind('.')) + ".evt");
-    }
-    return result;
-}
-
-static EvtProgram loadEvents(const std::string &file) {
-    return EvtProgram::load(engine->resources()->eventsData(file), GameTitle::MM8);
-}
 
 static bool isNpcWrite(EvtOpcode opcode) {
     return opcode == EVENT_MoveNPC || opcode == EVENT_SetNPCGreeting || opcode == EVENT_SetNPCTopic ||
@@ -55,8 +39,8 @@ static bool isNpcWrite(EvtOpcode opcode) {
 static std::vector<NpcScriptWrite> npcScriptWrites() {
     // Every NPC move, greeting, topic and group news write in the scripts as the game loads them.
     std::vector<NpcScriptWrite> result;
-    for (const auto &[map, file] : mm8EventFiles()) {
-        const EvtProgram program = loadEvents(file);
+    for (const auto &[map, file] : npc_script_test::eventFiles()) {
+        const EvtProgram program = npc_script_test::loadEvents(file);
         std::set<int> events;
         for (const EventTrigger &trigger : program.enumerateTriggersInSourceOrder(
                  {EVENT_MoveNPC, EVENT_SetNPCGreeting, EVENT_SetNPCTopic, EVENT_SetNPCGroupNews})) {
@@ -83,22 +67,6 @@ static bool isScriptRepair(const NpcScriptWrite &write) {
     return false;
 }
 
-static std::map<HouseId, std::pair<std::string, int>> houseDoors() {
-    // The map and event of the first interactive door into each house.
-    std::map<HouseId, std::pair<std::string, int>> result;
-    for (const auto &[map, file] : mm8EventFiles()) {
-        if (map.empty())
-            continue;
-        EvtProgram program = loadEvents(file);
-        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_SpeakInHouse)) {
-            const HouseId house = program.instruction(trigger.eventId, trigger.eventStep).data.house_id;
-            if (program.isInteractive(trigger.eventId))
-                result.emplace(house, std::pair(map, trigger.eventId));
-        }
-    }
-    return result;
-}
-
 static std::string writeName(const NpcScriptWrite &write) {
     return fmt::format("{}:{}:{}", write.file, write.event, write.instruction.step);
 }
@@ -115,9 +83,10 @@ static void runNpcWrite(EngineController &game, const NpcScriptWrite &write) {
 GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteNamesSomethingTheGameHas) {
     // Every NPC move, greeting, topic and group news write in MM8's scripts names an NPC the game has, and a house with a
     // door, a greeting, a topic the game can run, or a group and a phrase it can say.
-    game.startNewGame();
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     const std::vector<NpcScriptWrite> writes = npcScriptWrites();
-    const auto doors = houseDoors();
+    const auto doors = npc_script_test::houseDoors();
     std::map<EvtOpcode, int> shipped;
     std::vector<std::string> repairs;
     int intoHouses = 0, outOfHouses = 0;
@@ -201,7 +170,8 @@ GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteNamesSomethingT
 GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteLandsOnItsNpcOrGroup) {
     // Running each NPC move, greeting, topic and group news write puts its own operand into the record the game reads,
     // and a new greeting starts over from its first line.
-    game.startNewGame();
+    createClassProfileHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     for (const NpcScriptWrite &write : npcScriptWrites()) {
         SCOPED_TRACE(writeName(write));
         const EvtInstruction &ir = write.instruction;
@@ -225,28 +195,6 @@ GAME_TEST(MM8NpcScriptDomains, EveryMoveGreetingTopicAndNewsWriteLandsOnItsNpcOr
     }
 }
 
-static AccessibleVector<int> houseResidents() {
-    AccessibleVector<int> result;
-    for (const HouseNpcDesc &desc : houseNpcs)
-        if (desc.type == HOUSE_NPC && desc.npc)
-            result.push_back(static_cast<int>(desc.npc - pNPCStats->pNPCData.data()));
-    return result;
-}
-
-static void enterThroughItsDoor(EngineController &game, HouseId house, const std::pair<std::string, int> &door) {
-    // Walks up to the house's door and uses it, outdoors with Space or a click and indoors with a click.
-    const auto &[map, event] = door;
-    if (map.ends_with(".odm")) {
-        pack_test::enterOutdoorHouse(game, map, house, event);
-    } else {
-        game.goToGame();
-        game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(), 0);
-        ASSERT_NO_FATAL_FAILURE(quest_repairs_test::clickIndoorEvent(game, event));
-    }
-    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
-    ASSERT_EQ(window_SpeakInHouse->houseId(), house);
-}
-
 GAME_TEST(MM8NpcScriptDomains, EveryScriptedMoveShowsTheNpcBehindTheNewDoorAndNotTheOldOne) {
     // An NPC that a script moves into a house is there when the party walks in through its door. One that a script
     // sends away is gone from the house the party found them in.
@@ -257,7 +205,7 @@ GAME_TEST(MM8NpcScriptDomains, EveryScriptedMoveShowsTheNpcBehindTheNewDoorAndNo
     MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(noActors); engine->config->debug.NoDamage.setValue(noDamage));
     engine->config->debug.NoActors.setValue(true); // Keeps lair guards from interrupting the walk-ups.
     engine->config->debug.NoDamage.setValue(true);
-    const auto doors = houseDoors();
+    const auto doors = npc_script_test::houseDoors();
     int arrivals = 0, departures = 0;
     for (const NpcScriptWrite &write : npcScriptWrites()) {
         if (write.instruction.opcode != EVENT_MoveNPC)
@@ -268,8 +216,8 @@ GAME_TEST(MM8NpcScriptDomains, EveryScriptedMoveShowsTheNpcBehindTheNewDoorAndNo
         const HouseId from = pNPCStats->pNPCData[npc].house;
         if (to == HOUSE_INVALID && from != HOUSE_INVALID) {
             ASSERT_TRUE(doors.contains(from)) << std::to_underlying(from);
-            ASSERT_NO_FATAL_FAILURE(enterThroughItsDoor(game, from, doors.at(from)));
-            EXPECT_CONTAINS(houseResidents(), npc);
+            ASSERT_NO_FATAL_FAILURE(npc_script_test::enterThroughItsDoor(game, from, doors.at(from)));
+            EXPECT_CONTAINS(npc_script_test::houseResidents(), npc);
             game.goToGame();
         }
         ASSERT_NO_FATAL_FAILURE(runNpcWrite(game, write));
@@ -277,12 +225,12 @@ GAME_TEST(MM8NpcScriptDomains, EveryScriptedMoveShowsTheNpcBehindTheNewDoorAndNo
         if (visit == HOUSE_INVALID)
             continue; // Nobody saw them leave a house they were never in.
         ASSERT_TRUE(doors.contains(visit)) << std::to_underlying(visit);
-        ASSERT_NO_FATAL_FAILURE(enterThroughItsDoor(game, visit, doors.at(visit)));
+        ASSERT_NO_FATAL_FAILURE(npc_script_test::enterThroughItsDoor(game, visit, doors.at(visit)));
         if (to != HOUSE_INVALID) {
-            EXPECT_CONTAINS(houseResidents(), npc);
+            EXPECT_CONTAINS(npc_script_test::houseResidents(), npc);
             ++arrivals;
         } else {
-            EXPECT_FALSE(houseResidents().contains(npc));
+            EXPECT_FALSE(npc_script_test::houseResidents().contains(npc));
             ++departures;
         }
         game.goToGame();

@@ -25,6 +25,7 @@ extern "C" {
 }
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -824,6 +825,9 @@ bool MPlayer::tryOpenHouseMovie(std::string_view pMovieName, bool bLoop) {
         return false;
     }
 
+    if (engine->callObserver)
+        engine->callObserver->notify(CALL_VIDEO_REQUEST, std::string(pMovieName));
+
     const bool pauseOnlyForPlayableMovie = engine->gameTitle() == GameTitle::MM6;
     if (!pauseOnlyForPlayableMovie)
         pauseForHouse(); // MM7 stops time in a house even when its movie is off or missing.
@@ -927,6 +931,9 @@ std::unique_ptr<IMovie> MPlayer::loadFullScreenMovie(std::string_view movieFileN
 }
 
 void MPlayer::PlayFullscreenMovie(std::string_view pFilename) {
+    if (engine->callObserver)
+        engine->callObserver->notify(CALL_VIDEO_REQUEST, std::string(pFilename));
+
     if (engine->config->debug.NoVideo.value()) {
         return;
     }
@@ -942,6 +949,8 @@ void MPlayer::PlayFullscreenMovie(std::string_view pFilename) {
     }
     pMovie_Track = std::dynamic_pointer_cast<IMovie>(pMovie);
 
+    const bool timerWasPaused = gameTimer->isPaused();
+    const bool musicWasPaused = pAudioPlayer->isMusicPaused();
     gameTimer->setPaused(true);
     pAudioPlayer->pauseLooping();
     pAudioPlayer->MusicPause();
@@ -986,6 +995,18 @@ void MPlayer::PlayFullscreenMovie(std::string_view pFilename) {
     engine->_messageQueue->clear();
 
     platform->setCursorShown(true);
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8 resumes time and music once a movie ends or is skipped (0x4BED80). What a house or a dialogue had
+        // stopped before the movie stays stopped.
+        if (!musicWasPaused && !GameOverNoSound)
+            pAudioPlayer->MusicResume();
+        if (!timerWasPaused) {
+            if (!GameOverNoSound)
+                pAudioPlayer->resumeSounds();
+            gameTimer->setPaused(false);
+        }
+    }
 }
 
 bool MPlayer::IsMoviePlaying() const {

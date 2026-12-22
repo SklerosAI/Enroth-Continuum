@@ -122,7 +122,7 @@ class CommonTapeRecorder {
 
     TestMultiTape<float> musicStartSeconds();
 
-    TestMultiTape<std::string> videoRequests();
+    TestMultiTape<std::string> videoRequests(); // Startup, house and fullscreen movies the game asked to show, also when video is off.
 
     TestMultiTape<SpeechId> speeches(); // Speeches characters were asked to play, also when voices are off.
 

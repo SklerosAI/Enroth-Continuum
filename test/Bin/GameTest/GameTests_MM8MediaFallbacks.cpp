@@ -1,13 +1,16 @@
+#include <algorithm>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
+#include "MM8ItemEffectTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 #include "MM8PartyDeathTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
@@ -20,6 +23,8 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/mm7_data.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIDialogue.h"
@@ -93,6 +98,54 @@ static void leaveHouseWithEscape(EngineController &game) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static auto movieScene() {
+    // What the player is looking at, whether a movie is open, and whether time and music are stopped.
+    return std::tuple(current_screen_type, pMovie_Track != nullptr, gameTimer->isPaused(), pAudioPlayer->isMusicPaused());
+}
+
+enum class MovieExit { Escape, Space, Click, End };
+
+static void leaveMovie(EngineController &game, MovieExit exit) {
+    // Skips the fullscreen movie with a key or a click, or lets it play to its last frame.
+    if (exit == MovieExit::End) {
+        for (int frame = 0; frame < 1000 && current_screen_type == SCREEN_VIDEO; ++frame)
+            game.tick(); // Each tick shows the movie's next frame, at the movie's own pace.
+        return;
+    }
+    if (exit == MovieExit::Click) {
+        game.pressAndReleaseButton(BUTTON_LEFT);
+    } else {
+        game.pressAndReleaseKey(exit == MovieExit::Escape ? PlatformKey::KEY_ESCAPE : PlatformKey::KEY_SPACE);
+    }
+    game.tick();
+}
+
+static void enterIndoorHouseWithSpace(EngineController &game, HouseId house) {
+    // Faces a door of the house from the floor in front of it and presses Space, or clicks the door if Space doesn't
+    // reach it.
+    const auto opensHouse = [house](const EvtInstruction &instruction) {
+        return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
+    };
+    for (int faceId = 0; faceId < std::ssize(pIndoor->faces); ++faceId) {
+        const BLVFace &face = pIndoor->faces[faceId];
+        if (!face.Clickable() || !engine->_localEventMap.isInteractive(face.eventId) ||
+            !std::ranges::any_of(engine->_localEventMap.function(face.eventId), opensHouse))
+            continue;
+        if (face.facePlane.normal.xy().length() < 0.5f || !aimAtIndoorFace(game, faceId))
+            continue;
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (current_screen_type != SCREEN_HOUSE) {
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(2); // The event runs on the frame after the click.
+        }
+        if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house)
+            return;
+        game.goToGame();
+    }
+    FAIL() << "No door of house " << std::to_underlying(house) << " opened";
 }
 
 GAME_TEST(MM8Media, TruncatedMovieArchivesLeaveHousesUsable) {
@@ -400,4 +453,140 @@ GAME_TEST(MM8Media, TheIslandTrackPausesInATavernAndPlaysOnOutside) {
     EXPECT_EQ(paused, tape(false, true, false));
     EXPECT_CONTAINS(screens, SCREEN_HOUSE);
     EXPECT_EQ(screens.back(), SCREEN_GAME);
+}
+
+GAME_TEST(MM8Media, NewGameReachesTheIslandWithoutAMovie) {
+    // MM8 plays its intro only at startup. A new party goes from party creation straight to Dagger Wound, with no
+    // movie in between, and the game starts with time and the island's track running.
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    engine->config->debug.NoVideo.setValue(false);
+    auto videos = tapes.videoRequests();
+    auto screens = tapes.screen();
+    auto scene = tapes.custom([] { return movieScene(); });
+    auto maps = tapes.map();
+    auto playing = tapes.custom([] { return pAudioPlayer->playingMusicTrack(); });
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+    test.stopTaping();
+    EXPECT_TRUE(videos.flatten().empty());
+    EXPECT_MISSES(screens, SCREEN_VIDEO);
+    EXPECT_EQ(maps.back(), island);
+    EXPECT_EQ(scene.back(), std::tuple(SCREEN_GAME, false, false, false));
+    EXPECT_EQ(playing.back(), pMapTable->pInfos[island].musicId);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_NONE);
+}
+
+GAME_TEST(MM8Media, RoomMovieStaysThroughSpaceAndAClickAndClosesWithTheHouse) {
+    // Space and a click, which skip a fullscreen movie, leave a house and its room movie as they are. Escape closes
+    // both, and the game comes back with time and music running.
+    createClassProfileHero(game);
+    engine->config->debug.NoVideo.setValue(false);
+    auto videos = tapes.videoRequests();
+    auto scene = tapes.custom([] { return movieScene(); });
+    auto houses = tapes.house();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(enterTempleWithSpace(game));
+    const HouseId temple = window_SpeakInHouse->houseId();
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, 100, 100); // On the room movie, where a temple does nothing with a click.
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(leaveHouseWithEscape(game));
+    test.stopTaping();
+    EXPECT_EQ(videos.flatten(), tape(houseAnimation(houseTable[temple].uAnimationID).video_name));
+    EXPECT_EQ(scene, tape(std::tuple(SCREEN_GAME, false, false, false), std::tuple(SCREEN_HOUSE, true, true, true),
+                          std::tuple(SCREEN_GAME, false, false, false)));
+    EXPECT_EQ(houses, tape(HOUSE_INVALID, temple, HOUSE_INVALID));
+}
+
+GAME_TEST(MM8Media, LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning) {
+    // After the Balthazar Lair lever's movie, skipped or played to its end, time stood still and the music stayed
+    // off. The lever's script goes on after the movie, and the party is back in the game with both running.
+    const QuestBit rescue = static_cast<QuestBit>(30); // Rescue the minotaurs trapped in their lair.
+    for (MovieExit exit : {MovieExit::Escape, MovieExit::Space, MovieExit::Click, MovieExit::End}) {
+        SCOPED_TRACE(static_cast<int>(exit));
+        test.prepareForNextTest(); // A call tape can only be created once between resets.
+        createClassProfileHero(game);
+        engine->config->debug.NoActors.setValue(true);
+        engine->config->debug.NoVideo.setValue(false);
+        pParty->_questBits.set(rescue); // The quest comes from Ravage Roaming, outside the lair.
+        game.teleportTo(pMapTable->GetMapInfo("d24.blv"), Vec3f(1, -100, -85), 271); // Where the out08 door leaves the party.
+        game.goToGame();
+        const MapId lair = engine->_currentLoadedMapId;
+        ASSERT_EQ(pAudioPlayer->playingMusicTrack(), pMapTable->pInfos[lair].musicId);
+
+        auto videos = tapes.videoRequests();
+        auto scene = tapes.custom([] { return movieScene(); });
+        auto quest = tapes.questBit(rescue);
+        auto pulled = tapes.custom([=] { return mapVariable(lair, 9); });
+        test.startTaping();
+        game.tick();
+        clickEvent(game, 22); // The quest bit goes before the movie, the lever's map variable after it.
+        ASSERT_EQ(current_screen_type, SCREEN_VIDEO);
+        leaveMovie(game, exit);
+        test.stopTaping();
+        EXPECT_EQ(videos.flatten(), tape<std::string>("savemino"));
+        EXPECT_EQ(scene, tape(std::tuple(SCREEN_GAME, false, false, false), std::tuple(SCREEN_VIDEO, true, true, true),
+                              std::tuple(SCREEN_GAME, false, false, false)));
+        EXPECT_EQ(quest, tape(true, false));
+        EXPECT_EQ(pulled, tape<std::optional<int>>(0, 1));
+        EXPECT_EQ(GetCurrentMenuID(), MENU_NONE);
+    }
+}
+
+GAME_TEST(MM8Media, DragonsRevengeReturnsToDeftclawWithHisReply) {
+    // Giving Deftclaw Redreaver the egg shows a movie. Skipping it with a key or a click brings back his cavern and
+    // its room movie with time and music still stopped, and his reply to the movie is shown there. Leaving the
+    // cavern starts both again.
+    const HouseId cavern = static_cast<HouseId>(178); // Dragon Leader's Cavern, through the D17 door.
+    const QuestBit asked = static_cast<QuestBit>(33); // Deftclaw has asked for the egg.
+    const QuestBit allied = static_cast<QuestBit>(22); // The party is allied with the dragons.
+    const ItemId egg = static_cast<ItemId>(605);
+    for (MovieExit exit : {MovieExit::Escape, MovieExit::Space, MovieExit::Click}) {
+        SCOPED_TRACE(static_cast<int>(exit));
+        test.prepareForNextTest(); // A call tape can only be created once between resets.
+        createClassProfileHero(game);
+        engine->config->debug.NoActors.setValue(true);
+        engine->config->debug.NoVideo.setValue(false);
+        pParty->_questBits.set(asked);
+        pNPCStats->pNPCData[21].dialogue_1_evt_id = 49; // What Deftclaw's Alliance topic swaps itself for.
+        ASSERT_TRUE(pParty->pCharacters[0].inventory.add(effect_test::nativeItem(egg)));
+        game.teleportTo(pMapTable->GetMapInfo("d17.blv"), Vec3f(223, -8, 170), 191); // Where the out05 door leaves the party.
+        game.goToGame();
+        ASSERT_NO_FATAL_FAILURE(enterIndoorHouseWithSpace(game, cavern));
+        const auto deftclaw = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[21], &HouseNpcDesc::npc);
+        ASSERT_NE(deftclaw, houseNpcs.end());
+        if (currentHouseNpc != deftclaw - houseNpcs.begin()) {
+            game.pressGuiButton(fmt::format("House_Npc{}", deftclaw - houseNpcs.begin()));
+            game.tick();
+        }
+        const std::string room = houseAnimation(houseTable[cavern].uAnimationID).video_name;
+        const std::string reply = pNPCTopics[860 - 1].pText; // Global event 49 shows message 860 after the movie.
+
+        auto videos = tapes.videoRequests();
+        auto scene = tapes.custom([] { return movieScene(); });
+        auto replied = tapes.custom([reply] { return current_screen_type == SCREEN_HOUSE && current_npc_text == reply; });
+        auto quest = tapes.questBit(allied);
+        auto eggs = tapes.totalItemCount(egg);
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_1));
+        ASSERT_EQ(current_screen_type, SCREEN_VIDEO);
+        leaveMovie(game, exit);
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        game.goToGame();
+        test.stopTaping();
+        EXPECT_EQ(videos.flatten(), tape<std::string>("dragonsrevenge", room));
+        EXPECT_EQ(scene, tape(std::tuple(SCREEN_HOUSE, true, true, true), std::tuple(SCREEN_VIDEO, true, true, true),
+                              std::tuple(SCREEN_HOUSE, true, true, true), std::tuple(SCREEN_GAME, false, false, false)));
+        EXPECT_EQ(replied, tape(false, true, false));
+        EXPECT_EQ(quest, tape(false, true));
+        EXPECT_EQ(eggs, tape(1, 0));
+    }
 }

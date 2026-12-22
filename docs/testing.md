@@ -925,6 +925,15 @@ The logo and intro movies are requested only once per process, at startup, after
 turned video off. Their case builds the real startup state machine at the Main Menu with video on
 and checks that it passes every movie state. The script movie case pulls the Balthazar Lair lever, whose script shows
 a movie between two of its effects.
+Video request tapes record startup, house and fullscreen movies the game asked to show, also with video off.
+`MM8Media.LairLeverMovieReturnsToTheGameWithTimeAndMusicRunning` and
+`MM8Media.DragonsRevengeReturnsToDeftclawWithHisReply` turn video on and play the shipped script movies. They skip
+them with Escape, Space or a click, and the lever's case also lets its movie run to the end, which takes about sixteen
+seconds of real time. Both check on every frame what the player sees, whether a movie is open and whether time and
+music are stopped. `MM8Media.RoomMovieStaysThroughSpaceAndAClickAndClosesWithTheHouse` checks that the same inputs
+leave a house and its room movie alone, and `MM8Media.NewGameReachesTheIslandWithoutAMovie` that a new game shows no
+movie. Pausing a movie by switching away from the game can't be driven, because the harness doesn't wait for messages
+while a test runs.
 Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
 guild doors and exact/insufficient book and skill payments. The exact disabled `MM8MagicGuildsProfile.DISABLED_WriteProfile`,
 `MM8MagicGuildsProfile.DISABLED_ContinueProfile` and `MM8MagicGuildsProfile.DISABLED_VerifyRetainedProfile` use three separate

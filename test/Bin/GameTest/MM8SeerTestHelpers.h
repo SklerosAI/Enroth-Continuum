@@ -7,6 +7,7 @@
 #include "MM8ClassPackTestHelpers.h"
 #include "MM8JourneyTestHelpers.h"
 
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8Seer.h"
@@ -71,9 +72,11 @@ inline void pickUp(EngineController &game, ItemId item) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+inline constexpr Pointi sky = {320, 40}; // High in the view, above the horizon.
+
 inline void throwHeld(EngineController &game) {
     ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
-    game.pressAndReleaseButton(BUTTON_LEFT, {320, 40}); // A click on the sky throws the held item.
+    game.pressAndReleaseButton(BUTTON_LEFT, sky); // A click on the sky throws the held item.
     game.tick();
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
 }
@@ -105,14 +108,26 @@ inline void throwHeldIntoTheSea(EngineController &game) {
 }
 
 inline void throwHeldOntoTheGround(EngineController &game) {
-    // Turns the party away from the house door it stands at and throws the held item onto the street.
+    // Turns the party away from the house door it stands at until nothing but sky is under the pointer, and throws the
+    // held item onto the street.
     const ItemId item = pParty->pPickedItem.itemId;
     ASSERT_NE(item, ITEM_NULL);
-    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, pParty->_viewYaw * 90 / 512 + 180);
-    ASSERT_NO_FATAL_FAILURE(throwHeld(game));
-    for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
-        game.tick(); // The item flies, bounces and slides to a stop.
-    ASSERT_EQ(restingCopies(item), 1);
+    const Vec3f stand = pParty->pos;
+    const int door = pParty->_viewYaw * 90 / 512;
+    game.moveMouse(sky);
+    for (int pitch : {0, 20}) {
+        for (int turn : {180, 135, 225, 90, 270, 45, 315, 0}) {
+            game.teleportTo(engine->_currentLoadedMapId, stand, door + turn, pitch);
+            if (engine->PickMouseForTargeting().pid)
+                continue; // A house, a tree, a villager or a monster under the pointer takes the click.
+            ASSERT_NO_FATAL_FAILURE(throwHeld(game));
+            for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
+                game.tick(); // The item flies, bounces and slides to a stop.
+            ASSERT_EQ(restingCopies(item), 1);
+            return;
+        }
+    }
+    throw Exception("No open sky around the party on {}", pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
 }
 
 inline void visitSeer(EngineController &game) {

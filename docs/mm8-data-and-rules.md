@@ -1614,7 +1614,9 @@ original.
 The Seer in Ravenshore answers topic 705 from `MM8-Rel.exe` at `0x4B2AC7`. The handler walks a table of quest bits
 and items in order. The first entry whose quest bit is set and whose item no active member carries and the cursor
 doesn't hold goes to the cursor with the reply that it was found. Otherwise the reply says there is nothing to
-find. Every entry is a quest item that no shop buys.
+find. Every entry is a quest item that no shop buys. Ravenshore's first-arrival script, `out02.evt` event 1, clears
+quest bits 212 and 213. Bit 212 marks the Dagger Wound delivery of item 617, so the Seer gives that item back only
+to a party that took the delivery after its first arrival in Ravenshore.
 
 By the owner's decision the Seer also returns an artifact or relic once no copy of it is anywhere the game tracks.
 That covers the active and retained characters, the cursor, Storage, shop stock, and the ground items, chests and

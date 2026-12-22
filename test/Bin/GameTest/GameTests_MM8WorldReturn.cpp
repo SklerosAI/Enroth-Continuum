@@ -78,6 +78,14 @@ static TestTape<std::optional<Loot>> chestTape(CommonTapeRecorder &tapes, MapId 
     });
 }
 
+static TestTape<int> reputationTape(CommonTapeRecorder &tapes) {
+    return tapes.custom([reputation = 0]() mutable {
+        if (uCurrentlyLoadedLevelType != LEVEL_NULL) // A loading frame has no map to read the reputation from.
+            reputation = pParty->GetPartyReputation();
+        return reputation;
+    });
+}
+
 static int shadowspireNecromancer() {
     // One of Shadowspire's Necromancers.
     for (size_t i = 0; i < pActors.size(); ++i)
@@ -310,7 +318,7 @@ GAME_TEST(MM8WorldReturn, ShadowspireKeepsAKillALootedChestAndDonationsUntilItsR
     auto respawns = respawnTape(tapes, shadowspire);
     auto alive = aliveTape(tapes, shadowspire, victim);
     auto loot = chestTape(tapes, shadowspire);
-    auto reputation = tapes.reputation();
+    auto reputation = reputationTape(tapes);
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(changeShadowspire(game, victim));
@@ -356,7 +364,7 @@ GAME_TEST(MM8WorldReturnProfile, DISABLED_WriteProfile) {
     auto respawns = respawnTape(tapes, shadowspire);
     auto alive = aliveTape(tapes, shadowspire, victim);
     auto loot = chestTape(tapes, shadowspire);
-    auto reputation = tapes.reputation();
+    auto reputation = reputationTape(tapes);
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(changeShadowspire(game, victim));
@@ -398,7 +406,7 @@ GAME_TEST(MM8WorldReturnProfile, DISABLED_VerifyProfile) {
     auto respawns = respawnTape(tapes, shadowspire);
     auto alive = aliveTape(tapes, shadowspire, saved.dead.front());
     auto loot = chestTape(tapes, shadowspire);
-    auto reputation = tapes.reputation();
+    auto reputation = reputationTape(tapes);
     test.startTaping();
     game.tick();
     ASSERT_NO_FATAL_FAILURE(walkAcrossBorder(game, east, shadowspire));

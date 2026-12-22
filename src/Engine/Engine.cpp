@@ -1982,10 +1982,10 @@ void startMapTransition(const MapDestination &destination) {
 
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::leaveMap(destination.map());
+    if (engine->gameTitle() == GameTitle::MM8 && isCurrentMapArena())
+        travelOnFoot(5); // TEMP red: the walk home from the Arena happens before the departure is staged.
     if (engine->_currentLoadedMapId != destination.map())
         autoSave();
-    if (engine->gameTitle() == GameTitle::MM8 && isCurrentMapArena())
-        travelOnFoot(5); // MM8-Rel.exe 0x447FC4 walks the party home from the Arena.
 
     uGameState = GAME_STATE_CHANGE_LOCATION;
     engine->_pendingTransition = destination;

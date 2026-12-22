@@ -17,6 +17,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Library/Platform/Application/PlatformApplication.h"
@@ -392,6 +393,22 @@ bool mm6::commitChestItemInspection(int chestId, int slot, const Item &inspected
     return true;
 }
 
+/**
+ * Clears `ITEM_UNSEEN_CHEST_ARTIFACT` from every item that is on the open chest's grid or on one of its pages.
+ *
+ * @param[in,out] chest                 MM8 chest whose items are laid out.
+ */
+static void unmarkSeenMM8ChestArtifacts(Chest &chest) {
+    std::vector<int> seen;
+    for (InventoryConstEntry entry : chest.inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID)
+            seen.push_back(entry.index());
+    for (const mm6::ChestPageItem &item : mm8::chestPages(chest))
+        seen.push_back(item.slot);
+    for (int index : seen)
+        chest.inventory.entry(index)->flags &= ~ITEM_UNSEEN_CHEST_ARTIFACT;
+}
+
 bool Chest::open(int uChestID, Pid objectPid) {
     double dir_x;
     double dir_y;
@@ -506,6 +523,8 @@ bool Chest::open(int uChestID, Pid objectPid) {
     }
     OpenedTelekinesis = false;
 
+    if (engine->gameTitle() == GameTitle::MM8)
+        unmarkSeenMM8ChestArtifacts(*chest);
     pGUIWindow_CurrentChest = std::make_unique<GUIWindow_Chest>(uChestID);
 
     return true;
@@ -813,11 +832,25 @@ void GenerateItemsInChest() {
     }
 }
 
+/**
+ * Marks an item that a chest's generation rolled with `ITEM_UNSEEN_CHEST_ARTIFACT` if it's an artifact the generation
+ * found, while `fix_unopened_chest_artifacts` is on.
+ *
+ * @param[in,out] item                  Rolled item.
+ * @param foundBefore                   Found artifacts before the generation.
+ */
+static void markUnseenMM8ChestArtifact(Item *item, const std::array<bool, 43> &foundBefore) {
+    const int id = std::to_underlying(item->itemId);
+    if (engine->config->gameplay.FixUnopenedChestArtifacts.value() && id >= 500 && id <= 542 && !foundBefore[id - 500])
+        item->flags |= ITEM_UNSEEN_CHEST_ARTIFACT;
+}
+
 static void generateMM8ChestItems(Chest &chest, int mapLevel, int *lastLootChoice) {
     for (int index = 0; index < Inventory::MAX_ITEMS; ++index) {
         InventoryEntry marker = chest.inventory.entry(index);
         if (!marker || !isRandomItem(marker->itemId))
             continue;
+        const auto foundBefore = pParty->mm8GeneratedArtifacts;
         const int count = grng->random(5) + 1;
         const auto range = mm8::chestTreasureRange(std::to_underlying(marker->itemId), mapLevel);
         const auto level = static_cast<ItemTreasureLevel>(grng->randomSample(range));
@@ -828,6 +861,7 @@ static void generateMM8ChestItems(Chest &chest, int mapLevel, int *lastLootChoic
                 // Native 0x44EF8E requests the fourth-argument enchantment mode after artifact exhaustion.
                 pItemTable->generateMM8ItemWithForcedEnchantment(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
             }
+            markUnseenMM8ChestArtifact(&artifact, foundBefore);
             *marker = artifact;
             continue;
         }
@@ -845,6 +879,7 @@ static void generateMM8ChestItems(Chest &chest, int mapLevel, int *lastLootChoic
             return item;
         };
         Item first = loot(*lastLootChoice, true, *marker);
+        markUnseenMM8ChestArtifact(&first, foundBefore);
         if (first.itemId != ITEM_NULL)
             *marker = first;
         else
@@ -857,6 +892,7 @@ static void generateMM8ChestItems(Chest &chest, int mapLevel, int *lastLootChoic
                 break;
             *lastLootChoice = grng->random(100);
             Item item = loot(*lastLootChoice, false, chest.inventory.vacantItem(freeIndex));
+            markUnseenMM8ChestArtifact(&item, foundBefore);
             if (item.itemId != ITEM_NULL)
                 chest.inventory.stash(item);
         }
@@ -933,6 +969,7 @@ static bool rerollMM8Chest(int chestId) {
         if (receipt.identifiesLoot)
             chest.flags |= CHEST_OPENED; // PlaceItems identifies what it lays out and clears the flag again.
         Chest::PlaceItems(chestId);
+        unmarkSeenMM8ChestArtifacts(chest);
     } catch (...) {
         chest = std::move(original);
         pParty->mm8GeneratedArtifacts = artifacts;
@@ -1105,6 +1142,13 @@ InventoryEntry mm8::chestPageEntry(Chest &chest, int page, Pointi cell) {
             return entry;
     }
     return {};
+}
+
+void mm8::refundUnseenChestArtifacts(std::span<const Chest_MM7> chests) {
+    for (const Chest_MM7 &chest : chests)
+        for (const Item_MM7 &item : chest.items)
+            if ((item.flags & std::to_underlying(ITEM_UNSEEN_CHEST_ARTIFACT)) && item.itemId >= 500 && item.itemId <= 542)
+                pParty->mm8GeneratedArtifacts[item.itemId - 500] = false;
 }
 
 void UpdateChestPositions() {

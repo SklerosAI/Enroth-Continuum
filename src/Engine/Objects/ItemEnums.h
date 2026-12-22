@@ -35,6 +35,7 @@ enum class ItemFlag : uint32_t {
     ITEM_ENCHANT_ANIMATION_MASK = 0xF0,
     ITEM_STOLEN = 0x100,
     ITEM_HARDENED = 0x200,
+    ITEM_UNSEEN_CHEST_ARTIFACT = 0x400, // MM8 only, a chest artifact no one saw yet. GrayFace's _ItemCond_ChestArtifact.
 };
 using enum ItemFlag;
 MM_DECLARE_FLAGS(ItemFlags, ItemFlag)

@@ -490,6 +490,16 @@ class GameConfig : public Config {
             "MM8 only. Mark a hostile monster hit from beyond the active radius as hostile, so its minimap dot turns red, "
             "as the GrayFace patch does. Disable to keep its dot green until it comes close, as in vanilla."};
 
+        Bool FixMM8Obelisks = {this, "fix_mm8_obelisks", true,
+            "MM8 only. The Unicorn King of Murmurwoods comes on midsummer day only once the party has visited every "
+            "obelisk, and never again after his corpse was looted, as the GrayFace patch does. In vanilla he came every "
+            "midsummer day, obelisks or not."};
+
+        Bool FixMM8MonsterJumpDown = {this, "fix_mm8_monster_jump_down", true,
+            "MM8 only. Indoors, a monster that doesn't fly never moves onto a floor more than 500 below the one it stands on, "
+            "as the GrayFace patch does. In vanilla only a monster walking on the ground stopped at a ledge, so a monster "
+            "knocked back by a hit fell off any ledge."};
+
         Bool FixMM8MonstersBlockingShots = {this, "fix_mm8_monsters_blocking_shots", false,
             "MM8 only. Indoors, let a monster's shot pass through every monster that isn't hostile to the shooter, as the "
             "GrayFace patch's optional fix does. In vanilla, only monsters of exactly the shooter's kind let it through, and "
@@ -576,9 +586,9 @@ class GameConfig : public Config {
             "In vanilla no item matched a Club treasure request, so monsters meant to drop clubs dropped a Longsword."};
 
         Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
-            "MM6 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, as the "
-            "GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest after "
-            "them rolled something else."};
+            "MM6 and MM8 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, "
+            "as the GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest "
+            "after them rolled something else."};
         Bool FixChestOverflow = {this, "fix_chest_overflow", true,
             "MM6 and MM8 only. Show the items that don't fit on a chest's grid on further pages, which a button on the chest "
             "screen turns. In MM6, a chest whose items don't all fit on first opening also places the most valuable first and "

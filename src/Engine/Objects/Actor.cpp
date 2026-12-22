@@ -13,6 +13,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8UnicornKing.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -3981,6 +3982,8 @@ void Actor::LootActor() {
     // Match the ordinary interaction router even for a queued/stale direct call after receipt compaction.
     if (engine->gameTitle() == GameTitle::MM8 && aiState != Dead)
         return;
+    if (engine->gameTitle() == GameTitle::MM8)
+        mm8::noteLootedUnicornKing(*this);
     if (engine->gameTitle() == GameTitle::MM8 && mm8::resumeCorpseFortune(id))
         return;
     if (canRerollLoot()) {

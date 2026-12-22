@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <vector>
 #include <optional>
 
@@ -12,6 +13,8 @@
 
 #include "ChestEnums.h"
 #include "Inventory.h"
+
+struct Chest_MM7;
 
 struct Chest {
     inline bool Initialized() const {
@@ -94,6 +97,14 @@ std::vector<mm6::ChestPageItem> chestPages(const Chest &chest);
  * @return                              Item that covers the cell on the page, or an empty entry.
  */
 InventoryEntry chestPageEntry(Chest &chest, int page, Pointi cell);
+
+/**
+ * Takes the artifacts that a map's chests rolled, and that no one saw, off the found list. A respawn throws those
+ * chests away.
+ *
+ * @param chests                        The map's chests before the respawn.
+ */
+void refundUnseenChestArtifacts(std::span<const Chest_MM7> chests);
 
 }  // namespace mm8
 

@@ -182,9 +182,6 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     const uint32_t generation = (++nextGeneration & 0x3fffff) << 8;
     DeleteButtons();
     _offers = mm8::availableInnRecruitOffers(*pParty, customRecruits(), mm8InnVenue(houseId()));
-    for (size_t roster = 0; _offers.empty() && roster < 50; ++roster)
-        if (!pParty->pCharacters.activeIndexForRoster(roster))
-            _offers.push_back({pParty->pCharacters.mm8BindingForRoster(roster)});
     _newOffers.clear();
     if (const auto *catalog = customRecruits())
         for (const auto &instance : catalog->instances())

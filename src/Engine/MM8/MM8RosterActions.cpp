@@ -42,7 +42,7 @@ std::vector<RecruitIdentity> availableInnRecruits(const Party &party, const Recr
         const int roster = *identity.nativeRosterIndex;
         // Native Inn list-builder 0x4CAB24 starts at roster one, independently of which members are active.
         if (roster == 0 || std::cmp_greater_equal(roster, party.pCharacters.rosterSize()) ||
-            party.pCharacters.activeIndexForRoster(roster))
+            party.pCharacters.activeIndexForRoster(roster) || !party._questBits[static_cast<QuestBit>(400 + roster)])
             continue;
         result.push_back(identity);
     }

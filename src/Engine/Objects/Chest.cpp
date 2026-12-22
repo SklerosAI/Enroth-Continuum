@@ -923,7 +923,7 @@ void GenerateMM8ItemsInChest() {
         if (!receipt.markers.empty()) {
             const auto key = mm8ChestFortuneKey(chestId);
             pParty->mm8Fortune.chests.erase(key);
-            if (true)
+            if (mm8::mods::chestRerollEnabled(GameTitle::MM8))
                 pParty->mm8Fortune.chests.emplace(key, std::move(receipt));
         }
         generateMM8ChestItems(chest, mapLevel, &lastLootChoice);
@@ -981,7 +981,7 @@ static bool rerollMM8Chest(int chestId) {
 
 bool Chest::canReroll(int chestId) {
     if (engine && engine->gameTitle() == GameTitle::MM8)
-        return engine->config->gameplay.MM8OtherLootRerollInGame.value() &&
+        return mm8::mods::chestRerollEnabled(GameTitle::MM8) && engine->config->gameplay.MM8OtherLootRerollInGame.value() &&
             engine->_currentLoadedMapId != MAP_INVALID && chestId >= 0 && chestId < static_cast<int>(vChests.size()) &&
             !mm8::isArcomageRewardChest(static_cast<int>(engine->_currentLoadedMapId), chestId, engine->_localEventMap) &&
             pParty->mm8Fortune.chests.contains(mm8ChestFortuneKey(chestId));

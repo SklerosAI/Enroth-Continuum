@@ -205,7 +205,7 @@ GUIWindow_MM8PartyCreation::GUIWindow_MM8PartyCreation() :
     imageButton("PartyCreation_Cancel", {459, 440}, UIMSG_Escape, 0, "c_cncl_up", "c_cncl_dn", "c_cncl_ht", INPUT_ACTION_INVALID, true);
     imageButton("PartyCreation_OK", {546, 440}, UIMSG_PlayerCreationClickOK, 0,
         "c_ok_up", "c_ok_dn", "c_ok_ht", INPUT_ACTION_PARTY_CREATION_DONE, true);
-    if (true) {
+    if (!_classes.empty()) {
         CreateButton("PartyCreation_ClassPrev", {68, 119}, {13, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationClass, -1,
                      INPUT_ACTION_INVALID, "Previous class");
         CreateButton("PartyCreation_ClassNext", {182, 119}, {11, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationClass, 1,

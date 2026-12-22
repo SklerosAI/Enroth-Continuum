@@ -255,7 +255,7 @@ GAME_TEST(MM8Media, MissingUndecodableOrCutScriptMovieLetsTheLairLeverFinish) {
         auto paused = tapes.custom([] { return gameTimer->isPaused(); });
         auto movie = tapes.custom([] { return pMovie_Track != nullptr; });
         auto quest = tapes.questBit(rescue);
-        auto pulled = tapes.custom([=] { return mapVariable(lair, 11); });
+        auto pulled = tapes.custom([=] { return mapVariable(lair, 9); });
         test.startTaping();
         game.tick();
         clickEvent(game, 22); // The quest bit goes before the movie, the lever's map variable after it.

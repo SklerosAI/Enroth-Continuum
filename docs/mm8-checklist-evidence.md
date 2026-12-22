@@ -4225,6 +4225,16 @@ way their buttons do, and the MM8 credits show their own background art.
 The MM8 save and load panels show their native rows, headers, dates, map names and preview picture, scroll the
 way the originals do and keep the preview in the view's own proportions.
 
+### UI-14
+
+The Session mods panel, the Load menu and the refusal messages show what is actually on, what a save needs and
+what the party may do now.
+
+### MEDIA-07
+
+Missing, broken or cut movies and music never stop the game. Houses, scripts, defeat and startup carry on without
+them.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

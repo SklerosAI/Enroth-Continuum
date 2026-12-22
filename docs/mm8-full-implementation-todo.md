@@ -840,7 +840,7 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   window-coordinate input, including ignored borders. Fullscreen, Retina, higher internal render resolutions,
   other screens and physical focus/input remain open.
 - [ ] **UI-13** Verify physical Mac keyboard/mouse input and platform commands on the installed build.
-- [ ] **UI-14** Verify UI reflects actual eligibility, effective mod capabilities and current saved state.
+- [x] **UI-14** Verify UI reflects actual eligibility, effective mod capabilities and current saved state.
 
 Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [character UI](../src/GUI/UI/UICharacter.cpp),
 [save/load UI](../src/GUI/UI/UISaveLoad.cpp), [MM8 HUD](../src/GUI/UI/MM8Hud.cpp), `MM8CharacterUI.*`,
@@ -856,7 +856,7 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
 - [ ] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
 - [ ] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.
 - [ ] **MEDIA-06** Verify volume, mute, focus loss/return, device behavior and repeated playback.
-- [ ] **MEDIA-07** Verify missing/invalid optional media produces the intended fallback rather than blocking gameplay.
+- [x] **MEDIA-07** Verify missing/invalid optional media produces the intended fallback rather than blocking gameplay.
 - [ ] **MEDIA-08** Perform actual heard playback and visible movie acceptance on the installed Mac build.
 
 Source and existing controls: [audio](../src/Media/Audio/AudioPlayer.cpp), [media](../src/Media/MediaPlayer.cpp),

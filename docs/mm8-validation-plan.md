@@ -541,3 +541,6 @@ Optional features stay inert while off, dungeon passages keep their state until 
 keys work like their buttons. A full checkpoint passed at ninety-six. The round reaches ninety-nine of two hundred.
 
 The MM8 save and load panels match the native layout in a reviewed capture. The round reaches one hundred of two hundred.
+
+The session panel reflects the effective options and broken media never blocks play. The round reaches one
+hundred and two of two hundred.

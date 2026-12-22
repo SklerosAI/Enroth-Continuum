@@ -695,7 +695,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8BuffDuration.DISABLED_PortraitBuffCapture" ||
                filter == "MM8GFPresentation.DISABLED_StatsConditionCapture" ||
                filter == "MM8Perception.DISABLED_NativeFallingFloorCapture" ||
-               filter == "MM8GFPresentation.DISABLED_IdentifyMonsterCapture" ||
+               filter == "MM8GFPresentation.DISABLED_IdentifyMonsterCapture" || filter == "MM8GrayFaceCombat.DISABLED_CaptureIndoorFov" ||
                filter == "MM8ModStatus.DISABLED_Capture" ||
                filter == "MM8PrivateCosmetics.DISABLED_PortraitCapture" ||
                filter == "MM8Dragoon.DISABLED_CreationAndEquipmentCapture" ||

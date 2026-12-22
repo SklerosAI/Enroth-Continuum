@@ -627,3 +627,31 @@ GAME_TEST(MM8PartyPanel, ConditionsChangeTheFacesAndRefuseTheSelection) {
                                                                     {"dead", {308, 389}}, {"facemask", {308, 389}},
                                                                     {"eradcate", {405, 389}}, {"facemask", {405, 389}}}));
 }
+
+GAME_TEST(MM8PartyPanel, DISABLED_CaptureConditionFaces) {
+    // Frames for review: a five member party with a member at half health, a stoned one, one in Mistform, a recovering
+    // one and a sleeping one, and the same party under party invisibility.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+    };
+    createHero(game);
+    fillFiveSlots();
+    removeMonsters();
+    const Time later = pParty->GetPlayingTime() + Duration::fromHours(1);
+    pParty->pCharacters[0].health = pParty->pCharacters[0].GetMaxHealth() / 2;
+    pParty->pCharacters[1].SetCondition(CONDITION_PETRIFIED, 0);
+    pParty->pCharacters[2].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(later, MASTERY_MASTER, 0, 0, 0);
+    pParty->pCharacters[3].SetRecoveryTime(Duration::fromHours(1));
+    pParty->pCharacters[4].SetCondition(CONDITION_SLEEP, 0);
+    game.tick(2); // The first frame still draws the old expressions, then the condition expressions take over.
+    capture("conditions");
+    pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Apply(later, MASTERY_MASTER, 0, 0, -1);
+    game.tick();
+    capture("invisible");
+}

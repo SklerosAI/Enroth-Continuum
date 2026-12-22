@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -9,6 +10,7 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ArrivalTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Data/TileData.h"
 #include "Engine/Data/TileEnums.h"
@@ -21,6 +23,7 @@
 #include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/OutdoorTerrain.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
@@ -394,4 +397,40 @@ GAME_TEST(MM8Hazards, FlyLiftsThePartyAndSetsItDownWhenTheSpellRunsOut) {
     EXPECT_TRUE(frames.contains(spellRanOutInTheAir));
     EXPECT_EQ(frames.back(), std::tuple(false, false, 1)); // Outdoors the party stands a unit above the ground.
     EXPECT_GE(time.back() - time.front(), Duration::fromHours(1));
+}
+
+GAME_TEST(MM8Hazards, DISABLED_CaptureIronsandLavaBurns) {
+    // Frames for review: the party in Ironsand Desert's lava before and after its first burn, and Water Walk stopped at
+    // the lava's edge.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+    };
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_NOVICE));
+    hero.setSpellKnown(SPELL_WATER_WATER_WALK);
+    hero.mana = 100;
+    arriveAtMapCenter(game, "out04.odm");
+    game.teleportTo(engine->_currentLoadedMapId, liquidPatch(mm8::TERRAIN_LIQUID_LAVA, true), 0);
+    game.tick();
+    capture("arrived");
+    const int health = hero.health;
+    for (int frame = 0; frame < 40 && hero.health == health; ++frame)
+        game.tick(); // The lava burns the party.
+    ASSERT_LT(hero.health, health);
+    capture("burning");
+    const Vec3f shore = flatShoreFacingEast(mm8::TERRAIN_LIQUID_LAVA, true);
+    game.teleportTo(engine->_currentLoadedMapId, shore, 0);
+    game.castSpell(0, SPELL_WATER_WATER_WALK);
+    walkEast(game, shore);
+    ASSERT_TRUE(pParty->WaterWalkActive());
+    capture("waterwalk-edge");
 }

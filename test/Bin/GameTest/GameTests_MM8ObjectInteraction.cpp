@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <initializer_list>
 #include <numbers>
@@ -14,11 +15,13 @@
 #include "MM8ChestTestHelpers.h"
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -355,4 +358,35 @@ GAME_TEST(MM8ObjectInteraction, WallBetweenThePartyAndAnExitDoorBlocksSpaceAndCl
     test.stopTaping();
     EXPECT_EQ(nothingHere, tape(false, true, false, true, false));
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_INPUT_BLV));
+}
+
+GAME_TEST(MM8ObjectInteraction, DISABLED_CaptureWallHidesTheExitDoor) {
+    // Frames for review: the fortress hall with the exit door behind its east wall, the "Nothing here" that Space
+    // shows there, and the door seen from its own room.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+    };
+    ASSERT_NO_FATAL_FAILURE(beginInteraction(game));
+    const MapId fortress = pMapTable->GetMapInfo("d25.blv");
+    const Vec3f behindTheWall(-2596, -964, 1);
+    const Vec3f beforeTheDoor(-2515, -1216, 1);
+    game.teleportTo(fortress, behindTheWall, 306);
+    game.goToGame();
+    pParty->velocity = Vec3f();
+    game.teleportTo(fortress, behindTheWall, 306);
+    game.tick();
+    capture("hall");
+    pressSpace(game);
+    ASSERT_TRUE(showsNothingHere());
+    capture("nothing-here");
+    pParty->velocity = Vec3f();
+    game.teleportTo(fortress, beforeTheDoor, 0);
+    game.tick();
+    capture("door-room");
 }

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -8,10 +9,12 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ArrivalTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
@@ -189,4 +192,31 @@ GAME_TEST(MM8Underwater, PlaneOfWaterLetsThePartyCastFromTheSpellbookAndWithTheQ
     EXPECT_FALSE(mana.adjacentDeltas().contains([](int delta) { return delta >= 0; }));
     EXPECT_TRUE(bolt.contains(true));
     EXPECT_FALSE(status.contains("You can not do that while you are underwater!"));
+}
+
+GAME_TEST(MM8Underwater, DISABLED_CapturePlaneOfWater) {
+    // Frames for review: the Plane of Water's floor at its arrival point and the view after swimming up, and dry
+    // Shadowspire ground for contrast.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_SYSTEMS_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const std::string base = std::string(path).substr(0, std::string_view(path).size() - 4);
+    const auto capture = [&](std::string_view suffix) {
+        writeOffscreenCapture(fmt::format("{}-{}.png", base, suffix).c_str(), drawOffscreenGameFrame(game));
+    };
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    arrive(game, kSites[1]);
+    capture("water-floor");
+    const PlatformKey up = keyboardActionMapping->keyFor(INPUT_ACTION_FLY_UP);
+    game.pressKey(up);
+    game.tick(10); // The party swims up for a second.
+    game.releaseKey(up);
+    game.tick();
+    ASSERT_GT(heightAboveFloor(), 100);
+    capture("water-risen");
+    arrive(game, kSites[0]);
+    capture("shadowspire");
 }

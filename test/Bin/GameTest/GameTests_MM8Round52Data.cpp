@@ -166,11 +166,14 @@ GAME_TEST(MM8Round52Data, CharacterScreensAndHouseDialogueDrawOnlyArtMM8Ships) {
 }
 
 GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
-    // The quest, notes, map and history books, the rest screen and the game menu draw only images MM8's archives hold.
+    // The books, the rest screen, the game menu and its option sliders draw only images MM8's archives hold. Clicking
+    // a volume or gamma arrow drew MM7's pressed arrow, which MM8 doesn't have.
     createClassProfileHero(game);
     ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     auto screen = tapes.screen();
     auto textures = tapes.hudTextures();
+    auto volume = tapes.custom([] { return engine->config->settings.SoundLevel.value(); });
+    auto gamma = tapes.custom([] { return engine->config->graphics.Gamma.value(); });
     test.startTaping();
     game.tick();
     for (InputAction action : {INPUT_ACTION_OPEN_QUESTS, INPUT_ACTION_OPEN_AUTONOTES, INPUT_ACTION_OPEN_MAP,
@@ -181,9 +184,19 @@ GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
     }
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(345, 212)); // The sound volume's left arrow.
+    game.tick();
+    game.pressGuiButton("Controls_Video");
+    game.tick();
+    game.pressGuiButton("Video_GammaDecrease");
+    game.tick();
     EXPECT_TRUE(screen.contains(SCREEN_BOOKS));
     EXPECT_TRUE(screen.contains(SCREEN_REST));
     EXPECT_TRUE(screen.contains(SCREEN_MENU));
+    EXPECT_EQ(volume.delta(), -1);
+    EXPECT_EQ(gamma.delta(), -1);
     EXPECT_EQ(missingArt(textures), std::vector<std::string>());
 }
 

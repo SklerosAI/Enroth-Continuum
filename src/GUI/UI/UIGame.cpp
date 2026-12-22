@@ -552,12 +552,12 @@ GUIWindow_GameVideoOptions::GUIWindow_GameVideoOptions()
         };
         for (size_t i = 0; i < levels.size(); ++i)
             game_ui_menu_options_video_gamma_positions[i] = assets->getIcon(levels[i]);
-        // The full MM8 plate already contains the arrow frames and ten 20px cells.
+        // The full MM8 plate already contains the arrow frames and ten 20px cells. MM8 ships no pressed arrow art.
         pBtn_SliderLeft = CreateButton("Video_GammaDecrease", {65, 202}, {16, 17}, BUTTON_TYPE_NORMAL, 0,
-            UIMSG_ChangeGammaLevel, 4, INPUT_ACTION_INVALID, "", {assets->getIcon("con_ArrL")});
+            UIMSG_ChangeGammaLevel, 4);
         CreateButton("Video_GammaSlider", {84, 201}, {199, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeGammaLevel, 0);
         pBtn_SliderRight = CreateButton("Video_GammaIncrease", {284, 202}, {16, 17}, BUTTON_TYPE_NORMAL, 0,
-            UIMSG_ChangeGammaLevel, 5, INPUT_ACTION_INVALID, "", {assets->getIcon("con_ArrR")});
+            UIMSG_ChangeGammaLevel, 5);
         createMM8OptionsButton(this, "Video_BloodSplats", {65, 354}, {235, 24}, UIMSG_ToggleBloodsplats, 0, "bl_blsp", false);
         createMM8OptionsButton(this, "Video_ColoredLights", {65, 383}, {235, 24}, UIMSG_ToggleColoredLights, 0, "bl_colt", false);
         createMM8OptionsButton(this, "Video_Tinting", {65, 411}, {235, 24}, UIMSG_ToggleTint, 0, "bl_tint", false);
@@ -670,8 +670,6 @@ GUIWindow_GameOptions::GUIWindow_GameOptions()
     : GUIWindow(WINDOW_GAME_OPTIONS, {0, 0}, render->GetRenderDimensions()) {
     if (engine->gameTitle() == GameTitle::MM8) {
         options_menu_skin.uTextureID_Background = assets->getLocalizedIcon("ControlBG");
-        options_menu_skin.uTextureID_ArrowLeft = assets->getIcon("con_ArrL");
-        options_menu_skin.uTextureID_ArrowRight = assets->getIcon("con_ArrR");
         const std::array<std::string_view, 10> volumes = {
             "convol10", "convol20", "convol30", "convol40", "convol50", "convol60", "convol70", "convol80", "convol90", "convol00"
         };
@@ -691,10 +689,8 @@ GUIWindow_GameOptions::GUIWindow_GameOptions()
             {203, UIMSG_ChangeSoundVolume}, {274, UIMSG_ChangeMusicVolume}, {344, UIMSG_ChangeVoiceVolume}
         }};
         for (const auto &[y, message] : sliders) {
-            pBtn_SliderLeft = CreateButton({337, y}, {16, 18}, BUTTON_TYPE_NORMAL, 0, message, 4, INPUT_ACTION_INVALID, "",
-                                           {options_menu_skin.uTextureID_ArrowLeft});
-            pBtn_SliderRight = CreateButton({551, y}, {16, 18}, BUTTON_TYPE_NORMAL, 0, message, 5, INPUT_ACTION_INVALID, "",
-                                            {options_menu_skin.uTextureID_ArrowRight});
+            pBtn_SliderLeft = CreateButton({337, y}, {16, 18}, BUTTON_TYPE_NORMAL, 0, message, 4);
+            pBtn_SliderRight = CreateButton({551, y}, {16, 18}, BUTTON_TYPE_NORMAL, 0, message, 5);
             CreateButton({356, y}, {194, 18}, BUTTON_TYPE_NORMAL, 0, message, 0);
         }
         return;

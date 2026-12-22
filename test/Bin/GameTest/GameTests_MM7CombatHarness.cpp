@@ -23,6 +23,7 @@ void toughenPartyForMelee() {
         character._stats[ATTRIBUTE_ENDURANCE] = 200;
         character.uLevel = 200;
         character.sResBodyBase = 1000;
+        character.sACModifier = 200; // The cellar's other vampires join the fight and favour the two women.
         character._melee_dmg_bonus = 100;
         character.health = character.GetMaxHealth();
     }

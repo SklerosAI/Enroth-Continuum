@@ -7,9 +7,11 @@
 
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Dragoon.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Valkyrie.h"
 #include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -510,9 +512,10 @@ UNIT_TEST(MM8CustomRecruits, ValkyrieIsAFreeLevelFiveDragoonPlacedAtRavenshore) 
     EXPECT_EQ(valkyrie.uCurrentFace, 3);
     EXPECT_EQ(valkyrie.uVoiceID, 3);
     EXPECT_EQ(valkyrie.inventory.size(), 0);
-    for (Skill skill : allSkills()) {
+    for (int native = 0; native < mm8::kSkillCount; ++native) {
+        const Skill skill = *mm8::engineSkill(native);
         const bool learned = skill == SKILL_SPEAR || skill == SKILL_AIR || skill == SKILL_PLATE || skill == SKILL_WATER;
-        EXPECT_EQ(valkyrie.getSkillValue(skill), learned ? CombinedSkillValue::novice() : CombinedSkillValue::none()) << std::to_underlying(skill);
+        EXPECT_EQ(valkyrie.getSkillValue(skill), learned ? CombinedSkillValue::novice() : CombinedSkillValue::none()) << native;
     }
     EXPECT_FALSE(valkyrie.getSkillValue(SKILL_LIGHT));
 }

@@ -673,6 +673,10 @@ generations can retire consumed rows. Repeated world and paid sources keep their
 plus every pending offer. Unknown receipt keys remain intact but acquire no authority to resume a native event.
 A pending ore offer is exempt from generation retirement, because the smith already holds the ore. It survives a
 refill of the smith's map, the next topic click reopens it without a second payment, and Take hands it over once.
+The Murmurwoods tree that takes a Topaz for a random level 3 weapon, armor, scroll, ring or misc item is MM8's other
+paid trade. Its offer is a paid receipt too, so it survives a refill of Murmurwoods and the next click on the tree
+reopens it without taking another Topaz. Rerolls keep the item type that the tree's own lottery chose. The tree's
+other gems trade for fixed items and gold and stay native. The popup of both paid trades is titled "Trade result".
 
 The paid-ore input controls use the original house doors, residents and displayed topics. Ore acquisition and
 native roster/storage setup are explicit fixtures, not campaign claims. Regular controls distinguish six native

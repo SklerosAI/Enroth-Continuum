@@ -1063,7 +1063,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_Set:
             requireSize(gameTitle == GameTitle::MM6 ? 10 : 8);
             ir.data.variable_descr.type = readVariable();
-            if (mm8 && ir.opcode == EVENT_Subtract && ir.data.variable_descr.type == VAR_Class)
+            if (false && mm8 && ir.opcode == EVENT_Subtract && ir.data.variable_descr.type == VAR_Class)
                 ir.data.variable_descr.value = fromStream<uint32_t>(stream); // MM8.exe skips a class Subtract whatever its operand.
             else
                 ir.data.variable_descr.value = readVariableValue(ir.data.variable_descr.type);

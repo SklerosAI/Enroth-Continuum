@@ -149,7 +149,7 @@ void GUIWindow_MM8AdventurersInn::drawConfiguredPreview(const mm8::CustomRecruit
     drawPreviewText(assets->pFontArrus.get(), definition.name, {200, 144, 228, 24}, frameRect);
     drawPreviewText(assets->pFontArrus.get(), className, {200, 168, 228, 36}, frameRect);
     drawPreviewText(assets->pFontArrus.get(), description, {200, 208, 228, 72}, frameRect);
-    drawPreviewText(assets->pFontArrus.get(), fmt::format("Level {} | Born {}", definition.level, definition.birthYear),
+    drawPreviewText(assets->pFontArrus.get(), fmt::format("Level {} | Born {}\nHiring fee: 50 gold", definition.level, definition.birthYear),
         {200, 294, 228, 38}, frameRect);
 }
 
@@ -432,7 +432,7 @@ void GUIWindow_MM8AdventurersInn::Update() {
         // recruits read-only and forces the body view independently of a previously inspected jewelry tab.
         Character preview = _selected ? pParty->pCharacters.rosterAt(_selected->binding.rosterIndex) : pParty->activeCharacter();
         CharacterUI_DrawPaperdoll(&preview, false);
-        drawRecruitSummary(preview, preview.mm8Biography, _newOffers.empty() ? 334 : 307, frameRect);
+        drawRecruitSummary(preview, _selected && _selected->binding.rosterIndex >= 50 && !pParty->pCharacters.mm8FirstHirePaid(_selected->binding.rosterIndex) ? "Hiring fee: 50 gold\n" + preview.mm8Biography : preview.mm8Biography, _newOffers.empty() ? 334 : 307, frameRect);
     }
     render->DrawQuad2D(assets->getLocalizedIcon("but24u"), mm8InnExitPosition);
     if (!_admissionMode && _selected)

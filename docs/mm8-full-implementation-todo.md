@@ -1174,7 +1174,7 @@ owner](../src/Engine/Snapshots/MM8ForkState.h).
 - [x] **MOD-08** Keep native templates intact on invalid override input and report useful effective status.
 - [ ] **MOD-09** Make every requested feature independently selectable with explicit dependencies.
 - [ ] **MOD-10** Verify each mod alone and every combination sharing state or eligibility.
-- [ ] **MOD-11** Exercise Fortune's Turn + All Artifacts + Storage together through refill, travel and fresh reload.
+- [x] **MOD-11** Exercise Fortune's Turn + All Artifacts + Storage together through refill, travel and fresh reload.
 - [ ] **MOD-12** Exercise enhanced Minotaurs/custom recruits/Dragoon with equipment, portrait and reward features
   together.
 - [x] **MOD-13** Verify disable/re-enable, missing definitions, corrupt state, canceled previews, repeated Take and
@@ -1393,7 +1393,7 @@ file-level aliases accounted for without counting them as additional fixes.
 - [x] **GF-M38** Close [M38](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M39** Close [M39](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M40** Close [M40](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M41** Close [M41](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M41** Close [M41](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [x] **GF-M42** Special-artifact identification, repair and sale use the default-on MM8 correction, with native
   cutoff controls and zero-value sale refusal. See [native shop transactions](mm8-status.md#native-shop-transactions).
 - [x] **GF-M43** Close [M43](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.

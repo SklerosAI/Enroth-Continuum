@@ -4260,6 +4260,16 @@ reaches the save, and a trip with nowhere to return to ends at the Main Menu.
 Switching a mod off and on, a missing definition, a damaged save, a canceled preview, a repeated Take and a failed
 save never lose or duplicate the party's mod state.
 
+### GF-M41
+
+Special items keep their authored enchantment and name. GrayFace's English name fallback cannot fire on MM8's
+shipped data.
+
+### MOD-11
+
+Fortune's Turn, All Artifacts and Storage work together through rerolls, storage, travel, refill and fresh reloads
+without ever duplicating an artifact.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

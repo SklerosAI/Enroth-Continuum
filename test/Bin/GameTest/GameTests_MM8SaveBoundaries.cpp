@@ -6,10 +6,15 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #include "Testing/Game/GameTest.h"
 
@@ -57,6 +62,14 @@
 // Exact disabled filters run only against the harness's marked disposable native profile. File copies below
 // are explicit collision fixtures derived from an actual UI save, never fabricated gameplay packets.
 namespace save_boundary_test {
+
+static bool runsAsRoot() {
+#ifdef _WIN32
+    return false;
+#else
+    return geteuid() == 0;
+#endif
+}
 
 static std::map<std::string, std::string> files() {
     const auto profile = mm8::startupSessionProfile();
@@ -576,4 +589,73 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_WorldFaultQuarantinesToMainMenu) {
 
 GAME_TEST(MM8SaveBoundaries, DISABLED_CompletionFaultQuarantinesToMainMenu) {
     ASSERT_NO_FATAL_FAILURE(save_boundary_test::quarantine(game, true));
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_UnreadableSavesRefuseQuickSave) {
+    // Quick saving into an unreadable saves folder reported an unconfirmed save instead of naming the folder.
+    if (save_boundary_test::runsAsRoot())
+        GTEST_SKIP() << "Root reads folders whatever their permissions.";
+    createClassProfileHero(game);
+    saveClassProfile(game, true);
+    const auto saved = save_boundary_test::files();
+    const auto saves = *mm8::startupSessionProfile() / "saves";
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    auto quickSaves = tapes.config(engine->config->gameplay.QuickSavesCount);
+    test.startTaping();
+    std::filesystem::permissions(saves, std::filesystem::perms::none);
+    MM_AT_SCOPE_EXIT(std::error_code error; std::filesystem::permissions(saves, std::filesystem::perms::owner_all, error));
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    EXPECT_EQ(screen, tape(SCREEN_GAME));
+    EXPECT_CONTAINS(status, std::string("The MM8 saves folder cannot be read."));
+    EXPECT_EQ(quickSaves.size(), 1);
+    std::filesystem::permissions(saves, std::filesystem::perms::owner_all);
+    EXPECT_EQ(save_boundary_test::files(), saved); // The folder can't be taped while it's unreadable.
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_UnreadableSavesRefuseSaveMenu) {
+    // Opening the Save menu over an unreadable saves folder crashed the game with a filesystem exception.
+    if (save_boundary_test::runsAsRoot())
+        GTEST_SKIP() << "Root reads folders whatever their permissions.";
+    createClassProfileHero(game);
+    saveClassProfile(game, true);
+    const auto saved = save_boundary_test::files();
+    const auto saves = *mm8::startupSessionProfile() / "saves";
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    std::filesystem::permissions(saves, std::filesystem::perms::none);
+    MM_AT_SCOPE_EXIT(std::error_code error; std::filesystem::permissions(saves, std::filesystem::perms::owner_all, error));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    game.tick(3);
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
+    EXPECT_CONTAINS(status, std::string("The MM8 saves folder cannot be read."));
+    std::filesystem::permissions(saves, std::filesystem::perms::owner_all);
+    EXPECT_EQ(save_boundary_test::files(), saved); // The folder can't be taped while it's unreadable.
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_UnreadableSavesRefuseLoadMenu) {
+    // Opening the Load menu over an unreadable saves folder crashed the game with a filesystem exception.
+    if (save_boundary_test::runsAsRoot())
+        GTEST_SKIP() << "Root reads folders whatever their permissions.";
+    createClassProfileHero(game);
+    saveClassProfile(game, true);
+    const auto saved = save_boundary_test::files();
+    const auto saves = *mm8::startupSessionProfile() / "saves";
+    auto screen = tapes.screen();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    std::filesystem::permissions(saves, std::filesystem::perms::none);
+    MM_AT_SCOPE_EXIT(std::error_code error; std::filesystem::permissions(saves, std::filesystem::perms::owner_all, error));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_L);
+    game.tick(3);
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
+    EXPECT_CONTAINS(status, std::string("The MM8 saves folder cannot be read."));
+    std::filesystem::permissions(saves, std::filesystem::perms::owner_all);
+    EXPECT_EQ(save_boundary_test::files(), saved); // The folder can't be taped while it's unreadable.
 }

@@ -1162,7 +1162,7 @@ void ODM_ProcessPartyActions() {
     int currentGroundLevel = floorZ + 1;
     bool partyAtHighSlope = pOutdoor->pTerrain.isSlopeTooHighByPos(pParty->pos);
     float touchingLevel = currentGroundLevel;
-    if (partyAtHighSlope && partyNotOnModel)
+    if (engine->gameTitle() == GameTitle::MM8 && partyAtHighSlope && partyNotOnModel)
         touchingLevel = floorZ + 1; // A landing leaves the party up to a unit above the truncated ground level.
 
     bool partyHasFeatherFall = pParty->FeatherFallActive() || (engine->gameTitle() != GameTitle::MM8 && pParty->wearsItem(ITEM_ARTIFACT_LADYS_ESCORT))

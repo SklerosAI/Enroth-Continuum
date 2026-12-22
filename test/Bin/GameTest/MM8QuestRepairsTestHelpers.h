@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "MM8FortuneTestHelpers.h"
@@ -38,6 +39,8 @@
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
+
 namespace quest_repairs_test {
 struct Heart {
     std::string_view dungeon;
@@ -62,8 +65,7 @@ inline void policies(bool heart, bool guard, bool topic) {
     config.FixMM8GuardHostilityReload.setValue(guard);
     config.FixMM8DragonHuntingTopic.setValue(topic);
     // Explicit resource-initialization comparison fixture, not a replacement program/provider or hot-reload claim.
-    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
-                              GameTitle::MM8, true, true, true, heart, guard, topic);
+    MM7_LoadLods();
 }
 inline void isolate() {
     for (Actor &actor : pActors)
@@ -368,24 +370,40 @@ inline void guardMap(EngineController &game) {
         if (actor.id != selected)
             actor.aiState = Removed; // Encounter isolation; native callbacks alone choose/enable group8 versus group11.
 }
-inline void hitGuard(EngineController &game) {
-    const int id = guard();
+inline void hitActor(EngineController &game, int id) {
+    const std::array sides = {std::pair{Vec3f(-180, 0, 1), 0}, std::pair{Vec3f(180, 0, 1), 180},
+                                  std::pair{Vec3f(0, -180, 1), 90}, std::pair{Vec3f(0, 180, 1), 270}};
     auto &actor = pActors[id];
     ASSERT_FALSE(actor.attributes & ACTOR_AGGRESSOR);
-    const auto pos = actor.pos;
-    game.teleportTo(engine->_currentLoadedMapId, pos + Vec3f(-180, 0, 1), 0, -25);
+    const auto side = std::ranges::find_if(sides, [&](const auto &candidate) {
+        return pIndoor->GetSector(actor.pos + candidate.first) != 0;
+    });
+    ASSERT_NE(side, sides.end());
+    game.teleportTo(engine->_currentLoadedMapId, actor.pos + side->first, side->second, -25);
     ASSERT_NO_FATAL_FAILURE(waitReady(game));
     ASSERT_NO_FATAL_FAILURE(selectReadyHero(game)); // A travel recovery can have selected a stronger companion.
     const int hp = actor.hp;
     const auto owned = ore_test::ownedItems(*pParty);
     const int gold = pParty->GetGold();
     for (int attempt = 0; attempt < 8 && pActors[id].hp == hp; ++attempt) {
-        const auto stand = pActors[id].pos + Vec3f(-180, 0, 1);
-        ASSERT_NE(pIndoor->GetSector(stand), 0);
-        game.teleportTo(engine->_currentLoadedMapId, stand, 0, -25);
-        ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
-        game.pointMouseAtActor(id);
-        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(id));
+        bool aimed = false;
+        for (const auto &[offset, yaw] : sides) {
+            const auto stand = pActors[id].pos + offset;
+            if (!pIndoor->GetSector(stand))
+                continue;
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, -25);
+            ASSERT_NO_FATAL_FAILURE(selectReadyHero(game));
+            try {
+                game.pointMouseAtActor(id);
+            } catch (const Exception &) {
+                continue;
+            }
+            if (engine->PickMouseForTargeting().pid != Pid::actor(id))
+                continue;
+            aimed = true;
+            break;
+        }
+        ASSERT_TRUE(aimed);
         game.pressAndReleaseKey(PlatformKey::KEY_A); // A calm native guard's ordinary left click talks instead.
         game.tick();
         ASSERT_NO_FATAL_FAILURE(waitReady(game));
@@ -395,6 +413,9 @@ inline void hitGuard(EngineController &game) {
     EXPECT_TRUE(pActors[id].attributes & ACTOR_AGGRESSOR);
     EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
     EXPECT_EQ(pParty->GetGold(), gold);
+}
+inline void hitGuard(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(hitActor(game, guard()));
 }
 inline void expectGuard(bool hostile) {
     auto &actor = pActors[guard()];

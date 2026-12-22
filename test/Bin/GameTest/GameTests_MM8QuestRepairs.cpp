@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -12,10 +13,28 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/FaceEnums.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/PartyPlacement.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/Timer.h"
+#include "GUI/UI/UIGame.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
 #include "Utility/ScopeGuard.h"
 
 namespace qr = quest_repairs_test;
@@ -70,6 +89,115 @@ static bool hostileCoveGuard() {
         return (actor.group == 8 || actor.group == 10 || actor.group == 11) && actor.aiState != Removed &&
             actor.aiState != Disabled && actor.hp > 0 && (actor.attributes & ACTOR_AGGRESSOR);
     });
+}
+
+static void enterAtStart(EngineController &game, std::string_view map) {
+    const MapId id = pMapTable->GetMapInfo(map);
+    game.teleportTo(id, {0, 0, 1000}, 0); // A start point names a decoration of the loaded map.
+    const auto placement = MapDestination(id, MAP_START_POINT_PARTY).resolvePlacement();
+    ASSERT_TRUE(placement);
+    game.teleportTo(id, placement->pos, 0);
+    ASSERT_EQ(engine->_currentLoadedMapId, id);
+}
+
+static void waitTwoMonths(EngineController &game) {
+    // 57 dawns are at least 56 whole days, the 1344 hours that the guard and pirate counters wait for.
+    for (int dawn = 0; dawn < 57; ++dawn) {
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        game.pressGuiButton("Rest_WaitTillDawn");
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the planned wait.
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    }
+}
+
+static Blob saveSession() {
+    const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+    const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+    const auto dates = snapshotMM8DateSchedule();
+    const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+        engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Quest", dates};
+    Blob result;
+    serialize(captureMM8FreshSession(source, engine->_mm8SessionResources->view()), &result);
+    return result;
+}
+
+static void loadSession(EngineController &game, const Blob &bytes) {
+    bool completed = false;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        mm8::beginSessionRestore(bytes, engine->_mm8SessionResources->view());
+        GameUI_LoadPlayerPortraitsAndVoices();
+        DoPrepareWorld(true, 1);
+        mm8::completeSessionRestore();
+        completed = true;
+    });
+    for (int tick = 0; tick < 256 && !completed; ++tick)
+        game.tick(); // The loading screen hands control back on every frame it draws.
+    ASSERT_TRUE(completed);
+}
+
+static bool hostileTempleGuard() {
+    // The Temple of the Sun scripts turn groups 39 and 40 hostile or calm.
+    return engine->_currentLoadedMapId == pMapTable->GetMapInfo("d22.blv") &&
+        std::ranges::any_of(pActors, [](const Actor &actor) {
+            return (actor.group == 39 || actor.group == 40) && (actor.attributes & ACTOR_AGGRESSOR);
+        });
+}
+
+static bool ravenshorePirates() {
+    // Ravenshore's map reload shows or hides the pirates of group 10.
+    return engine->_currentLoadedMapId == pMapTable->GetMapInfo("out02.odm") &&
+        std::ranges::any_of(pActors, [](const Actor &actor) {
+            return actor.group == 10 && !(actor.attributes & ACTOR_UNKNOW11);
+        });
+}
+
+static bool vaultOfTimeHidden() {
+    return engine->_currentLoadedMapId == pMapTable->GetMapInfo("out02.odm") &&
+        std::ranges::any_of(pOutdoor->faces, [](const BLVFace &face) {
+            return face.eventId == 100 && (face.attributes & FACE_IsInvisible);
+        });
+}
+
+static void clickVaultOfTime(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(qr::selectReadyHero(game)); // MM8 refuses face events without a ready active body.
+    for (size_t i = 0; i < pOutdoor->faces.size(); ++i) {
+        const BLVFace &face = pOutdoor->faces[i];
+        if (face.eventId != 100 || !face.Clickable())
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        for (int distance : {96, 160, 256}) {
+            for (int angle = 0; angle < 360; angle += 45) {
+                const float radians = angle * std::numbers::pi_v<float> / 180;
+                Vec3f stand(center.x + std::cos(radians) * distance, center.y + std::sin(radians) * distance, center.z);
+                bool water = false;
+                int floorFace = -1;
+                stand.z = ODM_GetFloorLevel(stand, &water, &floorFace) + 1;
+                if (water)
+                    continue;
+                const int yaw = (angle + 180) % 360;
+                const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, distance) *
+                    180 / std::numbers::pi), -40, 40);
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = {};
+                try {
+                    game.pointMouseAtFace(i);
+                } catch (const Exception &) {
+                    continue;
+                }
+                if (engine->PickMouseForInteraction().pid != Pid::face(i))
+                    continue; // The face is in view but out of reach.
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+                return;
+            }
+        }
+    }
+    FAIL() << "Cannot reach the Vault of Time";
 }
 
 GAME_TEST(MM8HeartDeparture, ActualNativeHeartPickupAndPortalExitGrantTheSameOnceOnlyRewardWithoutConsumingTheHeart) {
@@ -143,6 +271,83 @@ GAME_TEST(MM8GuardReload, EarnedAggressionSurvivesActualCoveDepartureAndReentryW
         EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
         EXPECT_EQ(pParty->pCharacters.rosterAt(0).experience, xp);
         EXPECT_EQ(pParty->GetGold(), gold);
+    }
+}
+
+GAME_TEST(MM8GuardReload, NecromancersGuildStaysHostileAfterASaveAndReload) {
+    // Necromancers' Guild guards that the party had angered calmed down when the party saved and reloaded in the guild.
+    MM_AT_SCOPE_EXIT(qr::policies(true, true, true));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game, true, fixed));
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d19.blv"));
+        const auto found = std::ranges::find_if(pActors, [](const Actor &actor) {
+            return (actor.group == 41 || actor.group == 42) && actor.aiState != Removed && actor.aiState != Disabled &&
+                actor.hp > 0;
+        });
+        ASSERT_NE(found, pActors.end());
+        const int victim = found->id;
+        for (Actor &actor : pActors)
+            if (actor.id != victim)
+                actor.aiState = Removed;
+        ASSERT_NO_FATAL_FAILURE(qr::hitActor(game, victim));
+        const Blob saved = saveSession();
+        ASSERT_NO_FATAL_FAILURE(loadSession(game, saved));
+        auto hostile = tapes.custom([victim] { return static_cast<bool>(pActors[victim].attributes & ACTOR_AGGRESSOR); });
+        auto grudge = tapes.questBit(static_cast<QuestBit>(229));
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(hostile, tape(fixed));
+        EXPECT_EQ(grudge, tape(false)); // The grudge only starts when the party leaves the guild.
+    }
+}
+
+GAME_TEST(MM8GuardCalmDown, TempleOfTheSunForgivesThePartyTwoMonthsAfterTheBrazierLeft) {
+    // Temple of the Sun clerics stayed hostile for good once the party had left the temple with the Nightshade Brazier.
+    constexpr ItemId brazier = static_cast<ItemId>(604);
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8GuardCalmDown.setValue(true);
+        qr::policies(true, true, true);
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8GuardCalmDown.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game));
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d22.blv"));
+        ASSERT_TRUE(std::ranges::any_of(pActors, [](const Actor &actor) { return actor.group == 39 || actor.group == 40; }));
+        qr::isolate();
+        auto &inventory = pParty->pCharacters.rosterAt(0).inventory;
+        ASSERT_TRUE(mm8::addItemById(&inventory, brazier)); // The brazier the party takes from the temple.
+        auto grudge = tapes.questBit(static_cast<QuestBit>(230));
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        test.stopTaping();
+        EXPECT_EQ(grudge, tape(false, true));
+        const auto carried = inventory.find(brazier);
+        ASSERT_TRUE(carried);
+        inventory.take(carried); // The party hands the brazier over.
+        auto hostile = tapes.custom([] { return hostileTempleGuard(); });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d22.blv"));
+        test.stopTaping();
+        EXPECT_EQ(hostile, tape(false, true));
+        qr::isolate();
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
+        auto laterHostile = tapes.custom([] { return hostileTempleGuard(); });
+        auto laterGrudge = tapes.questBit(static_cast<QuestBit>(230));
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "d22.blv"));
+        test.stopTaping();
+        EXPECT_EQ(laterHostile, fixed ? tape(false) : tape(false, true));
+        EXPECT_EQ(laterGrudge, fixed ? tape(true, false) : tape(true));
     }
 }
 
@@ -288,6 +493,76 @@ GAME_TEST(MM8EventSkills, IslandStashComparesPerception) {
         test.stopTaping();
         EXPECT_EQ(items.size(), fixed ? 2 : 1);
         EXPECT_EQ(found, fixed ? tape(false, true) : tape(false));
+    }
+}
+
+GAME_TEST(MM8RavenshoreEvents, PiratesInvadeTwoMonthsAfterTheOutpostFalls) {
+    // Pirates invaded Ravenshore as soon as the party came back from the Pirate Outpost.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8RavenshoreEvents.setValue(true);
+        qr::policies(true, true, true);
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8RavenshoreEvents.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game));
+        pParty->_questBits.set(static_cast<QuestBit>(6)); // What the Pirate Outpost's map leave records once its pirates are dead.
+        pParty->PartyTimes.CounterEventValues[0] = pParty->GetPlayingTime();
+        auto pirates = tapes.custom([] { return ravenshorePirates(); });
+        auto invaded = tapes.questBit(static_cast<QuestBit>(57));
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        test.stopTaping();
+        ASSERT_TRUE(std::ranges::any_of(pActors, [](const Actor &actor) { return actor.group == 10; }));
+        EXPECT_EQ(pirates, fixed ? tape(false) : tape(false, true));
+        EXPECT_EQ(invaded, fixed ? tape(false) : tape(false, true));
+        ASSERT_NO_FATAL_FAILURE(enterAtStart(game, "out01.odm"));
+        qr::isolate();
+        ASSERT_NO_FATAL_FAILURE(waitTwoMonths(game));
+        auto laterPirates = tapes.custom([] { return ravenshorePirates(); });
+        auto laterInvaded = tapes.questBit(static_cast<QuestBit>(57));
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        test.stopTaping();
+        EXPECT_EQ(laterPirates, tape(false, true));
+        EXPECT_EQ(laterInvaded, fixed ? tape(false, true) : tape(true));
+    }
+}
+
+GAME_TEST(MM8RavenshoreEvents, VaultOfTimeStaysOpenAfterItsKeyIsUsed) {
+    // The Vault of Time vanished once the party had opened it with Emperor Thorn's key.
+    constexpr ItemId key = static_cast<ItemId>(661);
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8RavenshoreEvents.setValue(true);
+        qr::policies(true, true, true);
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8RavenshoreEvents.setValue(fixed);
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game));
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.rosterAt(0).inventory, key));
+        auto keys = tapes.totalItemCount(key);
+        auto chest = tapes.custom([] { return chestWindow(); });
+        auto hidden = tapes.custom([] { return vaultOfTimeHidden(); });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(clickVaultOfTime(game));
+        game.goToGame();
+        if (fixed) {
+            ASSERT_NO_FATAL_FAILURE(clickVaultOfTime(game));
+            game.goToGame();
+        }
+        test.stopTaping();
+        EXPECT_EQ(keys, tape(1, 0));
+        EXPECT_EQ(chest, fixed ? tape(-1, 19, -1, 19, -1) : tape(-1, 19, -1));
+        EXPECT_EQ(hidden, fixed ? tape(false) : tape(false, true));
     }
 }
 

@@ -7,10 +7,12 @@
 #include <string_view>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8BankTempleTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8LatchTestHelpers.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtEnums.h"
@@ -25,7 +27,10 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/ScopedRollback.h"
+
+void MM7_LoadLods(); // Reopens the game resources with the current gameplay config, as startup does.
 
 /**
  * Fountains that hand a party with less than 99 gold on hand and in the bank a fixed sum, twice per map refill. Each
@@ -133,44 +138,11 @@ static void enterMap(EngineController &game, std::string_view map) {
         ASSERT_NE(pIndoor->GetSector(pParty->pos), 0);
 }
 
-static void enterFromOutside(EngineController &game, int event, MapId destination) {
-    // Clicks the outdoor face that runs the event, a face lying flat as well as a door, and confirms the trip.
-    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, event));
-    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
-        game.pressGuiButton("Transition_Yes");
-        game.tick();
-    }
-    for (int frame = 0; frame < 120; ++frame) {
-        if (pGameLoadingUI_ProgressBar->IsActive())
-            game.skipLoadingScreen();
-        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
-            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
-            return;
-        game.tick();
-    }
-    FAIL() << "The trip to " << pMapTable->pInfos[destination].fileName << " did not settle";
-}
-
 static const BLVDoor &door(int doorId) {
     const auto result = std::ranges::find(pIndoor->doors, static_cast<uint32_t>(doorId), &BLVDoor::doorId);
     if (result == pIndoor->doors.end())
         throw Exception("No door {} in the current map", doorId);
     return *result;
-}
-
-/**
- * @param map                           Map the door is in.
- * @param doorId                        Door id as the map's scripts name it.
- * @return                              Whether the door is in, or moving to, the state an open door action leads
- *                                      to, or nothing while the map and its doors are not loaded.
- */
-static std::optional<bool> doorOpened(MapId map, int doorId) {
-    if (engine->_currentLoadedMapId != map)
-        return std::nullopt;
-    const auto result = std::ranges::find(pIndoor->doors, static_cast<uint32_t>(doorId), &BLVDoor::doorId);
-    if (result == pIndoor->doors.end())
-        return std::nullopt; // The map id switches before the loading screen frames that load the map's doors.
-    return result->state == DOOR_OPENING || result->state == DOOR_OPEN;
 }
 
 static void waitForDoor(EngineController &game, int doorId) {
@@ -194,21 +166,28 @@ static std::optional<int> doorsOpened(MapId map, std::initializer_list<int> door
     return result;
 }
 
-static std::optional<bool> wallPassable(MapId map, int cog) {
-    // Whether every face of the wall group lets the party through.
-    if (engine->_currentLoadedMapId != map || pIndoor->faces.empty())
-        return std::nullopt; // The map's geometry is released in loading screen frames before the map id switches.
-    return std::ranges::all_of(pIndoor->faces, [=](const BLVFace &face) {
-        return face.cogNumber != cog || (face.attributes & FACE_ETHEREAL);
-    });
+static void enterGuild(EngineController &game) {
+    // Enters the Necromancers' Guild and waits out the remark a character makes on the party's first visit.
+    ASSERT_NO_FATAL_FAILURE(enterMap(game, "d19.blv"));
+    for (int frame = 0; frame < 100 && pParty->_delayedReactionTimer; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->_delayedReactionTimer, 0_ticks);
 }
 
-static std::optional<bool> wallHidden(MapId map, int cog) {
-    if (engine->_currentLoadedMapId != map || pIndoor->faces.empty())
-        return std::nullopt;
-    return std::ranges::all_of(pIndoor->faces, [=](const BLVFace &face) {
-        return face.cogNumber != cog || (face.attributes & FACE_IsInvisible);
-    });
+static void sleepInShadowspireUntil(EngineController &game, int day) {
+    // Rents a room at the Shadowspire tavern night after night until the morning of the given day.
+    while (pParty->GetPlayingTime().toDays() < day) {
+        SCOPED_TRACE(pParty->GetPlayingTime().toDays());
+        const auto night = pParty->GetPlayingTime().toDays();
+        pParty->SetGold(1000); // Enough for a room.
+        ASSERT_NO_FATAL_FAILURE(enterVenue(game, "out06.odm", static_cast<HouseId>(112)));
+        game.pressGuiButton("HouseDialogue_Option0"); // Rent a room.
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the night.
+        game.tick();
+        game.goToGame();
+        ASSERT_EQ(pParty->GetPlayingTime().toDays(), night + 1);
+    }
 }
 
 static void makePartyPoor() {
@@ -451,10 +430,7 @@ GAME_TEST(MM8UseCountLatches, D19GuardDoorsWarnOnceAndThenStayOpen) {
         ASSERT_NO_FATAL_FAILURE(beginLatches(game));
         if (questDone)
             pParty->_questBits.set(static_cast<QuestBit>(19)); // Quest progress fixture.
-        ASSERT_NO_FATAL_FAILURE(enterMap(game, "d19.blv"));
-        for (int frame = 0; frame < 100 && pParty->_delayedReactionTimer; ++frame)
-            game.tick(); // A character remarks on the dungeon two seconds after the party first enters it.
-        ASSERT_EQ(pParty->_delayedReactionTimer, 0_ticks);
+        ASSERT_NO_FATAL_FAILURE(enterGuild(game));
         const MapId dungeon = engine->_currentLoadedMapId;
         const MapId outside = pMapTable->GetMapInfo("out06.odm");
         auto warned = tapes.custom([=] { return mapVariable(dungeon, 9); });
@@ -485,6 +461,152 @@ GAME_TEST(MM8UseCountLatches, D19GuardDoorsWarnOnceAndThenStayOpen) {
             EXPECT_EQ(speech.flatten(), tape(SPEECH_DOOR_LOCKED, SPEECH_DOOR_LOCKED));
         }
     }
+}
+
+GAME_TEST(MM8UseCountLatches, D19GuardDoorsWarnAgainOnceTheGuildCalmsDown) {
+    // Necromancers' Guild guard doors that the party forced open stayed forced for good. The guild calms down two
+    // months after they were forced, and from then on the doors warn the party again before they let it through.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8GuardCalmDown.setValue(true);
+        MM7_LoadLods();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8GuardCalmDown.setValue(fixed);
+        MM7_LoadLods(); // The resources patch map scripts with the fix flags they were opened with.
+        ASSERT_NO_FATAL_FAILURE(beginLatches(game));
+        pParty->_questBits.set(static_cast<QuestBit>(19)); // Quest progress fixture.
+        ASSERT_NO_FATAL_FAILURE(enterGuild(game));
+        const MapId dungeon = engine->_currentLoadedMapId;
+        const MapId outside = pMapTable->GetMapInfo("out06.odm");
+        const int forced = pParty->GetPlayingTime().toDays();
+        auto warned = tapes.custom([=] { return mapVariable(dungeon, 9); });
+        auto grudge = tapes.questBit(static_cast<QuestBit>(229));
+        auto doors = tapes.custom([=] { return doorsOpened(dungeon, {51, 52}); });
+        auto speech = tapes.speeches();
+        test.startTaping();
+        game.tick();
+        for (int click = 0; click < 2; ++click) {
+            clickEvent(game, 61);
+            game.goToGame(); // Closes the guard's dialogue when there is one.
+        }
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside)); // The guild's exit.
+        ASSERT_NO_FATAL_FAILURE(sleepInShadowspireUntil(game, forced + 55)); // A day short of the two months.
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, dungeon)); // The guild's door in Shadowspire.
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside));
+        ASSERT_NO_FATAL_FAILURE(sleepInShadowspireUntil(game, forced + 57));
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, dungeon));
+        clickEvent(game, 61);
+        game.goToGame();
+        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside));
+        test.stopTaping();
+        EXPECT_EQ(doors, tape<std::optional<int>>(0, 2, std::nullopt, 2, std::nullopt, 2, std::nullopt));
+        if (fixed) {
+            // The calm-down puts the warning back, and leaving after a single warning clears it.
+            EXPECT_EQ(warned, tape<std::optional<int>>(0, 1, 2, std::nullopt, 2, std::nullopt, 0, 1, 0, std::nullopt));
+            EXPECT_EQ(grudge, tape(false, true, false));
+            EXPECT_EQ(speech.flatten(), tape(SPEECH_DOOR_LOCKED, SPEECH_AWARD_GOT, SPEECH_DOOR_LOCKED));
+        } else {
+            // The doors stay forced, so leaving the calmed guild angers it again.
+            EXPECT_EQ(warned, tape<std::optional<int>>(0, 1, 2, std::nullopt, 2, std::nullopt, 2, std::nullopt));
+            EXPECT_EQ(grudge, tape(false, true, false, true));
+            EXPECT_EQ(speech.flatten(), tape(SPEECH_DOOR_LOCKED, SPEECH_AWARD_GOT, SPEECH_AWARD_GOT));
+        }
+    }
+}
+
+GAME_TEST(MM8UseCountLatches, D19ForcedGuardDoorsCloseOnTheDayTheGuildRefills) {
+    // Guard doors the party forced open in the Necromancers' Guild stay open on the last day before the guild's refill
+    // interval runs out, and are closed when the party comes back the day after.
+    ASSERT_NO_FATAL_FAILURE(beginLatches(game));
+    pParty->_questBits.set(static_cast<QuestBit>(19)); // Quest progress fixture.
+    ASSERT_NO_FATAL_FAILURE(enterGuild(game));
+    const MapId dungeon = engine->_currentLoadedMapId;
+    const MapId outside = pMapTable->GetMapInfo("out06.odm");
+    const int interval = pMapTable->pInfos[dungeon].respawnIntervalDays;
+    ASSERT_GT(interval, 57); // The guild calms down before it refills.
+    const int refillDay = pIndoor->dlv.lastRespawnDay + interval; // A load counts the day number plus one.
+    auto doors = tapes.custom([=] { return doorsOpened(dungeon, {51, 52}); });
+    auto speech = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    for (int click = 0; click < 2; ++click) {
+        clickEvent(game, 61);
+        game.goToGame();
+    }
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside));
+    ASSERT_NO_FATAL_FAILURE(sleepInShadowspireUntil(game, refillDay - 2)); // The last day before the refill.
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, dungeon));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside));
+    ASSERT_NO_FATAL_FAILURE(sleepInShadowspireUntil(game, refillDay - 1));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, dungeon));
+    for (int frame = 0; frame < 100 && pParty->_delayedReactionTimer; ++frame)
+        game.tick(); // A character remarks on the refilled guild two seconds after the party enters it.
+    test.stopTaping();
+    EXPECT_EQ(doors, tape<std::optional<int>>(0, 2, std::nullopt, 2, std::nullopt, 0));
+    EXPECT_EQ(speech.flatten(), tape(SPEECH_DOOR_LOCKED, SPEECH_AWARD_GOT, SPEECH_ENTER_DUNGEON));
+}
+
+GAME_TEST(MM8UseCountLatches, D19BrazierDoorTakesTheBrazierOnlyOnce) {
+    // The Necromancers' Guild door that takes the Nightshade Brazier rewards the party once. On the next visit it only
+    // lets the party in, and the second brazier stays in the pack.
+    constexpr ItemId brazier = static_cast<ItemId>(604);
+    ASSERT_NO_FATAL_FAILURE(beginLatches(game));
+    ASSERT_NO_FATAL_FAILURE(enterGuild(game));
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(20)]); // Either bit makes the door refuse the brazier.
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(27)]);
+    for (int copy = 0; copy < 2; ++copy)
+        ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, brazier));
+    auto braziers = tapes.totalItemCount(brazier);
+    auto handedIn = tapes.questBit(static_cast<QuestBit>(19));
+    auto gold = tapes.gold();
+    auto experience = tapes.totalExperience();
+    auto house = tapes.house();
+    test.startTaping();
+    game.tick();
+    for (int visit = 0; visit < 2; ++visit) {
+        clickEvent(game, 201);
+        game.goToGame();
+    }
+    test.stopTaping();
+    EXPECT_EQ(braziers, tape(2, 1));
+    EXPECT_EQ(handedIn, tape(false, true));
+    EXPECT_EQ(gold.adjacentDeltas(), tape(8000));
+    EXPECT_EQ(experience.adjacentDeltas(), tape(int64_t{12500}));
+    EXPECT_EQ(house, tape(HOUSE_INVALID, static_cast<HouseId>(180), HOUSE_INVALID, static_cast<HouseId>(180), HOUSE_INVALID));
+}
+
+GAME_TEST(MM8UseCountLatches, ConfluxDoorTakesTheFourHeartsOnlyOnce) {
+    // The Ravenshore door that trades the four elemental hearts for the Conflux Key trades once. On the next visit it
+    // only lets the party in, and a second set of hearts stays in the pack.
+    constexpr std::array<int, 4> hearts = {606, 607, 608, 609};
+    constexpr ItemId key = static_cast<ItemId>(610);
+    ASSERT_NO_FATAL_FAILURE(beginLatches(game));
+    for (int copy = 0; copy < 2; ++copy)
+        for (int heart : hearts)
+            ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters[0].inventory, static_cast<ItemId>(heart)));
+    auto carried = tapes.custom([=] {
+        int result = 0;
+        for (int heart : hearts)
+            result += std::ranges::distance(pParty->pCharacters[0].inventory.entries(static_cast<ItemId>(heart)));
+        return result;
+    });
+    auto keys = tapes.totalItemCount(key);
+    auto traded = tapes.questBit(static_cast<QuestBit>(286));
+    auto experience = tapes.totalExperience();
+    test.startTaping();
+    game.tick();
+    for (int visit = 0; visit < 2; ++visit) {
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out02.odm", static_cast<HouseId>(276), 75));
+        game.goToGame(); // Leaving the house puts the held key into the pack.
+    }
+    test.stopTaping();
+    EXPECT_EQ(carried, tape(8, 4));
+    EXPECT_EQ(keys, tape(0, 1));
+    EXPECT_EQ(traded, tape(false, true));
+    EXPECT_EQ(experience.adjacentDeltas(), tape(int64_t{250000}));
 }
 
 GAME_TEST(MM8UseCountLatches, IslandGatesTakeOneStoneAndThenCarryThePartyForFree) {
@@ -531,6 +653,40 @@ GAME_TEST(MM8UseCountLatches, Out13OfferingTakesItsItemAndCountsIt) {
     EXPECT_EQ(items, tape(1, 0));
     EXPECT_EQ(count, tape<std::optional<int>>(0, 1));
     EXPECT_CONTAINS(status, refusal);
+}
+
+GAME_TEST(MM8UseCountLatches, TempleLightPuzzleForgetsUnfinishedProgressWhenThePartyComesBack) {
+    // The Abandoned Temple's eight-light puzzle forgets the lights it had when the party leaves before lighting all
+    // eight. Once all eight burn, the temple opens its doors and keeps the puzzle solved through the next visit.
+    ASSERT_NO_FATAL_FAILURE(beginLatches(game));
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    travel(game, 501); // The temple entrance on the island.
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    auto progress = tapes.custom([=] { return mapVariable(temple, 10); });
+    auto lit = tapes.custom([=] {
+        std::optional<int> result = mapVariable(temple, 0);
+        for (int variable = 1; result && variable <= 7; ++variable)
+            *result += *mapVariable(temple, variable);
+        return result;
+    });
+    auto doors = tapes.custom([=] { return doorsOpened(temple, {108, 109}); });
+    test.startTaping();
+    clickEvent(game, 63); // Starts the puzzle.
+    clickEvent(game, 102);
+    clickEvent(game, 103);
+    travel(game, 501); // The temple's exit back to the island.
+    travel(game, 501);
+    clickEvent(game, 63);
+    for (int light = 102; light <= 109; ++light)
+        clickEvent(game, light);
+    for (int frame = 0; frame < 300 && mapVariable(temple, 10) != 15; ++frame)
+        game.tick(); // The temple's timer opens the doors once it finds all eight lights burning.
+    travel(game, 501);
+    travel(game, 501);
+    EXPECT_EQ(progress,
+              tape<std::optional<int>>(0, 1, 2, 3, std::nullopt, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, std::nullopt, 15));
+    EXPECT_EQ(lit, tape<std::optional<int>>(0, 1, 2, std::nullopt, 0, 1, 2, 3, 4, 5, 6, 7, 8, std::nullopt, 8));
+    EXPECT_EQ(doors, tape<std::optional<int>>(0, std::nullopt, 0, 2, std::nullopt, 2));
 }
 
 GAME_TEST(MM8UseCountLatches, EmptiedBarrelIsFullAgainAfterTheIslandRefills) {

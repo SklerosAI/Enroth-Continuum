@@ -121,6 +121,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8EventOwnerProfile.cpp
         GameTests_MM8BookshelfProfile.cpp
         GameTests_MM8UseCountProfile.cpp
+        GameTests_MM8UseCountGateProfile.cpp
         GameTests_MM8DefeatLeaveProfile.cpp
         GameTests_MM8SessionResources.cpp
         GameTests_MM8SessionPersistence.cpp

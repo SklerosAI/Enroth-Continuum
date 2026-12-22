@@ -5,6 +5,7 @@
 #include <numbers>
 #include <optional>
 
+#include "MM8ChestTestHelpers.h"
 #include "MM8EnvironmentTestHelpers.h"
 
 #include "Engine/Components/Control/EngineController.h"
@@ -16,6 +17,9 @@
 #include "Engine/Party.h"
 #include "Engine/Pid.h"
 #include "Engine/Tables/MapTable.h"
+
+#include "GUI/GUIProgressBar.h"
+#include "GUI/GUIWindow.h"
 
 #include "Utility/Exception.h"
 
@@ -111,4 +115,54 @@ inline std::optional<int> mapVariable(MapId map, int index) {
     if (engine->_currentLoadedMapId != map)
         return std::nullopt;
     return engine->_persistentVariables.mapVars[index];
+}
+
+inline void enterFromOutside(EngineController &game, int event, MapId destination) {
+    // Clicks the outdoor face that runs the event, a face lying flat as well as a door, and confirms the trip.
+    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, event));
+    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+    }
+    for (int frame = 0; frame < 120; ++frame) {
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
+            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
+            return;
+        game.tick();
+    }
+    FAIL() << "The trip to " << pMapTable->pInfos[destination].fileName << " did not settle";
+}
+
+/**
+ * @param map                           Map the door is in.
+ * @param doorId                        Door id as the map's scripts name it.
+ * @return                              Whether the door is in, or moving to, the state an open door action leads
+ *                                      to, or nothing while the map and its doors are not loaded.
+ */
+inline std::optional<bool> doorOpened(MapId map, int doorId) {
+    if (engine->_currentLoadedMapId != map)
+        return std::nullopt;
+    const auto result = std::ranges::find(pIndoor->doors, static_cast<uint32_t>(doorId), &BLVDoor::doorId);
+    if (result == pIndoor->doors.end())
+        return std::nullopt; // The map id switches before the loading screen frames that load the map's doors.
+    return result->state == DOOR_OPENING || result->state == DOOR_OPEN;
+}
+
+inline std::optional<bool> wallPassable(MapId map, int cog) {
+    // Whether every face of the wall group lets the party through.
+    if (engine->_currentLoadedMapId != map || pIndoor->faces.empty())
+        return std::nullopt; // The map's geometry is released in loading screen frames before the map id switches.
+    return std::ranges::all_of(pIndoor->faces, [=](const BLVFace &face) {
+        return face.cogNumber != cog || (face.attributes & FACE_ETHEREAL);
+    });
+}
+
+inline std::optional<bool> wallHidden(MapId map, int cog) {
+    if (engine->_currentLoadedMapId != map || pIndoor->faces.empty())
+        return std::nullopt;
+    return std::ranges::all_of(pIndoor->faces, [=](const BLVFace &face) {
+        return face.cogNumber != cog || (face.attributes & FACE_IsInvisible);
+    });
 }

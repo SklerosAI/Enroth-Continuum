@@ -803,15 +803,24 @@ second process loads that save, walks back into the library, uses both shelves a
 quicksave, finds both counts and rewrites no save.
 
 `MM8UseCountLatches.*` clicks shipped MM8 objects that keep a use count or a once-only state. It covers the three gold
-fountains, the d18 levers, the d10 crystal puzzle, the d24 gates, the d29 and d46 wall clicks, the d19 guard doors,
-the Dagger Wound stone gates, the out13 offering and an emptied island barrel. Each is checked on repeat clicks, and
-most through a real door out of the map and back. The fountains, the d18 levers, the d24 gates and the barrel are also
-checked across a refill of their map. The exact disabled `MM8UseCountProfile.DISABLED_WriteProfile`,
-`MM8UseCountProfile.DISABLED_ContinueProfile` and `MM8UseCountProfile.DISABLED_VerifyRetainedProfile` run in three
-separate processes through the same native disposable-profile guards, with monsters left in. The writer uses the
-Ravenshore fountain once, starts the d10 crystal puzzle, leaves d10 and saves in Ravenshore. The second process loads
-that save, takes the fountain's last payout, moves the puzzle on and quicksaves. The third loads the quicksave, finds
-the fountain refusing and the puzzle where it was left, and rewrites no save.
+fountains, the d18 levers, the d10 crystal puzzle, the d24 gates, the d29 and d46 wall clicks, the d19 guard doors, the
+d19 brazier door, the Ravenshore door that trades the four hearts, the Dagger Wound stone gates, the out13 offering, the
+Abandoned Temple's light puzzle, which forgets unfinished progress on every return, and an emptied island barrel. Each
+is checked on repeat clicks, and most through a real door out of the map and back. The fountains, the d18 levers, the
+d24 gates and the barrel are also checked across a refill of their map. The d19 guard doors are checked a day short of
+and after the guild's two-month calm-down, with the calm-down fix on and off, and on the last day before and the first
+day of the guild's real refill interval, with the nights slept at the Shadowspire tavern. The exact disabled
+`MM8UseCountProfile.DISABLED_WriteProfile`, `MM8UseCountProfile.DISABLED_ContinueProfile` and
+`MM8UseCountProfile.DISABLED_VerifyRetainedProfile` run in three separate processes through the same native
+disposable-profile guards, with monsters left in. The writer uses the Ravenshore fountain once, starts the d10 crystal
+puzzle, leaves d10 and saves in Ravenshore. The second process loads that save, takes the fountain's last payout, moves
+the puzzle on and quicksaves. The third loads the quicksave, finds the fountain refusing and the puzzle where it was
+left, and rewrites no save. The exact disabled `MM8UseCountGateProfile.DISABLED_WriteProfile`,
+`MM8UseCountGateProfile.DISABLED_ContinueProfile` and `MM8UseCountGateProfile.DISABLED_VerifyRetainedProfile` run the
+d24 gate walls, which keep their state in face bits, through the same three-process shape. The writer opens two gates
+and saves inside d24. The second process loads that save, swaps one gate for its rival, leaves through the dungeon's
+exit and quicksaves outside. The third loads the quicksave, walks back in, finds the walls as they were left, resets
+them with the first gate, and rewrites no save.
 
 `MM8FortuneChests.*` rerolls MM8 chests with Fortune's Turn on. The exact disabled
 `MM8FortuneProfile.DISABLED_WriteProfile`, `MM8FortuneProfile.DISABLED_VerifyDisabledProfile`,

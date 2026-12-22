@@ -29,6 +29,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SkillCorpseOwner.cpp
         GameTests_MM8StrongerBuffs.cpp
         GameTests_MM8GFPresentation.cpp
+        GameTests_MM8GFMapFixes.cpp
         GameTests_MM8Age.cpp
         GameTests_MM8TransportLifecycle.cpp
         GameTests_MM8BuffDuration.cpp

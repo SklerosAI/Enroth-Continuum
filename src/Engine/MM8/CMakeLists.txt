@@ -160,8 +160,8 @@ target_link_libraries(engine_mm8_data_fixes PUBLIC library_image library_lod lib
 target_check_style(engine_mm8_data_fixes)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_data_fixes OBJECT Tests/MM8DataFixes_ut.cpp Tests/MM8MonsterPalettes_ut.cpp
-        Tests/MM8QuestDataFixes_ut.cpp)
+    add_library(test_engine_mm8_data_fixes OBJECT Tests/MM8DataFixes_ut.cpp Tests/MM8MapFixes_ut.cpp
+        Tests/MM8MonsterPalettes_ut.cpp Tests/MM8QuestDataFixes_ut.cpp)
     target_link_libraries(test_engine_mm8_data_fixes PUBLIC testing_unit engine_mm8_data_fixes)
     target_check_style(test_engine_mm8_data_fixes)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_data_fixes)

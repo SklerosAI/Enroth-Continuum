@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cstdio>
-
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -158,14 +156,8 @@ inline void throwHeldOntoOpenGround(EngineController &game) {
             if (engine->PickMouseForTargeting().pid)
                 continue;
             ASSERT_NO_FATAL_FAILURE(throwHeld(game, ground));
-            for (int frame = 0; frame < 300; ++frame) {
-                game.tick();
-                for (const SpriteObject &sprite : pSpriteObjects)
-                    if (sprite.uObjectDescID && sprite.containing_item.itemId == item)
-                        printf("PROBE throw frame %d pos %.2f %.2f %.2f vel %.4f %.4f %.4f ground %.2f party %.0f %.0f\n", frame, sprite.vPosition.x, sprite.vPosition.y,
-                               sprite.vPosition.z, sprite.vVelocity.x, sprite.vVelocity.y, sprite.vVelocity.z, pOutdoor->pTerrain.heightByPos(sprite.vPosition), pos.x, pos.y);
-            }
-            fflush(stdout);
+            for (int frame = 0; frame < 50 && droppedCopies(item) && !restingCopies(item); ++frame)
+                game.tick(); // The item flies, bounces and slides to a stop.
             ASSERT_EQ(droppedCopies(item), 1);
             ASSERT_EQ(restingCopies(item), 1);
             return;

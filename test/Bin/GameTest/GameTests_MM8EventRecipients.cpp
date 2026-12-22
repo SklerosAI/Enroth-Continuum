@@ -184,6 +184,11 @@ GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharact
             break;
         if (current_screen_type == SCREEN_NPC_DIALOGUE)
             game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        if (frame < 40 || frame % 50 == 0)
+            fmt::println(stderr, "PROBE f={} pos=({:.0f},{:.0f},{:.0f}) floorFace={} plate={} plateZ={:.0f} sector={} deaths={} dead0={} map={} screen={}",
+                         frame, pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->floor_face_id, pit - pIndoor->faces.begin(),
+                         pit->boundingBox.z1, pIndoor->GetSector(pParty->pos), pParty->uNumDeaths,
+                         pParty->pCharacters[0].conditions.has(CONDITION_DEAD), std::to_underlying(engine->_currentLoadedMapId), std::to_underlying(current_screen_type));
         game.tick();
     }
     test.stopTaping();

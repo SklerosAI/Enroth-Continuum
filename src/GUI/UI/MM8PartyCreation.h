@@ -9,10 +9,13 @@
 
 #include "Engine/MM8/MM8ClassFormIdentity.h"
 #include "Engine/MM8/MM8AppearanceIdentity.h"
+#include "Engine/MM8/MM8PcNames.h"
 
 #include "Engine/Objects/CharacterEnums.h"
 
 #include "GUI/GUIWindow.h"
+
+#include "Library/Random/MersenneTwisterRandomEngine.h"
 
 struct Party;
 class GUIFont;
@@ -38,6 +41,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     void changeVoice(int direction);
     void loadPortrait(const Character &hero);
     void resetChoices();
+    void suggestName(Character &hero);
     Skill availableSkill(int row) const;
 
     std::unique_ptr<GUIFont> _font;
@@ -64,4 +68,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     int _skillPage = 0;
     std::vector<mm8::AppearanceIdentity> _appearances;
     size_t _appearanceIndex = 0;
+    mm8::PcNameDeck _pcNames;
+    MersenneTwisterRandomEngine _nameRandom;
+    bool _nameTyped = false;
 };

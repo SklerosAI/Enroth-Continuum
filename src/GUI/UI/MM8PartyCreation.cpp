@@ -136,7 +136,8 @@ static void finishMM8Creation(std::string_view name) {
 }
 
 GUIWindow_MM8PartyCreation::GUIWindow_MM8PartyCreation() :
-    GUIWindow(WINDOW_PARTY_CREATION, {0, 0}, render->GetRenderDimensions()) {
+    GUIWindow(WINDOW_PARTY_CREATION, {0, 0}, render->GetRenderDimensions()),
+    _pcNames(mm8::parsePcNames(engine->resources()->eventsData("pcnames.txt"))) {
     _resources = engine->_mm8SessionResources->generation();
     _session = mm8SessionBackingGeneration();
     _party = pParty;
@@ -162,6 +163,8 @@ GUIWindow_MM8PartyCreation::GUIWindow_MM8PartyCreation() :
     if (found == _appearances.end())
         throw Exception("MM8 creation requires an admitted starting appearance");
     _appearanceIndex = found - _appearances.begin();
+    _nameRandom.seed(vrng->peek(std::numeric_limits<int>::max()));
+    suggestName(pParty->pCharacters.rosterAt(0));
     engine->_messageQueue->clear();
     current_screen_type = SCREEN_PARTY_CREATION;
     _font = GUIFont::LoadFont("create.fnt");
@@ -240,6 +243,7 @@ void GUIWindow_MM8PartyCreation::Update() {
         render->DrawQuad2D(layer.image.get(), Recti(Pointi(), layer.image->size()), layer.rectangle);
     if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
         hero.name = keyboardInputHandler->GetTextInput();
+        _nameTyped = true;
         keyboard_input_status = WINDOW_INPUT_NONE;
     }
     const std::string name = keyboard_input_status == WINDOW_INPUT_IN_PROGRESS ? keyboardInputHandler->GetTextInput() : hero.name;
@@ -423,7 +427,9 @@ void GUIWindow_MM8PartyCreation::processMessages() {
         case UIMSG_PlayerCreationChangeName:
             if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS) {
                 // Refocusing keeps the native widget's text, including a Return not yet drawn by Update.
-                const std::string name = keyboard_input_status == WINDOW_INPUT_CONFIRMED ? keyboardInputHandler->GetTextInput() : hero.name;
+                // A suggested name isn't edited. MM8-Rel.exe opens the field empty, 0x458C04.
+                const std::string name = keyboard_input_status == WINDOW_INPUT_CONFIRMED ? keyboardInputHandler->GetTextInput() :
+                    _nameTyped ? hero.name : std::string();
                 keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 31, this, Io::TextInputMode::NATIVE_ASCII,
                 [this](std::string_view text) { return nativeCreationNameWidth(*_font, text); }, 120);
                 keyboardInputHandler->SetTextInput(name);
@@ -531,12 +537,14 @@ void GUIWindow_MM8PartyCreation::changeClass(int direction) {
     try {
         mm8::resetCharacterCreation(*staged, next < 0 ?
             linkedMM8CreationClass(hero.uCurrentFace) : _classes.at(next));
+        suggestName(*staged);
         validateCreationAppearance(*staged);
     } catch (const Exception &) {
         _showIncompatible = true;
         return;
     }
     hero = std::move(*staged);
+    _nameTyped = false;
     _classIndex = next;
     _skillPage = 0;
     _showIncomplete = false;
@@ -570,6 +578,7 @@ void GUIWindow_MM8PartyCreation::changeFace(int direction) {
             throw Exception("MM8 creation requires a defined native face sex");
         if (nextClass < 0)
             mm8::resetCharacterCreation(*staged, selectedClass(staged->uCurrentFace));
+        suggestName(*staged);
         validateCreationAppearance(*staged);
         loadPortrait(*staged); // All owned preview images materialize before the character/choice publication.
     } catch (const Exception &) {
@@ -577,6 +586,7 @@ void GUIWindow_MM8PartyCreation::changeFace(int direction) {
         return;
     }
     hero = std::move(*staged);
+    _nameTyped = false;
     _defaultVoice = hero.uVoiceID;
     _appearanceIndex = next;
     _classIndex = nextClass;
@@ -689,6 +699,12 @@ void GUIWindow_MM8PartyCreation::loadPortrait(const Character &hero) {
 void GUIWindow_MM8PartyCreation::resetChoices() {
     Character &hero = pParty->pCharacters.rosterAt(0);
     mm8::resetCharacterCreation(hero, selectedClass(hero.uCurrentFace));
+    suggestName(hero);
+    _nameTyped = false;
     _skillPage = 0;
     _showIncomplete = false;
+}
+
+void GUIWindow_MM8PartyCreation::suggestName(Character &hero) {
+    hero.name = _pcNames.draw(hero.classType, hero.uSex, _nameRandom); // MM8-Rel.exe draws one on every creation reset, 0x492094.
 }

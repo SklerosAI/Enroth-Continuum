@@ -111,7 +111,6 @@ GAME_TEST(MM8CreationChoices, NativeFaceAndVoiceArrowsCycleEveryStartingChoiceBe
     // Completion requires the face-linked family, so the untouched hero must already match it.
     EXPECT_EQ(mm8::characterClassIdentity(hero), (mm8::ClassFormIdentity{portraits.nativeClasses[initialFace], std::nullopt}));
     EXPECT_EQ(hero.uSex, portraits.sexes[initialFace]);
-    const std::string name = hero.name;
 
     auto choices = tapes.custom(choice);
     auto quads = tapes.hudQuads();
@@ -242,6 +241,7 @@ GAME_TEST(MM8CreationChoices, NativeFaceAndVoiceArrowsCycleEveryStartingChoiceBe
     ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
     ASSERT_EQ(choices.back(), finalChoice); // Skill and stat input leave face, voice, sex and family unchanged.
     EXPECT_EQ(hero.inventory.size(), 0); // Starting grants publish only at completion.
+    const std::string name = hero.name;
     const size_t beforeOk = choices.size();
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();

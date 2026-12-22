@@ -1,6 +1,8 @@
 #include "MM8PcNames.h"
 
 #include <array>
+#include <cstddef>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -8,6 +10,8 @@
 #include <vector>
 
 #include "Engine/MM8/MM8Classes.h"
+
+#include "Library/Random/RandomEngine.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -17,7 +21,7 @@
 
 namespace mm8 {
 
-const std::vector<std::string> &PcNames::names(Class classType, Sex sex) const {
+static int pcNameColumn(Class classType, Sex sex) {
     std::optional<int> nativeClassType = nativeClass(classType);
     if (!nativeClassType)
         throw Exception("Class {} isn't an MM8 class", std::to_underlying(classType));
@@ -26,7 +30,11 @@ const std::vector<std::string> &PcNames::names(Class classType, Sex sex) const {
     static constexpr std::array<int, 8> maleColumns = {6, 0, 0, 4, 4, 2, 6, 7};
     static constexpr std::array<int, 8> femaleColumns = {5, 1, 1, 4, 4, 3, 5, 7};
     const int family = *nativeClassType / 2;
-    return columns[sex == SEX_FEMALE ? femaleColumns[family] : maleColumns[family]];
+    return sex == SEX_FEMALE ? femaleColumns[family] : maleColumns[family];
+}
+
+const std::vector<std::string> &PcNames::names(Class classType, Sex sex) const {
+    return columns[pcNameColumn(classType, sex)];
 }
 
 PcNames parsePcNames(const Blob &pcNames) {
@@ -51,6 +59,22 @@ PcNames parsePcNames(const Blob &pcNames) {
             throw Exception("pcnames.txt column {} has no names", column);
     }
     return result;
+}
+
+PcNameDeck::PcNameDeck(PcNames names) : _names(std::move(names)) {}
+
+const std::string &PcNameDeck::draw(Class classType, Sex sex, RandomEngine &rng) {
+    const int column = pcNameColumn(classType, sex);
+    std::vector<size_t> &undrawn = _undrawn[column];
+    if (undrawn.empty()) {
+        undrawn.resize(_names.columns[column].size());
+        std::iota(undrawn.begin(), undrawn.end(), size_t{0});
+    }
+    const size_t pick = rng.random(static_cast<int>(undrawn.size()));
+    const size_t row = undrawn[pick];
+    undrawn[pick] = undrawn.back();
+    undrawn.pop_back();
+    return _names.columns[column][row];
 }
 
 } // namespace mm8

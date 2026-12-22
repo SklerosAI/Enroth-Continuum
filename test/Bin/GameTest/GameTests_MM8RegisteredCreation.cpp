@@ -17,11 +17,13 @@
 #include "MM8PaperdollAuditHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
+#include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassFormManifest.h"
+#include "Engine/MM8/MM8PcNames.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -48,6 +50,16 @@
 #include "Library/Platform/Null/NullPlatform.h"
 
 #include "Utility/ScopeGuard.h"
+
+static bool isPcName(const Character &hero, std::string_view name) {
+    const mm8::PcNames pcNames = mm8::parsePcNames(engine->resources()->eventsData("pcnames.txt"));
+    return std::ranges::contains(pcNames.names(hero.classType, hero.uSex), name);
+}
+
+static std::string shownCreationName(const TestMultiTape<DrawnText> &texts) {
+    const auto shown = std::ranges::find_if(texts.back(), [](const DrawnText &text) { return text.position == Pointi(70, 77); });
+    return shown == texts.back().end() ? std::string("<no name field>") : shown->text;
+}
 
 static void enterNativeKnightCreation(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -153,7 +165,7 @@ GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
         const auto face = hero.uCurrentFace;
         const auto voice = hero.uVoiceID;
         const auto sex = hero.uSex;
-        const auto name = hero.name;
+        std::string name = hero.name;
         const auto mandatorySkills = hero.pActiveSkills;
         GUIWindow *const creationWindow = pGUIWindow_CurrentMenu.get();
         const auto stats = [&] {
@@ -202,6 +214,7 @@ GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
         ASSERT_NO_FATAL_FAILURE(expectState({34, 7, 7, 14, 11, 11, 11}, 5));
 
         click("PartyCreation_Clear");
+        name = hero.name; // Clear draws a new name from pcnames.txt.
         ASSERT_NO_FATAL_FAILURE(expectState({14, 7, 7, 14, 11, 11, 11}, 15));
         ASSERT_EQ(hero.pActiveSkills, mandatorySkills);
         for (int step = 0; step < 14; ++step)
@@ -1003,6 +1016,36 @@ static void finishNameCreationThroughInput(EngineController &game) {
     ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
 }
 
+GAME_TEST(MM8CreationNames, EveryStartingFaceShowsANameFromItsPcNamesColumn) {
+    // The MM8 creation screen showed a new hero without a name.
+    ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+    auto texts = tapes.drawnTexts();
+    auto faces = tapes.custom([] { return pParty->pCharacters.rosterAt(0).uCurrentFace; });
+    test.startTaping();
+    game.tick();
+    for (int step = 0; step < mm8::kStartingFaceCount; ++step) {
+        SCOPED_TRACE(pParty->pCharacters.rosterAt(0).uCurrentFace);
+        EXPECT_TRUE(isPcName(pParty->pCharacters.rosterAt(0), shownCreationName(texts))) << shownCreationName(texts);
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    EXPECT_EQ(faces.size(), mm8::kStartingFaceCount + 1u); // Every starting face, then the first one again.
+}
+
+GAME_TEST(MM8CreationNames, FaceChangeReplacesATypedNameWithANameFromPcNames) {
+    // MM8 draws a new creation name from pcnames.txt on a face change, also over a name the player typed.
+    ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    pressCreationNameKeys(game, {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I, PlatformKey::KEY_RETURN});
+    ASSERT_EQ(shownCreationName(texts), "ari");
+    game.pressGuiButton("PartyCreation_FaceNext");
+    game.tick();
+    EXPECT_TRUE(isPcName(pParty->pCharacters.rosterAt(0), shownCreationName(texts))) << shownCreationName(texts);
+}
+
 GAME_TEST(MM8CreationNames, EditingPrefillsTheRetainedNameAndPreservesItsDraftOnRefocus) {
     ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
     auto &hero = pParty->pCharacters.rosterAt(0);
@@ -1018,7 +1061,7 @@ GAME_TEST(MM8CreationNames, EditingPrefillsTheRetainedNameAndPreservesItsDraftOn
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
-    ASSERT_EQ(keyboardInputHandler->GetTextInput(), initial);
+    ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty()); // The suggested name isn't prefilled.
     ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
     pressCreationNameKeys(game, {PlatformKey::KEY_A, PlatformKey::KEY_B, PlatformKey::KEY_C});
     EXPECT_EQ(keyboardInputHandler->GetTextInput(), "abc");
@@ -1113,10 +1156,14 @@ GAME_TEST(MM8CreationNames, NativeThirtyOneCharacterLimitAndLiteralBlankConfirms
     game.pressGuiButton("PartyCreation_FacePrev");
     game.tick();
     EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, " ");
+    EXPECT_TRUE(isPcName(pParty->pCharacters.rosterAt(0), pParty->pCharacters.rosterAt(0).name)); // Face arrows draw a new name.
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    pressCreationNameKeys(game, {PlatformKey::KEY_SPACE, PlatformKey::KEY_RETURN});
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, " ");
     game.pressGuiButton("PartyCreation_Clear");
     game.tick();
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, " ");
+    EXPECT_TRUE(isPcName(pParty->pCharacters.rosterAt(0), pParty->pCharacters.rosterAt(0).name)); // So does Clear.
     EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
     EXPECT_EQ(pParty->pCharacters.rosterAt(0).uVoiceID, voice);
     ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
@@ -1159,7 +1206,7 @@ GAME_TEST(MM8CreationNames, LeavingCreationDiscardsTheDraftAndClearsItsTextSessi
         ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
         game.pressGuiButton("PartyCreation_Name");
         game.tick();
-        ASSERT_EQ(keyboardInputHandler->GetTextInput(), pParty->pCharacters.rosterAt(0).name);
+        ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
         ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
         pressCreationNameKeys(game, {PlatformKey::KEY_B, PlatformKey::KEY_RETURN});
         EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "b");
@@ -1183,7 +1230,7 @@ GAME_TEST(MM8CreationNames, ActualOkPublishesTheCurrentDraftWithoutReturnOnlyAft
         const std::string prior = pParty->pCharacters.rosterAt(0).name;
         game.pressGuiButton("PartyCreation_Name");
         game.tick();
-        ASSERT_EQ(keyboardInputHandler->GetTextInput(), prior);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), scene == 0 ? std::string() : prior);
         ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
         if (!draft.empty())
             pressCreationNameKeys(game, {PlatformKey::KEY_B, PlatformKey::KEY_E, PlatformKey::KEY_A});
@@ -1501,8 +1548,7 @@ GAME_TEST(MM8CreationNames, NativeTextOwnerRetirementResetsModeAndIgnoresLateTex
         EXPECT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
         game.pressGuiButton("PartyCreation_Name");
         game.tick();
-        const std::string current = pParty->pCharacters.rosterAt(0).name;
-        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(current, current.size()));
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("", 0));
         ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
         postCreationNameText(game, "ari");
         pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
@@ -1638,7 +1684,6 @@ struct Frame {
 };
 
 struct Owner {
-    std::string name;
     std::string instance;
     mm8::ClassFormIdentity identity;
     std::array<CombinedSkillValue, 39> skills;
@@ -2228,7 +2273,6 @@ static Frame frame() {
 static Owner owner() {
     const auto &hero = pParty->pCharacters.rosterAt(0);
     Owner result;
-    result.name = hero.name;
     result.instance = pParty->pCharacters.mm8BindingForRoster(0).instanceId;
     result.identity = mm8::characterClassIdentity(hero);
     for (int skill = 0; skill < 39; ++skill)
@@ -2279,7 +2323,6 @@ static void expectFrame(const TestTape<Frame> &frames, const TestMultiTape<Drawn
 static void expectOwner(const TestTape<Owner> &owners, const Owner &expected) {
     ASSERT_GT(owners.size(), 0u);
     const Owner actual = owners.back();
-    EXPECT_EQ(actual.name, expected.name);
     EXPECT_EQ(actual.instance, expected.instance);
     EXPECT_EQ(actual.identity, expected.identity);
     EXPECT_EQ(actual.skills, expected.skills);
@@ -2310,6 +2353,7 @@ static void reset(EngineController &game, int family, const TestTape<Frame> &fra
     game.pressGuiButton("PartyCreation_Clear");
     game.tick(2);
     ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, Frame{kBases[family], 15}));
+    EXPECT_TRUE(isPcName(pParty->pCharacters.rosterAt(0), shownCreationName(drawn))); // Clear also draws a new name.
 }
 
 } // namespace creation_points

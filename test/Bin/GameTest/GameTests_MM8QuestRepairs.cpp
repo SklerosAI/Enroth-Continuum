@@ -6,10 +6,13 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ChestTestHelpers.h"
+#include "MM8JourneyTestHelpers.h"
 #include "MM8QuestRepairsTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
+#include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/Decoration.h"
 #include "Utility/Exception.h"
@@ -45,6 +48,28 @@ static void beginSecretPerception(EngineController &game, AnyConfigEntry *secret
     MM7_LoadLods(); // Map scripts are patched as each map loads.
     ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game));
     engine->config->gameplay.MM8OtherLootRerollInGame.setValue(false);
+}
+
+static void reloadGlobalEvents() {
+    MM7_LoadLods();
+    engine->_globalEventMap = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
+}
+
+static void enterSmugglersCove(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(qr::enterCove(game));
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    game.goToGame();
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d07.blv"));
+}
+
+static bool hostileCoveGuard() {
+    // The Cove's map reload turns groups 8, 10 and 11 hostile or calm.
+    return std::ranges::any_of(pActors, [](const Actor &actor) {
+        return (actor.group == 8 || actor.group == 10 || actor.group == 11) && actor.aiState != Removed &&
+            actor.aiState != Disabled && actor.hp > 0 && (actor.attributes & ACTOR_AGGRESSOR);
+    });
 }
 
 GAME_TEST(MM8HeartDeparture, ActualNativeHeartPickupAndPortalExitGrantTheSameOnceOnlyRewardWithoutConsumingTheHeart) {
@@ -118,6 +143,50 @@ GAME_TEST(MM8GuardReload, EarnedAggressionSurvivesActualCoveDepartureAndReentryW
         EXPECT_EQ(ore_test::ownedItems(*pParty), owned);
         EXPECT_EQ(pParty->pCharacters.rosterAt(0).experience, xp);
         EXPECT_EQ(pParty->GetGold(), gold);
+    }
+}
+
+GAME_TEST(MM8BlackmailWererats, HandingInTheLetterCalmsTheCove) {
+    // Smuggler's Cove guards stayed hostile after the Blackmail hand-in if the party had once left them hostile.
+    constexpr ItemId letter = static_cast<ItemId>(742);
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8BlackmailWererats.setValue(true);
+        reloadGlobalEvents();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8BlackmailWererats.setValue(fixed);
+        reloadGlobalEvents();
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game));
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        ASSERT_NO_FATAL_FAILURE(enterSmugglersCove(game));
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game)); // Leaving while the guards are hostile is what they hold against the party.
+        ASSERT_TRUE(mm8::addItemById(&pParty->pCharacters.rosterAt(0).inventory, letter));
+        ASSERT_NO_FATAL_FAILURE(enterSmugglersCove(game));
+        ASSERT_NO_FATAL_FAILURE(standAtEventFace(game, 201));
+        pressSpace(game);
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, 4));
+        auto letters = tapes.totalItemCount(letter);
+        auto handedIn = tapes.questBit(static_cast<QuestBit>(10));
+        auto grudge = tapes.questBit(static_cast<QuestBit>(231));
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        ASSERT_NO_FATAL_FAILURE(journey_test::topic(game, DIALOGUE_SCRIPTED_LINE_1));
+        test.stopTaping();
+        EXPECT_EQ(letters, tape(1, 0));
+        EXPECT_EQ(handedIn, tape(false, true));
+        EXPECT_EQ(grudge, fixed ? tape(true, false) : tape(true));
+        ASSERT_NO_FATAL_FAILURE(journey_test::closeToGame(game));
+        ASSERT_NO_FATAL_FAILURE(qr::portalOut(game));
+        ASSERT_NO_FATAL_FAILURE(enterSmugglersCove(game));
+        auto hostile = tapes.custom([] { return hostileCoveGuard(); });
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(hostile, tape(!fixed));
     }
 }
 
@@ -197,6 +266,28 @@ GAME_TEST(MM8SecretPerception, StashMarksItselfFoundRatherThanItsNeighbour) {
         EXPECT_EQ(items.size(), fixed ? 2 : 3);
         EXPECT_EQ(own, fixed ? tape(false, true) : tape(false));
         EXPECT_EQ(neighbour, fixed ? tape(false) : tape(false, true));
+    }
+}
+
+GAME_TEST(MM8EventSkills, IslandStashComparesPerception) {
+    // Event scripts couldn't read the Perception skill, so a stash that asks for Perception never opened.
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT(config.FixMM8EventSkills.setValue(true));
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(beginSecretPerception(game, nullptr, true));
+        config.FixMM8EventSkills.setValue(fixed);
+        ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+        pParty->pCharacters.rosterAt(0).setSkillValue(SKILL_PERCEPTION, CombinedSkillValue(3, MASTERY_NOVICE)); // The stash asks for rank 3.
+        auto items = tapes.mapItemCount();
+        auto found = tapes.questBit(static_cast<QuestBit>(270));
+        test.startTaping();
+        game.tick(); // Record the initial state.
+        ASSERT_NO_FATAL_FAILURE(clickDecorationEvent(game, 494));
+        test.stopTaping();
+        EXPECT_EQ(items.size(), fixed ? 2 : 1);
+        EXPECT_EQ(found, fixed ? tape(false, true) : tape(false));
     }
 }
 

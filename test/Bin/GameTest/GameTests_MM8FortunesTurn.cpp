@@ -19,6 +19,7 @@
 #include "MM8OreTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
+#include "Engine/mm7_data.h"
 #include "Engine/Timer.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
@@ -471,6 +472,34 @@ GAME_TEST(MM8FortunesTurn, NativeBountyPopupKeepsThePeriodAndRejectsKilledOrClai
     game.tick();
     EXPECT_EQ(pParty->mm8BountyBoards[0].target, MONSTER_INVALID);
     EXPECT_EQ(pParty->uNumGold, gold);
+}
+
+GAME_TEST(MM8FortunesTurn, BountyKeepButtonClosesThePopupOnTheRerolledHunt) {
+    // Keep on a bounty popup should close it and leave the board and the provider's reply on the rerolled hunt, without
+    // paying or collecting anything.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    bounty_test::enterProvider(game);
+    auto state = tapes.custom([] { return std::pair(monsterLootPopupOpen(), pParty->mm8BountyBoards[0].target); });
+    auto reply = tapes.custom([] { return current_npc_text; });
+    auto gold = tapes.gold();
+    auto collected = tapes.custom([] { return pParty->uNumBountiesCollected; });
+    test.startTaping();
+    bounty_test::request(game);
+    ASSERT_NE(popup(), nullptr);
+    ASSERT_EQ(popup()->kind(), GUIWindow_MonsterLoot::Kind::Bounty);
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    game.pressGuiButton("MonsterLoot_Take"); // Shown as Keep on a bounty.
+    game.tick();
+    ASSERT_GE(state.size(), 3u);
+    const auto rerolled = state[state.size() - 2];
+    EXPECT_TRUE(rerolled.first);
+    EXPECT_EQ(state.back(), std::pair(false, rerolled.second));
+    ASSERT_NE(rerolled.second, MONSTER_INVALID);
+    EXPECT_NE(reply.back().find(pMonsterStats->infos[rerolled.second].name), std::string::npos);
+    EXPECT_EQ(gold.size(), 1);
+    EXPECT_EQ(collected.size(), 1);
 }
 
 GAME_TEST(MM8FortunesTurn, NativeOreTradeSignaturesKeepPaymentOnceWhileEachNewPaidTradeGetsItsOwnReceipt) {
@@ -1570,6 +1599,85 @@ GAME_TEST(MM8FortunesTurn, CorpseRerollRedrawsGoldAndDropAndTakePaysTheShownGold
     EXPECT_EQ(corpse.back(), Removed);
 }
 
+GAME_TEST(MM8FortunesTurn, BanditCorpseRerollsDrawFromTheBanditsOwnGoldAndSwordTreasure) {
+    // Rerolling a Regnan Bandit's corpse should draw from the bandit's own treasure, gold within its dice and now and
+    // then a sword, and Take should pay the shown gold once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    const Vec3f forward(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *bandit = game.spawnMonster(pParty->pos + forward * 400, static_cast<MonsterId>(10), SPAWN_DUMMY);
+    bandit->hp = 1;
+    const int actor = bandit->id;
+    const MonsterInfo info = bandit->monsterInfo;
+    ASSERT_EQ(info.treasureType, RANDOM_ITEM_SWORD);
+    auto offers = tapes.custom([] { return shownCorpseOffer(); });
+    auto gold = tapes.gold();
+    auto corpse = actorTapes.aiState(actor);
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
+    for (int i = 0; i < 30; ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+    }
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    const auto shown = offers.filter([](const auto &offer) { return offer.has_value(); });
+    const auto shownGold = shown.map([](const auto &offer) { return offer->first; });
+    const auto shownItems = shown.map([](const auto &offer) { return offer->second; }).filter([](ItemId id) { return id != ITEM_NULL; });
+    EXPECT_GE(shownGold.min(), info.goldDiceRolls);
+    EXPECT_LE(shownGold.max(), info.goldDiceRolls * info.goldDiceSides);
+    EXPECT_LT(shownGold.min(), shownGold.max());
+    EXPECT_TRUE(shown.contains([](const auto &offer) { return offer->second == ITEM_NULL; }));
+    ASSERT_NE(shownItems.size(), 0u);
+    EXPECT_TRUE(std::ranges::all_of(shownItems, [](ItemId id) { return pItemTable->items[id].skill == SKILL_SWORD; }));
+    ASSERT_FALSE(offers.back().has_value());
+    EXPECT_EQ(gold.size(), 2);
+    EXPECT_EQ(gold.delta(), shown.back()->first);
+    EXPECT_EQ(corpse.back(), Removed);
+}
+
+GAME_TEST(MM8FortunesTurn, MonsterLootSwitchHoldsAPendingCorpseOfferAndLeavesAFreshCorpseNative) {
+    // With the Fortune's Turn monster loot switch off, a corpse with a pending offer should only say how to claim it,
+    // and a corpse that was never offered should loot natively. Switching back on should show the same pending offer.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const int offered = makeCorpse(game);
+    Actor *second = game.spawnMonster(pActors[offered].pos + Vec3f(0, 400, 0), static_cast<MonsterId>(4), SPAWN_DUMMY);
+    second->hp = 1;
+    const int fresh = second->id;
+    auto offers = tapes.custom([] { return shownCorpseOffer(); });
+    auto gold = tapes.gold();
+    auto status = tapes.statusBar();
+    auto corpses = actorTapes.aiStates({offered, fresh});
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, offered));
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.teleportTo(engine->_currentLoadedMapId, pActors[fresh].pos - Vec3f(400, 0, 0), 0);
+    ASSERT_NO_FATAL_FAILURE(killCorpse(game, fresh));
+    game.pressGuiButton("MonsterLoot_InGameToggle");
+    game.tick();
+    ASSERT_FALSE(fortunesTurnSwitchedOn());
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, offered));
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, fresh));
+    game.pressGuiButton("MonsterLoot_InGameToggle");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, offered));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_EQ(offers.size(), 6); // Closed, first preview, rerolled preview, closed, the same rerolled preview, closed.
+    EXPECT_EQ(offers[4], offers[2]);
+    EXPECT_CONTAINS(status, "Enable Fortune's Turn monster loot to claim this pending reward.");
+    ASSERT_EQ(gold.size(), 3); // The fresh corpse's native gold, then the taken offer's gold.
+    EXPECT_GT(gold[1], gold[0]);
+    EXPECT_EQ(gold[2] - gold[1], offers[2]->first);
+    EXPECT_EQ(corpses.back(), tape(Removed, Removed));
+}
+
 GAME_TEST(MM8FortunesTurn, PreviewRerollAndTakeLeaveAnItemThatNeedsIdentificationUnidentified) {
     // Showing, rerolling and taking a Fortune preview should never identify an item that needs identification.
     FortuneLaunch launch;
@@ -1601,6 +1709,39 @@ GAME_TEST(MM8FortunesTurn, PreviewRerollAndTakeLeaveAnItemThatNeedsIdentificatio
     EXPECT_EQ(shownIdentified, tape(false));
     EXPECT_EQ(heldNeeding, tape(false, true));
     EXPECT_EQ(heldIdentified, tape(false));
+}
+
+GAME_TEST(MM8FortunesTurn, OreSmithPreviewRerollAndTakeLeaveAnItemThatNeedsIdentificationUnidentified) {
+    // Showing, rerolling and taking an ore smith's Fortune result should never identify an item that needs
+    // identification, and the ore should be paid once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::enter(game));
+    ASSERT_NO_FATAL_FAILURE(ore_test::supplyHeldOre(game, 691));
+    const auto needsIdentification = [](const Item &item) {
+        return item.itemId != ITEM_NULL && pItemTable->items[item.itemId].identifyAndRepairDifficulty > 0;
+    };
+    const auto shownNeedsIdentification = [&] { return popup() && needsIdentification(popup()->offer().item); };
+    auto shownNeeding = tapes.custom(shownNeedsIdentification);
+    auto shownIdentified = tapes.custom([&] { return shownNeedsIdentification() && popup()->offer().item.IsIdentified(); });
+    auto heldNeeding = tapes.custom([&] { return needsIdentification(pParty->pPickedItem); });
+    auto heldIdentified = tapes.custom([&] { return needsIdentification(pParty->pPickedItem) && pParty->pPickedItem.IsIdentified(); });
+    auto ore = tapes.custom([] { return ore_test::countItem(*pParty, static_cast<ItemId>(691)); });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(ore_test::request(game));
+    ASSERT_NE(popup(), nullptr);
+    for (int i = 0; i < 20 && !shownNeedsIdentification(); ++i) {
+        game.pressGuiButton("MonsterLoot_Reroll");
+        game.tick();
+    }
+    ASSERT_TRUE(shownNeedsIdentification());
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    EXPECT_CONTAINS(shownNeeding, true);
+    EXPECT_EQ(shownIdentified, tape(false));
+    EXPECT_EQ(heldNeeding, tape(false, true));
+    EXPECT_EQ(heldIdentified, tape(false));
+    EXPECT_EQ(ore, tape(1, 0));
 }
 
 GAME_TEST(MM8FortunesTurn, NativeBookshelfCatalogueOffersRandomRewardsThroughFortuneOnlyWhileOtherLootIsOn) {
@@ -1803,6 +1944,74 @@ GAME_TEST(MM8FortunesTurn, CorpseExitButtonKeepsTheRerolledOfferForTheNextClick)
     EXPECT_EQ(corpse.back(), Removed);
 }
 
+GAME_TEST(MM8FortunesTurn, PendingCorpseOfferSurvivesATripIntoTheTempleAndBack) {
+    // A rerolled corpse offer left pending should survive a trip into the Abandoned Temple and back. The next click on
+    // the corpse should reopen that same offer, and Take should pay it once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const MapId island = engine->_currentLoadedMapId;
+    const int actor = makeCorpse(game);
+    auto offers = tapes.custom([] { return shownCorpseOffer(); });
+    auto gold = tapes.gold();
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto corpse = tapes.custom([=] {
+        const bool here = engine->_currentLoadedMapId == island && static_cast<size_t>(actor) < pActors.size();
+        return here ? std::optional(pActors[actor].aiState) : std::nullopt;
+    });
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
+    game.pressGuiButton("MonsterLoot_Reroll");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    travel(game, 501); // The temple's entrance.
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+    travel(game, 501); // The temple's exit to the island.
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    ASSERT_NO_FATAL_FAILURE(clickCorpseInRange(game, actor));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_EQ(offers.size(), 6); // Closed, first preview, rerolled preview, closed, the same rerolled preview, closed.
+    EXPECT_EQ(offers[4], offers[2]);
+    EXPECT_EQ(gold.size(), 2);
+    EXPECT_EQ(gold.delta(), offers[2]->first);
+    EXPECT_EQ(held, tape(ITEM_NULL, offers[2]->second));
+    EXPECT_CONTAINS(corpse, std::optional<AIState>());
+    ASSERT_GE(corpse.size(), 2u);
+    EXPECT_EQ(corpse[corpse.size() - 2], Dead);
+    EXPECT_EQ(corpse.back(), Removed);
+}
+
+GAME_TEST(MM8FortunesTurn, IslandRefillRetiresAPendingCorpseOfferAndANewCorpseGetsItsOwn) {
+    // A refill takes away a corpse whose offer was left pending. A new corpse in the same actor slot should get an
+    // offer of its own, and Take should pay that offer once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    const MapId island = engine->_currentLoadedMapId;
+    ScopedRollback refill(&pMapTable->pInfos[island].respawnIntervalDays, 0u); // The island refills on every visit.
+    const int actor = makeCorpse(game);
+    auto keys = tapes.custom([] { return popup() ? popup()->mm8ReceiptKey() : std::string(); });
+    auto offers = tapes.custom([] { return shownCorpseOffer(); });
+    auto gold = tapes.gold();
+    test.startTaping();
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, actor));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    travel(game, 501); // The temple's entrance.
+    travel(game, 501); // The temple's exit to the refilled island.
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    const int next = makeCorpse(game);
+    ASSERT_EQ(next, actor);
+    ASSERT_NO_FATAL_FAILURE(killAndClick(game, next));
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    ASSERT_EQ(keys.size(), 5); // None, the first corpse's offer, none, the new corpse's offer, none.
+    EXPECT_NE(keys[3], keys[1]);
+    ASSERT_EQ(offers.size(), 5);
+    EXPECT_EQ(gold.size(), 2);
+    EXPECT_EQ(gold.delta(), offers[3]->first);
+}
+
 GAME_TEST(MM8FortunesTurn, PendingBookshelfOfferSurvivesRepeatedClicksExitAndAnOccupiedCursorWithoutRerunningTheShelf) {
     // A pending shelf offer should reopen unchanged after Exit and on repeated clicks, and a Take refused by an occupied
     // cursor should keep it pending. The shelf's own counter and draws should run once.
@@ -1853,4 +2062,47 @@ GAME_TEST(MM8FortunesTurn, PendingBookshelfOfferSurvivesRepeatedClicksExitAndAnO
     EXPECT_EQ(held, tape(ITEM_NULL, static_cast<ItemId>(180), book));
     EXPECT_EQ(receipts, tape(0, 1));
     EXPECT_CONTAINS(status, "Put away the held item before taking this reward.");
+}
+
+GAME_TEST(MM8FortunesTurn, PendingBookshelfOfferSurvivesLeavingTheMapAndComingBack) {
+    // A pending shelf offer should survive a trip to another map and back. The next click should reopen the same book
+    // without running the shelf again, and Take should hand it over once.
+    FortuneLaunch launch;
+    ASSERT_NO_FATAL_FAILURE(createFortuneHero(game));
+    engine->config->debug.NoActors.setValue(true);
+    const MapId dungeon = pMapTable->GetMapInfo("d09.blv");
+    game.teleportTo(dungeon, Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    auto gate = tapes.custom([=] {
+        return engine->_currentLoadedMapId == dungeon ? std::optional(static_cast<int>(engine->_persistentVariables.mapVars[52])) : std::nullopt;
+    });
+    auto shown = tapes.custom([] { return popup() ? std::optional(popup()->offer().item.itemId) : std::nullopt; });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto receipts = tapes.custom([] { return static_cast<int>(pParty->mm8Fortune.offers.size()); });
+    test.startTaping();
+    game.tick(); // Record the initial state.
+    {
+        bookshelf_test::ScopedBookshelfRng random({3, 0, 0}); // Book branch, first book, exhaustion tail.
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2); // The shelf event runs on the frame after the click.
+        EXPECT_TRUE(random.consumed());
+    }
+    game.pressGuiButton("MonsterLoot_Close");
+    game.tick();
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8609, -15609, 265), 0);
+    game.teleportTo(dungeon, Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 452));
+    {
+        bookshelf_test::ScopedBookshelfRng random(std::initializer_list<int>{});
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        EXPECT_EQ(std::ranges::count(random.bounds(), 6), 0);
+    }
+    game.pressGuiButton("MonsterLoot_Take");
+    game.tick();
+    const auto book = static_cast<ItemId>(401);
+    EXPECT_EQ(gate, tape<std::optional<int>>(0, 1, std::nullopt, 1));
+    EXPECT_EQ(shown, tape<std::optional<ItemId>>(std::nullopt, book, std::nullopt, book, std::nullopt));
+    EXPECT_EQ(held, tape(ITEM_NULL, book));
+    EXPECT_EQ(receipts, tape(0, 1));
 }

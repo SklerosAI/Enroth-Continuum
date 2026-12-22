@@ -558,3 +558,5 @@ The three loot mods share state safely across processes. The round reaches one h
 
 Championship rings and Fortune offers follow their rules without duplication. The round reaches one hundred and twelve of
 two hundred.
+
+Fortune rolls follow MM8's own generation. The round reaches one hundred and thirteen of two hundred.

@@ -4284,6 +4284,10 @@ Moving a championship ring between titles stays out of this delivery. Nothing in
 Fortune's Turn previews never identify an item or claim an artifact, and every offer pays and rewards exactly
 once.
 
+### FORTUNE-11
+
+An accepted Fortune's Turn roll is what MM8's own generation makes for that source, from the same random state.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

@@ -33,6 +33,7 @@
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Timer.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -110,7 +111,9 @@ static void waitTwoMonths(EngineController &game) {
         game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_REST) << "dawn " << dawn << ", screen before " << std::to_underlying(screen)
             << ", airborne " << !!(pParty->uFlags & PARTY_FLAG_AIRBORNE) << ", on water " << !!(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER)
-            << ", turn based " << pParty->bTurnBasedModeOn << ", hostiles near " << CheckActors_proximity();
+            << ", turn based " << pParty->bTurnBasedModeOn << ", hostiles near " << CheckActors_proximity()
+            << ", status \"" << engine->_statusBar->get() << "\", map " << std::to_underlying(engine->_currentLoadedMapId)
+            << ", position " << pParty->pos.x << " " << pParty->pos.y << " " << pParty->pos.z;
         game.pressGuiButton("Rest_WaitTillDawn");
         game.tick();
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Leaving the rest screen completes the planned wait.

@@ -4358,6 +4358,10 @@ MM8 map events load, leave and fire on their timers through doors, rest, quick-l
 
 MM8 maps keep their kills, loot and reputation across departure and return until their refill day, and refill on it.
 
+### INN-02
+
+Every MM8 recruit offer asks again until answered, registers at the Inn when declined and stays consumed across a fresh load.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

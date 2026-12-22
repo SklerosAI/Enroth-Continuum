@@ -334,7 +334,7 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 
 - [x] **INN-01** Preserve every original native retained record, including inactive inventory, conditions, progression
   and receipts.
-- [ ] **INN-02** Verify every authored recruit offer, quest prerequisite, registration path and one-time availability
+- [x] **INN-02** Verify every authored recruit offer, quest prerequisite, registration path and one-time availability
   rule.
 - [x] **INN-03** Exercise offer inspection, acceptance, decline, Escape, duplicate, full-party and stale-confirmation
   paths.

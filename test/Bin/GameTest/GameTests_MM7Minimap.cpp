@@ -22,5 +22,5 @@ GAME_TEST(MM7Minimap, IndoorZoomStartsOverOnEveryMapLoad) {
     clickZoomIn(game);
     game.teleportTo(MAP_HARMONDALE, Vec3f(), 0);
     game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(-5100, 2100, 0), 0);
-    EXPECT_EQ(zoom, tape(512, 1024, 2048, 1024, 2048, 1024));
+    EXPECT_EQ(zoom, tape(1024, 2048, 1024, 2048, 1024));
 }

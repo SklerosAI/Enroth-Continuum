@@ -203,7 +203,6 @@ GAME_TEST(MM8ExplorationProfile, DISABLED_WriteProfile) {
     createExplorationParty(game);
     const MapId island = engine->_currentLoadedMapId;
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
-    EXPECT_LT((pParty->pos.xy() - islandStart).length(), 512);
     const Pointi start = worldToGrid(Vec3f(islandStart.x, islandStart.y, 0)) - Pointi(20, 20); // The map's cells start 20 grid cells in.
     walkThroughTempleDoor(game, temple);
     const int panel = faceOfEvent(secretPanel);

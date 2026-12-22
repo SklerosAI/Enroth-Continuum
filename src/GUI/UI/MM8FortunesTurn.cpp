@@ -217,7 +217,6 @@ Item rollFortuneItem(ItemTreasureLevel level, RandomItemType type) {
     const auto artifacts = pParty->mm8GeneratedArtifacts;
     MM_AT_SCOPE_EXIT(pParty->mm8GeneratedArtifacts = artifacts);
     Item result;
-    grng->random(100); // TEMP red: an accepted roll draws one number MM8 doesn't.
     pItemTable->generateItem(level, type, &result);
     return result;
 }

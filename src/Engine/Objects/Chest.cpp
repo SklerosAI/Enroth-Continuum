@@ -964,7 +964,7 @@ static bool rerollMM8Chest(int chestId) {
             if (!chest.inventory.tryRestoreStashAt(marker.slot, item))
                 throw Exception("MM8 Fortune chest marker cannot replace its original physical owner");
         }
-        int lastLootChoice = 60; // TEMP red: a reroll skips the native carried loot choice.
+        int lastLootChoice = grng->random(100);
         generateMM8ChestItems(chest, std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel), &lastLootChoice);
         if (receipt.identifiesLoot)
             chest.flags |= CHEST_OPENED; // PlaceItems identifies what it lays out and clears the flag again.

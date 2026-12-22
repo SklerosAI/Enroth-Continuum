@@ -1097,7 +1097,6 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
             break;
         }
 
-        CollideOutdoorWithModels(true);
         CollideOutdoorWithDecorations(worldToGrid(pParty->pos));
         _46ED8A_collide_against_sprite_objects(Pid::character(0));
         if (!engine->config->debug.NoPartyActorCollisions.value()) {

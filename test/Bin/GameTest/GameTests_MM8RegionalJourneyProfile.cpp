@@ -418,7 +418,8 @@ GAME_TEST(MM8RegionalJourneyProfile, DISABLED_ContinueRegional) {
     journey_test::closeToGame(game);
     game.tick(8);
     ASSERT_EQ(pParty->uNumDeaths, regional->party().uNumDeaths);
-    ASSERT_EQ(engine->config->gameplay.QuickSavesCount.value(), 4); // Default cursor cycles to native quicksave0 on F5.
+    // The profile's config carries the quicksave cursor over from earlier processes.
+    engine->config->gameplay.QuickSavesCount.setValue(4); // F5 cycles 4 to 0 and overwrites quicksave0.
     journey_test::tap(game, PlatformKey::KEY_F5);
     game.tick(16);
     ASSERT_EQ(engine->config->gameplay.QuickSavesCount.value(), 0);

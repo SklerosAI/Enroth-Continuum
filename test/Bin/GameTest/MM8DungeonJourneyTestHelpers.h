@@ -58,10 +58,13 @@ inline bool healActingCleric(EngineController &game) {
     if (cleric.mana < cost)
         return false;
     int injured = -1;
-    for (size_t active = 0; active < pParty->pCharacters.size(); ++active)
-        if (pParty->pCharacters[active].health < pParty->pCharacters[active].GetMaxHealth() * 2 / 3 &&
-            (injured < 0 || pParty->pCharacters[active].health < pParty->pCharacters[injured].health))
+    for (size_t active = 0; active < pParty->pCharacters.size(); ++active) {
+        const Character &member = pParty->pCharacters[active];
+        if (member.IsDead() || member.IsEradicated())
+            continue; // Healing doesn't reach them.
+        if (member.health < member.GetMaxHealth() * 2 / 3 && (injured < 0 || member.health < pParty->pCharacters[injured].health))
             injured = active;
+    }
     if (injured < 0)
         return false;
     const int before = pParty->pCharacters[injured].health;

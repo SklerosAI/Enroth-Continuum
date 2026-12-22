@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8BountyTestHelpers.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
@@ -793,12 +794,8 @@ GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADrago
         game.tick();
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         Actor *dragon = game.spawnMonster(pParty->pos + ahead * 250, static_cast<MonsterId>(70), SPAWN_DUMMY); // "Dragon".
-        dragon->hp = 1;
         dragon->carriedItemId = artifact; // Declared fixture: the dragon carries an artifact.
-        for (int frame = 0; frame < 300 && dragon->aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
-            game.pressAndReleaseKey(PlatformKey::KEY_A);
-            game.tick();
-        }
+        ASSERT_NO_FATAL_FAILURE(bounty_test::defeatActor(game, dragon->id));
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, gorge)); // The cave's exit to Garrote Gorge.
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 502, cave)); // The cave entrance.
 

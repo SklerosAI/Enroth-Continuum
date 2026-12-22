@@ -19,6 +19,7 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Pid.h"
+#include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "Utility/Exception.h"
@@ -53,20 +54,27 @@ inline int decorationEvent(int decoration) {
 }
 
 inline void clickDecoration(EngineController &game, int decoration) {
-    // Stands the party a few steps from the decoration on the first side it can be seen from, and clicks it once.
+    // Stands the party a few steps from the decoration on the first side it can be seen from, and clicks it once. The
+    // party looks straight ahead first, then down at the decoration's middle, because a low decoration this close is
+    // below the bottom of the view.
     const Vec3f position = pLevelDecorations[decoration].vPosition;
-    for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
-        const Vec3f stand(position.x + side.x * 250, position.y + side.y * 250, position.z);
-        game.teleportTo(engine->_currentLoadedMapId, stand, std::lround(std::atan2(-side.y, -side.x) * 180 / std::numbers::pi));
-        try {
-            game.pointMouseAtDecoration(decoration);
-        } catch (const Exception &) {
-            continue; // Something stands between the party and the decoration on this side.
+    const float middle = pDecorationTable->decoration(pLevelDecorations[decoration].uDecorationDescID)->uDecorationHeight / 2.0f;
+    for (bool aimed : {false, true}) {
+        for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
+            const Vec3f stand(position.x + side.x * 250, position.y + side.y * 250, position.z);
+            const int yaw = std::lround(std::atan2(-side.y, -side.x) * 180 / std::numbers::pi);
+            const int pitch = aimed ? std::clamp<int>(std::lround(std::atan2(middle - pParty->eyeLevel, 250.0f) * 180 / std::numbers::pi), -40, 40) : 0;
+            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+            try {
+                game.pointMouseAtDecoration(decoration);
+            } catch (const Exception &) {
+                continue; // Something stands between the party and the decoration on this side.
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
+            ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+            return;
         }
-        game.pressAndReleaseButton(BUTTON_LEFT);
-        game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
-        ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
-        return;
     }
     throw Exception("Decoration {} can't be clicked from any side", decoration);
 }

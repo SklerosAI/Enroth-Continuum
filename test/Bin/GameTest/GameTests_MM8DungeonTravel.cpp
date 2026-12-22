@@ -457,8 +457,6 @@ GAME_TEST(MM8DungeonTravel, GatedEntrancesRefuseWithoutTheirGateAndOpenWithIt) {
         {"d34.blv", 451, 0, 619, REFUSAL_SPEECH, DUNGEON_ROUTE_DIALOG},
         {"d06.blv", 451, 0, 619, REFUSAL_SPEECH, DUNGEON_ROUTE_IMMEDIATE},
     }};
-    createDungeonParty(game);
-    const auto arrivals = nativeDungeonArrivals();
     const auto setGate = [](const Gate &gate, bool granted) {
         if (gate.questBit) {
             if (granted)
@@ -476,6 +474,9 @@ GAME_TEST(MM8DungeonTravel, GatedEntrancesRefuseWithoutTheirGateAndOpenWithIt) {
     };
     for (const Gate &gate : gates) {
         SCOPED_TRACE(fmt::format("{} event {}", gate.source, gate.event));
+        test.prepareForNextTest(); // A speech tape can be recorded only once until the controller resets.
+        createDungeonParty(game);
+        const auto arrivals = nativeDungeonArrivals();
         const MapId source = pMapTable->GetMapInfo(gate.source);
         setGate(gate, true);
         loadDungeonSource(game, source, arrivals);
@@ -530,7 +531,6 @@ GAME_TEST(MM8DungeonTravel, GatedEntrancesRefuseWithoutTheirGateAndOpenWithIt) {
         EXPECT_EQ(held, tape(true));
         EXPECT_EQ(pParty->pos.xy(), Vec2f(move.data.move_map_descr.x, move.data.move_map_descr.y));
         EXPECT_EQ(pParty->_viewYaw, move.data.move_map_descr.yaw & 2047);
-        setGate(gate, false);
     }
 }
 

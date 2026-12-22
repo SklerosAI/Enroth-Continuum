@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "Engine/Engine.h"
-#include "GUI/UI/UIBranchlessDialogue.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/MM8/MM8RegenerationRules.h"
 
@@ -1220,8 +1219,6 @@ void Engine::ResetCursor_Palettes_LODs_Level_Audio_SFT_Windows() {
     uCurrentlyLoadedLevelType = LEVEL_NULL;
     pParty->armageddon_timer = 0_ticks;
 
-    if (pGUIWindow_BranchlessDialogue)
-        releaseBranchlessDialogue();
     windowManager.DeleteAllVisibleWindows();
 }
 

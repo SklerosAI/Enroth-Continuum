@@ -179,11 +179,17 @@ GAME_TEST(MM8Round52Data, BooksRestAndMenuDrawOnlyArtMM8Ships) {
     test.startTaping();
     game.tick();
     for (InputAction action : {INPUT_ACTION_OPEN_QUESTS, INPUT_ACTION_OPEN_AUTONOTES, INPUT_ACTION_OPEN_MAP,
-                               INPUT_ACTION_OPEN_CALENDAR, INPUT_ACTION_REST}) {
+                               INPUT_ACTION_OPEN_CALENDAR}) {
         pressAction(game, action);
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
     }
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(107)); // Its doorstep is quiet enough to rest on.
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     game.pressGuiButton("GameMenu_Controls");

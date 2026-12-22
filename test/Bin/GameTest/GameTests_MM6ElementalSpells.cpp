@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -39,6 +40,8 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UISpell.h"
+
+#include "ScopedRollForTest.h"
 
 static void completeEditableMM6Party() {
     for (Character &character : pParty->pCharacters) {
@@ -771,4 +774,31 @@ GAME_TEST(MM6ElementalSpells, EnchantItem) {
         if (!c.status.empty())
             EXPECT_CONTAINS(statusTape, c.status);
     }
+}
+
+GAME_TEST(MM6ElementalSpells, EnchantItemGivesOnlyBonusesTheItemCanHave) {
+    // Normal Enchant Item on a shield could give it Might, a bonus shields never get, when the bonus roll came up 0.
+    // The lowest roll gives the first bonus a shield can have, Health.
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_ENCHANT_ITEM, CombinedSkillValue(10, MASTERY_NOVICE));
+    InventoryEntry entry = pParty->pCharacters[SORCERER].inventory.add(Item(static_cast<ItemId>(82))); // A Celestial Shield, worth 500.
+    const Pointi cell = entry.geometry().topLeft();
+    auto bonusTape = tapes.custom([entry] { return entry->standardEnchantment; });
+    auto specialTape = tapes.custom([entry] { return entry->specialEnchantment; });
+    auto brokenTape = tapes.custom([entry] { return entry->IsBroken(); });
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_ENCHANT_ITEM);
+    game.tick(); // The item screen opens.
+    ScopedRollForTest lowestRoll([](int) { return 0; });
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + cell * 32 + Pointi(16, 16));
+    for (int frame = 0; frame < 100 && (frame == 0 || screenTape.back() != SCREEN_GAME); frame++)
+        game.tick(); // The spell lands on the item, and the screen closes two seconds later.
+
+    EXPECT_TRUE(lowestRoll.answered());
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_SPELL_BOOK, SCREEN_GAME, SCREEN_CASTING, SCREEN_GAME));
+    EXPECT_EQ(bonusTape, tape(std::optional<Attribute>(), std::optional<Attribute>(ATTRIBUTE_HEALTH)));
+    EXPECT_EQ(specialTape, tape(ITEM_ENCHANTMENT_NULL));
+    EXPECT_EQ(brokenTape, tape(false));
 }

@@ -419,7 +419,8 @@ UNIT_TEST(MM6AtomicSaveFile, V7RejectsIncompleteMisorderedAndMalformedResumeBefo
 
 UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
     // The autosave, the crash autosave and a quick save are written atomically and keep the previous save as the
-    // backup, as numbered slots do.
+    // backup, as numbered slots do. A file of theirs that isn't a save they take is moved aside with its backup instead
+    // of blocking the write.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -436,8 +437,16 @@ UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
         EXPECT_EQ(read(backup), firstMap);
     }
     write(root / "saves/autosave.ec6", sampleV4(136));
-    EXPECT_THROW((void) mm6::writeNumberedSlotCandidate(binding, "autosave.ec6", dungeon, GameTitle::MM6, accept), std::exception);
-    EXPECT_EQ(read(root / "saves/autosave.ec6"), sampleV4(136));
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "autosave.ec6", dungeon, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(read(root / "saves/autosave.ec6"), dungeon);
+    EXPECT_FALSE(std::filesystem::exists(root / "saves/autosave.ec6.bak"));
+    EXPECT_EQ(read(root / "saves/autosave.ec6.set-aside-1"), sampleV4(136));
+    EXPECT_EQ(read(root / "saves/autosave.ec6.bak.set-aside-1"), firstMap);
+
+    write(root / "saves/save002.ec6", sampleV4(136));
+    EXPECT_THROW((void) mm6::writeNumberedSlotCandidate(binding, "save002.ec6", dungeon, GameTitle::MM6, accept), std::exception);
+    EXPECT_EQ(read(root / "saves/save002.ec6"), sampleV4(136));
+    EXPECT_FALSE(std::filesystem::exists(root / "saves/save002.ec6.set-aside-1"));
 }
 
 UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots) {

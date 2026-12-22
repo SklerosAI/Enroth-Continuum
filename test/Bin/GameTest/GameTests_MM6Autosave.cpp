@@ -41,6 +41,7 @@
 #include "Engine/MM6/MM6GameplayRngSaveFields.h"
 #include "Engine/MM6/MM6SessionSave.h"
 #include "Engine/MM6/MM6PlainItemProjection.h"
+#include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
 #include "Engine/MM6/MM6SaveContainer.h"
 #include "Engine/MM6/MM6SaveMetadata.h"
@@ -69,6 +70,7 @@
 #include "Utility/ScopeGuard.h"
 
 #include "MM6CampaignChain.h"
+#include "ScopedRollForTest.h"
 
 static std::filesystem::path ownerOnlyProfile() {
     const char *value = std::getenv("ENROTH_MM6_RESTART_PROFILE");
@@ -1893,3 +1895,166 @@ GAME_TEST(MM6Minotaur, DISABLED_AppearancesSurviveFreshProcessLoadAndResave) {
     saveFromMenu(game);
     EXPECT_TRUE(std::filesystem::is_regular_file(profile / "saves/save001.ec6"));
 }
+
+GAME_TEST(MM6InGameSave, SavesAfterEnchantingAWeapon) {
+    // The game couldn't be saved once Master Enchant Item had made a weapon "of Swiftness", a special bonus MM6 lists
+    // but never hands out. The highest bonus roll makes it "Antique", the last bonus the spell hands out.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    Character &sorcerer = pParty->pCharacters[2];
+    sorcerer.pActiveSkills[skillForSpell(mm6::SPELL_ENCHANT_ITEM)] = CombinedSkillValue(10, MASTERY_MASTER);
+    sorcerer.bHaveSpell[mm6::SPELL_ENCHANT_ITEM] = true;
+    sorcerer.mana = 100;
+    InventoryEntry sword = sorcerer.inventory.add(mm6::makeEventItem(17, 4)); // A Champion Sword as a script gives it, worth 500.
+    const Pointi cell = sword.geometry().topLeft();
+    auto specialTape = tapes.custom([sword] { return sword->specialEnchantment; });
+    auto screenTape = tapes.screen();
+    auto statusTape = tapes.statusBar();
+    auto slotTape = tapes.custom([&] { return std::filesystem::exists(profile / "saves/save000.ec6"); });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(mm6::SPELL_ENCHANT_ITEM))));
+    game.tick();
+    for (int click = 0; click < 2; click++) { // A second click casts it.
+        game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(mm6::SPELL_ENCHANT_ITEM)));
+        game.tick();
+    }
+    game.tick(2); // The book closes, and the item screen opens.
+    {
+        ScopedRollForTest highestRoll([](int bound) { return bound - 1; });
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + cell * 32 + Pointi(16, 16));
+        for (int frame = 0; frame < 100 && (frame == 0 || screenTape.back() != SCREEN_GAME); frame++)
+            game.tick(); // The spell lands on the sword, and the screen closes two seconds later.
+        EXPECT_TRUE(highestRoll.answered());
+    }
+    saveFromMenu(game);
+
+    EXPECT_EQ(specialTape, tape(ITEM_ENCHANTMENT_NULL, static_cast<ItemEnchantment>(58)));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(slotTape, tape(false, true));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameSave, SavesWithTheSwordCastleDarkmoorSummons) {
+    // A sword that a Castle Darkmoor panel summons came up as Hades, the last item drawn with its sprite, with no
+    // native record, and the game couldn't be saved once the party had picked it up. MM6 summons a Longsword there.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    const MapId cd2 = pMapTable->GetMapInfo("cd2.blv");
+    {
+        engine->config->debug.NoActors.setValue(true); // The castle's monsters would come for the party.
+        MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(false)); // A game without its monsters can't be saved.
+        game.teleportTo(cd2, Vec3f(0, 14144, 0), 0, 25); // In front of the panel, looking up at it.
+    }
+    const ItemId longsword = static_cast<ItemId>(1);
+    const ItemId hades = static_cast<ItemId>(415);
+    auto longswordTape = tapes.custom([=] {
+        int count = pParty->pPickedItem.itemId == longsword;
+        for (const Character &character : pParty->pCharacters)
+            count += std::ranges::count_if(character.inventory.entries(), [=](InventoryConstEntry entry) { return entry->itemId == longsword; });
+        return count;
+    });
+    auto hadesTape = tapes.hasItem(hades);
+    auto statusTape = tapes.statusBar();
+    auto slotTape = tapes.custom([&] { return slotSummary(profile / "saves/save000.ec6"); });
+    test.startTaping();
+
+    game.pointMouseAtFace(4269); // Its script summons the sword in front of it.
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    const auto summoned = std::ranges::find_if(pSpriteObjects, [](const SpriteObject &object) {
+        return object.uObjectDescID && object.spriteId == static_cast<SpriteId>(1) && (object.vPosition.xy() - Vec2f(317, 14144)).length() < 200;
+    });
+    ASSERT_NE(summoned, pSpriteObjects.end());
+    game.pointMouseAtSprite(summoned - pSpriteObjects.begin());
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    saveFromMenu(game);
+
+    EXPECT_EQ(longswordTape.delta(), 1);
+    EXPECT_EQ(hadesTape, tape(false));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(slotTape, tape(std::string(), std::string("v7 cd2.blv")));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameSave, UnreadableAutosaveAndQuickSaveAreSetAside) {
+    // An autosave or quick save file that didn't read as a save blocked every later autosave or quick save to its slot,
+    // with no message. The file is moved aside as it is, and the new save goes into the slot.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    std::filesystem::create_directories(profile / "saves");
+    for (const char *name : {"autosave.ec6", "quicksave0.ec6"})
+        std::ofstream(profile / "saves" / name) << "not a save";
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    const auto summary = [&](std::string_view name) {
+        try {
+            return slotSummary(profile / "saves" / name);
+        } catch (const std::exception &) {
+            return std::string("unreadable");
+        }
+    };
+    auto autosaveTape = tapes.custom([=] { return summary("autosave.ec6"); });
+    auto quickSaveTape = tapes.custom([=] { return summary("quicksave0.ec6"); });
+    auto keptTape = tapes.custom([&] {
+        return std::pair(fileText(profile / "saves/autosave.ec6.set-aside-1"), fileText(profile / "saves/quicksave0.ec6.set-aside-1"));
+    });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    walkOverWestEdge(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+
+    EXPECT_EQ(autosaveTape, tape("v5 oute3.odm", "v7 oute3.odm")); // The new party's autosave, then the one for the trip.
+    EXPECT_EQ(quickSaveTape, tape("unreadable", "v7 outd3.odm"));
+    using Kept = std::pair<std::string, std::string>;
+    EXPECT_EQ(keptTape, tape(Kept("not a save", ""), Kept("not a save", "not a save")));
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameSave, FailedAutosaveIsReported) {
+    // An autosave that couldn't be written failed without a word, and the player went on as if the trip were saved.
+    if (geteuid() == 0)
+        GTEST_SKIP() << "Root writes into a read-only folder";
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    std::filesystem::permissions(profile / "saves", std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec);
+    MM_AT_SCOPE_EXIT(std::filesystem::permissions(profile / "saves", std::filesystem::perms::owner_all));
+    auto autosaveTape = tapes.custom([&] { return slotSummary(profile / "saves/autosave.ec6"); });
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    walkOverWestEdge(game);
+
+    EXPECT_EQ(autosaveTape, tape("v5 oute3.odm"));
+    EXPECT_CONTAINS(statusTape, "Save failed, the slot was not changed");
+    EXPECT_CONTAINS(soundsTape.flatten(), SOUND_error);
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+

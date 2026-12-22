@@ -385,3 +385,23 @@ GAME_TEST(MM6Transport, CoachClearsRecovery) {
 
     EXPECT_EQ(recoveringTape, tape(std::pair(0, true), std::pair(2, false))); // Still recovering when the coach leaves.
 }
+
+GAME_TEST(MM6Transport, StableWithNobodyActive) {
+    // Entering a stable while all four characters were recovering from an attack tripped an assert. The stable opens
+    // with no routes listed, since nobody can buy a ticket.
+    startNewGameThroughInput(game);
+    auto screenTape = tapes.screen();
+    auto activeTape = tapes.custom([] { return pParty->hasActiveCharacter(); });
+    auto optionsTape = tapes.custom([] { return houseOptionLabels(); });
+    test.startTaping();
+
+    for (int character = 0; character < 4; character++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A); // A swing at the air, the next character who can act takes over.
+        game.tick();
+    }
+    enterNewSorpigalStable(game);
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
+    EXPECT_EQ(activeTape, tape(true, false));
+    EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}));
+}

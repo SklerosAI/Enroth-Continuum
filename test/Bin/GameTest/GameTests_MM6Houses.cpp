@@ -2663,6 +2663,29 @@ GAME_TEST(MM6MinotaurCleric, MerchantAndRepairMasterTeachersKeepNativeRequiremen
     }
 }
 
+GAME_TEST(MM6MinotaurCleric, SkillGuildNamesTheMinotaurClass) {
+    // A mercenary guild sent a Minotaur who knew all its skills elsewhere as "the Staff", the name of a skill. It names
+    // the class the character screen shows.
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    auto linesTape = tapes.titleLines();
+    startMM6NewGame(game);
+    Character &zoltan = pParty->pCharacters[0];
+    zoltan.classType = static_cast<Class>(18); // A Minotaur, the first Minotaur Cleric class.
+    zoltan._achievedAwardsBits.set(kBladesEndMember);
+    for (Skill skill : {SKILL_SWORD, SKILL_AXE, SKILL_SPEAR, SKILL_STAFF, SKILL_LEATHER})
+        zoltan.pActiveSkills[skill] = CombinedSkillValue::novice(); // Every skill the guild teaches.
+    test.startTaping();
+    enterThroughDoor(game, kBladesEndDoor, 270);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+
+    const Color yellow = colorTable.PaleCanary;
+    EXPECT_EQ(panelLines(linesTape.back()), std::vector<DrawnLine>({panelLine("Seek knowledge", 169, yellow), panelLine("elsewhere", 185, yellow),
+                                                                    panelLine("Zoltan the", 201, yellow), panelLine("Minotaur", 217, yellow),
+                                                                    panelLine(" ", 233, yellow), panelLine("I can offer you", 249, yellow),
+                                                                    panelLine("nothing further.", 265, yellow)}));
+}
 
 GAME_TEST(MM6Arcomage, ChampionshipRequiresEveryVenueAndLockedNativeChest) {
     startMM6NewGame(game);

@@ -1029,7 +1029,8 @@ It does not close every actor spell, source, effect or campaign event. See
 Native weapon, armor, magic and alchemy shelves have actual-input purchase/sale/refusal and stock/item conservation
 evidence. Guild, level/mastery training, bank/temple, bounty/Arena, tavern/food/rest and departure-save owners have
 named source/fresh-process contracts. Travel uses MM8's dungeon confirmations, mainland borders and transport
-tables rather than MM7's graph. Native props, conditions, defeat and actor/spell consumers retain their own controls.
+tables rather than MM7's graph. A trip whose destination fails to load returns the party to the map and state its
+departure autosave recorded. Native props, conditions, defeat and actor/spell consumers retain their own controls.
 
 Full service configuration, authored access/deadline paths, remaining map-note presentation/import cases, travel
 source/route catalogues, consumable acquisition, combat/spell catalogues and native-import/campaign acceptance remain
@@ -1075,6 +1076,7 @@ automatically close every requirement row they touch.
   [native border tables](../src/Engine/MM8/MM8TravelRules.h),
   [arrival markers](../src/Engine/PartyPlacement.cpp), [transition controls](../src/GUI/UI/UITransition.cpp),
   [border input, capture and fresh-process controls](../test/Bin/GameTest/GameTests_MM8BorderTravel.cpp)
+- [Failed destination rollback](../src/Engine/MM8/MM8TravelDeparture.cpp)
 - [Transport departure](../src/GUI/UI/Houses/Transport.cpp),
   [native route and fare rules](../src/Engine/MM8/MM8TravelRules.h),
   [route input and fresh-process departure controls](../test/Bin/GameTest/GameTests_MM8Transport.cpp)

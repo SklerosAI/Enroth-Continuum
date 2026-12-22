@@ -40,6 +40,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Transport.cpp
         GameTests_MM8BorderTravel.cpp
         GameTests_MM8DungeonTravel.cpp
+        GameTests_MM8Exploration.cpp
         GameTests_MM8TravelSpells.cpp
         GameTests_MM8TravelFailure.cpp
         GameTests_MM8TravelBoundaryJourney.cpp
@@ -398,6 +399,7 @@ set(GAME_TEST_MAIN_HEADERS
         MM8VendorTestHelpers.h
         MM8HorseshoeTestHelpers.h
         MM8ArrivalTestHelpers.h
+        MM8DungeonFaceTestHelpers.h
         GameTestCommon.h
         GameTestOptions.h
         MM6CampaignChain.h

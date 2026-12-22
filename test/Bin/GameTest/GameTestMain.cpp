@@ -174,6 +174,10 @@ static constexpr std::string_view mm8AutomapProfileWriteFilter = "MM8AutomapProf
 static constexpr std::array<std::string_view, 2> mm8AutomapProfileFilters = {
     mm8AutomapProfileWriteFilter, "MM8AutomapProfile.DISABLED_VerifyProfile",
 };
+static constexpr std::string_view mm8ExplorationProfileWriteFilter = "MM8ExplorationProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 2> mm8ExplorationProfileFilters = {
+    mm8ExplorationProfileWriteFilter, "MM8ExplorationProfile.DISABLED_VerifyProfile",
+};
 static constexpr std::string_view mm8WorldReturnProfileWriteFilter = "MM8WorldReturnProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 2> mm8WorldReturnProfileFilters = {
     mm8WorldReturnProfileWriteFilter, "MM8WorldReturnProfile.DISABLED_VerifyProfile",
@@ -1249,6 +1253,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8DungeonReturnProfileWriteFilter || filter == mm8WorldReturnProfileWriteFilter ||
             filter == mm8MapMusicProfileWriteFilter ||
             filter == mm8AutomapProfileWriteFilter ||
+            filter == mm8ExplorationProfileWriteFilter ||
             filter == mm8AutosaveBoundaryProfileWriteFilter ||
             filter == mm8WarlordRingProfileWriteFilter ||
             filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
@@ -1322,6 +1327,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8DungeonPassageProfileFilters, filter) || std::ranges::contains(mm8DungeonReturnProfileFilters, filter) ||
             std::ranges::contains(mm8MapMusicProfileFilters, filter) ||
             std::ranges::contains(mm8AutomapProfileFilters, filter) ||
+            std::ranges::contains(mm8ExplorationProfileFilters, filter) ||
             std::ranges::contains(mm8WorldReturnProfileFilters, filter) ||
             std::ranges::contains(mm8AutosaveBoundaryProfileFilters, filter) ||
             std::ranges::contains(mm8WarlordRingProfileFilters, filter) ||

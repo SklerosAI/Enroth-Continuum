@@ -1144,6 +1144,13 @@ out must find the island still uncovered where the party started. Neither save m
 `MM8Automap.DISABLED_CaptureTempleMap` writes the temple's map book at the entrance, after the walk and fully zoomed
 in, to `MM8_AUTOMAP_CAPTURE_STEM`.
 
+`MM8ExplorationProfile.DISABLED_WriteProfile` and `MM8ExplorationProfile.DISABLED_VerifyProfile` run in that order
+through the same guard, with no damage. The writer enters the Abandoned Temple, opens the secret door behind a wall
+panel, walks out to the island and back in, walks out again and writes `save000.mm8` on the island. The door must
+stay open and the panel seen through the return, and the island must stay uncovered where the party started. The
+second process loads the save and walks into the temple. The start must still be uncovered, the door open and the
+panel seen, and `save000.mm8` must not change.
+
 `MM8WorldReturnProfile.DISABLED_WriteProfile` and `MM8WorldReturnProfile.DISABLED_VerifyProfile` run in that order
 through the same guard, with no damage. The writer donates twice at Shadowspire's temple, takes an item from a
 trapped chest and slays a Necromancer, then walks across the west border and writes `save000.mm8` in Ravenshore.

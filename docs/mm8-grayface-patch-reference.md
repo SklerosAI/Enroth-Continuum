@@ -155,7 +155,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S27 | Dragons and some spells couldn't target rats | engine | bounded accepted | See R9 acceptance note below. |
 | S28 | Crash on sprites with a tiny scale | crash | unchecked | |
 | S29 | Town Portal cost a turn when its dialog was cancelled | engine | bounded accepted | Real-time/settled-turn cancel, commit and fresh files pass. |
-| S30 | Event commands couldn't operate on some skills | script | gated, partial | Six typed selectors and fresh files pass. Encoded endpoints remain open. |
+| S30 | Event commands couldn't operate on some skills | script | gated | `fix_mm8_event_skills` routes selectors 0x61 to 0x66 to the stored skills. Shipped scripts only compare Perception, and an out01 stash yields to it |
 | S31 | Crash on exit | crash | n/a | |
 
 ## Shared by MM7 and MM8
@@ -222,7 +222,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
 | E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | bounded accepted | See R9 acceptance note below. |
 | E11 | Enter pressed in the main menu reached the new game | interface | bounded accepted | Actual main-menu Return stays in the menu and the new game starts outside turn-based mode |
-| E12 | Save screenshots shrunk horizontally | interface | n/a | |
+| E12 | Save screenshots shrunk horizontally | interface | mm8 | `fix_mm8_save_screenshots` center-crops the view to the 260x160 preview's proportions. Unit pixels verify it, a rendered world needs hidden GL |
 | E13 | Bumpy water shore in software rendering | interface | n/a | No patch needed. There is no software renderer, only OpenGL and the test null renderer |
 | E14 | Monster Mass Distortion and Implosion wasted the turn | engine | bounded accepted | Existing substitution passes. Native-off completes its lost turn. No new spell implementation. |
 | E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | A ring dropped on the doll's leftmost pixels is worn, a click left of the doll keeps it |
@@ -422,6 +422,14 @@ found and refuses a second loot, where the native script marked its neighbour. O
 See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
 [data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
 [stash input](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
+
+D12 has bounded source acceptance behind default-on `gameplay.fix_mm8_blackmail_wererats`. It changes only the
+last step of event 32 in the exact recognized original `global.evt`, which now clears quest bit 231 before it exits.
+A party that once left Smuggler's Cove with its guards hostile hands the Blackmail letter to Arion Hunter, and the
+guards are calm on the next visit. Disabled, they stay hostile. See
+[the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
+[the hand-in](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
 
 Script fixes D2, D11 and D12 clear their state in `OnMapLeave`, so they rely on map leave running on every exit,
 M24 and H8. H8's bounded callback acceptance does not close D11's full five-map runtime requirements or the separate

@@ -5,6 +5,7 @@ set(ENGINE_SOURCES
         AssetsManager.cpp
         AttackList.cpp
         Conditions.cpp
+        CrashAutosave.cpp
         Engine.cpp
         EngineGlobals.cpp
         EngineIocContainer.cpp
@@ -89,6 +90,7 @@ set(ENGINE_HEADERS
         AssetsManager.h
         AttackList.h
         Conditions.h
+        CrashAutosave.h
         Engine.h
         EngineCallObserver.h
         EngineEnums.h

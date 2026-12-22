@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/EngineGlobals.h"
@@ -136,14 +137,14 @@ static std::vector<SavegameSlot> loadMenuSlots() {
 }
 
 /**
- * @return                          Slots to show in the save menu - a new save slot first, then the saves. Autosave
- *                                  & quicksaves are loadable, but shouldn't be manually saved over, so they are
- *                                  not shown.
+ * @return                          Slots to show in the save menu - a new save slot first, then the saves. Autosave,
+ *                                  crash autosave & quicksaves are loadable, but shouldn't be manually saved over, so
+ *                                  they are not shown.
  */
 static std::vector<SavegameSlot> saveMenuSlots() {
     std::vector<SavegameSlot> result = loadMenuSlots();
     std::erase_if(result, [](const SavegameSlot &slot) {
-        return ascii::noCaseEquals(slot.fileName, autosaveFileName) ||
+        return ascii::noCaseEquals(slot.fileName, autosaveFileName) || isCrashAutosaveSlot(slot.fileName) ||
                ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix) || isMM6AutoOrQuickSaveSlot(slot.fileName) ||
                (engine->gameTitle() == GameTitle::MM8 && isMM8AutoOrQuickSaveSlot(slot.fileName));
     });

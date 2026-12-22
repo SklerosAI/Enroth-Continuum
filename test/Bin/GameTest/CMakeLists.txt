@@ -272,6 +272,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MonsterSpells.cpp
         GameTests_MM7SessionMods.cpp
         GameTests_MM7ConditionClearing.cpp
+        GameTests_MM7CrashAutosave.cpp
         GameTests_MM7EnvironmentAudit.cpp
         GameTests_MM7ActorAudit.cpp
         GameTests_MM7EnemyAI.cpp

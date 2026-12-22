@@ -418,8 +418,8 @@ UNIT_TEST(MM6AtomicSaveFile, V7RejectsIncompleteMisorderedAndMalformedResumeBefo
 }
 
 UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
-    // The autosave and a quick save are written atomically and keep the previous save as the backup, as numbered slots
-    // do.
+    // The autosave, the crash autosave and a quick save are written atomically and keep the previous save as the
+    // backup, as numbered slots do.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -427,7 +427,7 @@ UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
     const auto dungeon = sampleV7(135);
     const auto accept = [](std::span<const std::uint8_t>) {};
     using Outcome = mm6::V5FirstMapSaveOutcome;
-    for (std::string_view name : {"autosave.ec6", "quicksave3.ec6"}) {
+    for (std::string_view name : {"autosave.ec6", "crashsave.ec6", "quicksave3.ec6"}) {
         const auto slot = root / "saves" / name;
         const auto backup = root / "saves" / (std::string(name) + ".bak");
         EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, name, firstMap, GameTitle::MM6, accept), Outcome::Committed);
@@ -441,7 +441,8 @@ UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {
 }
 
 UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots) {
-    // The MM6 load menu lists the numbered slots, the autosave and the quick saves it can load as they are.
+    // The MM6 load menu lists the numbered slots, the autosave, the crash autosave and the quick saves it can load as
+    // they are.
     TestProfile profile;
     const auto root = std::filesystem::canonical(profile.root());
     const mm6::V5FirstMapNativeRoot binding{root, root};
@@ -461,6 +462,7 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots
     write(root / "saves/save004.ec6.bak", first);
     write(root / "saves/save005.ec6", rejectMarker);
     write(root / "saves/autosave.ec6", first);
+    write(root / "saves/crashsave.ec6", first);
     write(root / "saves/quicksave2.ec6", first);
     write(root / "saves/quicksave.ec6", first);
     write(root / "saves/autosave.mm7", first);
@@ -468,12 +470,13 @@ UNIT_TEST(MM6AtomicSaveFile, NativeFirstMapSlotListShowsOnlyLoadableProfileSlots
     write(root / "saves/save006.ec6.bak", {1, 2, 3});
 
     const auto slots = mm6::listV5FirstMapNativeSlots(binding, GameTitle::MM6, validate);
-    ASSERT_EQ(slots.size(), 3);
+    ASSERT_EQ(slots.size(), 4);
     EXPECT_EQ(slots[0].fileName, "autosave.ec6");
-    EXPECT_EQ(slots[1].fileName, "quicksave2.ec6");
-    EXPECT_EQ(slots[2].fileName, "save000.ec6");
-    EXPECT_EQ(slots[2].header.mapFileName, "oute3.odm");
-    EXPECT_FALSE(slots[2].needsRecovery);
+    EXPECT_EQ(slots[1].fileName, "crashsave.ec6");
+    EXPECT_EQ(slots[2].fileName, "quicksave2.ec6");
+    EXPECT_EQ(slots[3].fileName, "save000.ec6");
+    EXPECT_EQ(slots[3].header.mapFileName, "oute3.odm");
+    EXPECT_FALSE(slots[3].needsRecovery);
     EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save000.ec6", GameTitle::MM6, validate), first);
     EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "autosave.ec6", GameTitle::MM6, validate), first);
     for (std::string_view refused : {"save002.ec6", "save003.ec6", "save004.ec6", "save005.ec6", "save006.ec6",

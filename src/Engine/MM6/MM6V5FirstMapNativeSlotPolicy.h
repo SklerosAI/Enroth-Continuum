@@ -25,6 +25,7 @@ struct V5FirstMapNativeRoot {
 using SaveThumbnailCapture = std::function<std::vector<std::uint8_t>()>;
 
 inline constexpr std::string_view AUTOSAVE_SLOT = "autosave.ec6";
+inline constexpr std::string_view CRASH_AUTOSAVE_SLOT = "crashsave.ec6";
 
 /**
  * @param slotName                      File name to check.
@@ -34,8 +35,8 @@ bool isNumberedV5FirstMapSlot(std::string_view slotName);
 
 /**
  * @param slotName                      File name to check.
- * @return                              Whether it names a slot of the MM6 profile: a numbered slot, the autosave or a
- *                                      quick save, `quicksaveN.ec6`.
+ * @return                              Whether it names a slot of the MM6 profile: a numbered slot, the autosave, the
+ *                                      crash autosave or a quick save, `quicksaveN.ec6`.
  */
 bool isMM6SaveSlot(std::string_view slotName);
 

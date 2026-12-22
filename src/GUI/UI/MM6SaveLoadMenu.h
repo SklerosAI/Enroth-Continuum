@@ -15,8 +15,8 @@ std::vector<SavegameSlot> mm6LoadMenuSlots();
 
 /**
  * @param fileName                      Slot file name.
- * @return                              Whether it is the MM6 autosave or a quick save, which the Save menu doesn't
- *                                      offer.
+ * @return                              Whether it is the MM6 autosave, the crash autosave or a quick save, which the
+ *                                      Save menu doesn't offer.
  */
 bool isMM6AutoOrQuickSaveSlot(std::string_view fileName);
 

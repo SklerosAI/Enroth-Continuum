@@ -648,6 +648,13 @@ status line and the spell still waits. After the spell lands on the first member
 into the Arena and leaves by the Arena's exit. The status line never says the Arena refuses saving, and the autosave
 from the ride in stays as it was.
 
+`MM8SaveBoundaries.DISABLED_CrashAutosaveWritesOnlyItsOwnSlot` is an exact writer filter for the same disposable
+profile. It passes a test exception through `callWithCrashAutosave` four times: with the crash autosave off, on the
+game screen, over the character screen and on the game screen again. Only the two on the game screen write
+`crashsave.mm8`, the second replaces the first, the new game's autosave never changes and the Load menu lists
+"Crash autosave". `MM7CrashAutosave.WritesOnlyItsOwnSlot` and `MM6InGameSave.CrashAutosaveWritesOnlyItsOwnSlot` do
+the same in the RAM profile and in a temporary MM6 profile.
+
 `MM8WalkingSaveProfile.DISABLED_WriteProfile`, `MM8WalkingSaveProfile.DISABLED_ContinueProfile` and
 `MM8WalkingSaveProfile.DISABLED_VerifyProfile` are exact filters for the same disposable profile, run in that order
 in three processes. The writer starts with an empty saves folder. It holds the forward key and presses F5, then checks

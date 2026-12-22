@@ -244,6 +244,7 @@ Entry points, all in `src/GUI/UI/MM6SaveLoadMenu.cpp` and reached from `src/Engi
 | Save menu | `mm6SaveFromMenu`, then `saveFirstMapManualSlot` | The selected `saveNNN.ec6`, or the first free one |
 | Autosave | `mm6AutoSave`, then `saveSessionSlot` | `autosave.ec6` |
 | Quick save, F5 | `mm6QuickSave`, then `saveSessionSlot` | `quicksaveN.ec6`, rotating with `gameplay.QuickSavesCount` |
+| Crash autosave | `writeCrashAutosave`, then `saveSessionSlot` | `crashsave.ec6` |
 
 `mm6::saveSlot` in `MM6FirstMapManualSave.cpp` does the work. It needs an armed session (see below) and a profile root.
 Then it either captures a first-map v5 save or, when there is no anchor, an item is on the cursor or the v5
@@ -342,7 +343,7 @@ Saves live in `<profile>/saves/`. The profile root is the MM6 user path resolved
 `~/Library/Application Support/Enroth Continuum/Profiles/MM6` on macOS and `~/.enroth-continuum/mm6` on Linux. A RAM
 user filesystem gives no root and no saves.
 
-`isMM6SaveSlot` admits three name forms: `saveNNN.ec6`, `autosave.ec6` and `quicksaveN.ec6`. Each slot is a primary
+`isMM6SaveSlot` admits four name forms: `saveNNN.ec6`, `autosave.ec6`, `crashsave.ec6` and `quicksaveN.ec6`. Each slot is a primary
 file and a `<slot>.bak` backup.
 
 Write rules (`MM6V5FirstMapNativeSlotPolicy.cpp` and `writeAtomicSaveFileForSchema` in `MM6AtomicSaveFile.cpp`):

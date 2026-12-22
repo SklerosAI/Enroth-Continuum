@@ -26,7 +26,8 @@ inline constexpr std::string_view unfinishedActionSaveRefusal = "Saving is unava
 /** Status line shown when a save is refused because the save already in its slot needs mods that are off or missing. */
 inline constexpr std::string_view incompatibleSlotSaveRefusal = "Not saved. The save in this slot needs mods that are off or missing.";
 
-enum class SessionSaveBoundary { QuickInput, PausedSaveMenu, BeforeTransition };
+/** Crash admits what QuickInput admits and leaves the Save menu's preselected slot alone. */
+enum class SessionSaveBoundary { QuickInput, PausedSaveMenu, BeforeTransition, Crash };
 /** Synchronous full capture/atomic publication. Returns success only after receipt and durable bytes agree. */
 bool saveSession(std::string_view slot, std::string_view title, SessionSaveBoundary boundary);
 /**

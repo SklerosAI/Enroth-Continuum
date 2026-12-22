@@ -14,6 +14,7 @@
 #include "Engine/Components/Trace/EngineTraceRecorder.h"
 #include "Engine/Components/Trace/EngineTraceStateAccessor.h"
 #include "Engine/Components/Trace/EngineTracePlayer.h"
+#include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 
 #include "Core/Trace/EventTrace.h"
@@ -92,6 +93,7 @@ int runPlay(const OpenEnrothOptions &options) {
 }
 
 int runOpenEnroth(const OpenEnrothOptions &options) {
+    setCrashAutosaveEnabled(true);
     GameStarter(options).run();
     return 0;
 }

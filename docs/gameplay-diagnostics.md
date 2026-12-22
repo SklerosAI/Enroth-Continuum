@@ -48,11 +48,26 @@ record incomplete. Recording failure does not kill the game. A crash can leave a
 recent unflushed data. Inspect status before relying on a journal. A clean session requires the supervisor's final
 complete state and the engine's stopped state with equal accepted and written sequence counts and no reported gap.
 
+## Crash autosave
+
+The journal holds no save, so a crash also writes the game into a dedicated save slot, `crashsave.mm7`,
+`crashsave.ec6` or `crashsave.mm8`. The Load menu shows it as "Crash autosave" and the Save menu doesn't offer it.
+Each crash replaces it through the title's own save path, and no other slot changes. Its previous contents become the
+slot's backup, as with any other slot. There is no prompt.
+
+The save runs when an exception escapes the game loop, on the game thread, after unwinding. It is skipped unless the
+party is in play on the game screen, outside the Arena, with no menu open and no map change or load under way. The
+title's own save rules apply on top of that, so MM8 also skips turn-based mode and unfinished actions, and MM6 skips a
+session it can't save. Failed asserts, aborts and fatal signals such as a segmentation fault write no crash autosave.
+Their handlers run on a broken process, where saving can block on a lock the crashing code holds. Trace playback and
+game tests leave the crash autosave off.
+
 ## Source
 
 - [Atlas recording policy](../launcher/DiagnosticRecording.swift), [launcher](../launcher/AtlasApp.swift)
 - [Supervisor](../tools/engine_diagnostic_recording.py), [tooling controls](../tools/tests/test_engine_diagnostic_recording.py)
 - [Engine observer](../src/Engine/Components/Diagnostics/EngineDiagnosticRecorder.cpp)
 - [Rolling writer](../src/Library/Diagnostics/RollingDiagnosticWriter.cpp)
+- [Crash autosave](../src/Engine/CrashAutosave.cpp)
 
 See also: [Mods and Atlas](mods-and-atlas.md), [Testing](testing.md), [Source and privacy](source-and-privacy.md)

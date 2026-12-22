@@ -416,10 +416,10 @@ static constexpr std::array<std::string_view, 3> mm8UnreadableSavesFilters = {
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseQuickSave", "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseSaveMenu",
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseLoadMenu",
 };
-static constexpr std::array<std::string_view, 5> mm8SavePolicyFilters = {
+static constexpr std::array<std::string_view, 6> mm8SavePolicyFilters = {
     "MM8SaveBoundaries.DISABLED_QuickSaveWhileWalking", "MM8SaveBoundaries.DISABLED_TurnBasedModeRefusesSaving",
     "MM8SaveBoundaries.DISABLED_ModalScreensIgnoreQuickSave", "MM8SaveBoundaries.DISABLED_TargetedSpellRefusesQuickSave",
-    "MM8Arena.DISABLED_LeavingSaysNothingAboutSaving",
+    "MM8Arena.DISABLED_LeavingSaysNothingAboutSaving", "MM8SaveBoundaries.DISABLED_CrashAutosaveWritesOnlyItsOwnSlot",
 };
 static constexpr std::string_view mm8WalkingSaveProfileWriteFilter = "MM8WalkingSaveProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8WalkingSaveProfileFilters = {

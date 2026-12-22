@@ -26,6 +26,7 @@
 #include "Engine/AttackList.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
@@ -87,6 +88,27 @@ static std::map<std::string, std::string> files() {
         result.emplace(name, std::string(ufs->read("saves/" + name).str()));
     }
     return result;
+}
+
+static std::string crashAutosaveBytes() {
+    // Bytes of the crash autosave, empty while there is none.
+    const auto all = files();
+    const auto found = all.find("crashsave.mm8");
+    return found == all.end() ? std::string() : found->second;
+}
+
+static std::map<std::string, std::string> otherSaves() {
+    // Every file in the saves folder but the crash autosave and its backup, with its bytes.
+    auto result = files();
+    std::erase_if(result, [](const auto &file) { return file.first.starts_with("crashsave."); });
+    return result;
+}
+
+static void crashGame(EngineController &game) {
+    // An exception leaves the code that runs the game, the way one leaves the game loop when the game crashes.
+    game.runGameRoutine([] {
+        EXPECT_THROW(callWithCrashAutosave([] { throw Exception("Test crash"); }), Exception);
+    });
 }
 
 static std::string onlyQuickSave() {
@@ -815,6 +837,44 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_TargetedSpellRefusesQuickSave) {
     EXPECT_EQ(health.size(), 2); // First Aid healed once.
     EXPECT_EQ(health.front(), 1);
     EXPECT_EQ(mana.size(), 2);
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_CrashAutosaveWritesOnlyItsOwnSlot) {
+    // A crash in play saves into the crash autosave, which the Load menu shows. A crash off the game screen, or while
+    // the crash autosave is off as it is for tests, saves nothing. No other save changes.
+    MM_AT_SCOPE_EXIT(setCrashAutosaveEnabled(false));
+    createClassProfileHero(game);
+    auto screen = tapes.screen();
+    auto crashSlot = tapes.custom([] { return save_boundary_test::crashAutosaveBytes(); });
+    auto others = tapes.custom([] { return save_boundary_test::otherSaves(); });
+    auto selection = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+
+    save_boundary_test::crashGame(game);
+    game.tick(100); // Five game minutes pass.
+    setCrashAutosaveEnabled(true);
+    save_boundary_test::crashGame(game);
+    game.tick(100);
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+    save_boundary_test::crashGame(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(100); // The character screen closes and five more game minutes pass.
+    save_boundary_test::crashGame(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME));
+    EXPECT_EQ(crashSlot.size(), 3); // None, then the first crash on, then the last one replaced it.
+    EXPECT_TRUE(crashSlot.front().empty());
+    EXPECT_EQ(save_boundary_test::saved("crashsave.mm8")->header().title(), crashAutosaveTitle);
+    EXPECT_EQ(others.size(), 1);
+    EXPECT_TRUE(others.front().contains("autosave.mm8")); // The new game's autosave.
+    EXPECT_EQ(selection.size(), 1); // The Save menu still preselects what it did.
+    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle; });
 }
 
 GAME_TEST(MM8WalkingSaveProfile, DISABLED_WriteProfile) {

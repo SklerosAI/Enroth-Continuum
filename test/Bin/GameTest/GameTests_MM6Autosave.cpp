@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -26,6 +27,7 @@
 
 #include "Application/GameConfig.h"
 
+#include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
@@ -62,6 +64,7 @@
 
 #include "Library/Platform/Application/PlatformApplication.h"
 
+#include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
 
 #include "MM6CampaignChain.h"
@@ -119,6 +122,32 @@ static std::string slotSummary(const std::filesystem::path &path) {
         return {};
     const mm6::SaveContainer container = mm6::decodeSaveContainer(fileBytes(path));
     return fmt::format("v{} {}", container.version, mm6::decodeMetadataSections(container).header.mapFileName);
+}
+
+static mm6::SaveHeaderFields crashAutosaveHeader(const std::filesystem::path &profile) {
+    // Header of the profile's crash autosave, empty while there is none.
+    const std::filesystem::path path = profile / "saves/crashsave.ec6";
+    if (!std::filesystem::exists(path))
+        return {};
+    return mm6::decodeMetadataSections(mm6::decodeSaveContainer(fileBytes(path))).header;
+}
+
+static std::map<std::string, std::vector<std::uint8_t>> otherSaveFiles(const std::filesystem::path &profile) {
+    // Every file in the profile's saves folder but the crash autosave and its backup, with its bytes.
+    std::map<std::string, std::vector<std::uint8_t>> result;
+    for (const auto &entry : std::filesystem::directory_iterator(profile / "saves")) {
+        const std::string name = entry.path().filename().string();
+        if (!name.starts_with("crashsave."))
+            result.emplace(name, fileBytes(entry.path()));
+    }
+    return result;
+}
+
+static void crashGame(EngineController &game) {
+    // An exception leaves the code that runs the game, the way one leaves the game loop when the game crashes.
+    game.runGameRoutine([] {
+        EXPECT_THROW(callWithCrashAutosave([] { throw Exception("Test crash"); }), Exception);
+    });
 }
 
 static void startNewGameThroughInput(EngineController &game, bool minotaurs = false) {
@@ -1138,6 +1167,51 @@ GAME_TEST(MM6InGameSave, BountyKillSurvivesAutosave) {
                              std::string()));
     EXPECT_EQ(goldTape, tape(200, 1900)); // A level 17 monster.
     EXPECT_EQ(slotTape, tape("", "v7 oute3.odm"));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameSave, CrashAutosaveWritesOnlyItsOwnSlot) {
+    // A crash in play saves into the crash autosave, which the Load menu shows. A crash off the game screen, or while
+    // the crash autosave is off as it is for tests, saves nothing. No other save changes.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    MM_AT_SCOPE_EXIT(setCrashAutosaveEnabled(false));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+
+    startNewGameThroughInput(game);
+    auto screen = tapes.screen();
+    auto crashName = tapes.custom([&] { return crashAutosaveHeader(profile).displayName; });
+    auto crashTicks = tapes.custom([&] { return crashAutosaveHeader(profile).playingTicks; });
+    auto others = tapes.custom([&] { return otherSaveFiles(profile); });
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+
+    crashGame(game);
+    game.tick(100); // Five game minutes pass.
+    setCrashAutosaveEnabled(true);
+    crashGame(game);
+    game.tick(100);
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+    crashGame(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(100); // The character screen closes and five more game minutes pass.
+    crashGame(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME));
+    EXPECT_EQ(crashName, tape(std::string(), std::string(crashAutosaveTitle)));
+    ASSERT_EQ(crashTicks.size(), 3); // None, then the first crash on, then the last one replaced it.
+    EXPECT_LT(crashTicks[1], crashTicks[2]);
+    EXPECT_EQ(others.size(), 1);
+    EXPECT_TRUE(others.front().contains("autosave.ec6")); // The new game's autosave.
+    EXPECT_CONTAINS(texts.flatten(), [](const DrawnText &text) { return text.text == crashAutosaveTitle; });
     game.runGameRoutine([&] {
         mm6::disarmFirstMapManualSave();
         mm6::testing::setNativeProfileRootForTest({});

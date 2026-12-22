@@ -14,6 +14,7 @@
 #include "GUI/UI/Houses/MM8AdventurersInn.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/CrashAutosave.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
@@ -187,7 +188,7 @@ int Game::run() {
 
         // Here we're still running the rest of the loops as usual.
         uGameState = GAME_STATE_PLAYING;
-        if (!loop()) {
+        if (!callWithCrashAutosave([this] { return loop(); })) {
             break;
         } else {
             startingState = "MainMenu";

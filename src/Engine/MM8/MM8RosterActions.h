@@ -35,7 +35,6 @@ enum class RosterActionResult {
     ROSTER_ACTION_TURN_BASED,
     ROSTER_ACTION_FIRST_MEMBER,
     ROSTER_ACTION_LAST_MEMBER,
-    ROSTER_ACTION_NOT_ENOUGH_GOLD,
 };
 
 /** Returns copied stable identities, in native roster order. Unbound custom metadata never becomes a live offer. */

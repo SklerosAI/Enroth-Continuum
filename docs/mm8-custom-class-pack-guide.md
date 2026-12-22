@@ -207,7 +207,6 @@ references reuse existing MM8 assets.
       "spells": [],
       "health": 19,
       "mana": 20,
-      "hireCost": 50,
       "classForm": {
         "id": "test.pack:base",
         "version": 11
@@ -244,7 +243,6 @@ references reuse existing MM8 assets.
       "spells": [],
       "health": 19,
       "mana": 20,
-      "hireCost": 50,
       "classForm": {
         "id": "test.pack:base",
         "version": 11
@@ -381,11 +379,10 @@ For an existing campaign:
    does not append the new instances.
 2. Visit an Adventurer's Inn and choose **New configured recruits**. Select the new instances after inspecting their
    class previews, then choose **Add to campaign**.
-3. Choose a checkpoint in the ordinary Save menu. Admission creates the selected bodies inactive and unpaid while
-   preserving existing characters. Canceling before that save leaves the campaign unchanged.
-4. Select an admitted recruit from the Inn's retained offers and hire them. This example charges 50 gold on the first
-   hire. Dismissal retains the character, and their first-hire receipt makes later rehire free. Make room first if
-   all five occupied slots are filled.
+3. Choose a checkpoint in the ordinary Save menu. Admission creates the selected bodies inactive while preserving
+   existing characters. Canceling before that save leaves the campaign unchanged.
+4. Select an admitted recruit from the Inn's retained offers and hire them for free. Dismissal retains the character.
+   Make room first if all five occupied slots are filled.
 
 A new game with this pack creates the configured additional bodies at reset, already inactive in the retained bank.
 Use the Inn's ordinary offers to hire them. This example leaves the starting protagonist native.

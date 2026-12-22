@@ -348,13 +348,11 @@ static void earnCustomProfileReceipts(EngineController &game, TestController &te
     const auto beta = catalog->findDefinition("test.extra:cleric");
     ASSERT_TRUE(alpha);
     ASSERT_TRUE(beta);
-    ASSERT_GT(alpha->hireCost, 0);
-    ASSERT_GT(beta->hireCost, 0);
     ASSERT_TRUE(beta->requiredQuestBit);
     if (alpha->requiredQuestBit)
         pParty->_questBits.set(static_cast<QuestBit>(*alpha->requiredQuestBit));
     pParty->_questBits.set(static_cast<QuestBit>(*beta->requiredQuestBit)); // Declared original provider prerequisite.
-    pParty->SetGold(4321 + alpha->hireCost + beta->hireCost);
+    pParty->SetGold(4321);
     pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
     auto owners = tapes.custom([native, additional] { return customProfileOwners(*pParty, native, additional); });
     auto order = tapes.custom(customProfileOrder);
@@ -389,11 +387,11 @@ static void earnCustomProfileReceipts(EngineController &game, TestController &te
     EXPECT_EQ(owners, tape(owners.front(), firstPaid, bothPaid));
     EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 50}, std::vector<size_t>{0, 50, 51},
         std::vector<size_t>{0, 51}, std::vector<size_t>{0}));
-    EXPECT_EQ(gold, tape(4321 + alpha->hireCost + beta->hireCost, 4321 + beta->hireCost, 4321));
+    EXPECT_EQ(gold, tape(4321));
     EXPECT_EQ(quest, tape(quest.front()));
     EXPECT_EQ(held, tape(held.front()));
     game.goToGame();
-    // A settled first-hire receipt bypasses only this definition prerequisite and fee, per availableInnRecruitOffers.
+    // A settled first-hire receipt bypasses only this definition prerequisite, per availableInnRecruitOffers.
     pParty->_questBits.reset(static_cast<QuestBit>(*beta->requiredQuestBit));
     testing::Test::RecordProperty("actual_custom_first_hires", 2);
     testing::Test::RecordProperty("actual_custom_dismissals", 2);

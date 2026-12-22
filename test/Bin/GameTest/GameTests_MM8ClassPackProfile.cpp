@@ -134,7 +134,7 @@ void assertPackState(const Party &party, bool followed) {
     const auto &order = followed ? pack_test::followupOrder : pack_test::initialOrder;
     for (size_t slot = 0; slot < 5; ++slot)
         EXPECT_EQ(party.pCharacters.rosterIdAt(slot), order[slot]);
-    EXPECT_EQ(party.GetGold(), followed ? 4271 : 4321);
+    EXPECT_EQ(party.GetGold(), 4321);
     EXPECT_FALSE(party._questBits[activePromotionQuest]);
     EXPECT_TRUE(party._questBits[visiblePromotionTopic]);
     EXPECT_TRUE(party.pCharacters.mm8FirstHirePaid(50));
@@ -435,7 +435,7 @@ GAME_TEST(MM8ClassPackProfile, DISABLED_WriteProfile) {
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 5u);
     EXPECT_EQ(pParty->pCharacters.rosterIdAt(4), 50u);
-    EXPECT_EQ(pParty->GetGold(), gold - 50);
+    EXPECT_EQ(pParty->GetGold(), gold);
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
     game.tick();
@@ -499,7 +499,7 @@ GAME_TEST(MM8ClassPackProfile, DISABLED_ContinueProfile) {
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(51));
-    EXPECT_EQ(pParty->GetGold(), 4271);
+    EXPECT_EQ(pParty->GetGold(), 4321);
     game.runGameRoutine([&] { pack_test::setOrder(pack_test::followupOrder, 1); });
     const auto before = std::make_unique<Party>(*pParty);
     enterAuthoredPromotionHouse(game);

@@ -119,6 +119,7 @@ static int recruitFace(const mm8::PortraitRules &rules, Class cls) {
 }
 
 static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider(bool readManifest = true, bool invalidManifest = false) {
+    // Both definitions still set the hiring fees that older recruit packs had.
     const auto &native = engine->_mm8SessionResources->view();
     const MM8ExtendedCharacterContext context{native.portraits, native.inventory, native.presentation, native.beacons};
     mm8::CustomRecruitRules rules;
@@ -251,7 +252,7 @@ static void hireNativesAndKnight(EngineController &game, std::initializer_list<i
     expected.insert(expected.end(), natives.begin(), natives.end());
     expected.push_back(knight);
     ASSERT_EQ(customRecruitOrder(), expected);
-    ASSERT_EQ(pParty->GetGold(), 150);
+    ASSERT_EQ(pParty->GetGold(), 200);
 }
 
 static constexpr QuestBit firstDeliveryDone = static_cast<QuestBit>(8); // Set only by global event 12, the first Dagger Wound delivery hand-in.
@@ -410,17 +411,13 @@ GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedB
     enterCustomRecruitInn(game);
     ASSERT_TRUE(hasCustomOffer("Extra Knight"));
     EXPECT_FALSE(hasCustomOffer("Extra Cleric"));
-    selectCustomOffer(game, "Extra Knight");
-    game.pressGuiButton("MM8Inn_Hire");
-    game.tick();
-    EXPECT_EQ(pParty->pCharacters.size(), 1u);
     EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(*knight));
-    pParty->SetGold(200);
+    selectCustomOffer(game, "Extra Knight");
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 2u);
     EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), *knight);
-    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_EQ(pParty->GetGold(), 0);
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(*knight));
     auto marked = mm8::addItemById(&record->inventory, static_cast<ItemId>(1));
     ASSERT_TRUE(marked);
@@ -446,13 +443,13 @@ GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedB
     game.tick();
     ASSERT_TRUE(inspection->displayedCharacter()->inventory.find(static_cast<ItemId>(1)));
     EXPECT_EQ(pParty->pCharacters.size(), 1u);
-    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_EQ(pParty->GetGold(), 0);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
-    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_EQ(pParty->GetGold(), 0);
     EXPECT_EQ(&pParty->pCharacters[1], record);
     EXPECT_EQ(record->health, 17);
     EXPECT_EQ(record->uSkillPoints, 5);
@@ -494,7 +491,7 @@ GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenReh
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 2u);
-    EXPECT_EQ(pParty->GetGold(), 175);
+    EXPECT_EQ(pParty->GetGold(), 200);
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(*cleric));
     pParty->_questBits.reset(static_cast<QuestBit>(500));
     game.pressGuiButton("Game_Character2");
@@ -503,7 +500,7 @@ GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenReh
     selectCustomOffer(game, "Extra Cleric");
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
-    EXPECT_EQ(pParty->GetGold(), 175);
+    EXPECT_EQ(pParty->GetGold(), 200);
     EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), *cleric);
 }
 
@@ -569,7 +566,6 @@ static void checkConfiguredPreview(EngineController &game, TestController &test,
     registered.classForm = form.identity.form;
     registered.portrait = registered.voice = recruitFace(native.portraits, registered.classType);
     registered.level = 3;
-    registered.hireCost = 50;
     auto legacy = registered;
     legacy.identity.id = "test.preview:native";
     legacy.name = "Native recruit";
@@ -708,7 +704,7 @@ GAME_TEST(MM8CustomRecruits, CharacterRecordDismissRetainsConfiguredBodyAndInnRe
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 2u);
-    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_EQ(pParty->GetGold(), 200);
     EXPECT_EQ(&pParty->pCharacters[1], &member);
     EXPECT_EQ(member.health, 17);
     EXPECT_EQ(member.uSkillPoints, 5);
@@ -720,7 +716,7 @@ GAME_TEST(MM8CustomRecruits, CharacterRecordDismissRetainsConfiguredBodyAndInnRe
 
 GAME_TEST(MM8CustomRecruits, FullPartyRefusesEveryHireUntilAMemberLeavesThenTheRecruitTakesTheFifthSlot) {
     // A full party refuses a configured recruit on every try, also after leaving the Inn and coming back, without
-    // charging her fee or recording her first hire. Dismissing a member frees the fifth slot for her.
+    // recording her first hire. Dismissing a member frees the fifth slot for her, and she joins for free.
     game.goToMainMenu();
     auto replacement = customRecruitProvider();
     auto previous = std::move(engine->_mm8SessionResources);
@@ -754,7 +750,7 @@ GAME_TEST(MM8CustomRecruits, FullPartyRefusesEveryHireUntilAMemberLeavesThenTheR
     test.stopTaping();
     EXPECT_EQ(order, tape(std::vector<size_t>{0, 2, 3, 4, *knight}, std::vector<size_t>{0, 2, 3, *knight},
         std::vector<size_t>{0, 2, 3, *knight, *cleric}));
-    EXPECT_EQ(gold, tape(150, 125));
+    EXPECT_EQ(gold, tape(200));
     EXPECT_EQ(receipts, tape(std::vector<int>{1, 0}, std::vector<int>{1, 1}));
     EXPECT_CONTAINS(status, std::string("Your party is full."));
 }
@@ -776,7 +772,7 @@ GAME_TEST(MM8CustomRecruits, FifthSlotRecruitKeepsHerBodyThroughATempleTripAndAF
     ASSERT_FALSE(::testing::Test::HasFatalFailure());
     hireCustomOffer(game, "Extra Cleric");
     ASSERT_EQ(customRecruitOrder(), (std::vector<size_t>{0, 2, 3, *knight, *cleric}));
-    ASSERT_EQ(pParty->GetGold(), 125);
+    ASSERT_EQ(pParty->GetGold(), 200);
     Character &fifth = pParty->pCharacters.rosterAt(*cleric);
     auto marked = mm8::addItemById(&fifth.inventory, static_cast<ItemId>(1)); // Declared retained-inventory marker.
     ASSERT_TRUE(marked);
@@ -808,7 +804,7 @@ GAME_TEST(MM8CustomRecruits, FifthSlotRecruitKeepsHerBodyThroughATempleTripAndAF
     test.stopTaping();
     EXPECT_EQ(order, tape(std::vector<size_t>{0, 2, 3, *knight, *cleric}, std::vector<size_t>{0, 2, 3, *knight},
         std::vector<size_t>{0, 2, 3, *knight, *cleric}));
-    EXPECT_EQ(gold, tape(125));
+    EXPECT_EQ(gold, tape(200));
     EXPECT_EQ(items.front().size(), 1u);
     EXPECT_EQ(items, tape(items.front()));
     EXPECT_EQ(receipts, tape(std::vector<int>{1, 1}));
@@ -818,23 +814,21 @@ GAME_TEST(MM8CustomRecruits, FifthSlotRecruitKeepsHerBodyThroughATempleTripAndAF
 
 GAME_TEST(MM8CustomRecruits, QuestRecruitIsOfferedOnlyOnceTheFirstDeliveryIsHandedIn) {
     // A configured recruit who needs a quest bit isn't offered at the Inn until the party earns it. Handing in the first
-    // Dagger Wound delivery earns her bit, and she then joins for her fee.
+    // Dagger Wound delivery earns her bit, and she then joins.
     game.goToMainMenu();
     const auto &native = engine->_mm8SessionResources->view();
     auto replacement = manifestRecruitProvider(native, recruitManifest(native.portraits, {
         {"test.extra:alpha", "test.extra:knight", "Extra Knight", CLASS_MM8_KNIGHT, ""},
         {"test.extra:courier", "test.extra:courier", "Extra Courier", CLASS_MM8_CLERIC,
-         fmt::format(R"(,"hireCost":30,"requiredQuestBit":{})", std::to_underlying(firstDeliveryDone))}}), *native.classForms);
+         fmt::format(R"(,"requiredQuestBit":{})", std::to_underlying(firstDeliveryDone))}}), *native.classForms);
     auto previous = std::move(engine->_mm8SessionResources);
     engine->_mm8SessionResources = std::move(replacement);
     ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
     createCustomRecruitHero(game);
     const auto courier = pParty->pCharacters.mm8RosterForInstance("test.extra:courier");
     ASSERT_TRUE(courier);
-    pParty->SetGold(100); // Declared purse that covers her fee.
     auto offers = tapes.custom(innOfferNames);
     auto order = tapes.custom(customRecruitOrder);
-    auto gold = tapes.gold();
     auto delivered = tapes.questBit(firstDeliveryDone);
     auto paid = tapes.custom([courier = *courier] { return pParty->pCharacters.mm8FirstHirePaid(courier); });
     test.startTaping();
@@ -862,57 +856,50 @@ GAME_TEST(MM8CustomRecruits, QuestRecruitIsOfferedOnlyOnceTheFirstDeliveryIsHand
     EXPECT_EQ(offers, tape(none, innRows({"Extra Knight"}), none, innRows({"Extra Knight", "Extra Courier"}), innRows({"Extra Knight"})));
     EXPECT_EQ(delivered, tape(false, true));
     EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}, std::vector<size_t>{0, 2, *courier}));
-    EXPECT_EQ(gold, tape(100, 70));
     EXPECT_EQ(paid, tape(false, true));
 }
 
-GAME_TEST(MM8CustomRecruits, FeeThePartyCannotPayKeepsItsGoldAndLeavesTheRecruitAtTheInn) {
-    // A configured recruit stays at the Inn while the party is one gold short of her fee, and the party keeps its gold.
-    // A purse holding exactly the fee hires her and empties it.
+GAME_TEST(MM8CustomRecruits, RecruitWhoseFileStillSetsAFeeJoinsAPartyWithNoGold) {
+    // A configured recruit joins a party with no gold, also when her recruits.json still sets a hiring fee, and the Inn
+    // shows no fee while she is selected.
     game.goToMainMenu();
     auto replacement = customRecruitProvider();
     auto previous = std::move(engine->_mm8SessionResources);
     engine->_mm8SessionResources = std::move(replacement);
     ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
-    for (int purse : {49, 50}) {
-        SCOPED_TRACE(purse);
-        const bool affordable = purse == 50;
-        game.goToMainMenu();
-        createCustomRecruitHero(game);
-        const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
-        ASSERT_TRUE(knight);
-        pParty->SetGold(purse); // Declared purse beside the knight's 50 gold fee.
-        ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
-        auto offers = tapes.custom(innOfferNames);
-        auto order = tapes.custom(customRecruitOrder);
-        auto gold = tapes.gold();
-        auto paid = tapes.custom([knight = *knight] { return pParty->pCharacters.mm8FirstHirePaid(knight); });
-        auto status = tapes.statusBar();
-        test.startTaping();
-        game.tick();
-        hireCustomOffer(game, "Extra Knight");
-        test.stopTaping();
-        EXPECT_EQ(offers, affordable ? tape(innRows({"Extra Knight"}), innRows({})) : tape(innRows({"Extra Knight"})));
-        EXPECT_EQ(order, affordable ? tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}) : tape(std::vector<size_t>{0}));
-        EXPECT_EQ(gold, affordable ? tape(50, 0) : tape(49));
-        EXPECT_EQ(paid, affordable ? tape(false, true) : tape(false));
-        if (affordable) {
-            EXPECT_MISSES(status, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
-        } else {
-            EXPECT_CONTAINS(status, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
-        }
-    }
+    createCustomRecruitHero(game);
+    const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
+    ASSERT_TRUE(knight);
+    pParty->SetGold(0);
+    ASSERT_NO_FATAL_FAILURE(enterCustomRecruitInn(game));
+    auto order = tapes.custom(customRecruitOrder);
+    auto gold = tapes.gold();
+    auto paid = tapes.custom([knight = *knight] { return pParty->pCharacters.mm8FirstHirePaid(knight); });
+    auto status = tapes.statusBar();
+    auto drawn = tapes.drawnTexts();
+    test.startTaping();
+    game.tick();
+    hireCustomOffer(game, "Extra Knight");
+    test.stopTaping();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}));
+    EXPECT_EQ(gold, tape(0));
+    EXPECT_EQ(paid, tape(false, true));
+    EXPECT_MISSES(status, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+    const auto text = drawn.flatten();
+    const std::string summaryName = fmt::format("{}: {}", localization->str(LSTR_NAME), "Extra Knight");
+    EXPECT_TRUE(std::ranges::any_of(text, [&](const DrawnText &line) { return line.text == summaryName; }));
+    EXPECT_FALSE(std::ranges::any_of(text, [](const DrawnText &line) { return line.text.find("Hiring fee") != std::string::npos; }));
 }
 
-GAME_TEST(MM8CustomRecruits, PlacedRecruitPaysOnceAtHerInnAndRejoinsAnotherInnForFreeAfterAReload) {
+GAME_TEST(MM8CustomRecruits, PlacedRecruitJoinsAtHerInnAndRejoinsAnotherInnAfterAReload) {
     // A configured recruit placed at the Ravenshore Inn isn't offered at Dagger Wound before her first hire. She joins at
-    // Ravenshore for her fee and leaves the offers. A reload keeps her in the party with the fee settled, and once she is
-    // dismissed at Dagger Wound she is offered there and rejoins for free.
+    // Ravenshore and leaves the offers. A reload keeps her in the party with her first hire settled, and once she is
+    // dismissed at Dagger Wound she is offered there and rejoins.
     game.goToMainMenu();
     const auto &native = engine->_mm8SessionResources->view();
     auto replacement = manifestRecruitProvider(native, recruitManifest(native.portraits, {
         {"test.extra:alpha", "test.extra:knight", "Extra Knight", CLASS_MM8_KNIGHT,
-         fmt::format(R"(,"hireCost":50,"placement":{{"house":{},"map":"out02.odm"}})", std::to_underlying(customRecruitInn))},
+         fmt::format(R"(,"placement":{{"house":{},"map":"out02.odm"}})", std::to_underlying(customRecruitInn))},
         {"test.extra:beta", "test.extra:cleric", "Extra Cleric", CLASS_MM8_CLERIC, ""}}), *native.classForms);
     auto previous = std::move(engine->_mm8SessionResources);
     engine->_mm8SessionResources = std::move(replacement);
@@ -920,12 +907,10 @@ GAME_TEST(MM8CustomRecruits, PlacedRecruitPaysOnceAtHerInnAndRejoinsAnotherInnFo
     createCustomRecruitHero(game);
     const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
     ASSERT_TRUE(knight);
-    pParty->SetGold(200); // Declared purse that covers her fee.
     const MapId daggerWound = pMapTable->GetMapInfo("out01.odm");
     const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
     auto offers = tapes.custom(innOfferNames);
     auto order = tapes.custom(customRecruitOrder);
-    auto gold = tapes.gold();
     auto paid = tapes.custom([knight = *knight] { return pParty->pCharacters.mm8FirstHirePaid(knight); });
     auto maps = tapes.map();
     test.startTaping();
@@ -946,7 +931,6 @@ GAME_TEST(MM8CustomRecruits, PlacedRecruitPaysOnceAtHerInnAndRejoinsAnotherInnFo
     const std::vector<std::string> both = innRows({"Extra Knight", "Extra Cleric"});
     EXPECT_EQ(offers, tape(none, cleric, none, both, cleric, none, cleric, both, cleric));
     EXPECT_EQ(order, tape(std::vector<size_t>{0}, std::vector<size_t>{0, *knight}, std::vector<size_t>{0}, std::vector<size_t>{0, *knight}));
-    EXPECT_EQ(gold, tape(200, 150));
     EXPECT_EQ(paid, tape(false, true));
     EXPECT_EQ(maps, tape(daggerWound, ravenshore, daggerWound));
 }

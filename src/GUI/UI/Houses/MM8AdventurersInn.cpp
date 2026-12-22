@@ -149,8 +149,8 @@ void GUIWindow_MM8AdventurersInn::drawConfiguredPreview(const mm8::CustomRecruit
     drawPreviewText(assets->pFontArrus.get(), definition.name, {200, 144, 228, 24}, frameRect);
     drawPreviewText(assets->pFontArrus.get(), className, {200, 168, 228, 36}, frameRect);
     drawPreviewText(assets->pFontArrus.get(), description, {200, 208, 228, 72}, frameRect);
-    drawPreviewText(assets->pFontArrus.get(), fmt::format("Level {} | Born {}\nHiring fee: {} gold",
-        definition.level, definition.birthYear, definition.hireCost), {200, 294, 228, 38}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), fmt::format("Level {} | Born {}", definition.level, definition.birthYear),
+        {200, 294, 228, 38}, frameRect);
 }
 
 GUIWindow_MM8AdventurersInn::GUIWindow_MM8AdventurersInn(HouseId houseId) : GUIWindow_House(houseId) {
@@ -350,8 +350,6 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleCli
             else
                 engine->_statusBar->setEvent(result == mm8::RosterActionResult::ROSTER_ACTION_FULL ?
                     "Your party is full." : "Recruitment is unavailable during turn-based combat.");
-        } else if (result == mm8::RosterActionResult::ROSTER_ACTION_NOT_ENOUGH_GOLD) {
-            engine->_statusBar->setEvent(localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
         }
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_DISMISS && pParty->hasActiveCharacter()) {
@@ -421,7 +419,7 @@ void GUIWindow_MM8AdventurersInn::Update() {
     if (_admissionMode) {
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, "Add configured recruits", frameRect);
         drawPreviewText(assets->pFontArrus.get(),
-            "Select recruits, then save.\nThey start inactive and unpaid.", {200, 80, 228, 56}, frameRect);
+            "Select recruits, then save.\nThey start inactive.", {200, 80, 228, 56}, frameRect);
         if (_previewAdmission) {
             const auto found = std::ranges::find(_newOffers, *_previewAdmission, &mm8::CustomRecruitInstance::instanceId);
             if (found != _newOffers.end()) {
@@ -434,13 +432,7 @@ void GUIWindow_MM8AdventurersInn::Update() {
         // recruits read-only and forces the body view independently of a previously inspected jewelry tab.
         Character preview = _selected ? pParty->pCharacters.rosterAt(_selected->binding.rosterIndex) : pParty->activeCharacter();
         CharacterUI_DrawPaperdoll(&preview, false);
-        std::string biography = preview.mm8Biography;
-        if (_selected && _selected->binding.rosterIndex >= 50 && customRecruits()) {
-            const auto definition = customRecruits()->findDefinition(_selected->binding.definitionId);
-            if (definition && !pParty->pCharacters.mm8FirstHirePaid(_selected->binding.rosterIndex))
-                biography = fmt::format("Hiring fee: {} gold\n{}", definition->hireCost, biography);
-        }
-        drawRecruitSummary(preview, biography, _newOffers.empty() ? 334 : 307, frameRect);
+        drawRecruitSummary(preview, preview.mm8Biography, _newOffers.empty() ? 334 : 307, frameRect);
     }
     render->DrawQuad2D(assets->getLocalizedIcon("but24u"), mm8InnExitPosition);
     if (!_admissionMode && _selected)

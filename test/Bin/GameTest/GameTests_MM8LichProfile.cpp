@@ -118,7 +118,7 @@ void assertState(bool continued) {
     assertVacant(pParty->pCharacters.rosterAt(50).inventory.vacantItem(0), 71, 83);
     assertVacant(pParty->pCharacters.rosterAt(50).inventory.vacantItem(1), 73, 85);
     assertVacant(pParty->pPickedItem, 79, 89);
-    EXPECT_EQ(pParty->GetGold(), continued ? 4271 : 9950);
+    EXPECT_EQ(pParty->GetGold(), continued ? 4321 : 10000);
 }
 
 void assertPacket(std::string_view file, bool continued) {
@@ -173,7 +173,7 @@ GAME_TEST(MM8LichProfile, DISABLED_WriteProfile) {
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
     ASSERT_EQ(pParty->pCharacters.rosterIdAt(4), 50u);
-    EXPECT_EQ(pParty->GetGold(), 9950);
+    EXPECT_EQ(pParty->GetGold(), 10000);
     game.goToGame();
     game.runGameRoutine([] {
         auto item = mm8::addItemById(&pParty->pCharacters.rosterAt(50).inventory, questItem);
@@ -233,7 +233,7 @@ GAME_TEST(MM8LichProfile, DISABLED_ContinueProfile) {
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 5u);
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(51));
-    EXPECT_EQ(pParty->GetGold(), 4271);
+    EXPECT_EQ(pParty->GetGold(), 4321);
     game.goToGame();
     game.runGameRoutine([] {
         const std::array<size_t, 5> later = {50, 7, 0, 3, 51};

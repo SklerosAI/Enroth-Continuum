@@ -59,9 +59,11 @@ class-compatible body templates and stable bindings. They do not borrow the mani
 Schema version 1 uses `game: "mm8"`, a `definitions` array and an `instances` array. Each definition supplies `id`,
 positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` and explicit `equipment: "none"`.
 Optional fields are `biography`, `level`, `birthYear`, `experience`, `skillPoints`, seven native-order `stats`,
-`skills`, `spells`, `health`, `mana`, `hireCost`, `requiredQuestBit`, `placement`, `appearance` and `compatibleVersions`. Skill rows use native skill number, learned
-level and mastery. Spell rows use native spell numbers. Unknown properties refuse rather than becoming ignored mod
-settings. The input is bounded to 1 MiB.
+`skills`, `spells`, `health`, `mana`, `requiredQuestBit`, `placement`, `appearance` and `compatibleVersions`. Skill
+rows use native skill number, learned level and mastery. Spell rows use native spell numbers. Unknown properties
+refuse rather than becoming ignored mod settings. The one exception is
+`hireCost`, which older files set. It loads with a warning and is ignored, because recruits join for free. The input
+is bounded to 1 MiB.
 A name is 1 to 31 bytes without control characters, and a biography is at most 649 bytes. Each skill is listed once,
 at rank 1 to 63 and a mastery the class reaches. Each spell needs its school among the skills, at the mastery its
 spellbook needs. A racial ability's spells need Novice to Grandmaster in order, as racial training unlocks them.
@@ -86,8 +88,8 @@ inventory, progression and occupied-party view as vanilla characters. The active
 
 The ordinary Inn lists eligible inactive custom bodies beside native offers. It resolves delayed actions by copied
 instance/definition/version keys and rechecks the current body before changing membership. Availability may require
-one existing quest bit, and the first hire may charge a fee. Its independent first-hire receipt makes subsequent
-rehire free and preserves availability even if that initial quest predicate later clears. Dismissal preserves the
+one existing quest bit. Hiring is free, as it is for native recruits. The independent first-hire receipt preserves
+availability after the first hire even if that initial quest predicate later clears. Dismissal preserves the
 retained body, including inactive inventory and progression. Custom offers never write native roster quest receipts.
 
 A `placement` of `{"house": <id>, "map": "<lowercase map file>"}` limits the first hire to one Inn. The map is part

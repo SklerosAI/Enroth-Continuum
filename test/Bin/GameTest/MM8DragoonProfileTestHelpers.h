@@ -58,7 +58,6 @@ inline void expectProvider() {
     EXPECT_EQ(definition->classForm, mm8::dragoonClass(false).form);
     EXPECT_EQ(definition->identity.definitionVersion, 1u);
     EXPECT_EQ(definition->name, recruitName);
-    EXPECT_EQ(definition->hireCost, 0); // Omitted default; no named recruitment economy is invented by this fixture.
     EXPECT_FALSE(definition->requiredQuestBit);
     EXPECT_EQ(resources.customRecruits->instances().size(), 2u); // The fixture and the built-in Valkyrie.
     EXPECT_EQ(resources.portraits.nativeClasses.at(definition->portrait) / 2, 2); // Native Knight appearance.

@@ -75,9 +75,9 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         throw Exception("MM8 custom recruit factory requires a copied class catalog");
     const auto native = nativeClass(definition.classType);
     if (!native || definition.level < 1 || definition.level > UINT16_MAX || definition.birthYear < 0 ||
-        definition.birthYear > currentYear || definition.hireCost < 0 || definition.experience < 0 ||
+        definition.birthYear > currentYear || definition.experience < 0 ||
         (definition.requiredQuestBit && (*definition.requiredQuestBit < 1 || *definition.requiredQuestBit > 512)))
-        throw Exception("MM8 custom recruit has invalid class, progression or hiring rules");
+        throw Exception("MM8 custom recruit has invalid class, progression or quest rules");
     if (currentYear < 1172 || currentYear > 100000)
         throw Exception("MM8 custom recruit needs matching copied calendar and stat rules");
     const auto &classRules = rules.classForms->resolve(*native, definition.classForm).rules;
@@ -424,7 +424,8 @@ static CustomRecruitBuiltins parseCustomRecruitManifest(const Blob &manifest) {
             }
             if (value.contains("health")) definition.health = manifestInt(value.at("health"));
             if (value.contains("mana")) definition.mana = manifestInt(value.at("mana"));
-            if (value.contains("hireCost")) definition.hireCost = manifestInt(value.at("hireCost"));
+            if (value.contains("hireCost"))
+                MM_WARNING("MM8 recruit '{}' sets a hireCost, which is ignored. Recruits join for free.", definition.identity.id);
             if (value.contains("requiredQuestBit")) definition.requiredQuestBit = manifestInt(value.at("requiredQuestBit"));
             if (value.contains("placement")) {
                 const Json &placement = value.at("placement");

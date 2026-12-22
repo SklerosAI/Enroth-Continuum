@@ -179,47 +179,23 @@ GAME_TEST(MM8Valkyrie, OnlyTheRavenshoreInnOffersHerFromANewGame) {
     }
 }
 
-GAME_TEST(MM8Valkyrie, HiringHerIsFreeAndBringsALevelFiveDragoon) {
-    // Valkyrie's first hire is free, and she joins as a level 5 human Dragoon with Novice Spear, Air, Plate and Water.
+GAME_TEST(MM8Valkyrie, SheJoinsWithExactlyTheSheetHerDefinitionGives) {
+    // Valkyrie joins for free with her defined name, biography, class, race, face, voice, level, progression, stats,
+    // skills and spells. She carries nothing and arrives rested.
     if (!enabled())
         return;
     ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
     pParty->SetGold(1000);
     auto gold = tapes.gold();
     auto party = tapes.custom([] { return static_cast<int>(pParty->pCharacters.size()); });
-    test.startTaping();
-    ASSERT_NO_FATAL_FAILURE(hireValkyrie(game));
-    test.stopTaping();
-    EXPECT_EQ(gold, tape(1000));
-    EXPECT_EQ(party, tape(1, 2));
-    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(*valkyrieRoster()));
-    const Character &valkyrie = pParty->pCharacters[1];
-    EXPECT_EQ(valkyrie.name, "Valkyrie");
-    EXPECT_EQ(mm8::characterClassIdentity(valkyrie), mm8::dragoonClass(false));
-    EXPECT_EQ(localization->className(valkyrie), "Dragoon");
-    EXPECT_EQ(valkyrie.uLevel, 5);
-    EXPECT_EQ(valkyrie.GetRace(), RACE_HUMAN);
-    EXPECT_EQ(valkyrie.uCurrentFace, 3);
-    EXPECT_EQ(valkyrie.uVoiceID, 3);
-    EXPECT_EQ(valkyrie.inventory.size(), 0);
-    for (int native = 0; native < mm8::kSkillCount; ++native) {
-        const Skill skill = *mm8::engineSkill(native);
-        const bool learned = skill == SKILL_SPEAR || skill == SKILL_AIR || skill == SKILL_PLATE || skill == SKILL_WATER;
-        EXPECT_EQ(valkyrie.getSkillValue(skill), learned ? CombinedSkillValue::novice() : CombinedSkillValue::none()) << native;
-    }
-}
-
-GAME_TEST(MM8Valkyrie, SheJoinsWithExactlyTheSheetHerDefinitionGives) {
-    // A hired Valkyrie has her defined name, biography, class, level, progression, stats, skills and spells.
-    // She carries nothing and arrives rested.
-    if (!enabled())
-        return;
-    ASSERT_NO_FATAL_FAILURE(createClassProfileHero(game));
-    auto party = tapes.custom([] { return static_cast<int>(pParty->pCharacters.size()); });
+    auto paid = tapes.custom([] { return pParty->pCharacters.mm8FirstHirePaid(*valkyrieRoster()); });
     auto name = tapes.custom(secondMember([](const Character &member) { return member.name; }));
     auto biography = tapes.custom(secondMember([](const Character &member) { return member.mm8Biography; }));
     auto className = tapes.custom(secondMember([](const Character &member) { return localization->className(member); }));
     auto classIdentity = tapes.custom(secondMember([](const Character &member) { return mm8::characterClassIdentity(member); }));
+    auto race = tapes.custom(secondMember([](const Character &member) { return std::optional(member.GetRace()); }));
+    auto face = tapes.custom(secondMember([](const Character &member) { return static_cast<int>(member.uCurrentFace); }));
+    auto voice = tapes.custom(secondMember([](const Character &member) { return static_cast<int>(member.uVoiceID); }));
     auto level = tapes.custom(secondMember([](const Character &member) { return static_cast<int>(member.uLevel); }));
     auto experience = tapes.custom(secondMember([](const Character &member) { return member.experience; }));
     auto skillPoints = tapes.custom(secondMember([](const Character &member) { return member.uSkillPoints; }));
@@ -252,11 +228,16 @@ GAME_TEST(MM8Valkyrie, SheJoinsWithExactlyTheSheetHerDefinitionGives) {
     }));
     test.startTaping();
     ASSERT_NO_FATAL_FAILURE(hireValkyrie(game));
+    EXPECT_EQ(gold, tape(1000));
     EXPECT_EQ(party, tape(1, 2));
+    EXPECT_EQ(paid, tape(false, true));
     EXPECT_EQ(name, tape(std::string(), std::string("Valkyrie")));
     EXPECT_EQ(biography, tape(std::string(), mm8::valkyrieRecruit().definitions[0].biography));
     EXPECT_EQ(className, tape(std::string(), std::string("Dragoon")));
     EXPECT_EQ(classIdentity, tape(mm8::ClassFormIdentity(), mm8::dragoonClass(false)));
+    EXPECT_EQ(race, tape(std::optional<Race>(), std::optional(RACE_HUMAN)));
+    EXPECT_EQ(face, tape(0, 3));
+    EXPECT_EQ(voice, tape(0, 3));
     EXPECT_EQ(level, tape(0, 5));
     EXPECT_EQ(experience, tape(uint64_t{0}, uint64_t{10000}));
     EXPECT_EQ(skillPoints, tape(0, 20));

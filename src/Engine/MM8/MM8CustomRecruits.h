@@ -62,7 +62,6 @@ struct CustomRecruitDefinition {
     std::vector<SpellId> spells;
     std::optional<int> health;
     std::optional<int> mana;
-    int hireCost = 0;
     std::optional<int> requiredQuestBit;
     std::optional<RecruitVenue> placement; // Absent means every Adventurer's Inn.
     std::optional<AppearanceRef> appearance; // Registered look for `portrait`. Without that art the native face is used.

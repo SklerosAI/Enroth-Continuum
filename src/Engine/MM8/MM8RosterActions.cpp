@@ -250,15 +250,9 @@ RosterActionResult recruitRosterCharacter(Party &party, const RecruitOffer &offe
         return RosterActionResult::ROSTER_ACTION_TURN_BASED;
     if (party.pCharacters.size() >= 5)
         return RosterActionResult::ROSTER_ACTION_FULL;
-    const auto definition = custom->findDefinition(binding->definitionId);
-    const int cost = party.pCharacters.mm8FirstHirePaid(binding->rosterIndex) ? 0 : definition->hireCost;
-    if (party.GetGold() < cost)
-        return RosterActionResult::ROSTER_ACTION_NOT_ENOUGH_GOLD;
     auto members = activeRosterIds(party);
     members.push_back(binding->rosterIndex);
     publishRosterMapping(party, members);
-    if (cost)
-        party.TakeGold(cost);
     party.pCharacters.setMM8FirstHirePaid(binding->rosterIndex, true);
     return RosterActionResult::ROSTER_ACTION_JOINED;
 }

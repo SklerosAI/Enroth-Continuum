@@ -80,13 +80,12 @@ static mm8::CustomRecruitDefinition recruitDefinition(std::string id = "test:kni
     definition.level = 3;
     definition.skills = {{SKILL_BODYBUILDING, CombinedSkillValue(4, MASTERY_EXPERT)},
         {SKILL_MEDITATION, CombinedSkillValue(3, MASTERY_NOVICE)}};
-    definition.hireCost = 250;
     return definition;
 }
 
 static std::string manifest() {
     return R"({"version":1,"game":"mm8","definitions":[{"id":"test:knight","version":3,"name":"Example",
-        "nativeClass":4,"portrait":0,"voice":0,"equipment":"none","level":3,"hireCost":250,
+        "nativeClass":4,"portrait":0,"voice":0,"equipment":"none","level":3,
         "skills":[{"skill":27,"level":4,"mastery":2},{"skill":28,"level":3,"mastery":1}]}],
         "instances":[{"id":"test:hero","definition":"test:knight","version":3}]})";
 }
@@ -517,7 +516,6 @@ UNIT_TEST(MM8CustomRecruits, ValkyrieIsAFreeLevelFiveDragoonPlacedAtRavenshore) 
     EXPECT_EQ(definition.identity.id, mm8::valkyrieDefinitionId);
     EXPECT_EQ(builtins.instances[0].instanceId, mm8::valkyrieInstanceId);
     EXPECT_EQ(definition.name, "Valkyrie");
-    EXPECT_EQ(definition.hireCost, 0);
     EXPECT_FALSE(definition.requiredQuestBit);
     EXPECT_EQ(definition.placement, (std::optional<mm8::RecruitVenue>(mm8::RecruitVenue{static_cast<HouseId>(185), "out02.odm"})));
     MemoryFileSystem files("valkyrie");
@@ -735,25 +733,22 @@ UNIT_TEST(MM8CustomRecruits, ManifestCompatibleVersionsAreDistinctAndEarlier) {
     }
 }
 
-UNIT_TEST(MM8CustomRecruits, ManifestQuestBitAndFeeStayInsideTheirDomains) {
-    // A recruits.json quest bit names one of the 512 party quest bits and a hiring fee is never negative. Anything else
-    // refuses the whole file.
+UNIT_TEST(MM8CustomRecruits, ManifestQuestBitStaysInsideItsDomain) {
+    // A recruits.json quest bit names one of the 512 party quest bits. Anything else refuses the whole file.
     const auto context = recruitContext();
     const auto rules = recruitRules();
-    for (int bit : {1, 512}) {
-        Json source = Json::parse(manifest());
-        source["definitions"][0]["requiredQuestBit"] = bit;
-        source["definitions"][0]["hireCost"] = 0;
-        const auto definition = mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, rules).findDefinition("test:knight");
-        ASSERT_TRUE(definition);
-        EXPECT_EQ(definition->requiredQuestBit, std::optional<int>(bit));
-        EXPECT_EQ(definition->hireCost, 0);
-    }
-    for (const auto &[field, bad] : std::vector<std::pair<std::string, Json>>{{"requiredQuestBit", 0}, {"requiredQuestBit", 513},
-         {"requiredQuestBit", -1}, {"requiredQuestBit", "8"}, {"hireCost", -1}, {"hireCost", 2.5}}) {
-        Json invalid = Json::parse(manifest());
-        invalid["definitions"][0][field] = bad;
-        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(invalid.dump()), context, rules), Exception) << field << bad.dump();
+    for (int bit : {1, 512})
+        EXPECT_EQ(parsedDefinition(manifestWith("requiredQuestBit", bit)).requiredQuestBit, std::optional<int>(bit));
+    for (const Json &bad : std::vector<Json>{0, 513, -1, "8"})
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(manifestWith("requiredQuestBit", bad)), context, rules), Exception) << bad.dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ManifestHireCostIsIgnored) {
+    // Recruits join for free. A hiring fee in an older recruits.json still loads, and the recruit is the same as without it.
+    const auto free = mm8::parseCustomRecruitCatalog(Blob::fromString(manifest()), recruitContext(), recruitRules()).initialBody("test:knight");
+    for (const Json &fee : std::vector<Json>{50, 0, -1, 2.5, "50"}) {
+        const auto catalog = mm8::parseCustomRecruitCatalog(Blob::fromString(manifestWith("hireCost", fee)), recruitContext(), recruitRules());
+        EXPECT_TRUE(std::ranges::equal(catalog.initialBody("test:knight").bytes(), free.bytes())) << fee.dump();
     }
 }
 

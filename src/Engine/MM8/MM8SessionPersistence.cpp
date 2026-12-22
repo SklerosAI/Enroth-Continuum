@@ -204,8 +204,14 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         const MM8StagedSession staged(bytes, resources);
         MM8SessionBackingCommit receipt(*pParty, staged);
         std::string selection(slot); // Allocate success metadata before durable publication.
-        writeSessionFile(GameTitle::MM8, *profile, slot,
-            std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), resources);
+        try {
+            writeSessionFile(GameTitle::MM8, *profile, slot,
+                std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), resources);
+        } catch (const SessionCompatibilityError &error) {
+            // The new bytes were staged above, so the refusal comes from the slot's existing primary or backup.
+            MM_WARNING("MM8 save slot '{}' holds a save these resources refuse: {}", slot, error.what());
+            throw SessionSaveRefusal(incompatibleSlotSaveRefusal);
+        }
         if (!receipt.commit())
             throw Exception("MM8 save bytes were written but the live session changed before receipt publication");
         if (boundary != SessionSaveBoundary::BeforeTransition)

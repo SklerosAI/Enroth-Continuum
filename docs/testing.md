@@ -674,6 +674,11 @@ racial help, unchanged mana and the native 460-pixel spell-popup width.
 record before rehiring it. The ordinary `MM8CustomProfile` writer, reader and retained-resave processes preserve
 a retained biography and opaque item backing. The reader inspects the inactive custom body after a fresh load,
 with changed definition defaults and an inserted instance, before saving the separate custom-only occupied order.
+`MM8CustomProfile.DISABLED_RefuseRemovedManifest` runs after `VerifyRetainedProfile` with the profile's whole
+`mods` directory moved out, which is how a player removes the recruit file. The Load menu hides every custom slot.
+A new game and a trip into the Abandoned Temple try to write over the custom autosave. Both are refused, the trip's
+status line names the off mods, and every save file keeps its bytes. The runner then puts the same manifest back
+and runs `VerifyRetainedProfile` again, which loads the untouched custom save.
 
 The exact `MM8CustomProfile.DISABLED_CaptureRetainedInspection` filter admits hidden GL with its marked disposable
 profile and ordinary startup recruit manifest. `MM8_RELOADED_INSPECTION_CAPTURE_STEM` writes Stats, Inventory,

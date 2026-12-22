@@ -111,7 +111,10 @@ not enter an existing saved session automatically. Builtins are the exception. L
 enabled built-in recruit appends her after the retained bodies, as a new game would have created her, before the
 packet is staged. Nothing is written until the player saves, and a campaign that cannot take her loads unchanged.
 The Inn's configured-recruit admission list never offers builtins. Retained capture preserves original body backing and refuses
-missing or incompatible definitions before publication. Current runtime verification is tracked separately in
+missing or incompatible definitions before publication. A save whose definitions are missing is hidden from the
+Load menu. A save that would write over it is refused with a status line saying that the save in the slot needs mods
+that are off or missing. The slot keeps its file, and putting the definitions back makes it load again. Current
+runtime verification is tracked separately in
 [MM8 status](mm8-status.md) and the [full checklist](mm8-full-implementation-todo.md).
 
 The [MM7 Dragoon](mm7-dragoon.md) is the reference for the requested class-level extension: distinct skill ceilings,

@@ -21,7 +21,9 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -762,4 +764,42 @@ GAME_TEST(MM8CustomProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(extension.occupiedInstanceIds, (std::vector<std::string>{std::string(betaId), std::string(alphaId)}));
     assertCustomProfilePacket("save000.mm8", true);
     assertCustomProfilePacket("quicksave1.mm8", true);
+}
+
+GAME_TEST(MM8CustomProfile, DISABLED_RefuseRemovedManifest) {
+    // Saving over a slot whose save needed the removed recruits.json was refused as "MM8 save could not be confirmed.",
+    // as if the file were broken.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_FALSE(ufs->exists(mm8::customRecruitManifestPath));
+    std::vector<std::pair<std::string, std::string>> files;
+    for (const auto &entry : ufs->ls("saves"))
+        files.emplace_back(entry.name, std::string(ufs->read(fmt::format("saves/{}", entry.name)).str()));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    for (std::string_view slot : {"autosave.mm8", "quicksave0.mm8", "quicksave1.mm8", "save000.mm8"}) {
+        EXPECT_FALSE(std::ranges::contains(saveLoadMenu()->slots(), slot, &SavegameSlot::fileName)) << slot;
+        EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), slot, engine->_mm8SessionResources->view()),
+            mm8::SessionCompatibilityError) << slot;
+    }
+    game.goToMainMenu();
+    createCustomProfileHero(game); // The new party's autosave meets the retained custom autosave.
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] { engine->config->debug.NoDamage.setValue(noDamage); });
+    engine->config->debug.NoDamage.setValue(true); // Protection during actual-door placement, not combat acceptance.
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    auto status = tapes.statusBar();
+    auto maps = tapes.map();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, temple)); // The departure autosave meets it again.
+    test.stopTaping();
+    EXPECT_EQ(maps, tape(island, temple));
+    EXPECT_CONTAINS(status, std::string(mm8::incompatibleSlotSaveRefusal));
+    EXPECT_MISSES(status, std::string("MM8 save could not be confirmed."));
+    ASSERT_EQ(ufs->ls("saves").size(), files.size());
+    for (const auto &[name, bytes] : files)
+        EXPECT_EQ(ufs->read(fmt::format("saves/{}", name)).str(), bytes) << name;
 }

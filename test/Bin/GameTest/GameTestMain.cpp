@@ -36,6 +36,7 @@ static constexpr std::string_view mm8CustomProfileWriteFilter = "MM8CustomProfil
 static constexpr std::string_view mm8CustomProfileReadFilter = "MM8CustomProfile.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8CustomProfileVerifyFilter = "MM8CustomProfile.DISABLED_VerifyRetainedProfile";
 static constexpr std::string_view mm8CustomProfileCaptureFilter = "MM8CustomProfile.DISABLED_CaptureRetainedInspection";
+static constexpr std::string_view mm8CustomProfileRefuseFilter = "MM8CustomProfile.DISABLED_RefuseRemovedManifest";
 static constexpr std::string_view mm8ClassProfileWriteFilter = "MM8ClassProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 7> mm8ClassProfileFilters = {
     mm8ClassProfileWriteFilter, "MM8ClassProfile.DISABLED_ReloadProfile", "MM8ClassProfile.DISABLED_VerifyRetainedProfile",
@@ -1157,7 +1158,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::contains(mm8SystemsJourneyProfileFilters, filter) ||
             std::ranges::contains(mm8PartyDeathProfileFilters, filter) || std::ranges::contains(mm8MagicGuildProfileFilters, filter) ||
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
-            filter == mm8BorderProfileReadFilter ||
+            filter == mm8BorderProfileReadFilter || filter == mm8CustomProfileRefuseFilter ||
             filter == mm8TransportProfileReadFilter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
             customMm8Profile || questionMm8Profile || cannonMm8Profile || bountyMm8Profile || filter == mm8LichProfileReadFilter;

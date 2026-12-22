@@ -23,6 +23,8 @@ void cancelRosterAdmissionCheckpoint() noexcept;
 inline constexpr std::string_view turnBasedSaveRefusal = "Saving is unavailable in turn-based mode.";
 /** Status line shown when a save is refused because a spell, rest, attack or other action hasn't finished. */
 inline constexpr std::string_view unfinishedActionSaveRefusal = "Saving is unavailable until the current action finishes.";
+/** Status line shown when a save is refused because the save already in its slot needs mods that are off or missing. */
+inline constexpr std::string_view incompatibleSlotSaveRefusal = "Not saved. The save in this slot needs mods that are off or missing.";
 
 enum class SessionSaveBoundary { QuickInput, PausedSaveMenu, BeforeTransition };
 /** Synchronous full capture/atomic publication. Returns success only after receipt and durable bytes agree. */

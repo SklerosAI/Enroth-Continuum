@@ -34,4 +34,24 @@ void removeEdgeFrame(GrayscaleImage *image, uint8_t frameIndex);
  * @return                              Whether the bitmap was recognized and corrected.
  */
 bool fixVoltylBorder(GameTitle title, std::string_view filename, std::string_view original, GrayscaleImage *image);
+
+/**
+ * Sets the 15 pale pixels along the right edge of the food basket in MM8's `scoreBG` to palette index 0. They showed as
+ * a light fringe against the darker top bar. All other pixels are left alone.
+ *
+ * @param image                         Palette indices of the bitmap, 170x23.
+ */
+void removeScoreBackgroundFringe(GrayscaleImage *image);
+
+/**
+ * Removes the pale fringe from the recognized original MM8 `scoreBG` icon, see `removeScoreBackgroundFringe()`.
+ * Unknown, modified and already patched icons remain as supplied.
+ *
+ * @param title                         Title whose `icons.lod` the icon comes from.
+ * @param filename                      Name of the icon, case-insensitive.
+ * @param original                      The icon's `icons.lod` entry, as stored.
+ * @param image                         Decoded palette indices of that entry, corrected in place.
+ * @return                              Whether the icon was recognized and corrected.
+ */
+bool fixScoreBackground(GameTitle title, std::string_view filename, std::string_view original, GrayscaleImage *image);
 } // namespace mm8

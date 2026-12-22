@@ -115,3 +115,24 @@ bool mm8::fixVoltylBorder(GameTitle title, std::string_view filename, std::strin
     removeEdgeFrame(image, 255); // Palette entry 255 of this bitmap is pure black.
     return true;
 }
+
+void mm8::removeScoreBackgroundFringe(GrayscaleImage *image) {
+    assert(image->width() == 170 && image->height() == 23);
+    constexpr std::array<std::pair<int, int>, 15> fringe = {{
+        {39, 11}, {38, 12}, {39, 12}, {37, 13}, {38, 13}, {36, 14}, {37, 14}, {35, 15},
+        {36, 15}, {34, 16}, {35, 16}, {33, 17}, {34, 17}, {32, 18}, {33, 18}
+    }};
+    for (const auto &[x, y] : fringe)
+        (*image)[y][x] = 0;
+}
+
+bool mm8::fixScoreBackground(GameTitle title, std::string_view filename, std::string_view original, GrayscaleImage *image) {
+    if (title != GameTitle::MM8 || !ascii::noCaseEquals(filename, "scorebg"))
+        return false;
+    if (original.size() != 2162 || sha256(original) != "18c59e19098ca9687f8a661b892936dd6e2ab6cc8c2bf4ac23ec916c3877982a")
+        return false;
+    if (image->width() != 170 || image->height() != 23)
+        return false;
+    removeScoreBackgroundFringe(image); // This entry sets the zero-is-transparent flag, so index 0 isn't drawn.
+    return true;
+}

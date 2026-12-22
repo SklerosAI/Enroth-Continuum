@@ -616,6 +616,10 @@ class GameConfig : public Config {
             "MM8 only. Remove the black frame around the recognized original voltylX terrain bitmap, which drew a grid "
             "over every tile of it, as the GrayFace patch does. Modified bitmaps remain as supplied. Read at resource "
             "initialization."};
+        Bool FixMM8ScoreBackground = {this, "fix_mm8_score_background", true,
+            "MM8 only. Remove the pale fringe that the recognized original scoreBG icon draws along the right edge of the "
+            "food basket in the top bar, as the GrayFace patch does. Modified icons remain as supplied. Read at resource "
+            "initialization."};
 
         Bool FixDataFiles = {this, "fix_data_files", true,
             "MM6 only. Apply recognized script and table corrections when loading original game data. "

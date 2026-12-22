@@ -74,13 +74,11 @@ enum GameBuild: String {
     /**
      * MM8 gameplay options Atlas owns, written into the profile's `[gameplay]` section before each launch.
      *
-     * @param chestPages                Whether chest items that don't fit the grid go on further pages.
      * @param monstersBlockingShots     Whether monsters' shots pass through their allies indoors.
      * @return                          Config keys and values, in order.
      */
-    static func mm8GameplayConfig(chestPages: Bool, monstersBlockingShots: Bool) -> [(key: String, value: String)] {
-        [("fix_chest_overflow", chestPages ? "true" : "false"),
-         ("fix_mm8_monsters_blocking_shots", monstersBlockingShots ? "true" : "false")]
+    static func mm8GameplayConfig(monstersBlockingShots: Bool) -> [(key: String, value: String)] {
+        [("fix_mm8_monsters_blocking_shots", monstersBlockingShots ? "true" : "false")]
     }
 
     /**

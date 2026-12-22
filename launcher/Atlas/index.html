@@ -136,10 +136,6 @@
           <span class="pill" id="mm8-horseshoe-choice-status">On</span></div>
           <button class="secondary" id="mm8-horseshoe-choice-toggle">Turn off</button></div>
         <div class="row"><div><strong>Fortune's Turn · MM8</strong><p>Preview and reroll random chest and monster loot, eligible random rewards, bounties, ore exchanges, and successful weapon enchantments. In-game controls switch monster and other loot separately. Taking chest loot ends that chest’s rerolls. Applies on the next MM8 launch.</p><span class="pill" id="mm8-fortunes-turn-status">Off</span></div><button class="secondary" id="mm8-fortunes-turn-toggle">Turn on</button></div>
-        <div class="row"><div><strong>Chest pages · MM8</strong>
-          <p>Show chest items that don't fit the grid on further pages, turned with a Page button above Reroll. Off keeps native chests, where those items stay hidden until room is made. Applies on the next MM8 launch.</p>
-          <span class="pill" id="mm8-chest-pages-status">On</span></div>
-          <button class="secondary" id="mm8-chest-pages-toggle">Turn off</button></div>
         <div class="row"><div><strong>Shots pass allies indoors · MM8</strong>
           <p>Indoors, a monster's shot flies through monsters on its side instead of stopping in mid-air at them, as GrayFace's optional fix does. Off keeps native MM8. Applies on the next MM8 launch.</p>
           <span class="pill" id="mm8-monsters-blocking-shots-status">Off</span></div>
@@ -291,9 +287,6 @@
     safeText('mm8-horseshoe-choice-status',mm8Horseshoe?'On · choose 2–10 points':'Off · native 2 points');
     safeText('mm8-fortunes-turn-toggle',state.mm8FortunesTurn?'Turn off':'Turn on');
     safeText('mm8-fortunes-turn-status',state.mm8FortunesTurn?'On for next MM8 launch':'Off · normal rewards');
-    const mm8ChestPages=state.mm8ChestPages!==false;
-    safeText('mm8-chest-pages-toggle',mm8ChestPages?'Turn off':'Turn on');
-    safeText('mm8-chest-pages-status',mm8ChestPages?'On · overflow on later pages':'Off · native chests');
     safeText('mm8-monsters-blocking-shots-toggle',state.mm8MonstersBlockingShots?'Turn off':'Turn on');
     safeText('mm8-monsters-blocking-shots-status',state.mm8MonstersBlockingShots?'On for next MM8 launch':'Off · native shots');
     safeText('minotaur-cleric-toggle',state.minotaurCleric?'Turn off':'Turn on');
@@ -386,8 +379,6 @@
   document.getElementById('mm8-horseshoe-choice-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-horseshoe-choice-toggle').textContent==='Turn off'?'mm8-horseshoe-choice-off':'mm8-horseshoe-choice-on'));
   document.getElementById('mm8-fortunes-turn-toggle').addEventListener('click',()=>send(document.getElementById('mm8-fortunes-turn-toggle').textContent==='Turn off'?'mm8-fortunes-turn-off':'mm8-fortunes-turn-on'));
-  document.getElementById('mm8-chest-pages-toggle').addEventListener('click',()=>send(
-    document.getElementById('mm8-chest-pages-toggle').textContent==='Turn off'?'mm8-chest-pages-off':'mm8-chest-pages-on'));
   document.getElementById('mm8-monsters-blocking-shots-toggle').addEventListener('click',()=>send(
     document.getElementById('mm8-monsters-blocking-shots-toggle').textContent==='Turn off'?'mm8-monsters-blocking-shots-off':'mm8-monsters-blocking-shots-on'));
   document.getElementById('minotaur-cleric-toggle').addEventListener('click',()=>send(document.getElementById('minotaur-cleric-toggle').textContent==='Turn off'?'minotaur-cleric-off':'minotaur-cleric-on'));

@@ -161,7 +161,8 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
                            bool mm8JuggernautRadius, bool mm8TrashPerception,
                            bool mm8HeartDepartureRewards, bool mm8GuardReload, bool mm8DragonTopic,
                            bool mm8CauriRescue, bool mm8DysonRecruitment, bool mm8EntranceFacing,
-                           bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8VoltylBorder) {
+                           bool mm8SecretPerception, bool mm8BlackmailWererats, bool mm8VoltylBorder,
+                           bool mm8ScoreBackground) {
     minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
@@ -178,6 +179,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm8SecretPerception = mm8SecretPerception;
     _mm8BlackmailWererats = mm8BlackmailWererats;
     _mm8VoltylBorder = mm8VoltylBorder;
+    _mm8ScoreBackground = mm8ScoreBackground;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
     _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
     if (gameTitle == GameTitle::MM8)
@@ -384,7 +386,10 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
         return result;
     }
 
-    LodImage image = lod::decodeImage(archive.read(name));
+    Blob data = archive.read(name);
+    LodImage image = lod::decodeImage(data);
+    if (_mm8ScoreBackground)
+        mm8::fixScoreBackground(_gameTitle, name, data.str(), &image.image);
     if (_gameTitle == GameTitle::MM8 && name == "micon2")
         image.palette.colors[255] = Color(); // Crosshair clear area. Preserve its distinct black outline at index2.
     if (_gameTitle == GameTitle::MM6 && mask.mode == MASK_DEFAULT && isMM6IconBackground(image.palette.colors[0]))

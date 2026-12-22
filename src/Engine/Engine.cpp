@@ -949,7 +949,7 @@ void MM7_LoadLods() {
                               engine->config->gameplay.FixMM8CauriRescue.value(), engine->config->gameplay.FixMM8DysonRecruitment.value(),
                               engine->config->gameplay.FixMM8EntranceFacing.value(), engine->config->gameplay.FixMM8SecretPerception.value(),
                               engine->config->gameplay.FixMM8BlackmailWererats.value(),
-                              engine->config->gameplay.FixMM8VoltylBorder.value());
+                              engine->config->gameplay.FixMM8VoltylBorder.value(), engine->config->gameplay.FixMM8ScoreBackground.value());
 
     // TODO(captainurist):
     // on error in `open` we had this:

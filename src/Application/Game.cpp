@@ -1917,9 +1917,13 @@ void Game::gameLoop() {
                     game_finished = true;
                     continue;
                 } catch (const std::exception &e) {
-                    if (!mm8::returnToTravelDeparture(departureMap))
+                    if (engine->gameTitle() != GameTitle::MM8)
                         throw;
-                    MM_WARNING("Travel from {} failed, the party is back where it left: {}", pMapTable->pInfos[departureMap].fileName, e.what());
+                    MM_WARNING("Travel from {} failed to load its destination: {}", pMapTable->pInfos[departureMap].fileName, e.what());
+                    if (!mm8::recoverFromFailedTravel(departureMap)) {
+                        game_finished = true;
+                        continue;
+                    }
                 }
                 uGameState = GAME_STATE_PLAYING;
                 continue;
@@ -1951,7 +1955,13 @@ void Game::gameLoop() {
                 continue;
             }
             if (engine->gameTitle() == GameTitle::MM8) {
-                mm8::respawnDeadParty();
+                try {
+                    mm8::respawnDeadParty();
+                } catch (const std::exception &e) {
+                    MM_WARNING("The party could not be revived: {}", e.what());
+                    mm8::abandonFailedTravel();
+                    game_finished = true;
+                }
                 continue;
             }
             if (uGameState == GAME_STATE_PARTY_DIED) {

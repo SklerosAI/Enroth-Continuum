@@ -41,6 +41,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8BorderTravel.cpp
         GameTests_MM8DungeonTravel.cpp
         GameTests_MM8TravelSpells.cpp
+        GameTests_MM8TravelFailure.cpp
         GameTests_MM8TravelBoundaryJourney.cpp
         GameTests_MM8ProjectileJourney.cpp
         GameTests_MM8Houses.cpp
@@ -367,6 +368,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM6Houses.cpp)
 set(GAME_TEST_MAIN_HEADERS
         MM8FortuneTestHelpers.h
+        MM8WaterCasterTestHelpers.h
         MM8DragoonTestHelpers.h
         MM8DragoonProfileTestHelpers.h
         MM8StorageProfileTestHelpers.h

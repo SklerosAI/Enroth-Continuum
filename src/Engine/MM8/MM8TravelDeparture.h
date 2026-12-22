@@ -9,21 +9,26 @@ void stageTravelDeparture();
 void forgetTravelDeparture();
 
 /**
- * Rebuilds the map a failed travel left from its parked delta and puts the staged party back on it, then tells
- * the player on the status bar.
+ * Recovers from a map change that failed to load. Rebuilds the map a failed travel left from its parked delta and
+ * puts the staged party back on it, then tells the player on the status bar. When no departure from `departureMap`
+ * was staged in the current session, or the departure fails to load too, the game goes back to the Main Menu,
+ * which tells the player instead.
  *
- * @param departureMap                  Map the party was on when the travel started.
- * @return                              Whether a departure from `departureMap` was staged in the current session.
- *                                      Nothing changes when it wasn't.
+ * @param departureMap                  Map the party was on when the map change started.
+ * @return                              Whether the party is back on its departure. False means the game is leaving
+ *                                      for the Main Menu.
  */
-bool returnToTravelDeparture(MapId departureMap);
+bool recoverFromFailedTravel(MapId departureMap);
+
+/** Takes the game back to the Main Menu after a map failed to load with no departure to return to. */
+void abandonFailedTravel();
 
 namespace testing {
 /**
- * Arms a one-shot failure of the next travel into `map`. The failure comes after the loader has built the map and
- * placed the party, before map events run.
+ * Arms a one-shot failure of the next map load into `map`. The failure comes after the loader has built the map and
+ * placed the party, before map events run. Several maps can be armed at once.
  *
- * @param map                           Destination to fail, `MAP_INVALID` disarms.
+ * @param map                           Map to fail, `MAP_INVALID` disarms every map.
  */
 void setDestinationLoadFailureForTest(MapId map);
 

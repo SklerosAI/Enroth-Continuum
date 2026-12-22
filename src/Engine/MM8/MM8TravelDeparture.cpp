@@ -1,16 +1,22 @@
 #include "MM8TravelDeparture.h"
 
 #include <cstdint>
+#include <exception>
 #include <optional>
+#include <set>
 #include <utility>
 
 #include "Engine/Data/SoundEnums.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
+#include "GUI/UI/UIMainMenu.h"
 #include "GUI/UI/UIStatusBar.h"
+
+#include "Library/Logger/Logger.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -25,7 +31,7 @@ struct TravelDeparture {
 };
 
 static std::optional<TravelDeparture> stagedDeparture;
-static MapId armedDestinationFailure = MAP_INVALID;
+static std::set<MapId> armedDestinationFailures;
 
 void stageTravelDeparture() {
     stagedDeparture = TravelDeparture{engine->_currentLoadedMapId, mm8SessionBackingGeneration(), *pParty};
@@ -35,7 +41,7 @@ void forgetTravelDeparture() {
     stagedDeparture.reset();
 }
 
-bool returnToTravelDeparture(MapId departureMap) {
+static bool returnToTravelDeparture(MapId departureMap) {
     std::optional<TravelDeparture> departure = std::exchange(stagedDeparture, std::nullopt);
     if (!departure || departure->map != departureMap || departure->sessionGeneration != mm8SessionBackingGeneration())
         return false;
@@ -49,14 +55,34 @@ bool returnToTravelDeparture(MapId departureMap) {
     return true;
 }
 
+bool recoverFromFailedTravel(MapId departureMap) {
+    try {
+        if (returnToTravelDeparture(departureMap))
+            return true;
+    } catch (const std::exception &e) {
+        MM_WARNING("The departure could not be rebuilt either: {}", e.what());
+    }
+    abandonFailedTravel();
+    return false;
+}
+
+void abandonFailedTravel() {
+    forgetTravelDeparture();
+    clearMM8SessionBacking(); // The half-loaded world must never become a save.
+    abandonSessionRestore(/* allowUnpublished = */ true);
+    GUIWindow_MainMenu::queueRefusal("The destination could not be loaded. Load a save to continue.");
+}
+
 void testing::setDestinationLoadFailureForTest(MapId map) {
-    armedDestinationFailure = map;
+    if (map == MAP_INVALID)
+        armedDestinationFailures.clear();
+    else
+        armedDestinationFailures.insert(map);
 }
 
 void testing::runArmedDestinationLoadFailureForTest(MapId map) {
-    if (armedDestinationFailure != map)
+    if (!armedDestinationFailures.erase(map))
         return;
-    armedDestinationFailure = MAP_INVALID;
     throw Exception("Destination load failure armed for test");
 }
 

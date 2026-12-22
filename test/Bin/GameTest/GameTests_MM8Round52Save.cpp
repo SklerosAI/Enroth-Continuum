@@ -124,6 +124,7 @@ static std::vector<RefusedState> refusedStates(CastSpellInfo *targeted) {
 static void refuseThenSave(EngineController &game, const RefusedState &state) {
     // The quick save consumer is called on the game thread, because no input holds these states at an F5 boundary.
     SCOPED_TRACE(state.predicate);
+    game.tick(); // The clock moves, so this row's save can't repeat the bytes of the save five rows back.
     game.runGameRoutine([&] {
         ASSERT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
         ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
@@ -148,6 +149,7 @@ static void refuseThenSave(EngineController &game, const RefusedState &state) {
         EXPECT_NE(engine->config->gameplay.QuickSavesCount.value(), counter);
         EXPECT_EQ(engine->_lastLoadedSaveFileName, getCurrentQuickSave());
         EXPECT_NE(profileSaveFiles(), before);
+        EXPECT_EQ(journey_test::saved(getCurrentQuickSave())->party().playing_time, pParty->GetPlayingTime());
     });
 }
 

@@ -1917,8 +1917,7 @@ void Game::gameLoop() {
                     game_finished = true;
                     continue;
                 } catch (const std::exception &e) {
-                    if (engine->gameTitle() != GameTitle::MM8)
-                        throw;
+                    throw;
                     MM_WARNING("Travel from {} failed to load its destination: {}", pMapTable->pInfos[departureMap].fileName, e.what());
                     if (!mm8::recoverFromFailedTravel(departureMap)) {
                         game_finished = true;

@@ -1,8 +1,11 @@
+#include <cstdio>
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Viewport.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/MapEnums.h"
 
 #include "GUI/GUIWindow.h"
@@ -44,4 +47,25 @@ GAME_TEST(MM7FaceReach, DuneBetweenThePartyAndAChestBlocksSpaceAndClick) {
 
     EXPECT_EQ(screenTape, tape(SCREEN_CHEST, SCREEN_GAME, SCREEN_CHEST, SCREEN_GAME));
     EXPECT_EQ(chestTape, tape(4, -1, 4, -1));
+}
+
+GAME_TEST(MM7FaceReach, ProbeDuneClick) {
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    for (int pitch : {0, -10, -20, -30, -40}) {
+        game.goToGame();
+        game.teleportTo(MAP_BRACADA_DESERT, Vec3f(22450, 15560, 244), 231, pitch);
+        game.tick();
+        const Vec3f center = pOutdoor->faces[kDuneChestFront].boundingBox.center();
+        const Pointi point = pCamera3D->Project(pCamera3D->ViewTransform(&center)).toInt();
+        pointMouseAtHiddenFace(game, kDuneChestFront);
+        const Vis_PIDAndDepth pick = engine->PickMouseForInteraction();
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick(2);
+        printf("PROBE dune pitch %d point %d %d viewport %d %d %d %d pick %d depth %.0f screen %d\n", pitch, point.x, point.y,
+               pViewport.x, pViewport.y, pViewport.w, pViewport.h, static_cast<int>(pick.pid.id()), static_cast<float>(pick.depth),
+               static_cast<int>(current_screen_type));
+    }
+    fflush(stdout);
+    FAIL() << "TEMP probe";
 }

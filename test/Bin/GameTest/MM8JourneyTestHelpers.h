@@ -387,7 +387,9 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
         return false;
     };
     std::vector<Vec2f> route;
-    for (int approach = 0; approach < 24; ++approach) {
+    int approach = 0;
+    std::string_view stop = "the approach ran out of rounds";
+    for (; approach < 24; ++approach) {
         std::vector<std::pair<float, int>> candidates;
         for (Actor &actor : pActors) {
             const float distance = (actor.pos - pParty->pos).length();
@@ -481,14 +483,61 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
                 goalDistance = distance;
             }
         }
-        if (goal < 0)
+        if (goal < 0) {
+            stop = "no hostile within 2500 off water with a way clear of the plate";
             break;
+        }
         ASSERT_NO_FATAL_FAILURE(facePoint(game, pActors[goal].pos.xy()));
         route.push_back(pParty->pos.xy());
         tap(game, PlatformKey::KEY_UP, 3);
         ASSERT_LT((pParty->pos.xy() - route.back()).length(), 2000) << "The approach must not cross a transport plate";
     }
-    FAIL() << "No nearby live hostile accepted an attributed ordinary-input hit";
+    std::string report = fmt::format("party=({:.0f},{:.0f},{:.0f}) yaw={} approach steps={} stopped because {}. "
+        "game minutes={} actors={}\n", pParty->pos.x, pParty->pos.y, pParty->pos.z, pParty->_viewYaw, approach, stop,
+        pParty->GetPlayingTime().toMinutes(), pActors.size());
+    int nearby = 0, live = 0, friendly = 0, beyondRadius = 0, plateSkipped = 0, picked = 0;
+    for (Actor &actor : pActors) {
+        const float distance = (actor.pos - pParty->pos).length();
+        if (distance >= 3000)
+            continue;
+        ++nearby;
+        const MonsterHostility relation = actor.GetActorsRelation(nullptr);
+        const bool aboveFloor = actor.pos.z > pParty->pos.z - 200;
+        const bool plate = crossesReturnPlate(pParty->pos.xy(), actor.pos.xy());
+        std::string pick = "not live";
+        if (actor.CanAct()) {
+            try {
+                aimAtActor(game, actor.id);
+                const Pid pid = engine->PickMouseForTargeting().pid;
+                pick = pid == Pid::actor(actor.id) ? "picked" :
+                    fmt::format("picked type {} id {}", std::to_underlying(pid.type()), pid.id());
+            } catch (const Exception &) {
+                pick = "unpointable";
+            }
+            ++live;
+            friendly += relation == HOSTILITY_FRIENDLY;
+            beyondRadius += relation != HOSTILITY_FRIENDLY && distance >= 2500;
+            plateSkipped += relation != HOSTILITY_FRIENDLY && plate;
+            picked += relation != HOSTILITY_FRIENDLY && pick == "picked";
+        }
+        report += fmt::format("  actor={} '{}' at ({:.0f},{:.0f},{:.0f}) distance={:.0f} hp={} canAct={} relation={} "
+            "enemy={} ai={} zFilter={} water={} plateSkip={} pick={}\n", actor.id, actor.GetDisplayName(), actor.pos.x,
+            actor.pos.y, actor.pos.z, distance, actor.hp, actor.CanAct(), std::to_underlying(relation), actor.ActorEnemy(),
+            std::to_underlying(actor.aiState), aboveFloor, pOutdoor->pTerrain.isWaterByPos(actor.pos), plate, pick);
+    }
+    if (!nearby)
+        report += "No actor stands within 3000, so the spawn points may not have produced any by this game time.\n";
+    else if (!live)
+        report += "Every actor within 3000 is dead or can't act.\n";
+    else if (friendly == live)
+        report += "Every live actor within 3000 counts as friendly.\n";
+    else if (beyondRadius == live - friendly)
+        report += "Every live hostile within 3000 stands beyond the 2500 radius.\n";
+    else if (plateSkipped == live - friendly)
+        report += "The plate rule skipped every live hostile within 3000.\n";
+    else if (picked)
+        report += "A hostile can be picked now, so it came into sight only after the approach stopped.\n";
+    FAIL() << "No nearby live hostile accepted an attributed ordinary-input hit\n" << report;
 }
 
 inline void sellStartingSpare(EngineController &game) {

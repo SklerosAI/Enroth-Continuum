@@ -628,6 +628,11 @@ class GameConfig : public Config {
             "Vault of Time stays in place and opens again once its key has been used, as the GrayFace patch does. In vanilla "
             "the pirates came at once and the vault vanished. Modified scripts remain as supplied. Read at resource "
             "initialization."};
+        Bool FixMM8SilverDustCargo = {this, "fix_mm8_silver_dust_cargo", true,
+            "MM8 only. Buying Silver Dust of the Sea from Journey in a recognized original global script marks that cargo "
+            "bought and withdraws the offer, as every other trade cargo does. In vanilla it marked Heartwood of Jadame "
+            "instead, so Journey kept selling the dust at full price. Modified scripts remain as supplied. Read at resource "
+            "initialization."};
 
         Bool FixMM8JuggernautRadius = {this, "fix_mm8_juggernaut_radius", true,
             "MM8 only. Apply the recognized original Juggernaut radius correction so it can fit native doorways. "

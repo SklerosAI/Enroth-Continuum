@@ -1599,6 +1599,16 @@ The corrected entry checks either quest-start alternative and both later quest g
 and party-capacity steps remain intact. The original d19 guard repair and this offer repair compose before publication. The Cauri global repair likewise composes with the independent
 trash-heap operand repair from one recognized original input. Neither accepts arbitrary modified scripts.
 
+The nine trade cargo topics, global events 250 to 266 in steps of two, each set two quest bits when bought. Counting
+n from item 643, bit 250+n marks cargo n bought and bit 259+n withdraws its offer until a sale clears it. The bit
+names in `quests.txt` say the same. Event 262 sells item 649 but sets bits 253 and 262, the bits of item 646 from
+event 256, so nothing in any MM8 script ever sets bits 256 and 265. The GrayFace patch leaves it as is. Default-on
+`gameplay.fix_mm8_silver_dust_cargo` changes those two writes to 256 and 265 in the recognized original `global.evt`
+and composes with the Cauri, trash-heap and Blackmail repairs. Journey then withdraws the Silver Dust of the Sea offer
+after one sale, as the other cargo sellers do. See [the correction](../src/Engine/MM8/MM8QuestDataFixes.cpp),
+[data controls](../src/Engine/MM8/Tests/MM8QuestDataFixes_ut.cpp) and
+[the purchase](../test/Bin/GameTest/GameTests_MM8QuestRepairs.cpp).
+
 ## Native body and class equipment admission
 
 Original MM8 wear admission at `0x49326F` checks appearance separately from class. Native Minotaur faces reject

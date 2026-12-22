@@ -201,6 +201,13 @@ static void clickVaultOfTime(EngineController &game) {
     FAIL() << "Cannot reach the Vault of Time";
 }
 
+static bool silverDustOffered() {
+    // Journey's first topic sells Silver Dust of the Sea.
+    return pDialogueWindow && std::ranges::any_of(pDialogueWindow->vButtons, [](const GUIButton *button) {
+        return button->msg == UIMSG_SelectHouseNPCDialogueOption && button->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_1);
+    });
+}
+
 GAME_TEST(MM8HeartDeparture, ActualNativeHeartPickupAndPortalExitGrantTheSameOnceOnlyRewardWithoutConsumingTheHeart) {
     MM_AT_SCOPE_EXIT(qr::policies(true, true, true));
     for (const auto &heart : qr::hearts) {
@@ -605,6 +612,46 @@ GAME_TEST(MM8RavenshoreEvents, VaultOfTimeStaysOpenAfterItsKeyIsUsed) {
         EXPECT_EQ(keys, tape(1, 0));
         EXPECT_EQ(chest, fixed ? tape(-1, 19, -1, 19, -1) : tape(-1, 19, -1));
         EXPECT_EQ(hidden, fixed ? tape(false) : tape(false, true));
+    }
+}
+
+GAME_TEST(MM8SilverDustCargo, BoughtSilverDustIsNotOfferedAgain) {
+    // Journey kept offering Silver Dust of the Sea after the party bought it, and sold it again at full price.
+    constexpr ItemId silverDust = static_cast<ItemId>(649);
+    auto &config = engine->config->gameplay;
+    MM_AT_SCOPE_EXIT({
+        config.FixMM8SilverDustCargo.setValue(true);
+        reloadGlobalEvents();
+    });
+    for (bool fixed : {true, false}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        config.FixMM8SilverDustCargo.setValue(fixed);
+        reloadGlobalEvents();
+        ASSERT_NO_FATAL_FAILURE(qr::begin(game));
+        pParty->SetGold(10000, true); // The price of two loads.
+        ASSERT_NO_FATAL_FAILURE(pack_test::enterOutdoorHouse(game, "out06.odm", static_cast<HouseId>(369)));
+        ASSERT_NO_FATAL_FAILURE(journey_test::resident(game, 292));
+        auto dust = tapes.totalItemCount(silverDust);
+        auto gold = tapes.gold();
+        auto offered = tapes.custom([] { return silverDustOffered(); });
+        auto dustBought = tapes.questBit(static_cast<QuestBit>(256));
+        auto dustCarried = tapes.questBit(static_cast<QuestBit>(265));
+        auto heartwoodBought = tapes.questBit(static_cast<QuestBit>(253));
+        auto heartwoodCarried = tapes.questBit(static_cast<QuestBit>(262));
+        test.startTaping();
+        game.tick();
+        pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_1);
+        if (silverDustOffered()) // The party buys again if Journey still offers the dust.
+            pack_test::pressHouseDialogue(game, DIALOGUE_SCRIPTED_LINE_1);
+        test.stopTaping();
+        EXPECT_EQ(dust, fixed ? tape(0, 1) : tape(0, 1, 2));
+        EXPECT_EQ(gold, fixed ? tape(10000, 5000) : tape(10000, 5000, 0));
+        EXPECT_EQ(offered, fixed ? tape(true, false) : tape(true));
+        EXPECT_EQ(dustBought, fixed ? tape(false, true) : tape(false));
+        EXPECT_EQ(dustCarried, fixed ? tape(false, true) : tape(false));
+        EXPECT_EQ(heartwoodBought, fixed ? tape(false) : tape(false, true));
+        EXPECT_EQ(heartwoodCarried, fixed ? tape(false) : tape(false, true));
     }
 }
 

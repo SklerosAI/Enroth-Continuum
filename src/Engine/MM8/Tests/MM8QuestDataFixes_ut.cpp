@@ -312,6 +312,42 @@ UNIT_TEST(MM8QuestDataFixes, RavenshorePiratesWaitTwoMonthsAndTheVaultOfTimeStay
     }
 }
 
+UNIT_TEST(MM8QuestDataFixes, SilverDustCargoSetsItsOwnQuestBits) {
+    // Buying Silver Dust of the Sea set Heartwood of Jadame's quest bits, so Journey kept selling the dust.
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << "OPENENROTH_MM8_PATH is not set";
+    const std::string original(data->textData("global.evt").str());
+    // With the Cauri, trash heap and Blackmail options too, the output is the GrayFace patch's global.evt with only
+    // event 262's two quest bit writes changed. The trash heap option alone still gets its own repair.
+    for (const auto &[others, trash, hash] : {
+            std::tuple{false, false, "27585dfb3a7043aa658094c881737d705303afb296afcf7f3213fb9495cfe4dd"},
+            std::tuple{false, true, "904e702f9d7444b2a4ee5c84ebba6a7e3d3a0abbd8bde89b2c91eb5122ab9b14"},
+            std::tuple{true, true, "bfe310b17b701d77ac99ae0ae66aa06e91b34f9f75a964e34bc5ea17593f2296"}}) {
+        SCOPED_TRACE(others);
+        SCOPED_TRACE(trash);
+        const auto patch = [others, trash](GameTitle title, std::string_view bytes) {
+            return mm8::patchedQuestDataFile(title, "global.evt", bytes, false, false, false, others, false, trash, false,
+                                             false, others, false, false, true);
+        };
+        const auto fixed = patch(GameTitle::MM8, original);
+        ASSERT_TRUE(fixed);
+        EXPECT_EQ(sha256(*fixed), hash);
+        EXPECT_EQ(outside(original, {23, 25, 32, 262, 733, 281, 282, 283, 284, 598}),
+                  outside(*fixed, {23, 25, 32, 262, 733, 281, 282, 283, 284, 598}));
+        if (!others && !trash) {
+            EXPECT_EQ(original.size(), fixed->size());
+            EXPECT_EQ(outside(original, {262}), outside(*fixed, {262}));
+        }
+        EXPECT_FALSE(patch(GameTitle::MM8, *fixed));
+        for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+            EXPECT_FALSE(patch(title, original));
+        std::string modified(original);
+        modified.back() ^= 1;
+        EXPECT_FALSE(patch(GameTitle::MM8, modified));
+    }
+}
+
 UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOptionalCombination) {
     const auto data = MM8TestData::open();
     if (!data)
@@ -327,14 +363,14 @@ UNIT_TEST(MM8QuestDataFixes, ChangedSelectedProvidersStayUntouchedUnderEveryOpti
         std::string modified = original;
         modified.back() ^= 1;
         const std::string incoming = modified;
-        for (unsigned options = 0; options < 2048; ++options) {
+        for (unsigned options = 0; options < 4096; ++options) {
             SCOPED_TRACE(options);
             EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, modified,
                 options & 1, options & 2, options & 4, options & 8, options & 16, options & 32, options & 64, options & 128,
-                options & 256, options & 512, options & 1024));
+                options & 256, options & 512, options & 1024, options & 2048));
             EXPECT_EQ(modified, incoming);
         }
         EXPECT_FALSE(mm8::patchedQuestDataFile(GameTitle::MM8, file, original, false, false, false, false, false, false, false,
-                                               false, false, false, false));
+                                               false, false, false, false, false));
     }
 }

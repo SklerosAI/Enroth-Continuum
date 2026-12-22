@@ -140,7 +140,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
                                                    bool heartDepartureRewards, bool guardReload, bool dragonTopic,
                                                    bool cauriRescue, bool dysonRecruitment, bool trashPerception,
                                                    bool entranceFacing, bool secretPerception, bool blackmailWererats,
-                                                   bool guardCalm, bool ravenshoreEvents) {
+                                                   bool guardCalm, bool ravenshoreEvents, bool silverDustCargo) {
     if (title != GameTitle::MM8 || original.size() > 65536)
         return std::nullopt;
     const Script *script = nullptr;
@@ -157,6 +157,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const bool blackmail = blackmailWererats && script->name == "global.evt";
     const bool twoMonths = guardCalm && (script->name == "d19.evt" || script->name == "d22.evt");
     const bool ravenshore = ravenshoreEvents && script->name == "out02.evt";
+    const bool cargo = silverDustCargo && script->name == "global.evt";
     const Entrance *entrance = nullptr;
     for (const auto &candidate : entrances)
         if (entranceFacing && script->name == candidate.name)
@@ -164,10 +165,10 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
     const int stashes = static_cast<int>(std::ranges::count(secretStashes, script->name, &SecretStash::name));
     const bool secret = secretPerception && stashes > 0;
     if ((!heart && !guard && !dragon && !cauri && !dyson && !entrance && !secret && !blackmail && !twoMonths &&
-         !ravenshore) || sha256(original) != script->hash)
+         !ravenshore && !cargo) || sha256(original) != script->hash)
         return std::nullopt;
     // Every optional global transform starts from the same proven original, never from a partially patched provider.
-    const bool global = (cauri || blackmail) && script->name == "global.evt";
+    const bool global = (cauri || blackmail || cargo) && script->name == "global.evt";
     const auto trash = global && trashPerception ? patchedDataFile(title, filename, original, false, true) : std::nullopt;
     if (global && trashPerception && !trash)
         return std::nullopt;
@@ -176,7 +177,7 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         return std::nullopt;
     std::string result;
     int heartEdits = 0, reloadEdits = 0, leaveEdits = 0, topicEdits = 0, cauriEdits = 0, dysonEdits = 0, facingEdits = 0;
-    int secretEdits = 0, blackmailEdits = 0, necromancerEdits = 0, calmEdits = 0, ravenshoreEdits = 0;
+    int secretEdits = 0, blackmailEdits = 0, necromancerEdits = 0, calmEdits = 0, ravenshoreEdits = 0, cargoEdits = 0;
     constexpr int vaultOpened = 126; // Map variable 1, which the original Ravenshore script never uses.
     for (const Record &record : *records) {
         if (blackmail && record.event == 32 && record.step == 14) {
@@ -185,6 +186,14 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
             result += variable(32, 14, 17, 16, 231); // The quest bit d07's map reload reads as the guards' grudge.
             result += exit(32, 15);
             blackmailEdits++;
+            continue;
+        }
+        if (cargo && record.event == 262 && (record.step == 12 || record.step == 13)) {
+            const bool bought = record.step == 12;
+            if (record.bytes != variable(262, record.step, 16, 16, bought ? 253 : 262))
+                return std::nullopt;
+            result += variable(262, record.step, 16, 16, bought ? 256 : 265); // Silver Dust's own bits, 253 and 262 are Heartwood's.
+            cargoEdits++;
             continue;
         }
         if (entrance && record.event == entrance->event && record.opcode == 6) {
@@ -447,7 +456,8 @@ std::optional<std::string> mm8::patchedQuestDataFile(GameTitle title, std::strin
         blackmailEdits != static_cast<int>(blackmail) ||
         reloadEdits != static_cast<int>(guard && script->reload >= 0) || leaveEdits != static_cast<int>(guard && script->leave >= 0) ||
         necromancerEdits != static_cast<int>(guard && script->name == "d19.evt") ||
-        calmEdits != (twoMonths ? (script->name == "d19.evt" ? 1 : 3) : 0) || ravenshoreEdits != (ravenshore ? 3 : 0))
+        calmEdits != (twoMonths ? (script->name == "d19.evt" ? 1 : 3) : 0) || ravenshoreEdits != (ravenshore ? 3 : 0) ||
+        cargoEdits != (cargo ? 2 : 0))
         return std::nullopt;
     return result;
 }

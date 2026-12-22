@@ -431,6 +431,34 @@ UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementPutsMostValuableItemFirst) {
     EXPECT_EQ(placed->grid[1], -1);
 }
 
+UNIT_TEST(MM6ChestGenerationGuard, PlacementPutsQuestItemFirstInEveryOverflowMode) {
+    // A quest item that came after an item filling the chest, or after the chest's area in slot order, had no cell and
+    // was hidden. It gets the cell in both overflow modes.
+    for (mm6::ChestOverflow overflow : {mm6::ChestOverflow::Hidden, mm6::ChestOverflow::Paged}) {
+        mm6::ChestPlacementInput input;
+        input.title = GameTitle::MM6;
+        input.width = 2;
+        input.height = 1;
+        input.rngState = 4;
+        input.overflow = overflow;
+        input.items[0] = {10, 50, 16, 0, 1000};
+        input.items[1] = {450, 50, 16, 0, 0};
+        auto placed = mm6::placeChestItemsDetached(input);
+        ASSERT_TRUE(placed);
+        EXPECT_EQ(placed->grid[0], 2);
+        EXPECT_EQ(placed->grid[1], -1);
+        EXPECT_EQ(placed->drawsConsumed, 192);
+
+        input.width = 1;
+        input.items[0] = {10, 16, 16, 0, 1000};
+        input.items[1] = {};
+        input.items[5] = {450, 16, 16, 0, 0};
+        placed = mm6::placeChestItemsDetached(input);
+        ASSERT_TRUE(placed);
+        EXPECT_EQ(placed->grid[0], 6);
+    }
+}
+
 UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementCompactsWhenScatterShowsLess) {
     // The shuffle puts the first two-cell item in the middle of a four-cell row, leaving no room for the second. Packed
     // from the left, both fit.

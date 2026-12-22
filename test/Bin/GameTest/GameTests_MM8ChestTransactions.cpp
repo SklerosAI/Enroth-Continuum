@@ -44,6 +44,7 @@
 
 static constexpr ItemId kPowerStone = static_cast<ItemId>(618); // MM8's Power Stone, authored in Dagger Wound chest 0.
 static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
+static constexpr ItemId kZircon = static_cast<ItemId>(177); // MM8's Zircon, an ordinary gem.
 static constexpr ItemId kMediumPile = static_cast<ItemId>(188); // MM8's medium gold pile.
 static constexpr int kPileChest = 14; // Ravage Roaming's chest of authored gold piles. Trapped, and the map's lock is 4.
 
@@ -155,21 +156,31 @@ static GUIButton *chestPageButton() {
     return button == pGUIWindow_CurrentChest->vButtons.end() ? nullptr : *button;
 }
 
-static void packChestPastItsPowerStone(int chestId) {
-    // Before the chest is first laid out, fills it with one-cell Amber for every cell of its grid and puts its own Power
-    // Stone after them, so the stone has no room left.
+static void packChestPast(int chestId, Item last) {
+    // Before the chest is first laid out, fills it with one-cell Amber for every cell of its grid and puts the item after
+    // them, so laying the chest out in record order leaves no room for it.
     ChestInventory &inventory = vChests[chestId].inventory;
     const Sizei grid = inventory.gridSize();
     ASSERT_LT(grid.w * grid.h, Inventory::MAX_ITEMS);
     ASSERT_FALSE(vChests[chestId].Initialized());
-    ASSERT_TRUE(inventory.find(kPowerStone));
-    const Item stone = *inventory.find(kPowerStone);
     Item amber;
     mm8::setItemIdIntoNull(&amber, kAmber);
     inventory.clear();
     for (int cell = 0; cell < grid.w * grid.h; cell++)
         inventory.stash(amber);
-    inventory.stash(stone);
+    inventory.stash(last);
+}
+
+static void packChestPastItsPowerStone(int chestId) {
+    ASSERT_TRUE(vChests[chestId].inventory.find(kPowerStone));
+    packChestPast(chestId, *vChests[chestId].inventory.find(kPowerStone));
+}
+
+static void packChestPastAZircon(int chestId) {
+    // Packs the chest past a Zircon that it doesn't ship with.
+    Item zircon;
+    mm8::setItemIdIntoNull(&zircon, kZircon);
+    packChestPast(chestId, zircon);
 }
 
 static std::vector<int> chestArtifacts() {
@@ -904,27 +915,27 @@ GAME_TEST(MM8ChestTransactions, ItemNameLeavesTheStatusBarWithTheMouse) {
 }
 
 GAME_TEST(MM8ChestTransactions, ItemThatDoesNotFitIsOnTheNextPage) {
-    // Items that didn't fit a chest's grid never appeared. The first Dagger Wound chest is packed with Amber until its
-    // Power Stone has no room. With the fix the chest screen has a page button, the stone is on the second page and the
-    // party takes it from there. Without the fix there is no page button and the stone is never shown.
+    // Items that didn't fit a chest's grid never appeared. The first Dagger Wound chest is packed with Amber until a
+    // Zircon has no room. With the fix the chest screen has a page button, the Zircon is on the second page and the
+    // party takes it from there. Without the fix there is no page button and the Zircon is never shown.
     for (bool fix : {false, true}) {
         SCOPED_TRACE(fix);
         test.prepareForNextTest();
         engine->config->gameplay.FixChestOverflow.setValue(fix);
         createClassProfileHero(game);
-        ASSERT_NO_FATAL_FAILURE(packChestPastItsPowerStone(0));
+        ASSERT_NO_FATAL_FAILURE(packChestPastAZircon(0));
         const Sizei grid = vChests[0].inventory.gridSize();
-        const std::string stoneIcon = pItemTable->items[kPowerStone].iconName;
+        const std::string zirconIcon = pItemTable->items[kZircon].iconName;
         const std::string amberIcon = pItemTable->items[kAmber].iconName;
-        const auto stones = [&](const AccessibleVector<DrawnQuad> &quads) {
-            return quads.count([&](const DrawnQuad &quad) { return quad.texture == stoneIcon; });
+        const auto zircons = [&](const AccessibleVector<DrawnQuad> &quads) {
+            return quads.count([&](const DrawnQuad &quad) { return quad.texture == zirconIcon; });
         };
         const auto ambers = [&](const AccessibleVector<DrawnQuad> &quads) {
             return quads.count([&](const DrawnQuad &quad) { return quad.texture == amberIcon; });
         };
         auto pageButtonTape = tapes.custom([] { return chestPageButton() != nullptr; });
         auto pageTape = tapes.custom([] { return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->page() : -1; });
-        auto chestTape = tapes.custom([] { return chestCount(0, kPowerStone); });
+        auto chestTape = tapes.custom([] { return chestCount(0, kZircon); });
         auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
         auto quadsTape = tapes.hudQuads();
         auto screenTape = tapes.screen();
@@ -933,7 +944,7 @@ GAME_TEST(MM8ChestTransactions, ItemThatDoesNotFitIsOnTheNextPage) {
         openDaggerWoundChest(game);
         const auto firstPage = quadsTape.back();
         EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST));
-        EXPECT_EQ(stones(firstPage), 0);
+        EXPECT_EQ(zircons(firstPage), 0);
         EXPECT_EQ(ambers(firstPage), grid.w * grid.h);
         if (!fix) {
             EXPECT_EQ(pageButtonTape, tape(false));
@@ -945,15 +956,52 @@ GAME_TEST(MM8ChestTransactions, ItemThatDoesNotFitIsOnTheNextPage) {
         game.pressGuiButton("Chest_NextPage");
         game.tick();
         const auto secondPage = quadsTape.back();
-        clickChestCell(game, 0, Pointi(0, 0)); // The stone's top left cell on the second page.
+        clickChestCell(game, 0, Pointi(0, 0)); // The Zircon's cell on the second page.
 
-        EXPECT_EQ(stones(secondPage), 1);
+        EXPECT_EQ(zircons(secondPage), 1);
         EXPECT_EQ(ambers(secondPage), 0);
         EXPECT_EQ(pageButtonTape, tape(false, true, false));
         EXPECT_EQ(pageTape, tape(-1, 0, 1, 0));
         EXPECT_EQ(chestTape, tape(1, 0));
-        EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, kZircon));
         EXPECT_EQ(ambers(quadsTape.back()), grid.w * grid.h); // Back on the first page.
+    }
+}
+
+GAME_TEST(MM8ChestTransactions, QuestItemIsLaidOutBeforeTheItemsAheadOfIt) {
+    // A quest item listed after enough other items to fill a chest's grid was left off the grid, so a chest could hide
+    // the item a quest needs. The first Dagger Wound chest is packed with Amber ahead of its Power Stone. The stone is
+    // on the first page in both overflow modes and the party takes it from there.
+    for (bool fix : {false, true}) {
+        SCOPED_TRACE(fix);
+        test.prepareForNextTest();
+        engine->config->gameplay.FixChestOverflow.setValue(fix);
+        createClassProfileHero(game);
+        ASSERT_NO_FATAL_FAILURE(packChestPastItsPowerStone(0));
+        const Sizei grid = vChests[0].inventory.gridSize();
+        const Sizei stoneSize = vChests[0].inventory.find(kPowerStone)->inventorySize();
+        const std::string stoneIcon = pItemTable->items[kPowerStone].iconName;
+        const std::string amberIcon = pItemTable->items[kAmber].iconName;
+        auto stoneCellTape = tapes.custom([] { return gridCellOf(0, kPowerStone); });
+        auto packTape = tapes.custom([] { return packCount(kPowerStone); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto quadsTape = tapes.hudQuads();
+        auto screenTape = tapes.screen();
+        test.startTaping();
+
+        openDaggerWoundChest(game);
+        const auto firstPage = quadsTape.back();
+        const std::pair<int, int> stoneCell = stoneCellTape.back();
+        ASSERT_NE(stoneCell, std::pair(-1, -1));
+        clickChestCell(game, 0, Pointi(stoneCell.first, stoneCell.second));
+
+        EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST));
+        EXPECT_EQ(firstPage.count([&](const DrawnQuad &quad) { return quad.texture == stoneIcon; }), 1);
+        EXPECT_EQ(firstPage.count([&](const DrawnQuad &quad) { return quad.texture == amberIcon; }),
+                  grid.w * grid.h - stoneSize.w * stoneSize.h);
+        EXPECT_EQ(stoneCellTape, tape(std::pair(-1, -1), stoneCell, std::pair(-1, -1)));
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
+        EXPECT_EQ(packTape, tape(0));
     }
 }
 

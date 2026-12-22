@@ -2516,22 +2516,41 @@ static Item mm6CarriedItem(ItemId itemId) {
 }
 
 /**
- * Puts the item a monster carries on the floor where the monster stands. MM6 monsters whose dead sprite is empty leave
- * no corpse to loot, and MM6.exe 0x44C204 drops their item instead.
+ * Puts the items a monster holds on the floor where the monster stands. Monsters whose dead sprite is empty leave no
+ * corpse to loot, and MM6.exe 0x44C204 drops their carried item instead.
  *
  * @param actor                         Monster that has just vanished.
  */
-static void dropCarriedItem(Actor &actor) {
-    if (actor.carriedItemId == ITEM_NULL)
-        return;
-    SpriteObject sprite;
-    sprite.containing_item = mm6CarriedItem(actor.carriedItemId);
-    sprite.spriteId = pItemTable->items[actor.carriedItemId].spriteId;
-    sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
-    sprite.vPosition = actor.pos;
-    sprite.uSectorID = actor.sectorId;
-    sprite.Create(0, 0, 0, 0);
-    actor.carriedItemId = ITEM_NULL;
+static void dropCarriedItems(Actor &actor) {
+    auto drop = [&](const Item &item) {
+        SpriteObject sprite;
+        sprite.containing_item = item;
+        sprite.spriteId = pItemTable->items[item.itemId].spriteId;
+        sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
+        sprite.vPosition = actor.pos;
+        sprite.uSectorID = actor.sectorId;
+        sprite.Create(0, 0, 0, 0);
+    };
+    if (actor.carriedItemId != ITEM_NULL) {
+        Item item;
+        if (engine->gameTitle() == GameTitle::MM6) {
+            item = mm6CarriedItem(actor.carriedItemId);
+        } else {
+            if (engine->gameTitle() == GameTitle::MM8)
+                mm8::setItemIdIntoNull(&item, actor.carriedItemId);
+            else
+                item.itemId = actor.carriedItemId;
+            item.postGenerate(ITEM_SOURCE_MONSTER);
+        }
+        drop(item);
+        actor.carriedItemId = ITEM_NULL;
+    }
+    for (Item &item : actor.items) {
+        if (item.itemId == ITEM_NULL)
+            continue;
+        drop(item);
+        item.Reset();
+    }
 }
 
 //----- (0045976D) --------------------------------------------------------
@@ -2588,8 +2607,7 @@ void Actor::UpdateAnimation() {
             pSpriteFrameTable->InitializeSprite(spriteIds[ANIM_Dead]);
             if (pSpriteFrameTable->pSpriteSFrames[spriteIds[ANIM_Dead]].sprites[0] == nullptr) {
                 aiState = Removed;
-                if (engine->gameTitle() == GameTitle::MM6)
-                    dropCarriedItem(*this);
+                dropCarriedItems(*this);
             } else {
                 currentActionAnimation = ANIM_Dead;
             }
@@ -4101,6 +4119,10 @@ void Actor::LootActor() {
     if (!itemFound || grng->random(100) < 90) {  // for repeatedly get gold and item
         this->Remove();
     }
+}
+
+bool Actor::carriesItem() const {
+    return carriedItemId != ITEM_NULL || std::ranges::any_of(items, [](const Item &item) { return item.itemId != ITEM_NULL; });
 }
 
 bool Actor::canRerollLoot() const {

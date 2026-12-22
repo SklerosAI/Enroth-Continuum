@@ -549,6 +549,51 @@ bool Chest::ChestUI_WritePointedObjectStatusString() {
     }
 }
 
+/**
+ * @param itemId                        Chest item.
+ * @return                              Whether the item is in the artifact, quest item and message scroll part of
+ *                                      MM7's and MM8's `items.txt`, which starts at 500. Scripts ask for items from
+ *                                      all three parts.
+ */
+static bool isChestQuestItem(ItemId itemId) {
+    return std::to_underlying(itemId) >= std::to_underlying(ITEM_FIRST_ARTIFACT);
+}
+
+/**
+ * @param inventory                     Chest inventory.
+ * @param cells                         Grid cells, in the order to try them.
+ * @param size                          Item size in cells.
+ * @return                              First of `cells` where an item of that size can go, if any.
+ */
+static std::optional<Pointi> firstFreeChestCell(const ChestInventory &inventory, std::span<const char> cells, Sizei size) {
+    const int width = inventory.gridSize().w;
+    for (char cell : cells) {
+        const Pointi position(cell % width, cell / width);
+        if (inventory.canAdd(position, size))
+            return position;
+    }
+    return std::nullopt;
+}
+
+/**
+ * @param inventory                     Chest inventory.
+ * @param order                         Indices of stashed items, in the order to lay them out.
+ * @param cells                         Grid cells, in the order to try them.
+ * @return                              Whether every quest item in `order` gets a cell when laid out in that order.
+ */
+static bool questItemsFitInOrder(const ChestInventory &inventory, const std::vector<int> &order, std::span<const char> cells) {
+    ChestInventory trial = inventory;
+    for (int index : order) {
+        InventoryEntry entry = trial.entry(index);
+        const std::optional<Pointi> position = firstFreeChestCell(trial, cells, entry->inventorySize());
+        if (position)
+            trial.add(*position, trial.take(entry));
+        else if (isChestQuestItem(entry->itemId))
+            return false;
+    }
+    return true;
+}
+
 void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     Chest &chest = vChests[uChestID];
 
@@ -571,7 +616,7 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
         chest_cells_map[random_chest_pos] = items_counter;
     }
 
-    Sizei chestSize = chest.inventory.gridSize();
+    std::vector<int> order;
     for (InventoryEntry entry : chest.inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_STASH)
             continue;
@@ -581,28 +626,30 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
             continue;
 
         assert(!isRandomItem(entry->itemId) && "Checking that generated items are valid");
+        order.push_back(entry.index());
+    }
 
+    const std::span<const char> cells(chest_cells_map, uChestArea);
+    if (!questItemsFitInOrder(chest.inventory, order, cells))
+        std::ranges::stable_partition(order, [&](int index) { return isChestQuestItem(chest.inventory.entry(index)->itemId); });
+
+    for (int index : order) {
+        InventoryEntry entry = chest.inventory.entry(index);
         Sizei itemSize = entry->inventorySize();
-        for (int i = 0; i < uChestArea; i++) {
-            Pointi pos(chest_cells_map[i] % chestSize.w, chest_cells_map[i] / chestSize.w);
-
-            if (chest.inventory.canAdd(pos, itemSize)) {
-                // TODO(captainurist): this is a weird place to call postGenerate, and we won't call it for items that
-                //                     end up buried. But it's here b/c we don't want to break the traces, at least now.
-                //                     Redo this properly and write a small test.
-                entry->postGenerate(ITEM_SOURCE_CHEST);
-                if (chest.flags & CHEST_OPENED)
-                    entry->SetIdentified();
-                if (engine->gameTitle() == GameTitle::MM8) {
-                    const int index = entry.index();
-                    Item item = chest.inventory.take(entry);
-                    entry = chest.inventory.tryRestoreAt(index, pos, item, {item.itemId, itemSize});
-                    if (!entry)
-                        throw Exception("MM8 chest could not retain its native physical item owner");
-                } else {
-                    entry = chest.inventory.add(pos, chest.inventory.take(entry));
-                }
-                break;
+        if (std::optional<Pointi> pos = firstFreeChestCell(chest.inventory, cells, itemSize)) {
+            // TODO(captainurist): this is a weird place to call postGenerate, and we won't call it for items that
+            //                     end up buried. But it's here b/c we don't want to break the traces, at least now.
+            //                     Redo this properly and write a small test.
+            entry->postGenerate(ITEM_SOURCE_CHEST);
+            if (chest.flags & CHEST_OPENED)
+                entry->SetIdentified();
+            if (engine->gameTitle() == GameTitle::MM8) {
+                Item item = chest.inventory.take(entry);
+                entry = chest.inventory.tryRestoreAt(index, *pos, item, {item.itemId, itemSize});
+                if (!entry)
+                    throw Exception("MM8 chest could not retain its native physical item owner");
+            } else {
+                entry = chest.inventory.add(*pos, chest.inventory.take(entry));
             }
         }
 

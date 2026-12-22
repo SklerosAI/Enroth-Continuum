@@ -119,6 +119,15 @@ inline ChestLayout layOutChestItems(const ChestPlacementInput &input, const std:
 }
 
 /**
+ * @param itemId                        Chest item.
+ * @return                              Whether the item is in the artifact, quest item and message scroll part of
+ *                                      MM6's `items.txt`, which starts at 400.
+ */
+inline bool isChestQuestItem(int itemId) {
+    return itemId >= 400;
+}
+
+/**
  * @param input                         Chest items.
  * @param slots                         Occupied item slots.
  * @return                              The slots with artifacts and quest items first, then by value, most valuable
@@ -126,9 +135,37 @@ inline ChestLayout layOutChestItems(const ChestPlacementInput &input, const std:
  */
 inline std::vector<int> mostValuableChestItemsFirst(const ChestPlacementInput &input, std::vector<int> slots) {
     std::ranges::stable_sort(slots, std::greater(), [&](int slot) {
-        return std::pair(input.items[slot].itemId >= 400, input.items[slot].value);
+        return std::pair(isChestQuestItem(input.items[slot].itemId), input.items[slot].value);
     });
     return slots;
+}
+
+/**
+ * @param input                         Chest items.
+ * @param layout                        Laid out chest.
+ * @return                              Whether every quest item in the chest has a cell in `layout`.
+ */
+inline bool placesEveryQuestItem(const ChestPlacementInput &input, const ChestLayout &layout) {
+    for (int slot = 0; slot < 140; ++slot)
+        if (isChestQuestItem(input.items[slot].itemId) && !std::ranges::contains(layout.placed, slot))
+            return false;
+    return true;
+}
+
+/**
+ * @param input                         Chest items.
+ * @param slots                         Item slots, in the order MM6.exe lays them out.
+ * @return                              Every quest item slot of the chest in slot order, then the rest of `slots`.
+ */
+inline std::vector<int> questChestItemsFirst(const ChestPlacementInput &input, const std::vector<int> &slots) {
+    std::vector<int> result;
+    for (int slot = 0; slot < 140; ++slot)
+        if (isChestQuestItem(input.items[slot].itemId))
+            result.push_back(slot);
+    for (int slot : slots)
+        if (!isChestQuestItem(input.items[slot].itemId))
+            result.push_back(slot);
+    return result;
 }
 
 inline std::vector<int> chestCellsInRowOrder(int area) {
@@ -228,6 +265,10 @@ inline std::optional<ChestPlacementResult> placeChestItemsDetached(const ChestPl
         if (input.items[itemIndex].itemId != 0)
             slots.push_back(itemIndex);
     detail::ChestLayout layout = detail::layOutChestItems(input, input.grid, slots, shuffledOrder);
+    if (!detail::placesEveryQuestItem(input, layout)) {
+        slots = detail::questChestItemsFirst(input, slots);
+        layout = detail::layOutChestItems(input, input.grid, slots, shuffledOrder);
+    }
     if (input.overflow == ChestOverflow::Paged && layout.placed.size() < slots.size()) {
         const std::vector<int> order = detail::mostValuableChestItemsFirst(input, slots);
         layout = detail::layOutChestItems(input, input.grid, order, shuffledOrder);

@@ -182,6 +182,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8MembershipTransactions.cpp
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp
+        GameTests_MM8SoftLocks.cpp
         GameTests_MM8ChestBulk.cpp
     GameTests_MM8CheckItems.cpp
         GameTests_MM8ChestBulkProfile.cpp
@@ -270,6 +271,7 @@ set(GAME_TEST_MAIN_SOURCES
     GameTests_MM8MissileAliases.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
+        GameTests_MM7SoftLocks.cpp
         GameTests_MM7Bookshelves.cpp
         GameTests_MM7Combat.cpp
         GameTests_MonsterSpells.cpp

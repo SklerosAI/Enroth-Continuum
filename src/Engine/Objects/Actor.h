@@ -107,6 +107,12 @@ class Actor {
         return attributes & ACTOR_NEARBY;
     }
 
+    /**
+     * @return                          Whether the monster still holds its carried item or anything in its item
+     *                                  slots, which looting its corpse hands to the party.
+     */
+    bool carriesItem() const;
+
     static void _SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
                               bool can_target_party);
     static void AI_Pursue3(unsigned int uActorID, Pid a2,

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <string_view>
 
@@ -10,6 +11,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/Objects/Actor.h"
@@ -87,6 +89,27 @@ static void killAndLoot(EngineController &game, int actorId) {
     game.pointMouseAtActor(actorId);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
+}
+
+static Vec3f nearestShoreWater() {
+    // Center of the water tile nearest to the party that has land on the next two tiles to the north.
+    Vec3f result;
+    float bestDistance = std::numeric_limits<float>::max();
+    for (int y = 2; y < 128; y++) {
+        for (int x = 0; x < 128; x++) {
+            if (!pOutdoor->pTerrain.isWaterByGrid({x, y}) || pOutdoor->pTerrain.isWaterByGrid({x, y - 1}) ||
+                pOutdoor->pTerrain.isWaterByGrid({x, y - 2}))
+                continue;
+            const Vec3f center((x - 64) * 512 + 256, (63 - y) * 512 + 256, 0);
+            const float distance = (center - pParty->pos).xy().length();
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                result = center;
+            }
+        }
+    }
+    result.z = pOutdoor->pTerrain.heightByPos(result);
+    return result;
 }
 
 GAME_TEST(MM6Bow, ArrowHitsMonster) {
@@ -227,6 +250,37 @@ GAME_TEST(MM6Loot, DevilWarriorDropsPlans) {
     EXPECT_EQ(stateTape.back(), Removed);
     EXPECT_EQ(floorTape, tape(0, 1, 0));
     EXPECT_EQ(plansTape, tape(false, true));
+}
+
+GAME_TEST(MM6Loot, CorpseOnWaterKeepsItsItem) {
+    // A monster that died on water vanished with the item it carried, so a quest item it held was lost for good. Its
+    // corpse stays on the water until the party loots it.
+    startNewGameThroughInput(game);
+    const ItemId plans = static_cast<ItemId>(506);
+    const Vec3f water = nearestShoreWater();
+    game.teleportTo(engine->_currentLoadedMapId, water + Vec3f(0, 300, 0), 270); // On the shore, facing the water.
+    Actor *carrier = game.spawnMonster(water, static_cast<MonsterId>(145), SPAWN_DUMMY);
+    carrier->hp = 1;
+    carrier->carriedItemId = plans;
+    const int id = carrier->id;
+    auto stateTape = actorTapes.aiState(id);
+    auto plansTape = tapes.totalItemCount(plans);
+    test.startTaping();
+
+    for (int frame = 0; frame < 300 && !pActors[id].IsNotAlive(); frame++) { // Blows can miss.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    for (int frame = 0; frame < 100 && pActors[id].aiState != Dead; frame++) // The rat falls.
+        game.tick();
+    game.tick(); // A frame passes with the corpse on the water.
+    game.pointMouseAtActor(id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_CONTAINS(stateTape, Dead);
+    EXPECT_EQ(stateTape.back(), Removed);
+    EXPECT_EQ(plansTape, tape(0, 1));
 }
 
 GAME_TEST(MM6Loot, GreatWyrmDropsMM6Artifact) {

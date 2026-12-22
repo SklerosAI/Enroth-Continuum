@@ -672,8 +672,9 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying) 
 
         if (pIndoor->faces[newFaceID].attributes & FACE_INDOOR_SKY) {
             if (actor.aiState == Dead) {
-                actor.aiState = Removed;
-                break; // Actor removed, no point in running more iterations.
+                if (!actor.carriesItem())
+                    actor.aiState = Removed;
+                break; // A corpse that still holds loot stays on the floor next to the sky.
             }
 
             if (!isAboveGround && !isFlying) {
@@ -831,8 +832,8 @@ void ProcessActorCollisionsODM(Actor &actor, bool isFlying) {
         float newFloorZ = ODM_GetFloorLevel(newPos, &isOnWater, &floorFaceId);
         if (isOnWater) {
             if (actor.pos.z < newFloorZ + 60) {
-                if (actor.aiState == Dead || actor.aiState == Dying ||
-                    actor.aiState == Removed || actor.aiState == Disabled) {
+                const bool corpse = actor.aiState == Dead || actor.aiState == Dying;
+                if ((corpse && !actor.carriesItem()) || actor.aiState == Removed || actor.aiState == Disabled) {
                     SpriteObject::createSplashObject(Vec3f(actor.pos.x, actor.pos.y, floorFaceId != -1 ? newFloorZ + 30 : newFloorZ + 60));
                     actor.aiState = Removed;
                     break;

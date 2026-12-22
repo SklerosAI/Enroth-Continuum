@@ -13,6 +13,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ChestRules.h"
+#include "Engine/MM8/MM8Sounds.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
@@ -157,6 +158,28 @@ static constexpr IndexedArray<SoundId, MAP_FIRST, MAP_LAST> pDoorSoundIDsByLocat
     {MAP_SMALL_HOUSE,               SOUND_stone_door0101},
     {MAP_ARENA,                     SOUND_wood_door0101}
 };
+
+/**
+ * @return                              Sound of a moving door in the loaded map, or `SOUND_Invalid` where its doors
+ *                                      are silent.
+ */
+static SoundId movingDoorSound() {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::nativeDoorSound(mm8::executable(), engine->_currentLoadedMapId);
+    if (engine->_currentLoadedMapId == MAP_INVALID)
+        return SOUND_wood_door0101;
+    return pDoorSoundIDsByLocationID[engine->_currentLoadedMapId];
+}
+
+/**
+ * @param movingSound                   Sound of a moving door, from `movingDoorSound`.
+ * @return                              Sound of the door stopping.
+ */
+static SoundId stoppedDoorSound(SoundId movingSound) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return static_cast<SoundId>(std::to_underlying(movingSound) + 1);
+    return doorClosedSound(movingSound);
+}
 
 //----- (0043F39E) --------------------------------------------------------
 void PrepareDrawLists_BLV() {
@@ -770,9 +793,7 @@ void BLV_InitialiseDoors() {
 }
 
 void BLV_UpdateDoors() {
-    SoundId eDoorSoundID = SOUND_wood_door0101;
-    if (engine->_currentLoadedMapId != MAP_INVALID)
-        eDoorSoundID = pDoorSoundIDsByLocationID[engine->_currentLoadedMapId];
+    const SoundId eDoorSoundID = movingDoorSound();
 
     // loop over all doors
     for (unsigned i = 0; i < pIndoor->doors.size(); ++i) {
@@ -786,7 +807,7 @@ void BLV_UpdateDoors() {
         if ((door->attributes & DOOR_PAUSED) && engine->gameTitle() == GameTitle::MM8)
             continue;
 
-        bool shouldPlaySound = !(door->attributes & DOOR_NOSOUND) && door->numVertices != 0;
+        bool shouldPlaySound = eDoorSoundID != SOUND_Invalid && !(door->attributes & DOOR_NOSOUND) && door->numVertices != 0;
 
         door->timeSinceTriggered += gameTimer->dt();
 
@@ -798,7 +819,7 @@ void BLV_UpdateDoors() {
                 closeDistance = door->moveLength;
                 door->state = DOOR_CLOSED;
                 if (shouldPlaySound)
-                    pAudioPlayer->playSound(doorClosedSound(eDoorSoundID), SOUND_MODE_PID, Pid(OBJECT_Door, i));
+                    pAudioPlayer->playSound(stoppedDoorSound(eDoorSoundID), SOUND_MODE_PID, Pid(OBJECT_Door, i));
             } else if (shouldPlaySound) {
                 pAudioPlayer->playSound(eDoorSoundID, SOUND_MODE_PID, Pid(OBJECT_Door, i));
             }
@@ -810,7 +831,7 @@ void BLV_UpdateDoors() {
                 closeDistance = 0;
                 door->state = DOOR_OPEN;
                 if (shouldPlaySound)
-                    pAudioPlayer->playSound(doorClosedSound(eDoorSoundID), SOUND_MODE_PID, Pid(OBJECT_Door, i));
+                    pAudioPlayer->playSound(stoppedDoorSound(eDoorSoundID), SOUND_MODE_PID, Pid(OBJECT_Door, i));
             } else {
                 closeDistance = door->moveLength - openDistance;
                 if (shouldPlaySound)
@@ -938,10 +959,8 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
 void pauseDoorAnimation(int doorIndex) {
     assert(engine->gameTitle() == GameTitle::MM8);
     pIndoor->doors.at(doorIndex).attributes |= DOOR_PAUSED;
-    SoundId doorSound = SOUND_wood_door0101;
-    if (engine->_currentLoadedMapId != MAP_INVALID)
-        doorSound = pDoorSoundIDsByLocationID[engine->_currentLoadedMapId];
-    pAudioPlayer->playSound(doorClosedSound(doorSound), SOUND_MODE_PID, Pid(OBJECT_Door, doorIndex));
+    if (const SoundId doorSound = movingDoorSound(); doorSound != SOUND_Invalid)
+        pAudioPlayer->playSound(stoppedDoorSound(doorSound), SOUND_MODE_PID, Pid(OBJECT_Door, doorIndex));
 }
 
 //----- (0046F90C) --------------------------------------------------------

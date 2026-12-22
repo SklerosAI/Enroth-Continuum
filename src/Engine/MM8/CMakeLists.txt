@@ -126,6 +126,11 @@ if(OE_BUILD_TESTS)
 endif()
 
 if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_door_sounds OBJECT Tests/MM8DoorSounds_ut.cpp)
+    target_link_libraries(test_engine_mm8_door_sounds PUBLIC testing_unit engine_serialization engine_mm8_executable)
+    target_check_style(test_engine_mm8_door_sounds)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_door_sounds)
+
     add_library(test_engine_mm8_sounds OBJECT Tests/MM8Sounds_ut.cpp)
     target_link_libraries(test_engine_mm8_sounds PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_sounds)

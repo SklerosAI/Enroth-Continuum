@@ -1,10 +1,13 @@
 #pragma once
 
 #include <cassert>
+#include <cstdint>
 #include <utility>
 
 #include "Engine/Data/InterfaceSound.h"
 #include "Engine/Data/SoundEnums.h"
+#include "Engine/MapEnums.h"
+#include "Engine/MM8/MM8Executable.h"
 
 namespace mm8 {
 
@@ -42,6 +45,24 @@ constexpr SoundId nativeInterfaceSound(InterfaceSound sound) {
 constexpr SoundId nativeArcomageSound(SoundId sound) {
     assert(sound >= SOUND_bricks_down && sound <= SOUND_wall_up);
     return static_cast<SoundId>(std::to_underlying(sound) - 3);
+}
+
+/**
+ * MM8-Rel.exe reads a moving door's sound from the word table at 0x5024A4, indexed by the loaded map's mapstats row.
+ * It is MM7's per-map table renumbered for MM8's dsounds.bin, except that d42 has id 0.
+ *
+ * @param exe                           MM8-Rel.exe.
+ * @param map                           Loaded MM8 map.
+ * @return                              Sound of a moving door, or `SOUND_Invalid` where the native table has id 0. A
+ *                                      door that stops plays the next id.
+ */
+inline SoundId nativeDoorSound(const Executable &exe, MapId map) {
+    constexpr std::uint32_t table = 0x5024A4;
+    constexpr std::uint32_t size = 78;
+    std::uint32_t index = std::to_underlying(map);
+    if (index >= size)
+        index = 0; // Only a modded mapstats.txt reaches past the table.
+    return static_cast<SoundId>(static_cast<std::uint16_t>(exe.i16(table + 2 * index)));
 }
 
 } // namespace mm8

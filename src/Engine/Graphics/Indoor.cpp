@@ -391,7 +391,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
             if (engineFlags & ENGINE_LOADING_SAVEGAME)
                 respawn_interval_days = 0x1BAF800;
 
-            if (!respawnInitial && num_days_played - delta.header.info.lastRespawnDay > respawn_interval_days &&
+            if (!respawnInitial && num_days_played - delta.header.info.lastRespawnDay >= respawn_interval_days &&
                 (mm8 || pMapTable->GetMapInfo(filename) != MAP_CASTLE_HARMONDALE))
                 respawnTimed = true;
         } catch (const Exception &e) {

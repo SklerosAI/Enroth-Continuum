@@ -447,6 +447,7 @@ GAME_TEST(Issues, Issue2116) {
     // Resuscitating a character in turn based mode does not give them a turn.
     auto activeCharacterTape = tapes.activeCharacterIndex();
 
+    engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
     test.startTaping();
 

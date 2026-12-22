@@ -1,0 +1,181 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8LatchTestHelpers.h"
+#include "MM8PartyDeathTestHelpers.h"
+
+#include "Application/GameConfig.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtEnums.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnums.h"
+#include "Engine/Party.h"
+#include "Engine/Tables/MapTable.h"
+
+#include "GUI/GUIProgressBar.h"
+#include "GUI/UI/UIGame.h"
+
+#include "Utility/ScopeGuard.h"
+
+constexpr std::array<size_t, 5> occupiedRoster = {0, 7, 12, 28, 49};
+constexpr size_t retainedRoster = 2; // A roster character waiting outside the party.
+
+static void occupyFiveRosterBodies(EngineController &game) {
+    // Fills the party with five roster characters, all ready to act, with the first one selected. Another roster
+    // character stays outside the party, healthy.
+    game.runGameRoutine([] {
+        pParty->pCharacters.setActiveRosterIds(occupiedRoster);
+        for (int slot = 0; slot < 5; ++slot) {
+            Character &member = pParty->pCharacters[slot];
+            member.conditions.resetAll();
+            member.health = member.GetMaxHealth();
+            member.timeToRecovery = 0_ticks;
+            GameUI_ReloadPlayerPortraits(slot, member.uCurrentFace);
+        }
+        Character &retained = pParty->pCharacters.rosterAt(retainedRoster);
+        retained.conditions.resetAll();
+        retained.health = retained.GetMaxHealth();
+        pParty->setActiveCharacterIndex(0);
+    });
+}
+
+static void selectMember(EngineController &game, int slot) {
+    // Presses the member's digit. Pressing the digit of the member who is already selected opens their screen instead.
+    constexpr std::array keys = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3,
+                                 PlatformKey::KEY_DIGIT_4, PlatformKey::KEY_DIGIT_5};
+    ASSERT_NE(pParty->activeCharacterIndex(), slot);
+    game.pressAndReleaseKey(keys[slot]);
+    game.tick();
+}
+
+GAME_TEST(MM8EventRecipients, WellServesTheSelectedMemberAndNoOneElse) {
+    // The Dagger Wound well gives its temporary intellect to the member whose portrait is selected, and it is that
+    // member's bonus that the well checks before it gives. The other four members and a character waiting in the roster
+    // get nothing.
+    createDeathHero(game);
+    occupyFiveRosterBodies(game);
+    constexpr int intellectWell = 101;
+    for (int slot = 0; slot < 5; ++slot)
+        pParty->pCharacters[slot]._statBonuses[ATTRIBUTE_INTELLIGENCE] = 0;
+    pParty->pCharacters.rosterAt(retainedRoster)._statBonuses[ATTRIBUTE_INTELLIGENCE] = 0;
+
+    std::vector<TestTape<int>> bonusTapes;
+    for (int slot = 0; slot < 5; ++slot)
+        bonusTapes.push_back(charTapes.custom(slot, [](const Character &character) { return character._statBonuses[ATTRIBUTE_INTELLIGENCE]; }));
+    auto retainedTape = tapes.custom([] { return pParty->pCharacters.rosterAt(retainedRoster)._statBonuses[ATTRIBUTE_INTELLIGENCE]; });
+    auto activeTape = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    for (int slot : {2, 4, 2}) {
+        selectMember(game, slot);
+        clickEventFace(game, intellectWell);
+    }
+    test.stopTaping();
+
+    const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, intellectWell);
+    ASSERT_EQ(texts.size(), 2); // The gain, then the refusal.
+    EXPECT_EQ(activeTape, tape(0, 2, 4, 2));
+    for (int slot = 0; slot < 5; ++slot) {
+        SCOPED_TRACE(slot);
+        if (slot == 2 || slot == 4) {
+            EXPECT_EQ(bonusTapes[slot], tape(0, 15));
+        } else {
+            EXPECT_EQ(bonusTapes[slot], tape(0));
+        }
+    }
+    EXPECT_EQ(retainedTape, tape(0));
+    EXPECT_CONTAINS(statusTape, texts[0]);
+    EXPECT_EQ(statusTape.back(), texts[1]);
+}
+
+GAME_TEST(MM8EventRecipients, KeyHoleChecksTheWholePartyButOnlyTheSelectedMemberShakesTheirHead) {
+    // A Prison Key hole in the Ogre Fortress looks for the key on every member. Without it, only the member whose
+    // portrait is selected shakes their head and says the door is locked, not all five members the key check went
+    // through.
+    const bool oldActors = engine->config->debug.NoActors.value();
+    MM_AT_SCOPE_EXIT(engine->config->debug.NoActors.setValue(oldActors));
+    createDeathHero(game);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("d12.blv"), Vec3f(-3424, 32, 0), 91); // Where the Alvar door puts the party.
+    game.goToGame();
+    occupyFiveRosterBodies(game);
+    constexpr int keyHole = 11;
+    constexpr ItemId prisonKey = static_cast<ItemId>(620);
+    for (const Character &member : pParty->pCharacters)
+        ASSERT_FALSE(member.inventory.find(prisonKey));
+    ASSERT_NE(pParty->pPickedItem.itemId, prisonKey);
+    selectMember(game, 3);
+    ASSERT_EQ(pParty->activeCharacterIndex(), 3);
+
+    std::vector<TestTape<PortraitId>> portraitTapes;
+    for (int slot = 0; slot < 5; ++slot)
+        portraitTapes.push_back(charTapes.portrait(slot));
+    auto speechTape = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    clickEvent(game, keyHole);
+    test.stopTaping();
+
+    for (int slot = 0; slot < 5; ++slot) {
+        SCOPED_TRACE(slot);
+        if (slot == 3) {
+            EXPECT_CONTAINS(portraitTapes[slot], PORTRAIT_NO);
+        } else {
+            EXPECT_MISSES(portraitTapes[slot], PORTRAIT_NO);
+        }
+    }
+    EXPECT_EQ(std::ranges::count(speechTape.flatten(), SPEECH_DOOR_LOCKED), 1);
+}
+
+GAME_TEST(MM8EventRecipients, TemplePitKillsTheFiveMembersButNotARetainedCharacter) {
+    // The death pit in the Abandoned Temple kills the whole party. All five members die and are revived
+    // on Dagger Wound, and a character waiting in the roster stays alive with its health untouched.
+    createDeathHero(game);
+    enterDeathDungeon(game);
+    occupyFiveRosterBodies(game);
+    const MapId temple = engine->_currentLoadedMapId;
+    constexpr int deathPit = 101;
+    const auto pit = std::ranges::find_if(pIndoor->faces, [](const BLVFace &face) {
+        return face.eventId == deathPit && (face.attributes & FACE_PRESSURE_PLATE) && face.facePlane.normal.z > 0.9f;
+    });
+    ASSERT_NE(pit, pIndoor->faces.end());
+    const Vec3f fall = indoorFaceCenter(pit - pIndoor->faces.begin()) + Vec3f(0, 0, 64);
+    ASSERT_NE(pIndoor->GetSector(fall), 0);
+    const int retainedHealth = pParty->pCharacters.rosterAt(retainedRoster).health;
+
+    std::vector<TestTape<bool>> deadTapes;
+    for (int slot = 0; slot < 5; ++slot)
+        deadTapes.push_back(charTapes.custom(slot, [](const Character &character) { return character.conditions.has(CONDITION_DEAD); }));
+    auto retainedDeadTape = tapes.custom([] { return pParty->pCharacters.rosterAt(retainedRoster).conditions.has(CONDITION_DEAD); });
+    auto retainedHealthTape = tapes.custom([] { return pParty->pCharacters.rosterAt(retainedRoster).health; });
+    auto deathsTape = tapes.deaths();
+    auto mapTape = tapes.map();
+    test.startTaping();
+    game.tick();
+    game.teleportTo(temple, fall, 0);
+    for (int frame = 0; frame < 600; ++frame) { // The party drops onto the pit floor, dies and is carried to the island.
+        if (pParty->uNumDeaths == 1 && uGameState == GAME_STATE_PLAYING && current_screen_type == SCREEN_GAME &&
+            !pGameLoadingUI_ProgressBar->IsActive() && !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
+            break;
+        if (current_screen_type == SCREEN_NPC_DIALOGUE)
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    test.stopTaping();
+
+    EXPECT_EQ(deathsTape, tape(0, 1));
+    EXPECT_EQ(mapTape, tape(temple, pMapTable->GetMapInfo("out01.odm")));
+    for (int slot = 0; slot < 5; ++slot) {
+        SCOPED_TRACE(slot);
+        EXPECT_EQ(deadTapes[slot], tape(false, true, false));
+    }
+    EXPECT_EQ(retainedDeadTape, tape(false));
+    EXPECT_EQ(retainedHealthTape, tape(retainedHealth));
+}

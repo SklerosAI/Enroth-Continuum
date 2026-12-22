@@ -4342,6 +4342,18 @@ MM8's save refusals follow the native policy for the Arena, combat, turn mode, r
 
 Every MM8 travel mechanism places the party at its native point, facing, height, sector and fall start, and no indoor arrival starts under the floor.
 
+### SERVICE-16
+
+MM8 shops, guilds, taverns, temples and training halls follow reputation, bans and opening hours, name midnight as 12am, and serve only members who can act.
+
+### WORLD-07
+
+MM8 lifts carry the party, timed platforms run on their own timers, trap plates fire on each step and paused walls stay put.
+
+### EVT-10
+
+MM8 map events load, leave and fire on their timers through doors, rest, quick-loads and fresh loads.
+
 ## Source
 
 - [Fixed checklist](mm8-full-implementation-todo.md), with unchanged IDs and requirement text.

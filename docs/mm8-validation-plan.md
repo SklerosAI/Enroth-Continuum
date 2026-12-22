@@ -572,3 +572,5 @@ The Arcomage championship reward lands. The round reaches one hundred and twenty
 Use counts and save boundaries land. The round reaches one hundred and twenty five of two hundred.
 
 Travel arrivals land on the floor. The round reaches one hundred and twenty six of two hundred.
+
+Services, moving world and map events. The round reaches one hundred and twenty nine of two hundred.

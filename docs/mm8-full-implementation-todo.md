@@ -512,7 +512,7 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [x] **WORLD-04** Verify arrival placement, facing, height, sector and fall-start state for each travel mechanism.
 - [ ] **WORLD-05** Verify walking, turning, strafing, jumping, falling, collision, steep terrain and pressure plates.
 - [ ] **WORLD-06** Verify swimming/water walking, flight, levitation, lava, tar and other environmental hazards.
-- [ ] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.
+- [x] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.
 - [ ] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
 - [ ] **WORLD-09** Verify foot borders, dungeon transitions, boats, stables, portals, Town Portal and Lloyd's Beacon.
   All 28 declared native foot connections pass actual edge walking, pixel-position cancel/confirm input, native
@@ -570,7 +570,7 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   synthetic Space-face, collision/input-release and fresh-profile continuation controls pass; campaign acceptance remains open.
 - [x] **EVT-09** Verify event item/recruit rewards under full party, full inventory, occupied cursor and repeated
   execution.
-- [ ] **EVT-10** Verify on-load, on-leave, reload, periodic and date-trigger registration, evaluation and dispatch
+- [x] **EVT-10** Verify on-load, on-leave, reload, periodic and date-trigger registration, evaluation and dispatch
   order.
 - [x] **EVT-11** Preserve complete timer/schedule owners across travel and fresh load, including disabled and dormant
   records.
@@ -679,7 +679,7 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 - [x] **SERVICE-14** Complete Arena entry, difficulty, fight, victory, reward, refusal and repeat behavior.
 - [x] **SERVICE-15** Verify Arena saving/loading and reload cancellation follow native policy, including independent
   RAM parking.
-- [ ] **SERVICE-16** Verify prices, reputation, bans, opening hours, time passage and incapacitated-character rules.
+- [x] **SERVICE-16** Verify prices, reputation, bans, opening hours, time passage and incapacitated-character rules.
   Level-training input now covers every original outdoor hall's quote, exact/insufficient payment, experience and
   native cap refusal. Two-member shared weeks, per-visit reset, level-ten points and preserved sub-minute clock pass
   focused source checks. Class combinations, wider pricing/service policy and fresh-process training continuation

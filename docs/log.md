@@ -783,3 +783,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   evidence closes EVT-20, SAVE-11, SAVE-12. The next full checkpoint remains 145.
 - 2026-12-21: MM8 next-200 round reaches 126 accepted whole requirements. Focused and retained source-bound
   evidence closes WORLD-04. The next full checkpoint remains 145.
+- 2026-12-21: MM8 next-200 round reaches 129 accepted whole requirements. Focused and retained source-bound
+  evidence closes SERVICE-16, WORLD-07, EVT-10. The next full checkpoint remains 145.

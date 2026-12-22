@@ -133,6 +133,24 @@ static void enterMap(EngineController &game, std::string_view map) {
         ASSERT_NE(pIndoor->GetSector(pParty->pos), 0);
 }
 
+static void enterFromOutside(EngineController &game, int event, MapId destination) {
+    // Clicks the outdoor face that runs the event, a face lying flat as well as a door, and confirms the trip.
+    ASSERT_NO_FATAL_FAILURE(clickEventFace(game, event));
+    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+    }
+    for (int frame = 0; frame < 120; ++frame) {
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        if (engine->_currentLoadedMapId == destination && current_screen_type == SCREEN_GAME &&
+            !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT))
+            return;
+        game.tick();
+    }
+    FAIL() << "The trip to " << pMapTable->pInfos[destination].fileName << " did not settle";
+}
+
 static const BLVDoor &door(int doorId) {
     const auto result = std::ranges::find(pIndoor->doors, static_cast<uint32_t>(doorId), &BLVDoor::doorId);
     if (result == pIndoor->doors.end())
@@ -376,11 +394,11 @@ GAME_TEST(MM8UseCountLatches, D24GatesKeepTheirOpenWallsThroughTheDoorUntilARefi
     clickEvent(game, 11); // Resets every gate.
     clickEvent(game, 12);
     ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside)); // The dungeon's exit.
-    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, dungeon)); // Its door from the outside.
+    ASSERT_NO_FATAL_FAILURE(enterFromOutside(game, 501, dungeon)); // Its entrance on the outside, a face lying flat.
     {
         ScopedRollback refill(&pMapTable->pInfos[dungeon].respawnIntervalDays, 0u); // The dungeon refills on the next visit.
         ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, outside));
-        ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, dungeon));
+        ASSERT_NO_FATAL_FAILURE(enterFromOutside(game, 501, dungeon));
     }
     test.stopTaping();
     EXPECT_EQ(door2, tape<std::optional<bool>>(false, true, false, true, std::nullopt, true, std::nullopt, false));
@@ -434,6 +452,9 @@ GAME_TEST(MM8UseCountLatches, D19GuardDoorsWarnOnceAndThenStayOpen) {
         if (questDone)
             pParty->_questBits.set(static_cast<QuestBit>(19)); // Quest progress fixture.
         ASSERT_NO_FATAL_FAILURE(enterMap(game, "d19.blv"));
+        for (int frame = 0; frame < 100 && pParty->_delayedReactionTimer; ++frame)
+            game.tick(); // A character remarks on the dungeon two seconds after the party first enters it.
+        ASSERT_EQ(pParty->_delayedReactionTimer, 0_ticks);
         const MapId dungeon = engine->_currentLoadedMapId;
         const MapId outside = pMapTable->GetMapInfo("out06.odm");
         auto warned = tapes.custom([=] { return mapVariable(dungeon, 9); });
@@ -513,18 +534,19 @@ GAME_TEST(MM8UseCountLatches, Out13OfferingTakesItsItemAndCountsIt) {
 }
 
 GAME_TEST(MM8UseCountLatches, EmptiedBarrelIsFullAgainAfterTheIslandRefills) {
-    // An emptied barrel on Dagger Wound stays empty through a trip into the Abandoned Temple. Once the island refills,
-    // the barrel is back and gives its drink again.
+    // An emptied barrel on Dagger Wound stays empty through a trip into the Abandoned Temple. A refill of the island
+    // rolls the barrel again, and once a roll fills it the barrel gives its drink again.
     ASSERT_NO_FATAL_FAILURE(beginLatches(game));
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     ASSERT_GT(pMapTable->pInfos[island].respawnIntervalDays, 0);
     const int barrel = decorationAt(Vec3f(3744, 14632, 544));
-    auto full = tapes.custom([=] {
+    const auto barrelFull = [=] {
         if (engine->_currentLoadedMapId != island)
             return std::optional<bool>();
         const int event = decorationEvent(barrel);
         return std::optional<bool>(!(pLevelDecorations[barrel].uFlags & LEVEL_DECORATION_INVISIBLE) && event >= 269 && event <= 275);
-    });
+    };
+    auto full = tapes.custom(barrelFull);
     auto stats = charTapes.custom(0, [](const Character &character) {
         int sum = 0;
         for (Attribute stat : allStatAttributes())
@@ -534,13 +556,23 @@ GAME_TEST(MM8UseCountLatches, EmptiedBarrelIsFullAgainAfterTheIslandRefills) {
     test.startTaping();
     game.tick();
     clickDecoration(game, barrel);
-    travel(game, 501); // The temple entrance on the island.
-    {
-        ScopedRollback refill(&pMapTable->pInfos[island].respawnIntervalDays, 0u); // The island refills on the next visit.
-        travel(game, 501); // The temple's exit back to the island.
+    AccessibleVector<std::optional<bool>> expected = {true, false};
+    // One roll in eight is the empty barrel, which the island's load hides.
+    for (int refill = 0; refill < 8 && barrelFull() != true; ++refill) {
+        if (refill > 0)
+            expected.push_back(false);
+        travel(game, 501); // The temple entrance on the island.
+        {
+            ScopedRollback refillGuard(&pMapTable->pInfos[island].respawnIntervalDays, 0u); // The island refills on the next visit.
+            travel(game, 501); // The temple's exit back to the island.
+        }
+        expected.push_back(std::nullopt);
     }
+    ASSERT_EQ(barrelFull(), true);
+    expected.push_back(true);
     clickDecoration(game, barrel);
+    expected.push_back(false);
     test.stopTaping();
-    EXPECT_EQ(full, tape<std::optional<bool>>(true, false, std::nullopt, true, false));
+    EXPECT_EQ(full, expected);
     EXPECT_EQ(stats, tape(stats.front(), stats.front() + 2, stats.front() + 4));
 }

@@ -475,7 +475,7 @@ static bool pollFixedMM8PeriodicTimers() {
         // All fallible work precedes publication. Native callback sees the new alarm and retained firing word.
         mm8PeriodicTimers[index] = timer;
         mm8CurrentTimerTail() = tail;
-        runEvent(EvtContext(EVT_SOURCE_MAP, timer.eventId, Pid(), true), timer.eventStep + 1);
+        runEvent(EvtContext(EVT_SOURCE_MAP, timer.eventId), timer.eventStep + 1);
         if (epoch != mm8TimerMapEpoch)
             return false; // A real leave/reload ends this old-map poll. Do not dispatch its dates on a new map.
     }

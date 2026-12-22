@@ -129,7 +129,7 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
         throw Exception("MM8 save requires a settled loaded world");
     if (isCurrentMapArena())
         throw Exception("MM8 cannot save in the Arena");
-    if (pPartyActionQueue->uNumActions || CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
+    if (CastSpellInfoHelpers::hasPendingSpellCastForSave() || pGUIWindow_CastTargetedSpell ||
         IsEnchantingInProgress || enchantingActiveCharacter != -1 || AfterEnchClickEventId != UIMSG_0 ||
         engine->_messageQueue->hasPendingForSave() || pParty->bTurnBasedModeOn || gameTimer->isTurnBased() ||
         pTurnEngine->turn_stage != TE_NONE || !pTurnEngine->pQueue.empty() || (pTurnEngine->flags & TE_HAVE_PENDING_ACTIONS) ||

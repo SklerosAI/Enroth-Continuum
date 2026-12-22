@@ -27,6 +27,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -250,9 +251,6 @@ static void refusalMatrix(EngineController &game) {
         [] { EXPECT_TRUE(engine->config->debug.NoDecorations.value()); }, [] { engine->config->debug.NoDecorations.setValue(false); });
     guard("pending-map-transition", [] { engine->_pendingTransition = MapDestination(engine->_currentLoadedMapId, MAP_START_POINT_PARTY); },
         [] { EXPECT_TRUE(engine->_pendingTransition); }, [] { engine->_pendingTransition.reset(); });
-    guard("party-action", [] { pPartyActionQueue->Add(PARTY_WalkForward); },
-        [] { ASSERT_EQ(pPartyActionQueue->uNumActions, 1u); EXPECT_EQ(pPartyActionQueue->pActions[0], PARTY_WalkForward); },
-        [] { pPartyActionQueue->Reset(); });
     guard("current-message", [] { engine->_messageQueue->addMessageCurrentFrame(UIMSG_Attack, 17, 23); }, [] {
         UIMessageType type; int param, param2;
         engine->_messageQueue->peekMessage(&type, &param, &param2);
@@ -660,4 +658,23 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_UnreadableSavesRefuseLoadMenu) {
     EXPECT_CONTAINS(status, std::string("The MM8 saves folder cannot be read."));
     std::filesystem::permissions(saves, std::filesystem::perms::owner_all);
     EXPECT_EQ(save_boundary_test::files(), saved); // The folder can't be taped while it's unreadable.
+}
+
+GAME_TEST(MM8SaveBoundaries, DISABLED_QuickSaveWhileWalking) {
+    // Quick saving while walking was refused and reported as an unconfirmed save.
+    createClassProfileHero(game);
+    auto position = tapes.custom([] { return pParty->pos; });
+    auto status = tapes.statusBar();
+    auto quickSaves = tapes.config(engine->config->gameplay.QuickSavesCount);
+    auto selection = tapes.custom([] { return engine->_lastLoadedSaveFileName; });
+    test.startTaping();
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_EQ(position.size(), 2); // The party also moved on the frame it saved.
+    EXPECT_CONTAINS(status, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(quickSaves.size(), 2);
+    EXPECT_EQ(selection.back(), getCurrentQuickSave());
 }

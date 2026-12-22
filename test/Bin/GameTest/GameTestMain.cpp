@@ -336,6 +336,9 @@ static constexpr std::array<std::string_view, 3> mm8UnreadableSavesFilters = {
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseQuickSave", "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseSaveMenu",
     "MM8SaveBoundaries.DISABLED_UnreadableSavesRefuseLoadMenu",
 };
+static constexpr std::array<std::string_view, 1> mm8SavePolicyFilters = {
+    "MM8SaveBoundaries.DISABLED_QuickSaveWhileWalking",
+};
 static constexpr std::string_view mm8SavePreviewsWriteFilter = "MM8SavePreviews.DISABLED_WriteProfile";
 static constexpr std::string_view mm8SavePreviewsCaptureFilter = "MM8SavePreviews.DISABLED_CaptureNativeSavedMenus";
 static constexpr std::array<std::string_view, 4> mm8SavePreviewsFilters = {
@@ -1082,7 +1085,7 @@ int platformMain(int argc, char **argv) {
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile || dragoonCustomMm8Profile;
         const bool mm8ProfileWriter = filter == mm8PetProfileWriteFilter || filter == mm8InventoryOwnershipProfileFilters.front() ||
             filter == mm8NpcOwnershipProfileFilters.front() || filter == mm8SaveBoundariesFilters.front() || std::ranges::contains(mm8Campaign250ProfileWriters, filter) ||
-            std::ranges::contains(mm8UnreadableSavesFilters, filter) ||
+            std::ranges::contains(mm8UnreadableSavesFilters, filter) || std::ranges::contains(mm8SavePolicyFilters, filter) ||
             filter == mm8SavePreviewsWriteFilter || filter == mm8SavePreviewsCaptureFilter ||
             filter == mm8ShopProfileWriteFilter || filter == mm8VendorProfileWriteFilter || filter == mm8HorseshoeProfileWriteFilter ||
             filter == mm8FortunePaidProfileWriteFilter || filter == mm8FortuneArtifactProfileWriteFilter || filter == mm8StorageProfileWriteFilter ||

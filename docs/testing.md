@@ -670,6 +670,10 @@ refuses before game initialization. Capture reservation must cover the selected 
 `MM8Spellbook.RacialSpellHelpUsesTheDisplayedSchoolInsteadOfTheLegacyMagicPage` checks ordinary active-character
 racial help, unchanged mana and the native 460-pixel spell-popup width.
 
+`MM8CustomRecruits.FullPartyRefusesEveryHireUntilAMemberLeavesThenTheRecruitTakesTheFifthSlot` and
+`MM8CustomRecruits.FifthSlotRecruitKeepsHerBodyThroughATempleTripAndAFifthSlotRehire` cover the full party, repeated
+refusals, the fifth slot and a real door trip with an active custom recruit in ordinary headless runs.
+
 `MM8CustomRecruits.ExternalDefinitionsHireDismissAndRehireOneRetainedBody` also inspects the dismissed custom
 record before rehiring it. The ordinary `MM8CustomProfile` writer, reader and retained-resave processes preserve
 a retained biography and opaque item backing. The reader inspects the inactive custom body after a fresh load,

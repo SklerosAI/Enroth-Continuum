@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <exception>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -12,6 +13,7 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "MM8ChestTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -183,6 +185,52 @@ static void dismissCustomRecruit(EngineController &game) {
     game.tick();
     game.pressGuiButton("MM8Inn_Dismiss");
     game.tick();
+}
+
+static void hireCustomOffer(EngineController &game, std::string_view name) {
+    selectCustomOffer(game, name);
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+}
+
+static std::vector<size_t> customRecruitOrder() {
+    std::vector<size_t> result;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        result.push_back(pParty->pCharacters.rosterIdAt(slot));
+    return result;
+}
+
+static std::vector<std::string> customRecruitItems(size_t roster) {
+    std::vector<std::string> result;
+    for (const auto entry : pParty->pCharacters.rosterAt(roster).inventory.entries()) {
+        std::string signature = fmt::format("{}:{}:{}:", entry.index(), std::to_underlying(entry->itemId), entry->maxCharges);
+        if (entry->mm8RawRecord) {
+            const auto bytes = entry->mm8RawRecord->bytes();
+            signature.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        }
+        result.push_back(std::move(signature));
+    }
+    return result;
+}
+
+static std::vector<int> customRecruitReceipts(size_t knight, size_t cleric) {
+    return {pParty->pCharacters.mm8FirstHirePaid(knight), pParty->pCharacters.mm8FirstHirePaid(cleric)};
+}
+
+static void hireNativesAndKnight(EngineController &game, std::initializer_list<int> natives, size_t knight) {
+    for (int roster : natives)
+        pParty->_questBits.set(static_cast<QuestBit>(400 + roster)); // Declared native registrations, the Inn's own prerequisite.
+    pParty->_questBits.set(static_cast<QuestBit>(500)); // The cleric definition's declared prerequisite.
+    pParty->SetGold(200);
+    enterCustomRecruitInn(game);
+    for (int roster : natives)
+        hireCustomOffer(game, pParty->pCharacters.rosterAt(roster).name);
+    hireCustomOffer(game, "Extra Knight");
+    std::vector<size_t> expected = {0};
+    expected.insert(expected.end(), natives.begin(), natives.end());
+    expected.push_back(knight);
+    ASSERT_EQ(customRecruitOrder(), expected);
+    ASSERT_EQ(pParty->GetGold(), 150);
 }
 
 GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedBody) {
@@ -516,4 +564,102 @@ GAME_TEST(MM8CustomRecruits, CharacterRecordDismissRetainsConfiguredBodyAndInnRe
     ASSERT_TRUE(retained);
     ASSERT_TRUE(retained->mm8RawRecord);
     EXPECT_EQ(retained->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+}
+
+GAME_TEST(MM8CustomRecruits, FullPartyRefusesEveryHireUntilAMemberLeavesThenTheRecruitTakesTheFifthSlot) {
+    // A full party refuses a configured recruit on every try, also after leaving the Inn and coming back, without
+    // charging her fee or recording her first hire. Dismissing a member frees the fifth slot for her.
+    game.goToMainMenu();
+    auto replacement = customRecruitProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
+    const auto cleric = pParty->pCharacters.mm8RosterForInstance("test.extra:beta");
+    ASSERT_TRUE(knight);
+    ASSERT_TRUE(cleric);
+    hireNativesAndKnight(game, {2, 3, 4}, *knight);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    auto order = tapes.custom(customRecruitOrder);
+    auto gold = tapes.gold();
+    auto receipts = tapes.custom([knight = *knight, cleric = *cleric] { return customRecruitReceipts(knight, cleric); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    hireCustomOffer(game, "Extra Cleric");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Exit");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    enterCustomRecruitInn(game);
+    hireCustomOffer(game, "Extra Cleric");
+    game.pressGuiButton("Game_Character4");
+    game.tick();
+    dismissCustomRecruit(game);
+    hireCustomOffer(game, "Extra Cleric");
+    test.stopTaping();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0, 2, 3, 4, *knight}, std::vector<size_t>{0, 2, 3, *knight},
+        std::vector<size_t>{0, 2, 3, *knight, *cleric}));
+    EXPECT_EQ(gold, tape(150, 125));
+    EXPECT_EQ(receipts, tape(std::vector<int>{1, 0}, std::vector<int>{1, 1}));
+    EXPECT_CONTAINS(status, std::string("Your party is full."));
+}
+
+GAME_TEST(MM8CustomRecruits, FifthSlotRecruitKeepsHerBodyThroughATempleTripAndAFifthSlotRehire) {
+    // A configured recruit in the fifth slot keeps her place, inventory and paid receipt through a trip into the
+    // Abandoned Temple and back. Dismissing her from the fifth slot and hiring her again is free and keeps the same body.
+    game.goToMainMenu();
+    auto replacement = customRecruitProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
+    const auto cleric = pParty->pCharacters.mm8RosterForInstance("test.extra:beta");
+    ASSERT_TRUE(knight);
+    ASSERT_TRUE(cleric);
+    hireNativesAndKnight(game, {2, 3}, *knight);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    hireCustomOffer(game, "Extra Cleric");
+    ASSERT_EQ(customRecruitOrder(), (std::vector<size_t>{0, 2, 3, *knight, *cleric}));
+    ASSERT_EQ(pParty->GetGold(), 125);
+    Character &fifth = pParty->pCharacters.rosterAt(*cleric);
+    auto marked = mm8::addItemById(&fifth.inventory, static_cast<ItemId>(1)); // Declared retained-inventory marker.
+    ASSERT_TRUE(marked);
+    ASSERT_TRUE(marked->mm8RawRecord);
+    marked->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xA5);
+    game.pressGuiButton("MM8Inn_Exit");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(noDamage); });
+    engine->config->debug.NoDamage.setValue(true); // Protection during actual-door placement, not combat acceptance.
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    auto order = tapes.custom(customRecruitOrder);
+    auto gold = tapes.gold();
+    auto items = tapes.custom([cleric = *cleric] { return customRecruitItems(cleric); });
+    auto receipts = tapes.custom([knight = *knight, cleric = *cleric] { return customRecruitReceipts(knight, cleric); });
+    auto maps = tapes.map();
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, temple));
+    ASSERT_NO_FATAL_FAILURE(travelToNativeMap(game, 501, island));
+    enterCustomRecruitInn(game);
+    game.pressGuiButton("Game_Character5");
+    game.tick();
+    dismissCustomRecruit(game);
+    hireCustomOffer(game, "Extra Cleric");
+    test.stopTaping();
+    EXPECT_EQ(order, tape(std::vector<size_t>{0, 2, 3, *knight, *cleric}, std::vector<size_t>{0, 2, 3, *knight},
+        std::vector<size_t>{0, 2, 3, *knight, *cleric}));
+    EXPECT_EQ(gold, tape(125));
+    EXPECT_EQ(items.front().size(), 1u);
+    EXPECT_EQ(items, tape(items.front()));
+    EXPECT_EQ(receipts, tape(std::vector<int>{1, 1}));
+    EXPECT_EQ(maps, tape(island, temple, island));
+    EXPECT_EQ(&pParty->pCharacters[4], &fifth);
 }

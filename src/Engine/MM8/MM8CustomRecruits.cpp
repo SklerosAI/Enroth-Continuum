@@ -133,7 +133,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
  */
 static CustomRecruitDefinition withActiveClassForm(CustomRecruitDefinition definition, const CustomRecruitRules &rules) {
     const auto native = nativeClass(definition.classType);
-    if (false && !definition.classForm && rules.enhancedMinotaurDefaultPath && native && (*native == 8 || *native == 9)) // TEMP red
+    if (!definition.classForm && rules.enhancedMinotaurDefaultPath && native && (*native == 8 || *native == 9))
         definition.classForm = enhancedMinotaurClass(*rules.enhancedMinotaurDefaultPath, *native == 9).form;
     return definition;
 }

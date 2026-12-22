@@ -53,6 +53,7 @@ inline Blob skipAudio(IAudioDataSource *source, float seconds) {
 inline Blob readLoopedAudio(IAudioDataSource *source, float startSeconds) {
     if (Blob buffer = source->GetNextBuffer())
         return buffer;
+    return Blob();
     source->Close();
     if (!source->Open())
         return Blob();

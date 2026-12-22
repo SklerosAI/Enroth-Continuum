@@ -155,8 +155,9 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
     return packed;
 }
 
-static bool hasControlCharacter(std::string_view text) {
-    return std::ranges::any_of(text, [](unsigned char c) { return c < 32 || c == 127; });
+static bool isCreationName(std::string_view name) {
+    // MM8 party creation takes at most 31 bytes, each one printable ASCII.
+    return !name.empty() && name.size() <= 31 && std::ranges::all_of(name, [](unsigned char c) { return c >= 32 && c <= 126; });
 }
 
 /**
@@ -169,6 +170,16 @@ static CustomRecruitDefinition withActiveClassForm(CustomRecruitDefinition defin
     const auto native = nativeClass(definition.classType);
     if (!definition.classForm && rules.enhancedMinotaurDefaultPath && native && (*native == 8 || *native == 9))
         definition.classForm = enhancedMinotaurClass(*rules.enhancedMinotaurDefaultPath, *native == 9).form;
+    return definition;
+}
+
+/**
+ * @param definition                    Definition as authored.
+ * @return                              The definition with its experience raised to the least that its level needs.
+ */
+static CustomRecruitDefinition withLevelExperience(CustomRecruitDefinition definition) {
+    if (definition.experience >= 0 && definition.level >= 1 && definition.level <= UINT16_MAX)
+        definition.experience = std::max(definition.experience, int64_t{1000} * definition.level * (definition.level - 1) / 2); // What training to this level takes.
     return definition;
 }
 
@@ -186,9 +197,9 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     std::map<std::string, MM8CharacterRecord, std::less<>> templates;
     std::map<std::string, RecruitAppearance, std::less<>> appearances;
     for (const auto &authored : definitions) {
-        const auto definition = withActiveClassForm(authored, copiedRules);
-        if (definition.name.empty() || hasControlCharacter(definition.name))
-            throw Exception("MM8 custom recruit requires a nonempty display name without control characters"); // The font reads them as color and layout codes.
+        const auto definition = withLevelExperience(withActiveClassForm(authored, copiedRules));
+        if (!isCreationName(definition.name))
+            throw Exception("MM8 custom recruit name must be 1 to 31 printable ASCII characters, as party creation takes");
         if (definition.placement && (definition.placement->house < HOUSE_FIRST || definition.placement->house > HOUSE_LAST ||
             definition.placement->map.empty() || definition.placement->map != ascii::toLower(definition.placement->map)))
             throw Exception("MM8 custom recruit placement requires a house ID and a lowercase map file name");

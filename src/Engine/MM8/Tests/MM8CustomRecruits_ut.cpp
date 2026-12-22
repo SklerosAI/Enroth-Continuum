@@ -767,11 +767,24 @@ UNIT_TEST(MM8CustomRecruits, ManifestNameAndBiographyFitTheirNativeFields) {
         EXPECT_THROW(parsedDefinition(manifestWith("biography", bad)), Exception) << bad.dump();
 }
 
-UNIT_TEST(MM8CustomRecruits, ManifestNameRefusesControlCharacters) {
-    // A recruit name could carry control characters, which the font draws as line breaks, tabs, alignment and colors.
-    EXPECT_EQ(parsedDefinition(manifestWith("name", "Sir Ari-2")).name, "Sir Ari-2");
-    for (std::string_view bad : {"Ari\nII", "Ari\tII", "Ari\rII", "\f00255Ari", "Ari\x7F"})
+UNIT_TEST(MM8CustomRecruits, ManifestNameIsOneThatPartyCreationAccepts) {
+    // A recruit name could carry bytes that MM8 party creation never takes: control characters, which the font reads as
+    // line breaks, tabs, alignment and colors, and bytes above 126. Creation takes the printable ASCII from space to tilde.
+    for (std::string_view good : {"Sir Ari-2", " ~!"})
+        EXPECT_EQ(parsedDefinition(manifestWith("name", std::string(good))).name, good);
+    for (std::string_view bad : {"Ari\nII", "Ari\tII", "Ari\rII", "\f00255Ari", "Ari\x7F", "Ar\xC3\xA9", "Ari \xE2\x80\x94 II"})
         EXPECT_THROW(parsedDefinition(manifestWith("name", std::string(bad))), Exception) << Json(std::string(bad)).dump();
+}
+
+UNIT_TEST(MM8CustomRecruits, ExperienceBelowTheLevelIsRaisedToIt) {
+    // A recruit could start with less experience than training to their level needs. They get that amount instead.
+    EXPECT_EQ(parsedDefinition(manifest()).experience, 3000);
+    EXPECT_EQ(parsedDefinition(manifestWith("experience", 2999)).experience, 3000);
+    EXPECT_EQ(parsedDefinition(manifestWith("experience", 5000)).experience, 5000);
+    EXPECT_EQ(parsedDefinition(manifestWith("level", 1)).experience, 0);
+    EXPECT_EQ(parsedDefinition(manifestWith("level", 5)).experience, 10000);
+    const auto catalog = mm8::parseCustomRecruitCatalog(Blob::fromString(manifestWith("experience", 10)), recruitContext(), recruitRules());
+    EXPECT_EQ(catalog.initialBody("test:knight").experience(), 3000);
 }
 
 UNIT_TEST(MM8CustomRecruits, ManifestClassLevelAndProgressionFitTheNativeRecord) {

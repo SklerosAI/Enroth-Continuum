@@ -64,9 +64,11 @@ positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` an
 native spell numbers. Unknown properties refuse rather than becoming ignored mod settings. The one exception is
 `hireCost`, which older files set. It loads with a warning and is ignored, because recruits join for free. The input
 is bounded to 1 MiB.
-A name is 1 to 31 bytes without control characters, and a biography is at most 649 bytes. Each skill is listed once,
-at rank 1 to 63 and a mastery the class reaches. Each spell needs its school among the skills, at the mastery its
-spellbook needs. A racial ability's spells need Novice to Grandmaster in order, as racial training unlocks them.
+A name is 1 to 31 printable ASCII characters, from space to tilde, as MM8 party creation takes. A biography is at
+most 649 bytes. Experience below what training to the definition's level needs is raised to that amount, so level 5
+starts with at least 10000. Each skill is listed once, at rank 1 to 63 and a mastery the class reaches. Each spell
+needs its school among the skills, at the mastery its spellbook needs. A racial ability's spells need Novice to
+Grandmaster in order, as racial training unlocks them.
 The complete initial roster must also pass the actual durable extension encoder's size and identity checks before
 the catalog publishes. A new game cannot admit a definition pack whose initial bodies already exceed that owner.
 

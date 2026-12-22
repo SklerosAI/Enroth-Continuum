@@ -11,6 +11,7 @@ set(ENGINE_OBJECTS_SOURCES
         MonsterEnumFunctions.cpp
         Monsters.cpp
         NPC.cpp
+        RefillArtifacts.cpp
         Character.cpp
         CharacterEnumFunctions.cpp
         SpriteObject.cpp
@@ -36,6 +37,7 @@ set(ENGINE_OBJECTS_HEADERS
         NPC.h
         NPCEnums.h
         NPCEnumFunctions.h
+        RefillArtifacts.h
         Character.h
         CharacterConditions.h
         CharacterEnums.h

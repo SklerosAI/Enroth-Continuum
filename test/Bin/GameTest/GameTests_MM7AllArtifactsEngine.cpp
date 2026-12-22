@@ -13,6 +13,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Interaction.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Localization.h"
@@ -38,6 +39,7 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/TownHall.h"
 
+#include "Utility/Math/TrigLut.h"
 #include "Utility/ScopedRollback.h"
 
 namespace {
@@ -766,9 +768,9 @@ GAME_TEST(MM7AllArtifactsEngine, TierSixUsesUncollectedPoolAndExhaustsSafely) {
     }
 }
 
-GAME_TEST(MM7AllArtifactsEngine, RefillReleasesAnArtifactLeftInAChest) {
-    // An artifact a chest rolled and the party left there is lost when the map refills. With All Artifacts on it should
-    // be free to roll again, and with the mod off it stays generated for good.
+GAME_TEST(MM7AllArtifactsEngine, RefillKeepsAnArtifactLeftInAChest) {
+    // An artifact a chest rolled and the party left there was thrown away when the map refilled. With All Artifacts on
+    // it should still be in the chest after the refill, and with the mod off it is gone. Either way it stays generated.
     for (bool allArtifacts : {false, true}) {
         SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
         test.prepareForNextTest();
@@ -803,11 +805,53 @@ GAME_TEST(MM7AllArtifactsEngine, RefillReleasesAnArtifactLeftInAChest) {
         EXPECT_EQ(mapTape, tape(MAP_EMERALD_ISLAND, MAP_HARMONDALE, MAP_EMERALD_ISLAND));
         EXPECT_CONTAINS(screenTape, SCREEN_CHEST);
         ASSERT_EQ(artifactsTape.size(), 3);
-        EXPECT_EQ(artifactsTape.front()->size(), 1);
-        EXPECT_EQ(artifactsTape.back(), std::vector<ItemId>());
-        ASSERT_EQ(generatedTape.size(), allArtifacts ? 2 : 1);
-        if (allArtifacts)
-            EXPECT_EQ(generatedTape.adjacentDeltas(), tape(-1));
+        ASSERT_EQ(artifactsTape.front()->size(), 1);
+        EXPECT_EQ(artifactsTape.back(), allArtifacts ? artifactsTape.front() : std::vector<ItemId>());
+        EXPECT_EQ(generatedTape.size(), 1);
+    }
+}
+
+GAME_TEST(MM7AllArtifactsEngine, DragonLairRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse) {
+    // A refill of the Dragon's Lair threw away a relic on the ground and an artifact on a dragon's corpse. With All
+    // Artifacts on both should be on the ground of the refilled lair, and with the mod off both are gone.
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM7_ALL_ARTIFACTS_STORAGE", allArtifacts ? "1" : "0");
+        engine->config->debug.NoDamage.setValue(true); // The lair's own dragons may attack the party.
+        game.startNewGame();
+        game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+        ScopedRollback refill(&pMapTable->pInfos[MAP_DRAGONS_LAIR].respawnIntervalDays, 0u); // The lair refills on every visit.
+        auto corpseTape = tapes.custom([] {
+            return std::ranges::count_if(pActors, [](const Actor &actor) {
+                return actor.aiState == Dead && actor.carriedItemId == ITEM_ARTIFACT_PUCK;
+            });
+        });
+        auto puckTape = tapes.mapItemCount(ITEM_ARTIFACT_PUCK);
+        auto nickTape = tapes.mapItemCount(ITEM_RELIC_OLD_NICK);
+        auto mapTape = tapes.map();
+        test.startTaping();
+
+        pParty->setHoldingItem(Item(ITEM_RELIC_OLD_NICK)); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *dragon = game.spawnMonster(pParty->pos + ahead * 300, MONSTER_DRAGON_C, SPAWN_DUMMY);
+        dragon->hp = 1;
+        dragon->carriedItemId = ITEM_ARTIFACT_PUCK; // Declared fixture: the dragon carries an artifact, as Wromthrax carries Hermes' Sandals.
+        for (int frame = 0; frame < 300 && dragon->aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        game.pressAndReleaseKey(PlatformKey::KEY_F5); // Quicksave, which stores the lair with the relic and the corpse.
+        game.tick();
+        game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(8600, 5200, 1), 0);
+        game.teleportTo(MAP_DRAGONS_LAIR, Vec3f(-3375, 2124, -49), 270);
+
+        EXPECT_EQ(mapTape, tape(MAP_DRAGONS_LAIR, MAP_EMERALD_ISLAND, MAP_DRAGONS_LAIR));
+        EXPECT_EQ(corpseTape, tape(0, 1, 0));
+        EXPECT_EQ(puckTape, allArtifacts ? tape(0, 1) : tape(0));
+        EXPECT_EQ(nickTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
     }
 }
 

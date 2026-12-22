@@ -303,6 +303,12 @@ extern size_t nextActorReuseScanStart; // Sweeping scan position for slot reuse 
 bool CheckActors_proximity();
 
 /**
+ * @param itemId                        Item a monster carries, see `Actor::carriedItemId`.
+ * @return                              The item as the running title builds it when the monster drops it.
+ */
+Item droppedCarriedItem(ItemId itemId);
+
+/**
  * @offset 0x448518
  */
 void npcSetItem(int npc, ItemId item, int a3);

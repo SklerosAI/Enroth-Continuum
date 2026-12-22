@@ -169,6 +169,11 @@ std::optional<Blob> parkedMapDelta(std::string_view deltaName) {
     return Blob::share(pos->second.delta);
 }
 
+const ParkedMapRuntime *parkedMapRuntime(std::string_view deltaName) {
+    const auto pos = parkedMaps.find(deltaName);
+    return pos == parkedMaps.end() ? nullptr : &pos->second.runtime;
+}
+
 void restoreParkedMap(std::string_view deltaName, bool respawned) {
     const auto pos = parkedMaps.find(deltaName);
     if (pos == parkedMaps.end())

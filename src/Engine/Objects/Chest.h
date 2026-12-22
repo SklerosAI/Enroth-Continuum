@@ -60,15 +60,6 @@ void GenerateItemsInChest();
 void GenerateMM8ItemsInChest();
 void UpdateChestPositions();
 
-/**
- * Takes the artifacts a timed MM7 or MM8 refill throws away off the generated list when the All Artifacts mod is on:
- * those in the map's chests before the refill that the shipped chests don't hold and the party never collected.
- *
- * @param discarded                     The map's chests before the refill.
- * @param shipped                       The map's shipped chests.
- */
-void releaseRefilledChestArtifacts(std::span<const Chest_MM7> discarded, std::span<const Chest_MM7> shipped);
-
 namespace mm6 {
 
 // Publish supported right-click identification/repair changes to both the chest and its native map record.

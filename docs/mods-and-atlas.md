@@ -440,10 +440,11 @@ Treasure levels, the tier-six artifact roll, loot families, item statistics and 
   config value no longer caps generation and no roll makes a second copy. The config value itself is not rewritten.
 - `Party::recordArtifactAcquisition` marks an artifact collected when it goes onto the cursor
   (`Party::setHoldingItem`), into a character's inventory through `Party::addItemToParty`, or straight from a chest grab
-  (`Chest.cpp`). Selling, dropping or storing it later does not clear the bit. An artifact that was generated but never
-  picked up rolls again only once a timed refill throws its chest away (`releaseRefilledChestArtifacts`).
+  (`Chest.cpp`). Selling, dropping or storing it later does not clear the bit.
 - Once every eligible artifact is collected, tier-six rolls fall back to ordinary loot.
-- An artifact lost on the ground or on a corpse when its map refills stays generated, so it doesn't roll again.
+- A timed refill keeps every artifact and relic on the map (`RefillArtifacts.h`). One in a chest goes back into the
+  refilled chest, one on the ground stays where it lay, and one on a corpse or carried by a monster lands on the ground
+  where the body stood. Without the mod a refill throws them away and they stay generated, so they don't roll again.
 
 The collected ledger is saved in 39 previously unused bytes of `Party_MM7::field_7d7` in
 `src/Engine/Snapshots/EntitySnapshots.{h,cpp}`, with a version marker, so `party.bin` keeps its native size and layout.
@@ -693,8 +694,10 @@ rolls. Either picker still skips every generated artifact. With the mod on:
   generator for any item, so they roll no artifact either way.
 - An artifact is collected when it reaches the cursor or a backpack, through `mm6::recordArtifactAcquisition`, with
   the mod on or off. Taking it from a chest puts it on the cursor. Throwing, selling or losing it later doesn't clear
-  the mark. An artifact that was rolled but never picked up rolls again only once a timed refill throws its chest away
-  (`mm6::releaseRespawnedChestArtifacts`).
+  the mark.
+- A timed refill keeps every artifact and relic on the map, indoors and outdoors. One in a chest goes back into the
+  refilled chest record (`mm6::keepRespawnedChestItems`), one on the ground stays where it lay, and one on a corpse
+  lands on the ground where the corpse lay. Without the mod a refill throws them away.
 - The first time the mod is consulted in a game, the ledger starts with the artifacts the party carries, in backpacks,
   on paperdolls and on the cursor (`mm6::initializeArtifactCollection` in `MM6ArtifactCollection.h`).
 - Once all 30 are collected, rolls fall back to ordinary loot.

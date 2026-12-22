@@ -16,7 +16,6 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
-#include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -1194,27 +1193,6 @@ InventoryEntry mm8::chestPageEntry(Chest &chest, int page, Pointi cell) {
             return entry;
     }
     return {};
-}
-
-void releaseRefilledChestArtifacts(std::span<const Chest_MM7> discarded, std::span<const Chest_MM7> shipped) {
-    auto holds = [](std::span<const Chest_MM7> chests, int id) {
-        return std::ranges::any_of(chests, [id](const Chest_MM7 &chest) {
-            return std::ranges::any_of(chest.items, [id](const Item_MM7 &item) { return item.itemId == id; });
-        });
-    };
-    auto lost = [&](int id) { return holds(discarded, id) && !holds(shipped, id); };
-    if (engine->gameTitle() == GameTitle::MM8 && mm8::mods::allArtifactsEnabled(GameTitle::MM8)) {
-        mm8::initializeArtifactCollection(pParty);
-        for (int index = 0; index < 43; ++index)
-            if (!pParty->mm8ArtifactCollection.collected[index] && lost(500 + index))
-                pParty->mm8GeneratedArtifacts[index] = false;
-    } else if (engine->gameTitle() == GameTitle::MM7 && mm7::mods::allArtifactsStorageEnabled(GameTitle::MM7)) {
-        if (!pParty->artifactCollectionInitialized)
-            pParty->initializeCollectedArtifactsFromOwnedItems();
-        for (ItemId id : allSpawnableArtifacts())
-            if (!pParty->isArtifactCollected[id] && lost(std::to_underlying(id)))
-                pParty->isArtifactGenerated[id] = false;
-    }
 }
 
 void mm8::refundUnseenChestArtifacts(std::span<const Chest_MM7> chests) {

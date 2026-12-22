@@ -21,7 +21,6 @@
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/EngineGlobals.h"
-#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
 #include "Engine/MM6/MM6ChestRuntimeProjection.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
@@ -58,9 +57,11 @@
 #include "Engine/MM8/MM8UnicornKing.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/TableSerialization.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -556,6 +557,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         bool respawnInitial = true;
         bool respawnTimed = false;
         MM6OutdoorDeltaSnapshot delta;
+        std::optional<RefillArtifacts> keptArtifacts;
         try {
             std::optional<Blob> parked = mm6::parkedMapDelta(ddm_filename);
             Blob blob = parked ? std::move(*parked) : decodeMM6ArchiveEntry(pMapDeltas.at(ddm_filename));
@@ -573,11 +575,26 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             Blob original = decodeMM6ArchiveEntry(pGames_LOD->read(ddm_filename));
             MM6OutdoorDeltaSnapshot fresh = decodeMM6OutdoorDelta(original);
             if (respawnTimed) {
-                if (engine->config->gameplay.FixUnopenedChestArtifacts.value())
+                if (refillKeepsArtifacts()) {
+                    if (!mm6::keepRespawnedChestItems(delta.wire.part(mm6::OutdoorDeltaPart::Chests), fresh.wire.part(mm6::OutdoorDeltaPart::Chests),
+                                                      [](int id) { return isArtifactOrRelicItem(static_cast<ItemId>(id)); }))
+                        throw Exception("The refilled MM6 map '{}' has no chest record left for an artifact", ddm_filename);
+                    const std::vector<std::uint8_t> kept = mm6::encodeOutdoorDelta(fresh.wire);
+                    fresh = decodeMM6OutdoorDelta(Blob::copy(kept.data(), kept.size()));
+                    keptArtifacts.emplace();
+                    if (const mm6::ParkedMapRuntime *parked = mm6::parkedMapRuntime(ddm_filename)) {
+                        collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
+                    } else {
+                        std::vector<Actor> actors(delta.actors.size());
+                        for (size_t i = 0; i < actors.size(); ++i)
+                            reconstruct(delta.actors[i], &actors[i]);
+                        std::vector<SpriteObject> sprites;
+                        reconstructMM6GroundItems(delta.wire.part(mm6::OutdoorDeltaPart::GroundItems).subspan(4), &sprites);
+                        collectRefillArtifacts(actors, sprites, &*keptArtifacts);
+                    }
+                } else if (engine->config->gameplay.FixUnopenedChestArtifacts.value()) {
                     mm6::refundRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), &mm6::chestTitleState().generatedArtifactFlags);
-                if (mm6::mods::allArtifactsEnabled(GameTitle::MM6))
-                    mm6::releaseRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), fresh.wire.part(mm6::OutdoorDeltaPart::Chests),
-                                                        *mm6::collectedArtifactExclusion(), &mm6::chestTitleState().generatedArtifactFlags);
+                }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
                 fresh.fullyRevealedCells = delta.fullyRevealedCells;
@@ -636,12 +653,15 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         mm6DeltaBytes = std::move(delta.wire.bytes);
         *outdoors_was_respawned = respawnInitial || respawnTimed;
         mm6::restoreParkedMap(ddm_filename, *outdoors_was_respawned);
+        if (keptArtifacts)
+            restoreRefillArtifacts(*keptArtifacts);
     } else {
         bool respawnInitial = false; // Perform initial location respawn?
         bool respawnTimed = false; // Perform timed location respawn?
         OutdoorDelta_MM8 delta;
         std::optional<Item> storedRing;
         std::optional<arcomage::StoredArchitectRing> architectRing;
+        std::optional<RefillArtifacts> keptArtifacts;
         auto readDelta = [&](const Blob &blob) {
             if (engine->gameTitle() == GameTitle::MM8)
                 deserialize(blob, &delta, tags::context(base));
@@ -682,7 +702,9 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
-            if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
+            if (refillKeepsArtifacts())
+                keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
+            else if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
                 mm8::refundUnseenChestArtifacts(delta.chests);
             auto header = delta.header;
             auto fullyRevealedCells = delta.fullyRevealedCells;
@@ -691,9 +713,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             auto weather = delta.weather; // The sky and fog of the last visit, and in MM8 the timer tail.
             storedRing = mm8::storedWarlordRing(delta.chests);
             architectRing = arcomage::storedArchitectRing(delta.chests);
-            const std::vector<Chest_MM7> discardedChests = delta.chests;
             readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
-            releaseRefilledChestArtifacts(discardedChests, delta.chests);
             delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;
@@ -712,6 +732,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             mm8::restoreStoredWarlordRing(*storedRing);
         if (architectRing)
             arcomage::restoreStoredArchitectRing(*architectRing);
+        if (keptArtifacts)
+            restoreRefillArtifacts(*keptArtifacts);
 
         if (respawnTimed || respawnInitial)
             ddm.lastRespawnDay = days_played;

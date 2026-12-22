@@ -15,9 +15,11 @@
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8ArtifactCollection.h"
 #include "Engine/MM8/MM8FortuneState.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Snapshots/MM8ForkState.h"
@@ -33,6 +35,7 @@
 
 #include "Library/Environment/Interface/Environment.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/Math/TrigLut.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
@@ -712,9 +715,9 @@ GAME_TEST(MM8FortuneChests, RerollsNeverRollAnArtifactTwice) {
     }
 }
 
-GAME_TEST(MM8FortuneChests, RefillReleasesAnArtifactLeftInAChest) {
-    // An artifact a chest rolled and the party left there is lost when the map refills. With All Artifacts on it should
-    // be free to roll again, and with the mod off it stays reserved for good.
+GAME_TEST(MM8FortuneChests, RefillKeepsAnArtifactLeftInAChest) {
+    // An artifact a chest rolled and the party left there was thrown away when the map refilled. With All Artifacts on
+    // it should still be in the chest after the refill, and with the mod off it is gone. Either way it stays reserved.
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     for (bool allArtifacts : {false, true}) {
         SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
@@ -747,8 +750,54 @@ GAME_TEST(MM8FortuneChests, RefillReleasesAnArtifactLeftInAChest) {
         EXPECT_EQ(mapTape, tape(temple, island, temple));
         ASSERT_EQ(artifactsTape.size(), 3);
         EXPECT_EQ(artifactsTape.front(), std::optional(std::vector{artifact}));
-        EXPECT_FALSE(std::ranges::contains(*artifactsTape.back(), artifact));
-        EXPECT_EQ(reservedTape, allArtifacts ? tape(true, false) : tape(true));
+        EXPECT_EQ(std::ranges::contains(*artifactsTape.back(), artifact), allArtifacts);
+        EXPECT_EQ(reservedTape, tape(true));
+    }
+}
+
+GAME_TEST(MM8FortuneChests, DragonCaveRefillKeepsArtifactsOnTheGroundAndOnADragonCorpse) {
+    // A refill of the Dragon Cave threw away a relic on the ground and an artifact on a dragon's corpse. With All
+    // Artifacts on both should be on the ground of the refilled cave, and with the mod off both are gone.
+    constexpr ItemId artifact = ITEM_ARTIFACT_PUCK; // An artifact in MM8 too.
+    constexpr ItemId relic = ITEM_RELIC_PHYNAXIAN_CROWN; // A relic in MM8.
+    const MapId cave = pMapTable->GetMapInfo("d17.blv");
+    const MapId gorge = pMapTable->GetMapInfo("out05.odm");
+    for (bool allArtifacts : {false, true}) {
+        SCOPED_TRACE(fmt::format("allArtifacts={}", allArtifacts));
+        test.prepareForNextTest();
+        MM8AllArtifactsFlag mod(allArtifacts);
+        engine->config->debug.NoDamage.setValue(true); // Garrote Gorge's dragons may attack the party.
+        createClassProfileHero(game);
+        game.teleportTo(cave, Vec3f(223, -8, 170), 0); // Where the Garrote Gorge door puts the party.
+        ScopedRollback refill(&pMapTable->pInfos[cave].respawnIntervalDays, 0u); // The cave refills on every visit.
+        auto corpseTape = tapes.custom([=] {
+            return std::ranges::count_if(pActors, [=](const Actor &actor) {
+                return actor.aiState == Dead && actor.carriedItemId == artifact;
+            });
+        });
+        auto artifactTape = tapes.mapItemCount(artifact);
+        auto relicTape = tapes.mapItemCount(relic);
+        auto mapTape = tapes.map();
+        test.startTaping();
+
+        pParty->setHoldingItem(Item(relic)); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *dragon = game.spawnMonster(pParty->pos + ahead * 250, static_cast<MonsterId>(70), SPAWN_DUMMY); // "Dragon".
+        dragon->hp = 1;
+        dragon->carriedItemId = artifact; // Declared fixture: the dragon carries an artifact.
+        for (int frame = 0; frame < 300 && dragon->aiState != Dead; frame++) { // Blows can miss, then the dragon falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        travel(game, 501); // The cave's exit to Garrote Gorge.
+        travel(game, 502); // The cave entrance.
+
+        EXPECT_EQ(mapTape, tape(cave, gorge, cave));
+        EXPECT_EQ(corpseTape, tape(0, 1, 0));
+        EXPECT_EQ(artifactTape, allArtifacts ? tape(0, 1) : tape(0));
+        EXPECT_EQ(relicTape, allArtifacts ? tape(0, 1, 0, 1) : tape(0, 1, 0));
     }
 }
 

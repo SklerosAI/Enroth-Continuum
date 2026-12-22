@@ -15,6 +15,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
@@ -31,8 +32,10 @@
 #include "Library/Environment/Interface/Environment.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
 
 #include "MM6CampaignChain.h"
+#include "MM6SideQuests.h"
 
 static constexpr std::uint32_t hiveArtifactLuck = 4; // Chest luck that rolls artifact 415 into the hive's chest 4 at tier 6, and no other artifact.
 static constexpr ItemId hiveArtifact = static_cast<ItemId>(415);
@@ -261,13 +264,14 @@ GAME_TEST(MM6AllArtifacts, MonsterLootRollsPastTheCap) {
     }
 }
 
-GAME_TEST(MM6AllArtifacts, ArtifactComesBackUntilCollected) {
-    // With the All Artifacts mod an artifact the party saw in a chest and left there rolls again once the map refills,
-    // and one the party took never does. Without the mod the artifact left in the chest is gone for good.
+GAME_TEST(MM6AllArtifacts, RefillKeepsAnArtifactLeftInAChest) {
+    // An artifact the party saw in a chest and left there was thrown away when the map refilled. With the All Artifacts
+    // mod it should still be in the chest after the refill, one the party took should not come back, and without the
+    // mod the artifact left in the chest is gone. It stays generated throughout.
     struct Case {
         bool modOn;
         bool take;
-        bool comesBack;
+        bool kept;
     };
     for (Case c : {Case{true, false, true}, Case{true, true, false}, Case{false, false, false}}) {
         SCOPED_TRACE(fmt::format("modOn={} take={}", c.modOn, c.take));
@@ -278,6 +282,7 @@ GAME_TEST(MM6AllArtifacts, ArtifactComesBackUntilCollected) {
         auto respawnTape = tapes.custom([=] { return engine->_currentLoadedMapId == hive ? std::optional(pIndoor->dlv.respawnCount) : std::nullopt; });
         auto carriedTape = charTapes.hasItem(0, hiveArtifact);
         auto collectedTape = tapes.custom([] { return mm6::artifactCollection().collected[415 - 400]; });
+        auto generatedTape = tapes.custom([] { return generatedArtifacts(); });
         startNewGameThroughInput(game);
         test.startTaping();
 
@@ -292,10 +297,55 @@ GAME_TEST(MM6AllArtifacts, ArtifactComesBackUntilCollected) {
         openHiveChest4(game);
 
         EXPECT_EQ(respawnTape, tape(std::optional<int>(), 0, std::nullopt, 1));
-        EXPECT_EQ(artifactTape.back(), c.comesBack ? std::vector{415} : std::vector<int>());
+        EXPECT_EQ(artifactTape.back(), c.kept ? std::vector{415} : std::vector<int>());
         EXPECT_CONTAINS(artifactTape, std::optional(std::vector{415}));
         EXPECT_EQ(carriedTape, c.take ? tape(false, true) : tape(false));
         EXPECT_EQ(collectedTape, c.modOn && c.take ? tape(0, 1) : tape(0));
+        EXPECT_EQ(generatedTape, tape(0, 1));
+    }
+}
+
+GAME_TEST(MM6AllArtifacts, DragonsLairRefillKeepsArtifactsOnTheGroundAndOnAWyrmCorpse) {
+    // A refill of the Dragon's Lair threw away a relic on the ground and an artifact on a Great Wyrm's corpse. With the
+    // All Artifacts mod both should be on the ground of the refilled lair, and without the mod both are gone.
+    constexpr ItemId artifact = static_cast<ItemId>(400);
+    constexpr ItemId relic = static_cast<ItemId>(420);
+    for (bool modOn : {false, true}) {
+        SCOPED_TRACE(fmt::format("modOn={}", modOn));
+        test.prepareForNextTest();
+        ScopedAllArtifacts mod(modOn);
+        startNewGameThroughInput(game);
+        engine->config->debug.NoDamage.setValue(true); // The lair's dragons breathe on the party.
+        enterMM6SideQuestDungeon(game, "outc3.odm", 93, "zddb01.blv");
+        const MapId lair = engine->_currentLoadedMapId;
+        ScopedRollback refill(&pMapTable->pInfos[lair].respawnIntervalDays, 0u); // The lair refills on every visit.
+        auto corpseTape = tapes.custom([=] {
+            return std::ranges::count_if(pActors, [=](const Actor &actor) {
+                return actor.aiState == Dead && actor.carriedItemId == artifact;
+            });
+        });
+        auto artifactTape = tapes.mapItemCount(artifact);
+        auto relicTape = tapes.mapItemCount(relic);
+        auto mapTape = tapes.map();
+        test.startTaping();
+
+        pParty->setHoldingItem(Item(relic)); // Declared fixture: the party holds a relic.
+        game.pressAndReleaseButton(BUTTON_LEFT, pViewport.center()); // Throws it.
+        game.tick();
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        Actor *wyrm = game.spawnMonster(pParty->pos + ahead * 400, static_cast<MonsterId>(39), SPAWN_DUMMY);
+        wyrm->hp = 1;
+        wyrm->carriedItemId = artifact; // Declared fixture: the wyrm carries an artifact.
+        for (int frame = 0; frame < 300 && wyrm->aiState != Dead; frame++) { // Blows can miss, then the wyrm falls.
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        enterMM6SideQuestDungeon(game, "outc3.odm", 93, "zddb01.blv"); // Out to the lair's door and back in.
+
+        EXPECT_EQ(mapTape, tape(lair, pMapTable->GetMapInfo("outc3.odm"), lair));
+        EXPECT_EQ(corpseTape, tape(0, 1, 0));
+        EXPECT_EQ(artifactTape, modOn ? tape(0, 1) : tape(0));
+        EXPECT_EQ(relicTape, modOn ? tape(0, 1, 0, 1) : tape(0, 1, 0));
     }
 }
 

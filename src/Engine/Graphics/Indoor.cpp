@@ -14,7 +14,6 @@
 #include "Engine/MM8/MM8ChestRules.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/EngineGlobals.h"
-#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6EventRuntimeRestoreForTest.h"
@@ -43,13 +42,16 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/Objects/RefillArtifacts.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8IndoorGeometry.h"
 #include "Engine/Snapshots/MM6IndoorSnapshot.h"
+#include "Engine/Snapshots/MM6OutdoorDeltaSnapshot.h"
 #include "Engine/MM6/MM6Archive.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Timer.h"
@@ -299,6 +301,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
 
         std::string dlv_filename = fmt::format("{}.dlv", filename.substr(0, filename.size() - 4));
         MM6IndoorRuntimeDelta delta;
+        std::optional<RefillArtifacts> keptArtifacts;
         bool respawnInitial = true;
         bool respawnTimed = false;
         try {
@@ -317,17 +320,31 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
             MM6IndoorRuntimeDelta fresh = decodeMM6IndoorRuntimeDelta(
                 decodeMM6ArchiveEntry(pGames_LOD->read(dlv_filename)), base);
             if (respawnTimed) {
-                if (engine->config->gameplay.FixUnopenedChestArtifacts.value()) {
-                    const Blob &chests = delta.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                const Blob &chests = delta.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                if (refillKeepsArtifacts()) {
+                    const Blob &shipped = fresh.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                    std::string refilled(static_cast<const char *>(shipped.data()), shipped.size());
+                    if (!mm6::keepRespawnedChestItems({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
+                                                      {reinterpret_cast<std::uint8_t *>(refilled.data()), refilled.size()},
+                                                      [](int id) { return isArtifactOrRelicItem(static_cast<ItemId>(id)); }))
+                        throw Exception("The refilled MM6 map '{}' has no chest record left for an artifact", dlv_filename);
+                    fresh.wire.replaceSection(MM6IndoorSectionKind::Chests, Blob::fromString(std::move(refilled)));
+                    fresh = decodeMM6IndoorRuntimeDelta(serializeMM6Indoor(fresh.wire), base);
+                    keptArtifacts.emplace();
+                    if (const mm6::ParkedMapRuntime *parked = mm6::parkedMapRuntime(dlv_filename)) {
+                        collectRefillArtifacts(parked->actors, parked->sprites, &*keptArtifacts);
+                    } else {
+                        std::vector<Actor> actors(delta.actors.size());
+                        for (size_t i = 0; i < actors.size(); ++i)
+                            reconstruct(delta.actors[i], &actors[i]);
+                        const Blob &groundItems = delta.wire.section(MM6IndoorSectionKind::GroundItems).bytes;
+                        std::vector<SpriteObject> sprites;
+                        reconstructMM6GroundItems(std::span(static_cast<const std::uint8_t *>(groundItems.data()), groundItems.size()).subspan(4), &sprites);
+                        collectRefillArtifacts(actors, sprites, &*keptArtifacts);
+                    }
+                } else if (engine->config->gameplay.FixUnopenedChestArtifacts.value()) {
                     mm6::refundRespawnedChestArtifacts({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
                                                        &mm6::chestTitleState().generatedArtifactFlags);
-                }
-                if (mm6::mods::allArtifactsEnabled(GameTitle::MM6)) {
-                    const Blob &chests = delta.wire.section(MM6IndoorSectionKind::Chests).bytes;
-                    const Blob &shipped = fresh.wire.section(MM6IndoorSectionKind::Chests).bytes;
-                    mm6::releaseRespawnedChestArtifacts({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
-                                                        {static_cast<const std::uint8_t *>(shipped.data()), shipped.size()},
-                                                        *mm6::collectedArtifactExclusion(), &mm6::chestTitleState().generatedArtifactFlags);
                 }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
@@ -359,6 +376,8 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         lastVisitTime = mm6::mapLastVisit(mm6DeltaBytes);
         *indoor_was_respawned = respawnInitial || respawnTimed;
         mm6::restoreParkedMap(dlv_filename, *indoor_was_respawned);
+        if (keptArtifacts)
+            restoreRefillArtifacts(*keptArtifacts);
         return;
     }
 
@@ -379,6 +398,7 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     bool respawnInitial = false; // Perform initial location respawn?
     bool respawnTimed = false; // Perform timed location respawn?
     IndoorDelta_MM8 delta;
+    std::optional<RefillArtifacts> keptArtifacts;
     auto readDelta = [&](const Blob &blob) {
         if (mm8)
             deserialize(blob, &delta, tags::context(base));
@@ -416,15 +436,15 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         *indoor_was_respawned = true;
     } else if (respawnTimed) {
-        if (mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
+        if (refillKeepsArtifacts())
+            keptArtifacts = collectRefillArtifacts(delta.actors, delta.spriteObjects, delta.chests);
+        else if (mm8 && engine->config->gameplay.FixUnopenedChestArtifacts.value())
             mm8::refundUnseenChestArtifacts(delta.chests);
         auto header = delta.header;
         auto visibleOutlines = delta.visibleOutlines;
         auto lastVisitTime = delta.lastVisitTime;
         auto weather = delta.weather; // MM8 keeps the map's timer tail here.
-        const std::vector<Chest_MM7> discardedChests = delta.chests;
         readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
-        releaseRefilledChestArtifacts(discardedChests, delta.chests);
         delta.header = header;
         delta.visibleOutlines = visibleOutlines;
         delta.lastVisitTime = lastVisitTime;
@@ -446,6 +466,8 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     } else {
         reconstruct(static_cast<const IndoorDelta_MM7 &>(delta), this);
     }
+    if (keptArtifacts)
+        restoreRefillArtifacts(*keptArtifacts);
 
     if (respawnTimed || respawnInitial)
         dlv.lastRespawnDay = num_days_played;

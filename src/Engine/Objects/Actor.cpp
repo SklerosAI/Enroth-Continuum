@@ -2515,6 +2515,18 @@ static Item mm6CarriedItem(ItemId itemId) {
     return result;
 }
 
+Item droppedCarriedItem(ItemId itemId) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6CarriedItem(itemId);
+    Item item;
+    if (engine->gameTitle() == GameTitle::MM8)
+        mm8::setItemIdIntoNull(&item, itemId);
+    else
+        item.itemId = itemId;
+    item.postGenerate(ITEM_SOURCE_MONSTER);
+    return item;
+}
+
 /**
  * Puts the items a monster holds on the floor where the monster stands. Monsters whose dead sprite is empty leave no
  * corpse to loot, and MM6.exe 0x44C204 drops their carried item instead.
@@ -2532,17 +2544,7 @@ static void dropCarriedItems(Actor &actor) {
         sprite.Create(0, 0, 0, 0);
     };
     if (actor.carriedItemId != ITEM_NULL) {
-        Item item;
-        if (engine->gameTitle() == GameTitle::MM6) {
-            item = mm6CarriedItem(actor.carriedItemId);
-        } else {
-            if (engine->gameTitle() == GameTitle::MM8)
-                mm8::setItemIdIntoNull(&item, actor.carriedItemId);
-            else
-                item.itemId = actor.carriedItemId;
-            item.postGenerate(ITEM_SOURCE_MONSTER);
-        }
-        drop(item);
+        drop(droppedCarriedItem(actor.carriedItemId));
         actor.carriedItemId = ITEM_NULL;
     }
     for (Item &item : actor.items) {

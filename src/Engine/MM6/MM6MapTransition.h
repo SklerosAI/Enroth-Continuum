@@ -60,6 +60,13 @@ void leaveMap(MapId target);
 [[nodiscard]] std::optional<Blob> parkedMapDelta(std::string_view deltaName);
 
 /**
+ * @param deltaName                     Delta file of a map, e.g. `oute3.ddm`.
+ * @return                              The actors, ground items and event variables the map was parked with, or
+ *                                      `nullptr` for a map the session hasn't left.
+ */
+[[nodiscard]] const ParkedMapRuntime *parkedMapRuntime(std::string_view deltaName);
+
+/**
  * Puts back the actors, ground items and event variables of a parked map once its parked delta has loaded, and
  * forgets the parked map. A respawned map keeps what the respawn made.
  *

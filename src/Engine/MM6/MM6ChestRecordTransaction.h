@@ -146,42 +146,52 @@ inline void refundRespawnedChestArtifacts(std::span<const std::uint8_t> chestSec
 }
 
 /**
- * @param chestSection                  Chest part of a map's delta, a 32-bit count, then the records.
- * @return                              Which of artifacts 400..429 the chests hold, none for a malformed part.
- */
-inline std::array<bool, 30> chestSectionArtifacts(std::span<const std::uint8_t> chestSection) {
-    std::array<bool, 30> result = {};
-    if (chestSection.size() < 4)
-        return result;
-    const auto count = static_cast<std::uint32_t>(readChest32(chestSection, 0));
-    if ((chestSection.size() - 4) / CHEST_WIRE_SIZE != count || (chestSection.size() - 4) % CHEST_WIRE_SIZE != 0)
-        return result;
-    for (std::size_t index = 0; index < count; ++index) {
-        for (int slot = 0; slot < 140; ++slot) {
-            const int id = readChest32(chestSection, 4 + index * CHEST_WIRE_SIZE + 4 + slot * 28);
-            if (id >= 400 && id <= 429)
-                result[id - 400] = true;
-        }
-    }
-    return result;
-}
-
-/**
- * Takes the artifacts a respawn throws away off the found list: those in the map's chests before the respawn that the
- * shipped chests don't hold and the party never picked up.
+ * Puts the items a respawn keeps back into the chests they were in, each into an empty record of the respawned chest,
+ * unless a respawned chest already holds one with the same number. A laid-out chest that gets one is laid out again
+ * when it is next opened.
  *
  * @param chestSection                  Chest part of the map's delta before the respawn.
- * @param shippedSection                Chest part of the map's shipped delta.
- * @param pickedUp                      Artifacts the party picked up.
- * @param[in,out] found                 Found artifacts.
+ * @param[in,out] respawnedSection      Chest part of the respawned map's delta.
+ * @param kept                          Whether the respawn keeps an item with the given number.
+ * @return                              Whether every kept item found an empty record, false for malformed parts.
  */
-inline void releaseRespawnedChestArtifacts(std::span<const std::uint8_t> chestSection, std::span<const std::uint8_t> shippedSection,
-                                           const std::array<std::uint8_t, 30> &pickedUp, std::array<std::uint8_t, 30> *found) {
-    const std::array<bool, 30> discarded = chestSectionArtifacts(chestSection);
-    const std::array<bool, 30> shipped = chestSectionArtifacts(shippedSection);
-    for (int i = 0; i < 30; ++i)
-        if (discarded[i] && !shipped[i] && !pickedUp[i])
-            (*found)[i] = 0;
+inline bool keepRespawnedChestItems(std::span<const std::uint8_t> chestSection, std::span<std::uint8_t> respawnedSection,
+                                    const std::function<bool(int)> &kept) {
+    if (chestSection.size() < 4 || respawnedSection.size() != chestSection.size())
+        return false;
+    const auto count = static_cast<std::uint32_t>(readChest32(chestSection, 0));
+    if (static_cast<std::uint32_t>(readChest32(respawnedSection, 0)) != count ||
+        (chestSection.size() - 4) / CHEST_WIRE_SIZE != count || (chestSection.size() - 4) % CHEST_WIRE_SIZE != 0)
+        return false;
+    std::vector<int> present;
+    for (std::size_t index = 0; index < count; ++index)
+        for (int slot = 0; slot < 140; ++slot)
+            present.push_back(readChest32(respawnedSection, 4 + index * CHEST_WIRE_SIZE + 4 + slot * 28));
+    for (std::size_t index = 0; index < count; ++index) {
+        const auto before = chestSection.subspan(4 + index * CHEST_WIRE_SIZE, CHEST_WIRE_SIZE);
+        const auto record = respawnedSection.subspan(4 + index * CHEST_WIRE_SIZE, CHEST_WIRE_SIZE);
+        bool changed = false;
+        int target = 0;
+        for (int slot = 0; slot < 140; ++slot) {
+            const auto item = before.subspan(4 + slot * 28, 28);
+            const int id = readChest32(item, 0);
+            if (id <= 0 || !kept(id) || std::ranges::contains(present, id))
+                continue;
+            while (target < 140 && readChest32(record, 4 + target * 28) != 0)
+                ++target;
+            if (target == 140)
+                return false;
+            std::ranges::copy(item, record.begin() + 4 + target * 28);
+            present.push_back(id);
+            changed = true;
+        }
+        if (changed && (readChest16(record, 2) & 2u)) {
+            writeChest16(record, 2, static_cast<std::uint16_t>(readChest16(record, 2) & ~2u));
+            const auto cleared = encodeChestGridWire(GameTitle::MM6, record, {});
+            std::ranges::copy(*cleared, record.begin());
+        }
+    }
+    return true;
 }
 
 // Stages all twenty original-size chest records, preserving fixed-item bytes

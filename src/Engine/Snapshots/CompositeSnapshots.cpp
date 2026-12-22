@@ -611,10 +611,6 @@ static void reconstructIndoorDelta(const IndoorDelta_MM7 &src, IndoorLocation *d
 
     reconstruct(src.doors, &dst->doors);
     reconstruct(src.doorsData, &dst->doorsData);
-    if (engine->gameTitle() == GameTitle::MM8)
-        for (BLVDoor &door : dst->doors)
-            if (door.doorId == 3)
-                door.state = DOOR_CLOSED;
 
     for (unsigned i = 0, j = 0; i < dst->doors.size(); ++i) {
         BLVDoor *pDoor = &dst->doors[i];

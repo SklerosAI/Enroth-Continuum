@@ -1305,11 +1305,11 @@ void ODM_ProcessPartyActions() {
             {
                 float sin_y = sinf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dx = sin_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.x -= (engine->gameTitle() == GameTitle::MM8 ? dx / 2 : 3 * dx / 4);
+                partyInputSpeed.x -= dx / 2;
 
                 float cos_y = cosf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dy = cos_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.y += (engine->gameTitle() == GameTitle::MM8 ? dy / 2 : 3 * dy / 4);
+                partyInputSpeed.y += dy / 2;
 
                 partyIsWalking = true;
             } break;
@@ -1318,11 +1318,11 @@ void ODM_ProcessPartyActions() {
             {
                 float sin_y = sinf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dx = sin_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.x += (engine->gameTitle() == GameTitle::MM8 ? dx / 2 : 3 * dx / 4);
+                partyInputSpeed.x += dx / 2;
 
                 float cos_y = cosf(2 * M_PI * pParty->_viewYaw / 2048.0);
                 float dy = cos_y * pParty->walkSpeed * fWalkSpeedMultiplier;
-                partyInputSpeed.y -= (engine->gameTitle() == GameTitle::MM8 ? dy / 2 : 3 * dy / 4);
+                partyInputSpeed.y -= dy / 2;
 
                 partyIsWalking = true;
             } break;

@@ -141,7 +141,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         throw Exception("MM8 custom recruit health/mana overrides must describe a living, nonnegative initial state");
     body.setHealth(definition.health ? int64_t(*definition.health) : hp);
     body.setMana(definition.mana ? int64_t(*definition.mana) : sp);
-    if (definition.startingItems.empty() || items)
+    if (definition.startingItems.empty())
         return body;
     if (!items)
         throw Exception("MM8 custom recruit starting items need a copied item catalog");

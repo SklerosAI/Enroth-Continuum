@@ -411,6 +411,7 @@ void Io::KeyboardInputHandler::StartTextInput(TextInputType type, int max_string
         textInputCursor = 0;
         textInputViewStart = 0;
         textInputInsertMode = true;
+        pPressedKeysBuffer.clear();
     }
     textInputMeasure = std::move(measure);
     textInputFieldWidth = fieldWidth;

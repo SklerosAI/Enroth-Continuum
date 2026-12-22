@@ -947,6 +947,9 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
         pParty->setActiveCharacterIndex(uPlayerID);
         return;
     }
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG &&
+        !pParty->pCharacters[uPlayerID].CanAct())
+        return; // A waiting question or prompt resumes its event on the active member.
     if (current_screen_type != SCREEN_HOUSE) {
         if (current_screen_type == SCREEN_SHOP_INVENTORY || current_screen_type == SCREEN_CHEST_INVENTORY) {
             pParty->setActiveCharacterIndex(uPlayerID);
@@ -1302,7 +1305,7 @@ void GameUI_WritePointedObjectStatusString() {
                     }
                 }  // intentional fallthrough
             } else if (pickedObject.pid.type() == OBJECT_Face) {
-                if (pickedObject.depth < engine->config->gameplay.MouseInteractionDepth.value() + 64) {
+                if (pickedObject.depth < engine->config->gameplay.MouseInteractionDepth.value()) {
                     std::string newString;
                     if (uCurrentlyLoadedLevelType != LEVEL_INDOOR) {
                         const BLVFace &face = pOutdoor->faces[pickedObject.pid.id()];

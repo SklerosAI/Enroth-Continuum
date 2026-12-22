@@ -160,7 +160,7 @@ int PriceCalculator::playerMerchant(const Character *player) {
     }
 
     if (bonus == 0) {  // no skill so trading on rep alone
-        return 0;
+        return -rep;
     }
 
     return std::min(bonus - rep + 7, 100);

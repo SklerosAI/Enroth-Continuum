@@ -1972,7 +1972,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             } else {
                 // TODO(captainurist): log an error on an out of range string id here, in ShowMessage, in the pNPCTopics
                 //                     lookups of both, which don't check at all, and in EvtProgram::hint.
-                if (!_context.duringMapLoad && _context.objectPid)
+                if (!_context.duringMapLoad)
                     engine->_statusBar->setEvent((ir.data.text_id < engine->_levelStrings.size()) ? engine->_levelStrings[ir.data.text_id] : "");
             }
             break;

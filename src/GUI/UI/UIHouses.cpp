@@ -410,6 +410,10 @@ bool enterHouse(HouseId uHouseID) {
     if (!isOpened) {
         CivilTime openCivilTime = openTime.toCivilTime();
         CivilTime closeCivilTime = closeTime.toCivilTime();
+        if (engine->gameTitle() == GameTitle::MM8)
+            for (CivilTime *time : {&openCivilTime, &closeCivilTime})
+                if (time->hourAmPm == 0)
+                    time->hourAmPm = 12; // Midnight, so a 1 to 24 temple reads "1am to 12am".
 
         engine->_statusBar->setEvent(LSTR_THIS_PLACE_IS_OPEN_FROM_DS_TO_DS,
                                      openCivilTime.hourAmPm,
@@ -1040,7 +1044,6 @@ bool GUIWindow_House::checkIfPlayerCanInteract() {
     if (!pParty->hasActiveCharacter()) {  // to avoid access zeroeleement
         return false;
     }
-    return true;
 
     // Do nothing if no current conversation exist
     if (!pDialogueWindow) {

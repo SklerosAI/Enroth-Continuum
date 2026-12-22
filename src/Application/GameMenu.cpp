@@ -94,7 +94,8 @@ void Game_QuitGameWhilePlaying(bool force_quit) {
 
 void Game_OpenLoadGameDialog() {
     if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
-        engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
+        const std::string refusal = mm8::startupSessionProfileRefusal();
+        engine->_statusBar->setEvent(refusal.empty() ? "Loading is unavailable in the MM8 session preview." : refusal);
         return;
     }
     engine->_messageQueue->clear();
@@ -208,7 +209,8 @@ void Menu::EventLoop() {
             }
             case UIMSG_Game_OpenSaveGameDialog: {
                 if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
-                    engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+                    const std::string refusal = mm8::startupSessionProfileRefusal();
+                    engine->_statusBar->setEvent(refusal.empty() ? "Saving is unavailable in the MM8 session preview." : refusal);
                     continue;
                 }
                 if (isCurrentMapArena()) {

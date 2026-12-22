@@ -125,7 +125,8 @@ bool loadGame(std::string_view fileName) {
         }
         if (mm8::startupSessionProfile())
             return mm8::loadSession(fileName);
-        engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
+        const std::string refusal = mm8::startupSessionProfileRefusal();
+        engine->_statusBar->setEvent(refusal.empty() ? "Loading is unavailable in the MM8 session preview." : refusal);
         return false;
     }
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -501,8 +502,11 @@ void autoSave() {
         return;
     }
     if (engine->gameTitle() == GameTitle::MM8) {
-        if (mm8::startupSessionProfile())
+        if (mm8::startupSessionProfile()) {
             mm8::saveSession("autosave.mm8", localization->str(LSTR_AUTOSAVE), mm8::SessionSaveBoundary::BeforeTransition);
+        } else if (const std::string refusal = mm8::startupSessionProfileRefusal(); !refusal.empty()) {
+            engine->_statusBar->setEvent(refusal);
+        }
         parkCurrentMap(); // Travel retains RAM state even if a durable autosave was refused.
         mm8::stageTravelDeparture(); // A destination that fails to load returns the party to this.
         return;
@@ -512,10 +516,12 @@ void autoSave() {
 
 void doSavegame(std::string fileName, std::string_view title) {
     if (engine->gameTitle() == GameTitle::MM8) {
-        if (mm8::startupSessionProfile())
+        if (mm8::startupSessionProfile()) {
             mm8SaveFromMenu(fileName, title);
-        else
-            engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+        } else {
+            const std::string refusal = mm8::startupSessionProfileRefusal();
+            engine->_statusBar->setEvent(refusal.empty() ? "Saving is unavailable in the MM8 session preview." : refusal);
+        }
         return;
     }
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -609,7 +615,8 @@ void saveNewGame() {
 void quickSaveGame() {
     if (engine->gameTitle() == GameTitle::MM8) {
         if (!mm8::startupSessionProfile()) {
-            engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+            const std::string refusal = mm8::startupSessionProfileRefusal();
+            engine->_statusBar->setEvent(refusal.empty() ? "Saving is unavailable in the MM8 session preview." : refusal);
             return;
         }
         auto &index = engine->config->gameplay.QuickSavesCount;

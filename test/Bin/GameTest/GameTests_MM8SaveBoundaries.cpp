@@ -625,6 +625,7 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_UnreadableSavesRefuseSaveMenu) {
     auto screen = tapes.screen();
     auto status = tapes.statusBar();
     test.startTaping();
+    game.tick();
     std::filesystem::permissions(saves, std::filesystem::perms::none);
     MM_AT_SCOPE_EXIT(std::error_code error; std::filesystem::permissions(saves, std::filesystem::perms::owner_all, error));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -648,6 +649,7 @@ GAME_TEST(MM8SaveBoundaries, DISABLED_UnreadableSavesRefuseLoadMenu) {
     auto screen = tapes.screen();
     auto status = tapes.statusBar();
     test.startTaping();
+    game.tick();
     std::filesystem::permissions(saves, std::filesystem::perms::none);
     MM_AT_SCOPE_EXIT(std::error_code error; std::filesystem::permissions(saves, std::filesystem::perms::owner_all, error));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);

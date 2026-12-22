@@ -156,7 +156,7 @@ void compactFortuneOffers(FortuneState *state, std::string_view nativeMap, int g
         if (!identity)
             continue;
         const bool currentMap = receipt.mapName == nativeMap && generation >= 0;
-        const bool retiredGeneration = false && currentMap && identity->generation < generation; // Lookups compose only the loaded generation, so even a pending older key is unreachable.
+        const bool retiredGeneration = currentMap && identity->generation < generation; // Lookups compose only the loaded generation, so even a pending older key is unreachable.
         const bool removedCorpse = currentMap && identity->generation == generation && receipt.kind == FortuneSource::Corpse &&
             std::ranges::find(removedActorPids, receipt.objectPid) != removedActorPids.end();
         if (retiredGeneration || removedCorpse) {

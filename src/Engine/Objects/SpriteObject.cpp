@@ -432,7 +432,7 @@ LABEL_25:
                 return;
             }
 
-            const bool passAllies = engine->gameTitle() == GameTitle::MM8 &&
+            const bool passAllies = false && engine->gameTitle() == GameTitle::MM8 &&
                                     engine->config->gameplay.FixMM8MonstersBlockingShots.value();
             // TODO(Nik-RE-dev): check purpose of inner loop
             for (int loop2 = 0; loop2 < 100; ++loop2) {

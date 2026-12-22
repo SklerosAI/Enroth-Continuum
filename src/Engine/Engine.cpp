@@ -916,7 +916,7 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     if (bLoading && engine->gameTitle() == GameTitle::MM6) {
         mm6::testing::notePreEventMapLoadForTest(GameTitle::MM6);
     }
-    if (!bLoading && engine->gameTitle() == GameTitle::MM8)
+    if (false && !bLoading && engine->gameTitle() == GameTitle::MM8)
         mm8::compactLiveFortuneOffers();
     onMapLoad();
 

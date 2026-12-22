@@ -1984,7 +1984,7 @@ GAME_TEST(MM6InGameSave, SavesWithTheSwordCastleDarkmoorSummons) {
         game.tick(); // The sword falls from the panel and comes to rest on the floor at its foot.
     }
     ASSERT_EQ(pSpriteObjects[sword].vPosition, lastPosition); // A resting item keeps a small downward velocity.
-    game.teleportTo(cd2, pSpriteObjects[sword].vPosition - Vec3f(150, 0, 0), 0, -20); // West of the sword, looking down at it.
+    game.teleportTo(cd2, pSpriteObjects[sword].vPosition - Vec3f(0, 150, 0), 90, -20); // South of the sword along the wall, looking down at it.
     game.pointMouseAtSprite(sword);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();

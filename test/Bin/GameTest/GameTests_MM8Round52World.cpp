@@ -1,0 +1,495 @@
+#include <algorithm>
+#include <array>
+#include <deque>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Application/GameConfig.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/MM8OutdoorGeometry.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Chest.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/LOD.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8IndoorGeometry.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Snapshots/TableSerialization.h"
+#include "Engine/Tables/ChestTable.h"
+#include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/TextureFrameTable.h"
+#include "Engine/Tables/TileTable.h"
+
+#include "Library/Lod/LodReader.h"
+
+#include "Utility/Exception.h"
+#include "Utility/String/Format.h"
+
+static std::vector<MapId> sweptMaps() {
+    std::vector<MapId> result;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        if (file.ends_with(".blv") || file.ends_with(".odm"))
+            result.push_back(map);
+    }
+    return result;
+}
+
+static std::string fileStem(MapId map) {
+    const std::string &file = pMapTable->pInfos[map].fileName;
+    return file.substr(0, file.size() - 4);
+}
+
+static bool isIndoorFile(MapId map) {
+    return pMapTable->pInfos[map].fileName.ends_with(".blv");
+}
+
+static EvtProgram mapScript(MapId map) {
+    return EvtProgram::load(engine->resources()->eventsData(fileStem(map) + ".evt"), GameTitle::MM8);
+}
+
+struct WorldEdge {
+    MapId from = MAP_INVALID;
+    MapId to = MAP_INVALID;
+    std::string_view kind;
+};
+
+static std::vector<WorldEdge> worldEdges(std::vector<std::string> *dangling) {
+    // Every connection MM8's scripts and executable travel tables declare. A `MoveToMap` naming no known map goes into
+    // `dangling` instead.
+    const mm8::TravelRules &rules = mm8::travelRules();
+    std::vector<WorldEdge> result;
+    for (MapId map : sweptMaps()) {
+        EvtProgram program = mapScript(map);
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_MoveToMap)) {
+            const EvtInstruction &move = program.instruction(trigger.eventId, trigger.eventStep);
+            if (move.str.empty() || move.str.starts_with('0'))
+                continue; // Stays on the same map.
+            const MapId target = pMapTable->GetMapInfo(move.str);
+            if (target == MAP_INVALID)
+                dangling->push_back(fmt::format("{} event {}", pMapTable->pInfos[map].fileName, trigger.eventId));
+            else
+                result.push_back({map, target, "door"});
+        }
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_SpeakInHouse)) {
+            const int house = std::to_underlying(program.instruction(trigger.eventId, trigger.eventStep).data.house_id) - mm8::kFirstTransportHouse;
+            if (house < 0 || house >= mm8::kTransportHouseCount)
+                continue;
+            for (int route : rules.houseRoutes[house])
+                if (route != mm8::kNoTransportRoute)
+                    result.push_back({map, static_cast<MapId>(rules.routes[route].map), "transport"});
+        }
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        if (file.starts_with("out") && file.size() == 9) {
+            const int index = std::stoi(file.substr(3, 2)) - 1;
+            if (index >= 0 && index < mm8::kBorderMapCount)
+                for (const mm8::BorderRoute &border : rules.borders[index])
+                    if (border.map)
+                        result.push_back({map, pMapTable->GetMapInfo(fmt::format("out{:02}.odm", border.map)), "border"});
+        }
+        for (const mm8::TownPortalTown &town : rules.townPortal)
+            result.push_back({map, static_cast<MapId>(town.map), "town portal"});
+    }
+    return result;
+}
+
+static std::map<MapId, PartyPlacement> sweepArrivals() {
+    // The first place a shipped script or route puts the party on each map.
+    std::map<MapId, PartyPlacement> result;
+    for (MapId map : sweptMaps()) {
+        EvtProgram program = mapScript(map);
+        for (const EventTrigger &trigger : program.enumerateTriggers(EVENT_MoveToMap)) {
+            const EvtInstruction &move = program.instruction(trigger.eventId, trigger.eventStep);
+            const auto &d = move.data.move_map_descr;
+            if (move.str.starts_with('0') || !(d.x || d.y || d.z))
+                continue;
+            const MapId target = pMapTable->GetMapInfo(move.str);
+            if (target != MAP_INVALID)
+                result.try_emplace(target, Vec3f(d.x, d.y, d.z), d.yaw, d.pitch, d.zspeed);
+        }
+    }
+    for (const mm8::TransportRoute &route : mm8::travelRules().routes)
+        result.try_emplace(static_cast<MapId>(route.map), Vec3f(route.pos.x, route.pos.y, route.pos.z), route.yaw, 0, 0);
+    return result;
+}
+
+static void travelTo(EngineController &game, MapId map, const std::map<MapId, PartyPlacement> &arrivals) {
+    // Leaves through the departure every travel mechanism shares, so the map left behind is parked.
+    if (engine->_currentLoadedMapId == map)
+        return;
+    const auto found = arrivals.find(map);
+    const PartyPlacement placement = found != arrivals.end() ? found->second : PartyPlacement(Vec3f(0, 0, 1000), 0, 0, 0); // Only out15.odm has no arrival.
+    game.runGameRoutine([=] {
+        onMapLeave();
+        startMapTransition(MapDestination(map, placement));
+    });
+    game.skipLoadingScreen();
+    game.goToGame();
+    ASSERT_EQ(engine->_currentLoadedMapId, map) << pMapTable->pInfos[map].fileName;
+}
+
+static void keepSweepPartyAlive() {
+    engine->config->debug.NoDamage.setValue(true); // Hostile maps would otherwise end the sweep.
+}
+
+static bool archiveHasBitmap(GraphicsImage *image) {
+    return image && !image->name().empty() && engine->resources()->bitmapSize(image->name()) != Sizei();
+}
+
+static void checkSpriteSequence(int spriteId, std::string_view owner, std::vector<std::string> *missing) {
+    pSpriteFrameTable->InitializeSprite(spriteId);
+    for (size_t id = spriteId; id < pSpriteFrameTable->pSpriteSFrames.size(); ++id) {
+        const SpriteFrame &frame = pSpriteFrameTable->pSpriteSFrames[id];
+        if (frame.textureName != "null") // MM8's blank frame, it has no image.
+            for (GraphicsImage *image : frame.sprites)
+                if (!image || !engine->resources()->hasSprite(image->name()))
+                    missing->push_back(fmt::format("{} sprite frame {}", owner, id));
+        if (frame.paletteId && engine->resources()->bitmapSize(fmt::format("pal{:03}", frame.paletteId)) == Sizei())
+            missing->push_back(fmt::format("{} palette {}", owner, frame.paletteId));
+        if (!(frame.flags & SPRITE_FRAME_HAS_MORE))
+            break;
+    }
+}
+
+static int untexturedSolidFaces(std::vector<std::string> *missing) {
+    const std::vector<BLVFace> &faces = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces;
+    int untextured = 0;
+    for (size_t i = 0; i < faces.size(); ++i) {
+        const BLVFace &face = faces[i];
+        if (face.isPortal() || face.Invisible())
+            continue;
+        if (face.IsAnimated()) {
+            const Duration length = pTextureFrameTable->animationLength(face.animationId);
+            for (int64_t t = 0; t <= length.ticks(); ++t)
+                if (!archiveHasBitmap(pTextureFrameTable->animationFrame(face.animationId, Duration::fromTicks(t))))
+                    missing->push_back(fmt::format("animated face {}", i));
+        } else if (!face.texture || face.texture->name().empty()) {
+            ++untextured; // Drawn with the "pending" bitmap.
+        } else if (!archiveHasBitmap(face.texture)) {
+            missing->push_back(fmt::format("face {} texture {}", i, face.texture->name()));
+        }
+    }
+    return untextured;
+}
+
+static std::vector<std::string> baseDecorationNames(MapId map) {
+    const Blob entry = pGames_LOD->read(pMapTable->pInfos[map].fileName);
+    std::vector<std::string> result;
+    const auto collect = [&](const auto &location) {
+        for (const auto &name : location->decorationNames)
+            result.emplace_back(name.data(), std::find(name.begin(), name.end(), '\0'));
+    };
+    if (isIndoorFile(map)) {
+        auto base = std::make_unique<IndoorLocation_MM8>();
+        decodeMM8IndoorBase(entry, base.get());
+        collect(base);
+    } else {
+        auto base = std::make_unique<OutdoorLocation_MM8>();
+        decodeMM8OutdoorBase(entry, base.get());
+        collect(base);
+    }
+    return result;
+}
+
+GAME_TEST(MM8WorldSweep, EveryMapButTheShoalsIsReachableFromDaggerWoundIsland) {
+    // Every MM8 map is reached from the starting island through doors, transport, borders or Town Portal, except
+    // out15.odm, which no script, route or border leads to.
+    game.startNewGame();
+    std::vector<std::string> dangling;
+    const std::vector<WorldEdge> edges = worldEdges(&dangling);
+    EXPECT_EQ(dangling, std::vector<std::string>());
+
+    std::set<MapId> reached = {pMapTable->GetMapInfo("out01.odm")};
+    std::deque<MapId> queue(reached.begin(), reached.end());
+    while (!queue.empty()) {
+        const MapId from = queue.front();
+        queue.pop_front();
+        for (const WorldEdge &edge : edges)
+            if (edge.from == from && reached.insert(edge.to).second)
+                queue.push_back(edge.to);
+    }
+    std::vector<std::string> unreached;
+    for (MapId map : sweptMaps())
+        if (!reached.contains(map))
+            unreached.push_back(pMapTable->pInfos[map].fileName);
+    EXPECT_EQ(unreached, std::vector<std::string>{"out15.odm"});
+    EXPECT_EQ(std::ssize(sweptMaps()), 61);
+}
+
+GAME_TEST(MM8WorldSweep, EveryMapDrawsOnlyResourcesItsArchivesHold) {
+    // Every face, terrain tile, sky, decoration, monster, item on the ground and chest of every MM8 map draws an
+    // image its archive holds, every sprite palette exists, and each outdoor map uses its own tile table.
+    game.startNewGame();
+    keepSweepPartyAlive();
+    const auto arrivals = sweepArrivals();
+    for (std::string_view liquid : {"hdwtr", "hdlav", "hwoil"})
+        for (int frame = 0; frame < 7; ++frame)
+            EXPECT_NE(engine->resources()->bitmapSize(fmt::format("{}{:03}", liquid, frame)), Sizei()) << liquid << frame;
+
+    std::map<std::string, int> untextured;
+    std::map<std::string, int> unknownDecorations;
+    for (MapId map : sweptMaps()) {
+        const std::string &file = pMapTable->pInfos[map].fileName;
+        SCOPED_TRACE(file);
+        ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
+        std::vector<std::string> missing;
+
+        if (int count = untexturedSolidFaces(&missing))
+            untextured[file] = count;
+
+        for (const std::string &name : baseDecorationNames(map))
+            if (!name.empty() && pDecorationTable->decorationId(name) == DECORATION_NULL)
+                ++unknownDecorations[file];
+        for (size_t i = 0; i < pLevelDecorations.size(); ++i)
+            if (pLevelDecorations[i].uDecorationDescID != DECORATION_NULL)
+                checkSpriteSequence(pDecorationTable->decoration(pLevelDecorations[i].uDecorationDescID)->uSpriteID,
+                                    fmt::format("decoration {}", i), &missing);
+
+        for (const Actor &actor : pActors) {
+            EXPECT_NE(actor.spriteIds[ANIM_Standing], 0) << "actor " << actor.id;
+            for (uint16_t spriteId : actor.spriteIds)
+                if (spriteId)
+                    checkSpriteSequence(spriteId, fmt::format("actor {}", actor.id), &missing);
+        }
+
+        for (size_t i = 0; i < pSpriteObjects.size(); ++i) {
+            const SpriteObject &object = pSpriteObjects[i];
+            if (object.uObjectDescID && !pObjectTable->pObjects[object.uObjectDescID].NoSprite())
+                checkSpriteSequence(pObjectTable->pObjects[object.uObjectDescID].uSpriteID, fmt::format("sprite object {}", i), &missing);
+        }
+
+        for (size_t i = 0; i < vChests.size(); ++i) {
+            const int type = vChests[i].chestTypeId;
+            if (type >= std::ssize(chestTable) || engine->resources()->iconSize(chestTable[type].textureName) == Sizei())
+                missing.push_back(fmt::format("chest {} type {}", i, type));
+        }
+
+        if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+            EXPECT_TRUE(archiveHasBitmap(pOutdoor->sky_texture));
+            EXPECT_EQ(pOutdoor->weather.skyTextureName, "plansky3"); // First visit.
+            auto base = std::make_unique<OutdoorLocation_MM8>();
+            decodeMM8OutdoorBase(pGames_LOD->read(file), base.get());
+            const int selector = static_cast<unsigned char>(base->description.back());
+            EXPECT_EQ(pOutdoor->mm8TileTable, selector);
+            TileTable bank;
+            deserialize(engine->resources()->eventsData(mm8::outdoorTileTable(selector)), &bank, GameTitle::MM8);
+            std::array<int, 4> bases;
+            for (size_t i = 0; i < bases.size(); ++i)
+                bases[i] = base->tileTypes[i].tileId;
+            int foreignTiles = 0;
+            for (int y = 0; y < 128; ++y) {
+                for (int x = 0; x < 128; ++x) {
+                    if (pOutdoor->pTerrain.tileIdByGrid({x, y}) != mm8::outdoorTileId(bases, base->tileMap[y * 128 + x], bank.tileCount()))
+                        ++foreignTiles;
+                    const TileData &tile = pOutdoor->pTerrain.tileDataByGrid({x, y});
+                    if (!(tile.flags & TILE_GENERATED_TRANSITION) && engine->resources()->bitmapSize(tile.textureName) == Sizei())
+                        missing.push_back(fmt::format("tile ({}, {}) {}", x, y, tile.textureName));
+                }
+            }
+            EXPECT_EQ(foreignTiles, 0);
+        }
+        EXPECT_EQ(missing, std::vector<std::string>());
+    }
+    // Three furniture faces in each of four dormitory rooms of the Necromancers' Guild and two in another room ship
+    // without a texture, and the Arena places 31 torch01 decorations that MM8's decoration list has no entry for.
+    EXPECT_EQ(untextured, (std::map<std::string, int>{{"d19.blv", 14}}));
+    EXPECT_EQ(unknownDecorations, (std::map<std::string, int>{{"d42.blv", 31}}));
+}
+
+struct ReturnState {
+    std::vector<uint32_t> faceAttributes;
+    std::vector<std::pair<int, int>> decorations;
+    std::vector<DoorState> doors;
+    std::vector<std::vector<std::pair<int, int>>> chests;
+    std::vector<int> monsters;
+    std::multiset<int> groundItems;
+};
+
+static ReturnState returnState() {
+    // Everything a parked map must give back on a same-month return. Bits the party's own view sets are left out.
+    constexpr uint32_t viewBits = std::to_underlying(FACE_SeenByParty) | std::to_underlying(FACE_OUTLINED) | std::to_underlying(FACE_IsPicked);
+    ReturnState result;
+    for (const BLVFace &face : uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces)
+        result.faceAttributes.push_back(std::to_underlying(face.attributes) & ~viewBits);
+    for (const LevelDecoration &decoration : pLevelDecorations)
+        result.decorations.emplace_back(std::to_underlying(decoration.uDecorationDescID),
+                                        std::to_underlying(decoration.uFlags & ~LEVEL_DECORATION_VISIBLE_ON_MAP));
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        for (const BLVDoor &door : pIndoor->doors)
+            result.doors.push_back(door.state);
+    for (const Chest &chest : vChests) {
+        auto &items = result.chests.emplace_back();
+        for (InventoryConstEntry entry : chest.inventory.entries())
+            items.emplace_back(entry.index(), std::to_underlying(entry->itemId));
+    }
+    for (const Actor &actor : pActors)
+        result.monsters.push_back(std::to_underlying(actor.monsterInfo.id));
+    for (const SpriteObject &object : pSpriteObjects)
+        if (object.uObjectDescID && object.containing_item.itemId != ITEM_NULL)
+            result.groundItems.insert(std::to_underlying(object.containing_item.itemId));
+    return result;
+}
+
+static void checkDeltaAgainstBase(MapId map, const Blob &deltaEntry, bool parked) {
+    // The delta passes the checks a restored save runs before it rebuilds the map, and a parked delta records every
+    // face, decoration and door of its raw base map.
+    const std::string &file = pMapTable->pInfos[map].fileName;
+    const Blob baseEntry = pGames_LOD->read(file);
+    const MM8InventoryContext inventory = mm8::liveInventoryContext();
+    const auto chestSizes = mm8::nativeChestSizes();
+    if (isIndoorFile(map)) {
+        auto base = std::make_unique<IndoorLocation_MM8>();
+        auto delta = std::make_unique<IndoorDelta_MM8>();
+        decodeMM8IndoorBase(baseEntry, base.get());
+        ASSERT_NO_THROW(decodeMM8IndoorDelta(deltaEntry, *base, delta.get())) << file;
+        EXPECT_NO_THROW(validateMM8IndoorGeometry(*base, *delta)) << file;
+        EXPECT_NO_THROW(validateMM8MapDelta(*base, *delta, inventory, chestSizes)) << file;
+        if (parked) {
+            EXPECT_EQ(delta->faceAttributes.size(), base->faces.size()) << file;
+            EXPECT_EQ(delta->decorationFlags.size(), base->decorations.size()) << file;
+            EXPECT_EQ(delta->doors.size(), base->doorCount) << file;
+        }
+    } else {
+        auto base = std::make_unique<OutdoorLocation_MM8>();
+        OutdoorDelta_MM8 delta;
+        decodeMM8OutdoorBase(baseEntry, base.get());
+        ASSERT_NO_THROW(decodeMM8OutdoorDelta(deltaEntry, *base, &delta)) << file;
+        TileTable bank;
+        deserialize(engine->resources()->eventsData(mm8::outdoorTileTable(static_cast<unsigned char>(base->description.back()))), &bank, GameTitle::MM8);
+        EXPECT_NO_THROW(validateMM8OutdoorGeometry(*base, delta, bank)) << file;
+        EXPECT_NO_THROW(validateMM8MapDelta(*base, delta, inventory, chestSizes)) << file;
+        if (parked)
+            EXPECT_EQ(delta.decorationFlags.size(), base->decorations.size()) << file;
+    }
+}
+
+GAME_TEST(MM8WorldSweep, EveryMapRebuildsItsFacesDecorationsDoorsChestsAndMonstersOnReturn) {
+    // A map the party leaves is parked and comes back from its raw base and parked delta exactly as it was left,
+    // except the three maps that refill on every visit.
+    game.startNewGame();
+    keepSweepPartyAlive();
+    const auto arrivals = sweepArrivals();
+    const std::vector<MapId> maps = sweptMaps();
+    std::map<MapId, ReturnState> left;
+    MapId previous = MAP_INVALID;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (MapId map : maps) {
+            const std::string &file = pMapTable->pInfos[map].fileName;
+            SCOPED_TRACE(fmt::format("pass {} {}", pass, file));
+            ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
+            if (previous != MAP_INVALID && previous != map)
+                checkDeltaAgainstBase(previous, pMapDeltas.at(fileStem(previous) + (isIndoorFile(previous) ? ".dlv" : ".ddm")), true);
+            if (pass == 0) {
+                checkDeltaAgainstBase(map, pGames_LOD->read(fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm")), false);
+                left[map] = returnState();
+            } else if (pMapTable->pInfos[map].respawnIntervalDays != 0) {
+                const ReturnState before = left.at(map);
+                const ReturnState after = returnState();
+                EXPECT_EQ(after.faceAttributes, before.faceAttributes);
+                EXPECT_EQ(after.decorations, before.decorations);
+                ASSERT_EQ(after.doors.size(), before.doors.size());
+                for (size_t i = 0; i < before.doors.size(); ++i) {
+                    const bool settled = (before.doors[i] == DOOR_OPEN || before.doors[i] == DOOR_CLOSED) &&
+                                         (after.doors[i] == DOOR_OPEN || after.doors[i] == DOOR_CLOSED);
+                    if (settled)
+                        EXPECT_EQ(after.doors[i], before.doors[i]) << "door " << i;
+                }
+                EXPECT_EQ(after.chests, before.chests);
+                EXPECT_EQ(after.monsters, before.monsters);
+                EXPECT_EQ(after.groundItems, before.groundItems);
+            }
+            previous = map;
+        }
+    }
+}
+
+GAME_TEST(MM8WorldSweepProfile, DISABLED_WriteProfile) {
+    // Parks every map in one session, returns to the island and saves it.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    createClassProfileHero(game);
+    keepSweepPartyAlive();
+    const auto arrivals = sweepArrivals();
+    for (MapId map : sweptMaps())
+        ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
+    ASSERT_NO_FATAL_FAILURE(travelTo(game, pMapTable->GetMapInfo("out01.odm"), arrivals));
+    saveClassProfile(game, true);
+    ASSERT_TRUE(ufs->exists("saves/save000.mm8"));
+}
+
+GAME_TEST(MM8WorldSweepProfile, DISABLED_VerifyProfile) {
+    // A fresh process reads every parked map back from the saved file and rebuilds each one from it.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", engine->_mm8SessionResources->view());
+    ASSERT_TRUE(candidate);
+    ASSERT_FALSE(candidate->fromBackup);
+    for (MapId map : sweptMaps()) {
+        const std::string name = fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm");
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(candidate->session->mapDeltas().contains(name));
+        checkDeltaAgainstBase(map, candidate->session->mapDeltas().at(name), true);
+    }
+
+    loadClassProfile(game, "save000.mm8");
+    const auto arrivals = sweepArrivals();
+    for (MapId map : sweptMaps()) {
+        if (pMapTable->pInfos[map].respawnIntervalDays == 0)
+            continue; // Refills on every visit.
+        const std::string name = fileStem(map) + (isIndoorFile(map) ? ".dlv" : ".ddm");
+        SCOPED_TRACE(name);
+        ASSERT_NO_FATAL_FAILURE(travelTo(game, map, arrivals));
+        const Blob baseEntry = pGames_LOD->read(pMapTable->pInfos[map].fileName);
+        std::vector<Chest_MM7> chests;
+        if (isIndoorFile(map)) {
+            auto base = std::make_unique<IndoorLocation_MM8>();
+            auto delta = std::make_unique<IndoorDelta_MM8>();
+            decodeMM8IndoorBase(baseEntry, base.get());
+            decodeMM8IndoorDelta(candidate->session->mapDeltas().at(name), *base, delta.get());
+            chests = delta->chests;
+            EXPECT_EQ(pLevelDecorations.size(), delta->decorationFlags.size());
+            EXPECT_EQ(pIndoor->doors.size(), delta->doors.size());
+        } else {
+            auto base = std::make_unique<OutdoorLocation_MM8>();
+            OutdoorDelta_MM8 delta;
+            decodeMM8OutdoorBase(baseEntry, base.get());
+            decodeMM8OutdoorDelta(candidate->session->mapDeltas().at(name), *base, &delta);
+            chests = delta.chests;
+            EXPECT_EQ(pLevelDecorations.size(), delta.decorationFlags.size());
+        }
+        ASSERT_EQ(vChests.size(), chests.size());
+        for (size_t i = 0; i < chests.size(); ++i) {
+            const auto stored = std::ranges::count_if(chests[i].items, [](const Item_MM7 &item) { return item.itemId != 0; });
+            EXPECT_EQ(std::ranges::distance(vChests[i].inventory.entries()), stored) << "chest " << i;
+        }
+    }
+}

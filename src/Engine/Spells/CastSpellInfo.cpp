@@ -632,7 +632,8 @@ void CastSpellInfoHelpers::castSpell() {
             }
 
             initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
-            if (pPlayer->wearsItem(ITEM_ARTIFACT_ULLYSES)) {
+            if ((engine->gameTitle() != GameTitle::MM8 || !engine->config->gameplay.FixMM8BowProjectile.value()) &&
+                pPlayer->wearsItem(ITEM_ARTIFACT_ULLYSES)) {
                 pSpellSprite.uObjectDescID = pObjectTable->ObjectIDByItemID(SPRITE_SPELL_WATER_ICE_BOLT);
             }
             pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);

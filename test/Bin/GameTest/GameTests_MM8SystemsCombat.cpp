@@ -37,6 +37,7 @@
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Timer.h"
@@ -1477,6 +1478,48 @@ GAME_TEST(MM8SystemsCombat, NativeItemsHaveNoBlasterSkillAndMm7AncientNumbersSti
     }
     ::testing::Test::RecordProperty("initialized_games", 1);
     ::testing::Test::RecordProperty("actual_nonblaster_arrow_contacts", contacts);
+}
+
+GAME_TEST(MM8SystemsCombat, NativeMaceSharingMm7BowNumberDoesNotChangeArrowArt) {
+    // A native mace equipped alongside a bow made its arrows look like Ice Bolts.
+    namespace sc = systems_combat;
+    ASSERT_NO_FATAL_FAILURE(sc::create(game));
+    ASSERT_NO_FATAL_FAILURE(sc::resetScene(game));
+    Character &hero = pParty->pCharacters[0];
+    sc::body(hero);
+    const ItemId mace = static_cast<ItemId>(510);
+    const ItemId bow = static_cast<ItemId>(64);
+    ASSERT_EQ(Item(mace).skill(), SKILL_MACE);
+    ASSERT_EQ(Item(bow).type(), ITEM_TYPE_BOW);
+    ASSERT_NO_FATAL_FAILURE(sc::equip(hero, mace, ITEM_SLOT_MAIN_HAND));
+    ASSERT_NO_FATAL_FAILURE(sc::equip(hero, bow, ITEM_SLOT_BOW));
+    const int actor = sc::target(game, 1200);
+    ASSERT_NO_FATAL_FAILURE(sc::select(game, 0));
+    auto projectiles = tapes.custom([] {
+        std::vector<SpriteId> result;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID && sprite.uSpellID == SPELL_BOW_ARROW)
+                result.push_back(pObjectTable->pObjects[sprite.uObjectDescID].uObjectID);
+        return result;
+    });
+    auto hp = actorTapes.hp(actor);
+    auto mana = charTapes.mp(0);
+    auto items = tapes.custom(sc::physicalItems);
+    sc::UpperIntegerRollsRandom rolls;
+    RandomEngine *previous = grng;
+    ScopeGuard restore([&] { grng = previous; });
+    grng = &rolls;
+    test.startTaping();
+    game.tick();
+    game.pointMouseAtActor(actor);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    for (int frame = 0; frame < 160 && hp.delta() == 0; ++frame)
+        game.tick();
+    EXPECT_EQ(projectiles, tape(std::vector<SpriteId>{}, std::vector{SPRITE_PROJECTILE_ARROW}, std::vector<SpriteId>{}));
+    EXPECT_LT(hp.delta(), 0);
+    EXPECT_EQ(mana, tape(17));
+    EXPECT_EQ(items, tape(items.front()));
 }
 
 GAME_TEST(MM8SystemsCombat, NativeMeleeEqualityHitsAcrossNaturalHalvedAndBuffedArmorWithoutChangingOtherOwners) {

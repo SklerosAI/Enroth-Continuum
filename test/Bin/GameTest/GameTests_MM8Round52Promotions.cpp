@@ -17,18 +17,16 @@
 #include "Engine/Localization.h"
 #include "Engine/Tables/AwardTable.h"
 
-namespace {
-
-class ScopedNoDamage {
+class ScopedPromotionNoDamage {
  public:
-    ScopedNoDamage() { engine->config->debug.NoDamage.setValue(true); }
-    ~ScopedNoDamage() { engine->config->debug.NoDamage.setValue(_previous); }
+    ScopedPromotionNoDamage() { engine->config->debug.NoDamage.setValue(true); }
+    ~ScopedPromotionNoDamage() { engine->config->debug.NoDamage.setValue(_previous); }
 
  private:
     bool _previous = engine->config->debug.NoDamage.value();
 };
 
-struct PromotionReward {
+struct CampaignPromotionReward {
     Class source;
     Class target;
     AwardId award;
@@ -38,8 +36,8 @@ struct PromotionReward {
     std::optional<QuestBit> completedJournal;
 };
 
-void expectPromotion(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
-                     size_t slot, const PromotionReward &reward, auto pressTopic) {
+static void expectPromotion(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                            size_t slot, const CampaignPromotionReward &reward, auto pressTopic) {
     SCOPED_TRACE(reward.reply);
     auto classes = tapes.custom([slot] { return pParty->pCharacters[slot].classType; });
     auto award = tapes.custom([slot, id = reward.award] { return pParty->pCharacters[slot]._achievedAwardsBits.test(id); });
@@ -94,24 +92,24 @@ void expectPromotion(EngineController &game, TestController &test, CommonTapeRec
     game.goToGame();
 }
 
-void prepareLaterRecruit(Class source, AwardId award) {
+static void prepareLaterRecruit(Class source, AwardId award) {
     auto &recruit = pParty->pCharacters.back();
     recruit.classType = source;
     recruit._achievedAwardsBits.reset(award);
 }
 
-enum class Alliance { DRAGON_HUNTERS, DRAGONS };
+enum class PromotionAlliance { DRAGON_HUNTERS, DRAGONS };
 
-void promoteThroughAlliance(EngineController &game, TestController &test, CommonTapeRecorder &tapes, Alliance alliance) {
+static void promoteThroughAlliance(EngineController &game, TestController &test, CommonTapeRecorder &tapes, PromotionAlliance alliance) {
     namespace knight = knight_relocation_test;
     namespace dragon = dragon_test;
-    const bool alliedWithDragons = alliance == Alliance::DRAGONS;
+    const bool alliedWithDragons = alliance == PromotionAlliance::DRAGONS;
     const auto knightSite = alliedWithDragons ? knight::Site::MAIN_ROOM : knight::Site::RELOCATED_COUNCIL;
     const auto dragonSite = alliedWithDragons ? dragon::Site::RELOCATED_COUNCIL : dragon::Site::MAIN_CAVE;
     constexpr auto dragonAlliance = static_cast<QuestBit>(22);
     constexpr auto hunterAlliance = static_cast<QuestBit>(21);
     ASSERT_NO_FATAL_FAILURE(createNativePromotionHero(game));
-    ScopedNoDamage noDamage;
+    ScopedPromotionNoDamage noDamage;
 
     ASSERT_NO_FATAL_FAILURE(game.runGameRoutine([&] {
         knight::initializeNative();
@@ -146,16 +144,14 @@ void promoteThroughAlliance(EngineController &game, TestController &test, Common
     }, [&] { dragon::choose(game, dragonSite, dragon::followupEvent); }));
 }
 
-} // namespace
-
 GAME_TEST(MM8CampaignPromotions, DragonHunterAlliancePromotesKnightAtCouncilAndDragonAtCave) {
     // The Dragon Hunter alliance moves the Knight promoter and changes the Dragon's reward reply.
-    ASSERT_NO_FATAL_FAILURE(promoteThroughAlliance(game, test, tapes, Alliance::DRAGON_HUNTERS));
+    ASSERT_NO_FATAL_FAILURE(promoteThroughAlliance(game, test, tapes, PromotionAlliance::DRAGON_HUNTERS));
 }
 
 GAME_TEST(MM8CampaignPromotions, DragonAlliancePromotesKnightAtRoomAndDragonAtCouncil) {
     // The Dragon alliance moves the Dragon promoter and changes the Knight's reward reply.
-    ASSERT_NO_FATAL_FAILURE(promoteThroughAlliance(game, test, tapes, Alliance::DRAGONS));
+    ASSERT_NO_FATAL_FAILURE(promoteThroughAlliance(game, test, tapes, PromotionAlliance::DRAGONS));
 }
 
 GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheResidentTopicsWithPriorPartyAwards) {
@@ -164,7 +160,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheResidentTopicsWithPriorParty
     namespace troll = troll_test;
     namespace lich = lich_test;
     ASSERT_NO_FATAL_FAILURE(createNativePromotionHero(game));
-    ScopedNoDamage noDamage;
+    ScopedPromotionNoDamage noDamage;
 
     ASSERT_NO_FATAL_FAILURE(game.runGameRoutine([] {
         de::initializeNative();
@@ -203,7 +199,7 @@ GAME_TEST(MM8CampaignPromotions, LaterRecruitsUseTheTopicsUnlockedByTheFirstProm
     namespace vampire = vampire_test;
     namespace minotaur = minotaur_test;
     ASSERT_NO_FATAL_FAILURE(createNativePromotionHero(game));
-    ScopedNoDamage noDamage;
+    ScopedPromotionNoDamage noDamage;
 
     ASSERT_NO_FATAL_FAILURE(game.runGameRoutine([] {
         cleric::initializeNative();

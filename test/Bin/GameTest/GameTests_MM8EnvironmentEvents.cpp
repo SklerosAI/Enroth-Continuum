@@ -2,6 +2,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <set>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -13,6 +14,7 @@
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8FortuneTestHelpers.h"
+#include "MM8NpcScriptTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Engine/Engine.h"
@@ -251,6 +253,14 @@ static void setActualStats(Character &character, int value) {
         ASSERT_EQ(character.GetActualStat(stat), value);
 }
 
+static void arriveAtSideInteraction(EngineController &game, std::string_view map) {
+    if (engine->_currentLoadedMapId != pMapTable->GetMapInfo(map))
+        ASSERT_NO_FATAL_FAILURE(npc_script_test::arriveOn(game, std::string(map)));
+    game.goToGame();
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+}
+
 GAME_TEST(MM8EnvironmentEvents, CauldronRaisesOneResistanceOnceThenStaysEmpty) {
     // A full cauldron adds 2 to one base resistance of the active character, notes it in the autonotes and turns into
     // an empty cauldron that changes nothing on the next click.
@@ -455,6 +465,68 @@ GAME_TEST(MM8EnvironmentEvents, IntellectWellGivesFifteenTemporaryIntellectOnce)
     EXPECT_EQ(statusTape.back(), texts[1]);
 }
 
+GAME_TEST(MM8EnvironmentEvents, OtherStatWellsRaiseOnlyTheirAuthoredStatAndThenRefresh) {
+    // Each well changes its own base stat, bonus or resistance and refuses another gain at its threshold.
+    createHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    struct Well {
+        std::string_view map;
+        int event;
+        Attribute attribute;
+        int before;
+        int after;
+        int autonote;
+    };
+    constexpr std::array<Well, 8> wells = {{
+        {"out02.odm", 101, ATTRIBUTE_MIGHT, 0, 25, 249},
+        {"out03.odm", 101, ATTRIBUTE_PERSONALITY, 0, 25, 251},
+        {"out03.odm", 102, ATTRIBUTE_MIGHT, 14, 16, 252},
+        {"out05.odm", 102, ATTRIBUTE_RESIST_FIRE, 8, 10, 257},
+        {"out05.odm", 103, ATTRIBUTE_ACCURACY, 14, 16, 258},
+        {"out06.odm", 101, ATTRIBUTE_INTELLIGENCE, 14, 16, 259},
+        {"out07.odm", 102, ATTRIBUTE_PERSONALITY, 14, 16, 265},
+        {"out13.odm", 101, ATTRIBUTE_SPEED, 14, 16, 271},
+    }};
+    Character &hero = pParty->pCharacters[0];
+    for (const Well &well : wells) {
+        SCOPED_TRACE(fmt::format("{}:{}", well.map, well.event));
+        ASSERT_NO_FATAL_FAILURE(arriveAtSideInteraction(game, well.map));
+        const auto texts = statusTexts(EVT_SOURCE_MAP, well.event);
+        ASSERT_EQ(texts.size(), 2);
+        const bool temporary = well.before == 0;
+        const auto value = [well, temporary](const Character &character) -> int {
+            if (well.attribute == ATTRIBUTE_RESIST_FIRE)
+                return character.sResFireBase;
+            return temporary ? character._statBonuses[well.attribute] : character._stats[well.attribute];
+        };
+        if (well.attribute == ATTRIBUTE_RESIST_FIRE) {
+            hero.sResFireBase = well.before;
+        } else {
+            (temporary ? hero._statBonuses : hero._stats)[well.attribute] = well.before;
+        }
+        const auto otherStats = charTapes.custom(0, [well, temporary](const Character &character) {
+            auto base = character._stats;
+            auto bonus = character._statBonuses;
+            if (well.attribute != ATTRIBUTE_RESIST_FIRE)
+                (temporary ? bonus : base)[well.attribute] = 0;
+            return std::tuple(base, bonus, well.attribute == ATTRIBUTE_RESIST_FIRE ? 0 : character.sResFireBase);
+        });
+        auto stat = charTapes.custom(0, value);
+        auto note = tapes.custom([=] { return pParty->hasAutonote(well.autonote); });
+        auto status = tapes.statusBar();
+        test.startTaping();
+        game.tick();
+        clickEventFace(game, well.event);
+        clickEventFace(game, well.event);
+        test.stopTaping();
+        EXPECT_EQ(stat, tape(well.before, well.after));
+        EXPECT_EQ(otherStats.size(), 1);
+        EXPECT_EQ(note, tape(false, true));
+        EXPECT_CONTAINS(status, texts[0]);
+        EXPECT_EQ(status.back(), texts[1]);
+    }
+}
+
 GAME_TEST(MM8EnvironmentEvents, PlainWellsOnlyRefresh) {
     // Four wells, two outdoors and two in dungeons, only say that the water refreshes. A wounded drinker stays wounded
     // and in good health.
@@ -556,6 +628,41 @@ GAME_TEST(MM8EnvironmentEvents, ManaFountainRestoresTwentyFiveUntilManaIsFull) {
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_CONTAINS(statusTape, texts[0]);
     EXPECT_EQ(statusTape.back(), texts[1]);
+}
+
+GAME_TEST(MM8EnvironmentEvents, GarroteGorgeManaFountainRestoresManaAndRecordsItsOwnVisit) {
+    // Garrote Gorge's fountain restores spell points, records its own note and visit, and refuses at full mana.
+    ASSERT_NO_FATAL_FAILURE(fortune_test::createHero(game, CLASS_MM8_NECROMANCER));
+    ASSERT_NO_FATAL_FAILURE(arriveAtSideInteraction(game, "out06.odm"));
+    constexpr int fountain = 104;
+    constexpr QuestBit alvarVisit = static_cast<QuestBit>(181);
+    constexpr QuestBit gorgeVisit = static_cast<QuestBit>(182);
+    constexpr int gorgeNote = 261;
+    Character &hero = pParty->pCharacters[0];
+    const int fullMana = hero.GetMaxMana();
+    ASSERT_GT(fullMana, 0);
+    const int initialMana = std::max(0, fullMana - 25);
+    hero.mana = initialMana;
+    const auto texts = statusTexts(EVT_SOURCE_MAP, fountain);
+    ASSERT_EQ(texts.size(), 2);
+    auto mana = charTapes.mp(0);
+    auto health = charTapes.hp(0);
+    auto ownVisit = tapes.questBit(gorgeVisit);
+    auto otherVisit = tapes.questBit(alvarVisit);
+    auto note = tapes.custom([] { return pParty->hasAutonote(gorgeNote); });
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    clickEventFace(game, fountain);
+    clickEventFace(game, fountain);
+    test.stopTaping();
+    EXPECT_EQ(mana, tape(initialMana, fullMana));
+    EXPECT_EQ(health.size(), 1);
+    EXPECT_EQ(ownVisit, tape(false, true));
+    EXPECT_EQ(otherVisit, tape(false));
+    EXPECT_EQ(note, tape(false, true));
+    EXPECT_CONTAINS(status, texts[0]);
+    EXPECT_EQ(status.back(), texts[1]);
 }
 
 GAME_TEST(MM8EnvironmentEvents, PoisonedWellPoisonsTheDrinkerOnEveryDrink) {
@@ -813,6 +920,74 @@ GAME_TEST(MM8EnvironmentEvents, AlvarBeaconAsksForOneHundredAndPaysSeven) {
     EXPECT_CONTAINS(statusTape, texts[0]);
     EXPECT_CONTAINS(statusTape, texts[1]);
     EXPECT_EQ(statusTape.back(), texts[2]);
+}
+
+GAME_TEST(MM8EnvironmentEvents, OtherBeaconPlacementsAndEveryStatVariantPayTheirOwnPrizeOnlyOnce) {
+    // A beacon refuses one point short and pays its own tier's prize only when the requested stat reaches the mark.
+    createHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    struct Beacon {
+        std::string_view map;
+        int decorationType;
+        int firstEvent;
+        int firstWonBit;
+        int threshold;
+        int payout;
+    };
+    constexpr std::array<Beacon, 6> beacons = {{
+        {"out01.odm", 201, 543, 31, 25, 3},
+        {"out04.odm", 203, 557, 45, 100, 7},
+        {"out06.odm", 204, 564, 52, 200, 10},
+        {"out07.odm", 202, 550, 38, 50, 5},
+        {"out08.odm", 203, 557, 45, 100, 7},
+        {"out13.odm", 204, 564, 52, 200, 10},
+    }};
+    constexpr std::array contestStats = {
+        ATTRIBUTE_MIGHT, ATTRIBUTE_ENDURANCE, ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY,
+        ATTRIBUTE_ACCURACY, ATTRIBUTE_SPEED, ATTRIBUTE_LUCK,
+    };
+    std::set<int> exercised;
+    Character &hero = pParty->pCharacters[0];
+    for (const Beacon &row : beacons) {
+        SCOPED_TRACE(row.map);
+        ASSERT_NO_FATAL_FAILURE(arriveAtSideInteraction(game, row.map));
+        const int beacon = decorationOfType(static_cast<DecorationId>(row.decorationType));
+        const int selectedEvent = decorationEvent(beacon);
+        ASSERT_GE(selectedEvent, row.firstEvent);
+        ASSERT_LT(selectedEvent, row.firstEvent + std::ssize(contestStats));
+        auto &state = engine->_persistentVariables.decorVars[pLevelDecorations[beacon].eventVarId];
+        const auto selectedState = state;
+        MM_AT_SCOPE_EXIT(state = selectedState);
+        for (int i = 0; i < std::ssize(contestStats); ++i) {
+            const int event = row.firstEvent + i;
+            if (!exercised.insert(event).second && event != selectedEvent)
+                continue;
+            SCOPED_TRACE(event);
+            const int bit = row.firstWonBit + i;
+            const auto texts = statusTexts(EVT_SOURCE_GLOBAL, event);
+            ASSERT_EQ(texts.size(), 3);
+            state = decorationEventState(event); // Fixture for the contest the beacon can roll.
+            hero._characterEventBits.reset(bit);
+            ASSERT_NO_FATAL_FAILURE(setActualStats(hero, row.threshold - 1));
+            const int initialPoints = hero.uSkillPoints;
+            auto points = charTapes.custom(0, [](const Character &character) { return character.uSkillPoints; });
+            auto won = charTapes.custom(0, [bit](const Character &character) { return character._characterEventBits.test(bit); });
+            auto status = tapes.statusBar();
+            test.startTaping();
+            game.tick();
+            clickDecoration(game, beacon);
+            ++hero._stats[contestStats[i]];
+            ASSERT_EQ(hero.GetActualStat(contestStats[i]), row.threshold);
+            clickDecoration(game, beacon);
+            clickDecoration(game, beacon);
+            test.stopTaping();
+            EXPECT_EQ(points, tape(initialPoints, initialPoints + row.payout));
+            EXPECT_EQ(won, tape(false, true));
+            EXPECT_CONTAINS(status, texts[0]);
+            EXPECT_CONTAINS(status, texts[1]);
+            EXPECT_EQ(status.back(), texts[2]);
+        }
+    }
 }
 
 GAME_TEST(MM8EnvironmentEvents, BuoyGivesTwoSkillPointsOnceToALuckyCharacter) {
@@ -1083,6 +1258,48 @@ GAME_TEST(MM8EnvironmentEvents, ObeliskGivesItsClueOnce) {
     EXPECT_EQ(bitTape, tape(false, true));
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_EQ(std::ranges::count(statusTape, clue), 1);
+}
+
+GAME_TEST(MM8EnvironmentEvents, OtherObelisksRecordDistinctCluesOnlyOnce) {
+    // Each region's obelisk records its own clue on the first click and stays silent on the second.
+    createHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
+    struct Obelisk {
+        std::string_view map;
+        int questBit;
+        int autonote;
+    };
+    constexpr std::array<Obelisk, 8> obelisks = {{
+        {"out02.odm", 187, 23},
+        {"out03.odm", 188, 21},
+        {"out04.odm", 189, 19},
+        {"out05.odm", 190, 17},
+        {"out06.odm", 191, 24},
+        {"out07.odm", 192, 22},
+        {"out08.odm", 193, 20},
+        {"out13.odm", 194, 18},
+    }};
+    constexpr int event = 150;
+    for (const Obelisk &row : obelisks) {
+        SCOPED_TRACE(row.map);
+        ASSERT_NO_FATAL_FAILURE(arriveAtSideInteraction(game, row.map));
+        const auto texts = statusTexts(EVT_SOURCE_MAP, event);
+        ASSERT_EQ(texts.size(), 1);
+        auto bit = tapes.questBit(static_cast<QuestBit>(row.questBit));
+        auto note = tapes.custom([row] { return pParty->hasAutonote(row.autonote); });
+        auto status = tapes.statusBar();
+        test.startTaping();
+        game.tick();
+        clickEventFace(game, event);
+        engine->_statusBar->clearEvent();
+        game.tick();
+        clickEventFace(game, event);
+        test.stopTaping();
+        EXPECT_EQ(bit, tape(false, true));
+        EXPECT_EQ(note, tape(false, true));
+        EXPECT_EQ(std::ranges::count(status, texts[0]), 1);
+        EXPECT_NE(status.back(), texts[0]);
+    }
 }
 
 GAME_TEST(MM8EnvironmentEvents, UnicornKingWaitsForTheLastObelisk) {

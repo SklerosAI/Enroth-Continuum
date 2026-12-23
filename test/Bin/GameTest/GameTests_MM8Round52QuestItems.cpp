@@ -752,8 +752,8 @@ GAME_TEST(MM8Round52QuestItems, WaspStingers) {
 }
 
 GAME_TEST(MM8Round52QuestItems, WyvernHorn) {
-    // Wyverns sometimes drop a Wyvern Horn, and Xevius buys it.
-    quest_items_test::runDrop(game, test, tapes, {121, 640, "out08.odm", 397, 187, 1, 500});
+    // Wyverns sometimes drop a Wyvern Horn, and Xevius pays the advertised price.
+    quest_items_test::runDrop(game, test, tapes, {121, 640, "out08.odm", 397, 187, 1, 1500});
 }
 
 GAME_TEST(MM8Round52QuestItems, DruidCircletOfPower) {

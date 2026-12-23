@@ -2040,10 +2040,13 @@ Calendar, world and items:
 | --- | --- | --- | --- | --- |
 | Shrines of the month, season and day-of-year checks | MM6, MM7 | No MM8 script uses month, day-of-year or season checks. MM7 has 130 season checks. MM8 uses day-of-week 63 times | Absent | |
 | Calendar book | MM7 | The calendar key opens the history book | Absent | `MM8Hud.cpp`. `MM8BooksAndNotes.BookKeysAndTheMapButtonOpenTheirBooks` |
-| Wells, fountains, pedestals and obelisks | MM6, MM7 | MM8's own scripts | Present | `MM8EnvironmentEvents.*`, completeness under BOOK-09 |
+| Wells, fountains, pedestals and obelisks | MM6, MM7 | MM8's own scripts | Present | `MM8EnvironmentEvents.*` and the [private BOOK-09 source inventory](../tools/mm8_side_interaction_ledger.py) |
 | Emerald Island start | MM7 | MM8 starts in `out01.odm` | Present, native start | `MM8Headless.CreationWalksAndOpensHouse` |
 | Wetsuit | MM7 | No MM8 item is a wetsuit | Absent | `WetsuitOn()` returns for MM8 |
 | MM7 item use ids, lich jar and horseshoe | MM7 | MM8 item ids | Present, native ids | `MM8ItemUse.MM7UseIdsNoLongerConsumeMM8QuestItems`, `MM8ItemUse.HorseshoeGivesTheClickedMemberTwoSkillPoints`, `MM8LichPromotions.*` |
+
+The BOOK-09 inventory links original script events to faces, decorations and NPC topic slots, including scripted topic assignments.
+It writes to the owner-only directory in `ENROTH_MM8_LEDGER_DIR`. Each reachable interaction still needs an input witness.
 
 Event script surface:
 
